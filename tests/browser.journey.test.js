@@ -699,7 +699,7 @@ function inside(g) {
 test('the alternatives popover opens under the word, its pointer at the word, inside the viewport', async function () {
   var s = await openApp(DESKTOP);
   try {
-    await s.page.click('.wo-alt');
+    await s.page.click('#editorContainer .wo-alt');
     var g = await altGeometry(s.page);
     assert.ok(inside(g), 'inside the viewport: ' + JSON.stringify(g));
     assert.ok(g.pop.top >= g.word.bottom && g.pop.top - g.word.bottom <= 16, 'just under the word: ' + JSON.stringify(g));
@@ -716,12 +716,12 @@ test('the alternatives popover opens under the word, its pointer at the word, in
     // A word near the foot of the window: the popover opens above it.
     await s.page.setViewportSize({ width: DESKTOP.width, height: 420 });
     await s.page.evaluate(function () {
-      var alts = document.querySelectorAll('.wo-alt');
+      var alts = document.querySelectorAll('#editorContainer .wo-alt');
       var last = alts[alts.length - 1];
       last.scrollIntoView({ block: 'end' });
       window.scrollBy(0, 0);
     });
-    var alts = await s.page.$$('.wo-alt');
+    var alts = await s.page.$$('#editorContainer .wo-alt');
     await alts[alts.length - 1].click();
     var low = await altGeometry(s.page);
     assert.ok(inside(low), 'inside the viewport: ' + JSON.stringify(low));
@@ -735,7 +735,7 @@ test('the alternatives popover opens under the word, its pointer at the word, in
 test('on a phone, the alternatives popover fits the screen and points at the word', async function () {
   var s = await openApp(PHONE);
   try {
-    await s.page.click('.wo-alt');
+    await s.page.click('#editorContainer .wo-alt');
     var g = await altGeometry(s.page);
     assert.ok(inside(g), 'inside the screen: ' + JSON.stringify(g));
     assert.ok(Math.abs(g.pointer.cx - g.word.cx) <= 2, 'the pointer is at the word: ' + JSON.stringify(g));
