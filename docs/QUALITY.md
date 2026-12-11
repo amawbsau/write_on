@@ -80,7 +80,8 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 `npm run check` is the first five; `npm run prove` is all of them.
 
 Reviews of the code as a whole go in `docs/reviews/` (the first:
-[2026-12-11-rev-04.md](reviews/2026-12-11-rev-04.md)).
+[2026-12-11-rev-04.md](reviews/2026-12-11-rev-04.md); the UI review's slices:
+[2026-12-11-ui-slices.md](reviews/2026-12-11-ui-slices.md)).
 
 ## Order
 

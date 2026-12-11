@@ -525,13 +525,14 @@ body {
   z-index: 30;
 }
 
+/* No overflow clipping here: the Drafts menu opens inside this group and must paint below it.
+ * The title input and save status shrink instead (min-width and ellipsis). */
 .wo-topbar-left {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
 }
 
 .wo-topbar-right {
@@ -3382,7 +3383,7 @@ html[data-high-contrast="on"] select:focus-visible {
     padding-left: max(10px, env(safe-area-inset-left, 0px));
     padding-right: max(10px, env(safe-area-inset-right, 0px));
   }
-  .wo-topbar-left { gap: 5px; overflow: hidden; }
+  .wo-topbar-left { gap: 5px; }
   .wo-brand { font-size: 14px; }
   .wo-title-input { width: min(31vw, 132px); min-width: 72px; padding-inline: 5px; }
   .wo-save-status { max-width: 78px; font-size: 10px; }
@@ -3416,6 +3417,17 @@ html[data-high-contrast="on"] select:focus-visible {
   color: var(--wo-success);
   font-weight: 650;
 }
+/* Tablet widths (641–1099 px): the writing tools don't fit beside the title, so they move into
+ * More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More leaves
+ * out its own copies of File and Settings here. */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .wo-places-group { display: none !important; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
+  #mobileFileBtn,
+  #mobileSettingsBtn { display: none; }
+}
+
   </style>
 </head>
 <body>
