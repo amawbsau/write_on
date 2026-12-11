@@ -6,10 +6,10 @@
     "overComplexity": 0
   },
   "src/app.js": {
-    "lines": 0.754,
-    "branches": 0.6,
+    "lines": 0.756,
+    "branches": 0.603,
     "overComplexity": 92,
-    "overCrap": 123
+    "overCrap": 122
   },
   "src/audio.js": {
     "lines": 0.537,
@@ -19,7 +19,7 @@
   },
   "src/core.js": {
     "lines": 0.92,
-    "branches": 0.726,
+    "branches": 0.727,
     "overComplexity": 31,
     "overCrap": 32
   },

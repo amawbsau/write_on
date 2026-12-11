@@ -1,0 +1,115 @@
+/*
+ * Write_On Drafts
+ * Pure decisions behind the drafts sidebar (docs/reviews/2026-12-11-ui-slices.md, slice 4): what
+ * each draft's row says, which drafts a search keeps, and the files in "Back up all drafts".
+ */
+(function (root) {
+  'use strict';
+
+  var MINUTE = 60 * 1000;
+  var HOUR = 60 * MINUTE;
+  var DAY = 24 * HOUR;
+
+  /** A line of Markdown as plain words: no heading, quote or list marks, emphasis, code or link targets. */
+  function plainLine(line) {
+    return line
+      .replace(/^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+/, '')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`~]/g, '')
+      .trim();
+  }
+
+  /** The first line of the draft's text that says something, not counting a line that repeats its title. */
+  function firstLine(text, title) {
+    var lines = String(text || '').split('\n');
+    var skip = String(title || '').trim();
+    for (var i = 0; i < lines.length; i += 1) {
+      var line = plainLine(lines[i]);
+      if (line && line !== skip) return line;
+    }
+    return '';
+  }
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function isoDay(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /** When a draft was last edited, as a person would say it; a week or more back, its date. */
+  function editedAgo(updatedAt, now) {
+    var at = Number(updatedAt);
+    if (!(at > 0)) return '';
+    var gap = now - at;
+    if (gap < MINUTE) return 'just now';
+    if (gap < HOUR) return Math.floor(gap / MINUTE) + ' min ago';
+    if (gap < DAY) return Math.floor(gap / HOUR) + ' h ago';
+    if (gap < 2 * DAY) return 'yesterday';
+    if (gap < 7 * DAY) return Math.floor(gap / DAY) + ' days ago';
+    return isoDay(at);
+  }
+
+  /** One row of the sidebar, from a draft, its stats (Core.computeDocumentStats) and its settled text. */
+  function summarize(doc, stats, text, now) {
+    var s = stats || {};
+    var words = Number(s.activeWords) || 0;
+    var title = doc.title || 'Untitled';
+    return {
+      id: doc.id,
+      title: title,
+      firstLine: firstLine(text, title),
+      words: words + (words === 1 ? ' word' : ' words'),
+      edited: editedAgo(doc.updatedAt, now),
+      alternatives: Number(s.alternativeCount) || 0,
+      ghosts: Number(s.ghostedWords) > 0,
+      text: String(text || '')
+    };
+  }
+
+  /** The rows whose title or text holds every word of the search, ignoring case. */
+  function filter(rows, query) {
+    var terms = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return rows.filter(function (row) {
+      var hay = ((row.title || '') + '\n' + (row.text || '')).toLowerCase();
+      return terms.every(function (term) { return hay.indexOf(term) !== -1; });
+    });
+  }
+
+  function slug(title) {
+    return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
+  }
+
+  /** One .md file per draft, named after its title, numbered where two titles would share a name. */
+  function backupFiles(items) {
+    var taken = {};
+    return items.map(function (item) {
+      var base = slug(item.title);
+      var name = base + '.md';
+      for (var n = 2; taken[name]; n += 1) name = base + '-' + n + '.md';
+      taken[name] = true;
+      return { name: name, data: item.content };
+    });
+  }
+
+  /** The backup's file name, for the day it was made. */
+  function backupName(now) {
+    return 'write-on-drafts-' + isoDay(now) + '.zip';
+  }
+
+  var WriteOnDrafts = {
+    firstLine: firstLine,
+    editedAgo: editedAgo,
+    summarize: summarize,
+    filter: filter,
+    backupFiles: backupFiles,
+    backupName: backupName
+  };
+
+  root.WriteOnDrafts = WriteOnDrafts;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDrafts;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

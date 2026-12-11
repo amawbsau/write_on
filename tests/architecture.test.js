@@ -24,6 +24,7 @@ var LOGIC_MODULES = {
   'src/storage-policy.js': [],
   'src/style-guides.js': [],
   'src/toolbar.js': [],
+  'src/drafts.js': [],
   'electron/navigation.js': []
 };
 

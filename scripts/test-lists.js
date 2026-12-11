@@ -7,6 +7,7 @@ var UNIT = [
   'tests/spellcheck.test.js',
   'tests/storage-policy.test.js',
   'tests/toolbar.test.js',
+  'tests/drafts.test.js',
   'tests/electron-navigation.test.js',
   'tests/architecture.test.js',
   'tests/prove.test.js',
@@ -21,7 +22,8 @@ var DOM = [
   'tests/ui.e2e.test.js',
   'tests/user-journey.e2e.test.js',
   'tests/mobile-actions.e2e.test.js',
-  'tests/toolbar.e2e.test.js'
+  'tests/toolbar.e2e.test.js',
+  'tests/drafts.e2e.test.js'
 ];
 
 module.exports = {

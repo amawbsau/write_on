@@ -20,7 +20,7 @@ Per module: at least 90 % line coverage and 90 % branch coverage.
 **Gated modules** are listed in `tools/gated-js.txt`, sorted, one per line
 (`tools/gated.test.mjs` keeps it so). Every function and the module as a whole must be within
 the gates. New modules start here. Today: `electron/navigation.js`, `src/storage-policy.js`,
-`src/toolbar.js` and the gate tools themselves.
+`src/toolbar.js`, `src/drafts.js` and the gate tools themselves.
 
 **Legacy modules** are the modules that existed when the gates were adopted. They are far from
 the gates (`src/app.js` alone has 92 functions over complexity 10), so they are held to a
@@ -55,7 +55,7 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 
 `tests/architecture.test.js`:
 
-- the logic modules (`core.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`, `toolbar.js`,
+- the logic modules (`core.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`, `toolbar.js`, `drafts.js`,
   `style-guides.js`, `electron/navigation.js`) use no browser globals, except the network
   transports listed with their reason, and every module is classed as logic, UI or wiring;
 - every `src/*.js` is in the build, and `app.js` loads last;
