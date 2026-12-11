@@ -24,10 +24,11 @@ function buildHtmlString(pwaHeadHtml) {
   var styleGuidesJs = fs.readFileSync(path.join(srcDir, 'style-guides.js'), 'utf8');
   var publishingJs = fs.readFileSync(path.join(srcDir, 'publishing.js'), 'utf8');
   var coreJs = fs.readFileSync(path.join(srcDir, 'core.js'), 'utf8');
+  var storagePolicyJs = fs.readFileSync(path.join(srcDir, 'storage-policy.js'), 'utf8');
   var audioJs = fs.readFileSync(path.join(srcDir, 'audio.js'), 'utf8');
   var appJs = fs.readFileSync(path.join(srcDir, 'app.js'), 'utf8');
 
-  var combinedJs = [katexJs, spellcheckJs, styleGuidesJs, publishingJs, coreJs, audioJs, appJs]
+  var combinedJs = [katexJs, spellcheckJs, styleGuidesJs, publishingJs, coreJs, storagePolicyJs, audioJs, appJs]
     .filter(Boolean)
     .join('\n;\n');
 

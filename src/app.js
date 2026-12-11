@@ -9,6 +9,7 @@
 
   var Core = globalThis.WriteOnCore;
   var Audio = globalThis.WriteOnAudio;
+  var StoragePolicy = globalThis.WriteOnStoragePolicy;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -143,10 +144,16 @@
 
   var IDB_NAME = 'writeon_idb_v1';
   var IDB_STORE = 'kv';
-  var hadLocalStorageDocs = false;
+  // Boot state for reconcileWithRecoveryStore (docs/adr/0002-boot-from-the-newer-stored-copy.md).
+  var bootLocalDocsRaw = null;
+  var bootNeedsFirstSave = false;
+  var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
+  var idbConnection = null;
 
+  // One connection, opened on first use and reused; dropped if the browser closes it.
   function openIdb() {
-    return new Promise(function (resolve, reject) {
+    if (idbConnection) return idbConnection;
+    idbConnection = new Promise(function (resolve, reject) {
       if (typeof indexedDB === 'undefined') {
         reject(new Error('IndexedDB unavailable'));
         return;
@@ -159,12 +166,17 @@
         }
       };
       req.onsuccess = function () {
-        resolve(req.result);
+        var db = req.result;
+        db.onclose = function () { idbConnection = null; };
+        db.onversionchange = function () { db.close(); idbConnection = null; };
+        resolve(db);
       };
       req.onerror = function () {
         reject(req.error || new Error('IndexedDB open failed'));
       };
     });
+    idbConnection.catch(function () { idbConnection = null; });
+    return idbConnection;
   }
 
   function idbPut(key, val) {
@@ -326,36 +338,61 @@
     if (scriptBoot && Array.isArray(scriptBoot.docs) && scriptBoot.docs.length > 0) {
       state.docs = scriptBoot.docs;
       state.activeDocId = scriptBoot.activeDocId || scriptBoot.docs[0].id;
-      hadLocalStorageDocs = true;
+      bootFromScriptable = true;
       return;
     }
 
     try {
-      var rawDocs = localStorage.getItem(STORAGE_DOCS_KEY);
-      if (rawDocs) {
-        var parsed = JSON.parse(rawDocs);
-        if (parsed && Array.isArray(parsed.docs) && parsed.docs.length > 0) {
-          state.docs = parsed.docs;
-          state.activeDocId = parsed.activeDocId || parsed.docs[0].id;
-          hadLocalStorageDocs = true;
-          return;
-        }
-      }
+      bootLocalDocsRaw = localStorage.getItem(STORAGE_DOCS_KEY);
     } catch (_) {
-      // ignore
+      bootLocalDocsRaw = null;
+    }
+    var local = StoragePolicy.parseDocsPayload(bootLocalDocsRaw);
+    if (local) {
+      state.docs = local.docs;
+      state.activeDocId = local.activeDocId;
+      return;
     }
 
+    // Not saved yet: the recovery store may still hold the drafts (reconcileWithRecoveryStore).
     var welcome = Core.createWelcomeDocument();
     state.docs = [welcome];
     state.activeDocId = welcome.id;
-    saveToStorage();
+    bootNeedsFirstSave = true;
+  }
+
+  // Once booted, read the recovery copy; switch to it if it holds newer edits than the copy the
+  // app booted from, as long as nothing has been edited yet. A fresh Welcome draft is saved
+  // only after this, so it can never overwrite a recovery copy it has not read.
+  function reconcileWithRecoveryStore() {
+    return idbGet(STORAGE_DOCS_KEY).then(function (recoveryRaw) {
+      var choice = StoragePolicy.chooseDocsPayload(bootLocalDocsRaw, recoveryRaw);
+      if (choice.source === 'recovery' && state.undoStack.length === 0) {
+        state.docs = choice.payload.docs;
+        state.activeDocId = choice.payload.activeDocId;
+        bootNeedsFirstSave = false;
+        try {
+          localStorage.setItem(STORAGE_DOCS_KEY, choice.raw);
+        } catch (_) {
+          // the recovery copy stays the only full copy; the next save reports it
+        }
+        renderPageBlocks();
+        showToast('Restored your latest drafts from the recovery store');
+        return 'recovery';
+      }
+      if (bootNeedsFirstSave) {
+        bootNeedsFirstSave = false;
+        saveToStorage();
+      }
+      return choice.source;
+    });
   }
 
   function saveSettings() {
     try {
       var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
-      idbPut(STORAGE_SETTINGS_KEY, rawSet);
+      idbPut(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
       syncScriptableState();
     } catch (_) {
       // ignore
@@ -9175,21 +9212,8 @@
     renderPageBlocks();
     recordHistorySnapshot('Initial draft');
 
-    if (!hadLocalStorageDocs) {
-      idbGet(STORAGE_DOCS_KEY).then(function (rawDocs) {
-        if (!rawDocs) return;
-        try {
-          var parsed = JSON.parse(rawDocs);
-          if (parsed && Array.isArray(parsed.docs) && parsed.docs.length > 0 && state.undoStack.length === 0) {
-            state.docs = parsed.docs;
-            state.activeDocId = parsed.activeDocId || parsed.docs[0].id;
-            localStorage.setItem(STORAGE_DOCS_KEY, rawDocs);
-            renderPageBlocks();
-          }
-        } catch (_) {
-          // ignore
-        }
-      });
+    if (!bootFromScriptable) {
+      state.recoveryReady = reconcileWithRecoveryStore();
     }
 
     if (
