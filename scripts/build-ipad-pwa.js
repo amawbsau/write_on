@@ -1,0 +1,183 @@
+'use strict';
+
+var fs = require('fs');
+var path = require('path');
+var execFileSync = require('child_process').execFileSync;
+var icons = require('./generate-icons.js');
+var singleBuilder = require('./build-single-html.js');
+
+var CACHE_VERSION = 'write-on-ipad-v1';
+
+function buildServiceWorkerSource() {
+  return [
+    "/* Write_On Offline Service Worker for iPadOS PWA */",
+    "var CACHE_NAME = '" + CACHE_VERSION + "';",
+    "var ASSETS = [",
+    "  './',",
+    "  './index.html',",
+    "  './manifest.webmanifest',",
+    "  './icons/apple-touch-icon.png',",
+    "  './icons/icon-192.png',",
+    "  './icons/icon-512.png'",
+    "];",
+    "",
+    "self.addEventListener('install', function (event) {",
+    "  event.waitUntil(",
+    "    caches.open(CACHE_NAME).then(function (cache) {",
+    "      return cache.addAll(ASSETS);",
+    "    }).then(function () {",
+    "      return self.skipWaiting();",
+    "    })",
+    "  );",
+    "});",
+    "",
+    "self.addEventListener('activate', function (event) {",
+    "  event.waitUntil(",
+    "    caches.keys().then(function (keys) {",
+    "      return Promise.all(",
+    "        keys.filter(function (k) { return k !== CACHE_NAME; }).map(function (k) {",
+    "          return caches.delete(k);",
+    "        })",
+    "      );",
+    "    }).then(function () {",
+    "      return self.clients.claim();",
+    "    })",
+    "  );",
+    "});",
+    "",
+    "self.addEventListener('fetch', function (event) {",
+    "  if (event.request.method !== 'GET') return;",
+    "  event.respondWith(",
+    "    caches.match(event.request).then(function (cached) {",
+    "      if (cached) return cached;",
+    "      return fetch(event.request).then(function (resp) {",
+    "        if (resp && resp.status === 200 && resp.type === 'basic') {",
+    "          var copy = resp.clone();",
+    "          caches.open(CACHE_NAME).then(function (cache) {",
+    "            cache.put(event.request, copy);",
+    "          });",
+    "        }",
+    "        return resp;",
+    "      }).catch(function () {",
+    "        return caches.match('./index.html');",
+    "      });",
+    "    })",
+    "  );",
+    "});",
+    ""
+  ].join('\n');
+}
+
+function buildReadmeContent() {
+  return [
+    '# Opening & Installing Write_On on an iPad',
+    '',
+    'Write_On works on iPad with finger touch, **Apple Pencil**, and **Magic Keyboard**, including full offline support and native **Share Sheet -> Save to Files** export for `.md`, `.docx`, and `.tex`.',
+    '',
+    '---',
+    '',
+    '## Option 1 — Quickest Way Over Wi-Fi (Safari / Home Screen App)',
+    '',
+    '1. On this computer, inside the `write-on` folder, run:',
+    '   ```bash',
+    '   npm run serve:ipad',
+    '   ```',
+    '2. Note the local Wi-Fi address printed in the terminal (for example `http://192.168.1.42:8080`).',
+    '3. Open **Safari** on your iPad and visit that address.',
+    '4. Tap Safari\'s **Share** icon -> **Add to Home Screen** to launch Write_On full-screen without browser bars.',
+    '',
+    '---',
+    '',
+    '## Option 2 — Full Airplane-Mode Offline Install (Recommended for Travel)',
+    '',
+    'Apple\'s iPadOS requires **HTTPS** (not `http://` over LAN) for Safari\'s background Service Worker offline cache to persist across reboots:',
+    '',
+    '1. Drop this entire `Write_On-ipad-pwa/` folder onto any free static HTTPS host — e.g. **Netlify Drop** (`https://app.netlify.com/drop`), **Cloudflare Pages**, or **GitHub Pages**.',
+    '2. Open your HTTPS URL once in iPad **Safari**, wait 2 seconds, then tap **Share -> Add to Home Screen**.',
+    '3. From then on, Write_On launches offline in Airplane Mode with your drafts stored locally in both `localStorage` and `IndexedDB`.',
+    '',
+    '---',
+    '',
+    '## Option 3 — Opening `write_on.html` Directly Without Any Server',
+    '',
+    'On iPadOS, tapping an `.html` file inside Apple\'s **Files** app opens Quick Look preview with JavaScript disabled (this is an iPadOS security sandbox limit). To open the standalone `write_on.html` directly offline:',
+    '',
+    '- **Via an iPad HTML Runner / Code Editor App:** Open `write_on.html` in an iPad app such as **Koder**, **Textastic**, **Working Copy**, or **Kodex** and tap its built-in Live Preview button.',
+    '- **Via a 3-Action Apple Shortcut ("Open Write_On"):**',
+    '  1. *Get File from Folder* (select `write_on.html` in iCloud Drive)',
+    '  2. *Make Rich Text from HTML* / or *Base64 Encode* -> URL `data:text/html;charset=utf-8;base64,...`',
+    '  3. *Open URLs* in Safari.',
+    ''
+  ].join('\n');
+}
+
+function buildIpadPwa() {
+  var rootDir = path.resolve(__dirname, '..');
+  var distDir = path.join(rootDir, 'dist');
+  var outDir = path.join(distDir, 'Write_On-ipad-pwa');
+  var iconsDir = path.join(outDir, 'icons');
+  var standalonePath = path.join(rootDir, 'write_on.html');
+
+  if (!fs.existsSync(standalonePath)) {
+    throw new Error('write_on.html missing — run build:html first.');
+  }
+
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(iconsDir, { recursive: true });
+
+  icons.writeIconsToDir(iconsDir);
+
+  var pwaHeadHtml = [
+    '<link rel="manifest" href="./manifest.webmanifest" />',
+    '  <link id="woFaviconLight" rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="' + icons.getInlineSvgFaviconDataUri('light') + '" />',
+    '  <link id="woFaviconDark" rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="' + icons.getInlineSvgFaviconDataUri('dark') + '" />',
+    '  <link id="woFavicon" rel="icon" type="image/svg+xml" href="' + icons.getInlineSvgFaviconDataUri() + '" />',
+    '  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />',
+    '  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />'
+  ].join('\n');
+
+  var pwaHtml = singleBuilder.buildHtmlString(pwaHeadHtml);
+  fs.writeFileSync(path.join(outDir, 'index.html'), pwaHtml, 'utf8');
+  fs.copyFileSync(standalonePath, path.join(outDir, 'write_on.html'));
+
+  var manifest = {
+    name: 'Write_On — Alternative Control Writing Studio',
+    short_name: 'Write_On',
+    description: 'Alternative control, ghosting, overflow stashing, 7 editorial style guides, and clean .docx/.tex/.md export.',
+    start_url: './index.html',
+    scope: './',
+    display: 'standalone',
+    orientation: 'any',
+    background_color: '#faf8f5',
+    theme_color: '#faf8f5',
+    icons: [
+      { src: './icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png', purpose: 'any' },
+      { src: './icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: './icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+    ]
+  };
+  fs.writeFileSync(path.join(outDir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(path.join(outDir, 'sw.js'), buildServiceWorkerSource(), 'utf8');
+  fs.writeFileSync(path.join(outDir, 'README-iPad.md'), buildReadmeContent(), 'utf8');
+
+  var zipPath = path.join(distDir, 'Write_On-ipad-pwa.zip');
+  if (fs.existsSync(zipPath)) {
+    fs.unlinkSync(zipPath);
+  }
+  execFileSync('python3', ['-m', 'zipfile', '-c', 'Write_On-ipad-pwa.zip', 'Write_On-ipad-pwa'], {
+    cwd: distDir,
+    stdio: 'inherit'
+  });
+
+  console.log('Built iPad PWA bundle:', outDir);
+  console.log('Created portable iPad archive:', zipPath);
+}
+
+if (require.main === module) {
+  buildIpadPwa();
+}
+
+module.exports = {
+  buildIpadPwa: buildIpadPwa,
+  buildServiceWorkerSource: buildServiceWorkerSource
+};

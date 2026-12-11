@@ -1,0 +1,9054 @@
+/*
+ * Write_On Interactive UI Controller
+ * Manages Page block editing, Inline & Paragraph Alternative Control,
+ * Ghosting, Overflow stash, The Lab, Raw Source view, multi-draft storage,
+ * and file/export workflows (Working .md, Clean .md, .docx, .tex).
+ */
+(function () {
+  'use strict';
+
+  var Core = globalThis.WriteOnCore;
+  var Audio = globalThis.WriteOnAudio;
+
+  var STORAGE_DOCS_KEY = 'writeon_docs_v1';
+  var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
+
+  var state = {
+    docs: [],
+    activeDocId: null,
+    settings: {
+      theme: 'light',
+      font: 'serif',
+      highlight: 'squiggle',
+      chrome: 'full',
+      frameless: false,
+      fontSize: 19,
+      audio: true,
+      smartTypography: true,
+      spellcheck: true,
+      customDictionary: [],
+      provider: 'none',
+      apiKey: '',
+      model: '',
+      baseUrl: 'http://localhost:11434',
+      ghost: {
+        siteUrl: 'https://gwilym.blog',
+        adminApiKey: '',
+        proxyUrl: ''
+      },
+      linkedin: {
+        clientId: '',
+        clientSecret: '',
+        accessToken: '',
+        authorUrn: '',
+        authorName: '',
+        proxyUrl: ''
+      },
+      linkedinContacts: []
+    },
+    writeOnMode: true,
+    spineView: false,
+    todaysInk: false,
+    craftCadence: false,
+    craftAbstract: false,
+    craftEcho: true,
+    activeLabLenses: [],
+    labLensReport: null,
+    activeStyleGuides: ['orwell', 'economist', 'strunk'],
+    styleReport: null,
+    echoReport: [],
+    abstractReport: [],
+    cadenceReport: null,
+    walkthroughActive: false,
+    walkthroughIndex: 0,
+    walkthroughLabel: '',
+    earState: { active: false, playing: false, speed: 1.0, cues: [], currentIndex: 0, stumbles: [], timerId: null },
+    timelapsePreviewBlocks: null,
+    blindState: null,
+    sessionTouchedBlocks: {},
+    draggedOverflowId: null,
+    multiBlockSelection: null,
+    pointerDragAnchorBlockId: null,
+    pointerMouseIsDown: false,
+    imageTarget: null,
+    mathTarget: null,
+    sourceMode: false,
+    overflowOpen: false,
+    labOpen: false,
+    labReport: null,
+    trimProposals: [],
+    activeBlockId: null,
+    hoveredAlt: null, // { blockId, altId }
+    altTarget: null, // { mode: 'inline'|'block', blockId, altId }
+    ghostTarget: null, // { blockId, ghostId }
+    blockMenuId: null,
+    selectionState: null, // { blockId, text, range }
+    contextTarget: null,
+    bypassNextContextMenu: false,
+    undoStack: [],
+    redoStack: [],
+    lastTypingUndoAt: 0,
+    internalClipboard: '',
+    fetchedModels: {}, // { [provider]: Array<{ id, label }> }
+    lastExport: null,
+    ignoredSpellWords: {},
+    dirtySaveTimer: null
+  };
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function activeDoc() {
+    for (var i = 0; i < state.docs.length; i += 1) {
+      if (state.docs[i].id === state.activeDocId) return state.docs[i];
+    }
+    return state.docs[0] || null;
+  }
+
+  function findBlock(doc, blockId) {
+    if (!doc) return null;
+    for (var i = 0; i < doc.blocks.length; i += 1) {
+      if (doc.blocks[i].id === blockId) return doc.blocks[i];
+    }
+    return null;
+  }
+
+  function findBlockIndex(doc, blockId) {
+    if (!doc) return -1;
+    for (var i = 0; i < doc.blocks.length; i += 1) {
+      if (doc.blocks[i].id === blockId) return i;
+    }
+    return -1;
+  }
+
+  function showToast(message) {
+    var container = el('toastContainer');
+    if (!container) return;
+    var node = document.createElement('div');
+    node.className = 'wo-toast';
+    node.textContent = message;
+    container.appendChild(node);
+    setTimeout(function () {
+      if (node.parentNode) node.parentNode.removeChild(node);
+    }, 2400);
+  }
+
+  /* --------------------------------------------------------------------------
+   * Storage & Settings Persistence
+   * ------------------------------------------------------------------------*/
+
+  var IDB_NAME = 'writeon_idb_v1';
+  var IDB_STORE = 'kv';
+  var hadLocalStorageDocs = false;
+
+  function openIdb() {
+    return new Promise(function (resolve, reject) {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = function () {
+        resolve(req.result);
+      };
+      req.onerror = function () {
+        reject(req.error || new Error('IndexedDB open failed'));
+      };
+    });
+  }
+
+  function idbPut(key, val) {
+    if (typeof indexedDB === 'undefined') return;
+    openIdb().then(function (db) {
+      var tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(val, key);
+    }).catch(function () {});
+  }
+
+  function idbGet(key) {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    return openIdb().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction(IDB_STORE, 'readonly');
+        var req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { resolve(null); };
+      });
+    }).catch(function () {
+      return null;
+    });
+  }
+
+  function syncScriptableState() {
+    if (window.scriptableAPI && typeof window.scriptableAPI.saveState === 'function') {
+      try {
+        window.scriptableAPI.saveState({
+          activeDocId: state.activeDocId,
+          docs: state.docs,
+          settings: state.settings
+        }).catch(function () {});
+      } catch (_) {
+        // ignore bridge failures
+      }
+    }
+  }
+
+  function saveToStorage() {
+    try {
+      var doc = activeDoc();
+      if (doc) doc.updatedAt = Date.now();
+      var payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
+      localStorage.setItem(STORAGE_DOCS_KEY, payload);
+      idbPut(STORAGE_DOCS_KEY, payload);
+      el('saveStatus').textContent = doc && doc.filePath ? baseName(doc.filePath) : 'Saved locally';
+      syncScriptableState();
+    } catch (_) {
+      // ignore quota failures
+    }
+  }
+
+  function scheduleSave() {
+    el('saveStatus').textContent = 'Saving…';
+    if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
+    state.dirtySaveTimer = setTimeout(saveToStorage, 180);
+  }
+
+  function mergeLoadedSettings(parsedSettings) {
+    if (!parsedSettings || typeof parsedSettings !== 'object') return;
+    var nextGhost = Object.assign({}, state.settings.ghost, parsedSettings.ghost || {});
+    var nextLinkedin = Object.assign({}, state.settings.linkedin, parsedSettings.linkedin || {});
+    var nextContacts = Array.isArray(parsedSettings.linkedinContacts)
+      ? parsedSettings.linkedinContacts
+      : state.settings.linkedinContacts;
+    Object.assign(state.settings, parsedSettings);
+    state.settings.ghost = nextGhost;
+    state.settings.linkedin = nextLinkedin;
+    state.settings.linkedinContacts = nextContacts;
+    if (typeof state.settings.smartTypography !== 'boolean') state.settings.smartTypography = true;
+    if (typeof state.settings.spellcheck !== 'boolean') state.settings.spellcheck = true;
+    if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
+  }
+
+  function loadFromStorage() {
+    var scriptBoot =
+      typeof window !== 'undefined' &&
+      window.__WRITE_ON_SCRIPTABLE_BOOT__ &&
+      typeof window.__WRITE_ON_SCRIPTABLE_BOOT__ === 'object'
+        ? window.__WRITE_ON_SCRIPTABLE_BOOT__
+        : null;
+
+    if (scriptBoot && scriptBoot.settings) {
+      mergeLoadedSettings(scriptBoot.settings);
+    }
+
+    try {
+      var rawSettings = localStorage.getItem(STORAGE_SETTINGS_KEY);
+      if (rawSettings) {
+        mergeLoadedSettings(JSON.parse(rawSettings));
+      }
+    } catch (_) {
+      // ignore
+    }
+
+    if (scriptBoot && Array.isArray(scriptBoot.docs) && scriptBoot.docs.length > 0) {
+      state.docs = scriptBoot.docs;
+      state.activeDocId = scriptBoot.activeDocId || scriptBoot.docs[0].id;
+      hadLocalStorageDocs = true;
+      return;
+    }
+
+    try {
+      var rawDocs = localStorage.getItem(STORAGE_DOCS_KEY);
+      if (rawDocs) {
+        var parsed = JSON.parse(rawDocs);
+        if (parsed && Array.isArray(parsed.docs) && parsed.docs.length > 0) {
+          state.docs = parsed.docs;
+          state.activeDocId = parsed.activeDocId || parsed.docs[0].id;
+          hadLocalStorageDocs = true;
+          return;
+        }
+      }
+    } catch (_) {
+      // ignore
+    }
+
+    var welcome = Core.createWelcomeDocument();
+    state.docs = [welcome];
+    state.activeDocId = welcome.id;
+    saveToStorage();
+  }
+
+  function saveSettings() {
+    try {
+      var rawSet = JSON.stringify(state.settings);
+      localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
+      idbPut(STORAGE_SETTINGS_KEY, rawSet);
+      syncScriptableState();
+    } catch (_) {
+      // ignore
+    }
+    applySettingsToDom();
+  }
+
+  var VALID_THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
+  var VALID_HIGHLIGHTS = ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline'];
+
+  function hashSeed(str) {
+    var s = String(str || '');
+    var h = 0;
+    for (var i = 0; i < s.length; i += 1) {
+      h = (h * 31 + s.charCodeAt(i)) | 0;
+    }
+    return Math.abs(h) % 6;
+  }
+
+  function ensureDocMeta(doc) {
+    if (!doc) return {};
+    if (!doc.meta || typeof doc.meta !== 'object') {
+      doc.meta = {};
+    }
+    if (typeof doc.meta.targetWords !== 'number') doc.meta.targetWords = 0;
+    if (!doc.meta.botOptions || typeof doc.meta.botOptions !== 'object') doc.meta.botOptions = {};
+    if (typeof doc.meta.overflowNotes !== 'string') doc.meta.overflowNotes = '';
+    if (!doc.meta.images || typeof doc.meta.images !== 'object') doc.meta.images = {};
+    if (!doc.meta.sessionStats || typeof doc.meta.sessionStats !== 'object') {
+      doc.meta.sessionStats = { drafted: 0, ghosted: 0, settled: 0 };
+    }
+    if (!Array.isArray(doc.meta.historySnapshots)) doc.meta.historySnapshots = [];
+    return doc.meta;
+  }
+
+  function recordHistorySnapshot(label) {
+    var doc = activeDoc();
+    if (!doc) return;
+    var meta = ensureDocMeta(doc);
+    var blocksJson = JSON.stringify(doc.blocks);
+    var last = meta.historySnapshots.length ? meta.historySnapshots[meta.historySnapshots.length - 1] : null;
+    if (last && last.blocksJson === blocksJson) return;
+    meta.historySnapshots.push({
+      id: Core.nextId('hist'),
+      label: label || 'Edit milestone',
+      timestamp: Date.now(),
+      words: Core.computeDocumentStats(doc).activeWords,
+      blocksJson: blocksJson
+    });
+    if (meta.historySnapshots.length > 30) meta.historySnapshots.shift();
+  }
+
+  function markSessionActivity(blockId, kind) {
+    var doc = activeDoc();
+    if (!doc) return;
+    var meta = ensureDocMeta(doc);
+    if (kind && typeof meta.sessionStats[kind] === 'number') {
+      meta.sessionStats[kind] += 1;
+    } else if (kind) {
+      meta.sessionStats[kind] = 1;
+    }
+    if (blockId) state.sessionTouchedBlocks[blockId] = true;
+  }
+
+  var THEME_COLORS = {
+    light: '#faf8f5',
+    dark: '#161513',
+    'jason-midnight': '#080c1a',
+    'gwilym-light': '#fffff8',
+    'gwilym-dark': '#161614'
+  };
+
+  function isTouchDevice() {
+    if (typeof navigator !== 'undefined') {
+      if (Number(navigator.maxTouchPoints) > 1) return true;
+      if (/iPad|iPhone|iPod/i.test(navigator.userAgent || '')) return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(pointer: coarse)').matches) return true;
+      } catch (_) {
+        // ignore
+      }
+    }
+    return false;
+  }
+
+  function syncOpenDrawersLayout() {
+    var openCount = (state.overflowOpen ? 1 : 0) + (state.labOpen ? 1 : 0);
+    document.documentElement.setAttribute('data-open-drawers', String(openCount));
+    if (el('minOverflowBtn')) {
+      el('minOverflowBtn').classList.toggle('is-active', Boolean(state.overflowOpen));
+    }
+  }
+
+  function syncFaviconForColorScheme(forceDark) {
+    var fav = el('woFavicon');
+    var lightLink = el('woFaviconLight');
+    var darkLink = el('woFaviconDark');
+    if (!fav || !lightLink || !darkLink) return;
+    var hasMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+    if (typeof forceDark !== 'boolean' && !hasMatchMedia) return;
+    var isDark = typeof forceDark === 'boolean'
+      ? forceDark
+      : Boolean(window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var targetHref = isDark ? darkLink.getAttribute('href') : lightLink.getAttribute('href');
+    if (targetHref && fav.getAttribute('href') !== targetHref) {
+      fav.setAttribute('href', targetHref);
+    }
+    fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
+  }
+
+  function applySettingsToDom() {
+    var html = document.documentElement;
+    var theme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+    var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
+    var hl = state.settings.highlight;
+    if (VALID_HIGHLIGHTS.indexOf(hl) === -1) {
+      hl = theme === 'gwilym-light' || theme === 'gwilym-dark' ? 'dotted' : 'squiggle';
+      state.settings.highlight = hl;
+    }
+    var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
+    var spellEnabled = state.settings.spellcheck !== false;
+
+    html.setAttribute('data-theme', theme);
+    html.setAttribute('data-font', font);
+    html.setAttribute('data-hl', hl);
+    html.setAttribute('data-chrome', chrome);
+    html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
+    html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
+    html.setAttribute('data-writeon', state.writeOnMode ? 'on' : 'off');
+    html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
+    html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
+    html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
+    syncOpenDrawersLayout();
+
+    if (el('pageView')) {
+      el('pageView').setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
+    }
+    if (el('docTitleInput')) {
+      el('docTitleInput').setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
+      el('docTitleInput').spellcheck = spellEnabled;
+    }
+    if (el('editorContainer')) {
+      var editables = el('editorContainer').querySelectorAll('.wo-editable');
+      for (var ei = 0; ei < editables.length; ei += 1) {
+        editables[ei].setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
+        editables[ei].spellcheck = spellEnabled;
+      }
+    }
+    if (
+      state._lastElectronSpellcheck !== spellEnabled &&
+      window.electronAPI &&
+      typeof window.electronAPI.setSpellcheck === 'function'
+    ) {
+      state._lastElectronSpellcheck = spellEnabled;
+      window.electronAPI.setSpellcheck(spellEnabled);
+    }
+
+    var themeMeta = el('themeColorMeta');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', THEME_COLORS[theme] || '#faf8f5');
+    }
+
+    var hasElectronWin = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
+    if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', chrome !== 'minimal');
+    if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
+    if (el('minWinControls')) {
+      el('minWinControls').classList.toggle('wo-hidden', !(hasElectronWin && state.settings.frameless));
+    }
+
+    if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
+
+    var soundBtn = el('soundToggleBtn');
+    if (soundBtn) {
+      soundBtn.setAttribute('aria-pressed', String(Boolean(state.settings.audio)));
+      el('soundIconOn').classList.toggle('wo-hidden', !state.settings.audio);
+      el('soundIconOff').classList.toggle('wo-hidden', Boolean(state.settings.audio));
+    }
+
+    if (el('chromeToggleBtn')) {
+      el('chromeToggleBtn').classList.toggle('is-active', chrome === 'minimal');
+    }
+    if (el('spineViewBtn')) el('spineViewBtn').classList.toggle('is-active', Boolean(state.spineView));
+    if (el('minSpineBtn')) el('minSpineBtn').classList.toggle('is-active', Boolean(state.spineView));
+    if (el('earPassBtn')) el('earPassBtn').classList.toggle('is-active', Boolean(state.earState.active));
+    if (el('minEarBtn')) el('minEarBtn').classList.toggle('is-active', Boolean(state.earState.active));
+    if (el('minWriteOnLabel')) {
+      el('minWriteOnLabel').textContent = state.writeOnMode ? 'Write_On ON' : 'Plain Mode';
+    }
+
+    var trimTag = el('labTrimSourceTag');
+    if (trimTag) {
+      var usingAi =
+        state.settings.provider &&
+        state.settings.provider !== 'none' &&
+        (state.settings.apiKey || state.settings.provider === 'ollama');
+      trimTag.textContent = usingAi ? state.settings.provider.toUpperCase() : 'Offline';
+    }
+  }
+
+  function baseName(p) {
+    if (!p) return '';
+    return String(p).split(/[\\/]/).pop();
+  }
+
+  function safeFilename(title, ext) {
+    var clean = String(title || 'untitled')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return (clean || 'write-on-draft') + '.' + ext;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Inline DOM Rendering & Serialization
+   * ------------------------------------------------------------------------*/
+
+  function createEditableContent(block) {
+    var spellOn = state.settings.spellcheck !== false;
+    var editable = document.createElement('div');
+    editable.className = 'wo-editable';
+    editable.setAttribute('contenteditable', 'true');
+    editable.setAttribute('spellcheck', spellOn ? 'true' : 'false');
+    editable.spellcheck = spellOn;
+    editable.setAttribute('data-block-id', block.id);
+    if (block.type === 'h1') editable.setAttribute('data-placeholder', 'Title…');
+    else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
+
+    renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
+    return editable;
+  }
+
+  function appendFormattedRuns(parent, text) {
+    var runs = Core.parseInlineRuns(text);
+    var doc = activeDoc();
+    var imgs = (doc && doc.meta && doc.meta.images) || {};
+    for (var i = 0; i < runs.length; i += 1) {
+      var r = runs[i];
+      if (!r.text && !r.image && !r.math) continue;
+      if (r.math) {
+        var mSpan = document.createElement('span');
+        mSpan.className = 'wo-math' + (r.display ? ' is-display' : '');
+        mSpan.setAttribute('contenteditable', 'false');
+        mSpan.setAttribute('data-math-tex', encodeURIComponent(r.text));
+        mSpan.setAttribute('data-math-display', r.display ? '1' : '0');
+        mSpan.setAttribute(
+          'title',
+          (r.display ? '$$' + r.text + '$$' : '$' + r.text + '$') + ' — Click to edit equation'
+        );
+        mSpan.innerHTML = Core.renderLatex ? Core.renderLatex(r.text, Boolean(r.display)) : r.text;
+        parent.appendChild(mSpan);
+      } else if (r.image) {
+        var rawSrc = String(r.src || '').trim();
+        var rawAlt = String(r.alt || '');
+        var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
+        var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
+        var resolvedImgUrl =
+          (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
+        var iSpan = document.createElement('span');
+        iSpan.className = 'wo-inline-image';
+        iSpan.setAttribute('contenteditable', 'false');
+        iSpan.setAttribute('data-img-src', encodeURIComponent(rawSrc));
+        iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
+        iSpan.setAttribute('data-img-id', imgId);
+        iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
+        if (resolvedImgUrl) {
+          var imgEl = document.createElement('img');
+          imgEl.src = resolvedImgUrl;
+          imgEl.alt = rawAlt;
+          imgEl.draggable = false;
+          iSpan.appendChild(imgEl);
+        } else {
+          var miss = document.createElement('span');
+          miss.className = 'wo-inline-image-missing';
+          miss.textContent = 'Missing image (' + rawSrc + ')';
+          iSpan.appendChild(miss);
+        }
+        if (rawAlt.trim()) {
+          var cap = document.createElement('span');
+          cap.className = 'wo-inline-image-caption';
+          cap.textContent = rawAlt;
+          iSpan.appendChild(cap);
+        }
+        parent.appendChild(iSpan);
+      } else if (r.code) {
+        var code = document.createElement('code');
+        code.textContent = r.text;
+        parent.appendChild(code);
+      } else if (r.bold && r.italic) {
+        var strong = document.createElement('strong');
+        var em = document.createElement('em');
+        em.textContent = r.text;
+        strong.appendChild(em);
+        parent.appendChild(strong);
+      } else if (r.bold) {
+        var b = document.createElement('strong');
+        b.textContent = r.text;
+        parent.appendChild(b);
+      } else if (r.italic) {
+        var it = document.createElement('em');
+        it.textContent = r.text;
+        parent.appendChild(it);
+      } else {
+        parent.appendChild(document.createTextNode(r.text));
+      }
+    }
+  }
+
+  function appendGhostDisplayRuns(parent, rawMd) {
+    var tokens = Core.parseInlineTokens(rawMd);
+    for (var i = 0; i < tokens.length; i += 1) {
+      var tok = tokens[i];
+      if (tok.kind === 'text') {
+        appendFormattedRuns(parent, tok.value);
+      } else if (tok.kind === 'alt') {
+        appendFormattedRuns(parent, tok.options[tok.active] || '');
+      } else if (tok.kind === 'ghost') {
+        appendFormattedRuns(parent, tok.text);
+      }
+    }
+  }
+
+  function renderRawVariantIntoElement(editable, rawVariant) {
+    editable.innerHTML = '';
+    var tokens = Core.parseInlineTokens(rawVariant);
+
+    for (var i = 0; i < tokens.length; i += 1) {
+      var tok = tokens[i];
+      if (tok.kind === 'text') {
+        appendFormattedRuns(editable, tok.value);
+      } else if (tok.kind === 'alt') {
+        if (i === 0) editable.appendChild(document.createTextNode('\u200B'));
+        var span = document.createElement('span');
+        span.className = 'wo-alt';
+        span.setAttribute('contenteditable', 'false');
+        span.setAttribute('data-alt-id', tok.id);
+        span.setAttribute('data-active', String(tok.active));
+        span.setAttribute('data-seed', String(hashSeed(tok.options[0] || '')));
+        span.setAttribute('data-options', encodeURIComponent(JSON.stringify(tok.options)));
+        if (tok.chordGroup) {
+          span.setAttribute('data-chord', tok.chordGroup);
+        }
+
+        var label = document.createElement('span');
+        label.className = 'wo-alt-label';
+        var displayOpt = Core.adaptOptionCaseForContext
+          ? Core.adaptOptionCaseForContext(tokens, i, tok.options[tok.active] || '')
+          : tok.options[tok.active] || '';
+        appendFormattedRuns(label, displayOpt);
+
+        var plainOpt = Core.stripMarkdownFormatting(displayOpt).trim();
+        if (plainOpt && !/\s/.test(plainOpt)) {
+          span.classList.add('wo-alt-nowrap');
+        }
+
+        var badge = document.createElement('sup');
+        badge.className = 'wo-alt-badge';
+        badge.textContent = tok.active + 1 + '/' + tok.options.length;
+
+        var dotsWrap = document.createElement('span');
+        dotsWrap.className = 'wo-alt-dots';
+        dotsWrap.setAttribute('aria-hidden', 'true');
+        dotsWrap.appendChild(document.createTextNode('\u2060'));
+        for (var d = 0; d < tok.options.length; d += 1) {
+          var dot = document.createElement('i');
+          dot.className = 'wo-alt-dot';
+          if (d === tok.active) {
+            dot.classList.add('is-active');
+            if (tok.active > 0) dot.classList.add('is-variation');
+          }
+          dotsWrap.appendChild(dot);
+        }
+
+        span.appendChild(label);
+        span.appendChild(badge);
+        span.appendChild(dotsWrap);
+        if (tok.chordGroup) {
+          var cTag = document.createElement('sup');
+          cTag.className = 'wo-alt-chord-tag';
+          cTag.textContent = '#' + tok.chordGroup;
+          span.appendChild(cTag);
+        }
+        editable.appendChild(span);
+        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      } else if (tok.kind === 'ghost') {
+        if (i === 0) editable.appendChild(document.createTextNode('\u200B'));
+        var gSpan = document.createElement('span');
+        gSpan.className = 'wo-ghost';
+        gSpan.setAttribute('contenteditable', 'false');
+        gSpan.setAttribute('data-ghost-id', tok.id);
+        gSpan.setAttribute('data-ghost-text', encodeURIComponent(tok.text));
+        appendGhostDisplayRuns(gSpan, tok.text);
+        editable.appendChild(gSpan);
+        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      }
+    }
+  }
+
+  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText) {
+    if (!editable || !phrase || phrase.length < 2) return;
+    var textNodes = [];
+    function collect(node) {
+      if (node.nodeType === 3) {
+        if (node.nodeValue) textNodes.push(node);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (
+        node.classList &&
+        (node.classList.contains('wo-alt') ||
+          node.classList.contains('wo-ghost') ||
+          node.classList.contains('wo-math') ||
+          node.classList.contains('wo-inline-image') ||
+          node.classList.contains('wo-lens-mark'))
+      ) {
+        return;
+      }
+      for (var c = 0; c < node.childNodes.length; c += 1) {
+        collect(node.childNodes[c]);
+      }
+    }
+    collect(editable);
+
+    for (var i = 0; i < textNodes.length; i += 1) {
+      var tn = textNodes[i];
+      var val = tn.nodeValue || '';
+      var idx = val.indexOf(phrase);
+      if (idx === -1) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
+      if (idx !== -1 && tn.parentNode) {
+        var before = val.slice(0, idx);
+        var mid = val.slice(idx, idx + phrase.length);
+        var after = val.slice(idx + phrase.length);
+        var wrap = document.createElement('span');
+        wrap.className = className;
+        wrap.textContent = mid;
+        if (titleText) wrap.title = titleText;
+        var parent = tn.parentNode;
+        if (before) parent.insertBefore(document.createTextNode(before), tn);
+        parent.insertBefore(wrap, tn);
+        if (after) parent.insertBefore(document.createTextNode(after), tn);
+        parent.removeChild(tn);
+        return;
+      }
+    }
+  }
+
+  function applyDecorativeOverlaysToBlock(editable, block) {
+    if (!editable || !block || block.type === 'hr') return;
+
+    // 1. Spine View split (dim supporting sentences on paragraphs)
+    if (state.spineView && block.type === 'p' && !block.ghosted) {
+      var cleanPlain = Core.stripMarkdownFormatting(Core.resolveInlineClean(block.variants[block.activeVariant] || ''));
+      var sents = Core.splitSentences(cleanPlain);
+      if (sents.length >= 2 && editable.firstChild && editable.firstChild.nodeType === 3) {
+        var firstSent = sents[0];
+        var v = editable.firstChild.nodeValue || '';
+        var endIdx = v.indexOf(firstSent);
+        if (endIdx === 0 && v.length > firstSent.length) {
+          var restVal = v.slice(firstSent.length);
+          var leadSpan = document.createElement('span');
+          leadSpan.className = 'wo-spine-lead';
+          leadSpan.textContent = firstSent;
+          var bodySpan = document.createElement('span');
+          bodySpan.className = 'wo-spine-body';
+          bodySpan.textContent = restVal;
+          var origNode = editable.firstChild;
+          editable.insertBefore(leadSpan, origNode);
+          editable.insertBefore(bodySpan, origNode);
+          editable.removeChild(origNode);
+          for (var s = editable.childNodes.length - 1; s >= 0; s -= 1) {
+            var sib = editable.childNodes[s];
+            if (sib !== leadSpan && sib !== bodySpan && sib.nodeType === 3) {
+              var bodyWrap = document.createElement('span');
+              bodyWrap.className = 'wo-spine-body';
+              editable.insertBefore(bodyWrap, sib);
+              bodyWrap.appendChild(sib);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Lab Guide inline lens marks
+    if (state.activeLabLenses && state.activeLabLenses.length > 0 && state.labLensReport) {
+      state.labLensReport.findings.forEach(function (f) {
+        if (f.blockId === block.id) {
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark', f.lensName || '');
+        }
+      });
+    }
+
+    // 2b. Style Guide inline editorial marks
+    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && state.styleReport && Array.isArray(state.styleReport.findings)) {
+      state.styleReport.findings.forEach(function (f) {
+        if (f.blockId === block.id && f.phrase) {
+          var tip = (f.guideName || 'Style') + ': ' + (f.message || f.ruleLabel || '') + (f.suggestion ? ' -> ' + f.suggestion : '');
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark', tip);
+        }
+      });
+    }
+
+    // 3. Walkthrough current cut spotlight
+    if (state.walkthroughActive && state.trimProposals[state.walkthroughIndex]) {
+      var curCut = state.trimProposals[state.walkthroughIndex];
+      if (curCut.blockId === block.id) {
+        wrapPhraseMatchesInEditable(editable, curCut.phrase, 'wo-walk-spotlight');
+      }
+    }
+
+    // 4. Spoken-Ear Pass active sentence tracker
+    if (state.earState && state.earState.active && state.earState.cues[state.earState.currentIndex]) {
+      var curCue = state.earState.cues[state.earState.currentIndex];
+      if (curCue.blockId === block.id) {
+        wrapPhraseMatchesInEditable(editable, curCue.text, 'wo-ear-active');
+      }
+    }
+  }
+
+  function serializeDomNodes(rootNode) {
+    function walk(node) {
+      if (node.nodeType === 3) {
+        return (node.nodeValue || '').replace(/[\u200B\u2060]/g, '');
+      }
+      if (node.nodeType !== 1) return '';
+      var tag = node.tagName;
+      if (node.classList && node.classList.contains('wo-alt')) {
+        var opts = [];
+        try {
+          opts = JSON.parse(decodeURIComponent(node.getAttribute('data-options') || '%5B%5D'));
+        } catch (_) {
+          opts = [];
+        }
+        var act = parseInt(node.getAttribute('data-active') || '0', 10) || 0;
+        var chordGrp = node.getAttribute('data-chord') || null;
+        var altTok = { kind: 'alt', options: opts, active: act };
+        if (chordGrp) altTok.chordGroup = chordGrp;
+        return Core.serializeInlineTokens([altTok]);
+      }
+      if (node.classList && node.classList.contains('wo-ghost')) {
+        var gText = decodeURIComponent(node.getAttribute('data-ghost-text') || '');
+        return '{~~' + gText + '~~}';
+      }
+      if (node.classList && node.classList.contains('wo-math')) {
+        var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
+        var isDisp = node.getAttribute('data-math-display') === '1';
+        return isDisp ? '$$' + tex + '$$' : '$' + tex + '$';
+      }
+      if (node.classList && node.classList.contains('wo-inline-image')) {
+        var imgSrc = decodeURIComponent(node.getAttribute('data-img-src') || '');
+        var imgAlt = decodeURIComponent(node.getAttribute('data-img-alt') || '').replace(/[\[\]\r\n]/g, ' ').trim();
+        return '![' + imgAlt + '](' + imgSrc + ')';
+      }
+      if (tag === 'BR') return '';
+
+      var inner = '';
+      for (var i = 0; i < node.childNodes.length; i += 1) {
+        inner += walk(node.childNodes[i]);
+      }
+      if (tag === 'STRONG' || tag === 'B') {
+        if (!inner) return '';
+        if (!inner.trim()) return inner;
+        return '**' + inner + '**';
+      }
+      if (tag === 'EM' || tag === 'I') {
+        if (!inner) return '';
+        if (!inner.trim()) return inner;
+        return '*' + inner + '*';
+      }
+      if (tag === 'CODE') {
+        if (!inner) return '';
+        if (!inner.trim()) return inner;
+        return '`' + inner + '`';
+      }
+      return inner;
+    }
+
+    var out = '';
+    for (var i = 0; i < rootNode.childNodes.length; i += 1) {
+      out += walk(rootNode.childNodes[i]);
+    }
+    return out;
+  }
+
+  function serializeEditableDom(editable) {
+    return serializeDomNodes(editable);
+  }
+
+  /* --------------------------------------------------------------------------
+   * Render Top-Level Views (Stats, Page Blocks, Drafts, Drawers)
+   * ------------------------------------------------------------------------*/
+
+  function updateBudgetAndSessionUi(doc, stats) {
+    var meta = ensureDocMeta(doc);
+    if (el('minWordsText')) {
+      el('minWordsText').textContent = stats.activeWords + ' words · ' + stats.activeChars + ' chars';
+    }
+    if (el('minOverflowCount')) {
+      el('minOverflowCount').textContent = String(stats.overflowCount);
+    }
+
+    var cap = Number(meta.targetWords) || 0;
+    if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
+      el('targetWordsInput').value = cap > 0 ? String(cap) : '';
+    }
+    var statusEl = el('budgetStatusText');
+    var minBadge = el('minBudgetBadge');
+    var guideBudgetBtn = el('guideBudgetTrimBtn');
+    if (cap > 0) {
+      var diff = stats.activeWords - cap;
+      var msg =
+        diff > 0
+          ? diff + ' words over ' + cap + 'w cap'
+          : Math.abs(diff) + ' words under ' + cap + 'w cap';
+      if (statusEl) {
+        statusEl.textContent = msg;
+        statusEl.classList.toggle('is-over', diff > 0);
+      }
+      if (minBadge) {
+        minBadge.textContent = stats.activeWords + '/' + cap + 'w';
+        minBadge.classList.toggle('is-over', diff > 0);
+        minBadge.classList.remove('wo-hidden');
+      }
+      if (guideBudgetBtn) {
+        guideBudgetBtn.classList.toggle('wo-hidden', diff <= 0);
+        guideBudgetBtn.textContent = diff > 0 ? 'Cut to ' + cap + 'w (-' + diff + 'w)' : 'On Budget';
+      }
+    } else {
+      if (statusEl) {
+        statusEl.textContent = 'No target cap set';
+        statusEl.classList.remove('is-over');
+      }
+      if (minBadge) minBadge.classList.add('wo-hidden');
+      if (guideBudgetBtn) guideBudgetBtn.classList.add('wo-hidden');
+    }
+
+    if (el('sessionStatsText')) {
+      var ss = meta.sessionStats || {};
+      el('sessionStatsText').textContent =
+        'Session: +' + (ss.drafted || 0) + ' edits · ' + (ss.ghosted || 0) + ' ghosted · ' + (ss.settled || 0) + ' settled';
+    }
+  }
+
+  function refreshStatsAndLabIndicators() {
+    var doc = activeDoc();
+    if (!doc) return;
+    var stats = Core.computeDocumentStats(doc);
+    el('statsSummaryText').textContent =
+      stats.activeWords + ' word' + (stats.activeWords === 1 ? '' : 's') + ' · ' + stats.readingTimeMinutes + ' min';
+    el('statActiveWords').textContent = String(stats.activeWords);
+    el('statReadingTime').textContent = stats.readingTimeMinutes + 'm';
+    el('statSentences').textContent = String(stats.sentences);
+    el('statActiveChars').textContent = String(stats.activeChars);
+    el('statGhostedWords').textContent = String(stats.ghostedWords);
+    el('statAlternatives').textContent = String(stats.alternativeCount);
+    el('overflowBadge').textContent = String(stats.overflowCount);
+
+    updateBudgetAndSessionUi(doc, stats);
+
+    var lab = Core.analyzeLab(doc);
+    state.labReport = lab;
+    el('labBadge').textContent = String(lab.summary.totalFindings);
+
+    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
+      state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
+      updateLabGuideLensBadges();
+    } else {
+      state.labLensReport = null;
+    }
+
+    if (state.craftCadence && Core.analyzeCadence) {
+      state.cadenceReport = Core.analyzeCadence(doc);
+    } else {
+      state.cadenceReport = null;
+    }
+    if (state.craftAbstract && Core.analyzeAbstraction) {
+      state.abstractReport = Core.analyzeAbstraction(doc);
+    } else {
+      state.abstractReport = [];
+    }
+
+    if (state.labOpen) {
+      renderLabDrawer();
+    }
+    if (state.overflowOpen) {
+      renderOverflowDrawer();
+    }
+    applyLabMarkersToBlocks();
+  }
+
+  function applyLabMarkersToBlocks() {
+    var container = el('editorContainer');
+    if (!container) return;
+    var severityByBlock = {};
+    if (state.labOpen && state.labReport) {
+      state.labReport.findings.forEach(function (f) {
+        if (f.severity === 'high') {
+          severityByBlock[f.blockId] = 'high';
+        } else if (f.severity === 'warn' && severityByBlock[f.blockId] !== 'high') {
+          severityByBlock[f.blockId] = 'warn';
+        }
+      });
+    }
+    var nodes = container.querySelectorAll('.wo-block');
+    var touchedFlags = [];
+    for (var t = 0; t < nodes.length; t += 1) {
+      var tBid = nodes[t].getAttribute('data-block-id');
+      touchedFlags.push(Boolean(state.sessionTouchedBlocks[tBid]));
+    }
+    for (var i = 0; i < nodes.length; i += 1) {
+      var bid = nodes[i].getAttribute('data-block-id');
+      var sev = severityByBlock[bid];
+      var touched = touchedFlags[i];
+      var prevTouched = i > 0 && touchedFlags[i - 1];
+      var nextTouched = i + 1 < nodes.length && touchedFlags[i + 1];
+      nodes[i].classList.toggle('is-lab-high', sev === 'high');
+      nodes[i].classList.toggle('is-lab-warn', sev === 'warn');
+      nodes[i].classList.toggle('is-session-touched', touched);
+      nodes[i].classList.toggle('is-ink-start', touched && !prevTouched);
+      nodes[i].classList.toggle('is-ink-mid', touched && prevTouched && nextTouched);
+      nodes[i].classList.toggle('is-ink-end', touched && !nextTouched);
+      if (
+        touched &&
+        nextTouched &&
+        typeof nodes[i].getBoundingClientRect === 'function' &&
+        typeof nodes[i + 1].getBoundingClientRect === 'function'
+      ) {
+        var curRect = nodes[i].getBoundingClientRect();
+        var nextRect = nodes[i + 1].getBoundingClientRect();
+        var rawGap = nextRect.top - curRect.bottom;
+        var gapPx = rawGap > 0 ? Math.round(rawGap + 2) + 'px' : '18px';
+        nodes[i].style.setProperty('--wo-ink-gap', gapPx);
+      } else {
+        nodes[i].style.removeProperty('--wo-ink-gap');
+      }
+    }
+  }
+
+  function renderDraftsList() {
+    var list = el('draftsList');
+    if (!list) return;
+    list.innerHTML = '';
+    el('draftsCountLabel').textContent = 'Drafts (' + state.docs.length + ')';
+
+    state.docs.forEach(function (d) {
+      var row = document.createElement('div');
+      row.className = 'wo-draft-row' + (d.id === state.activeDocId ? ' is-current' : '');
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-draft-select';
+      var stats = Core.computeDocumentStats(d);
+
+      var titleSpan = document.createElement('span');
+      titleSpan.className = 'wo-draft-select-title';
+      titleSpan.textContent = d.title || 'Untitled';
+
+      var metaSpan = document.createElement('span');
+      metaSpan.className = 'wo-draft-select-meta';
+      metaSpan.textContent = stats.activeWords + ' words · ' + d.overflow.length + ' overflow';
+
+      btn.appendChild(titleSpan);
+      btn.appendChild(metaSpan);
+      btn.addEventListener('click', function () {
+        switchDraft(d.id);
+        el('draftsMenu').classList.add('wo-hidden');
+      });
+      row.appendChild(btn);
+
+      if (state.docs.length > 1) {
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'wo-icon-btn wo-icon-btn-sm';
+        del.title = 'Delete draft';
+        del.textContent = '×';
+        del.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          deleteDraft(d.id);
+        });
+        row.appendChild(del);
+      }
+
+      list.appendChild(row);
+    });
+  }
+
+  function renderBlockGutterDecorations(gutter, block) {
+    var oldRail = gutter.querySelector('.wo-para-rail');
+    if (oldRail && oldRail.parentNode) oldRail.parentNode.removeChild(oldRail);
+    var oldStumble = gutter.querySelector('.wo-ear-stumble-badge');
+    if (oldStumble && oldStumble.parentNode) oldStumble.parentNode.removeChild(oldStumble);
+
+    if (state.earState && Array.isArray(state.earState.stumbles) && state.earState.stumbles.length > 0) {
+      var stumbleForBlk = state.earState.stumbles.find(function (s) {
+        return s.blockId === block.id;
+      });
+      if (stumbleForBlk) {
+        var stBtn = document.createElement('button');
+        stBtn.type = 'button';
+        stBtn.className = 'wo-ear-stumble-badge';
+        stBtn.textContent = 'Ear!';
+        stBtn.title = 'Ear stumble — click to open phrasing alternatives';
+        stBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          openBlockAltPopover(block.id, stBtn);
+        });
+        gutter.insertBefore(stBtn, gutter.firstChild);
+      }
+    }
+
+    if (block.variants.length > 1) {
+      var rail = document.createElement('div');
+      rail.className = 'wo-para-rail';
+      rail.title = 'Paragraph variation track';
+
+      var dots = document.createElement('div');
+      dots.className = 'wo-para-rail-dots';
+      for (var d = 0; d < block.variants.length; d += 1) {
+        (function (takeIdx) {
+          var dot = document.createElement('span');
+          dot.className = 'wo-para-rail-dot' + (takeIdx === block.activeVariant ? ' is-active' : '');
+          dot.title = 'Switch to paragraph take ' + (takeIdx + 1);
+          dot.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            var blk = findBlock(activeDoc(), block.id);
+            if (!blk) return;
+            blk.activeVariant = takeIdx;
+            renderSingleBlock(block.id);
+            if (state.altTarget && state.altTarget.blockId === block.id) {
+              if (state.altTarget.mode === 'block') renderAltPopoverContent();
+              else {
+                el('altPopover').classList.add('wo-hidden');
+                el('altPopover').classList.remove('is-docked');
+                state.altTarget = null;
+              }
+            }
+            if (Audio) Audio.playTick(takeIdx);
+            scheduleSave();
+          });
+          dots.appendChild(dot);
+        })(d);
+      }
+
+      var bar = document.createElement('div');
+      bar.className = 'wo-para-rail-bar';
+      rail.appendChild(dots);
+      rail.appendChild(bar);
+      gutter.insertBefore(rail, gutter.firstChild);
+    }
+  }
+
+  function renderBlockCadenceRail(blockEl, block) {
+    var old = blockEl.querySelector('.wo-cadence-rail');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (!state.craftCadence && !state.craftAbstract) return;
+
+    var cadRow = null;
+    if (state.cadenceReport && Array.isArray(state.cadenceReport.blocks)) {
+      cadRow = state.cadenceReport.blocks.find(function (r) {
+        return r.blockId === block.id;
+      });
+    }
+    var absRow = null;
+    if (Array.isArray(state.abstractReport)) {
+      absRow = state.abstractReport.find(function (a) {
+        return a.blockId === block.id;
+      });
+    }
+    if (!cadRow && !absRow) return;
+
+    var rail = document.createElement('div');
+    rail.className = 'wo-cadence-rail';
+
+    if (cadRow && Array.isArray(cadRow.sentences)) {
+      cadRow.sentences.forEach(function (s, idx) {
+        var row = document.createElement('div');
+        row.className = 'wo-cadence-bar-row';
+        var bar = document.createElement('div');
+        bar.className =
+          'wo-cadence-bar' +
+          (cadRow.isMonotonous && cadRow.monoRange && idx >= cadRow.monoRange[0] && idx <= cadRow.monoRange[1]
+            ? ' is-mono'
+            : '');
+        bar.style.width = Math.max(6, Math.min(34, s.words)) + 'px';
+        var len = document.createElement('span');
+        len.className = 'wo-cadence-len';
+        len.textContent = s.words + 'w';
+        row.appendChild(bar);
+        row.appendChild(len);
+        rail.appendChild(row);
+      });
+    }
+
+    if (absRow) {
+      var pill = document.createElement('span');
+      pill.className = 'wo-abstract-pill' + (absRow.isAbstractHeavy ? ' is-cool' : '');
+      pill.textContent = absRow.concretePct + '% concrete';
+      rail.appendChild(pill);
+    }
+
+    var editable = blockEl.querySelector('.wo-editable');
+    if (editable) blockEl.insertBefore(rail, editable);
+    else blockEl.appendChild(rail);
+  }
+
+  function moveBlock(blockId, delta) {
+    var doc = activeDoc();
+    var idx = findBlockIndex(doc, blockId);
+    if (idx === -1) return false;
+    var nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= doc.blocks.length) return false;
+    pushUndoSnapshot();
+    var item = doc.blocks.splice(idx, 1)[0];
+    doc.blocks.splice(nextIdx, 0, item);
+    renderPageBlocks();
+    saveToStorage();
+    showToast(delta < 0 ? 'Moved paragraph up' : 'Moved paragraph down');
+    return true;
+  }
+
+  function renderPageBlocks() {
+    var doc = activeDoc();
+    if (!doc) return;
+
+    if (state.craftCadence && Core.analyzeCadence) state.cadenceReport = Core.analyzeCadence(doc);
+    else state.cadenceReport = null;
+    if (state.craftAbstract && Core.analyzeAbstraction) state.abstractReport = Core.analyzeAbstraction(doc);
+    else state.abstractReport = [];
+    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
+      state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
+    } else {
+      state.labLensReport = null;
+    }
+    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && Core.analyzeStyleGuides) {
+      if (!state.styleReport) state.styleReport = Core.analyzeStyleGuides(doc, state.activeStyleGuides);
+    } else {
+      state.styleReport = null;
+    }
+
+    el('docTitleInput').value = doc.title || 'Untitled';
+    var container = el('editorContainer');
+    container.innerHTML = '';
+
+    var olCounter = 0;
+    for (var i = 0; i < doc.blocks.length; i += 1) {
+      var block = doc.blocks[i];
+      if (block.type === 'ol') olCounter += 1;
+      else olCounter = 0;
+
+      var blockEl = document.createElement('div');
+      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '');
+      if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
+      blockEl.setAttribute('data-block-id', block.id);
+      blockEl.setAttribute('data-type', block.type);
+
+      // Drag-drop Overflow card directly onto a draft block
+      (function (bId, bNode) {
+        bNode.addEventListener('dragover', function (ev) {
+          if (state.draggedOverflowId) ev.preventDefault();
+        });
+        bNode.addEventListener('drop', function (ev) {
+          var ovId = state.draggedOverflowId;
+          if (!ovId && ev.dataTransfer) ovId = ev.dataTransfer.getData('text/wo-overflow-id');
+          if (!ovId) return;
+          ev.preventDefault();
+          state.draggedOverflowId = null;
+          state.activeBlockId = bId;
+          insertOverflowCard(ovId);
+        });
+      })(block.id, blockEl);
+
+      // Left Margin Gutter
+      var gutter = document.createElement('div');
+      gutter.className = 'wo-block-gutter';
+      var gutterBtn = document.createElement('button');
+      gutterBtn.type = 'button';
+      gutterBtn.className = 'wo-gutter-btn';
+      gutterBtn.title = 'Block actions & paragraph alternatives';
+
+      if (block.variants.length > 1) {
+        gutterBtn.classList.add('has-badge', 'has-alts');
+        gutterBtn.textContent = block.activeVariant + 1 + '/' + block.variants.length;
+      } else {
+        gutterBtn.textContent = '⋮';
+      }
+
+      (function (bId) {
+        gutterBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var blk = findBlock(activeDoc(), bId);
+          if (blk && blk.variants.length > 1 && !ev.shiftKey) {
+            openBlockAltPopover(bId, gutterBtn);
+          } else {
+            openBlockMenu(bId, gutterBtn);
+          }
+        });
+      })(block.id);
+
+      gutter.appendChild(gutterBtn);
+      renderBlockGutterDecorations(gutter, block);
+      blockEl.appendChild(gutter);
+
+      // Spine Reorder Controls
+      var spineCtrl = document.createElement('div');
+      spineCtrl.className = 'wo-spine-controls';
+      var upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'wo-spine-move';
+      upBtn.textContent = '↑';
+      upBtn.title = 'Move paragraph up';
+      var downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'wo-spine-move';
+      downBtn.textContent = '↓';
+      downBtn.title = 'Move paragraph down';
+      (function (bId) {
+        upBtn.addEventListener('click', function () {
+          moveBlock(bId, -1);
+        });
+        downBtn.addEventListener('click', function () {
+          moveBlock(bId, 1);
+        });
+      })(block.id);
+      spineCtrl.appendChild(upBtn);
+      spineCtrl.appendChild(downBtn);
+      blockEl.appendChild(spineCtrl);
+
+      if (block.type === 'ul') {
+        var bullet = document.createElement('span');
+        bullet.className = 'wo-list-marker';
+        bullet.textContent = '•';
+        blockEl.appendChild(bullet);
+      } else if (block.type === 'ol') {
+        var num = document.createElement('span');
+        num.className = 'wo-list-marker';
+        num.textContent = olCounter + '.';
+        blockEl.appendChild(num);
+      }
+
+      if (block.type === 'hr') {
+        var hr = document.createElement('div');
+        hr.className = 'wo-hr-line';
+        blockEl.appendChild(hr);
+      } else {
+        var editable = createEditableContent(block);
+        wireEditableEvents(editable, block.id);
+        blockEl.appendChild(editable);
+        applyDecorativeOverlaysToBlock(editable, block);
+      }
+
+      renderBlockCadenceRail(blockEl, block);
+      container.appendChild(blockEl);
+    }
+
+    refreshStatsAndLabIndicators();
+    if (typeof refreshMultiBlockSelectionClasses === 'function') refreshMultiBlockSelectionClasses();
+    if (state.altTarget && state.altTarget.mode === 'inline' && typeof syncAltTargetDomIdsForBlock === 'function') {
+      syncAltTargetDomIdsForBlock(state.altTarget.blockId);
+    }
+    renderDraftsList();
+  }
+
+  function renderSingleBlock(blockId) {
+    var doc = activeDoc();
+    var block = findBlock(doc, blockId);
+    if (!block) return;
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    if (!blockEl) {
+      renderPageBlocks();
+      return;
+    }
+
+    if (state.craftCadence && Core.analyzeCadence) state.cadenceReport = Core.analyzeCadence(doc);
+    if (state.craftAbstract && Core.analyzeAbstraction) state.abstractReport = Core.analyzeAbstraction(doc);
+    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
+      state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
+    }
+    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && Core.analyzeStyleGuides) {
+      if (!state.styleReport) state.styleReport = Core.analyzeStyleGuides(doc, state.activeStyleGuides);
+    } else {
+      state.styleReport = null;
+    }
+
+    var editable = blockEl.querySelector('.wo-editable');
+    if (editable && block.type !== 'hr') {
+      renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
+      applyDecorativeOverlaysToBlock(editable, block);
+    }
+    var gutter = blockEl.querySelector('.wo-block-gutter');
+    var gutterBtn = blockEl.querySelector('.wo-gutter-btn');
+    if (gutterBtn) {
+      gutterBtn.classList.remove('has-badge', 'has-alts', 'is-ghost-badge');
+      if (block.variants.length > 1) {
+        gutterBtn.classList.add('has-badge', 'has-alts');
+        gutterBtn.textContent = block.activeVariant + 1 + '/' + block.variants.length;
+      } else {
+        gutterBtn.textContent = '⋮';
+      }
+    }
+    if (gutter) renderBlockGutterDecorations(gutter, block);
+    renderBlockCadenceRail(blockEl, block);
+    blockEl.classList.toggle('is-ghosted', Boolean(block.ghosted));
+    blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
+    blockEl.setAttribute('data-type', block.type);
+    refreshStatsAndLabIndicators();
+    if (typeof syncAltTargetDomIdsForBlock === 'function') syncAltTargetDomIdsForBlock(blockId);
+  }
+
+  function focusBlock(blockId, atEnd) {
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
+    if (!blockEl) return;
+    blockEl.focus();
+    try {
+      var range = document.createRange();
+      var sel = window.getSelection();
+      range.selectNodeContents(blockEl);
+      range.collapse(!atEnd);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (_) {
+      // ignore in headless DOM
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
+   * ------------------------------------------------------------------------*/
+
+  function isCaretAtStart(editable) {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return false;
+    var range = sel.getRangeAt(0);
+    if (!range.collapsed) return false;
+    var probe = range.cloneRange();
+    probe.selectNodeContents(editable);
+    probe.setEnd(range.startContainer, range.startOffset);
+    return probe.toString().replace(/\u200B/g, '').length === 0;
+  }
+
+  function isCaretAtEnd(editable) {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return false;
+    var range = sel.getRangeAt(0);
+    if (!range.collapsed) return false;
+    try {
+      var probe = range.cloneRange();
+      probe.selectNodeContents(editable);
+      probe.setStart(range.endContainer, range.endOffset);
+      return probe.toString().replace(/\u200B/g, '').length === 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isOffsetInsideMathOrCode(textBefore) {
+    var inCode = false;
+    var inDisplayMath = false;
+    var inInlineMath = false;
+    for (var i = 0; i < textBefore.length; i += 1) {
+      var ch = textBefore[i];
+      if (ch === '\\') {
+        i += 1;
+        continue;
+      }
+      if (!inDisplayMath && !inInlineMath && ch === '`') {
+        inCode = !inCode;
+        continue;
+      }
+      if (!inCode && ch === '$') {
+        if (!inInlineMath && textBefore[i + 1] === '$') {
+          inDisplayMath = !inDisplayMath;
+          i += 1;
+        } else if (!inDisplayMath) {
+          inInlineMath = !inInlineMath;
+        }
+      }
+    }
+    return inCode || inDisplayMath || inInlineMath;
+  }
+
+  function applyLiveSmartTypographyAtCaret(editable, block) {
+    if (!state.settings || state.settings.smartTypography === false) return;
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return;
+    var range = sel.getRangeAt(0);
+    var node = range.startContainer;
+    if (!node || node.nodeType !== 3 || !editable.contains(node)) return;
+
+    var curEl = node.parentElement;
+    while (curEl && curEl !== editable) {
+      if (
+        curEl.tagName === 'CODE' ||
+        curEl.tagName === 'PRE' ||
+        (curEl.classList &&
+          (curEl.classList.contains('wo-math') ||
+            curEl.classList.contains('wo-alt') ||
+            curEl.classList.contains('wo-ghost') ||
+            curEl.classList.contains('wo-inline-image')))
+      ) {
+        return;
+      }
+      curEl = curEl.parentElement;
+    }
+
+    var val = node.nodeValue || '';
+    var offset = range.startOffset;
+    if (offset <= 0 || offset > val.length) return;
+    var before = val.slice(0, offset);
+    var after = val.slice(offset);
+
+    if (isOffsetInsideMathOrCode(before)) return;
+    if (/https?:\/\/[^\s]*$/i.test(before)) return;
+    if (/!\[[^\]]*\]\([^\)]*$/.test(before)) return;
+    if (block && block.type === 'p' && /^\s*-{1,3}$/.test(val)) return;
+
+    var nextBefore = before;
+    if (/\u2013-$/.test(before)) {
+      nextBefore = before.slice(0, -2) + '\u2014';
+    } else if (/---$/.test(before)) {
+      nextBefore = before.slice(0, -3) + '\u2014';
+    } else if (/(?:^|[^\-\u2013\u2014])--$/.test(before)) {
+      nextBefore = before.slice(0, -2) + '\u2013';
+    } else if (/\.\.\.$/.test(before)) {
+      nextBefore = before.slice(0, -3) + '\u2026';
+    } else if (/\(c\)$/i.test(before)) {
+      nextBefore = before.slice(0, -3) + '\u00a9';
+    } else if (/\(r\)$/i.test(before)) {
+      nextBefore = before.slice(0, -3) + '\u00ae';
+    } else if (/\(tm\)$/i.test(before)) {
+      nextBefore = before.slice(0, -4) + '\u2122';
+    } else if (/->$/.test(before)) {
+      nextBefore = before.slice(0, -2) + '\u2192';
+    } else if (/<-$/.test(before)) {
+      nextBefore = before.slice(0, -2) + '\u2190';
+    } else if (/\+-$/.test(before)) {
+      nextBefore = before.slice(0, -2) + '\u00b1';
+    } else if (before.endsWith('"')) {
+      var prevDbl = before.length >= 2 ? before[before.length - 2] : '';
+      var isOpenDbl = !prevDbl || /[\s(\[\u2014\u2013\u2018]/.test(prevDbl);
+      nextBefore = before.slice(0, -1) + (isOpenDbl ? '\u201c' : '\u201d');
+    } else if (before.endsWith("'")) {
+      var prevSgl = before.length >= 2 ? before[before.length - 2] : '';
+      var isOpenSgl = !prevSgl || /[\s(\[\u201c\u2014\u2013]/.test(prevSgl);
+      nextBefore = before.slice(0, -1) + (isOpenSgl ? '\u2018' : '\u2019');
+    }
+
+    if (nextBefore !== before) {
+      node.nodeValue = nextBefore + after;
+      try {
+        var nextRange = document.createRange();
+        nextRange.setStart(node, nextBefore.length);
+        nextRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+      } catch (_) {
+        // ignore selection restore error in headless DOM
+      }
+    }
+  }
+
+  function wireEditableEvents(editable, blockId) {
+    var dirtySinceFocus = false;
+
+    editable.addEventListener('focus', function () {
+      state.activeBlockId = blockId;
+      dirtySinceFocus = false;
+    });
+
+    editable.addEventListener('blur', function () {
+      if (
+        dirtySinceFocus &&
+        (state.spineView ||
+          (state.activeLabLenses && state.activeLabLenses.length > 0) ||
+          (state.activeStyleGuides && state.activeStyleGuides.length > 0) ||
+          state.walkthroughActive)
+      ) {
+        if (state.styleReport && state.styleReport.source !== 'ai') {
+          state.styleReport = null;
+        }
+        renderSingleBlock(blockId);
+      }
+      dirtySinceFocus = false;
+    });
+
+    editable.addEventListener('beforeinput', function (ev) {
+      if (ev && ev.inputType === 'formatBold') {
+        ev.preventDefault();
+        toggleFormatOnSelection('**');
+        return;
+      }
+      if (ev && ev.inputType === 'formatItalic') {
+        ev.preventDefault();
+        toggleFormatOnSelection('*');
+        return;
+      }
+      var now = Date.now();
+      if (now - state.lastTypingUndoAt > 1200) {
+        pushUndoSnapshot();
+        state.lastTypingUndoAt = now;
+        markSessionActivity(blockId, 'drafted');
+      }
+    });
+
+    editable.addEventListener('input', function (ev) {
+      dirtySinceFocus = true;
+      var doc = activeDoc();
+      var block = findBlock(doc, blockId);
+      if (!block) return;
+
+      var liveSel = window.getSelection && window.getSelection();
+      if (liveSel && liveSel.rangeCount > 0 && liveSel.isCollapsed) {
+        var liveNode = liveSel.getRangeAt(0).startContainer;
+        if (
+          liveNode &&
+          liveNode.nodeType === 3 &&
+          liveNode.nodeValue &&
+          liveNode.nodeValue.indexOf('\u200B') !== -1 &&
+          liveNode.nodeValue.replace(/[\u200B\u2060]/g, '').length > 0
+        ) {
+          var curOff = liveSel.getRangeAt(0).startOffset;
+          var beforeCaretClean = liveNode.nodeValue.slice(0, curOff).replace(/\u200B/g, '');
+          liveNode.nodeValue = liveNode.nodeValue.replace(/\u200B/g, '');
+          try {
+            var cleanedRange = document.createRange();
+            cleanedRange.setStart(liveNode, Math.min(beforeCaretClean.length, liveNode.nodeValue.length));
+            cleanedRange.collapse(true);
+            liveSel.removeAllRanges();
+            liveSel.addRange(cleanedRange);
+          } catch (_) {
+            // ignore
+          }
+        }
+      }
+
+      if (!ev || (!ev.isComposing && String(ev.inputType || '').indexOf('delete') !== 0)) {
+        applyLiveSmartTypographyAtCaret(editable, block);
+      }
+
+      state.sessionTouchedBlocks[blockId] = true;
+      var blockNode = editable.closest ? editable.closest('.wo-block') : null;
+      if (blockNode) blockNode.classList.add('is-session-touched');
+      applyLabMarkersToBlocks();
+
+      var serialized = serializeEditableDom(editable);
+      block.variants[block.activeVariant] = serialized;
+
+      // Markdown block prefix shortcuts when starting a paragraph
+      if (block.type === 'p') {
+        var prefixMatch = null;
+        if (/^###\s/.test(serialized)) prefixMatch = { type: 'h3', rest: serialized.slice(4) };
+        else if (/^##\s/.test(serialized)) prefixMatch = { type: 'h2', rest: serialized.slice(3) };
+        else if (/^#\s/.test(serialized)) prefixMatch = { type: 'h1', rest: serialized.slice(2) };
+        else if (/^>\s/.test(serialized)) prefixMatch = { type: 'quote', rest: serialized.slice(2) };
+        else if (/^[-*]\s/.test(serialized)) prefixMatch = { type: 'ul', rest: serialized.slice(2) };
+        else if (/^1\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.slice(3) };
+        else if (/^---\s*$/.test(serialized)) prefixMatch = { type: 'hr', rest: '---' };
+
+        if (prefixMatch) {
+          block.type = prefixMatch.type;
+          block.variants[block.activeVariant] = prefixMatch.rest;
+          if (prefixMatch.type === 'hr') {
+            var idx = findBlockIndex(doc, blockId);
+            var nextBlk = Core.createBlock('p', ['']);
+            doc.blocks.splice(idx + 1, 0, nextBlk);
+            renderPageBlocks();
+            focusBlock(nextBlk.id, false);
+          } else {
+            renderPageBlocks();
+            focusBlock(blockId, false);
+          }
+          scheduleSave();
+          return;
+        }
+      }
+
+      // Sync title if editing first H1
+      if (block.type === 'h1' && findBlockIndex(doc, blockId) === 0 && !block.ghosted) {
+        var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
+        if (cleanTitle) {
+          doc.title = cleanTitle;
+          el('docTitleInput').value = cleanTitle;
+        }
+      }
+
+      refreshStatsAndLabIndicators();
+
+      if (state.altTarget && state.altTarget.blockId === blockId && !el('altPopover').classList.contains('wo-hidden')) {
+        if (state.altTarget.mode === 'block') {
+          var activeRow = el('altOptionsList') ? el('altOptionsList').querySelector('.wo-alt-option-row.is-active .wo-alt-option-input') : null;
+          if (activeRow && document.activeElement !== activeRow) {
+            activeRow.value = block.variants[block.activeVariant] || '';
+            autoSizeAltTextarea(activeRow);
+          }
+          if (el('altBlindSettleBtn')) {
+            el('altBlindSettleBtn').disabled = countDistinctCleanOptions(block.variants) < 2;
+          }
+        } else {
+          renderAltPopoverContent();
+        }
+      }
+
+      scheduleSave();
+    });
+
+    editable.addEventListener('keydown', function (ev) {
+      var doc = activeDoc();
+      var idx = findBlockIndex(doc, blockId);
+      if (idx === -1) return;
+      var block = doc.blocks[idx];
+
+      if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+        ev.preventDefault();
+        if (typeof deleteMultiSelectedBlocks === 'function') deleteMultiSelectedBlocks();
+        return;
+      }
+
+      if (ev.shiftKey && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+        var deltaStep = ev.key === 'ArrowDown' ? 1 : -1;
+        if (
+          state.multiBlockSelection ||
+          (deltaStep > 0 && isCaretAtEnd(editable)) ||
+          (deltaStep < 0 && isCaretAtStart(editable))
+        ) {
+          if (typeof extendMultiBlockSelectionByStep === 'function') {
+            ev.preventDefault();
+            extendMultiBlockSelectionByStep(blockId, deltaStep);
+            return;
+          }
+        }
+      }
+
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
+        ev.preventDefault();
+        pushUndoSnapshot();
+        var nextType = block.type === 'ul' || block.type === 'ol' ? block.type : 'p';
+        var tailText = '';
+        try {
+          var sel = window.getSelection();
+          if (sel && sel.rangeCount > 0) {
+            var range = sel.getRangeAt(0);
+            var afterRange = range.cloneRange();
+            afterRange.setStart(range.endContainer, range.endOffset);
+            afterRange.setEnd(editable, editable.childNodes.length);
+            var frag = afterRange.extractContents();
+            var tmp = document.createElement('div');
+            tmp.appendChild(frag);
+            tailText = serializeEditableDom(tmp);
+            block.variants[block.activeVariant] = serializeEditableDom(editable);
+          }
+        } catch (_) {
+          // fallback: create empty paragraph below
+        }
+        if ((block.type === 'ul' || block.type === 'ol') && block.variants[block.activeVariant].trim() === '' && tailText === '') {
+          block.type = 'p';
+          renderPageBlocks();
+          focusBlock(block.id, false);
+          scheduleSave();
+          return;
+        }
+        var newBlk = Core.createBlock(nextType, [tailText]);
+        doc.blocks.splice(idx + 1, 0, newBlk);
+        renderPageBlocks();
+        focusBlock(newBlk.id, false);
+        scheduleSave();
+        return;
+      }
+
+      if (ev.key === 'Backspace' && isCaretAtStart(editable)) {
+        if (block.type !== 'p') {
+          ev.preventDefault();
+          pushUndoSnapshot();
+          block.type = 'p';
+          renderPageBlocks();
+          focusBlock(block.id, false);
+          scheduleSave();
+          return;
+        }
+        if (idx > 0 && doc.blocks[idx - 1].type !== 'hr') {
+          ev.preventDefault();
+          pushUndoSnapshot();
+          var prev = doc.blocks[idx - 1];
+          var curText = serializeEditableDom(editable);
+          prev.variants[prev.activeVariant] = (prev.variants[prev.activeVariant] || '') + curText;
+          doc.blocks.splice(idx, 1);
+          renderPageBlocks();
+          focusBlock(prev.id, true);
+          scheduleSave();
+          return;
+        }
+      }
+
+      if (ev.key === 'ArrowUp' && !state.hoveredAlt && !ev.shiftKey && isCaretAtStart(editable) && idx > 0) {
+        var targetPrev = doc.blocks[idx - 1];
+        if (targetPrev.type !== 'hr') {
+          ev.preventDefault();
+          focusBlock(targetPrev.id, true);
+        }
+      }
+    });
+
+    // Click inline alt, ghost, math, or inline image span
+    editable.addEventListener('click', function (ev) {
+      var altSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-alt') : null;
+      if (altSpan) {
+        ev.stopPropagation();
+        var altId = altSpan.getAttribute('data-alt-id');
+        if (ev.altKey) {
+          cycleInlineAlt(blockId, altId, 1);
+        } else {
+          openInlineAltPopover(blockId, altId, altSpan);
+        }
+        return;
+      }
+
+      var ghostSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-ghost') : null;
+      if (ghostSpan) {
+        ev.stopPropagation();
+        openGhostPopover(blockId, ghostSpan.getAttribute('data-ghost-id'), ghostSpan);
+        return;
+      }
+
+      var mathSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-math') : null;
+      if (mathSpan && typeof openMathPopover === 'function') {
+        ev.stopPropagation();
+        openMathPopover(blockId, mathSpan);
+        return;
+      }
+
+      var imgSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-inline-image') : null;
+      if (imgSpan && typeof openImagePopover === 'function') {
+        ev.stopPropagation();
+        openImagePopover(blockId, imgSpan);
+      }
+    });
+
+    editable.addEventListener('paste', function (ev) {
+      if (!ev.clipboardData || !ev.clipboardData.items || typeof insertImageFiles !== 'function') return;
+      var imgFiles = [];
+      for (var c = 0; c < ev.clipboardData.items.length; c += 1) {
+        var item = ev.clipboardData.items[c];
+        if (item.kind === 'file' && item.type && item.type.indexOf('image/') === 0) {
+          var f = item.getAsFile();
+          if (f) imgFiles.push(f);
+        }
+      }
+      if (imgFiles.length > 0) {
+        ev.preventDefault();
+        insertImageFiles(imgFiles, blockId);
+      }
+    });
+
+    editable.addEventListener('drop', function (ev) {
+      if (!ev.dataTransfer || !ev.dataTransfer.files || ev.dataTransfer.files.length === 0 || typeof insertImageFiles !== 'function') return;
+      var imgFiles = [];
+      for (var fIdx = 0; fIdx < ev.dataTransfer.files.length; fIdx += 1) {
+        var file = ev.dataTransfer.files[fIdx];
+        if (file && file.type && file.type.indexOf('image/') === 0) imgFiles.push(file);
+      }
+      if (imgFiles.length > 0) {
+        ev.preventDefault();
+        insertImageFiles(imgFiles, blockId);
+      }
+    });
+
+    editable.addEventListener('mouseover', function (ev) {
+      var altSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-alt') : null;
+      if (altSpan) {
+        state.hoveredAlt = { blockId: blockId, altId: altSpan.getAttribute('data-alt-id') };
+      }
+    });
+
+    editable.addEventListener('mouseout', function (ev) {
+      var altSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-alt') : null;
+      if (altSpan && (!ev.relatedTarget || !altSpan.contains(ev.relatedTarget))) {
+        state.hoveredAlt = null;
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+   * Selection Toolbar & Text Range Helpers
+   * ------------------------------------------------------------------------*/
+
+  function positionFloatingElement(node, rect, preferAbove) {
+    if (!node || !rect) return;
+    var vw = window.innerWidth || 1024;
+    var vh = window.innerHeight || 768;
+    var width = node.offsetWidth || 320;
+    var left = Math.max(12, Math.min(rect.left, vw - width - 12));
+    var top = preferAbove ? rect.top - 42 : rect.bottom + 8;
+    if (top < 60) top = rect.bottom + 8;
+    if (top + 220 > vh && !preferAbove) top = Math.max(60, vh - 260);
+    node.style.left = Math.round(left) + 'px';
+    node.style.top = Math.round(top) + 'px';
+  }
+
+  function isRangeEndAtStartOfEditable(editable, range) {
+    try {
+      var probe = document.createRange();
+      probe.selectNodeContents(editable);
+      probe.setEnd(range.endContainer, range.endOffset);
+      return probe.toString().replace(/\u200B/g, '').length === 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getMultiSelectedBlockRange() {
+    if (!state.multiBlockSelection) return null;
+    var doc = activeDoc();
+    if (!doc) return null;
+    var aIdx = findBlockIndex(doc, state.multiBlockSelection.anchorBlockId);
+    var fIdx = findBlockIndex(doc, state.multiBlockSelection.focusBlockId);
+    if (aIdx === -1 || fIdx === -1) return null;
+    var lo = Math.min(aIdx, fIdx);
+    var hi = Math.max(aIdx, fIdx);
+    return {
+      lo: lo,
+      hi: hi,
+      blocks: doc.blocks.slice(lo, hi + 1)
+    };
+  }
+
+  function refreshMultiBlockSelectionClasses() {
+    var container = el('editorContainer');
+    if (!container) return;
+    var mb = getMultiSelectedBlockRange();
+    var selectedSet = {};
+    if (mb) {
+      for (var i = 0; i < mb.blocks.length; i += 1) {
+        selectedSet[mb.blocks[i].id] = true;
+      }
+    }
+    var nodes = container.querySelectorAll('.wo-block');
+    for (var n = 0; n < nodes.length; n += 1) {
+      var bid = nodes[n].getAttribute('data-block-id');
+      nodes[n].classList.toggle('is-multi-selected', Boolean(selectedSet[bid]));
+    }
+  }
+
+  function getMultiSelectedText(asMarkdown) {
+    var mb = getMultiSelectedBlockRange();
+    if (!mb || mb.blocks.length === 0) return '';
+    var parts = [];
+    var olCounter = 0;
+    for (var i = 0; i < mb.blocks.length; i += 1) {
+      var b = mb.blocks[i];
+      if (b.type === 'ol') olCounter += 1;
+      else olCounter = 0;
+      if (b.type === 'hr') {
+        parts.push({ line: '---', isList: false });
+        continue;
+      }
+      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '').trim();
+      if (!asMarkdown) {
+        clean = Core.stripMarkdownFormatting(clean);
+      } else {
+        if (b.type === 'h1') clean = '# ' + clean;
+        else if (b.type === 'h2') clean = '## ' + clean;
+        else if (b.type === 'h3') clean = '### ' + clean;
+        else if (b.type === 'quote') clean = '> ' + clean;
+        else if (b.type === 'ul') clean = '- ' + clean;
+        else if (b.type === 'ol') clean = olCounter + '. ' + clean;
+      }
+      parts.push({ line: clean, isList: b.type === 'ul' || b.type === 'ol' });
+    }
+    var out = '';
+    for (var j = 0; j < parts.length; j += 1) {
+      if (j === 0) {
+        out = parts[j].line;
+      } else {
+        var sep = parts[j - 1].isList && parts[j].isList ? '\n' : '\n\n';
+        out += sep + parts[j].line;
+      }
+    }
+    return out;
+  }
+
+  function clearMultiBlockSelection() {
+    var had = Boolean(state.multiBlockSelection);
+    state.multiBlockSelection = null;
+    refreshMultiBlockSelectionClasses();
+    if (had) {
+      state.selectionState = null;
+      if (el('selectionToolbar')) el('selectionToolbar').classList.add('wo-hidden');
+    }
+  }
+
+  function setMultiBlockSelection(anchorBlockId, focusBlockId) {
+    var doc = activeDoc();
+    if (!doc) return null;
+    var aIdx = findBlockIndex(doc, anchorBlockId);
+    var fIdx = findBlockIndex(doc, focusBlockId);
+    if (aIdx === -1 || fIdx === -1) return null;
+    if (aIdx === fIdx) {
+      clearMultiBlockSelection();
+      return null;
+    }
+    state.multiBlockSelection = {
+      anchorBlockId: doc.blocks[aIdx].id,
+      focusBlockId: doc.blocks[fIdx].id
+    };
+    state.activeBlockId = doc.blocks[fIdx].id;
+    clearBrowserSelection();
+    refreshMultiBlockSelectionClasses();
+    updateSelectionToolbar();
+    return getMultiSelectedBlockRange();
+  }
+
+  function extendMultiBlockSelectionByStep(fromBlockId, delta) {
+    var doc = activeDoc();
+    if (!doc) return null;
+    var anchorId = state.multiBlockSelection ? state.multiBlockSelection.anchorBlockId : fromBlockId;
+    var curFocusId = state.multiBlockSelection ? state.multiBlockSelection.focusBlockId : fromBlockId;
+    var focusIdx = findBlockIndex(doc, curFocusId);
+    if (focusIdx === -1) return null;
+    var nextIdx = Math.max(0, Math.min(doc.blocks.length - 1, focusIdx + (delta >= 0 ? 1 : -1)));
+    if (nextIdx === focusIdx) return null;
+    return setMultiBlockSelection(anchorId, doc.blocks[nextIdx].id);
+  }
+
+  function deleteMultiSelectedBlocks() {
+    var mb = getMultiSelectedBlockRange();
+    if (!mb) return false;
+    var doc = activeDoc();
+    pushUndoSnapshot();
+    doc.blocks.splice(mb.lo, mb.blocks.length);
+    if (doc.blocks.length === 0) {
+      doc.blocks.push(Core.createBlock('p', ['']));
+    }
+    var focusIdx = Math.min(mb.lo, doc.blocks.length - 1);
+    var nextFocusId = doc.blocks[focusIdx].id;
+    clearMultiBlockSelection();
+    renderPageBlocks();
+    focusBlock(nextFocusId, false);
+    saveToStorage();
+    showToast('Deleted ' + mb.blocks.length + ' selected blocks');
+    return true;
+  }
+
+  function updateSelectionToolbar() {
+    var toolbar = el('selectionToolbar');
+    if (state.sourceMode) {
+      toolbar.classList.add('wo-hidden');
+      return;
+    }
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      if (state.multiBlockSelection) {
+        var mbRange = getMultiSelectedBlockRange();
+        if (mbRange && mbRange.blocks.length >= 2) {
+          var mbText = getMultiSelectedText(true);
+          var firstBlkEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + mbRange.blocks[0].id + '"]');
+          var firstEditableEl = firstBlkEl ? firstBlkEl.querySelector('.wo-editable') : null;
+          state.selectionState = {
+            multiBlock: true,
+            blockId: mbRange.blocks[0].id,
+            startBlockId: mbRange.blocks[0].id,
+            endBlockId: mbRange.blocks[mbRange.blocks.length - 1].id,
+            text: mbText,
+            range: null,
+            editable: firstEditableEl
+          };
+          toolbar.classList.remove('wo-hidden');
+          if (firstBlkEl) {
+            var mbRect = firstBlkEl.getBoundingClientRect ? firstBlkEl.getBoundingClientRect() : null;
+            if (mbRect) positionFloatingElement(toolbar, mbRect, !isTouchDevice());
+          }
+          return;
+        }
+      }
+      toolbar.classList.add('wo-hidden');
+      state.selectionState = null;
+      return;
+    }
+    var rawRange = sel.getRangeAt(0);
+    var text = rawRange.toString();
+    if (!text.trim()) {
+      toolbar.classList.add('wo-hidden');
+      state.selectionState = null;
+      return;
+    }
+
+    var startEl = rawRange.startContainer.nodeType === 1
+      ? rawRange.startContainer
+      : rawRange.startContainer.parentElement;
+    var endEl = rawRange.endContainer.nodeType === 1
+      ? rawRange.endContainer
+      : rawRange.endContainer.parentElement;
+    var startEditable = startEl && startEl.closest ? startEl.closest('.wo-editable') : null;
+    var endEditable = endEl && endEl.closest ? endEl.closest('.wo-editable') : null;
+
+    var range = rawRange.cloneRange();
+    var editable = null;
+    var multiBlock = false;
+    var startBlockId = null;
+    var endBlockId = null;
+
+    if (startEditable && (!endEditable || startEditable === endEditable)) {
+      editable = startEditable;
+    } else if (startEditable && endEditable && startEditable !== endEditable) {
+      if (isRangeEndAtStartOfEditable(endEditable, rawRange)) {
+        try {
+          range.setEnd(startEditable, startEditable.childNodes.length);
+        } catch (_) {
+          // keep original end
+        }
+        editable = startEditable;
+        text = range.toString();
+      } else {
+        multiBlock = true;
+        editable = startEditable;
+        startBlockId = startEditable.getAttribute('data-block-id');
+        endBlockId = endEditable.getAttribute('data-block-id');
+      }
+    }
+
+    if (!editable) {
+      toolbar.classList.add('wo-hidden');
+      return;
+    }
+
+    if (!multiBlock && state.multiBlockSelection) {
+      state.multiBlockSelection = null;
+      refreshMultiBlockSelectionClasses();
+    }
+
+    var blockId = editable.getAttribute('data-block-id');
+    state.selectionState = {
+      multiBlock: multiBlock,
+      blockId: blockId,
+      startBlockId: startBlockId || blockId,
+      endBlockId: endBlockId || blockId,
+      text: text,
+      range: range,
+      editable: editable
+    };
+
+    toolbar.classList.remove('wo-hidden');
+    var rect = typeof rawRange.getBoundingClientRect === 'function'
+      ? rawRange.getBoundingClientRect()
+      : editable.getBoundingClientRect();
+    positionFloatingElement(toolbar, rect.width ? rect : editable.getBoundingClientRect(), !isTouchDevice());
+  }
+
+  /* --------------------------------------------------------------------------
+   * Inline Images, KaTeX Equations & Smart Typography
+   * ------------------------------------------------------------------------*/
+
+  function escapeRegexLiteral(str) {
+    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function insertImageDataUri(dataUri, filename, altText, targetBlockId) {
+    var doc = activeDoc();
+    if (!doc || !dataUri) return null;
+    ensureDocMeta(doc);
+    pushUndoSnapshot();
+
+    var imgId = Core.nextId('img');
+    var cleanName = String(filename || 'image.png').replace(/[^A-Za-z0-9._-]/g, '_');
+    var safeAlt = String(altText || '').replace(/[\[\]\r\n]/g, ' ').trim();
+    doc.meta.images[imgId] = {
+      id: imgId,
+      filename: cleanName,
+      dataUri: dataUri,
+      cardWidth: 'regular',
+      alt: safeAlt
+    };
+
+    var imgRef = 'wo-img://' + imgId;
+    var mdToken = '![' + safeAlt + '](' + imgRef + ')';
+    var anchorId = targetBlockId || state.activeBlockId;
+    var anchorIdx = anchorId ? findBlockIndex(doc, anchorId) : -1;
+    var anchorBlk = anchorIdx !== -1 ? doc.blocks[anchorIdx] : null;
+    var destBlk;
+
+    if (anchorBlk && anchorBlk.type === 'p' && !(anchorBlk.variants[anchorBlk.activeVariant] || '').trim()) {
+      anchorBlk.variants[anchorBlk.activeVariant] = mdToken;
+      destBlk = anchorBlk;
+    } else {
+      destBlk = Core.createBlock('p', [mdToken]);
+      var insertIdx = anchorIdx !== -1 ? anchorIdx + 1 : doc.blocks.length;
+      doc.blocks.splice(insertIdx, 0, destBlk);
+    }
+
+    state.activeBlockId = destBlk.id;
+    state.sessionTouchedBlocks[destBlk.id] = true;
+    markSessionActivity(destBlk.id, 'drafted');
+    renderPageBlocks();
+    saveToStorage();
+    showToast('Inserted inline image');
+    return { id: imgId, ref: imgRef, blockId: destBlk.id };
+  }
+
+  function readFileAsDataUri(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        resolve(String(reader.result || ''));
+      };
+      reader.onerror = function () {
+        reject(new Error('Failed to read image file.'));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function insertImageFiles(fileList, targetBlockId) {
+    var files = Array.prototype.slice.call(fileList || []).filter(function (f) {
+      return f && f.type && f.type.indexOf('image/') === 0;
+    });
+    if (files.length === 0) {
+      showToast('Choose a PNG, JPEG, GIF, or WebP image file');
+      return [];
+    }
+    var inserted = [];
+    var curAnchor = targetBlockId || state.activeBlockId;
+    for (var i = 0; i < files.length; i += 1) {
+      var dataUri = await readFileAsDataUri(files[i]);
+      var defaultAlt = String(files[i].name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
+      var res = insertImageDataUri(dataUri, files[i].name, defaultAlt, curAnchor);
+      if (res) {
+        inserted.push(res);
+        curAnchor = res.blockId;
+      }
+    }
+    return inserted;
+  }
+
+  function updateImageTokenInBlock(blockId, imgSrc, nextAltOrNull) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk) return false;
+    var raw = blk.variants[blk.activeVariant] || '';
+    var srcEsc = escapeRegexLiteral(imgSrc);
+    var re = new RegExp('!\\[([^\\]]*)\\]\\(\\s*' + srcEsc + '\\s*\\)');
+    if (!re.test(raw)) return false;
+
+    pushUndoSnapshot();
+    if (nextAltOrNull === null) {
+      blk.variants[blk.activeVariant] = raw.replace(re, '').replace(/\s{2,}/g, ' ').trim();
+      if (blk.variants.length === 1 && !blk.variants[0] && doc.blocks.length > 1) {
+        doc.blocks.splice(findBlockIndex(doc, blockId), 1);
+        renderPageBlocks();
+      } else {
+        renderSingleBlock(blockId);
+      }
+    } else {
+      var cleanAlt = String(nextAltOrNull || '').replace(/[\[\]\r\n]/g, ' ').trim();
+      blk.variants[blk.activeVariant] = raw.replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
+      if (imgSrc.indexOf('wo-img://') === 0) {
+        ensureDocMeta(doc);
+        var id = imgSrc.slice('wo-img://'.length);
+        if (doc.meta.images[id]) doc.meta.images[id].alt = cleanAlt;
+      }
+      renderSingleBlock(blockId);
+    }
+    saveToStorage();
+    return true;
+  }
+
+  function openImagePopover(blockId, imgSpan) {
+    closeAllPopoversExcept('imagePopover');
+    var doc = activeDoc();
+    if (!doc || !imgSpan) return;
+    ensureDocMeta(doc);
+
+    var imgSrc = decodeURIComponent(imgSpan.getAttribute('data-img-src') || '');
+    var imgAlt = decodeURIComponent(imgSpan.getAttribute('data-img-alt') || '');
+    var imgId = imgSpan.getAttribute('data-img-id') || (imgSrc.indexOf('wo-img://') === 0 ? imgSrc.slice('wo-img://'.length) : '');
+    var imgMeta = imgId && doc.meta.images[imgId] ? doc.meta.images[imgId] : null;
+    var curWidth = (imgMeta && imgMeta.cardWidth) || imgSpan.getAttribute('data-card-width') || 'regular';
+
+    state.imageTarget = {
+      blockId: blockId,
+      imgSrc: imgSrc,
+      imgId: imgId
+    };
+
+    el('imgCaptionInput').value = imgAlt;
+    var widthBtns = el('imagePopover').querySelectorAll('.js-img-width');
+    for (var i = 0; i < widthBtns.length; i += 1) {
+      widthBtns[i].classList.toggle('is-current', widthBtns[i].getAttribute('data-width') === curWidth);
+    }
+    var isFeature = doc.meta.featureImageRef === imgSrc;
+    el('imgSetFeatureBtn').textContent = isFeature ? 'Feature Image ✓' : 'Set as Feature Image';
+
+    el('imagePopover').classList.remove('wo-hidden');
+    if (typeof imgSpan.getBoundingClientRect === 'function') {
+      positionFloatingElement(el('imagePopover'), imgSpan.getBoundingClientRect(), false);
+    }
+  }
+
+  function findNthMathTokenRangeInRaw(rawText, targetIndex) {
+    var str = String(rawText || '');
+    var runs = Core.parseInlineRuns(str);
+    var mathRuns = [];
+    var pos = 0;
+    for (var i = 0; i < runs.length; i += 1) {
+      var r = runs[i];
+      if (r.math) {
+        var needle = r.display ? '$$' + r.text + '$$' : '$' + r.text + '$';
+        var foundAt = str.indexOf(needle, pos);
+        if (foundAt !== -1) {
+          mathRuns.push({ start: foundAt, end: foundAt + needle.length, tex: r.text, display: Boolean(r.display) });
+          pos = foundAt + needle.length;
+        }
+      }
+    }
+    if (targetIndex >= 0 && targetIndex < mathRuns.length) return mathRuns[targetIndex];
+    return mathRuns[0] || null;
+  }
+
+  function refreshMathPreviewBox() {
+    var box = el('mathPreviewBox');
+    var input = el('mathInput');
+    var chk = el('mathDisplayCheck');
+    if (!box || !input) return;
+    var tex = input.value.trim();
+    if (!tex) {
+      box.innerHTML = '<span class="wo-setting-status">Type LaTeX to preview…</span>';
+      return;
+    }
+    box.innerHTML = Core.renderLatex ? Core.renderLatex(tex, Boolean(chk && chk.checked)) : tex;
+  }
+
+  function openMathPopover(blockId, mathSpan) {
+    closeAllPopoversExcept('mathPopover');
+    if (!mathSpan) return;
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    var allMath = blockEl ? Array.prototype.slice.call(blockEl.querySelectorAll('.wo-math')) : [];
+    var mathIndex = Math.max(0, allMath.indexOf(mathSpan));
+    var tex = decodeURIComponent(mathSpan.getAttribute('data-math-tex') || '');
+    var isDisplay = mathSpan.getAttribute('data-math-display') === '1';
+
+    state.mathTarget = {
+      blockId: blockId,
+      mathIndex: mathIndex
+    };
+
+    el('mathInput').value = tex;
+    el('mathDisplayCheck').checked = isDisplay;
+    refreshMathPreviewBox();
+    el('mathPopover').classList.remove('wo-hidden');
+    if (typeof mathSpan.getBoundingClientRect === 'function') {
+      positionFloatingElement(el('mathPopover'), mathSpan.getBoundingClientRect(), false);
+    }
+    el('mathInput').focus();
+  }
+
+  function applyMathPopoverChanges(removeToken) {
+    var target = state.mathTarget;
+    if (!target) return false;
+    var doc = activeDoc();
+    var blk = findBlock(doc, target.blockId);
+    if (!blk) return false;
+
+    var raw = blk.variants[blk.activeVariant] || '';
+    var tokRange = findNthMathTokenRangeInRaw(raw, target.mathIndex);
+    if (!tokRange) return false;
+
+    pushUndoSnapshot();
+    var nextTex = el('mathInput').value.trim();
+    var isDisp = Boolean(el('mathDisplayCheck').checked);
+    var replacement = removeToken || !nextTex ? '' : (isDisp ? '$$' + nextTex + '$$' : '$' + nextTex + '$');
+    blk.variants[blk.activeVariant] = (raw.slice(0, tokRange.start) + replacement + raw.slice(tokRange.end))
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+
+    closeAllPopoversExcept(null);
+    renderSingleBlock(target.blockId);
+    saveToStorage();
+    return true;
+  }
+
+  function insertOrWrapMathSelection(explicitBlockId, explicitSelInfo) {
+    var doc = activeDoc();
+    if (!doc) return null;
+    var selInfo =
+      explicitSelInfo ||
+      (state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null) ||
+      expandCaretToWordIfCollapsed();
+
+    if (selInfo && selInfo.editable && selInfo.range && !selInfo.multiBlock && selInfo.text && selInfo.text.trim()) {
+      var blkSel = findBlock(doc, selInfo.blockId);
+      if (blkSel) {
+        var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+        var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
+        pushUndoSnapshot();
+        var priorCount = Core.parseInlineRuns(parts.beforeMd).filter(function (r) { return r.math; }).length;
+        blkSel.variants[blkSel.activeVariant] = parts.beforeMd + '$' + cleanTex + '$' + parts.afterMd;
+        el('selectionToolbar').classList.add('wo-hidden');
+        state.selectionState = null;
+        clearBrowserSelection();
+        renderSingleBlock(blkSel.id);
+        saveToStorage();
+
+        var blockElSel = el('editorContainer').querySelector('.wo-block[data-block-id="' + blkSel.id + '"]');
+        var spansSel = blockElSel ? blockElSel.querySelectorAll('.wo-math') : [];
+        var targetSpanSel = spansSel[priorCount] || spansSel[spansSel.length - 1];
+        if (targetSpanSel) openMathPopover(blkSel.id, targetSpanSel);
+        return blkSel.id;
+      }
+    }
+
+    var bid = explicitBlockId || state.activeBlockId || (doc.blocks[0] && doc.blocks[0].id);
+    var blk = findBlock(doc, bid);
+    if (!blk || blk.type === 'hr') {
+      blk = Core.createBlock('p', ['']);
+      doc.blocks.push(blk);
+      bid = blk.id;
+    }
+
+    pushUndoSnapshot();
+    var existing = blk.variants[blk.activeVariant] || '';
+    var prefixCount = Core.parseInlineRuns(existing).filter(function (r) { return r.math; }).length;
+    var spacer = existing && !/\s$/.test(existing) ? ' ' : '';
+    blk.variants[blk.activeVariant] = existing + spacer + '$E = mc^2$';
+    renderPageBlocks();
+    saveToStorage();
+
+    var blkNode = el('editorContainer').querySelector('.wo-block[data-block-id="' + bid + '"]');
+    var spans = blkNode ? blkNode.querySelectorAll('.wo-math') : [];
+    var newSpan = spans[prefixCount] || spans[spans.length - 1];
+    if (newSpan) openMathPopover(bid, newSpan);
+    return bid;
+  }
+
+  function formatDocumentTypography() {
+    var doc = activeDoc();
+    if (!doc || !Core.applySmartTypography) return 0;
+    pushUndoSnapshot();
+    var changedCount = 0;
+    doc.blocks.forEach(function (blk) {
+      if (blk.type === 'hr') return;
+      blk.variants = blk.variants.map(function (v) {
+        var nextV = Core.applySmartTypography(v);
+        if (nextV !== v) changedCount += 1;
+        return nextV;
+      });
+    });
+    renderPageBlocks();
+    saveToStorage();
+    showToast(changedCount > 0 ? 'Formatted typography in ' + changedCount + ' block(s)' : 'Typography already crisp');
+    return changedCount;
+  }
+
+  function expandCaretToWordIfCollapsed() {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    var range = sel.getRangeAt(0);
+    var node = range.startContainer;
+    var editable = (node.nodeType === 1 ? node : node.parentElement).closest('.wo-editable');
+    if (!editable) return null;
+
+    if (!range.collapsed && range.toString().trim()) {
+      return {
+        blockId: editable.getAttribute('data-block-id'),
+        text: range.toString(),
+        range: range.cloneRange(),
+        editable: editable
+      };
+    }
+
+    if (node.nodeType === 3) {
+      var val = node.nodeValue || '';
+      var pos = range.startOffset;
+      var left = pos;
+      var right = pos;
+      while (left > 0 && /[A-Za-z0-9'\u2019\-]/.test(val[left - 1])) left -= 1;
+      while (right < val.length && /[A-Za-z0-9'\u2019\-]/.test(val[right])) right += 1;
+      while (left < right && /['\u2019\-]/.test(val[left])) left += 1;
+      while (right > left && /['\u2019\-]/.test(val[right - 1])) right -= 1;
+      if (right > left) {
+        var wordRange = document.createRange();
+        wordRange.setStart(node, left);
+        wordRange.setEnd(node, right);
+        return {
+          blockId: editable.getAttribute('data-block-id'),
+          text: wordRange.toString(),
+          range: wordRange,
+          editable: editable
+        };
+      }
+    }
+    return null;
+  }
+
+  function pushUndoSnapshot() {
+    var doc = activeDoc();
+    if (!doc) return;
+    var snap = JSON.stringify(doc);
+    var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
+    if (last && last.docId === doc.id && last.json === snap) return;
+    state.undoStack.push({ docId: doc.id, json: snap });
+    if (state.undoStack.length > 40) state.undoStack.shift();
+    state.redoStack = [];
+  }
+
+  function restoreSnapshot(snap, targetPushStack) {
+    if (!snap) return false;
+    var current = activeDoc();
+    if (current && targetPushStack) {
+      targetPushStack.push({ docId: current.id, json: JSON.stringify(current) });
+    }
+    var restored = JSON.parse(snap.json);
+    var replaced = false;
+    for (var i = 0; i < state.docs.length; i += 1) {
+      if (state.docs[i].id === restored.id) {
+        state.docs[i] = restored;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) state.docs.unshift(restored);
+    state.activeDocId = restored.id;
+    closeAllPopoversExcept(null);
+    renderPageBlocks();
+    saveToStorage();
+    return true;
+  }
+
+  function performUndo() {
+    if (state.undoStack.length === 0) return false;
+    var snap = state.undoStack.pop();
+    if (restoreSnapshot(snap, state.redoStack)) {
+      showToast('Undid change');
+      return true;
+    }
+    return false;
+  }
+
+  function performRedo() {
+    if (state.redoStack.length === 0) return false;
+    var snap = state.redoStack.pop();
+    if (restoreSnapshot(snap, state.undoStack)) {
+      showToast('Redid change');
+      return true;
+    }
+    return false;
+  }
+
+  function findAtomicTokenInEditable(node, editable) {
+    var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+    while (cur && cur !== editable) {
+      if (
+        cur.classList &&
+        (cur.classList.contains('wo-alt') ||
+          cur.classList.contains('wo-ghost') ||
+          cur.classList.contains('wo-math') ||
+          cur.classList.contains('wo-inline-image'))
+      ) {
+        return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function splitEditableSelectionMarkdown(editable, range) {
+    var normRange = range.cloneRange();
+    var startAtom = findAtomicTokenInEditable(normRange.startContainer, editable);
+    var endAtom = findAtomicTokenInEditable(normRange.endContainer, editable);
+    if (startAtom && startAtom === endAtom) {
+      normRange.setStartBefore(startAtom);
+      normRange.setEndAfter(startAtom);
+    } else {
+      if (startAtom) normRange.setStartBefore(startAtom);
+      if (endAtom) normRange.setEndAfter(endAtom);
+    }
+
+    var beforeRange = document.createRange();
+    beforeRange.setStart(editable, 0);
+    beforeRange.setEnd(normRange.startContainer, normRange.startOffset);
+    var beforeMd = serializeDomNodes(beforeRange.cloneContents());
+
+    var afterRange = document.createRange();
+    afterRange.setStart(normRange.endContainer, normRange.endOffset);
+    afterRange.setEnd(editable, editable.childNodes.length);
+    var afterMd = serializeDomNodes(afterRange.cloneContents());
+
+    var selRoot = document.createElement('div');
+    selRoot.appendChild(normRange.cloneContents());
+    var ancestor = normRange.commonAncestorContainer.nodeType === 1
+      ? normRange.commonAncestorContainer
+      : normRange.commonAncestorContainer.parentElement;
+    while (ancestor && ancestor !== editable) {
+      var aTag = ancestor.tagName;
+      if (aTag === 'STRONG' || aTag === 'B' || aTag === 'EM' || aTag === 'I' || aTag === 'CODE') {
+        var wrap = document.createElement(aTag);
+        while (selRoot.firstChild) {
+          wrap.appendChild(selRoot.firstChild);
+        }
+        selRoot.appendChild(wrap);
+      }
+      ancestor = ancestor.parentElement;
+    }
+    var selectedMd = serializeDomNodes(selRoot);
+
+    return {
+      beforeMd: beforeMd,
+      selectedMd: selectedMd,
+      afterMd: afterMd,
+      range: normRange
+    };
+  }
+
+  function clearBrowserSelection() {
+    try {
+      var curSel = window.getSelection();
+      if (curSel && curSel.removeAllRanges) curSel.removeAllRanges();
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function replaceSelectionRangeWithNode(selInfo, replacementNode) {
+    pushUndoSnapshot();
+    var range = selInfo.range;
+    range.deleteContents();
+    range.insertNode(replacementNode);
+    var doc = activeDoc();
+    var blk = findBlock(doc, selInfo.blockId);
+    if (!blk) return null;
+    blk.variants[blk.activeVariant] = serializeEditableDom(selInfo.editable);
+    renderSingleBlock(selInfo.blockId);
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    scheduleSave();
+    return blk;
+  }
+
+  function makeInlineAltFromSelection(selInfo, initialOptions) {
+    if (!selInfo || !selInfo.editable || !selInfo.range) return;
+    var doc = activeDoc();
+    var blk = findBlock(doc, selInfo.blockId);
+    if (!blk) return;
+
+    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+    var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    var leadWs = wsMatch ? wsMatch[1] : '';
+    var coreMd = wsMatch ? wsMatch[2] : parts.selectedMd.trim();
+    var trailWs = wsMatch ? wsMatch[3] : '';
+    if (!coreMd) return;
+
+    // Full-paragraph selection promotes cleanly to Paragraph Alternatives instead of nesting whole-block inline takes
+    if (
+      !Array.isArray(initialOptions) &&
+      !parts.beforeMd.trim() &&
+      !parts.afterMd.trim() &&
+      (blk.variants.length > 1 || Core.countWords(coreMd) >= 10)
+    ) {
+      el('selectionToolbar').classList.add('wo-hidden');
+      state.selectionState = null;
+      clearBrowserSelection();
+      openBlockAltPopover(selInfo.blockId);
+      el('altNewInput').focus();
+      return;
+    }
+
+    var priorAltCount = Core.parseInlineTokens(parts.beforeMd).filter(function (t) {
+      return t.kind === 'alt';
+    }).length;
+
+    var opts = Array.isArray(initialOptions) && initialOptions.length >= 2
+      ? initialOptions
+      : [coreMd, coreMd];
+
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] =
+      parts.beforeMd +
+      leadWs +
+      Core.serializeInlineTokens([{ kind: 'alt', options: opts, active: 0 }]) +
+      trailWs +
+      parts.afterMd;
+    renderSingleBlock(selInfo.blockId);
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    clearBrowserSelection();
+    scheduleSave();
+
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"]');
+    var spans = blockEl ? blockEl.querySelectorAll('.wo-alt') : [];
+    var targetSpan =
+      priorAltCount >= 0 && spans[priorAltCount]
+        ? spans[priorAltCount]
+        : (spans.length ? spans[spans.length - 1] : null);
+    if (targetSpan) {
+      openInlineAltPopover(selInfo.blockId, targetSpan.getAttribute('data-alt-id'), targetSpan);
+      el('altNewInput').focus();
+    }
+  }
+
+  function ghostInlineSelection(selInfo) {
+    if (!selInfo || !selInfo.editable || !selInfo.range) return false;
+    var doc = activeDoc();
+    var blk = findBlock(doc, selInfo.blockId);
+    if (!blk) return false;
+
+    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+    if (!parts.selectedMd.trim()) return false;
+
+    pushUndoSnapshot();
+    var innerGhost = parts.selectedMd.replace(/\{~~([\s\S]*?)~~\}/g, '$1');
+    blk.variants[blk.activeVariant] = parts.beforeMd + '{~~' + innerGhost + '~~}' + parts.afterMd;
+    markSessionActivity(selInfo.blockId, 'ghosted');
+    recordHistorySnapshot('Ghosted selection');
+    renderSingleBlock(selInfo.blockId);
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    clearBrowserSelection();
+    if (Audio) Audio.playSweep();
+    saveToStorage();
+    showToast('Ghosted selection (excluded from word count & exports)');
+    return true;
+  }
+
+  function ghostSelectionOrActiveBlock() {
+    var selInfo = state.selectionState;
+    if (selInfo && selInfo.multiBlock) {
+      var doc = activeDoc();
+      var startIdx = findBlockIndex(doc, selInfo.startBlockId);
+      var endIdx = findBlockIndex(doc, selInfo.endBlockId);
+      if (startIdx !== -1 && endIdx !== -1) {
+        pushUndoSnapshot();
+        var lo = Math.min(startIdx, endIdx);
+        var hi = Math.max(startIdx, endIdx);
+        for (var i = lo; i <= hi; i += 1) {
+          doc.blocks[i].ghosted = true;
+        }
+        if (typeof clearMultiBlockSelection === 'function') clearMultiBlockSelection();
+        renderPageBlocks();
+        el('selectionToolbar').classList.add('wo-hidden');
+        state.selectionState = null;
+        clearBrowserSelection();
+        if (Audio) Audio.playSweep();
+        saveToStorage();
+        showToast('Ghosted selected blocks');
+        return true;
+      }
+    }
+    if (selInfo && selInfo.text.trim()) {
+      if (ghostInlineSelection(selInfo)) return true;
+    }
+    if (state.activeBlockId) {
+      return toggleGhostBlock(state.activeBlockId);
+    }
+    return false;
+  }
+
+  function extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi) {
+    var chunks = [];
+    var olCount = 0;
+    for (var i = lo; i <= hi; i += 1) {
+      var blkItem = doc.blocks[i];
+      if (!blkItem) continue;
+      if (blkItem.type === 'ol') olCount += 1;
+      else olCount = 0;
+      var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blkItem.id + '"] .wo-editable');
+      if (selInfo.range && i === lo && edEl && edEl.contains(selInfo.range.startContainer)) {
+        try {
+          var startSlice = document.createRange();
+          startSlice.setStart(selInfo.range.startContainer, selInfo.range.startOffset);
+          startSlice.setEnd(edEl, edEl.childNodes.length);
+          var startMd = splitEditableSelectionMarkdown(edEl, startSlice).selectedMd.trim();
+          if (startMd) chunks.push(startMd);
+          continue;
+        } catch (_) {
+          // fall through to clean variant
+        }
+      } else if (selInfo.range && i === hi && edEl && edEl.contains(selInfo.range.endContainer)) {
+        try {
+          var endSlice = document.createRange();
+          endSlice.setStart(edEl, 0);
+          endSlice.setEnd(selInfo.range.endContainer, selInfo.range.endOffset);
+          var endMd = splitEditableSelectionMarkdown(edEl, endSlice).selectedMd.trim();
+          if (endMd) chunks.push(endMd);
+          continue;
+        } catch (_) {
+          // fall through to clean variant
+        }
+      }
+      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant]).trim();
+      if (clean) {
+        if (blkItem.type === 'ul') chunks.push('- ' + clean);
+        else if (blkItem.type === 'ol') chunks.push(olCount + '. ' + clean);
+        else chunks.push(clean);
+      }
+    }
+    return chunks.join('\n\n') || selInfo.text.trim();
+  }
+
+  function sweepSelectionOrBlockToOverflow(explicitSelInfo) {
+    var doc = activeDoc();
+    var validExplicit =
+      explicitSelInfo &&
+      typeof explicitSelInfo.text === 'string' &&
+      (explicitSelInfo.range || explicitSelInfo.multiBlock)
+        ? explicitSelInfo
+        : null;
+    var selInfo = validExplicit || state.selectionState;
+
+    if (selInfo && selInfo.text.trim()) {
+      pushUndoSnapshot();
+      var text = '';
+
+      if (selInfo.multiBlock) {
+        var startIdx = findBlockIndex(doc, selInfo.startBlockId);
+        var endIdx = findBlockIndex(doc, selInfo.endBlockId);
+        var lo = startIdx === -1 ? 0 : Math.min(startIdx, endIdx);
+        var hi = endIdx === -1 ? doc.blocks.length - 1 : Math.max(startIdx, endIdx);
+        var affectedIds = doc.blocks.slice(lo, hi + 1).map(function (b) { return b.id; });
+        text = extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi);
+
+        if (selInfo.range) {
+          selInfo.range.deleteContents();
+          for (var a = 0; a < affectedIds.length; a += 1) {
+            var bid = affectedIds[a];
+            var bIdx = findBlockIndex(doc, bid);
+            if (bIdx === -1) continue;
+            var blkItem = doc.blocks[bIdx];
+            var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + bid + '"] .wo-editable');
+            if (edEl) {
+              blkItem.variants[blkItem.activeVariant] = serializeEditableDom(edEl).replace(/[ \t]{2,}/g, ' ').trim();
+            }
+            if (blkItem.variants.length === 1 && blkItem.variants[0] === '' && doc.blocks.length > 1) {
+              doc.blocks.splice(bIdx, 1);
+            }
+          }
+        } else {
+          doc.blocks.splice(lo, hi - lo + 1);
+          if (doc.blocks.length === 0) {
+            doc.blocks.push(Core.createBlock('p', ['']));
+          }
+        }
+        if (typeof clearMultiBlockSelection === 'function') clearMultiBlockSelection();
+        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
+        renderPageBlocks();
+      } else {
+        var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+        text = parts.selectedMd.trim() || selInfo.text.trim();
+        var blk = findBlock(doc, selInfo.blockId);
+        if (blk) {
+          blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd)
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim();
+        }
+        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
+        if (blk && blk.variants.length === 1 && blk.variants[0] === '' && doc.blocks.length > 1) {
+          doc.blocks.splice(findBlockIndex(doc, selInfo.blockId), 1);
+          renderPageBlocks();
+        } else {
+          renderSingleBlock(selInfo.blockId);
+        }
+      }
+
+      clearBrowserSelection();
+      el('selectionToolbar').classList.add('wo-hidden');
+      state.selectionState = null;
+      if (Audio) Audio.playSweep();
+      saveToStorage();
+      showToast('Swept selection to Overflow');
+      return true;
+    }
+    if (state.activeBlockId) {
+      return sweepBlockToOverflow(state.activeBlockId);
+    }
+    return false;
+  }
+
+  function isIgnoredEditableChrome(node) {
+    return Boolean(
+      node &&
+        node.nodeType === 1 &&
+        node.classList &&
+        (node.classList.contains('wo-alt-badge') ||
+          node.classList.contains('wo-alt-dots') ||
+          node.classList.contains('wo-alt-chord-tag') ||
+          node.classList.contains('wo-inline-image-caption') ||
+          node.classList.contains('wo-inline-image-missing') ||
+          node.classList.contains('wo-math'))
+    );
+  }
+
+  function isVisibleTextNodeInEditable(textNode, editable) {
+    var cur = textNode ? textNode.parentElement : null;
+    while (cur && cur !== editable) {
+      if (isIgnoredEditableChrome(cur)) return false;
+      cur = cur.parentElement;
+    }
+    return true;
+  }
+
+  function measureVisibleOffsetAtBoundary(editable, targetContainer, targetOffset) {
+    var count = 0;
+    var found = false;
+    function walk(node) {
+      if (found) return;
+      if (node === targetContainer) {
+        if (node.nodeType === 3) {
+          var slice = (node.nodeValue || '').slice(0, targetOffset).replace(/[\u200B\u2060]/g, '');
+          count += slice.length;
+          found = true;
+          return;
+        }
+        for (var c = 0; c < targetOffset && c < node.childNodes.length; c += 1) {
+          walk(node.childNodes[c]);
+          if (found) return;
+        }
+        found = true;
+        return;
+      }
+      if (node.nodeType === 3) {
+        if (isVisibleTextNodeInEditable(node, editable)) {
+          count += (node.nodeValue || '').replace(/[\u200B\u2060]/g, '').length;
+        }
+        return;
+      }
+      if (node.nodeType !== 1 || isIgnoredEditableChrome(node)) return;
+      for (var i = 0; i < node.childNodes.length; i += 1) {
+        walk(node.childNodes[i]);
+        if (found) return;
+      }
+    }
+    walk(editable);
+    return count;
+  }
+
+  function resolveVisibleOffsetBoundary(editable, targetChars) {
+    var acc = 0;
+    var result = null;
+    var lastVisible = null;
+    function walk(node) {
+      if (result) return;
+      if (node.nodeType === 3) {
+        if (!isVisibleTextNodeInEditable(node, editable)) return;
+        var val = node.nodeValue || '';
+        var clean = val.replace(/[\u200B\u2060]/g, '');
+        lastVisible = { node: node, offset: val.length };
+        if (targetChars <= acc + clean.length) {
+          var want = Math.max(0, targetChars - acc);
+          var seen = 0;
+          var rawOff = 0;
+          while (rawOff < val.length && seen < want) {
+            if (val[rawOff] !== '\u200B' && val[rawOff] !== '\u2060') seen += 1;
+            rawOff += 1;
+          }
+          result = { node: node, offset: rawOff };
+          return;
+        }
+        acc += clean.length;
+        return;
+      }
+      if (node.nodeType !== 1 || isIgnoredEditableChrome(node)) return;
+      for (var i = 0; i < node.childNodes.length; i += 1) {
+        walk(node.childNodes[i]);
+        if (result) return;
+      }
+    }
+    walk(editable);
+    if (result) return result;
+    if (lastVisible) return lastVisible;
+    return { node: editable, offset: 0 };
+  }
+
+  function selectPlainOffsetRangeInEditable(editable, startChars, endChars) {
+    if (!editable) return;
+    try {
+      editable.focus();
+      var startPos = resolveVisibleOffsetBoundary(editable, startChars);
+      var endPos = endChars <= startChars ? startPos : resolveVisibleOffsetBoundary(editable, endChars);
+      var r = document.createRange();
+      r.setStart(startPos.node, startPos.offset);
+      r.setEnd(endPos.node, endPos.offset);
+      var sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    } catch (_) {
+      // ignore in headless DOM
+    }
+    updateSelectionToolbar();
+  }
+
+  function findAncestorFormattingTag(node, editable, marker) {
+    var wantA = marker === '**' ? 'STRONG' : 'EM';
+    var wantB = marker === '**' ? 'B' : 'I';
+    var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+    while (cur && cur !== editable) {
+      if (cur.tagName === wantA || cur.tagName === wantB) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function isCaretAtEndOfNode(fmtEl, range) {
+    try {
+      var probe = range.cloneRange();
+      probe.selectNodeContents(fmtEl);
+      probe.setStart(range.endContainer, range.endOffset);
+      return probe.toString().replace(/[\u200B\u2060]/g, '').length === 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function toggleMarkerOnRawVariant(rawVariant, marker) {
+    var raw = String(rawVariant == null ? '' : rawVariant);
+    if (!raw.trim()) return raw;
+    var runs = Core.parseInlineRuns(raw);
+    if (marker === '**') {
+      if (runs.length === 1 && runs[0].bold && runs[0].italic) return '*' + runs[0].text + '*';
+      if (runs.length === 1 && runs[0].bold) return runs[0].text;
+      if (runs.length === 1 && runs[0].italic) return '***' + runs[0].text + '***';
+      return !/[{`]/.test(raw) ? '**' + raw.replace(/\*\*/g, '') + '**' : '**' + raw + '**';
+    }
+    if (runs.length === 1 && runs[0].bold && runs[0].italic) return '**' + runs[0].text + '**';
+    if (runs.length === 1 && runs[0].italic) return runs[0].text;
+    if (runs.length === 1 && runs[0].bold) return '***' + runs[0].text + '***';
+    return !/[{`]/.test(raw) ? '*' + raw.replace(/(?<!\*)\*(?!\*)/g, '') + '*' : '*' + raw + '*';
+  }
+
+  function toggleFormatInSourceMode(marker) {
+    var ta = el('sourceTextarea');
+    if (!ta) return false;
+    var val = ta.value || '';
+    var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : 0;
+    var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
+    var selected = val.slice(start, end);
+    var mLen = marker.length;
+    var leftStars = 0;
+    while (start - 1 - leftStars >= 0 && val[start - 1 - leftStars] === '*') leftStars += 1;
+    var rightStars = 0;
+    while (end + rightStars < val.length && val[end + rightStars] === '*') rightStars += 1;
+    var shared = Math.min(leftStars, rightStars);
+
+    var nextVal;
+    var nextStart;
+    var nextEnd;
+
+    if (marker === '**' && shared >= 2) {
+      nextVal = val.slice(0, start - 2) + selected + val.slice(end + 2);
+      nextStart = start - 2;
+      nextEnd = end - 2;
+    } else if (marker === '*' && (shared === 1 || shared >= 3)) {
+      nextVal = val.slice(0, start - 1) + selected + val.slice(end + 1);
+      nextStart = start - 1;
+      nextEnd = end - 1;
+    } else if (shared === 0 && /^\*{3}[\s\S]*\*{3}$/.test(selected) && selected.length >= 6) {
+      var trimmed3 = selected.slice(mLen, -mLen);
+      nextVal = val.slice(0, start) + trimmed3 + val.slice(end);
+      nextStart = start;
+      nextEnd = start + trimmed3.length;
+    } else if (
+      shared === 0 &&
+      selected.length >= mLen * 2 &&
+      selected.slice(0, mLen) === marker &&
+      selected.slice(-mLen) === marker &&
+      (marker === '*' || selected.slice(0, 3) !== '***')
+    ) {
+      var inner = selected.slice(mLen, -mLen);
+      nextVal = val.slice(0, start) + inner + val.slice(end);
+      nextStart = start;
+      nextEnd = start + inner.length;
+    } else {
+      nextVal = val.slice(0, start) + marker + selected + marker + val.slice(end);
+      nextStart = start + mLen;
+      nextEnd = nextStart + selected.length;
+    }
+
+    ta.value = nextVal;
+    ta.focus();
+    if (typeof ta.setSelectionRange === 'function') {
+      ta.setSelectionRange(nextStart, nextEnd);
+    }
+    scheduleSave();
+    return true;
+  }
+
+  function toggleFormatOnMultiBlock(marker) {
+    var mb = getMultiSelectedBlockRange();
+    if (!mb || mb.blocks.length === 0) return false;
+    var nonEmptyBlocks = mb.blocks.filter(function (b) {
+      return b && b.type !== 'hr' && String(b.variants[b.activeVariant] || '').trim();
+    });
+    if (nonEmptyBlocks.length === 0) return false;
+
+    var allAlreadyFormatted = nonEmptyBlocks.every(function (b) {
+      var runs = Core.parseInlineRuns(b.variants[b.activeVariant] || '');
+      return runs.length > 0 && runs.every(function (r) {
+        return !String(r.text || '').trim() || (marker === '**' ? Boolean(r.bold) : Boolean(r.italic));
+      });
+    });
+
+    pushUndoSnapshot();
+    var anchorId = mb.blocks[0].id;
+    var focusId = mb.blocks[mb.blocks.length - 1].id;
+    nonEmptyBlocks.forEach(function (b) {
+      var raw = b.variants[b.activeVariant] || '';
+      var runs = Core.parseInlineRuns(raw);
+      if (allAlreadyFormatted) {
+        b.variants[b.activeVariant] = toggleMarkerOnRawVariant(raw, marker);
+      } else {
+        var alreadyHasMarker = runs.length > 0 && runs.every(function (r) {
+          return !String(r.text || '').trim() || (marker === '**' ? Boolean(r.bold) : Boolean(r.italic));
+        });
+        if (!alreadyHasMarker) {
+          b.variants[b.activeVariant] = toggleMarkerOnRawVariant(raw, marker);
+        }
+      }
+    });
+    renderPageBlocks();
+    setMultiBlockSelection(anchorId, focusId);
+    scheduleSave();
+    return true;
+  }
+
+  function toggleFormatOnSelection(marker, explicitSelInfo) {
+    if (state.sourceMode) {
+      return toggleFormatInSourceMode(marker);
+    }
+    var validExplicit =
+      explicitSelInfo && typeof explicitSelInfo.text === 'string' && explicitSelInfo.range
+        ? explicitSelInfo
+        : null;
+    if (!validExplicit && state.multiBlockSelection) {
+      return toggleFormatOnMultiBlock(marker);
+    }
+
+    var curSel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
+    var curRange = curSel && curSel.rangeCount > 0 ? curSel.getRangeAt(0) : null;
+    var curNode = curRange ? curRange.startContainer : null;
+    var curEditable = curNode
+      ? (curNode.nodeType === 1 ? curNode : curNode.parentElement).closest('.wo-editable')
+      : null;
+
+    if (!validExplicit && !state.selectionState && curRange && curRange.collapsed && curEditable) {
+      var fmtAncestor = findAncestorFormattingTag(curRange.startContainer, curEditable, marker);
+      if (fmtAncestor) {
+        var fmtPlain = (fmtAncestor.textContent || '').replace(/[\u200B\u2060]/g, '');
+        if (!fmtPlain.length) {
+          var parentAfterRemove = fmtAncestor.parentNode;
+          var nextCaretTarget = document.createTextNode('');
+          parentAfterRemove.insertBefore(nextCaretTarget, fmtAncestor);
+          parentAfterRemove.removeChild(fmtAncestor);
+          try {
+            var rmRange = document.createRange();
+            rmRange.setStart(nextCaretTarget, 0);
+            rmRange.collapse(true);
+            curSel.removeAllRanges();
+            curSel.addRange(rmRange);
+          } catch (_) {
+            // ignore
+          }
+          state.liveFormatEntered = null;
+          updateSelectionToolbar();
+          return true;
+        }
+        if (state.liveFormatEntered && state.liveFormatEntered.el === fmtAncestor && isCaretAtEndOfNode(fmtAncestor, curRange)) {
+          var zwExit = document.createTextNode('\u200B');
+          fmtAncestor.parentNode.insertBefore(zwExit, fmtAncestor.nextSibling);
+          try {
+            var exitRange = document.createRange();
+            exitRange.setStart(zwExit, 1);
+            exitRange.collapse(true);
+            curSel.removeAllRanges();
+            curSel.addRange(exitRange);
+          } catch (_) {
+            // ignore
+          }
+          state.liveFormatEntered = null;
+          updateSelectionToolbar();
+          return true;
+        }
+      }
+
+      var wordCheck = expandCaretToWordIfCollapsed();
+      if (!wordCheck) {
+        var fmtTag = document.createElement(marker === '**' ? 'strong' : 'em');
+        var zwIn = document.createTextNode('\u200B');
+        fmtTag.appendChild(zwIn);
+        try {
+          var insertR = curRange.cloneRange();
+          insertR.insertNode(fmtTag);
+          var insideR = document.createRange();
+          insideR.setStart(zwIn, 1);
+          insideR.collapse(true);
+          curSel.removeAllRanges();
+          curSel.addRange(insideR);
+          state.liveFormatEntered = { el: fmtTag, marker: marker };
+        } catch (_) {
+          // ignore
+        }
+        updateSelectionToolbar();
+        return true;
+      }
+    }
+
+    var wasCollapsedWord = Boolean(
+      !validExplicit && !state.selectionState && curRange && curRange.collapsed && curEditable
+    );
+    var selInfo = validExplicit || state.selectionState || expandCaretToWordIfCollapsed();
+    if (!selInfo || selInfo.multiBlock || !selInfo.editable || !selInfo.range || !selInfo.text.trim()) return false;
+
+    var blk = findBlock(activeDoc(), selInfo.blockId);
+    if (!blk) return false;
+
+    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+    if (!parts.selectedMd.trim()) return false;
+
+    var visStart = measureVisibleOffsetAtBoundary(
+      selInfo.editable,
+      parts.range.startContainer,
+      parts.range.startOffset
+    );
+    var visEnd = measureVisibleOffsetAtBoundary(
+      selInfo.editable,
+      parts.range.endContainer,
+      parts.range.endOffset
+    );
+    var visCaret = wasCollapsedWord
+      ? measureVisibleOffsetAtBoundary(selInfo.editable, curRange.startContainer, curRange.startOffset)
+      : visStart;
+
+    var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    var leadWs = wsMatch ? wsMatch[1] : '';
+    var core = wsMatch ? wsMatch[2] : parts.selectedMd;
+    var trailWs = wsMatch ? wsMatch[3] : '';
+    if (!core) return false;
+
+    var runs = Core.parseInlineRuns(core);
+    var nextCore = core;
+    if (marker === '**') {
+      if (runs.length === 1 && runs[0].bold && runs[0].italic) {
+        nextCore = '*' + runs[0].text + '*';
+      } else if (runs.length === 1 && runs[0].bold) {
+        nextCore = runs[0].text;
+      } else if (runs.length === 1 && runs[0].italic) {
+        nextCore = '***' + runs[0].text + '***';
+      } else if (!/[{`]/.test(core)) {
+        nextCore = '**' + core.replace(/\*\*/g, '') + '**';
+      } else {
+        nextCore = '**' + core + '**';
+      }
+    } else if (marker === '*') {
+      if (runs.length === 1 && runs[0].bold && runs[0].italic) {
+        nextCore = '**' + runs[0].text + '**';
+      } else if (runs.length === 1 && runs[0].italic) {
+        nextCore = runs[0].text;
+      } else if (runs.length === 1 && runs[0].bold) {
+        nextCore = '***' + runs[0].text + '***';
+      } else if (!/[{`]/.test(core)) {
+        nextCore = '*' + core.replace(/(?<!\*)\*(?!\*)/g, '') + '*';
+      } else {
+        nextCore = '*' + core + '*';
+      }
+    }
+
+    pushUndoSnapshot();
+    var combined = Core.joinMarkdownSegments(parts.beforeMd, leadWs + nextCore + trailWs);
+    combined = Core.joinMarkdownSegments(combined, parts.afterMd);
+    blk.variants[blk.activeVariant] = combined;
+    renderSingleBlock(selInfo.blockId);
+    state.liveFormatEntered = null;
+    scheduleSave();
+
+    var refreshedEditable = el('editorContainer')
+      ? el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"] .wo-editable')
+      : null;
+    if (refreshedEditable) {
+      if (wasCollapsedWord) {
+        selectPlainOffsetRangeInEditable(refreshedEditable, visCaret, visCaret);
+      } else {
+        selectPlainOffsetRangeInEditable(refreshedEditable, visStart, visEnd);
+      }
+    } else {
+      clearBrowserSelection();
+      if (el('selectionToolbar')) el('selectionToolbar').classList.add('wo-hidden');
+      state.selectionState = null;
+    }
+    return true;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Inline & Paragraph Alternative Control
+   * ------------------------------------------------------------------------*/
+
+  function syncAltTargetDomIdsForBlock(blockId) {
+    var target = state.altTarget;
+    if (!target || target.mode !== 'inline' || target.blockId !== blockId) return;
+    var blockEl = el('editorContainer') ? el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]') : null;
+    if (!blockEl) return;
+    var spans = blockEl.querySelectorAll('.wo-alt');
+    if (!spans.length) return;
+    var idx = typeof target.domOrder === 'number' && spans[target.domOrder] ? target.domOrder : (spans.length === 1 ? 0 : -1);
+    if (idx !== -1 && spans[idx]) {
+      target.altId = spans[idx].getAttribute('data-alt-id');
+      target.domOrder = idx;
+    }
+  }
+
+  function getAltTokenContext(blockId, altId, explicitDomOrder) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk) return null;
+    var raw = blk.variants[blk.activeVariant] || '';
+    var tokens = Core.parseInlineTokens(raw);
+    var blockEl = el('editorContainer') ? el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]') : null;
+    var allSpans = blockEl ? blockEl.querySelectorAll('.wo-alt') : [];
+    var span = blockEl && altId ? blockEl.querySelector('.wo-alt[data-alt-id="' + altId + '"]') : null;
+
+    var altIndex = -1;
+    if (blockEl && span) {
+      for (var s = 0; s < allSpans.length; s += 1) {
+        if (allSpans[s] === span) {
+          altIndex = s;
+          break;
+        }
+      }
+    } else if (typeof explicitDomOrder === 'number' && explicitDomOrder >= 0) {
+      altIndex = explicitDomOrder;
+    } else if (
+      state.altTarget &&
+      state.altTarget.mode === 'inline' &&
+      state.altTarget.blockId === blockId &&
+      typeof state.altTarget.domOrder === 'number' &&
+      state.altTarget.domOrder >= 0
+    ) {
+      altIndex = state.altTarget.domOrder;
+    } else if (allSpans.length === 1) {
+      altIndex = 0;
+    } else {
+      var altCount = tokens.filter(function (t) { return t.kind === 'alt'; }).length;
+      if (altCount === 1) altIndex = 0;
+    }
+
+    var seenAlt = 0;
+    for (var i = 0; i < tokens.length; i += 1) {
+      if (tokens[i].kind === 'alt') {
+        if ((altId && tokens[i].id === altId) || (altIndex !== -1 && seenAlt === altIndex)) {
+          if (state.altTarget && state.altTarget.mode === 'inline' && state.altTarget.blockId === blockId) {
+            state.altTarget.domOrder = seenAlt;
+            if (allSpans[seenAlt]) state.altTarget.altId = allSpans[seenAlt].getAttribute('data-alt-id');
+          }
+          return { doc: doc, block: blk, tokens: tokens, tokenIndex: i, token: tokens[i], domOrder: seenAlt };
+        }
+        seenAlt += 1;
+      }
+    }
+    return null;
+  }
+
+  function commitInlineTokens(blockId, tokens, domOrderToRebind) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk) return;
+
+    // Propagate linked chord switches across sibling chords in the block and document
+    if (typeof domOrderToRebind === 'number') {
+      var seen = 0;
+      var changedAlt = null;
+      for (var t = 0; t < tokens.length; t += 1) {
+        if (tokens[t].kind === 'alt') {
+          if (seen === domOrderToRebind) {
+            changedAlt = tokens[t];
+            break;
+          }
+          seen += 1;
+        }
+      }
+      if (changedAlt && changedAlt.chordGroup) {
+        var cGroup = changedAlt.chordGroup;
+        var cIdx = changedAlt.active;
+        for (var k = 0; k < tokens.length; k += 1) {
+          if (tokens[k].kind === 'alt' && tokens[k] !== changedAlt && tokens[k].chordGroup === cGroup) {
+            tokens[k].active = Math.max(0, Math.min(cIdx, tokens[k].options.length - 1));
+          }
+        }
+        doc.blocks.forEach(function (otherBlk) {
+          if (otherBlk.id === blockId) return;
+          var otherRaw = otherBlk.variants[otherBlk.activeVariant] || '';
+          var otherToks = Core.parseInlineTokens(otherRaw);
+          var touchedOther = false;
+          otherToks.forEach(function (ot) {
+            if (ot.kind === 'alt' && ot.chordGroup === cGroup) {
+              var clamped = Math.max(0, Math.min(cIdx, ot.options.length - 1));
+              if (ot.active !== clamped) {
+                ot.active = clamped;
+                touchedOther = true;
+              }
+            }
+          });
+          if (touchedOther) {
+            if (Core.syncArticlesInTokens) otherToks = Core.syncArticlesInTokens(otherToks).tokens;
+            otherBlk.variants[otherBlk.activeVariant] = Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(otherToks));
+            renderSingleBlock(otherBlk.id);
+          }
+        });
+      }
+    }
+
+    if (Core.syncArticlesInTokens) {
+      tokens = Core.syncArticlesInTokens(tokens).tokens;
+    }
+
+    blk.variants[blk.activeVariant] = Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens));
+    renderSingleBlock(blockId);
+
+    if (typeof domOrderToRebind === 'number') {
+      var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+      var spans = blockEl ? blockEl.querySelectorAll('.wo-alt') : [];
+      if (spans[domOrderToRebind]) {
+        var nextAltId = spans[domOrderToRebind].getAttribute('data-alt-id');
+        if (state.altTarget && state.altTarget.mode === 'inline' && state.altTarget.blockId === blockId) {
+          state.altTarget.altId = nextAltId;
+          state.altTarget.domOrder = domOrderToRebind;
+        }
+        if (state.hoveredAlt && state.hoveredAlt.blockId === blockId) {
+          state.hoveredAlt.altId = nextAltId;
+        }
+      }
+    }
+    scheduleSave();
+  }
+
+  function cycleInlineAlt(blockId, altId, delta) {
+    var ctx = getAltTokenContext(blockId, altId);
+    if (!ctx) return false;
+    var opts = ctx.token.options;
+    var next = (ctx.token.active + delta + opts.length) % opts.length;
+    ctx.token.active = next;
+    commitInlineTokens(blockId, ctx.tokens, ctx.domOrder);
+    if (Audio) Audio.playTick(next);
+    if (state.altTarget && state.altTarget.mode === 'inline' && state.altTarget.blockId === blockId) {
+      renderAltPopoverContent();
+    }
+    return true;
+  }
+
+  function normalizeOptionKey(rawMd) {
+    return Core.stripMarkdownFormatting(Core.resolveInlineClean(String(rawMd == null ? '' : rawMd)))
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function countDistinctCleanOptions(list) {
+    if (!Array.isArray(list)) return 0;
+    var seen = {};
+    var count = 0;
+    for (var i = 0; i < list.length; i += 1) {
+      var key = normalizeOptionKey(list[i]);
+      if (key && !seen[key]) {
+        seen[key] = true;
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  function normalizeWholeBlockInlineAlts(blk) {
+    if (!blk || !Array.isArray(blk.variants)) return false;
+    var unpacked = [];
+    var changed = false;
+    var nextActive = 0;
+
+    for (var i = 0; i < blk.variants.length; i += 1) {
+      var raw = blk.variants[i] || '';
+      var tokens = Core.parseInlineTokens(raw);
+      var altTokens = [];
+      var hasOtherContent = false;
+      for (var t = 0; t < tokens.length; t += 1) {
+        if (tokens[t].kind === 'alt') altTokens.push(tokens[t]);
+        else if (tokens[t].kind === 'text' && !tokens[t].value.trim()) continue;
+        else {
+          hasOtherContent = true;
+          break;
+        }
+      }
+
+      if (!hasOtherContent && altTokens.length === 1 && altTokens[0].options.length >= 2) {
+        changed = true;
+        var opts = altTokens[0].options;
+        var activeOptIdx = Math.max(0, Math.min(altTokens[0].active || 0, opts.length - 1));
+        var isPlaceholderPair =
+          opts.length === 2 && normalizeOptionKey(opts[0]) && normalizeOptionKey(opts[0]) === normalizeOptionKey(opts[1]);
+        var toPush = isPlaceholderPair ? [opts[0]] : opts;
+        if (i === blk.activeVariant) {
+          nextActive = unpacked.length + (isPlaceholderPair ? 0 : activeOptIdx);
+        }
+        for (var o = 0; o < toPush.length; o += 1) {
+          unpacked.push(toPush[o]);
+        }
+      } else {
+        if (i === blk.activeVariant) nextActive = unpacked.length;
+        unpacked.push(raw);
+      }
+    }
+
+    if (changed && unpacked.length > 0) {
+      blk.variants = unpacked;
+      blk.activeVariant = Math.max(0, Math.min(nextActive, unpacked.length - 1));
+      return true;
+    }
+    return false;
+  }
+
+  function cycleBlockAlt(blockId, delta) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk || blk.variants.length < 2) return false;
+    blk.activeVariant = (blk.activeVariant + delta + blk.variants.length) % blk.variants.length;
+    renderSingleBlock(blockId);
+    if (Audio) Audio.playTick(blk.activeVariant);
+    if (state.altTarget && state.altTarget.blockId === blockId) {
+      if (state.altTarget.mode === 'block') {
+        renderAltPopoverContent();
+      } else {
+        el('altPopover').classList.add('wo-hidden');
+        el('altPopover').classList.remove('is-docked');
+        state.altTarget = null;
+      }
+    }
+    scheduleSave();
+    return true;
+  }
+
+  function openInlineAltPopover(blockId, altId, anchorEl) {
+    closeAllPopoversExcept('altPopover');
+    var domOrder = 0;
+    var blockEl = el('editorContainer') ? el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]') : null;
+    if (blockEl) {
+      var spans = blockEl.querySelectorAll('.wo-alt');
+      for (var s = 0; s < spans.length; s += 1) {
+        if ((anchorEl && spans[s] === anchorEl) || (altId && spans[s].getAttribute('data-alt-id') === altId)) {
+          domOrder = s;
+          break;
+        }
+      }
+    }
+    state.altTarget = { mode: 'inline', blockId: blockId, altId: altId, domOrder: domOrder };
+    renderAltPopoverContent();
+    var pop = el('altPopover');
+    pop.classList.toggle('is-docked', (window.innerWidth || 1280) >= 1120);
+    pop.classList.remove('wo-hidden');
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+      positionFloatingElement(pop, anchorEl.getBoundingClientRect(), false);
+    }
+  }
+
+  function autoSizeAltTextarea(ta) {
+    if (!ta) return;
+    ta.style.height = 'auto';
+    if (ta.scrollHeight > 0) {
+      ta.style.height = ta.scrollHeight + 'px';
+    }
+  }
+
+  function autoSizeAllAltTextareas() {
+    var list = el('altOptionsList');
+    if (!list) return;
+    var areas = list.querySelectorAll('.wo-alt-option-textarea');
+    for (var i = 0; i < areas.length; i += 1) {
+      autoSizeAltTextarea(areas[i]);
+    }
+  }
+
+  function openBlockAltPopover(blockId, anchorEl) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk) return;
+    var unpacked = normalizeWholeBlockInlineAlts(blk);
+    if (blk.variants.length < 2) {
+      blk.variants.push(blk.variants[0] || '');
+      unpacked = true;
+    }
+    if (unpacked) {
+      renderSingleBlock(blockId);
+      scheduleSave();
+    }
+    closeAllPopoversExcept('altPopover');
+    state.altTarget = { mode: 'block', blockId: blockId };
+    renderAltPopoverContent();
+    var pop = el('altPopover');
+    pop.classList.toggle('is-docked', (window.innerWidth || 1280) >= 1120);
+    pop.classList.remove('wo-hidden');
+    autoSizeAllAltTextareas();
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    var rectEl = anchorEl || blockEl;
+    if (rectEl && typeof rectEl.getBoundingClientRect === 'function') {
+      positionFloatingElement(pop, rectEl.getBoundingClientRect(), false);
+    }
+  }
+
+  function activateAltOptionInPlace(idx) {
+    var target = state.altTarget;
+    if (!target) return;
+    var activeIdx = idx;
+    var total = 1;
+
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) return;
+      total = ctx.token.options.length;
+      activeIdx = Math.max(0, Math.min(idx, total - 1));
+      if (ctx.token.active === activeIdx) return;
+      ctx.token.active = activeIdx;
+      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    } else {
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk) return;
+      total = blk.variants.length;
+      activeIdx = Math.max(0, Math.min(idx, total - 1));
+      if (blk.activeVariant === activeIdx) return;
+      blk.activeVariant = activeIdx;
+      renderSingleBlock(target.blockId);
+      scheduleSave();
+    }
+
+    if (Audio) Audio.playTick(activeIdx);
+    el('altPopoverIndex').textContent = activeIdx + 1 + ' / ' + total;
+    var rows = el('altOptionsList') ? el('altOptionsList').querySelectorAll('.wo-alt-option-row') : [];
+    for (var r = 0; r < rows.length; r += 1) {
+      rows[r].classList.toggle('is-active', r === activeIdx);
+    }
+  }
+
+  function renderAltPopoverContent() {
+    var target = state.altTarget;
+    if (!target) return;
+
+    var list = el('altOptionsList');
+    list.innerHTML = '';
+
+    var options = [];
+    var active = 0;
+    var ctx = null;
+
+    if (target.mode === 'inline') {
+      el('altPopoverTitle').textContent = 'Inline Alternatives';
+      ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) {
+        el('altPopover').classList.add('wo-hidden');
+        return;
+      }
+      options = ctx.token.options;
+      active = ctx.token.active;
+    } else {
+      el('altPopoverTitle').textContent = 'Paragraph Alternatives';
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk) {
+        el('altPopover').classList.add('wo-hidden');
+        return;
+      }
+      options = blk.variants;
+      active = blk.activeVariant;
+    }
+
+    var activeTab = target.mode === 'block' ? 'paragraph' : 'word';
+    if (target.mode === 'inline' && ctx && ctx.token) {
+      var curPlain = Core.stripMarkdownFormatting(options[active] || options[0] || '');
+      if ((curPlain.match(/\S+/g) || []).length > 4) activeTab = 'sentence';
+    }
+    if (el('altTabWord')) el('altTabWord').classList.toggle('is-active', activeTab === 'word');
+    if (el('altTabSentence')) el('altTabSentence').classList.toggle('is-active', activeTab === 'sentence');
+    if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
+
+    el('altPopoverIndex').textContent = active + 1 + ' / ' + options.length;
+
+    var meta = ensureDocMeta(activeDoc());
+    var botMap = meta.botOptions || {};
+    var hasBotOpt = false;
+
+    options.forEach(function (optText, idx) {
+      var row = document.createElement('div');
+      row.className = 'wo-alt-option-row' + (idx === active ? ' is-active' : '') + (target.mode === 'block' ? ' is-multiline' : '');
+
+      var isBot = Boolean(botMap[String(optText || '').trim()]);
+      if (isBot) hasBotOpt = true;
+
+      var prov = document.createElement('span');
+      prov.className = 'wo-alt-prov' + (isBot ? ' is-bot' : '');
+      prov.textContent = isBot ? '✦' : '•';
+      prov.title = isBot ? 'Suggested by ?? / AI' : 'Written by you';
+
+      var radio = document.createElement('button');
+      radio.type = 'button';
+      radio.className = 'wo-alt-radio';
+      radio.textContent = String(idx + 1);
+      radio.title = 'Activate take ' + (idx + 1);
+      radio.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        activateAltIndex(idx);
+      });
+
+      var input;
+      if (target.mode === 'block') {
+        input = document.createElement('textarea');
+        input.rows = 1;
+        input.className = 'wo-alt-option-input wo-alt-option-textarea';
+      } else {
+        input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'wo-alt-option-input';
+      }
+      input.value = optText;
+      input.setAttribute('aria-label', 'Alternative option ' + (idx + 1));
+      input.addEventListener('focus', function () {
+        activateAltOptionInPlace(idx);
+      });
+      input.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        activateAltOptionInPlace(idx);
+      });
+      input.addEventListener('input', function () {
+        if (target.mode === 'block') autoSizeAltTextarea(input);
+        updateAltOptionText(idx, input.value);
+      });
+
+      row.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest && (ev.target.closest('.wo-icon-btn') || ev.target.closest('.wo-alt-radio'))) return;
+        activateAltOptionInPlace(idx);
+        if (ev.target !== input) {
+          try { input.focus(); } catch (_) {}
+        }
+      });
+
+      row.appendChild(prov);
+      row.appendChild(radio);
+      row.appendChild(input);
+
+      if (options.length > 1) {
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'wo-icon-btn wo-icon-btn-sm';
+        delBtn.title = 'Remove option';
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          removeAltOption(idx);
+        });
+        row.appendChild(delBtn);
+      }
+
+      list.appendChild(row);
+    });
+
+    if (el('altClearBotBtn')) {
+      el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
+    }
+    var chordBtn = el('altChordBtn');
+    if (chordBtn) {
+      chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
+      if (target.mode === 'inline' && ctx && ctx.token) {
+        chordBtn.textContent = ctx.token.chordGroup ? 'Unlink #' + ctx.token.chordGroup : 'Link Chord';
+        chordBtn.classList.toggle('is-active', Boolean(ctx.token.chordGroup));
+      }
+    }
+    var distinctCount = countDistinctCleanOptions(options);
+    if (el('altBlindSettleBtn')) {
+      el('altBlindSettleBtn').disabled = distinctCount < 2;
+      el('altBlindSettleBtn').title =
+        distinctCount < 2
+          ? 'Add or edit a second distinct option to compare'
+          : 'Compare shuffled variations without bias';
+    }
+    if (el('altPrevBtn')) el('altPrevBtn').disabled = options.length < 2;
+    if (el('altNextBtn')) el('altNextBtn').disabled = options.length < 2;
+    if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
+      autoSizeAllAltTextareas();
+    }
+  }
+
+  function activateAltIndex(idx) {
+    var target = state.altTarget;
+    if (!target) return;
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) return;
+      ctx.token.active = Math.max(0, Math.min(idx, ctx.token.options.length - 1));
+      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    } else {
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk) return;
+      blk.activeVariant = Math.max(0, Math.min(idx, blk.variants.length - 1));
+      renderSingleBlock(target.blockId);
+      scheduleSave();
+    }
+    if (Audio) Audio.playTick(idx);
+    renderAltPopoverContent();
+  }
+
+  function updateAltOptionText(idx, text) {
+    var target = state.altTarget;
+    if (!target) return;
+    var optionsRef = null;
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) return;
+      ctx.token.options[idx] = text;
+      optionsRef = ctx.token.options;
+      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    } else {
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk) return;
+      blk.variants[idx] = text;
+      optionsRef = blk.variants;
+      renderSingleBlock(target.blockId);
+      scheduleSave();
+    }
+    if (el('altBlindSettleBtn') && optionsRef) {
+      var distinctCount = countDistinctCleanOptions(optionsRef);
+      el('altBlindSettleBtn').disabled = distinctCount < 2;
+      el('altBlindSettleBtn').title =
+        distinctCount < 2
+          ? 'Add or edit a second distinct option to compare'
+          : 'Compare shuffled variations without bias';
+    }
+  }
+
+  function appendAltOptions(newItems, activateFirstNew, isBotSource) {
+    var target = state.altTarget;
+    if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
+
+    var doc = activeDoc();
+    var meta = ensureDocMeta(doc);
+    var ctx = null;
+    var blk = null;
+    var currentText = '';
+    var existingOpts = [];
+
+    if (target.mode === 'inline') {
+      ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) return [];
+      existingOpts = ctx.token.options.slice();
+      currentText = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
+    } else {
+      blk = findBlock(doc, target.blockId);
+      if (!blk) return [];
+      existingOpts = blk.variants.slice();
+      currentText = blk.variants[blk.activeVariant] || blk.variants[0] || '';
+    }
+
+    var accepted = [];
+    if (isBotSource) {
+      accepted = Core.filterDistinctAlternatives(
+        newItems,
+        currentText,
+        existingOpts,
+        newItems.length
+      );
+    } else {
+      var hadPlaceholderSlot =
+        existingOpts.length === 2 &&
+        normalizeOptionKey(existingOpts[0]) === normalizeOptionKey(existingOpts[1]);
+      var effectiveExisting = hadPlaceholderSlot ? [existingOpts[0]] : existingOpts;
+      var seenManual = {};
+      effectiveExisting.forEach(function (opt) {
+        var mk = String(opt == null ? '' : opt).replace(/\s+/g, ' ').trim().toLowerCase();
+        if (mk) seenManual[mk] = true;
+      });
+      newItems.forEach(function (item) {
+        var s = String(item == null ? '' : item).trim();
+        var sk = s.replace(/\s+/g, ' ').trim().toLowerCase();
+        if (s && sk && !seenManual[sk]) {
+          seenManual[sk] = true;
+          accepted.push(s);
+        }
+      });
+    }
+    if (!accepted.length) return [];
+
+    if (isBotSource) {
+      accepted.forEach(function (item) {
+        if (item) meta.botOptions[String(item).trim()] = true;
+      });
+    }
+
+    if (target.mode === 'inline') {
+      var hadDupPlaceholder =
+        ctx.token.options.length === 2 &&
+        normalizeOptionKey(ctx.token.options[0]) === normalizeOptionKey(ctx.token.options[1]);
+      if (hadDupPlaceholder) {
+        ctx.token.options.pop();
+        ctx.token.active = 0;
+      }
+      var startIdx = ctx.token.options.length;
+      accepted.forEach(function (item) {
+        if (item && ctx.token.options.indexOf(item) === -1) ctx.token.options.push(item);
+      });
+      if (ctx.token.options.length < 2) {
+        ctx.token.options.push(ctx.token.options[0] || '');
+      }
+      if (activateFirstNew && ctx.token.options.length > startIdx && startIdx > 0) {
+        ctx.token.active = startIdx;
+      }
+      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    } else {
+      var hadBlkPlaceholder =
+        blk.variants.length === 2 &&
+        normalizeOptionKey(blk.variants[0]) === normalizeOptionKey(blk.variants[1]);
+      if (hadBlkPlaceholder) {
+        blk.variants.pop();
+        blk.activeVariant = 0;
+      }
+      var blkStartIdx = blk.variants.length;
+      accepted.forEach(function (item) {
+        if (item && blk.variants.indexOf(item) === -1) blk.variants.push(item);
+      });
+      if (activateFirstNew && blk.variants.length > blkStartIdx) {
+        blk.activeVariant = blkStartIdx;
+      }
+      renderSingleBlock(target.blockId);
+      scheduleSave();
+    }
+    if (Audio) Audio.playTick(accepted.length);
+    renderAltPopoverContent();
+    return accepted;
+  }
+
+  function clearBotAlternatives() {
+    var target = state.altTarget;
+    if (!target) return false;
+    var doc = activeDoc();
+    var meta = ensureDocMeta(doc);
+    var botMap = meta.botOptions || {};
+    pushUndoSnapshot();
+
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) return false;
+      var kept = ctx.token.options.filter(function (o) {
+        return !botMap[String(o || '').trim()];
+      });
+      if (kept.length === 0) kept = [ctx.token.options[0] || ''];
+      if (kept.length === 1) {
+        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: kept[0] };
+        commitInlineTokens(target.blockId, ctx.tokens);
+        el('altPopover').classList.add('wo-hidden');
+        state.altTarget = null;
+      } else {
+        ctx.token.options = kept;
+        ctx.token.active = 0;
+        commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+        renderAltPopoverContent();
+      }
+    } else {
+      var blk = findBlock(doc, target.blockId);
+      if (!blk) return false;
+      var keptV = blk.variants.filter(function (v) {
+        return !botMap[String(v || '').trim()];
+      });
+      if (keptV.length === 0) keptV = [blk.variants[0] || ''];
+      blk.variants = keptV;
+      blk.activeVariant = 0;
+      renderSingleBlock(target.blockId);
+      saveToStorage();
+      if (blk.variants.length <= 1) {
+        el('altPopover').classList.add('wo-hidden');
+        state.altTarget = null;
+      } else {
+        renderAltPopoverContent();
+      }
+    }
+    showToast('Cleared AI suggestions');
+    return true;
+  }
+
+  function linkInlineChords(explicitGroup) {
+    var target = state.altTarget;
+    if (!target || target.mode !== 'inline') return false;
+    var ctx = getAltTokenContext(target.blockId, target.altId);
+    if (!ctx) return false;
+
+    pushUndoSnapshot();
+    if (ctx.token.chordGroup && !explicitGroup) {
+      delete ctx.token.chordGroup;
+      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      renderAltPopoverContent();
+      showToast('Unlinked chord');
+      return true;
+    }
+
+    var grp = explicitGroup || '1';
+    ctx.token.chordGroup = grp;
+    ctx.tokens.forEach(function (t) {
+      if (t.kind === 'alt' && !t.chordGroup) {
+        t.chordGroup = grp;
+      }
+    });
+    commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    renderAltPopoverContent();
+    showToast('Linked chord #' + grp + ' across paired alternatives');
+    return true;
+  }
+
+  function switchAltGranularityTab(tab) {
+    var target = state.altTarget;
+    if (!target) return;
+    if (tab === 'paragraph') {
+      openBlockAltPopover(target.blockId);
+      return;
+    }
+    if (tab === 'word') {
+      if (target.mode === 'block') {
+        var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
+        var firstAlt = blockEl ? blockEl.querySelector('.wo-alt') : null;
+        if (firstAlt) {
+          openInlineAltPopover(target.blockId, firstAlt.getAttribute('data-alt-id'), firstAlt);
+        } else {
+          showToast('Highlight any word and press + Alt for word-level stacks');
+        }
+      } else {
+        renderAltPopoverContent();
+      }
+      return;
+    }
+    if (tab === 'sentence') {
+      if (target.mode === 'inline') {
+        var ctx = getAltTokenContext(target.blockId, target.altId);
+        if (!ctx) return;
+        var beforeStr = '';
+        for (var i = 0; i < ctx.tokenIndex; i += 1) {
+          var bt = ctx.tokens[i];
+          beforeStr += bt.kind === 'text' ? bt.value : (bt.kind === 'ghost' ? '' : bt.options[bt.active] || '');
+        }
+        var sentStartOff = Math.max(beforeStr.lastIndexOf('. ') + 2, beforeStr.lastIndexOf('! ') + 2, beforeStr.lastIndexOf('? ') + 2, 0);
+        if (beforeStr.lastIndexOf('. ') === -1 && beforeStr.lastIndexOf('! ') === -1 && beforeStr.lastIndexOf('? ') === -1) {
+          sentStartOff = 0;
+        }
+        var afterStr = '';
+        for (var j = ctx.tokenIndex + 1; j < ctx.tokens.length; j += 1) {
+          var at = ctx.tokens[j];
+          afterStr += at.kind === 'text' ? at.value : (at.kind === 'ghost' ? '' : at.options[at.active] || '');
+        }
+        var sentEndMatch = afterStr.match(/[.!?](?=\s|$)/);
+        var sentEndOff = sentEndMatch ? sentEndMatch.index + 1 : afterStr.length;
+        var sentPrefix = beforeStr.slice(sentStartOff);
+        var sentSuffix = afterStr.slice(0, sentEndOff);
+        var optA = sentPrefix + (ctx.token.options[0] || '') + sentSuffix;
+        var optB = sentPrefix + (ctx.token.options[ctx.token.active] || ctx.token.options[1] || ctx.token.options[0] || '') + sentSuffix;
+        var headStr = beforeStr.slice(0, sentStartOff);
+        var tailStr = afterStr.slice(sentEndOff);
+        var nextTokens = [];
+        if (headStr) nextTokens.push({ kind: 'text', value: headStr });
+        nextTokens.push({ kind: 'alt', options: optA === optB ? [optA, optA] : [optA, optB], active: optA === optB ? 0 : 1 });
+        if (tailStr) nextTokens.push({ kind: 'text', value: tailStr });
+        var headAltCount = Core.parseInlineTokens(headStr).filter(function (t) { return t.kind === 'alt'; }).length;
+        commitInlineTokens(target.blockId, nextTokens, headAltCount);
+        renderAltPopoverContent();
+      } else {
+        openBlockAltPopover(target.blockId);
+      }
+    }
+  }
+
+  function buildBlindPreviewHtml(candidateText, optMeta, candidateIdx) {
+    var cand = Core.resolveInlineClean(candidateText);
+    if (optMeta && optMeta.mode === 'inline' && Array.isArray(optMeta.tokens)) {
+      var cloned = optMeta.tokens.map(function (t) {
+        return Object.assign({}, t, t.options ? { options: t.options.slice() } : {});
+      });
+      var tIdx = optMeta.tokenIndex;
+      if (cloned[tIdx]) {
+        if (optMeta.chordGroup && typeof candidateIdx === 'number') {
+          for (var k = 0; k < cloned.length; k += 1) {
+            if (k !== tIdx && cloned[k].kind === 'alt' && cloned[k].chordGroup === optMeta.chordGroup) {
+              cloned[k].active = Math.max(0, Math.min(candidateIdx, cloned[k].options.length - 1));
+            }
+          }
+        }
+        cloned[tIdx] = { kind: 'alt', options: [cand], active: 0 };
+        if (Core.syncArticlesInTokens) {
+          cloned = Core.syncArticlesInTokens(cloned, tIdx).tokens;
+        }
+        cloned[tIdx] = { kind: 'text', value: '\uE000' + cand + '\uE001' };
+      }
+      var full = Core.resolveInlineClean(Core.serializeInlineTokens(cloned));
+      full = full
+        .replace(/[ \t]+\uE000[ \t]+/g, ' \uE000')
+        .replace(/[ \t]+\uE001[ \t]+/g, '\uE001 ')
+        .replace(/[ \t]*\uE001[ \t]*([,.;:!?)\]])/g, '\uE001$1');
+      var sIdx = full.indexOf('\uE000');
+      var eIdx = full.indexOf('\uE001');
+      if (sIdx !== -1 && eIdx !== -1 && eIdx >= sIdx) {
+        var prefix = full.slice(0, sIdx);
+        var mid = full.slice(sIdx + 1, eIdx);
+        var suffix = full.slice(eIdx + 1);
+        if (prefix.length > 90) {
+          prefix = '…' + prefix.slice(-90).replace(/^\S*[ \t]/, '');
+        }
+        if (suffix.length > 90) {
+          suffix = suffix.slice(0, 90).replace(/[ \t]\S*$/, '') + '…';
+        }
+        return { prefix: prefix, mid: mid, suffix: suffix };
+      }
+    }
+    return { prefix: '', mid: cand, suffix: '' };
+  }
+
+  function renderBlindRound() {
+    var bs = state.blindState;
+    if (!bs) return;
+    if (bs.leftIdx === null && bs.queue.length > 0) bs.leftIdx = bs.queue.shift();
+    if (bs.rightIdx === null && bs.queue.length > 0) bs.rightIdx = bs.queue.shift();
+
+    if (bs.leftIdx !== null && bs.rightIdx === null && bs.queue.length === 0) {
+      var winIdx = bs.leftIdx;
+      var settleAndStash = el('blindStashLosersCheck') ? el('blindStashLosersCheck').checked : false;
+      state.altTarget = Object.assign({}, bs.target);
+      if (settleAndStash) {
+        activateAltIndex(winIdx);
+        settleActiveAlt(true);
+      } else {
+        pushUndoSnapshot();
+        activateAltIndex(winIdx);
+        markSessionActivity(bs.target.blockId, 'flipped');
+        recordHistorySnapshot('Selected Blind A/B winner');
+        refreshStatsAndLabIndicators();
+        saveToStorage();
+        showToast('Blind A/B winner selected — alternatives retained');
+      }
+      el('blindSettleModal').classList.add('wo-hidden');
+      state.blindState = null;
+      return;
+    }
+
+    el('blindRoundLabel').textContent = 'Round ' + bs.round + ' · Order shuffled & provenance hidden';
+
+    function fillCard(cardEl, textStr, candIdx) {
+      cardEl.innerHTML = '';
+      var parts = buildBlindPreviewHtml(textStr, bs.inlineContext, candIdx);
+      if (bs.inlineContext) {
+        if (parts.prefix) appendFormattedRuns(cardEl, parts.prefix);
+        var hi = document.createElement('strong');
+        hi.className = 'wo-blind-spot';
+        appendFormattedRuns(hi, parts.mid);
+        cardEl.appendChild(hi);
+        if (parts.suffix) appendFormattedRuns(cardEl, parts.suffix);
+      } else {
+        appendFormattedRuns(cardEl, parts.mid);
+      }
+    }
+
+    fillCard(el('blindCardLeft'), bs.options[bs.leftIdx] || '', bs.leftIdx);
+    fillCard(el('blindCardRight'), bs.options[bs.rightIdx] || '', bs.rightIdx);
+  }
+
+  function startBlindSettle() {
+    var target = state.altTarget;
+    if (!target) return false;
+    var options = [];
+    var currentActiveIdx = 0;
+    var inlineContext = null;
+    var nextTarget = Object.assign({}, target);
+
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx || ctx.token.options.length < 2) return false;
+      options = ctx.token.options.slice();
+      currentActiveIdx = ctx.token.active || 0;
+      nextTarget.domOrder = ctx.domOrder;
+      inlineContext = {
+        mode: 'inline',
+        tokens: ctx.tokens.map(function (t) {
+          return Object.assign({}, t, t.options ? { options: t.options.slice() } : {});
+        }),
+        tokenIndex: ctx.tokenIndex,
+        chordGroup: ctx.token.chordGroup || null
+      };
+    } else {
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk || blk.variants.length < 2) return false;
+      options = blk.variants.slice();
+      currentActiveIdx = blk.activeVariant || 0;
+    }
+
+    if (el('blindStashLosersCheck')) {
+      el('blindStashLosersCheck').checked = false;
+    }
+
+    // Deduplicate identical clean phrasings so Blind Settle never compares identical copies
+    var uniqueIndices = [];
+    var seenByKey = {};
+    for (var idx = 0; idx < options.length; idx += 1) {
+      var key = normalizeOptionKey(options[idx]);
+      if (!key) continue;
+      if (Object.prototype.hasOwnProperty.call(seenByKey, key)) {
+        if (idx === currentActiveIdx) {
+          uniqueIndices[seenByKey[key]] = idx;
+        }
+      } else {
+        seenByKey[key] = uniqueIndices.length;
+        uniqueIndices.push(idx);
+      }
+    }
+
+    if (uniqueIndices.length < 2) {
+      showToast('Add or edit a second distinct variation before running Blind A/B');
+      if (el('altNewInput')) el('altNewInput').focus();
+      return false;
+    }
+
+    for (var s = uniqueIndices.length - 1; s > 0; s -= 1) {
+      var r = Math.floor(Math.random() * (s + 1));
+      var tmp = uniqueIndices[s];
+      uniqueIndices[s] = uniqueIndices[r];
+      uniqueIndices[r] = tmp;
+    }
+
+    state.blindState = {
+      target: nextTarget,
+      options: options,
+      inlineContext: inlineContext,
+      queue: uniqueIndices,
+      leftIdx: null,
+      rightIdx: null,
+      round: 1
+    };
+
+    renderBlindRound();
+    if (el('blindSettleModal')) el('blindSettleModal').classList.remove('wo-hidden');
+    return true;
+  }
+
+  function chooseBlindCandidate(side) {
+    var bs = state.blindState;
+    if (!bs) return false;
+    var winner = side === 'right' ? bs.rightIdx : bs.leftIdx;
+    bs.leftIdx = winner;
+    bs.rightIdx = null;
+    bs.round += 1;
+    renderBlindRound();
+    return true;
+  }
+
+  function removeAltOption(idx) {
+    var target = state.altTarget;
+    if (!target) return;
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx || ctx.token.options.length <= 1) return;
+      ctx.token.options.splice(idx, 1);
+      ctx.token.active = Math.max(0, Math.min(ctx.token.active, ctx.token.options.length - 1));
+      if (ctx.token.options.length === 1) {
+        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[0] };
+        commitInlineTokens(target.blockId, ctx.tokens);
+        el('altPopover').classList.add('wo-hidden');
+        state.altTarget = null;
+        return;
+      }
+      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    } else {
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk || blk.variants.length <= 1) return;
+      blk.variants.splice(idx, 1);
+      blk.activeVariant = Math.max(0, Math.min(blk.activeVariant, blk.variants.length - 1));
+      renderSingleBlock(target.blockId);
+      scheduleSave();
+      if (blk.variants.length === 1) {
+        el('altPopover').classList.add('wo-hidden');
+        state.altTarget = null;
+        return;
+      }
+    }
+    renderAltPopoverContent();
+  }
+
+  function settleActiveAlt(stashUnused) {
+    var target = state.altTarget;
+    if (!target) return false;
+    pushUndoSnapshot();
+    var doc = activeDoc();
+
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) return false;
+      var chosen = ctx.token.options[ctx.token.active] || '';
+      if (stashUnused) {
+        var stashedInline = {};
+        var chosenKey = normalizeOptionKey(chosen);
+        if (chosenKey) stashedInline[chosenKey] = true;
+        ctx.token.options.forEach(function (opt, idx) {
+          var optKey = normalizeOptionKey(opt);
+          if (idx !== ctx.token.active && optKey && !stashedInline[optKey]) {
+            stashedInline[optKey] = true;
+            doc.overflow.unshift({ id: Core.nextId('ov'), text: opt.trim(), createdAt: Date.now() });
+          }
+        });
+      }
+      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: chosen };
+      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    } else {
+      var blk = findBlock(doc, target.blockId);
+      if (!blk) return false;
+      var activeTake = blk.variants[blk.activeVariant] || '';
+      if (stashUnused) {
+        var stashedBlock = {};
+        var activeTakeKey = normalizeOptionKey(activeTake);
+        if (activeTakeKey) stashedBlock[activeTakeKey] = true;
+        blk.variants.forEach(function (v, idx) {
+          var vKey = normalizeOptionKey(v);
+          if (idx !== blk.activeVariant && vKey && !stashedBlock[vKey]) {
+            stashedBlock[vKey] = true;
+            doc.overflow.unshift({ id: Core.nextId('ov'), text: v.trim(), createdAt: Date.now() });
+          }
+        });
+      }
+      blk.variants = [activeTake];
+      blk.activeVariant = 0;
+      renderSingleBlock(target.blockId);
+      saveToStorage();
+    }
+
+    markSessionActivity(target.blockId, 'settled');
+    recordHistorySnapshot('Settled phrasing');
+    refreshStatsAndLabIndicators();
+    if (Audio) Audio.playSettle();
+    el('altPopover').classList.add('wo-hidden');
+    state.altTarget = null;
+    showToast(stashUnused ? 'Settled & stashed unused options' : 'Settled phrasing');
+    return true;
+  }
+
+  async function triggerSuggestForCurrentAlt(steer, opts) {
+    var target = state.altTarget;
+    if (!target) return [];
+    var suggestOpts = opts || {};
+    var doc = activeDoc();
+    var targetText = '';
+    var surrounding = '';
+    var existingOptions = [];
+    var level = 'phrase';
+    var blockType = 'p';
+
+    if (target.mode === 'inline') {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx) return [];
+      targetText = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
+      existingOptions = ctx.token.options.slice();
+      level = Core.inferAlternativeLevel(targetText, 'inline');
+      blockType = ctx.block.type || 'p';
+      surrounding = Core.buildAlternativeContext(doc, {
+        blockId: target.blockId,
+        mode: 'inline',
+        targetText: targetText,
+        tokens: ctx.tokens,
+        tokenIndex: ctx.tokenIndex
+      });
+    } else {
+      var blk = findBlock(doc, target.blockId);
+      if (!blk) return [];
+      targetText = Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+      existingOptions = blk.variants.map(function (v) {
+        return Core.resolveInlineClean(v);
+      });
+      level = 'paragraph';
+      blockType = blk.type || 'p';
+      surrounding = Core.buildAlternativeContext(doc, {
+        blockId: target.blockId,
+        mode: 'block',
+        targetText: targetText
+      });
+    }
+
+    function collapseUntouchedPlaceholderIfNeeded() {
+      if (!suggestOpts.collapsePlaceholderOnEmpty) return;
+      if (target.mode === 'inline') {
+        var latestCtx = getAltTokenContext(target.blockId, target.altId);
+        if (
+          latestCtx &&
+          latestCtx.token &&
+          latestCtx.token.options.length === 2 &&
+          normalizeOptionKey(latestCtx.token.options[0]) === normalizeOptionKey(latestCtx.token.options[1])
+        ) {
+          latestCtx.tokens[latestCtx.tokenIndex] = { kind: 'text', value: latestCtx.token.options[0] };
+          commitInlineTokens(target.blockId, latestCtx.tokens, latestCtx.domOrder);
+          el('altPopover').classList.add('wo-hidden');
+          el('altPopover').classList.remove('is-docked');
+          state.altTarget = null;
+        }
+      } else {
+        var latestBlk = findBlock(activeDoc(), target.blockId);
+        if (
+          latestBlk &&
+          latestBlk.variants.length === 2 &&
+          normalizeOptionKey(latestBlk.variants[0]) === normalizeOptionKey(latestBlk.variants[1])
+        ) {
+          latestBlk.variants.pop();
+          latestBlk.activeVariant = 0;
+          renderSingleBlock(target.blockId);
+          scheduleSave();
+          el('altPopover').classList.add('wo-hidden');
+          el('altPopover').classList.remove('is-docked');
+          state.altTarget = null;
+        }
+      }
+    }
+
+    var suggestBtn = el('altAiSuggestBtn');
+    var prevLabel = suggestBtn.textContent;
+    suggestBtn.disabled = true;
+    suggestBtn.textContent = 'Thinking…';
+    try {
+      var res = await Core.requestAiAlternatives({
+        provider: state.settings.provider,
+        apiKey: state.settings.apiKey,
+        model: state.settings.model,
+        baseUrl: state.settings.baseUrl,
+        targetText: targetText,
+        surroundingText: surrounding,
+        existingOptions: existingOptions,
+        level: level,
+        blockType: blockType,
+        steer: steer || ''
+      });
+      var alts = Core.filterDistinctAlternatives(
+        res && Array.isArray(res.alternatives) ? res.alternatives : [],
+        targetText,
+        existingOptions,
+        3
+      );
+      if (target.mode === 'inline' && alts.length) {
+        var targetRuns = Core.parseInlineRuns(targetText);
+        if (targetRuns.length === 1 && (targetRuns[0].bold || targetRuns[0].italic)) {
+          var empDelim =
+            targetRuns[0].bold && targetRuns[0].italic ? '***' : (targetRuns[0].bold ? '**' : '*');
+          alts = alts.map(function (item) {
+            return item && item.indexOf('*') === -1 ? empDelim + item + empDelim : item;
+          });
+        }
+      }
+      var added = appendAltOptions(alts, true, true) || [];
+      if (added.length === 0) {
+        collapseUntouchedPlaceholderIfNeeded();
+        if (res && res.source === 'offline') {
+          showToast(
+            'No offline synonyms for "' +
+              Core.stripMarkdownFormatting(targetText) +
+              '" — connect AI in Settings or type your own'
+          );
+        } else {
+          showToast('No new distinct alternatives found');
+        }
+        return [];
+      }
+      showToast(
+        'Added ' + added.length + ' ' + res.source + ' alternative' + (added.length === 1 ? '' : 's')
+      );
+      return added;
+    } catch (err) {
+      collapseUntouchedPlaceholderIfNeeded();
+      showToast(err && err.message ? err.message : 'Suggestion failed');
+      return [];
+    } finally {
+      suggestBtn.disabled = false;
+      suggestBtn.textContent = prevLabel;
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * Ghost Span Popover & Block Menu Actions
+   * ------------------------------------------------------------------------*/
+
+  function getGhostTokenContext(blockId, ghostId) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk) return null;
+    var tokens = Core.parseInlineTokens(blk.variants[blk.activeVariant] || '');
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    var span = blockEl ? blockEl.querySelector('.wo-ghost[data-ghost-id="' + ghostId + '"]') : null;
+    var ghostOrder = -1;
+    if (blockEl && span) {
+      var allGhosts = blockEl.querySelectorAll('.wo-ghost');
+      for (var g = 0; g < allGhosts.length; g += 1) {
+        if (allGhosts[g] === span) {
+          ghostOrder = g;
+          break;
+        }
+      }
+    }
+    var seen = 0;
+    for (var i = 0; i < tokens.length; i += 1) {
+      if (tokens[i].kind === 'ghost') {
+        if (tokens[i].id === ghostId || (ghostOrder !== -1 && seen === ghostOrder)) {
+          return { doc: doc, block: blk, tokens: tokens, tokenIndex: i, token: tokens[i] };
+        }
+        seen += 1;
+      }
+    }
+    return null;
+  }
+
+  function openGhostPopover(blockId, ghostId, anchorEl) {
+    closeAllPopoversExcept('ghostPopover');
+    var ctx = getGhostTokenContext(blockId, ghostId);
+    if (!ctx) return;
+    state.ghostTarget = { blockId: blockId, ghostId: ghostId };
+    var previewEl = el('ghostPreviewText');
+    previewEl.innerHTML = '';
+    appendGhostDisplayRuns(previewEl, ctx.token.text);
+    var pop = el('ghostPopover');
+    pop.classList.remove('wo-hidden');
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+      positionFloatingElement(pop, anchorEl.getBoundingClientRect(), false);
+    }
+  }
+
+  function collapseSplicedTextNeighborSpaces(tokens, seamIndex) {
+    if (seamIndex > 0 && seamIndex < tokens.length) {
+      var prevTok = tokens[seamIndex - 1];
+      var nextTok = tokens[seamIndex];
+      if (prevTok.kind === 'text' && nextTok.kind === 'text') {
+        var mergedVal = Core.joinMarkdownSegments(prevTok.value, nextTok.value);
+        var stripped = (prevTok.value.length + nextTok.value.length - mergedVal.length) / 2;
+        var seam = prevTok.value.length - stripped;
+        if (seam > 0 && seam < mergedVal.length && mergedVal[seam - 1] === ' ' && mergedVal[seam] === ' ') {
+          mergedVal = mergedVal.slice(0, seam) + mergedVal.slice(seam + 1);
+        }
+        tokens.splice(seamIndex - 1, 2, { kind: 'text', value: mergedVal });
+      }
+    }
+    return Core.mergeAdjacentTextTokens(tokens);
+  }
+
+  function resolveGhostAction(action) {
+    var target = state.ghostTarget;
+    if (!target) return;
+    var ctx = getGhostTokenContext(target.blockId, target.ghostId);
+    if (!ctx) return;
+    pushUndoSnapshot();
+
+    if (action === 'restore') {
+      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.text };
+      ctx.tokens = Core.mergeAdjacentTextTokens(ctx.tokens);
+      showToast('Restored ghosted text');
+    } else if (action === 'overflow') {
+      ctx.doc.overflow.unshift({
+        id: Core.nextId('ov'),
+        text: ctx.token.text.trim(),
+        createdAt: Date.now()
+      });
+      ctx.tokens.splice(ctx.tokenIndex, 1);
+      ctx.tokens = collapseSplicedTextNeighborSpaces(ctx.tokens, ctx.tokenIndex);
+      if (Audio) Audio.playSweep();
+      showToast('Moved ghosted text to Overflow');
+    } else if (action === 'delete') {
+      ctx.tokens.splice(ctx.tokenIndex, 1);
+      ctx.tokens = collapseSplicedTextNeighborSpaces(ctx.tokens, ctx.tokenIndex);
+      showToast('Deleted ghosted text');
+    }
+
+    ctx.block.variants[ctx.block.activeVariant] = Core.serializeInlineTokens(ctx.tokens);
+    renderSingleBlock(target.blockId);
+    saveToStorage();
+    el('ghostPopover').classList.add('wo-hidden');
+    state.ghostTarget = null;
+  }
+
+  function openBlockMenu(blockId, anchorEl) {
+    closeAllPopoversExcept('blockMenu');
+    state.blockMenuId = blockId;
+    var blk = findBlock(activeDoc(), blockId);
+    if (!blk) return;
+
+    var menu = el('blockMenu');
+    el('blkFlipAltBtn').disabled = blk.variants.length < 2;
+    el('blkSettleAltBtn').disabled = blk.variants.length < 2;
+    el('blkGhostToggleBtn').querySelector('span').textContent = blk.ghosted
+      ? 'Restore Paragraph'
+      : 'Ghost Paragraph';
+
+    var chips = menu.querySelectorAll('.js-blk-type');
+    for (var i = 0; i < chips.length; i += 1) {
+      chips[i].classList.toggle('is-current', chips[i].getAttribute('data-type') === blk.type);
+    }
+
+    menu.classList.remove('wo-hidden');
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+      positionFloatingElement(menu, anchorEl.getBoundingClientRect(), false);
+    }
+  }
+
+  function toggleGhostBlock(blockId) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk) return false;
+    pushUndoSnapshot();
+    blk.ghosted = !blk.ghosted;
+    if (blk.ghosted) markSessionActivity(blockId, 'ghosted');
+    recordHistorySnapshot(blk.ghosted ? 'Ghosted paragraph' : 'Restored paragraph');
+    renderSingleBlock(blockId);
+    if (Audio) Audio.playSweep();
+    saveToStorage();
+    showToast(blk.ghosted ? 'Paragraph ghosted (excluded from exports)' : 'Paragraph restored');
+    return true;
+  }
+
+  function sweepBlockToOverflow(blockId) {
+    var doc = activeDoc();
+    var idx = findBlockIndex(doc, blockId);
+    if (idx === -1) return false;
+    pushUndoSnapshot();
+    var blk = doc.blocks[idx];
+    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+    if (cleanText) {
+      doc.overflow.unshift({
+        id: Core.nextId('ov'),
+        text: Core.formatBlockWithPrefix(blk.type, cleanText, 1),
+        createdAt: Date.now()
+      });
+    }
+    if (doc.blocks.length === 1) {
+      doc.blocks[0] = Core.createBlock('p', ['']);
+    } else {
+      doc.blocks.splice(idx, 1);
+    }
+    recordHistorySnapshot('Swept paragraph to Overflow');
+    renderPageBlocks();
+    if (Audio) Audio.playSweep();
+    saveToStorage();
+    showToast('Swept block to Overflow');
+    return true;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Place 2: Overflow Drawer (Cards, Drag-Drop, Inline Edit & Scratchpad)
+   * ------------------------------------------------------------------------*/
+
+  function renderOverflowDrawer() {
+    var doc = activeDoc();
+    var list = el('overflowList');
+    if (!doc || !list) return;
+    var meta = ensureDocMeta(doc);
+
+    var scratch = el('overflowScratchpad');
+    if (scratch && document.activeElement !== scratch) {
+      scratch.value = meta.overflowNotes || '';
+    }
+
+    list.innerHTML = '';
+
+    if (doc.overflow.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'wo-empty-state';
+      empty.textContent = 'Overflow is empty. Select lines or blocks and sweep them here to keep spare thoughts nearby.';
+      list.appendChild(empty);
+      return;
+    }
+
+    doc.overflow.forEach(function (card, idx) {
+      var cardEl = document.createElement('div');
+      cardEl.className = 'wo-card';
+      cardEl.setAttribute('data-overflow-id', card.id);
+      cardEl.setAttribute('draggable', 'true');
+      cardEl.addEventListener('dragstart', function (ev) {
+        state.draggedOverflowId = card.id;
+        cardEl.classList.add('is-dragging');
+        if (ev.dataTransfer) {
+          try {
+            ev.dataTransfer.setData('text/wo-overflow-id', card.id);
+            ev.dataTransfer.setData('text/plain', card.text);
+          } catch (_) {
+            // ignore
+          }
+        }
+      });
+      cardEl.addEventListener('dragend', function () {
+        state.draggedOverflowId = null;
+        cardEl.classList.remove('is-dragging');
+      });
+
+      var textEl = document.createElement('p');
+      textEl.className = 'wo-card-text';
+      textEl.title = 'Double-click or tap Edit · Drag into draft';
+      appendGhostDisplayRuns(textEl, card.text);
+
+      function beginOverflowCardEdit() {
+        if (cardEl.querySelector('.wo-card-editor')) return;
+        var ta = document.createElement('textarea');
+        ta.className = 'wo-card-editor';
+        ta.rows = 3;
+        ta.value = card.text;
+        cardEl.replaceChild(ta, textEl);
+        ta.focus();
+        function commitCardEdit() {
+          var nextVal = ta.value.trim();
+          if (nextVal) card.text = nextVal;
+          renderOverflowDrawer();
+          refreshStatsAndLabIndicators();
+          saveToStorage();
+        }
+        ta.addEventListener('blur', commitCardEdit);
+        ta.addEventListener('keydown', function (kev) {
+          if ((kev.ctrlKey || kev.metaKey) && kev.key === 'Enter') {
+            kev.preventDefault();
+            ta.blur();
+          }
+        });
+      }
+
+      textEl.addEventListener('dblclick', beginOverflowCardEdit);
+
+      var actions = document.createElement('div');
+      actions.className = 'wo-card-actions';
+
+      var insertBtn = document.createElement('button');
+      insertBtn.type = 'button';
+      insertBtn.className = 'wo-btn wo-btn-accent wo-btn-xs';
+      insertBtn.textContent = 'Insert into Draft';
+      insertBtn.addEventListener('click', function () {
+        insertOverflowCard(card.id);
+      });
+
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', beginOverflowCardEdit);
+
+      var copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
+      copyBtn.textContent = 'Copy';
+      copyBtn.addEventListener('click', function () {
+        copyToClipboard(card.text, 'Copied Overflow card');
+      });
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', function () {
+        doc.overflow.splice(idx, 1);
+        refreshStatsAndLabIndicators();
+        saveToStorage();
+      });
+
+      actions.appendChild(insertBtn);
+      actions.appendChild(editBtn);
+      actions.appendChild(copyBtn);
+      actions.appendChild(delBtn);
+
+      cardEl.appendChild(textEl);
+      cardEl.appendChild(actions);
+      list.appendChild(cardEl);
+    });
+  }
+
+  function insertOverflowCard(cardId) {
+    var doc = activeDoc();
+    var idx = -1;
+    for (var i = 0; i < doc.overflow.length; i += 1) {
+      if (doc.overflow[i].id === cardId) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx === -1) return false;
+    pushUndoSnapshot();
+    var card = doc.overflow[idx];
+    var parsed = Core.stripBlockPrefix(card.text);
+    var newBlk = Core.createBlock(parsed.type, [parsed.text]);
+    var insertPos = doc.blocks.length;
+    if (state.activeBlockId) {
+      var activeIdx = findBlockIndex(doc, state.activeBlockId);
+      if (activeIdx !== -1) insertPos = activeIdx + 1;
+    }
+    doc.blocks.splice(insertPos, 0, newBlk);
+    doc.overflow.splice(idx, 1);
+    markSessionActivity(newBlk.id, 'drafted');
+    recordHistorySnapshot('Inserted Overflow card');
+    renderPageBlocks();
+    focusBlock(newBlk.id, true);
+    if (Audio) Audio.playSettle();
+    saveToStorage();
+    showToast('Inserted card back into draft');
+    return true;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Place 3: The Lab, Style Guides Copy Desk, Lab Guide & Craft Lenses
+   * ------------------------------------------------------------------------*/
+
+  function focusAndPulseBlock(blockId) {
+    var blkEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    if (!blkEl) return;
+    if (typeof blkEl.scrollIntoView === 'function') blkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    blkEl.classList.add('is-pulse');
+    setTimeout(function () {
+      blkEl.classList.remove('is-pulse');
+    }, 1100);
+  }
+
+  function replaceFirstPhraseWithAlt(rawVariant, phrase, suggestion) {
+    if (!rawVariant || !phrase || !suggestion) return { applied: false, text: rawVariant };
+    var tokens = Core.parseInlineTokens(rawVariant);
+    for (var i = 0; i < tokens.length; i += 1) {
+      if (tokens[i].kind !== 'text') continue;
+      var val = tokens[i].value || '';
+      var idx = val.indexOf(phrase);
+      if (idx === -1) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
+      if (idx !== -1) {
+        var matched = val.slice(idx, idx + phrase.length);
+        var rep = suggestion;
+        if (/^[A-Z]/.test(matched) && /^[a-z]/.test(rep)) {
+          rep = rep.charAt(0).toUpperCase() + rep.slice(1);
+        }
+        var replacementTokens = [];
+        var before = val.slice(0, idx);
+        var after = val.slice(idx + phrase.length);
+        if (before) replacementTokens.push({ kind: 'text', value: before });
+        replacementTokens.push({ kind: 'alt', options: [matched, rep], active: 1 });
+        if (after) replacementTokens.push({ kind: 'text', value: after });
+        tokens.splice.apply(tokens, [i, 1].concat(replacementTokens));
+        if (Core.syncArticlesInTokens) tokens = Core.syncArticlesInTokens(tokens).tokens;
+        return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
+      }
+    }
+    return { applied: false, text: rawVariant };
+  }
+
+  function applyStyleFindingAsAlt(blockId, phrase, suggestion) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk || !phrase || !suggestion) return false;
+    var res = replaceFirstPhraseWithAlt(blk.variants[blk.activeVariant], phrase, suggestion);
+    if (!res.applied) return false;
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = res.text;
+    state.styleReport = null;
+    recordHistorySnapshot('Stacked style suggestion as Alt');
+    renderSingleBlock(blockId);
+    if (state.labOpen) renderLabDrawer();
+    saveToStorage();
+    if (Audio) Audio.playTick(1);
+    showToast('Stacked "' + suggestion + '" as alternative');
+    return true;
+  }
+
+  function applyStyleFindingAsGhost(blockId, phrase) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, blockId);
+    if (!blk || !phrase) return false;
+    var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: phrase, replacement: '' });
+    if (!res.applied) return false;
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = res.text;
+    state.styleReport = null;
+    markSessionActivity(blockId, 'ghosted');
+    recordHistorySnapshot('Ghosted style flag');
+    renderSingleBlock(blockId);
+    if (state.labOpen) renderLabDrawer();
+    saveToStorage();
+    if (Audio) Audio.playSweep();
+    showToast('Ghosted flagged phrase');
+    return true;
+  }
+
+  function toggleStyleGuide(guideId, force) {
+    var list = Array.isArray(state.activeStyleGuides) ? state.activeStyleGuides.slice() : [];
+    var idx = list.indexOf(guideId);
+    var shouldEnable = typeof force === 'boolean' ? force : idx === -1;
+    if (shouldEnable && idx === -1) list.push(guideId);
+    else if (!shouldEnable && idx !== -1) list.splice(idx, 1);
+    state.activeStyleGuides = list;
+    state.styleReport = null;
+    if (state.labOpen) renderStyleGuidesSection();
+    renderPageBlocks();
+    return state.activeStyleGuides;
+  }
+
+  function renderStyleGuidesSection() {
+    var doc = activeDoc();
+    if (!doc) return;
+    var activeIds = state.activeStyleGuides || [];
+
+    var chips = document.querySelectorAll('.js-style-guide-chip');
+    for (var i = 0; i < chips.length; i += 1) {
+      var gid = chips[i].getAttribute('data-guide');
+      chips[i].classList.toggle('is-active', activeIds.indexOf(gid) !== -1);
+    }
+
+    var report = state.styleReport;
+    if (!report && Core.analyzeStyleGuides) {
+      report = Core.analyzeStyleGuides(doc, activeIds);
+      state.styleReport = report;
+    }
+
+    var scoreEl = el('styleScorecardGrid');
+    var listEl = el('styleFindingsList');
+    if (!scoreEl || !listEl || !report) return;
+
+    scoreEl.innerHTML = '';
+    var sc = report.scorecard || {};
+    [
+      { label: 'Anglo-Saxon', val: (sc.angloSaxonPct || 0) + '%' },
+      { label: 'Active Voice', val: (sc.activeVoicePct || 0) + '%' },
+      { label: 'Clarity', val: (sc.clarityPct || 0) + '%' },
+      { label: 'Trim Savable', val: (sc.needlessWordsSavable || 0) + 'w' }
+    ].forEach(function (item) {
+      var chip = document.createElement('span');
+      chip.className = 'wo-count-chip';
+      chip.textContent = item.label + ': ' + item.val;
+      scoreEl.appendChild(chip);
+    });
+
+    listEl.innerHTML = '';
+    if (!activeIds.length) {
+      var pickMsg = document.createElement('div');
+      pickMsg.className = 'wo-empty-state';
+      pickMsg.textContent = 'Select one or more Style Guides above (Orwell, Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway).';
+      listEl.appendChild(pickMsg);
+      return;
+    }
+
+    if (!report.findings || report.findings.length === 0) {
+      var cleanMsg = document.createElement('div');
+      cleanMsg.className = 'wo-empty-state';
+      cleanMsg.textContent = 'No style violations spotted by the active editorial desk.';
+      listEl.appendChild(cleanMsg);
+      return;
+    }
+
+    report.findings.forEach(function (f) {
+      var card = document.createElement('div');
+      card.className = 'wo-card wo-finding-card';
+      card.setAttribute('data-guide-id', f.guideId);
+
+      var badge = document.createElement('span');
+      badge.className = 'wo-finding-kind';
+      badge.textContent = f.guideName + ' · ' + f.ruleLabel;
+
+      var msg = document.createElement('p');
+      msg.className = 'wo-card-text';
+      msg.textContent = '"' + f.phrase + '"' + (f.suggestion ? ' → "' + f.suggestion + '"' : '') + ' — ' + f.message;
+
+      var acts = document.createElement('div');
+      acts.className = 'wo-card-actions';
+
+      if (f.suggestion) {
+        var altBtn = document.createElement('button');
+        altBtn.type = 'button';
+        altBtn.className = 'wo-btn wo-btn-accent wo-btn-xs';
+        altBtn.textContent = '+ Stack as Alt';
+        altBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          applyStyleFindingAsAlt(f.blockId, f.phrase, f.suggestion);
+        });
+        acts.appendChild(altBtn);
+      }
+
+      var ghostBtn = document.createElement('button');
+      ghostBtn.type = 'button';
+      ghostBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
+      ghostBtn.textContent = 'Ghost';
+      ghostBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        applyStyleFindingAsGhost(f.blockId, f.phrase);
+      });
+      acts.appendChild(ghostBtn);
+
+      card.addEventListener('click', function () {
+        focusAndPulseBlock(f.blockId);
+      });
+
+      card.appendChild(badge);
+      card.appendChild(msg);
+      card.appendChild(acts);
+      listEl.appendChild(card);
+    });
+  }
+
+  async function runAiStyleReview() {
+    var doc = activeDoc();
+    if (!doc || !Core.requestAiStyleReview) return null;
+    var btn = el('aiStyleReviewBtn');
+    var prev = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Reviewing…';
+    }
+    try {
+      var res = await Core.requestAiStyleReview({
+        provider: state.settings.provider,
+        apiKey: state.settings.apiKey,
+        model: state.settings.model,
+        baseUrl: state.settings.baseUrl,
+        blocks: doc.blocks,
+        guideIds: state.activeStyleGuides
+      });
+      state.styleReport = res;
+      renderStyleGuidesSection();
+      renderPageBlocks();
+      showToast('Editorial Desk refreshed (' + (res.source || 'offline') + ')');
+      return res;
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'AI style review failed');
+      return null;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = prev || 'Deepen w/ AI';
+      }
+    }
+  }
+
+  function renderEchoRadarList() {
+    var listEl = el('echoRadarList');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    if (el('craftCadenceToggle')) el('craftCadenceToggle').checked = Boolean(state.craftCadence);
+    if (el('craftAbstractToggle')) el('craftAbstractToggle').checked = Boolean(state.craftAbstract);
+    if (el('craftEchoToggle')) el('craftEchoToggle').checked = Boolean(state.craftEcho);
+    if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
+    if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
+
+    if (!state.craftEcho || !Core.analyzeEchoRadar) return;
+    var echoes = Core.analyzeEchoRadar(activeDoc(), 60);
+    state.echoReport = echoes;
+
+    if (echoes.length === 0) {
+      var clean = document.createElement('div');
+      clean.className = 'wo-empty-state';
+      clean.textContent = 'Echo Radar clear — no unintentional repeated words within 60 words.';
+      listEl.appendChild(clean);
+      return;
+    }
+
+    echoes.slice(0, 8).forEach(function (ec) {
+      var card = document.createElement('div');
+      card.className = 'wo-card wo-finding-card';
+
+      var badge = document.createElement('span');
+      badge.className = 'wo-finding-kind';
+      badge.textContent = 'Echo · ' + ec.distanceWords + 'w apart';
+
+      var msg = document.createElement('p');
+      msg.className = 'wo-card-text';
+      msg.textContent = '"' + ec.word + '" repeats nearby.';
+
+      var acts = document.createElement('div');
+      acts.className = 'wo-card-actions';
+      (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
+        var synBtn = document.createElement('button');
+        synBtn.type = 'button';
+        synBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
+        synBtn.textContent = '+ Alt: ' + syn;
+        synBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
+        });
+        acts.appendChild(synBtn);
+      });
+
+      card.addEventListener('click', function () {
+        focusAndPulseBlock(ec.secondBlockId);
+      });
+      card.appendChild(badge);
+      card.appendChild(msg);
+      if (acts.childNodes.length) card.appendChild(acts);
+      listEl.appendChild(card);
+    });
+  }
+
+  function renderLabDrawer() {
+    var report = state.labReport || Core.analyzeLab(activeDoc());
+    var countsEl = el('labCountsGrid');
+    var listEl = el('labFindingsList');
+    countsEl.innerHTML = '';
+    listEl.innerHTML = '';
+
+    var chipDefs = [
+      { label: 'Winding (25+w)', val: report.counts.longSentences },
+      { label: 'Very Long (35+w)', val: report.counts.veryLongSentences },
+      { label: 'Filler', val: report.counts.filler },
+      { label: 'Passive', val: report.counts.passive },
+      { label: 'Echo', val: report.counts.echo },
+      { label: 'Adverbs', val: report.counts.adverbs }
+    ];
+
+    chipDefs.forEach(function (c) {
+      var chip = document.createElement('span');
+      chip.className = 'wo-count-chip';
+      chip.textContent = c.label + ': ' + c.val;
+      countsEl.appendChild(chip);
+    });
+
+    if (report.findings.length === 0) {
+      var cleanState = document.createElement('div');
+      cleanState.className = 'wo-empty-state';
+      cleanState.textContent = 'Clean bill of health — no winding sentences, filler, or echoes spotted.';
+      listEl.appendChild(cleanState);
+    } else {
+      report.findings.forEach(function (f) {
+        var card = document.createElement('div');
+        card.className = 'wo-card wo-finding-card';
+
+        var kind = document.createElement('span');
+        kind.className = 'wo-finding-kind' + (f.severity === 'high' ? ' is-high' : '');
+        kind.textContent =
+          f.kind === 'veryLongSentence'
+            ? 'Very Long (' + f.wordCount + 'w)'
+            : f.kind === 'longSentence'
+            ? 'Winding (' + f.wordCount + 'w)'
+            : f.kind;
+
+        var msg = document.createElement('p');
+        msg.className = 'wo-card-text';
+        msg.textContent = f.message;
+
+        card.appendChild(kind);
+        card.appendChild(msg);
+        card.addEventListener('click', function () {
+          focusAndPulseBlock(f.blockId);
+        });
+        listEl.appendChild(card);
+      });
+    }
+
+    renderTrimProposals();
+    renderStyleGuidesSection();
+    renderEchoRadarList();
+  }
+
+  function renderTrimProposals() {
+    var container = el('labTrimResults');
+    if (el('startWalkthroughBtn')) {
+      el('startWalkthroughBtn').classList.toggle('wo-hidden', !state.trimProposals || state.trimProposals.length === 0);
+    }
+    container.innerHTML = '';
+    if (!state.trimProposals || state.trimProposals.length === 0) return;
+
+    var headerRow = document.createElement('div');
+    headerRow.className = 'wo-card-actions';
+    var acceptAllBtn = document.createElement('button');
+    acceptAllBtn.type = 'button';
+    acceptAllBtn.className = 'wo-btn wo-btn-accent wo-btn-xs';
+    acceptAllBtn.textContent = 'Accept All as Ghosted (' + state.trimProposals.length + ')';
+    acceptAllBtn.addEventListener('click', function () {
+      pushUndoSnapshot();
+      var list = state.trimProposals.slice();
+      list.forEach(function (p) {
+        acceptTrimProposal(p.id, true);
+      });
+      state.trimProposals = [];
+      recordHistorySnapshot('Applied trim cuts');
+      renderPageBlocks();
+      saveToStorage();
+      showToast('Applied trim cuts as ghosted spans');
+    });
+    var clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+    clearBtn.textContent = 'Clear';
+    clearBtn.addEventListener('click', function () {
+      state.trimProposals = [];
+      renderTrimProposals();
+    });
+    headerRow.appendChild(acceptAllBtn);
+    headerRow.appendChild(clearBtn);
+    container.appendChild(headerRow);
+
+    state.trimProposals.forEach(function (p) {
+      var card = document.createElement('div');
+      card.className = 'wo-trim-card';
+      card.setAttribute('data-trim-id', p.id);
+
+      var diff = document.createElement('div');
+      var strike = document.createElement('span');
+      strike.className = 'wo-trim-strike';
+      strike.textContent = p.phrase;
+      diff.appendChild(strike);
+
+      if (p.replacement) {
+        var arrow = document.createTextNode(' → ');
+        var rep = document.createElement('span');
+        rep.className = 'wo-trim-replace';
+        rep.textContent = p.replacement;
+        diff.appendChild(arrow);
+        diff.appendChild(rep);
+      }
+
+      var meta = document.createElement('div');
+      meta.className = 'wo-trim-meta';
+      meta.textContent = p.reason + ' · saves ~' + p.wordsSaved + 'w';
+
+      var acts = document.createElement('div');
+      acts.className = 'wo-card-actions';
+      var acc = document.createElement('button');
+      acc.type = 'button';
+      acc.className = 'wo-btn wo-btn-outline wo-btn-xs';
+      acc.textContent = 'Accept as Ghost';
+      acc.addEventListener('click', function () {
+        acceptTrimProposal(p.id, false);
+      });
+
+      var dis = document.createElement('button');
+      dis.type = 'button';
+      dis.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      dis.textContent = 'Dismiss';
+      dis.addEventListener('click', function () {
+        state.trimProposals = state.trimProposals.filter(function (x) {
+          return x.id !== p.id;
+        });
+        renderTrimProposals();
+      });
+
+      acts.appendChild(acc);
+      acts.appendChild(dis);
+      card.appendChild(diff);
+      card.appendChild(meta);
+      card.appendChild(acts);
+      container.appendChild(card);
+    });
+  }
+
+  async function runLabTrim(pct, openWalkthrough) {
+    var doc = activeDoc();
+    if (!doc) return [];
+    if (pct === 0) {
+      stopTrimWalkthrough();
+      state.trimProposals = [];
+      renderTrimProposals();
+      showToast('Original draft unchanged');
+      return [];
+    }
+    try {
+      var res = await Core.requestAiTrims({
+        provider: state.settings.provider,
+        apiKey: state.settings.apiKey,
+        model: state.settings.model,
+        baseUrl: state.settings.baseUrl,
+        blocks: doc.blocks,
+        targetPercent: pct
+      });
+      state.trimProposals = res.proposals || [];
+      renderTrimProposals();
+      if (state.trimProposals.length === 0) {
+        showToast('No trim candidates found for ' + pct + '% target');
+      } else {
+        showToast('Prepared ' + state.trimProposals.length + ' trim cuts (' + res.source + ')');
+        if (openWalkthrough) startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%');
+      }
+      return state.trimProposals;
+    } catch (err) {
+      state.trimProposals = Core.proposeOfflineTrims(doc, pct);
+      renderTrimProposals();
+      showToast('Using offline trim rules (' + (err.message || 'error') + ')');
+      if (openWalkthrough && state.trimProposals.length > 0) {
+        startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%');
+      }
+      return state.trimProposals;
+    }
+  }
+
+  function acceptTrimProposal(trimId, batch) {
+    var prop = null;
+    for (var i = 0; i < state.trimProposals.length; i += 1) {
+      if (state.trimProposals[i].id === trimId) {
+        prop = state.trimProposals[i];
+        break;
+      }
+    }
+    if (!prop) return false;
+    var doc = activeDoc();
+    var blk = findBlock(doc, prop.blockId);
+    if (!blk) return false;
+    if (!batch) pushUndoSnapshot();
+
+    var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], prop);
+    if (res.applied) {
+      blk.variants[blk.activeVariant] = res.text;
+      markSessionActivity(blk.id, 'ghosted');
+    }
+    if (!batch) {
+      state.trimProposals = state.trimProposals.filter(function (x) {
+        return x.id !== trimId;
+      });
+      renderSingleBlock(blk.id);
+      renderTrimProposals();
+      saveToStorage();
+      if (Audio) Audio.playSweep();
+    }
+    return res.applied;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Floating Lab Guide (6 Inline Lenses) & Cut-by-Cut Trim Walkthrough
+   * ------------------------------------------------------------------------*/
+
+  function updateLabGuideLensBadges() {
+    var doc = activeDoc();
+    if (!doc || !Core.analyzeLabGuideLenses) return;
+    var allIds = (Core.LAB_GUIDE_LENSES || []).map(function (l) {
+      return l.id;
+    });
+    var allCounts = Core.analyzeLabGuideLenses(doc, allIds);
+    allIds.forEach(function (id) {
+      var badge = el('lensBadge-' + id);
+      if (badge) badge.textContent = String((allCounts.countsByLens && allCounts.countsByLens[id]) || 0);
+    });
+    var checkboxes = document.querySelectorAll('.js-lab-lens');
+    for (var i = 0; i < checkboxes.length; i += 1) {
+      checkboxes[i].checked = state.activeLabLenses.indexOf(checkboxes[i].value) !== -1;
+    }
+  }
+
+  function openLabGuideOverlay(force) {
+    var overlay = el('labGuideOverlay');
+    if (!overlay) return false;
+    var willOpen = typeof force === 'boolean' ? force : overlay.classList.contains('wo-hidden');
+    if (willOpen) {
+      updateLabGuideLensBadges();
+      updateBudgetAndSessionUi(activeDoc(), Core.computeDocumentStats(activeDoc()));
+    }
+    overlay.classList.toggle('wo-hidden', !willOpen);
+    return willOpen;
+  }
+
+  function toggleLabLens(lensId, checked) {
+    var idx = state.activeLabLenses.indexOf(lensId);
+    var enable = typeof checked === 'boolean' ? checked : idx === -1;
+    if (enable && idx === -1) state.activeLabLenses.push(lensId);
+    else if (!enable && idx !== -1) state.activeLabLenses.splice(idx, 1);
+
+    if (Core.analyzeLabGuideLenses) {
+      state.labLensReport = state.activeLabLenses.length
+        ? Core.analyzeLabGuideLenses(activeDoc(), state.activeLabLenses)
+        : null;
+    }
+    updateLabGuideLensBadges();
+    renderPageBlocks();
+    return state.activeLabLenses;
+  }
+
+  function updateWalkthroughBar() {
+    var bar = el('trimWalkthroughBar');
+    if (!bar) return;
+    if (!state.walkthroughActive || !state.trimProposals || state.trimProposals.length === 0) {
+      bar.classList.add('wo-hidden');
+      state.walkthroughActive = false;
+      return;
+    }
+    state.walkthroughIndex = Math.max(0, Math.min(state.walkthroughIndex, state.trimProposals.length - 1));
+    var cur = state.trimProposals[state.walkthroughIndex];
+    bar.classList.remove('wo-hidden');
+    if (el('trimWalkSummary')) {
+      el('trimWalkSummary').textContent =
+        (state.walkthroughLabel || 'Trim preview') +
+        ' · ' +
+        (state.walkthroughIndex + 1) +
+        ' of ' +
+        state.trimProposals.length +
+        ' cuts';
+    }
+    if (el('trimWalkPhrase')) {
+      el('trimWalkPhrase').textContent =
+        '"' + cur.phrase + '"' + (cur.replacement ? ' → "' + cur.replacement + '"' : '') + ' (' + cur.reason + ')';
+    }
+    focusAndPulseBlock(cur.blockId);
+  }
+
+  function startTrimWalkthrough(proposals, label) {
+    state.trimProposals = Array.isArray(proposals) ? proposals.slice() : [];
+    if (state.trimProposals.length === 0) {
+      stopTrimWalkthrough();
+      showToast('No trim candidates to walk through');
+      return false;
+    }
+    state.walkthroughActive = true;
+    state.walkthroughIndex = 0;
+    state.walkthroughLabel = label || 'Trim preview';
+    if (el('labGuideOverlay')) el('labGuideOverlay').classList.add('wo-hidden');
+    updateWalkthroughBar();
+    renderPageBlocks();
+    return true;
+  }
+
+  function walkthroughStep(delta) {
+    if (!state.walkthroughActive || !state.trimProposals.length) return;
+    state.walkthroughIndex =
+      (state.walkthroughIndex + delta + state.trimProposals.length) % state.trimProposals.length;
+    updateWalkthroughBar();
+    renderPageBlocks();
+  }
+
+  function keepCurrentWalkthroughCut() {
+    if (!state.walkthroughActive || !state.trimProposals.length) return false;
+    state.trimProposals.splice(state.walkthroughIndex, 1);
+    renderTrimProposals();
+    if (state.trimProposals.length === 0) {
+      stopTrimWalkthrough();
+    } else {
+      updateWalkthroughBar();
+      renderPageBlocks();
+    }
+    return true;
+  }
+
+  function ghostCurrentWalkthroughCut() {
+    if (!state.walkthroughActive || !state.trimProposals.length) return false;
+    var cur = state.trimProposals[state.walkthroughIndex];
+    acceptTrimProposal(cur.id, false);
+    if (state.trimProposals.length === 0) {
+      stopTrimWalkthrough();
+      recordHistorySnapshot('Completed trim walkthrough');
+    } else {
+      updateWalkthroughBar();
+      renderPageBlocks();
+    }
+    return true;
+  }
+
+  function makeAllWalkthroughCuts() {
+    if (!state.trimProposals || !state.trimProposals.length) return false;
+    pushUndoSnapshot();
+    var list = state.trimProposals.slice();
+    list.forEach(function (p) {
+      acceptTrimProposal(p.id, true);
+    });
+    state.trimProposals = [];
+    recordHistorySnapshot('Made all walkthrough cuts');
+    stopTrimWalkthrough();
+    renderTrimProposals();
+    renderPageBlocks();
+    saveToStorage();
+    if (Audio) Audio.playSweep();
+    showToast('Ghosted ' + list.length + ' cuts safely in draft');
+    return true;
+  }
+
+  function stopTrimWalkthrough() {
+    state.walkthroughActive = false;
+    if (el('trimWalkthroughBar')) el('trimWalkthroughBar').classList.add('wo-hidden');
+    renderPageBlocks();
+  }
+
+  /* --------------------------------------------------------------------------
+   * Target Budget, Minimal Chrome, Plain Mode, Spine View, Today's Ink,
+   * Spoken-Ear Pass & Time-Lapse Scrubber
+   * ------------------------------------------------------------------------*/
+
+  function setTargetWordBudget(words) {
+    var doc = activeDoc();
+    if (!doc) return 0;
+    var meta = ensureDocMeta(doc);
+    meta.targetWords = Math.max(0, parseInt(words, 10) || 0);
+    refreshStatsAndLabIndicators();
+    scheduleSave();
+    return meta.targetWords;
+  }
+
+  function runBudgetTrim() {
+    var doc = activeDoc();
+    if (!doc || !Core.proposeBudgetTrims) return [];
+    var meta = ensureDocMeta(doc);
+    if (!meta.targetWords || meta.targetWords <= 0) {
+      showToast('Set a positive Target budget word count first');
+      return [];
+    }
+    var cuts = Core.proposeBudgetTrims(doc, meta.targetWords);
+    if (!cuts.length) {
+      showToast('Draft is already within ' + meta.targetWords + '-word budget');
+      return [];
+    }
+    startTrimWalkthrough(cuts, 'Cut to ' + meta.targetWords + 'w budget');
+    return cuts;
+  }
+
+  var reparentedMenus = {};
+
+  function openMenuInActiveChrome(menuId, anchorEl) {
+    var menu = el(menuId);
+    if (!menu) return;
+    var vw = window.innerWidth || 1024;
+    if (state.settings.chrome === 'minimal' || vw <= 960) {
+      if (!reparentedMenus[menuId]) {
+        reparentedMenus[menuId] = { parent: menu.parentNode, nextSibling: menu.nextSibling };
+      }
+      el('appRoot').appendChild(menu);
+      var rect = anchorEl && typeof anchorEl.getBoundingClientRect === 'function'
+        ? anchorEl.getBoundingClientRect()
+        : { left: 16, top: 0, bottom: 52, right: 200 };
+      menu.style.position = 'fixed';
+      var menuW = Math.min(295, vw - 24);
+      var leftPos = menu.classList.contains('wo-menu-right') || menu.classList.contains('wo-stats-popover')
+        ? Math.max(12, Math.min((rect.right || 260) - menuW, vw - menuW - 12))
+        : Math.max(12, Math.min(rect.left || 16, vw - menuW - 12));
+      menu.style.left = Math.round(leftPos) + 'px';
+      menu.style.right = 'auto';
+      if (state.settings.chrome === 'minimal') {
+        menu.style.bottom = '46px';
+        menu.style.top = 'auto';
+      } else {
+        menu.style.top = Math.round((rect.bottom || 52) + 6) + 'px';
+        menu.style.bottom = 'auto';
+      }
+    }
+    menu.classList.remove('wo-hidden');
+  }
+
+  function restoreFloatingMenusToTopbar() {
+    Object.keys(reparentedMenus).forEach(function (menuId) {
+      var info = reparentedMenus[menuId];
+      var menu = el(menuId);
+      if (menu && info && info.parent) {
+        if (info.nextSibling && info.nextSibling.parentNode === info.parent) {
+          info.parent.insertBefore(menu, info.nextSibling);
+        } else {
+          info.parent.appendChild(menu);
+        }
+        menu.style.position = '';
+        menu.style.left = '';
+        menu.style.bottom = '';
+        menu.style.top = '';
+        menu.style.right = '';
+      }
+      delete reparentedMenus[menuId];
+    });
+  }
+
+  function toggleMinimalChrome(force) {
+    var nextMinimal = typeof force === 'boolean' ? force : state.settings.chrome !== 'minimal';
+    state.settings.chrome = nextMinimal ? 'minimal' : 'full';
+    if (!nextMinimal) restoreFloatingMenusToTopbar();
+    if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
+    saveSettings();
+    refreshStatsAndLabIndicators();
+    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+      window.electronAPI.windowAction('setMinimalChrome', nextMinimal);
+    }
+    showToast(nextMinimal ? 'Minimal Chrome ON (Ctrl+Shift+M to restore)' : 'Full Chrome restored');
+    return state.settings.chrome;
+  }
+
+  async function toggleFramelessWindow(force) {
+    var nextFrameless = typeof force === 'boolean' ? force : !state.settings.frameless;
+    state.settings.frameless = nextFrameless;
+    if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = nextFrameless;
+    saveSettings();
+    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+      await window.electronAPI.windowAction('setFramelessWindow', nextFrameless);
+      showToast(nextFrameless ? 'Frameless OS window saved (applies on window reopen)' : 'Standard OS window frame saved');
+    }
+    return state.settings.frameless;
+  }
+
+  function toggleWriteOnMode(force) {
+    state.writeOnMode = typeof force === 'boolean' ? force : !state.writeOnMode;
+    applySettingsToDom();
+    showToast(state.writeOnMode ? 'Write_On affordances ON' : 'Plain Text Mode (clean reading view)');
+    return state.writeOnMode;
+  }
+
+  function toggleSpineView(force) {
+    state.spineView = typeof force === 'boolean' ? force : !state.spineView;
+    closeAllPopoversExcept(null);
+    applySettingsToDom();
+    if (el('craftSpineToggle')) el('craftSpineToggle').checked = state.spineView;
+    renderPageBlocks();
+    showToast(state.spineView ? 'Spine View ON — opening sentences & reorder controls' : 'Spine View OFF');
+    return state.spineView;
+  }
+
+  function toggleTodaysInk(force) {
+    state.todaysInk = typeof force === 'boolean' ? force : !state.todaysInk;
+    applySettingsToDom();
+    if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = state.todaysInk;
+    renderPageBlocks();
+    showToast(state.todaysInk ? "Today's Ink highlights ON" : "Today's Ink highlights OFF");
+    return state.todaysInk;
+  }
+
+  function clearEarTimerAndSpeech() {
+    if (state.earState.timerId) {
+      clearTimeout(state.earState.timerId);
+      state.earState.timerId = null;
+    }
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function updateEarPassUi() {
+    var bar = el('earPassBar');
+    if (!bar) return;
+    bar.classList.toggle('wo-hidden', !state.earState.active);
+    if (!state.earState.active) return;
+    var total = state.earState.cues.length;
+    var cur = Math.min(total, state.earState.currentIndex + 1);
+    if (el('earPassStatus')) {
+      el('earPassStatus').textContent = state.earState.playing
+        ? 'Reading aloud (' + cur + ' / ' + total + ')'
+        : 'Paused (' + cur + ' / ' + total + ')';
+    }
+    if (el('earPlayPauseBtn')) {
+      el('earPlayPauseBtn').textContent = state.earState.playing ? 'Pause' : 'Resume';
+    }
+    if (el('earStumbleCount')) {
+      var stCount = state.earState.stumbles.length;
+      el('earStumbleCount').textContent = stCount + ' stumble' + (stCount === 1 ? '' : 's');
+    }
+  }
+
+  function scheduleEarCueStep() {
+    clearEarTimerAndSpeech();
+    if (!state.earState.active || !state.earState.playing) return;
+    if (state.earState.currentIndex >= state.earState.cues.length) {
+      stopEarPass(true);
+      return;
+    }
+    var cue = state.earState.cues[state.earState.currentIndex];
+    updateEarPassUi();
+    renderPageBlocks();
+    focusAndPulseBlock(cue.blockId);
+
+    var estMs = Math.max(900, Math.round(((cue.wordCount || 6) * 340) / (state.earState.speed || 1.0)));
+    var usedSpeech = false;
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
+        var utter = new window.SpeechSynthesisUtterance(cue.text);
+        utter.rate = state.earState.speed || 1.0;
+        utter.onend = function () {
+          if (state.earState.active && state.earState.playing) {
+            state.earState.currentIndex += 1;
+            scheduleEarCueStep();
+          }
+        };
+        window.speechSynthesis.speak(utter);
+        usedSpeech = true;
+      }
+    } catch (_) {
+      usedSpeech = false;
+    }
+
+    state.earState.timerId = setTimeout(function () {
+      if (state.earState.active && state.earState.playing) {
+        state.earState.currentIndex += 1;
+        scheduleEarCueStep();
+      }
+    }, usedSpeech ? estMs + 2200 : estMs);
+  }
+
+  function startEarPass(speed) {
+    var doc = activeDoc();
+    if (!doc || !Core.buildEarScript) return false;
+    var cues = Core.buildEarScript(doc);
+    if (!cues.length) {
+      showToast('Nothing active to read aloud');
+      return false;
+    }
+    clearEarTimerAndSpeech();
+    var nextSpeed = Number(speed) || (el('earSpeedSelect') ? Number(el('earSpeedSelect').value) : 1.0) || 1.0;
+    state.earState = {
+      active: true,
+      playing: true,
+      speed: nextSpeed,
+      cues: cues,
+      currentIndex: 0,
+      stumbles: [],
+      timerId: null
+    };
+    applySettingsToDom();
+    updateEarPassUi();
+    scheduleEarCueStep();
+    return true;
+  }
+
+  function toggleEarPlayPause() {
+    if (!state.earState.active) return false;
+    state.earState.playing = !state.earState.playing;
+    if (state.earState.playing) {
+      scheduleEarCueStep();
+    } else {
+      clearEarTimerAndSpeech();
+      updateEarPassUi();
+    }
+    return state.earState.playing;
+  }
+
+  function dropEarStumble() {
+    if (!state.earState.active) return false;
+    var cue = state.earState.cues[state.earState.currentIndex] || state.earState.cues[0];
+    if (!cue) return false;
+    var exists = state.earState.stumbles.some(function (s) {
+      return s.blockId === cue.blockId && s.sentenceIndex === cue.sentenceIndex;
+    });
+    if (!exists) {
+      state.earState.stumbles.push({
+        blockId: cue.blockId,
+        sentenceIndex: cue.sentenceIndex,
+        text: cue.text
+      });
+    }
+    if (Audio) Audio.playTick(2);
+    updateEarPassUi();
+    renderSingleBlock(cue.blockId);
+    showToast('Dropped stumble tick — click Ear! badge later to open alternatives');
+    return true;
+  }
+
+  function stopEarPass(finishedNaturally) {
+    clearEarTimerAndSpeech();
+    state.earState.active = false;
+    state.earState.playing = false;
+    if (el('earPassBar')) el('earPassBar').classList.add('wo-hidden');
+    applySettingsToDom();
+    renderPageBlocks();
+    if (finishedNaturally) {
+      showToast(
+        state.earState.stumbles.length
+          ? 'Ear Pass complete (' + state.earState.stumbles.length + ' stumble ticks marked)'
+          : 'Ear Pass complete'
+      );
+    }
+    return true;
+  }
+
+  function openTimelapse() {
+    var doc = activeDoc();
+    if (!doc) return false;
+    recordHistorySnapshot('Current milestone');
+    var meta = ensureDocMeta(doc);
+    state.timelapsePreviewBlocks = JSON.parse(JSON.stringify(doc.blocks));
+    var snaps = meta.historySnapshots;
+    var bar = el('timelapseBar');
+    var range = el('timelapseRange');
+    if (bar && range) {
+      range.min = '0';
+      range.max = String(Math.max(0, snaps.length - 1));
+      range.value = String(Math.max(0, snaps.length - 1));
+      bar.classList.remove('wo-hidden');
+      previewTimelapseAt(snaps.length - 1);
+    }
+    return true;
+  }
+
+  function previewTimelapseAt(index) {
+    var doc = activeDoc();
+    if (!doc) return false;
+    var meta = ensureDocMeta(doc);
+    var snaps = meta.historySnapshots || [];
+    if (!snaps.length) return false;
+    var idx = Math.max(0, Math.min(Number(index) || 0, snaps.length - 1));
+    var snap = snaps[idx];
+    try {
+      doc.blocks = JSON.parse(snap.blocksJson);
+    } catch (_) {
+      return false;
+    }
+    if (el('timelapseLabel')) {
+      el('timelapseLabel').textContent =
+        'Snapshot ' + (idx + 1) + '/' + snaps.length + ': ' + snap.label + ' (' + snap.words + 'w)';
+    }
+    renderPageBlocks();
+    return true;
+  }
+
+  function restoreTimelapseState() {
+    var doc = activeDoc();
+    if (!doc) return false;
+    state.timelapsePreviewBlocks = null;
+    if (el('timelapseBar')) el('timelapseBar').classList.add('wo-hidden');
+    recordHistorySnapshot('Restored snapshot');
+    renderPageBlocks();
+    saveToStorage();
+    showToast('Restored draft snapshot');
+    return true;
+  }
+
+  function closeTimelapse() {
+    var doc = activeDoc();
+    if (doc && state.timelapsePreviewBlocks) {
+      doc.blocks = state.timelapsePreviewBlocks;
+    }
+    state.timelapsePreviewBlocks = null;
+    if (el('timelapseBar')) el('timelapseBar').classList.add('wo-hidden');
+    renderPageBlocks();
+  }
+
+  /* --------------------------------------------------------------------------
+   * Raw Source View & Multi-Draft Management
+   * ------------------------------------------------------------------------*/
+
+  function toggleSourceMode() {
+    var doc = activeDoc();
+    if (!doc) return;
+    state.sourceMode = !state.sourceMode;
+    closeAllPopoversExcept(null);
+
+    if (state.sourceMode) {
+      el('sourceTextarea').value = Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true });
+      el('pageView').classList.add('wo-hidden');
+      el('sourceView').classList.remove('wo-hidden');
+      el('sourceToggleBtn').classList.add('is-active');
+      el('sourceTextarea').focus();
+    } else {
+      var rawMd = el('sourceTextarea').value;
+      var parsed = Core.parseWorkingMarkdown(rawMd, {
+        id: doc.id,
+        filePath: doc.filePath
+      });
+      if (doc.meta) {
+        parsed.meta = parsed.meta || {};
+        parsed.meta.images = Object.assign({}, doc.meta.images || {}, parsed.meta.images || {});
+        if (doc.meta.ghostPost && !parsed.meta.ghostPost) parsed.meta.ghostPost = doc.meta.ghostPost;
+        if (doc.meta.featureImageRef && !parsed.meta.featureImageRef) parsed.meta.featureImageRef = doc.meta.featureImageRef;
+        if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
+      }
+      var idx = state.docs.indexOf(doc);
+      if (idx !== -1) state.docs[idx] = parsed;
+      el('sourceView').classList.add('wo-hidden');
+      el('pageView').classList.remove('wo-hidden');
+      el('sourceToggleBtn').classList.remove('is-active');
+      renderPageBlocks();
+      saveToStorage();
+    }
+  }
+
+  function createNewDraft() {
+    if (state.sourceMode) toggleSourceMode();
+    var newDoc = Core.createDocument({
+      title: 'Untitled Draft',
+      blocks: [Core.createBlock('h1', ['Untitled Draft']), Core.createBlock('p', [''])]
+    });
+    state.docs.unshift(newDoc);
+    state.activeDocId = newDoc.id;
+    state.trimProposals = [];
+    renderPageBlocks();
+    focusBlock(newDoc.blocks[1].id, false);
+    saveToStorage();
+  }
+
+  function switchDraft(docId) {
+    if (state.sourceMode) toggleSourceMode();
+    state.activeDocId = docId;
+    state.trimProposals = [];
+    closeAllPopoversExcept(null);
+    renderPageBlocks();
+    saveToStorage();
+  }
+
+  function deleteDraft(docId) {
+    if (state.docs.length <= 1) return;
+    state.docs = state.docs.filter(function (d) {
+      return d.id !== docId;
+    });
+    if (state.activeDocId === docId) {
+      state.activeDocId = state.docs[0].id;
+    }
+    renderPageBlocks();
+    saveToStorage();
+  }
+
+  /* --------------------------------------------------------------------------
+   * File I/O & Exports (Working .md, Clean .md, Word .docx, LaTeX .tex)
+   * ------------------------------------------------------------------------*/
+
+  function triggerBrowserDownload(filename, dataOrBlob, mimeType) {
+    var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 500);
+  }
+
+  function isStandaloneWebApp() {
+    return Boolean(typeof navigator !== 'undefined' && navigator.standalone === true);
+  }
+
+  async function shareFileOrDownload(filename, dataOrBlob, mimeType, forceShare) {
+    var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
+    var shouldShare = Boolean(forceShare || isStandaloneWebApp());
+    if (
+      shouldShare &&
+      typeof File === 'function' &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function'
+    ) {
+      try {
+        var file = new File([blob], filename, { type: mimeType });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: filename });
+          showToast('Shared ' + filename);
+          return true;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          showToast('Share canceled');
+          return false;
+        }
+        if (forceShare) {
+          triggerBrowserDownload(filename, blob, mimeType);
+          showToast('Downloaded ' + filename);
+          return true;
+        }
+      }
+    }
+    triggerBrowserDownload(filename, blob, mimeType);
+    return true;
+  }
+
+  async function openWorkingMarkdown() {
+    closeAllPopoversExcept(null);
+    if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
+      var res = await window.electronAPI.openFile();
+      if (!res || res.canceled) return;
+      loadOpenedMarkdown(res.content, res.filePath);
+      return;
+    }
+    el('browserFileInput').click();
+  }
+
+  function loadOpenedMarkdown(content, filePath) {
+    if (state.sourceMode) {
+      state.sourceMode = false;
+      el('sourceView').classList.add('wo-hidden');
+      el('pageView').classList.remove('wo-hidden');
+      el('sourceToggleBtn').classList.remove('is-active');
+    }
+    var doc = Core.parseWorkingMarkdown(content, { filePath: filePath || null });
+    state.docs.unshift(doc);
+    state.activeDocId = doc.id;
+    state.trimProposals = [];
+    renderPageBlocks();
+    saveToStorage();
+    showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
+  }
+
+  async function saveWorkingMarkdown(saveAs) {
+    closeAllPopoversExcept(null);
+    if (state.sourceMode) toggleSourceMode();
+    var doc = activeDoc();
+    if (!doc) return null;
+    var content = Core.serializeWorkingMarkdown(doc);
+    var defaultName = safeFilename(doc.title, 'md');
+    state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
+
+    if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
+      var res = await window.electronAPI.saveFile({
+        filePath: saveAs ? null : doc.filePath,
+        defaultName: defaultName,
+        content: content
+      });
+      if (res && !res.canceled && res.filePath) {
+        doc.filePath = res.filePath;
+        saveToStorage();
+        showToast('Saved ' + baseName(res.filePath));
+      }
+      return content;
+    }
+
+    if (isStandaloneWebApp()) {
+      await shareFileOrDownload(defaultName, content, 'text/markdown;charset=utf-8', false);
+    } else {
+      triggerBrowserDownload(defaultName, content, 'text/markdown;charset=utf-8');
+      showToast('Downloaded working file ' + defaultName);
+    }
+    saveToStorage();
+    return content;
+  }
+
+  async function exportCleanMarkdown() {
+    closeAllPopoversExcept(null);
+    if (state.sourceMode) toggleSourceMode();
+    var doc = activeDoc();
+    if (!doc) return '';
+    var clean = Core.serializeCleanMarkdown(doc);
+    var filename = safeFilename(doc.title, 'clean.md');
+    state.lastExport = { kind: 'clean-md', filename: filename, data: clean };
+
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({
+        format: 'md',
+        defaultName: filename,
+        content: clean
+      });
+      if (res && !res.canceled) showToast('Exported Clean Markdown');
+      return clean;
+    }
+
+    if (isStandaloneWebApp()) {
+      await shareFileOrDownload(filename, clean, 'text/markdown;charset=utf-8', false);
+    } else {
+      triggerBrowserDownload(filename, clean, 'text/markdown;charset=utf-8');
+      showToast('Exported Clean Markdown (' + filename + ')');
+    }
+    return clean;
+  }
+
+  async function exportDocxFile() {
+    closeAllPopoversExcept(null);
+    if (state.sourceMode) toggleSourceMode();
+    var doc = activeDoc();
+    if (!doc) return null;
+    var bytes = Core.exportDocxBytes(doc);
+    var filename = safeFilename(doc.title, 'docx');
+    state.lastExport = { kind: 'docx', filename: filename, data: bytes };
+
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({
+        format: 'docx',
+        defaultName: filename,
+        bytes: Array.from(bytes)
+      });
+      if (res && !res.canceled) showToast('Exported Microsoft Word (.docx)');
+      return bytes;
+    }
+
+    if (isStandaloneWebApp()) {
+      await shareFileOrDownload(
+        filename,
+        bytes,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        false
+      );
+    } else {
+      triggerBrowserDownload(
+        filename,
+        bytes,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      );
+      showToast('Exported Microsoft Word (' + filename + ')');
+    }
+    return bytes;
+  }
+
+  async function exportLatexFile() {
+    closeAllPopoversExcept(null);
+    if (state.sourceMode) toggleSourceMode();
+    var doc = activeDoc();
+    if (!doc) return '';
+    var tex = Core.exportLatex(doc);
+    var filename = safeFilename(doc.title, 'tex');
+    state.lastExport = { kind: 'tex', filename: filename, data: tex };
+
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({
+        format: 'tex',
+        defaultName: filename,
+        content: tex
+      });
+      if (res && !res.canceled) showToast('Exported LaTeX (.tex)');
+      return tex;
+    }
+
+    if (isStandaloneWebApp()) {
+      await shareFileOrDownload(filename, tex, 'application/x-tex;charset=utf-8', false);
+    } else {
+      triggerBrowserDownload(filename, tex, 'application/x-tex;charset=utf-8');
+      showToast('Exported LaTeX (' + filename + ')');
+    }
+    return tex;
+  }
+
+  async function shareCleanMarkdown() {
+    closeAllPopoversExcept(null);
+    if (state.sourceMode) toggleSourceMode();
+    var doc = activeDoc();
+    if (!doc) return '';
+    var clean = Core.serializeCleanMarkdown(doc);
+    var filename = safeFilename(doc.title, 'clean.md');
+    state.lastExport = { kind: 'share-clean-md', filename: filename, data: clean };
+    await shareFileOrDownload(filename, clean, 'text/markdown;charset=utf-8', true);
+    return clean;
+  }
+
+  async function shareDocxFile() {
+    closeAllPopoversExcept(null);
+    if (state.sourceMode) toggleSourceMode();
+    var doc = activeDoc();
+    if (!doc) return null;
+    var bytes = Core.exportDocxBytes(doc);
+    var filename = safeFilename(doc.title, 'docx');
+    state.lastExport = { kind: 'share-docx', filename: filename, data: bytes };
+    await shareFileOrDownload(
+      filename,
+      bytes,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      true
+    );
+    return bytes;
+  }
+
+  async function copyToClipboard(text, toastMsg) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      showToast(toastMsg || 'Copied to clipboard');
+    } catch (_) {
+      showToast(toastMsg || 'Ready');
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * Drawers, Menus, Modals & Global Event Wiring
+   * ------------------------------------------------------------------------*/
+
+  function closeAllPopoversExcept(keepId) {
+    ['draftsMenu', 'fileMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+      function (id) {
+        if (id !== keepId) {
+          var node = el(id);
+          if (node) node.classList.add('wo-hidden');
+        }
+      }
+    );
+    if (keepId !== 'draftsMenu' && keepId !== 'fileMenu') {
+      restoreFloatingMenusToTopbar();
+    }
+    if (keepId !== 'altPopover') {
+      state.altTarget = null;
+      if (el('altPopover')) el('altPopover').classList.remove('is-docked');
+    }
+    if (keepId !== 'ghostPopover') state.ghostTarget = null;
+    if (keepId !== 'imagePopover') state.imageTarget = null;
+    if (keepId !== 'mathPopover') state.mathTarget = null;
+    if (keepId !== 'blockMenu') state.blockMenuId = null;
+    if (keepId !== 'contextMenu') state.contextTarget = null;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Custom Right-Click Context Menu (Write_On + Text + Expandable Browser Menu)
+   * ------------------------------------------------------------------------*/
+
+  async function writeClipboard(text) {
+    var val = String(text == null ? '' : text);
+    state.internalClipboard = val;
+    try {
+      if (window.electronAPI && typeof window.electronAPI.writeClipboardText === 'function') {
+        await window.electronAPI.writeClipboardText(val);
+        return true;
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(val);
+        return true;
+      }
+    } catch (_) {
+      // internalClipboard fallback remains set
+    }
+    return true;
+  }
+
+  async function readClipboard() {
+    try {
+      if (window.electronAPI && typeof window.electronAPI.readClipboardText === 'function') {
+        return await window.electronAPI.readClipboardText();
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+        var txt = await navigator.clipboard.readText();
+        if (txt !== undefined && txt !== null) return txt;
+      }
+    } catch (_) {
+      // fall back to internalClipboard
+    }
+    return state.internalClipboard || '';
+  }
+
+  function truncateLabel(str, maxLen) {
+    var clean = String(str || '').trim().replace(/\s+/g, ' ');
+    if (clean.length <= maxLen) return clean;
+    return clean.slice(0, maxLen - 1) + '…';
+  }
+
+  function clampContextMenuPosition(x, y) {
+    var menu = el('contextMenu');
+    if (!menu) return;
+    var vw = window.innerWidth || 1024;
+    var vh = window.innerHeight || 768;
+    var w = menu.offsetWidth || 288;
+    var h = menu.offsetHeight || 420;
+    var left = Math.max(8, Math.min(x, vw - w - 8));
+    var top = Math.max(8, Math.min(y, vh - h - 8));
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = Math.round(top) + 'px';
+  }
+
+  function getCaretRangeFromPoint(x, y) {
+    try {
+      if (typeof document.caretRangeFromPoint === 'function') {
+        return document.caretRangeFromPoint(x, y);
+      }
+      if (typeof document.caretPositionFromPoint === 'function') {
+        var pos = document.caretPositionFromPoint(x, y);
+        if (pos && pos.offsetNode) {
+          var r = document.createRange();
+          r.setStart(pos.offsetNode, pos.offset);
+          r.collapse(true);
+          return r;
+        }
+      }
+    } catch (_) {
+      // ignore
+    }
+    return null;
+  }
+
+  function buildSpellcheckDocWords(doc) {
+    var counts = {};
+    if (!doc || !Array.isArray(doc.blocks)) return counts;
+    for (var i = 0; i < doc.blocks.length; i += 1) {
+      var b = doc.blocks[i];
+      if (!b || b.ghosted || b.type === 'hr') continue;
+      var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
+      var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(raw));
+      var matches = plain.match(/[A-Za-z'\u2019\-]{2,}/g) || [];
+      for (var m = 0; m < matches.length; m += 1) {
+        var key = matches[m].replace(/\u2019/g, "'").toLowerCase();
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  function isRangeAtSentenceStart(range, editableEl) {
+    if (!range || !editableEl) return false;
+    try {
+      var pre = document.createRange();
+      pre.selectNodeContents(editableEl);
+      pre.setEnd(range.startContainer, range.startOffset);
+      var before = pre.toString().replace(/[\s"'\u201C\u2018(\[]+$/, '');
+      if (!before) return true;
+      return /[.!?]$/.test(before);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getSingleWordSpellTarget(selInfo, wordInfo) {
+    var src = null;
+    if (selInfo && !selInfo.multiBlock && selInfo.range && selInfo.editable) {
+      var trimmed = String(selInfo.text || '').trim();
+      var cleaned = trimmed
+        .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
+        .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
+      if (cleaned && /^[A-Za-z][A-Za-z'\u2019\-]{1,48}$/.test(cleaned) && !/\s/.test(trimmed)) {
+        src = {
+          blockId: selInfo.blockId,
+          text: cleaned,
+          range: selInfo.range.cloneRange(),
+          editable: selInfo.editable
+        };
+      }
+    } else if (wordInfo && wordInfo.range && wordInfo.editable) {
+      var wClean = String(wordInfo.text || '')
+        .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
+        .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
+      if (wClean && /^[A-Za-z][A-Za-z'\u2019\-]{1,48}$/.test(wClean)) {
+        src = {
+          blockId: wordInfo.blockId,
+          text: wClean,
+          range: wordInfo.range.cloneRange(),
+          editable: wordInfo.editable
+        };
+      }
+    }
+    if (src) {
+      src.sentenceStart = isRangeAtSentenceStart(src.range, src.editable);
+    }
+    return src;
+  }
+
+  function replaceContextSpellWord(target, replacement) {
+    if (!target || !target.spellTarget || !replacement) return false;
+    var st = target.spellTarget;
+    var doc = activeDoc();
+    var blk = findBlock(doc, st.blockId || target.blockId);
+    if (!blk || !st.range || !st.editable) return false;
+    pushUndoSnapshot();
+    var range = st.range.cloneRange();
+    var origSlice = range.toString();
+    var leadPunct = (origSlice.match(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/) || [''])[0];
+    var trailPunct = (origSlice.match(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/) || [''])[0];
+    var finalText = leadPunct + replacement + trailPunct;
+    range.deleteContents();
+    var tn = document.createTextNode(finalText);
+    range.insertNode(tn);
+    try {
+      var sel = window.getSelection();
+      if (sel) {
+        var collapsed = document.createRange();
+        collapsed.setStart(tn, finalText.length);
+        collapsed.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(collapsed);
+      }
+    } catch (_) {
+      // ignore
+    }
+    blk.variants[blk.activeVariant] = serializeEditableDom(st.editable);
+    renderSingleBlock(blk.id);
+    refreshStatsAndLabIndicators();
+    saveToStorage();
+    showToast('Replaced with "' + replacement + '"');
+    return true;
+  }
+
+  function renderContextSpellSection(target) {
+    var sec = el('ctxSpellSection');
+    var listEl = el('ctxSpellSuggestionsList');
+    if (!sec || !listEl) return;
+    listEl.innerHTML = '';
+
+    var spellOn = state.settings.spellcheck !== false;
+    if (!spellOn || !target || !target.spellTarget || target.altSpan || target.ghostSpan) {
+      sec.classList.add('wo-hidden');
+      return;
+    }
+
+    var wordText = target.spellTarget.text;
+    var lowWord = wordText.replace(/\u2019/g, "'").toLowerCase();
+    var suggestions = [];
+    var seenSug = {};
+
+    function pushSug(s) {
+      var val = String(s || '').trim();
+      var k = val.toLowerCase();
+      if (!val || k === lowWord || seenSug[k]) return;
+      seenSug[k] = true;
+      suggestions.push(val);
+    }
+
+    var nativeSpell = state.pendingElectronSpell;
+    var hasNativeMatch = Boolean(
+      nativeSpell &&
+      nativeSpell.at &&
+      Date.now() - nativeSpell.at < 1500 &&
+      String(nativeSpell.misspelledWord || nativeSpell.word || '').replace(/\u2019/g, "'").toLowerCase() === lowWord
+    );
+    if (hasNativeMatch && Array.isArray(nativeSpell.suggestions)) {
+      nativeSpell.suggestions.forEach(pushSug);
+    }
+
+    var checker = globalThis.WriteOnSpellcheck;
+    var checkRes = checker && typeof checker.checkWord === 'function'
+      ? checker.checkWord(wordText, {
+          customWords: state.settings.customDictionary || [],
+          ignoredWords: state.ignoredSpellWords || {},
+          docWords: buildSpellcheckDocWords(activeDoc()),
+          sentenceStart: Boolean(target.spellTarget.sentenceStart),
+          maxSuggestions: 5
+        })
+      : { misspelled: false, suggestions: [] };
+
+    if (Array.isArray(checkRes.suggestions)) {
+      checkRes.suggestions.forEach(pushSug);
+    }
+
+    if (!suggestions.length && !checkRes.misspelled && !hasNativeMatch) {
+      sec.classList.add('wo-hidden');
+      return;
+    }
+
+    suggestions.slice(0, 5).forEach(function (sug) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-menu-item wo-ctx-spell-suggestion';
+      var strong = document.createElement('strong');
+      strong.textContent = sug;
+      btn.appendChild(strong);
+      btn.addEventListener('click', function () {
+        var t = state.contextTarget;
+        closeAllPopoversExcept(null);
+        replaceContextSpellWord(t, sug);
+      });
+      listEl.appendChild(btn);
+    });
+
+    if (el('ctxSpellAddDictLabel')) {
+      el('ctxSpellAddDictLabel').textContent = 'Add "' + truncateLabel(wordText, 20) + '" to Dictionary';
+    }
+    sec.classList.remove('wo-hidden');
+    if (typeof target.x === 'number' && typeof target.y === 'number') {
+      clampContextMenuPosition(target.x, target.y);
+    }
+  }
+
+  function openContextMenu(ev) {
+    var hasNativeMenuApi = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
+    if (ev.shiftKey) {
+      if (hasNativeMenuApi) {
+        ev.preventDefault();
+        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
+      }
+      return;
+    }
+    if (ev.target && ev.target.closest && ev.target.closest('.js-native-ctx-passthrough')) {
+      closeAllPopoversExcept(null);
+      return;
+    }
+    if (state.bypassNextContextMenu) {
+      state.bypassNextContextMenu = false;
+      if (hasNativeMenuApi) {
+        ev.preventDefault();
+        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
+      }
+      return;
+    }
+
+    var pageView = el('pageView');
+    if (state.sourceMode || !pageView || pageView.classList.contains('wo-hidden')) return;
+
+    ev.preventDefault();
+    closeAllPopoversExcept('contextMenu');
+
+    var doc = activeDoc();
+    if (!doc) return;
+
+    var targetNode = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
+    var blockEl = targetNode && targetNode.closest ? targetNode.closest('.wo-block') : null;
+    if (!blockEl && state.activeBlockId) {
+      blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + state.activeBlockId + '"]');
+    }
+    if (!blockEl) {
+      blockEl = el('editorContainer').querySelector('.wo-block');
+    }
+    var blockId = blockEl ? blockEl.getAttribute('data-block-id') : (doc.blocks[0] && doc.blocks[0].id);
+    var blk = findBlock(doc, blockId);
+    if (!blk) return;
+
+    state.activeBlockId = blockId;
+
+    var altSpan = targetNode && targetNode.closest ? targetNode.closest('.wo-alt') : null;
+    var ghostSpan = targetNode && targetNode.closest ? targetNode.closest('.wo-ghost') : null;
+    var altId = altSpan ? altSpan.getAttribute('data-alt-id') : null;
+    var ghostId = ghostSpan ? ghostSpan.getAttribute('data-ghost-id') : null;
+
+    var selInfo = null;
+    var wordInfo = null;
+    var caretRange = null;
+    var mbRange = getMultiSelectedBlockRange();
+
+    if (mbRange && mbRange.blocks.length >= 2) {
+      var mbEditable = el('editorContainer').querySelector('.wo-block[data-block-id="' + mbRange.blocks[0].id + '"] .wo-editable');
+      selInfo = {
+        multiBlock: true,
+        blockId: mbRange.blocks[0].id,
+        startBlockId: mbRange.blocks[0].id,
+        endBlockId: mbRange.blocks[mbRange.blocks.length - 1].id,
+        text: getMultiSelectedText(true),
+        range: null,
+        editable: mbEditable
+      };
+      blockId = selInfo.blockId;
+      blk = mbRange.blocks[0];
+    }
+
+    var sel = !selInfo ? window.getSelection() : null;
+
+    if (sel && sel.rangeCount > 0) {
+      var preR = sel.getRangeAt(0);
+      var preAnchor = preR.commonAncestorContainer.nodeType === 1
+        ? preR.commonAncestorContainer
+        : preR.commonAncestorContainer.parentElement;
+      var preEditable = preAnchor && preAnchor.closest ? preAnchor.closest('.wo-editable') : null;
+      if (preEditable && !preR.collapsed && preR.toString().trim()) {
+        var preBlockId = preEditable.getAttribute('data-block-id');
+        selInfo = {
+          blockId: preBlockId,
+          text: preR.toString(),
+          range: preR.cloneRange(),
+          editable: preEditable
+        };
+        blockId = preBlockId;
+        blk = findBlock(doc, blockId) || blk;
+      }
+    }
+
+    var hasPointerCoords = typeof ev.clientX === 'number' && typeof ev.clientY === 'number' && (ev.clientX !== 0 || ev.clientY !== 0);
+    if (!selInfo && hasPointerCoords) {
+      var ptRange = getCaretRangeFromPoint(ev.clientX, ev.clientY);
+      if (ptRange) {
+        var ptEl = ptRange.startContainer.nodeType === 1 ? ptRange.startContainer : ptRange.startContainer.parentElement;
+        var ptEditable = ptEl && ptEl.closest ? ptEl.closest('.wo-editable') : null;
+        if (ptEditable) {
+          var ptBlockId = ptEditable.getAttribute('data-block-id');
+          if (ptBlockId) {
+            blockId = ptBlockId;
+            blk = findBlock(doc, blockId) || blk;
+            state.activeBlockId = blockId;
+          }
+          caretRange = ptRange.cloneRange();
+          if (ptRange.startContainer.nodeType === 3) {
+            try {
+              var sPt = window.getSelection();
+              sPt.removeAllRanges();
+              sPt.addRange(ptRange);
+              wordInfo = expandCaretToWordIfCollapsed();
+            } catch (_) {
+              // ignore
+            }
+          }
+        }
+      }
+    }
+
+    if (!selInfo && !caretRange && sel && sel.rangeCount > 0) {
+      var r = sel.getRangeAt(0);
+      var anchorNode = r.commonAncestorContainer.nodeType === 1
+        ? r.commonAncestorContainer
+        : r.commonAncestorContainer.parentElement;
+      var editable = anchorNode && anchorNode.closest ? anchorNode.closest('.wo-editable') : null;
+      if (editable) {
+        var selBlockId = editable.getAttribute('data-block-id');
+        if (selBlockId) {
+          blockId = selBlockId;
+          blk = findBlock(doc, blockId) || blk;
+        }
+        caretRange = r.cloneRange();
+        wordInfo = expandCaretToWordIfCollapsed();
+      }
+    }
+
+    var x = typeof ev.clientX === 'number' ? ev.clientX : 120;
+    var y = typeof ev.clientY === 'number' ? ev.clientY : 120;
+
+    state.contextTarget = {
+      x: x,
+      y: y,
+      blockId: blockId,
+      altId: altId,
+      altSpan: altSpan,
+      ghostId: ghostId,
+      ghostSpan: ghostSpan,
+      selectionInfo: selInfo,
+      wordInfo: wordInfo,
+      caretRange: caretRange,
+      spellTarget: !altSpan && !ghostSpan ? getSingleWordSpellTarget(selInfo, wordInfo) : null
+    };
+
+    renderContextSpellSection(state.contextTarget);
+
+    // Contextual token section (.wo-alt or .wo-ghost)
+    var tokenSec = el('ctxTokenSection');
+    var showTokenSec = Boolean(altSpan || ghostSpan);
+    tokenSec.classList.toggle('wo-hidden', !showTokenSec);
+    el('ctxEditAltBtn').classList.toggle('wo-hidden', !altSpan);
+    el('ctxFlipAltBtn').classList.toggle('wo-hidden', !altSpan);
+    el('ctxSettleAltBtn').classList.toggle('wo-hidden', !altSpan);
+    el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
+    el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
+    el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
+    el('ctxTokenLabel').textContent = altSpan ? 'Inline Alternative' : (ghostSpan ? 'Ghosted Text' : 'Active Token');
+
+    // Dynamic Write_On labels
+    el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
+      ? '+ Inline Alternative'
+      : (wordInfo ? '+ Alt on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph Alternative');
+    el('ctxParaAltLabel').textContent = blk.variants.length > 1
+      ? 'Paragraph Alternatives (' + (blk.activeVariant + 1) + '/' + blk.variants.length + ')…'
+      : '+ Paragraph Alternative';
+    el('ctxGhostLabel').textContent = selInfo
+      ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
+      : (blk.ghosted ? 'Restore Paragraph' : 'Ghost Paragraph');
+    el('ctxOverflowLabel').textContent = selInfo
+      ? 'Sweep Selection to Overflow'
+      : 'Sweep Paragraph to Overflow';
+
+    var hasSelection = Boolean(selInfo && selInfo.text.trim());
+    var hasWordOrSel = Boolean((selInfo && !selInfo.multiBlock) || wordInfo);
+    el('ctxBoldBtn').disabled = !hasWordOrSel;
+    el('ctxItalicBtn').disabled = !hasWordOrSel;
+    el('ctxUndoBtn').disabled = state.undoStack.length === 0;
+    el('ctxRedoBtn').disabled = state.redoStack.length === 0;
+    el('ctxCutBtn').disabled = !hasSelection;
+    el('ctxCopyBtn').disabled = !hasSelection;
+
+    var ctxChips = el('contextMenu').querySelectorAll('.js-ctx-blk-type');
+    for (var i = 0; i < ctxChips.length; i += 1) {
+      ctxChips[i].classList.toggle('is-current', ctxChips[i].getAttribute('data-type') === blk.type);
+    }
+
+    // Reset expandable Browser & System section to collapsed
+    el('ctxBrowserSubmenu').classList.add('wo-hidden');
+    el('ctxBrowserToggleBtn').setAttribute('aria-expanded', 'false');
+
+    var spellOnMenu = state.settings.spellcheck !== false;
+    if (el('ctxSpellcheckToggleLabel')) {
+      el('ctxSpellcheckToggleLabel').textContent = (spellOnMenu ? '✓ ' : '') + 'Spellcheck';
+    }
+    if (el('ctxSpellcheckStateKbd')) {
+      el('ctxSpellcheckStateKbd').textContent = spellOnMenu ? 'On' : 'Off';
+    }
+
+    var hasElectron = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
+    el('ctxNativeMenuBtn').classList.toggle('wo-hidden', !hasElectron);
+    el('ctxInspectBtn').classList.toggle('wo-hidden', !hasElectron);
+    el('ctxNativePassBtn').classList.toggle('wo-hidden', hasElectron);
+
+    var menu = el('contextMenu');
+    menu.classList.remove('wo-hidden');
+    clampContextMenuPosition(x, y);
+  }
+
+  function insertTextIntoContextTarget(target, text, asPlainText) {
+    var doc = activeDoc();
+    var blk = findBlock(doc, target.blockId);
+    if (!blk) return;
+    pushUndoSnapshot();
+
+    var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
+    var payloadText = asPlainText
+      ? Core.stripMarkdownFormatting(normalized).replace(/\n+/g, ' ').trim()
+      : normalized.replace(/\n+/g, ' ');
+
+    if (target.selectionInfo && target.selectionInfo.range) {
+      var r = target.selectionInfo.range;
+      r.deleteContents();
+      r.insertNode(document.createTextNode(payloadText));
+      blk.variants[blk.activeVariant] = serializeEditableDom(target.selectionInfo.editable);
+      renderSingleBlock(target.blockId);
+    } else if (target.caretRange) {
+      var cr = target.caretRange;
+      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"] .wo-editable');
+      if (editableEl && editableEl.contains(cr.startContainer)) {
+        cr.insertNode(document.createTextNode(payloadText));
+        blk.variants[blk.activeVariant] = serializeEditableDom(editableEl);
+        renderSingleBlock(target.blockId);
+      } else {
+        blk.variants[blk.activeVariant] = (blk.variants[blk.activeVariant] || '') + payloadText;
+        renderSingleBlock(target.blockId);
+      }
+    } else {
+      var cur = blk.variants[blk.activeVariant] || '';
+      var spacer = cur && !/\s$/.test(cur) && payloadText && !/^\s/.test(payloadText) ? ' ' : '';
+      blk.variants[blk.activeVariant] = cur + spacer + payloadText;
+      renderSingleBlock(target.blockId);
+    }
+
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    saveToStorage();
+  }
+
+  function bindContextMenu() {
+    var pageView = el('pageView');
+    var ctxMenu = el('contextMenu');
+    if (!pageView || !ctxMenu) return;
+
+    pageView.addEventListener('contextmenu', openContextMenu);
+
+    // Keep text selection alive when clicking items inside custom context menu
+    ctxMenu.addEventListener('mousedown', function (ev) {
+      ev.preventDefault();
+    });
+
+    // Contextual token buttons
+    el('ctxEditAltBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
+    });
+    el('ctxFlipAltBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.altId) cycleInlineAlt(t.blockId, t.altId, 1);
+    });
+    el('ctxSettleAltBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.altId) {
+        state.altTarget = { mode: 'inline', blockId: t.blockId, altId: t.altId };
+        settleActiveAlt(false);
+      }
+    });
+    el('ctxRestoreGhostBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.ghostId) {
+        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
+        resolveGhostAction('restore');
+      }
+    });
+    el('ctxGhostToOverflowBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.ghostId) {
+        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
+        resolveGhostAction('overflow');
+      }
+    });
+    el('ctxDeleteGhostBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.ghostId) {
+        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
+        resolveGhostAction('delete');
+      }
+    });
+
+    // Write_On text editing actions
+    el('ctxAddAltBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      if (t.altSpan && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
+      else if (t.selectionInfo) makeInlineAltFromSelection(t.selectionInfo);
+      else if (t.wordInfo) makeInlineAltFromSelection(t.wordInfo);
+      else openBlockAltPopover(t.blockId);
+    });
+    el('ctxSuggestBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      var createdFresh = !(t.altSpan && t.altId) && Boolean(t.selectionInfo || t.wordInfo);
+      if (t.altSpan && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
+      else if (t.selectionInfo) makeInlineAltFromSelection(t.selectionInfo);
+      else if (t.wordInfo) makeInlineAltFromSelection(t.wordInfo);
+      else openBlockAltPopover(t.blockId);
+      triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: createdFresh });
+    });
+    el('ctxParaAltBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.blockId) openBlockAltPopover(t.blockId);
+    });
+    el('ctxGhostBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      if (t.selectionInfo && t.selectionInfo.multiBlock) {
+        state.selectionState = t.selectionInfo;
+        ghostSelectionOrActiveBlock();
+      } else if (t.selectionInfo && t.selectionInfo.text.trim()) {
+        ghostInlineSelection(t.selectionInfo);
+      } else if (t.blockId) {
+        toggleGhostBlock(t.blockId);
+      }
+    });
+    el('ctxOverflowBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      if (t.selectionInfo && t.selectionInfo.text.trim()) {
+        sweepSelectionOrBlockToOverflow(t.selectionInfo);
+      } else if (t.blockId) {
+        sweepBlockToOverflow(t.blockId);
+      }
+    });
+
+    el('ctxBoldBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t) toggleFormatOnSelection('**', t.selectionInfo || t.wordInfo);
+    });
+    el('ctxItalicBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t) toggleFormatOnSelection('*', t.selectionInfo || t.wordInfo);
+    });
+    if (el('ctxInsertImageBtn')) {
+      el('ctxInsertImageBtn').addEventListener('click', function () {
+        var t = state.contextTarget;
+        closeAllPopoversExcept(null);
+        state.pendingImageBlockId = t ? t.blockId : state.activeBlockId;
+        if (el('imageFileInput')) el('imageFileInput').click();
+      });
+    }
+    if (el('ctxInsertMathBtn')) {
+      el('ctxInsertMathBtn').addEventListener('click', function () {
+        var t = state.contextTarget;
+        closeAllPopoversExcept(null);
+        insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
+      });
+    }
+
+    var ctxTypeChips = ctxMenu.querySelectorAll('.js-ctx-blk-type');
+    for (var c = 0; c < ctxTypeChips.length; c += 1) {
+      ctxTypeChips[c].addEventListener('click', function () {
+        var t = state.contextTarget;
+        var nextType = this.getAttribute('data-type');
+        closeAllPopoversExcept(null);
+        if (!t || !nextType) return;
+        var doc = activeDoc();
+        var mb = getMultiSelectedBlockRange();
+        if (mb && mb.blocks.length >= 2) {
+          pushUndoSnapshot();
+          for (var b = 0; b < mb.blocks.length; b += 1) {
+            if (mb.blocks[b].type !== 'hr') mb.blocks[b].type = nextType;
+          }
+          clearMultiBlockSelection();
+          renderPageBlocks();
+          saveToStorage();
+          return;
+        }
+        var blk = findBlock(doc, t.blockId);
+        if (blk) {
+          pushUndoSnapshot();
+          blk.type = nextType;
+          renderPageBlocks();
+          focusBlock(blk.id, true);
+          saveToStorage();
+        }
+      });
+    }
+
+    // Standard Text Options
+    el('ctxUndoBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      performUndo();
+    });
+    el('ctxRedoBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      performRedo();
+    });
+    el('ctxCopyBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t && t.selectionInfo && t.selectionInfo.text) {
+        writeClipboard(t.selectionInfo.text);
+        showToast('Copied selection');
+      }
+    });
+    el('ctxCutBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t || !t.selectionInfo || !t.selectionInfo.text) return;
+      if (t.selectionInfo.multiBlock || !t.selectionInfo.range) {
+        writeClipboard(t.selectionInfo.text);
+        deleteMultiSelectedBlocks();
+        showToast('Cut selected blocks');
+        return;
+      }
+      pushUndoSnapshot();
+      writeClipboard(t.selectionInfo.text);
+      t.selectionInfo.range.deleteContents();
+      var blk = findBlock(activeDoc(), t.blockId);
+      if (blk) {
+        blk.variants[blk.activeVariant] = serializeEditableDom(t.selectionInfo.editable);
+        renderSingleBlock(t.blockId);
+      }
+      el('selectionToolbar').classList.add('wo-hidden');
+      state.selectionState = null;
+      saveToStorage();
+      showToast('Cut selection');
+    });
+    el('ctxPasteBtn').addEventListener('click', async function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      var clip = await readClipboard();
+      if (!clip) {
+        showToast('Clipboard empty or unavailable — press Ctrl+V');
+        return;
+      }
+      insertTextIntoContextTarget(t, clip, false);
+      showToast('Pasted');
+    });
+    el('ctxPastePlainBtn').addEventListener('click', async function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      var clip = await readClipboard();
+      if (!clip) {
+        showToast('Clipboard empty or unavailable — press Ctrl+Shift+V');
+        return;
+      }
+      insertTextIntoContextTarget(t, clip, true);
+      showToast('Pasted as plain text');
+    });
+    el('ctxSelectAllBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + t.blockId + '"] .wo-editable');
+      if (!editableEl) return;
+      editableEl.focus();
+      try {
+        var r = document.createRange();
+        r.selectNodeContents(editableEl);
+        var s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+        updateSelectionToolbar();
+      } catch (_) {
+        // ignore
+      }
+    });
+
+    // Expandable Browser & System Menu Toggle
+    el('ctxBrowserToggleBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var sub = el('ctxBrowserSubmenu');
+      var expanded = sub.classList.contains('wo-hidden');
+      sub.classList.toggle('wo-hidden', !expanded);
+      el('ctxBrowserToggleBtn').setAttribute('aria-expanded', String(expanded));
+      if (state.contextTarget) {
+        clampContextMenuPosition(state.contextTarget.x, state.contextTarget.y);
+      }
+    });
+
+    el('ctxNativeMenuBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function') {
+        window.electronAPI.showNativeContextMenu({ x: t ? t.x : 120, y: t ? t.y : 120 });
+      }
+    });
+
+    el('ctxNativePassBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      state.bypassNextContextMenu = true;
+      showToast('Next right-click opens native browser menu (or Shift+Right-Click anytime)');
+    });
+
+    el('ctxPrintBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+        window.electronAPI.windowAction('print');
+      } else if (typeof window.print === 'function') {
+        window.print();
+      }
+    });
+
+    el('ctxFullScreenBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+        window.electronAPI.windowAction('toggleFullScreen');
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () {});
+      }
+    });
+
+    el('ctxReloadBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      saveToStorage();
+      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+        window.electronAPI.windowAction('reload');
+      } else if (window.location && typeof window.location.reload === 'function') {
+        window.location.reload();
+      }
+    });
+
+    el('ctxInspectBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+        window.electronAPI.windowAction('inspect', { x: t ? t.x : 0, y: t ? t.y : 0 });
+      }
+    });
+
+    if (el('ctxSpellAddDictBtn')) {
+      el('ctxSpellAddDictBtn').addEventListener('click', function () {
+        var t = state.contextTarget;
+        closeAllPopoversExcept(null);
+        var w = t && t.spellTarget ? t.spellTarget.text : '';
+        if (!w) return;
+        var norm = w.replace(/\u2019/g, "'").toLowerCase();
+        if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
+        if (state.settings.customDictionary.indexOf(norm) === -1) {
+          state.settings.customDictionary.push(norm);
+        }
+        saveSettings();
+        if (window.electronAPI && typeof window.electronAPI.addSpellWord === 'function') {
+          window.electronAPI.addSpellWord(norm);
+        }
+        showToast('Added "' + w + '" to dictionary');
+      });
+    }
+
+    if (el('ctxSpellIgnoreBtn')) {
+      el('ctxSpellIgnoreBtn').addEventListener('click', function () {
+        var t = state.contextTarget;
+        closeAllPopoversExcept(null);
+        var w = t && t.spellTarget ? t.spellTarget.text : '';
+        if (!w) return;
+        var norm = w.replace(/\u2019/g, "'").toLowerCase();
+        state.ignoredSpellWords[norm] = true;
+        showToast('Ignored "' + w + '" for this session');
+      });
+    }
+
+    if (el('ctxSpellcheckToggleBtn')) {
+      el('ctxSpellcheckToggleBtn').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        state.settings.spellcheck = state.settings.spellcheck === false;
+        saveSettings();
+        if (el('settingSpellcheck')) {
+          el('settingSpellcheck').checked = state.settings.spellcheck !== false;
+        }
+        showToast(state.settings.spellcheck !== false ? 'Spellcheck enabled' : 'Spellcheck turned off');
+      });
+    }
+
+    if (window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function') {
+      window.electronAPI.onSpellcheckContext(function (data) {
+        state.pendingElectronSpell = {
+          misspelledWord: (data && data.misspelledWord) || '',
+          suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : [],
+          at: Date.now()
+        };
+        if (state.contextTarget && !el('contextMenu').classList.contains('wo-hidden')) {
+          renderContextSpellSection(state.contextTarget);
+        }
+      });
+    }
+  }
+
+  function toggleOverflowDrawer(force) {
+    state.overflowOpen = typeof force === 'boolean' ? force : !state.overflowOpen;
+    el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
+    el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
+    syncOpenDrawersLayout();
+    if (state.overflowOpen) renderOverflowDrawer();
+  }
+
+  function toggleLabDrawer(force) {
+    state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
+    el('labDrawer').classList.toggle('wo-hidden', !state.labOpen);
+    el('labToggleBtn').classList.toggle('is-active', state.labOpen);
+    syncOpenDrawersLayout();
+    if (state.labOpen) {
+      state.labReport = Core.analyzeLab(activeDoc());
+      renderLabDrawer();
+    }
+    applyLabMarkersToBlocks();
+  }
+
+  function populateModelSelect(provider) {
+    var selectEl = el('settingModelSelect');
+    if (!selectEl) return;
+    selectEl.innerHTML = '';
+
+    var list =
+      (state.fetchedModels && state.fetchedModels[provider]) ||
+      (Core.PROVIDER_MODEL_PRESETS && Core.PROVIDER_MODEL_PRESETS[provider]) ||
+      [];
+
+    list.forEach(function (m) {
+      var opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.label || m.id;
+      selectEl.appendChild(opt);
+    });
+
+    var customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = 'Custom / Manual ID…';
+    selectEl.appendChild(customOpt);
+
+    var rawModel = (state.settings.model || '').trim();
+    var normalized = Core.normalizeModelAlias ? Core.normalizeModelAlias(provider, rawModel) : rawModel;
+    var matched = list.some(function (m) {
+      return m.id === rawModel || m.id === normalized;
+    });
+    if (matched) {
+      selectEl.value = list.some(function (m) { return m.id === rawModel; }) ? rawModel : normalized;
+    } else if (!rawModel && list.length > 0) {
+      selectEl.value = list[0].id;
+    } else {
+      selectEl.value = '__custom__';
+    }
+  }
+
+  function syncSettingsModalFields() {
+    el('settingTheme').value = state.settings.theme;
+    el('settingFont').value = state.settings.font;
+    if (el('settingHighlight')) el('settingHighlight').value = state.settings.highlight || 'squiggle';
+    el('settingFontSize').value = String(state.settings.fontSize || 19);
+    el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
+    el('settingAudio').checked = Boolean(state.settings.audio);
+    if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
+    if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
+    if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
+    if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
+    el('settingProvider').value = state.settings.provider || 'none';
+    el('settingApiKey').value = state.settings.apiKey || '';
+    el('settingModel').value = state.settings.model || '';
+    el('settingBaseUrl').value = state.settings.baseUrl || 'http://localhost:11434';
+
+    var prov = el('settingProvider').value;
+    populateModelSelect(prov);
+    el('aiKeyRow').classList.toggle('wo-hidden', prov === 'none' || prov === 'ollama');
+    el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
+    el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
+    el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
+  }
+
+  /* --------------------------------------------------------------------------
+   * Publish Studio (gwilym.blog Ghost & LinkedIn), Popovers & Edge Multi-Select
+   * ------------------------------------------------------------------------*/
+
+  function openExternalUrl(url) {
+    var safeUrl = String(url || '').trim();
+    if (!safeUrl) return;
+    if (window.electronAPI && typeof window.electronAPI.openExternal === 'function') {
+      window.electronAPI.openExternal(safeUrl);
+      return;
+    }
+    if (window.scriptableAPI && typeof window.scriptableAPI.openExternal === 'function') {
+      window.scriptableAPI.openExternal(safeUrl);
+      return;
+    }
+    if (typeof window.open === 'function') {
+      window.open(safeUrl, '_blank', 'noopener');
+    }
+  }
+
+  function renderPublishResultLink(containerEl, leadText, primaryUrl, primaryLabel, secondaryUrl, secondaryLabel) {
+    if (!containerEl) return;
+    containerEl.innerHTML = '';
+    var msg = document.createElement('span');
+    msg.textContent = leadText + ' ';
+    containerEl.appendChild(msg);
+    if (primaryUrl) {
+      var a1 = document.createElement('a');
+      a1.href = primaryUrl;
+      a1.target = '_blank';
+      a1.rel = 'noopener';
+      a1.textContent = primaryLabel || primaryUrl;
+      containerEl.appendChild(a1);
+    }
+    if (secondaryUrl) {
+      containerEl.appendChild(document.createTextNode(' · '));
+      var a2 = document.createElement('a');
+      a2.href = secondaryUrl;
+      a2.target = '_blank';
+      a2.rel = 'noopener';
+      a2.textContent = secondaryLabel || secondaryUrl;
+      containerEl.appendChild(a2);
+    }
+    containerEl.classList.remove('wo-hidden');
+  }
+
+  function populatePublishImageSelect(selectEl, doc, selectedRef) {
+    if (!selectEl) return;
+    var noneLabel = selectEl.id === 'liImageSelect' ? 'None (Text Only)' : 'None';
+    selectEl.innerHTML = '';
+    var noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = noneLabel;
+    selectEl.appendChild(noneOpt);
+
+    var imgs = (doc && doc.meta && doc.meta.images) || {};
+    Object.keys(imgs).forEach(function (imgId) {
+      var entry = imgs[imgId];
+      if (!entry || !entry.dataUri) return;
+      var ref = 'wo-img://' + imgId;
+      var opt = document.createElement('option');
+      opt.value = ref;
+      opt.textContent = (entry.alt || entry.filename || imgId).slice(0, 48);
+      selectEl.appendChild(opt);
+    });
+    selectEl.value = selectedRef || '';
+  }
+
+  function updateLinkedinCharCounter() {
+    var ta = el('liCommentaryTextarea');
+    var lbl = el('liCharCount');
+    if (!ta || !lbl) return;
+    var len = String(ta.value || '').length;
+    lbl.textContent = len.toLocaleString() + ' / 3,000 chars';
+    lbl.style.color = len > 3000 ? 'var(--wo-accent)' : '';
+  }
+
+  function insertTextAtTextareaCaret(ta, textToInsert) {
+    if (!ta) return;
+    var cur = ta.value || '';
+    var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : cur.length;
+    var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
+    var needSpace = start > 0 && !/\s$/.test(cur.slice(0, start)) && !/^\s/.test(textToInsert);
+    var prefix = (needSpace ? ' ' : '') + textToInsert;
+    ta.value = cur.slice(0, start) + prefix + cur.slice(end);
+    var nextPos = start + prefix.length;
+    if (typeof ta.setSelectionRange === 'function') {
+      ta.focus();
+      ta.setSelectionRange(nextPos, nextPos);
+    }
+    updateLinkedinCharCounter();
+  }
+
+  function renderLinkedinMentionChips() {
+    var box = el('liMentionChips');
+    if (!box) return;
+    box.innerHTML = '';
+    var contacts = Array.isArray(state.settings.linkedinContacts) ? state.settings.linkedinContacts : [];
+    if (contacts.length === 0) {
+      var empty = document.createElement('span');
+      empty.className = 'wo-setting-status';
+      empty.textContent = 'No saved mention contacts yet — save a name & LinkedIn URN below.';
+      box.appendChild(empty);
+      return;
+    }
+
+    contacts.forEach(function (c) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'wo-guide-chip';
+      chip.title = 'Insert @' + c.name + ' (' + c.urn + ')';
+      chip.textContent = '@ ' + c.name + ' ';
+
+      var del = document.createElement('span');
+      del.textContent = '×';
+      del.title = 'Remove saved mention';
+      del.style.marginLeft = '4px';
+      del.style.opacity = '0.7';
+      del.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        state.settings.linkedinContacts = state.settings.linkedinContacts.filter(function (x) {
+          return x.id !== c.id;
+        });
+        saveSettings();
+        renderLinkedinMentionChips();
+      });
+
+      chip.addEventListener('click', function () {
+        insertTextAtTextareaCaret(el('liCommentaryTextarea'), '@[' + c.name + '](' + c.urn + ')');
+      });
+
+      chip.appendChild(del);
+      box.appendChild(chip);
+    });
+  }
+
+  function switchPublishTab(tab) {
+    var isLinkedin = tab === 'linkedin';
+    if (el('pubTabGhost')) el('pubTabGhost').classList.toggle('is-active', !isLinkedin);
+    if (el('pubTabLinkedin')) el('pubTabLinkedin').classList.toggle('is-active', isLinkedin);
+    if (el('pubPanelGhost')) el('pubPanelGhost').classList.toggle('wo-hidden', isLinkedin);
+    if (el('pubPanelLinkedin')) el('pubPanelLinkedin').classList.toggle('wo-hidden', !isLinkedin);
+  }
+
+  function readPublishFieldsToSettings() {
+    state.settings.ghost = Object.assign({}, state.settings.ghost, {
+      siteUrl: el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value.trim() || 'https://gwilym.blog' : 'https://gwilym.blog',
+      adminApiKey: el('ghostApiKeyInput') ? el('ghostApiKeyInput').value.trim() : '',
+      proxyUrl: el('ghostProxyUrlInput') ? el('ghostProxyUrlInput').value.trim() : '',
+      defaultStatus: el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'
+    });
+    state.settings.linkedin = Object.assign({}, state.settings.linkedin, {
+      clientId: el('liClientIdInput') ? el('liClientIdInput').value.trim() : '',
+      clientSecret: el('liClientSecretInput') ? el('liClientSecretInput').value.trim() : '',
+      accessToken: el('liAccessTokenInput') ? el('liAccessTokenInput').value.trim() : '',
+      authorUrn: el('liAuthorUrnInput') ? el('liAuthorUrnInput').value.trim() : '',
+      visibility: el('liVisibilitySelect') ? el('liVisibilitySelect').value : 'PUBLIC'
+    });
+    saveSettings();
+  }
+
+  function openPublishModal(defaultTab) {
+    var doc = activeDoc();
+    if (!doc) return;
+    ensureDocMeta(doc);
+    closeAllPopoversExcept(null);
+
+    var gCfg = state.settings.ghost || {};
+    var gp = doc.meta.ghostPost || {};
+    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').value = gCfg.siteUrl || 'https://gwilym.blog';
+    if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = gCfg.adminApiKey || '';
+    if (el('ghostProxyUrlInput')) el('ghostProxyUrlInput').value = gCfg.proxyUrl || '';
+    if (el('ghostTitleInput')) el('ghostTitleInput').value = doc.title || 'Untitled';
+    if (el('ghostStatusSelect')) el('ghostStatusSelect').value = gp.status || gCfg.defaultStatus || 'draft';
+    if (el('ghostTagsInput')) el('ghostTagsInput').value = gp.tagsCsv || '';
+    if (el('ghostSlugInput')) el('ghostSlugInput').value = gp.slug || '';
+    if (el('ghostExcerptInput')) el('ghostExcerptInput').value = gp.excerpt || '';
+    populatePublishImageSelect(el('ghostFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
+    if (el('ghostUpdateExistingRow')) {
+      var hasExisting = Boolean(gp && gp.id);
+      el('ghostUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
+      if (el('ghostUpdateExistingCheck')) el('ghostUpdateExistingCheck').checked = hasExisting;
+    }
+    if (el('ghostCorsSnippetCode') && Core.getGhostCorsConfigSnippet) {
+      var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
+      el('ghostCorsSnippetCode').textContent = Core.getGhostCorsConfigSnippet(origin);
+    }
+    if (el('ghostCorsDetails')) {
+      var isFileBrowser =
+        !window.electronAPI &&
+        !window.scriptableAPI &&
+        typeof location !== 'undefined' &&
+        location.protocol === 'file:';
+      el('ghostCorsDetails').open = Boolean(isFileBrowser);
+    }
+    if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
+    if (el('ghostPublishResult')) el('ghostPublishResult').classList.add('wo-hidden');
+
+    var liCfg = state.settings.linkedin || {};
+    if (el('liClientIdInput')) el('liClientIdInput').value = liCfg.clientId || '';
+    if (el('liClientSecretInput')) el('liClientSecretInput').value = liCfg.clientSecret || '';
+    if (el('liAccessTokenInput')) el('liAccessTokenInput').value = liCfg.accessToken || '';
+    if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = liCfg.authorUrn || '';
+    if (el('liVisibilitySelect')) el('liVisibilitySelect').value = liCfg.visibility || 'PUBLIC';
+    if (el('linkedinGuideDetails')) el('linkedinGuideDetails').open = !liCfg.accessToken;
+
+    var liDraft = Core.formatDraftForLinkedin ? Core.formatDraftForLinkedin(doc) : { text: '', firstImageRef: '' };
+    if (el('liCommentaryTextarea')) el('liCommentaryTextarea').value = liDraft.text || '';
+    populatePublishImageSelect(el('liImageSelect'), doc, liDraft.firstImageRef || '');
+    updateLinkedinCharCounter();
+    renderLinkedinMentionChips();
+    if (el('liConnStatus')) el('liConnStatus').textContent = '';
+    if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
+
+    switchPublishTab(defaultTab === 'linkedin' ? 'linkedin' : 'ghost');
+    if (el('publishModal')) el('publishModal').classList.remove('wo-hidden');
+  }
+
+  async function publishCurrentDraftToGhost(overrides, transportFn) {
+    var doc = activeDoc();
+    if (!doc) throw new Error('No active draft');
+    ensureDocMeta(doc);
+    readPublishFieldsToSettings();
+    var o = overrides || {};
+    var gp = doc.meta.ghostPost || {};
+    var useExisting =
+      o.updateExisting !== undefined
+        ? Boolean(o.updateExisting)
+        : Boolean(gp.id && gp.updatedAt && el('ghostUpdateExistingCheck') && el('ghostUpdateExistingCheck').checked);
+
+    var tagsCsv = o.tagsCsv !== undefined ? o.tagsCsv : (el('ghostTagsInput') ? el('ghostTagsInput').value.trim() : '');
+    var slug = o.slug !== undefined ? o.slug : (el('ghostSlugInput') ? el('ghostSlugInput').value.trim() : '');
+    var excerpt = o.excerpt !== undefined ? o.excerpt : (el('ghostExcerptInput') ? el('ghostExcerptInput').value.trim() : '');
+
+    var res = await Core.publishToGhost(
+      {
+        doc: doc,
+        siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
+        adminApiKey: o.adminApiKey || state.settings.ghost.adminApiKey,
+        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl,
+        title: o.title || (el('ghostTitleInput') ? el('ghostTitleInput').value.trim() : doc.title),
+        status: o.status || (el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'),
+        tagsCsv: tagsCsv,
+        slug: slug,
+        excerpt: excerpt,
+        featureImageRef:
+          o.featureImageRef !== undefined
+            ? o.featureImageRef
+            : (el('ghostFeatureImageSelect') ? el('ghostFeatureImageSelect').value : doc.meta.featureImageRef),
+        existingPostId: useExisting ? gp.id : '',
+        updatedAt: useExisting ? gp.updatedAt : ''
+      },
+      transportFn
+    );
+
+    doc.meta.ghostPost = {
+      id: res.id,
+      updatedAt: res.updatedAt,
+      url: res.url,
+      editorUrl: res.editorUrl,
+      status: res.status,
+      slug: (res.post && res.post.slug) || slug,
+      tagsCsv: tagsCsv,
+      excerpt: excerpt
+    };
+    saveToStorage();
+    return res;
+  }
+
+  async function publishCurrentDraftToLinkedin(overrides, transportFn) {
+    var doc = activeDoc();
+    if (!doc) throw new Error('No active draft');
+    readPublishFieldsToSettings();
+    var o = overrides || {};
+    var res = await Core.publishToLinkedin(
+      {
+        doc: doc,
+        accessToken: o.accessToken || state.settings.linkedin.accessToken,
+        authorUrn: o.authorUrn !== undefined ? o.authorUrn : state.settings.linkedin.authorUrn,
+        visibility: o.visibility || (el('liVisibilitySelect') ? el('liVisibilitySelect').value : 'PUBLIC'),
+        commentary: o.commentary !== undefined ? o.commentary : (el('liCommentaryTextarea') ? el('liCommentaryTextarea').value : ''),
+        imageRef: o.imageRef !== undefined ? o.imageRef : (el('liImageSelect') ? el('liImageSelect').value : ''),
+        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl
+      },
+      transportFn
+    );
+
+    if (res && res.authorUrn && !state.settings.linkedin.authorUrn) {
+      state.settings.linkedin.authorUrn = res.authorUrn;
+      if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = res.authorUrn;
+      saveSettings();
+    }
+    return res;
+  }
+
+  async function copyAndOpenLinkedinComposer() {
+    var raw = el('liCommentaryTextarea') ? el('liCommentaryTextarea').value : Core.formatDraftForLinkedin(activeDoc()).text;
+    var clip = Core.stripLinkedinMentionsForClipboard ? Core.stripLinkedinMentionsForClipboard(raw) : raw;
+    await writeClipboard(clip);
+    openExternalUrl('https://www.linkedin.com/feed/?shareActive=true');
+    showToast('Copied clean LinkedIn post — paste into LinkedIn composer');
+    return clip;
+  }
+
+  async function startGuidedLinkedinOAuth() {
+    readPublishFieldsToSettings();
+    var clientId = state.settings.linkedin.clientId;
+    var clientSecret = state.settings.linkedin.clientSecret;
+    var authUrl = Core.buildLinkedinOAuthUrl({ clientId: clientId });
+    var st = el('liConnStatus');
+
+    if (window.electronAPI && typeof window.electronAPI.startLinkedinOAuth === 'function') {
+      if (st) st.textContent = 'Waiting for browser LinkedIn authorization…';
+      var callbackRes = await window.electronAPI.startLinkedinOAuth({ authUrl: authUrl });
+      if (!clientSecret) {
+        if (el('liAuthCodeInput')) el('liAuthCodeInput').value = callbackRes.code || '';
+        throw new Error('Authorized code received — enter Client Secret and click Exchange Code.');
+      }
+      if (st) st.textContent = 'Exchanging code for access token…';
+      var tok = await Core.exchangeLinkedinAuthCode({
+        code: callbackRes.code,
+        redirectUri: callbackRes.redirectUri,
+        clientId: clientId,
+        clientSecret: clientSecret
+      });
+      state.settings.linkedin.accessToken = tok.accessToken;
+      if (el('liAccessTokenInput')) el('liAccessTokenInput').value = tok.accessToken;
+      var prof = await Core.fetchLinkedinMemberProfile({ accessToken: tok.accessToken });
+      state.settings.linkedin.authorUrn = prof.authorUrn;
+      if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
+      saveSettings();
+      if (st) st.textContent = 'Connected as ' + prof.name;
+      showToast('Connected LinkedIn: ' + prof.name);
+      return prof;
+    }
+
+    openExternalUrl(authUrl);
+    if (st) {
+      st.textContent = 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange Code.';
+    }
+    if (el('liAuthCodeInput')) el('liAuthCodeInput').focus();
+    return { opened: true, authUrl: authUrl };
+  }
+
+  function findBlockIdAtPointer(ev) {
+    var direct = ev && ev.target && ev.target.closest ? ev.target.closest('.wo-block[data-block-id]') : null;
+    if (direct) return direct.getAttribute('data-block-id');
+    var container = el('editorContainer');
+    if (!container || typeof ev.clientY !== 'number' || ev.clientY === 0) return null;
+    var blocks = container.querySelectorAll('.wo-block[data-block-id]');
+    for (var i = 0; i < blocks.length; i += 1) {
+      if (typeof blocks[i].getBoundingClientRect !== 'function') continue;
+      var r = blocks[i].getBoundingClientRect();
+      if (ev.clientY >= r.top - 10 && ev.clientY <= r.bottom + 10) {
+        return blocks[i].getAttribute('data-block-id');
+      }
+    }
+    return null;
+  }
+
+  function bindMultiBlockSelectionEvents() {
+    var container = el('editorContainer');
+    if (!container) return;
+
+    container.addEventListener('mousedown', function (ev) {
+      if (ev.button !== 0) return;
+      if (
+        ev.target &&
+        ev.target.closest &&
+        ev.target.closest('button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-ghost, .wo-math, .wo-inline-image, .wo-spine-controls')
+      ) {
+        return;
+      }
+      var blockEl = ev.target && ev.target.closest ? ev.target.closest('.wo-block[data-block-id]') : null;
+      if (!blockEl) {
+        clearMultiBlockSelection();
+        return;
+      }
+      var bid = blockEl.getAttribute('data-block-id');
+      if (ev.shiftKey && state.activeBlockId && state.activeBlockId !== bid) {
+        ev.preventDefault();
+        setMultiBlockSelection(state.activeBlockId, bid);
+        state.pointerMouseIsDown = false;
+        state.pointerDragAnchorBlockId = null;
+        return;
+      }
+      clearMultiBlockSelection();
+      state.pointerMouseIsDown = true;
+      state.pointerDragAnchorBlockId = bid;
+      state.activeBlockId = bid;
+    });
+
+    document.addEventListener('mousemove', function (ev) {
+      if (!state.pointerMouseIsDown || !state.pointerDragAnchorBlockId) return;
+      var overBlockId = findBlockIdAtPointer(ev);
+      if (!overBlockId) return;
+      if (overBlockId !== state.pointerDragAnchorBlockId || state.multiBlockSelection) {
+        setMultiBlockSelection(state.pointerDragAnchorBlockId, overBlockId);
+      }
+    });
+
+    var endPointerDrag = function () {
+      state.pointerMouseIsDown = false;
+      state.pointerDragAnchorBlockId = null;
+    };
+    document.addEventListener('mouseup', endPointerDrag);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('blur', endPointerDrag);
+    }
+
+    document.addEventListener('copy', function (ev) {
+      if (!state.multiBlockSelection) return;
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
+      ev.preventDefault();
+      var copyTxt = getMultiSelectedText(true);
+      if (ev.clipboardData && typeof ev.clipboardData.setData === 'function') {
+        ev.clipboardData.setData('text/plain', copyTxt);
+      }
+      writeClipboard(copyTxt);
+      showToast('Copied selected blocks');
+    });
+
+    document.addEventListener('cut', function (ev) {
+      if (!state.multiBlockSelection) return;
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
+      ev.preventDefault();
+      var cutTxt = getMultiSelectedText(true);
+      if (ev.clipboardData && typeof ev.clipboardData.setData === 'function') {
+        ev.clipboardData.setData('text/plain', cutTxt);
+      }
+      writeClipboard(cutTxt);
+      deleteMultiSelectedBlocks();
+      showToast('Cut selected blocks');
+    });
+  }
+
+  function bindImageMathAndPublishUi() {
+    // Inline Image Popover
+    if (el('imgCloseBtn')) {
+      el('imgCloseBtn').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+      });
+    }
+    if (el('imgCaptionInput')) {
+      el('imgCaptionInput').addEventListener('input', function (e) {
+        var t = state.imageTarget;
+        if (!t) return;
+        updateImageTokenInBlock(t.blockId, t.imgSrc, e.target.value);
+      });
+    }
+    var widthBtns = document.querySelectorAll('.js-img-width');
+    for (var w = 0; w < widthBtns.length; w += 1) {
+      widthBtns[w].addEventListener('click', function () {
+        var t = state.imageTarget;
+        var nextW = this.getAttribute('data-width') || 'regular';
+        if (!t || !t.imgId) return;
+        var doc = activeDoc();
+        ensureDocMeta(doc);
+        if (!doc.meta.images[t.imgId]) return;
+        doc.meta.images[t.imgId].cardWidth = nextW;
+        for (var j = 0; j < widthBtns.length; j += 1) {
+          widthBtns[j].classList.toggle('is-current', widthBtns[j].getAttribute('data-width') === nextW);
+        }
+        renderSingleBlock(t.blockId);
+        saveToStorage();
+      });
+    }
+    if (el('imgSetFeatureBtn')) {
+      el('imgSetFeatureBtn').addEventListener('click', function () {
+        var t = state.imageTarget;
+        if (!t) return;
+        var doc = activeDoc();
+        ensureDocMeta(doc);
+        doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
+        el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature Image ✓' : 'Set as Feature Image';
+        saveToStorage();
+        showToast(doc.meta.featureImageRef ? 'Set as Ghost feature image' : 'Cleared Ghost feature image');
+      });
+    }
+    if (el('imgDeleteBtn')) {
+      el('imgDeleteBtn').addEventListener('click', function () {
+        var t = state.imageTarget;
+        if (!t) return;
+        updateImageTokenInBlock(t.blockId, t.imgSrc, null);
+        closeAllPopoversExcept(null);
+        showToast('Removed inline image');
+      });
+    }
+
+    // LaTeX Math Popover
+    if (el('mathCloseBtn')) {
+      el('mathCloseBtn').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+      });
+    }
+    if (el('mathInput')) {
+      el('mathInput').addEventListener('input', refreshMathPreviewBox);
+      el('mathInput').addEventListener('keydown', function (ev) {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+          ev.preventDefault();
+          applyMathPopoverChanges(false);
+        }
+      });
+    }
+    if (el('mathDisplayCheck')) {
+      el('mathDisplayCheck').addEventListener('change', refreshMathPreviewBox);
+    }
+    if (el('mathApplyBtn')) {
+      el('mathApplyBtn').addEventListener('click', function () {
+        applyMathPopoverChanges(false);
+      });
+    }
+    if (el('mathDeleteBtn')) {
+      el('mathDeleteBtn').addEventListener('click', function () {
+        applyMathPopoverChanges(true);
+      });
+    }
+
+    // Publish Studio Modal
+    if (el('closePublishModalBtn')) {
+      el('closePublishModalBtn').addEventListener('click', function () {
+        el('publishModal').classList.add('wo-hidden');
+      });
+    }
+    if (el('pubTabGhost')) {
+      el('pubTabGhost').addEventListener('click', function () { switchPublishTab('ghost'); });
+    }
+    if (el('pubTabLinkedin')) {
+      el('pubTabLinkedin').addEventListener('click', function () { switchPublishTab('linkedin'); });
+    }
+    ['ghostSiteUrlInput', 'ghostApiKeyInput', 'ghostProxyUrlInput', 'ghostStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
+      var node = el(id);
+      if (node) {
+        node.addEventListener('change', readPublishFieldsToSettings);
+      }
+    });
+    if (el('testGhostBtn')) {
+      el('testGhostBtn').addEventListener('click', async function () {
+        readPublishFieldsToSettings();
+        var st = el('ghostConnStatus');
+        st.textContent = 'Connecting…';
+        try {
+          var res = await Core.testGhostConnection(state.settings.ghost);
+          st.textContent = 'Connected to ' + (res.siteTitle || res.url);
+        } catch (err) {
+          st.textContent = err && err.message ? err.message : 'Ghost test failed';
+        }
+      });
+    }
+    if (el('copyGhostCorsBtn')) {
+      el('copyGhostCorsBtn').addEventListener('click', function () {
+        var code = el('ghostCorsSnippetCode') ? el('ghostCorsSnippetCode').textContent : '';
+        copyToClipboard(code, 'Copied Nginx CORS config');
+      });
+    }
+    if (el('copyGhostHtmlBtn')) {
+      el('copyGhostHtmlBtn').addEventListener('click', function () {
+        var html = Core.buildGhostPostHtml(activeDoc(), {
+          title: el('ghostTitleInput') ? el('ghostTitleInput').value.trim() : activeDoc().title
+        });
+        copyToClipboard(html, 'Copied clean Ghost HTML');
+      });
+    }
+    if (el('sendGhostBtn')) {
+      el('sendGhostBtn').addEventListener('click', async function () {
+        var btn = el('sendGhostBtn');
+        var prev = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+        try {
+          var res = await publishCurrentDraftToGhost();
+          var resBox = el('ghostPublishResult');
+          renderPublishResultLink(
+            resBox,
+            res.status === 'published' ? 'Published to gwilym.blog!' : 'Saved Draft on gwilym.blog!',
+            res.editorUrl,
+            'Open in Ghost Editor',
+            res.status === 'published' ? res.url : '',
+            res.status === 'published' ? 'View Live Post' : ''
+          );
+          showToast(res.status === 'published' ? 'Published to gwilym.blog' : 'Saved Ghost draft');
+        } catch (err) {
+          var errBox = el('ghostPublishResult');
+          if (errBox) {
+            errBox.textContent = err && err.message ? err.message : 'Ghost publish failed';
+            errBox.classList.remove('wo-hidden');
+          }
+          showToast(err && err.message ? err.message : 'Ghost publish failed');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prev || 'Send to gwilym.blog';
+        }
+      });
+    }
+
+    if (el('liOAuthConnectBtn')) {
+      el('liOAuthConnectBtn').addEventListener('click', async function () {
+        try {
+          await startGuidedLinkedinOAuth();
+        } catch (err) {
+          if (el('liConnStatus')) el('liConnStatus').textContent = err && err.message ? err.message : 'OAuth setup needed';
+        }
+      });
+    }
+    if (el('liExchangeCodeBtn')) {
+      el('liExchangeCodeBtn').addEventListener('click', async function () {
+        readPublishFieldsToSettings();
+        var code = el('liAuthCodeInput') ? el('liAuthCodeInput').value.trim() : '';
+        var st = el('liConnStatus');
+        if (!code) {
+          if (st) st.textContent = 'Paste the ?code= value first.';
+          return;
+        }
+        try {
+          if (st) st.textContent = 'Exchanging code…';
+          var tok = await Core.exchangeLinkedinAuthCode({
+            code: code,
+            clientId: state.settings.linkedin.clientId,
+            clientSecret: state.settings.linkedin.clientSecret,
+            proxyUrl: state.settings.ghost.proxyUrl
+          });
+          state.settings.linkedin.accessToken = tok.accessToken;
+          if (el('liAccessTokenInput')) el('liAccessTokenInput').value = tok.accessToken;
+          var prof = await Core.fetchLinkedinMemberProfile({ accessToken: tok.accessToken, proxyUrl: state.settings.ghost.proxyUrl });
+          state.settings.linkedin.authorUrn = prof.authorUrn;
+          if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
+          saveSettings();
+          if (st) st.textContent = 'Connected as ' + prof.name;
+        } catch (err) {
+          if (st) st.textContent = err && err.message ? err.message : 'Exchange failed';
+        }
+      });
+    }
+    if (el('liVerifyTokenBtn')) {
+      el('liVerifyTokenBtn').addEventListener('click', async function () {
+        readPublishFieldsToSettings();
+        var st = el('liConnStatus');
+        try {
+          if (st) st.textContent = 'Verifying token…';
+          var prof = await Core.fetchLinkedinMemberProfile({
+            accessToken: state.settings.linkedin.accessToken,
+            proxyUrl: state.settings.ghost.proxyUrl
+          });
+          state.settings.linkedin.authorUrn = prof.authorUrn;
+          if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
+          saveSettings();
+          if (st) st.textContent = 'Verified: ' + prof.name + ' (' + prof.authorUrn + ')';
+        } catch (err) {
+          if (st) st.textContent = err && err.message ? err.message : 'Verification failed';
+        }
+      });
+    }
+    if (el('liAddContactBtn')) {
+      el('liAddContactBtn').addEventListener('click', function () {
+        var name = el('liContactNameInput') ? el('liContactNameInput').value.trim() : '';
+        var urn = el('liContactUrnInput') ? el('liContactUrnInput').value.trim() : '';
+        if (!name || !/^urn:li:(person|organization):[A-Za-z0-9_-]+$/.test(urn)) {
+          showToast('Enter exact name and valid urn:li:person:… or urn:li:organization:…');
+          return;
+        }
+        state.settings.linkedinContacts = state.settings.linkedinContacts || [];
+        state.settings.linkedinContacts.push({ id: Core.nextId('li'), name: name, urn: urn });
+        saveSettings();
+        el('liContactNameInput').value = '';
+        el('liContactUrnInput').value = '';
+        renderLinkedinMentionChips();
+        insertTextAtTextareaCaret(el('liCommentaryTextarea'), '@[' + name + '](' + urn + ')');
+      });
+    }
+    if (el('liRefreshFromDraftBtn')) {
+      el('liRefreshFromDraftBtn').addEventListener('click', function () {
+        var d = Core.formatDraftForLinkedin(activeDoc());
+        if (el('liCommentaryTextarea')) el('liCommentaryTextarea').value = d.text || '';
+        updateLinkedinCharCounter();
+      });
+    }
+    if (el('liCommentaryTextarea')) {
+      el('liCommentaryTextarea').addEventListener('input', updateLinkedinCharCounter);
+    }
+    if (el('liCopyAndOpenBtn')) {
+      el('liCopyAndOpenBtn').addEventListener('click', copyAndOpenLinkedinComposer);
+    }
+    if (el('liPublishDirectBtn')) {
+      el('liPublishDirectBtn').addEventListener('click', async function () {
+        var btn = el('liPublishDirectBtn');
+        var prev = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Publishing…';
+        try {
+          var res = await publishCurrentDraftToLinkedin();
+          renderPublishResultLink(el('liPublishResult'), 'Posted to LinkedIn!', res.postUrl, 'View Post on LinkedIn');
+          showToast('Published to LinkedIn');
+        } catch (err) {
+          var errBox = el('liPublishResult');
+          if (errBox) {
+            errBox.textContent = err && err.message ? err.message : 'LinkedIn publish failed';
+            errBox.classList.remove('wo-hidden');
+          }
+          showToast(err && err.message ? err.message : 'LinkedIn publish failed');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prev || 'Publish Directly to LinkedIn';
+        }
+      });
+    }
+  }
+
+  function bindUi() {
+    // Topbar menus
+    el('draftsMenuBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var menu = el('draftsMenu');
+      var willOpen = menu.classList.contains('wo-hidden');
+      closeAllPopoversExcept(willOpen ? 'draftsMenu' : null);
+      if (willOpen) {
+        renderDraftsList();
+        openMenuInActiveChrome('draftsMenu', el('draftsMenuBtn'));
+      }
+    });
+
+    el('newDraftBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      createNewDraft();
+    });
+
+    el('fileMenuBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var menu = el('fileMenu');
+      var willOpen = menu.classList.contains('wo-hidden');
+      closeAllPopoversExcept(willOpen ? 'fileMenu' : null);
+      if (willOpen) openMenuInActiveChrome('fileMenu', el('fileMenuBtn'));
+    });
+
+    el('statsPillBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var pop = el('statsPopover');
+      var willOpen = pop.classList.contains('wo-hidden');
+      closeAllPopoversExcept(willOpen ? 'statsPopover' : null);
+      if (willOpen) openMenuInActiveChrome('statsPopover', el('statsPillBtn'));
+    });
+
+    if (el('targetWordsInput')) {
+      el('targetWordsInput').addEventListener('input', function (e) {
+        setTargetWordBudget(e.target.value);
+      });
+    }
+    if (el('trimToBudgetBtn')) {
+      el('trimToBudgetBtn').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        runBudgetTrim();
+      });
+    }
+    if (el('todaysInkToggleBtn')) {
+      el('todaysInkToggleBtn').addEventListener('click', function () {
+        toggleTodaysInk();
+      });
+    }
+    if (el('openTimelapseBtn')) {
+      el('openTimelapseBtn').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        openTimelapse();
+      });
+    }
+
+    if (el('spineViewBtn')) {
+      el('spineViewBtn').addEventListener('click', function () {
+        toggleSpineView();
+      });
+    }
+    if (el('earPassBtn')) {
+      el('earPassBtn').addEventListener('click', function () {
+        if (state.earState.active) stopEarPass();
+        else startEarPass();
+      });
+    }
+    if (el('chromeToggleBtn')) {
+      el('chromeToggleBtn').addEventListener('click', function () {
+        toggleMinimalChrome();
+      });
+    }
+
+    // Minimal Chrome / Frameless HUD
+    if (el('minWordCountSwitch')) {
+      el('minWordCountSwitch').addEventListener('click', function () {
+        toggleWriteOnMode();
+      });
+    }
+    if (el('minOverflowBtn')) {
+      el('minOverflowBtn').addEventListener('click', function () {
+        toggleOverflowDrawer();
+      });
+    }
+    if (el('minSettingsBtn')) {
+      el('minSettingsBtn').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        syncSettingsModalFields();
+        el('testAiStatus').textContent = '';
+        el('settingsModal').classList.remove('wo-hidden');
+      });
+    }
+    if (el('minExpandChromeBtn')) {
+      el('minExpandChromeBtn').addEventListener('click', function () {
+        toggleMinimalChrome(false);
+      });
+    }
+    if (el('minWinMinBtn')) {
+      el('minWinMinBtn').addEventListener('click', function () {
+        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('minimize');
+      });
+    }
+    if (el('minWinMaxBtn')) {
+      el('minWinMaxBtn').addEventListener('click', function () {
+        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('maximize');
+      });
+    }
+    if (el('minWinCloseBtn')) {
+      el('minWinCloseBtn').addEventListener('click', function () {
+        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('close');
+      });
+    }
+    if (el('minDraftsBtn')) {
+      el('minDraftsBtn').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var menu = el('draftsMenu');
+        var willOpen = menu && menu.classList.contains('wo-hidden');
+        closeAllPopoversExcept(willOpen ? 'draftsMenu' : null);
+        if (willOpen) {
+          renderDraftsList();
+          openMenuInActiveChrome('draftsMenu', el('minDraftsBtn'));
+        }
+      });
+    }
+    if (el('minOpenBtn')) {
+      el('minOpenBtn').addEventListener('click', openWorkingMarkdown);
+    }
+    if (el('minSaveBtn')) {
+      el('minSaveBtn').addEventListener('click', function () {
+        saveWorkingMarkdown(false);
+      });
+    }
+    if (el('minExportBtn')) {
+      el('minExportBtn').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var menu = el('fileMenu');
+        var willOpen = menu && menu.classList.contains('wo-hidden');
+        closeAllPopoversExcept(willOpen ? 'fileMenu' : null);
+        if (willOpen) openMenuInActiveChrome('fileMenu', el('minExportBtn'));
+      });
+    }
+    if (el('minSpineBtn')) {
+      el('minSpineBtn').addEventListener('click', function () {
+        toggleSpineView();
+      });
+    }
+    if (el('minEarBtn')) {
+      el('minEarBtn').addEventListener('click', function () {
+        if (state.earState.active) stopEarPass();
+        else startEarPass();
+      });
+    }
+    if (el('insertImageBtn')) {
+      el('insertImageBtn').addEventListener('click', function () {
+        state.pendingImageBlockId = state.activeBlockId;
+        if (el('imageFileInput')) el('imageFileInput').click();
+      });
+    }
+    if (el('insertMathBtn')) {
+      el('insertMathBtn').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        insertOrWrapMathSelection();
+      });
+    }
+    if (el('publishModalBtn')) {
+      el('publishModalBtn').addEventListener('click', function () {
+        openPublishModal('ghost');
+      });
+    }
+    if (el('minPublishBtn')) {
+      el('minPublishBtn').addEventListener('click', function () {
+        openPublishModal('ghost');
+      });
+    }
+    if (el('bottomLabPill')) {
+      el('bottomLabPill').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        openLabGuideOverlay();
+      });
+    }
+
+    el('docTitleInput').addEventListener('input', function () {
+      var doc = activeDoc();
+      if (!doc) return;
+      doc.title = el('docTitleInput').value || 'Untitled';
+      renderDraftsList();
+      scheduleSave();
+    });
+
+    // Places toggles
+    el('sourceToggleBtn').addEventListener('click', toggleSourceMode);
+    el('applySourceBtn').addEventListener('click', toggleSourceMode);
+    el('overflowToggleBtn').addEventListener('click', function () {
+      toggleOverflowDrawer();
+    });
+    el('closeOverflowBtn').addEventListener('click', function () {
+      toggleOverflowDrawer(false);
+    });
+    el('labToggleBtn').addEventListener('click', function () {
+      toggleLabDrawer();
+    });
+    el('closeLabBtn').addEventListener('click', function () {
+      toggleLabDrawer(false);
+    });
+
+    // File menu actions
+    el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
+    el('menuSaveMd').addEventListener('click', function () {
+      saveWorkingMarkdown(false);
+    });
+    el('menuSaveMdAs').addEventListener('click', function () {
+      saveWorkingMarkdown(true);
+    });
+    el('menuExportCleanMd').addEventListener('click', exportCleanMarkdown);
+    el('menuCopyCleanMd').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      var clean = Core.serializeCleanMarkdown(activeDoc());
+      state.lastExport = { kind: 'clean-md-copy', filename: 'clipboard', data: clean };
+      copyToClipboard(clean, 'Copied Clean Markdown');
+    });
+    el('menuExportDocx').addEventListener('click', exportDocxFile);
+    el('menuExportLatex').addEventListener('click', exportLatexFile);
+    if (el('menuFormatTypography')) {
+      el('menuFormatTypography').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        formatDocumentTypography();
+      });
+    }
+    if (el('menuPublish')) {
+      el('menuPublish').addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        openPublishModal('ghost');
+      });
+    }
+    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', shareCleanMarkdown);
+    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', shareDocxFile);
+
+    if (el('imageFileInput')) {
+      el('imageFileInput').addEventListener('change', function (ev) {
+        var files = ev.target.files;
+        var targetBid = state.pendingImageBlockId;
+        state.pendingImageBlockId = null;
+        if (files && files.length > 0) insertImageFiles(files, targetBid);
+        ev.target.value = '';
+      });
+    }
+
+    el('browserFileInput').addEventListener('change', function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        loadOpenedMarkdown(String(reader.result || ''), file.name);
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    });
+
+    // Sound & Settings
+    el('soundToggleBtn').addEventListener('click', function () {
+      state.settings.audio = !state.settings.audio;
+      saveSettings();
+      if (state.settings.audio && Audio) Audio.playTick(1);
+    });
+
+    el('settingsBtn').addEventListener('click', function () {
+      closeAllPopoversExcept(null);
+      syncSettingsModalFields();
+      el('testAiStatus').textContent = '';
+      el('settingsModal').classList.remove('wo-hidden');
+    });
+
+    el('closeSettingsBtn').addEventListener('click', function () {
+      el('settingsModal').classList.add('wo-hidden');
+    });
+    el('saveSettingsBtn').addEventListener('click', function () {
+      el('settingsModal').classList.add('wo-hidden');
+    });
+
+    el('settingTheme').addEventListener('change', function (e) {
+      var prevTheme = state.settings.theme;
+      var nextTheme = e.target.value;
+      var wasGwilym = prevTheme === 'gwilym-light' || prevTheme === 'gwilym-dark';
+      var isGwilym = nextTheme === 'gwilym-light' || nextTheme === 'gwilym-dark';
+      var wasMidnight = prevTheme === 'jason-midnight';
+      var isMidnight = nextTheme === 'jason-midnight';
+      state.settings.theme = nextTheme;
+      if (!wasGwilym && isGwilym) {
+        state.settings.font = 'alegreya';
+        state.settings.fontSize = 21;
+        state.settings.highlight = 'dotted';
+        syncSettingsModalFields();
+      } else if (!wasMidnight && isMidnight) {
+        state.settings.font = 'mono';
+        state.settings.fontSize = 19;
+        state.settings.highlight = 'squiggle';
+        syncSettingsModalFields();
+      } else if ((wasGwilym && !isGwilym && !isMidnight) || (wasMidnight && !isMidnight && !isGwilym)) {
+        state.settings.font = 'serif';
+        state.settings.fontSize = 19;
+        state.settings.highlight = 'squiggle';
+        syncSettingsModalFields();
+      }
+      saveSettings();
+    });
+    el('settingFont').addEventListener('change', function (e) {
+      state.settings.font = e.target.value;
+      saveSettings();
+    });
+    el('settingHighlight').addEventListener('change', function (e) {
+      state.settings.highlight = e.target.value;
+      saveSettings();
+    });
+    el('settingFontSize').addEventListener('input', function (e) {
+      state.settings.fontSize = Number(e.target.value) || 19;
+      el('settingFontSizeVal').textContent = String(state.settings.fontSize);
+      saveSettings();
+    });
+    el('settingAudio').addEventListener('change', function (e) {
+      state.settings.audio = e.target.checked;
+      saveSettings();
+    });
+    if (el('settingSmartTypography')) {
+      el('settingSmartTypography').addEventListener('change', function (e) {
+        state.settings.smartTypography = Boolean(e.target.checked);
+        saveSettings();
+      });
+    }
+    if (el('settingSpellcheck')) {
+      el('settingSpellcheck').addEventListener('change', function (e) {
+        state.settings.spellcheck = Boolean(e.target.checked);
+        saveSettings();
+      });
+    }
+    if (el('formatDraftTypographyBtn')) {
+      el('formatDraftTypographyBtn').addEventListener('click', function () {
+        formatDocumentTypography();
+      });
+    }
+    if (el('settingMinimalChrome')) {
+      el('settingMinimalChrome').addEventListener('change', function (e) {
+        toggleMinimalChrome(Boolean(e.target.checked));
+      });
+    }
+    if (el('settingFramelessWindow')) {
+      el('settingFramelessWindow').addEventListener('change', function (e) {
+        toggleFramelessWindow(Boolean(e.target.checked));
+      });
+    }
+    el('settingProvider').addEventListener('change', function (e) {
+      state.settings.provider = e.target.value;
+      state.settings.model = '';
+      syncSettingsModalFields();
+      saveSettings();
+    });
+    el('settingApiKey').addEventListener('input', function (e) {
+      state.settings.apiKey = e.target.value.trim();
+      saveSettings();
+    });
+    el('settingModelSelect').addEventListener('change', function (e) {
+      var val = e.target.value;
+      if (val === '__custom__') {
+        el('settingModel').focus();
+        return;
+      }
+      state.settings.model = val;
+      el('settingModel').value = val;
+      saveSettings();
+    });
+    el('settingModel').addEventListener('input', function (e) {
+      state.settings.model = e.target.value.trim();
+      populateModelSelect(state.settings.provider);
+      saveSettings();
+    });
+    el('settingBaseUrl').addEventListener('input', function (e) {
+      state.settings.baseUrl = e.target.value.trim();
+      saveSettings();
+    });
+
+    el('loadModelsBtn').addEventListener('click', async function () {
+      var st = el('testAiStatus');
+      var prov = state.settings.provider;
+      if (!prov || prov === 'none') return;
+      st.textContent = 'Loading models…';
+      el('loadModelsBtn').disabled = true;
+      try {
+        var models = await Core.fetchProviderModels({
+          provider: prov,
+          apiKey: state.settings.apiKey,
+          baseUrl: state.settings.baseUrl
+        });
+        if (!models || models.length === 0) {
+          st.textContent = 'No models returned for this account.';
+          return;
+        }
+        state.fetchedModels[prov] = models;
+        var currentHint = (state.settings.model || '').trim().toLowerCase();
+        var match = null;
+        if (currentHint) {
+          match = models.find(function (m) {
+            return m.id.toLowerCase() === currentHint || m.id.toLowerCase().indexOf(currentHint) !== -1;
+          });
+        }
+        if (match) {
+          state.settings.model = match.id;
+        } else if (!state.settings.model) {
+          state.settings.model = models[0].id;
+        }
+        el('settingModel').value = state.settings.model;
+        populateModelSelect(prov);
+        saveSettings();
+        st.textContent = 'Loaded ' + models.length + ' model' + (models.length === 1 ? '' : 's') + ' from account.';
+      } catch (err) {
+        st.textContent = 'Failed: ' + (err.message || 'Check key/URL');
+      } finally {
+        el('loadModelsBtn').disabled = false;
+      }
+    });
+
+    el('testAiBtn').addEventListener('click', async function () {
+      var st = el('testAiStatus');
+      st.textContent = 'Testing…';
+      try {
+        var r = await Core.requestAiAlternatives({
+          provider: state.settings.provider,
+          apiKey: state.settings.apiKey,
+          model: state.settings.model,
+          baseUrl: state.settings.baseUrl,
+          targetText: 'clear',
+          surroundingText: 'Write a clear sentence.',
+          level: 'word'
+        });
+        if (r.model && r.model !== state.settings.model) {
+          state.settings.model = r.model;
+          el('settingModel').value = r.model;
+          populateModelSelect(state.settings.provider);
+          saveSettings();
+        }
+        st.textContent = 'Connected via ' + (r.model || 'default') + ' (' + r.alternatives.join(', ') + ')';
+      } catch (err) {
+        st.textContent = 'Failed: ' + (err.message || 'Check key/URL');
+      }
+    });
+
+    // Page footer add paragraph
+    el('addParagraphBtn').addEventListener('click', function () {
+      var doc = activeDoc();
+      var blk = Core.createBlock('p', ['']);
+      doc.blocks.push(blk);
+      renderPageBlocks();
+      focusBlock(blk.id, false);
+      saveToStorage();
+    });
+
+    // Overflow form & scratchpad
+    el('overflowAddForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var txt = el('overflowInput').value.trim();
+      if (!txt) return;
+      activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: txt, createdAt: Date.now() });
+      el('overflowInput').value = '';
+      if (Audio) Audio.playSweep();
+      refreshStatsAndLabIndicators();
+      saveToStorage();
+    });
+
+    if (el('overflowScratchpad')) {
+      el('overflowScratchpad').addEventListener('input', function (e) {
+        var meta = ensureDocMeta(activeDoc());
+        meta.overflowNotes = e.target.value;
+        scheduleSave();
+      });
+    }
+
+    // Lab trim buttons, Walkthrough, Guide Overlay, Style Guides & Craft Lenses
+    var trimBtns = document.querySelectorAll('.js-trim-btn');
+    for (var tb = 0; tb < trimBtns.length; tb += 1) {
+      trimBtns[tb].addEventListener('click', function () {
+        runLabTrim(Number(this.getAttribute('data-pct')), false);
+      });
+    }
+
+    if (el('startWalkthroughBtn')) {
+      el('startWalkthroughBtn').addEventListener('click', function () {
+        startTrimWalkthrough(state.trimProposals, 'The Lab cuts');
+      });
+    }
+
+    if (el('closeLabGuideBtn')) {
+      el('closeLabGuideBtn').addEventListener('click', function () {
+        openLabGuideOverlay(false);
+      });
+    }
+
+    var guideLensChecks = document.querySelectorAll('.js-lab-lens');
+    for (var lc = 0; lc < guideLensChecks.length; lc += 1) {
+      guideLensChecks[lc].addEventListener('change', function () {
+        toggleLabLens(this.value, this.checked);
+      });
+    }
+
+    var guideTrimBtns = document.querySelectorAll('.js-guide-trim');
+    for (var gtb = 0; gtb < guideTrimBtns.length; gtb += 1) {
+      guideTrimBtns[gtb].addEventListener('click', function () {
+        runLabTrim(Number(this.getAttribute('data-pct')), true);
+      });
+    }
+
+    if (el('guideBudgetTrimBtn')) {
+      el('guideBudgetTrimBtn').addEventListener('click', runBudgetTrim);
+    }
+
+    if (el('trimWalkPrevBtn')) el('trimWalkPrevBtn').addEventListener('click', function () { walkthroughStep(-1); });
+    if (el('trimWalkNextBtn')) el('trimWalkNextBtn').addEventListener('click', function () { walkthroughStep(1); });
+    if (el('trimWalkKeepBtn')) el('trimWalkKeepBtn').addEventListener('click', keepCurrentWalkthroughCut);
+    if (el('trimWalkGhostBtn')) el('trimWalkGhostBtn').addEventListener('click', ghostCurrentWalkthroughCut);
+    if (el('trimWalkMakeCutsBtn')) el('trimWalkMakeCutsBtn').addEventListener('click', makeAllWalkthroughCuts);
+    if (el('trimWalkDoneBtn')) el('trimWalkDoneBtn').addEventListener('click', stopTrimWalkthrough);
+
+    var styleChips = document.querySelectorAll('.js-style-guide-chip');
+    for (var sc = 0; sc < styleChips.length; sc += 1) {
+      styleChips[sc].addEventListener('click', function () {
+        toggleStyleGuide(this.getAttribute('data-guide'));
+      });
+    }
+    if (el('aiStyleReviewBtn')) {
+      el('aiStyleReviewBtn').addEventListener('click', runAiStyleReview);
+    }
+
+    if (el('craftCadenceToggle')) {
+      el('craftCadenceToggle').addEventListener('change', function (e) {
+        state.craftCadence = Boolean(e.target.checked);
+        renderPageBlocks();
+      });
+    }
+    if (el('craftAbstractToggle')) {
+      el('craftAbstractToggle').addEventListener('change', function (e) {
+        state.craftAbstract = Boolean(e.target.checked);
+        renderPageBlocks();
+      });
+    }
+    if (el('craftEchoToggle')) {
+      el('craftEchoToggle').addEventListener('change', function (e) {
+        state.craftEcho = Boolean(e.target.checked);
+        renderEchoRadarList();
+      });
+    }
+    if (el('craftSpineToggle')) {
+      el('craftSpineToggle').addEventListener('change', function (e) {
+        toggleSpineView(Boolean(e.target.checked));
+      });
+    }
+    if (el('craftTodaysInkToggle')) {
+      el('craftTodaysInkToggle').addEventListener('change', function (e) {
+        toggleTodaysInk(Boolean(e.target.checked));
+      });
+    }
+
+    // Spoken-Ear Pass controls
+    if (el('earPlayPauseBtn')) el('earPlayPauseBtn').addEventListener('click', toggleEarPlayPause);
+    if (el('earSpeedSelect')) {
+      el('earSpeedSelect').addEventListener('change', function (e) {
+        state.earState.speed = Number(e.target.value) || 1.0;
+        if (state.earState.active && state.earState.playing) scheduleEarCueStep();
+      });
+    }
+    if (el('earStumbleBtn')) el('earStumbleBtn').addEventListener('click', dropEarStumble);
+    if (el('earStopBtn')) el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
+
+    // Time-Lapse controls
+    if (el('timelapseRange')) {
+      el('timelapseRange').addEventListener('input', function (e) {
+        previewTimelapseAt(Number(e.target.value));
+      });
+    }
+    if (el('timelapseRestoreBtn')) el('timelapseRestoreBtn').addEventListener('click', restoreTimelapseState);
+    if (el('timelapseCloseBtn')) el('timelapseCloseBtn').addEventListener('click', closeTimelapse);
+
+    // Floating Selection Toolbar actions (prevent mousedown AND touchstart from clearing selection on iPad)
+    function preventSelectionBlur(btn) {
+      if (!btn) return;
+      btn.addEventListener('mousedown', function (ev) {
+        ev.preventDefault();
+      });
+      btn.addEventListener('touchstart', function (ev) {
+        ev.preventDefault();
+      }, { passive: false });
+    }
+
+    preventSelectionBlur(el('selAltBtn'));
+    el('selAltBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
+      if (selInfo && !selInfo.multiBlock) makeInlineAltFromSelection(selInfo);
+    });
+
+    preventSelectionBlur(el('selSuggestBtn'));
+    el('selSuggestBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
+      if (!selInfo || selInfo.multiBlock) return;
+      makeInlineAltFromSelection(selInfo);
+      triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true });
+    });
+
+    preventSelectionBlur(el('selGhostBtn'));
+    el('selGhostBtn').addEventListener('click', function () {
+      ghostSelectionOrActiveBlock();
+    });
+
+    preventSelectionBlur(el('selOverflowBtn'));
+    el('selOverflowBtn').addEventListener('click', function () {
+      sweepSelectionOrBlockToOverflow();
+    });
+
+    preventSelectionBlur(el('selBoldBtn'));
+    el('selBoldBtn').addEventListener('click', function () {
+      toggleFormatOnSelection('**');
+    });
+
+    preventSelectionBlur(el('selItalicBtn'));
+    el('selItalicBtn').addEventListener('click', function () {
+      toggleFormatOnSelection('*');
+    });
+
+    if (el('selMathBtn')) {
+      preventSelectionBlur(el('selMathBtn'));
+      el('selMathBtn').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        insertOrWrapMathSelection();
+      });
+    }
+
+    if (el('selMoreBtn')) {
+      preventSelectionBlur(el('selMoreBtn'));
+      el('selMoreBtn').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var rect = el('selMoreBtn').getBoundingClientRect();
+        var targetNode = state.selectionState && state.selectionState.editable
+          ? state.selectionState.editable
+          : el('editorContainer');
+        openContextMenu({
+          preventDefault: function () {},
+          target: targetNode,
+          clientX: rect && rect.left ? rect.left : 140,
+          clientY: rect && rect.bottom ? rect.bottom + 6 : 140
+        });
+      });
+    }
+
+    // Alternative Popover controls
+    el('altCloseBtn').addEventListener('click', function () {
+      el('altPopover').classList.add('wo-hidden');
+      el('altPopover').classList.remove('is-docked');
+      state.altTarget = null;
+    });
+
+    function cycleCurrentPopoverAlt(delta) {
+      var target = state.altTarget;
+      if (!target) return;
+      if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
+      else cycleBlockAlt(target.blockId, delta);
+    }
+    if (el('altPrevBtn')) el('altPrevBtn').addEventListener('click', function () { cycleCurrentPopoverAlt(-1); });
+    if (el('altNextBtn')) el('altNextBtn').addEventListener('click', function () { cycleCurrentPopoverAlt(1); });
+
+    if (el('altTabWord')) el('altTabWord').addEventListener('click', function () { switchAltGranularityTab('word'); });
+    if (el('altTabSentence')) el('altTabSentence').addEventListener('click', function () { switchAltGranularityTab('sentence'); });
+    if (el('altTabParagraph')) el('altTabParagraph').addEventListener('click', function () { switchAltGranularityTab('paragraph'); });
+
+    el('altAddForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var val = el('altNewInput').value.trim();
+      if (!val) return;
+      el('altNewInput').value = '';
+      if (val === '??' || val.startsWith('?? ')) {
+        var steer = val.slice(2).trim();
+        triggerSuggestForCurrentAlt(steer);
+        return;
+      }
+      var t = state.altTarget;
+      if (!t) {
+        el('altPopover').classList.add('wo-hidden');
+        el('altPopover').classList.remove('is-docked');
+        return;
+      }
+      var curOpts = null;
+      if (t.mode === 'inline') {
+        var curCtx = getAltTokenContext(t.blockId, t.altId);
+        curOpts = curCtx && curCtx.token ? curCtx.token.options : null;
+      } else {
+        var curBlk = findBlock(activeDoc(), t.blockId);
+        curOpts = curBlk ? curBlk.variants : null;
+      }
+      if (!curOpts) {
+        el('altPopover').classList.add('wo-hidden');
+        el('altPopover').classList.remove('is-docked');
+        state.altTarget = null;
+        return;
+      }
+      var normVal = val.replace(/\s+/g, ' ').trim().toLowerCase();
+      var hasPlaceholderDup = curOpts.length === 2 && normalizeOptionKey(curOpts[0]) === normalizeOptionKey(curOpts[1]);
+      var dupIdx = -1;
+      for (var oi = 0; oi < (hasPlaceholderDup ? 1 : curOpts.length); oi += 1) {
+        if (String(curOpts[oi] == null ? '' : curOpts[oi]).replace(/\s+/g, ' ').trim().toLowerCase() === normVal) {
+          dupIdx = oi;
+          break;
+        }
+      }
+      if (dupIdx !== -1) {
+        activateAltIndex(dupIdx);
+        showToast('That option is already in the list');
+        return;
+      }
+      var addedManual = appendAltOptions([val], true, false);
+      if (!addedManual || !addedManual.length) {
+        showToast('That option is already in the list');
+      }
+    });
+
+    el('altAiSuggestBtn').addEventListener('click', function () {
+      var steerVal = el('altNewInput').value.trim();
+      if (steerVal.startsWith('??')) steerVal = steerVal.slice(2).trim();
+      el('altNewInput').value = '';
+      triggerSuggestForCurrentAlt(steerVal);
+    });
+
+    el('altSettleBtn').addEventListener('click', function () {
+      settleActiveAlt(false);
+    });
+    if (el('altBlindSettleBtn')) {
+      el('altBlindSettleBtn').addEventListener('click', function () {
+        startBlindSettle();
+      });
+    }
+    if (el('altClearBotBtn')) {
+      el('altClearBotBtn').addEventListener('click', function () {
+        clearBotAlternatives();
+      });
+    }
+    if (el('altChordBtn')) {
+      el('altChordBtn').addEventListener('click', function () {
+        linkInlineChords();
+      });
+    }
+    el('altStashUnusedBtn').addEventListener('click', function () {
+      settleActiveAlt(true);
+    });
+
+    if (el('blindChooseLeftBtn')) el('blindChooseLeftBtn').addEventListener('click', function () { chooseBlindCandidate('left'); });
+    if (el('blindChooseRightBtn')) el('blindChooseRightBtn').addEventListener('click', function () { chooseBlindCandidate('right'); });
+    if (el('closeBlindSettleBtn')) {
+      el('closeBlindSettleBtn').addEventListener('click', function () {
+        el('blindSettleModal').classList.add('wo-hidden');
+        state.blindState = null;
+      });
+    }
+
+    // Ghost popover controls
+    el('ghostCloseBtn').addEventListener('click', function () {
+      el('ghostPopover').classList.add('wo-hidden');
+      state.ghostTarget = null;
+    });
+    el('ghostRestoreBtn').addEventListener('click', function () {
+      resolveGhostAction('restore');
+    });
+    el('ghostToOverflowBtn').addEventListener('click', function () {
+      resolveGhostAction('overflow');
+    });
+    el('ghostDeleteBtn').addEventListener('click', function () {
+      resolveGhostAction('delete');
+    });
+
+    // Block gutter menu actions
+    el('blkAddAltBtn').addEventListener('click', function () {
+      var bid = state.blockMenuId;
+      closeAllPopoversExcept(null);
+      if (bid) openBlockAltPopover(bid);
+    });
+    el('blkFlipAltBtn').addEventListener('click', function () {
+      if (state.blockMenuId) cycleBlockAlt(state.blockMenuId, 1);
+    });
+    el('blkSettleAltBtn').addEventListener('click', function () {
+      var bid = state.blockMenuId;
+      closeAllPopoversExcept(null);
+      if (bid) {
+        state.altTarget = { mode: 'block', blockId: bid };
+        settleActiveAlt(false);
+      }
+    });
+    el('blkGhostToggleBtn').addEventListener('click', function () {
+      var bid = state.blockMenuId;
+      closeAllPopoversExcept(null);
+      if (bid) toggleGhostBlock(bid);
+    });
+    el('blkSweepOverflowBtn').addEventListener('click', function () {
+      var bid = state.blockMenuId;
+      closeAllPopoversExcept(null);
+      if (bid) sweepBlockToOverflow(bid);
+    });
+    el('blkDeleteBtn').addEventListener('click', function () {
+      var bid = state.blockMenuId;
+      closeAllPopoversExcept(null);
+      var doc = activeDoc();
+      var idx = findBlockIndex(doc, bid);
+      if (idx !== -1) {
+        pushUndoSnapshot();
+        if (doc.blocks.length === 1) doc.blocks[0] = Core.createBlock('p', ['']);
+        else doc.blocks.splice(idx, 1);
+        renderPageBlocks();
+        saveToStorage();
+      }
+    });
+
+    var typeChips = document.querySelectorAll('.js-blk-type');
+    for (var tc = 0; tc < typeChips.length; tc += 1) {
+      typeChips[tc].addEventListener('click', function () {
+        var bid = state.blockMenuId;
+        var nextType = this.getAttribute('data-type');
+        closeAllPopoversExcept(null);
+        var blk = findBlock(activeDoc(), bid);
+        if (blk && nextType) {
+          pushUndoSnapshot();
+          blk.type = nextType;
+          renderPageBlocks();
+          focusBlock(blk.id, true);
+          saveToStorage();
+        }
+      });
+    }
+
+    bindContextMenu();
+    bindMultiBlockSelectionEvents();
+    bindImageMathAndPublishUi();
+
+    // Selection tracking & outside click dismissal
+    document.addEventListener('selectionchange', updateSelectionToolbar);
+    document.addEventListener('mouseup', function () {
+      setTimeout(updateSelectionToolbar, 10);
+    });
+    document.addEventListener('touchend', function () {
+      setTimeout(updateSelectionToolbar, 35);
+    });
+
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      var updateKeyboardOffset = function () {
+        var vv = window.visualViewport;
+        var winH = window.innerHeight || 0;
+        var kbOffset = Math.max(0, Math.round(winH - (vv.height + (vv.offsetTop || 0))));
+        document.documentElement.style.setProperty('--wo-kb-offset', kbOffset + 'px');
+      };
+      window.visualViewport.addEventListener('resize', updateKeyboardOffset);
+      window.visualViewport.addEventListener('scroll', updateKeyboardOffset);
+    }
+
+    document.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !document.body.contains(t) || !t.closest) return;
+      if (
+        !t.closest('.wo-menu') &&
+        !t.closest('.wo-popover') &&
+        !t.closest('.wo-float-toolbar') &&
+        !t.closest('.wo-dropdown-wrap') &&
+        !t.closest('.wo-gutter-btn') &&
+        !t.closest('.wo-alt') &&
+        !t.closest('.wo-ghost') &&
+        !t.closest('.wo-math') &&
+        !t.closest('.wo-inline-image') &&
+        !t.closest('.wo-lab-guide') &&
+        !t.closest('.wo-lab-pill') &&
+        !t.closest('.wo-min-chip') &&
+        !t.closest('#insertMathBtn') &&
+        !t.closest('#insertImageBtn') &&
+        !t.closest('#blindSettleModal')
+      ) {
+        closeAllPopoversExcept(null);
+      }
+    });
+
+    // Global Keyboard Shortcuts
+    document.addEventListener('keydown', function (ev) {
+      var mod = ev.ctrlKey || ev.metaKey;
+
+      if (ev.key === 'Escape') {
+        closeAllPopoversExcept(null);
+        clearMultiBlockSelection();
+        el('settingsModal').classList.add('wo-hidden');
+        if (el('blindSettleModal')) el('blindSettleModal').classList.add('wo-hidden');
+        if (el('publishModal')) el('publishModal').classList.add('wo-hidden');
+        state.blindState = null;
+        el('selectionToolbar').classList.add('wo-hidden');
+        return;
+      }
+
+      if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+        var aeDel = document.activeElement;
+        var inInputDel = aeDel && (aeDel.tagName === 'INPUT' || aeDel.tagName === 'TEXTAREA' || aeDel.tagName === 'SELECT');
+        if (!inInputDel) {
+          ev.preventDefault();
+          deleteMultiSelectedBlocks();
+          return;
+        }
+      }
+
+      if (state.earState.active && ev.key === ' ') {
+        var activeEl = document.activeElement;
+        var inInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
+        if (!inInput) {
+          ev.preventDefault();
+          dropEarStumble();
+          return;
+        }
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'm') {
+        ev.preventDefault();
+        toggleMinimalChrome();
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'b') {
+        ev.preventDefault();
+        openPublishModal('ghost');
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'x') {
+        ev.preventDefault();
+        toggleSpineView();
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'p') {
+        ev.preventDefault();
+        if (state.earState.active) stopEarPass(false);
+        else startEarPass();
+        return;
+      }
+
+      if (mod && ev.key.toLowerCase() === 'z' && !ev.shiftKey) {
+        var ae = document.activeElement;
+        var isFormInput = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+        if (!isFormInput && state.undoStack.length > 0) {
+          ev.preventDefault();
+          performUndo();
+          return;
+        }
+      }
+
+      if (mod && ((ev.key.toLowerCase() === 'y' && !ev.shiftKey) || (ev.key.toLowerCase() === 'z' && ev.shiftKey))) {
+        var aeRedo = document.activeElement;
+        var isFormRedo = aeRedo && (aeRedo.tagName === 'INPUT' || aeRedo.tagName === 'TEXTAREA');
+        if (!isFormRedo && state.redoStack.length > 0) {
+          ev.preventDefault();
+          performRedo();
+          return;
+        }
+      }
+
+      if (mod && ev.key.toLowerCase() === 'u' && !ev.shiftKey) {
+        ev.preventDefault();
+        toggleSourceMode();
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'd') {
+        ev.preventDefault();
+        toggleOverflowDrawer();
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'l') {
+        ev.preventDefault();
+        toggleLabDrawer();
+        return;
+      }
+
+      if (mod && ev.key.toLowerCase() === 'o' && !ev.shiftKey) {
+        ev.preventDefault();
+        openWorkingMarkdown();
+        return;
+      }
+
+      if (mod && ev.key.toLowerCase() === 's') {
+        ev.preventDefault();
+        saveWorkingMarkdown(ev.shiftKey);
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'e') {
+        ev.preventDefault();
+        exportCleanMarkdown();
+        return;
+      }
+
+      if (mod && ev.key === '/' && ev.shiftKey) {
+        ev.preventDefault();
+        if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
+        return;
+      }
+
+      if (mod && ev.key === '/' && !ev.shiftKey) {
+        ev.preventDefault();
+        var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
+        if (selInfo) makeInlineAltFromSelection(selInfo);
+        else if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'g') {
+        ev.preventDefault();
+        ghostSelectionOrActiveBlock();
+        return;
+      }
+
+      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'o') {
+        ev.preventDefault();
+        sweepSelectionOrBlockToOverflow();
+        return;
+      }
+
+      if (mod && !ev.shiftKey && !ev.altKey && (ev.key.toLowerCase() === 'b' || ev.key.toLowerCase() === 'i')) {
+        var aeFmt = document.activeElement;
+        var inNonEditorForm =
+          aeFmt &&
+          (aeFmt.tagName === 'INPUT' || aeFmt.tagName === 'SELECT' || (aeFmt.tagName === 'TEXTAREA' && !state.sourceMode));
+        if (
+          !inNonEditorForm &&
+          (state.sourceMode ||
+            state.multiBlockSelection ||
+            (aeFmt && aeFmt.classList && aeFmt.classList.contains('wo-editable')) ||
+            (state.selectionState && state.selectionState.editable))
+        ) {
+          ev.preventDefault();
+          toggleFormatOnSelection(ev.key.toLowerCase() === 'b' ? '**' : '*');
+          return;
+        }
+      }
+
+      if (mod && ev.key === 'Enter' && state.altTarget) {
+        ev.preventDefault();
+        settleActiveAlt(false);
+        return;
+      }
+
+      // Cycle active alternative with Alt+[ / Alt+] (including iPad Magic Keyboard Option+Bracket codes) or while hovering .wo-alt with Up/Down
+      if (ev.altKey && (ev.key === ']' || ev.key === '[' || ev.code === 'BracketRight' || ev.code === 'BracketLeft')) {
+        ev.preventDefault();
+        var delta = (ev.key === ']' || ev.code === 'BracketRight') ? 1 : -1;
+        if (state.altTarget) {
+          if (state.altTarget.mode === 'inline') cycleInlineAlt(state.altTarget.blockId, state.altTarget.altId, delta);
+          else cycleBlockAlt(state.altTarget.blockId, delta);
+        } else if (state.hoveredAlt) {
+          cycleInlineAlt(state.hoveredAlt.blockId, state.hoveredAlt.altId, delta);
+        } else if (state.activeBlockId) {
+          var blk = findBlock(activeDoc(), state.activeBlockId);
+          if (blk && blk.variants.length > 1) {
+            cycleBlockAlt(blk.id, delta);
+          } else {
+            var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + state.activeBlockId + '"]');
+            var firstAlt = blockEl ? blockEl.querySelector('.wo-alt') : null;
+            if (firstAlt) cycleInlineAlt(state.activeBlockId, firstAlt.getAttribute('data-alt-id'), delta);
+          }
+        }
+        return;
+      }
+
+      if (state.hoveredAlt && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+        ev.preventDefault();
+        cycleInlineAlt(state.hoveredAlt.blockId, state.hoveredAlt.altId, ev.key === 'ArrowDown' ? 1 : -1);
+      }
+    });
+
+    // Electron native menu IPC events
+    if (window.electronAPI && typeof window.electronAPI.onMenuAction === 'function') {
+      window.electronAPI.onMenuAction(function (action) {
+        if (action === 'new-draft') createNewDraft();
+        else if (action === 'open-md') openWorkingMarkdown();
+        else if (action === 'save-md') saveWorkingMarkdown(false);
+        else if (action === 'save-md-as') saveWorkingMarkdown(true);
+        else if (action === 'export-clean-md') exportCleanMarkdown();
+        else if (action === 'export-docx') exportDocxFile();
+        else if (action === 'export-tex') exportLatexFile();
+        else if (action === 'toggle-source') toggleSourceMode();
+        else if (action === 'toggle-overflow') toggleOverflowDrawer();
+        else if (action === 'toggle-lab') toggleLabDrawer();
+        else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
+        else if (action === 'toggle-spine') toggleSpineView();
+        else if (action === 'publish-modal') openPublishModal('ghost');
+        else if (action === 'format-bold') toggleFormatOnSelection('**');
+        else if (action === 'format-italic') toggleFormatOnSelection('*');
+      });
+    }
+  }
+
+  function init() {
+    loadFromStorage();
+    applySettingsToDom();
+    syncFaviconForColorScheme();
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+        var onSchemeChange = function (e) {
+          syncFaviconForColorScheme(Boolean(e && e.matches));
+        };
+        if (typeof darkMq.addEventListener === 'function') {
+          darkMq.addEventListener('change', onSchemeChange);
+        } else if (typeof darkMq.addListener === 'function') {
+          darkMq.addListener(onSchemeChange);
+        }
+      } catch (_) {
+        // ignore
+      }
+    }
+    bindUi();
+    renderPageBlocks();
+    recordHistorySnapshot('Initial draft');
+
+    if (!hadLocalStorageDocs) {
+      idbGet(STORAGE_DOCS_KEY).then(function (rawDocs) {
+        if (!rawDocs) return;
+        try {
+          var parsed = JSON.parse(rawDocs);
+          if (parsed && Array.isArray(parsed.docs) && parsed.docs.length > 0 && state.undoStack.length === 0) {
+            state.docs = parsed.docs;
+            state.activeDocId = parsed.activeDocId || parsed.docs[0].id;
+            localStorage.setItem(STORAGE_DOCS_KEY, rawDocs);
+            renderPageBlocks();
+          }
+        } catch (_) {
+          // ignore
+        }
+      });
+    }
+
+    if (
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      document.querySelector('link[rel="manifest"]') &&
+      typeof location !== 'undefined' &&
+      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+    ) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+
+    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+      try {
+        Promise.resolve(window.electronAPI.windowAction('getWindowState')).then(function (ws) {
+          if (ws && typeof ws.frameless === 'boolean') {
+            state.settings.frameless = ws.frameless;
+            applySettingsToDom();
+          }
+        }).catch(function () {});
+      } catch (_) {
+        // ignore
+      }
+    }
+  }
+
+  // Expose API for keyboard/menu integration and automated E2E testing
+  globalThis.WriteOnApp = {
+    getState: function () {
+      return state;
+    },
+    getDoc: activeDoc,
+    getStats: function () {
+      return Core.computeDocumentStats(activeDoc());
+    },
+    getLastExport: function () {
+      return state.lastExport;
+    },
+    isTouchDevice: isTouchDevice,
+    shareCleanMarkdown: shareCleanMarkdown,
+    shareDocxFile: shareDocxFile,
+    openInlineAltPopover: openInlineAltPopover,
+    openBlockAltPopover: openBlockAltPopover,
+    cycleInlineAlt: cycleInlineAlt,
+    cycleBlockAlt: cycleBlockAlt,
+    settleActiveAlt: settleActiveAlt,
+    appendAltOptions: appendAltOptions,
+    triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt,
+    clearBotAlternatives: clearBotAlternatives,
+    linkInlineChords: linkInlineChords,
+    switchAltGranularityTab: switchAltGranularityTab,
+    startBlindSettle: startBlindSettle,
+    chooseBlindCandidate: chooseBlindCandidate,
+    toggleGhostBlock: toggleGhostBlock,
+    sweepBlockToOverflow: sweepBlockToOverflow,
+    insertOverflowCard: insertOverflowCard,
+    toggleOverflowDrawer: toggleOverflowDrawer,
+    toggleLabDrawer: toggleLabDrawer,
+    runLabTrim: runLabTrim,
+    acceptTrimProposal: acceptTrimProposal,
+    toggleStyleGuide: toggleStyleGuide,
+    applyStyleFindingAsAlt: applyStyleFindingAsAlt,
+    applyStyleFindingAsGhost: applyStyleFindingAsGhost,
+    runAiStyleReview: runAiStyleReview,
+    openLabGuideOverlay: openLabGuideOverlay,
+    toggleLabLens: toggleLabLens,
+    startTrimWalkthrough: startTrimWalkthrough,
+    walkthroughStep: walkthroughStep,
+    keepCurrentWalkthroughCut: keepCurrentWalkthroughCut,
+    ghostCurrentWalkthroughCut: ghostCurrentWalkthroughCut,
+    makeAllWalkthroughCuts: makeAllWalkthroughCuts,
+    stopTrimWalkthrough: stopTrimWalkthrough,
+    setTargetWordBudget: setTargetWordBudget,
+    runBudgetTrim: runBudgetTrim,
+    toggleMinimalChrome: toggleMinimalChrome,
+    toggleFramelessWindow: toggleFramelessWindow,
+    toggleWriteOnMode: toggleWriteOnMode,
+    toggleSpineView: toggleSpineView,
+    toggleTodaysInk: toggleTodaysInk,
+    moveBlock: moveBlock,
+    startEarPass: startEarPass,
+    toggleEarPlayPause: toggleEarPlayPause,
+    dropEarStumble: dropEarStumble,
+    stopEarPass: stopEarPass,
+    openTimelapse: openTimelapse,
+    previewTimelapseAt: previewTimelapseAt,
+    restoreTimelapseState: restoreTimelapseState,
+    closeTimelapse: closeTimelapse,
+    recordHistorySnapshot: recordHistorySnapshot,
+    toggleSourceMode: toggleSourceMode,
+    createNewDraft: createNewDraft,
+    switchDraft: switchDraft,
+    exportCleanMarkdown: exportCleanMarkdown,
+    exportDocxFile: exportDocxFile,
+    exportLatexFile: exportLatexFile,
+    saveWorkingMarkdown: saveWorkingMarkdown,
+    performUndo: performUndo,
+    performRedo: performRedo,
+    openContextMenu: openContextMenu,
+    setMultiBlockSelection: setMultiBlockSelection,
+    clearMultiBlockSelection: clearMultiBlockSelection,
+    getMultiSelectedText: getMultiSelectedText,
+    deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
+    insertImageDataUri: insertImageDataUri,
+    openImagePopover: openImagePopover,
+    openMathPopover: openMathPopover,
+    insertOrWrapMathSelection: insertOrWrapMathSelection,
+    openPublishModal: openPublishModal,
+    formatDocumentTypography: formatDocumentTypography,
+    publishCurrentDraftToGhost: publishCurrentDraftToGhost,
+    publishCurrentDraftToLinkedin: publishCurrentDraftToLinkedin,
+    copyAndOpenLinkedinComposer: copyAndOpenLinkedinComposer,
+    syncFaviconForColorScheme: syncFaviconForColorScheme
+  };
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading' && !document.getElementById('editorContainer')) {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  }
+})();

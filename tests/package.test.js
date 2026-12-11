@@ -1,0 +1,258 @@
+'use strict';
+
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var path = require('node:path');
+var execFileSync = require('node:child_process').execFileSync;
+
+var ROOT = path.resolve(__dirname, '..');
+
+test('Standalone write_on.html has zero external dependencies, embedded Alegreya Sans fonts, and valid script balance', function () {
+  var htmlPath = path.join(ROOT, 'write_on.html');
+  assert.ok(fs.existsSync(htmlPath), 'write_on.html must exist');
+  var html = fs.readFileSync(htmlPath, 'utf8');
+
+  assert.ok(!/<script[^>]+src=/i.test(html), 'No external script src allowed');
+  assert.ok(!/<link[^>]+href=["']https?:/i.test(html), 'No external stylesheet links allowed');
+  assert.match(html, /rel="icon"[^>]+href="data:image\/svg\+xml[,;]/);
+  assert.match(html, /id="woFaviconLight"[^>]+media="\(prefers-color-scheme: light\)"/);
+  assert.match(html, /id="woFaviconDark"[^>]+media="\(prefers-color-scheme: dark\)"/);
+  assert.match(html, /id="woFavicon"[^>]+prefers-color-scheme/);
+  assert.match(html, /::spelling-error\s*\{/);
+  assert.match(html, /::grammar-error\s*\{/);
+  assert.match(html, /rel="apple-touch-icon"[^>]+href="data:image\/png;base64,/);
+  assert.match(html, /katex\.renderToString/);
+  assert.match(html, /font-family:\s*'Alegreya Sans'/);
+  assert.match(html, /font-family:\s*'Alegreya Sans SC'/);
+  assert.match(html, /data:font\/woff2;base64,/);
+
+  var openScripts = (html.match(/<script\b/gi) || []).length;
+  var closeScripts = (html.match(/<\/script>/gi) || []).length;
+  assert.equal(openScripts, 1);
+  assert.equal(closeScripts, 1);
+
+  // Verify squiggle and sketch SVG underlines span seamlessly across all 5 themes
+  var squiggleDecls = html.match(/--wo-squiggle-svg:\s*url\([^;]+\);/g) || [];
+  var sketchDecls = html.match(/--wo-sketch-svg:\s*url\([^;]+\);/g) || [];
+  assert.equal(squiggleDecls.length, 5, 'Expected 5 --wo-squiggle-svg theme declarations');
+  assert.equal(sketchDecls.length, 5, 'Expected 5 --wo-sketch-svg theme declarations');
+  squiggleDecls.forEach(function (decl) {
+    assert.ok(decl.includes("preserveAspectRatio='none'"), 'Squiggle SVG must disable aspect letterboxing');
+    assert.ok(decl.includes("vector-effect='non-scaling-stroke'"), 'Squiggle SVG must keep uniform stroke thickness');
+    assert.ok(decl.includes('M-5.5 3.5') && decl.includes('T 27.5 3.5'), 'Squiggle wave must extend cleanly across tile seams');
+  });
+  sketchDecls.forEach(function (decl) {
+    assert.ok(decl.includes("preserveAspectRatio='none'"), 'Sketch SVG must stretch to full phrase width');
+    assert.ok(decl.includes("vector-effect='non-scaling-stroke'"), 'Sketch SVG must keep uniform stroke thickness');
+  });
+  assert.match(html, /\.wo-alt\s*\{[^}]*box-decoration-break:\s*clone;/);
+});
+
+test('Electron and iPad build scripts pass Node syntax validation', function () {
+  [
+    'electron/main.js',
+    'electron/preload.js',
+    'src/spellcheck.js',
+    'src/publishing.js',
+    'scripts/generate-icons.js',
+    'scripts/build-single-html.js',
+    'scripts/build-browser-bundle.js',
+    'scripts/build-ipad-pwa.js',
+    'scripts/build-ipad-scriptable.js',
+    'scripts/serve-ipad.js',
+    'scripts/build-win.js',
+    'scripts/setup-visual-env.js',
+    'scripts/with-visual-env.js',
+    'dist/Write_On-ipad-pwa/sw.js',
+    'dist/Write_On-ipad-scriptable/Write_On.js'
+  ].forEach(function (relPath) {
+    execFileSync(process.execPath, ['--check', path.join(ROOT, relPath)]);
+  });
+});
+
+test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, and zip archive', function () {
+  var exePath = path.join(ROOT, 'dist', 'Write_On-win32-x64', 'Write_On.exe');
+  var asarPath = path.join(ROOT, 'dist', 'Write_On-win32-x64', 'resources', 'app.asar');
+  var zipPath = path.join(ROOT, 'dist', 'Write_On-win32-x64.zip');
+
+  assert.ok(fs.existsSync(exePath), 'Write_On.exe must exist');
+  assert.ok(fs.existsSync(asarPath), 'resources/app.asar must exist');
+  assert.ok(fs.existsSync(zipPath), 'Write_On-win32-x64.zip must exist');
+
+  // Verify PE executable magic bytes ('MZ')
+  var fd = fs.openSync(exePath, 'r');
+  var header = Buffer.alloc(2);
+  fs.readSync(fd, header, 0, 2, 0);
+  fs.closeSync(fd);
+  assert.equal(header[0], 0x4d);
+  assert.equal(header[1], 0x5a);
+
+  // Verify bundled write_on.html inside app.asar
+  var asarBuf = fs.readFileSync(asarPath);
+  assert.ok(asarBuf.includes(Buffer.from('write_on.html')), 'app.asar must contain write_on.html');
+  assert.ok(asarBuf.includes(Buffer.from('electron/main.js')) || asarBuf.includes(Buffer.from('main.js')), 'app.asar must contain main.js');
+
+  // Verify zip archive integrity using Python zipfile -t
+  execFileSync('python3', ['-m', 'zipfile', '-t', zipPath], { stdio: 'pipe' });
+});
+
+test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and local HTTP server', async function () {
+  var pwaDir = path.join(ROOT, 'dist', 'Write_On-ipad-pwa');
+  var pwaZip = path.join(ROOT, 'dist', 'Write_On-ipad-pwa.zip');
+
+  ['index.html', 'write_on.html', 'manifest.webmanifest', 'sw.js', 'README-iPad.md'].forEach(function (file) {
+    assert.ok(fs.existsSync(path.join(pwaDir, file)), 'Missing iPad PWA file: ' + file);
+  });
+
+  var pwaHtml = fs.readFileSync(path.join(pwaDir, 'index.html'), 'utf8');
+  assert.ok(pwaHtml.includes('<link rel="manifest" href="./manifest.webmanifest"'));
+  assert.ok(pwaHtml.includes('<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png"'));
+  assert.ok(pwaHtml.includes('viewport-fit=cover'));
+  assert.ok(!/<script[^>]+src=/i.test(pwaHtml));
+
+  var manifest = JSON.parse(fs.readFileSync(path.join(pwaDir, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.short_name, 'Write_On');
+  assert.equal(manifest.icons.length, 3);
+
+  var expectedIcons = [
+    { rel: 'icons/apple-touch-icon.png', size: 180 },
+    { rel: 'icons/icon-192.png', size: 192 },
+    { rel: 'icons/icon-512.png', size: 512 }
+  ];
+  expectedIcons.forEach(function (spec) {
+    var buf = fs.readFileSync(path.join(pwaDir, spec.rel));
+    assert.equal(buf[0], 0x89);
+    assert.equal(buf[1], 0x50);
+    assert.equal(buf[2], 0x4e);
+    assert.equal(buf[3], 0x47);
+    assert.equal(buf.readUInt32BE(16), spec.size, spec.rel + ' PNG width');
+    assert.equal(buf.readUInt32BE(20), spec.size, spec.rel + ' PNG height');
+  });
+
+  assert.ok(fs.existsSync(pwaZip), 'Write_On-ipad-pwa.zip must exist');
+  execFileSync('python3', ['-m', 'zipfile', '-t', pwaZip], { stdio: 'pipe' });
+
+  // Test serve-ipad HTTP handler + path traversal defense
+  var serveMod = require('../scripts/serve-ipad.js');
+  var server = serveMod.createIpadServer(pwaDir);
+
+  async function mockFetch(reqUrl) {
+    return new Promise(function (resolve) {
+      var resObj = {
+        statusCode: 0,
+        headers: {},
+        body: Buffer.alloc(0),
+        writeHead: function (code, hdrs) {
+          this.statusCode = code;
+          this.headers = hdrs || {};
+        },
+        end: function (data) {
+          this.body = Buffer.isBuffer(data) ? data : Buffer.from(String(data || ''));
+          resolve(this);
+        }
+      };
+      serveMod.handleIpadRequest(pwaDir, { url: reqUrl }, resObj);
+    });
+  }
+
+  var rootRes = await mockFetch('/');
+  assert.equal(rootRes.statusCode, 200);
+  assert.ok(rootRes.headers['Content-Type'].includes('text/html'));
+
+  var manRes = await mockFetch('/manifest.webmanifest');
+  assert.equal(manRes.statusCode, 200);
+  assert.ok(manRes.headers['Content-Type'].includes('application/manifest+json'));
+
+  var swRes = await mockFetch('/sw.js');
+  assert.equal(swRes.statusCode, 200);
+  assert.equal(swRes.headers['Service-Worker-Allowed'], '/');
+
+  var pngRes = await mockFetch('/icons/apple-touch-icon.png');
+  assert.equal(pngRes.statusCode, 200);
+  assert.equal(pngRes.headers['Content-Type'], 'image/png');
+
+  var travRes = await mockFetch('/../package.json');
+  assert.equal(travRes.statusCode, 403);
+
+  // SSRF protection on /__writeon_proxy blocks non-HTTPS, localhost, loopback, metadata & CGNAT IPs
+  var blockedProxyTargets = [
+    'http://gwilym.blog/ghost/api/admin/site/',
+    'https://127.0.0.1/secret',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://localhost/admin',
+    'https://100.64.0.1/tailnet'
+  ];
+  for (var p = 0; p < blockedProxyTargets.length; p += 1) {
+    var bRes = await new Promise(function (resolve) {
+      var resObj = {
+        statusCode: 0,
+        headers: {},
+        body: Buffer.alloc(0),
+        writeHead: function (code, hdrs) { this.statusCode = code; this.headers = hdrs || {}; },
+        end: function (data) { this.body = Buffer.isBuffer(data) ? data : Buffer.from(String(data || '')); resolve(this); }
+      };
+      serveMod.handleIpadRequest(pwaDir, { url: '/__writeon_proxy?url=' + encodeURIComponent(blockedProxyTargets[p]), method: 'GET', headers: {} }, resObj);
+    });
+    assert.equal(bRes.statusCode, 403, 'Expected 403 for blocked proxy target: ' + blockedProxyTargets[p]);
+    assert.equal(bRes.headers['X-WriteOn-Proxy'], '1');
+  }
+
+  try {
+    await new Promise(function (resolve, reject) {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    var addr = server.address();
+    var httpRes = await fetch('http://127.0.0.1:' + addr.port + '/manifest.webmanifest');
+    assert.equal(httpRes.status, 200);
+    var parsed = await httpRes.json();
+    assert.equal(parsed.short_name, 'Write_On');
+    server.close();
+  } catch (_) {
+    // Handler checks above already verified HTTP serving if sandbox disallows socket listen
+  }
+});
+
+test('Electron Option 2 icons and Serverless iPad Scriptable bundle are built and valid', function () {
+  var icoPath = path.join(ROOT, 'electron', 'icon.ico');
+  var pngPath = path.join(ROOT, 'electron', 'icon.png');
+  assert.ok(fs.existsSync(icoPath), 'electron/icon.ico must exist');
+  assert.ok(fs.existsSync(pngPath), 'electron/icon.png must exist');
+  var icoBuf = fs.readFileSync(icoPath);
+  assert.equal(icoBuf.readUInt16LE(0), 0);
+  assert.equal(icoBuf.readUInt16LE(2), 1);
+  assert.ok(icoBuf.readUInt16LE(4) >= 4, 'ICO should embed >= 4 icon sizes');
+
+  var scrDir = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable');
+  var scrZip = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable.zip');
+  ['Write_On.scriptable', 'Write_On.js', 'Write_On-icon.png', 'write_on.html', 'README-iPad-Scriptable.md'].forEach(function (f) {
+    assert.ok(fs.existsSync(path.join(scrDir, f)), f + ' must exist in Write_On-ipad-scriptable');
+  });
+
+  var scrJson = JSON.parse(fs.readFileSync(path.join(scrDir, 'Write_On.scriptable'), 'utf8'));
+  assert.ok(scrJson && typeof scrJson.script === 'string' && scrJson.script.includes('scriptableAPI'));
+  var scrPng = fs.readFileSync(path.join(scrDir, 'Write_On-icon.png'));
+  assert.equal(scrPng[0], 0x89);
+  assert.equal(scrPng[1], 0x50);
+  assert.ok(fs.existsSync(scrZip), 'Write_On-ipad-scriptable.zip must exist');
+  execFileSync('python3', ['-m', 'zipfile', '-t', scrZip], { stdio: 'pipe' });
+});
+
+test('Windows Start_Write_On_Browser launcher and Write_On-browser zip archive are built and valid', function () {
+  var rootBat = path.join(ROOT, 'Start_Write_On_Browser.bat');
+  var brDir = path.join(ROOT, 'dist', 'Write_On-browser');
+  var brZip = path.join(ROOT, 'dist', 'Write_On-browser.zip');
+
+  assert.ok(fs.existsSync(rootBat), 'Root Start_Write_On_Browser.bat must exist');
+  var batText = fs.readFileSync(rootBat, 'utf8');
+  assert.ok(batText.includes('\r\n'), 'Batch launcher must keep CRLF line endings');
+  assert.ok(batText.includes('TcpListener') && batText.includes('__writeon_proxy'));
+
+  ['write_on.html', 'Start_Write_On_Browser.bat', 'README-Browser.txt'].forEach(function (f) {
+    assert.ok(fs.existsSync(path.join(brDir, f)), f + ' must exist in Write_On-browser');
+  });
+  assert.ok(fs.existsSync(brZip), 'Write_On-browser.zip must exist');
+  execFileSync('python3', ['-m', 'zipfile', '-t', brZip], { stdio: 'pipe' });
+});

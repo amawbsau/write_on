@@ -1,0 +1,499 @@
+'use strict';
+
+var path = require('path');
+var fs = require('fs');
+var http = require('http');
+var electron = require('electron');
+
+var app = electron.app;
+var BrowserWindow = electron.BrowserWindow;
+var ipcMain = electron.ipcMain;
+var dialog = electron.dialog;
+var Menu = electron.Menu;
+var clipboard = electron.clipboard;
+var shell = electron.shell;
+
+var mainWindow = null;
+var pendingOAuthServer = null;
+var lastContextMenuParams = null;
+
+function getPrefsPath() {
+  return path.join(app.getPath('userData'), 'window-prefs.json');
+}
+
+function readWindowPrefs() {
+  try {
+    var raw = fs.readFileSync(getPrefsPath(), 'utf8');
+    return JSON.parse(raw) || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeWindowPrefs(nextPrefs) {
+  try {
+    var merged = Object.assign({}, readWindowPrefs(), nextPrefs || {});
+    fs.writeFileSync(getPrefsPath(), JSON.stringify(merged), 'utf8');
+  } catch (_) {
+    // ignore preference write failure
+  }
+}
+
+function sendMenuAction(action) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('writeon:menu-action', action);
+  }
+}
+
+function buildAppMenu() {
+  var template = [
+    {
+      label: 'File',
+      submenu: [
+        { label: 'New Draft', accelerator: 'CmdOrCtrl+N', click: function () { sendMenuAction('new-draft'); } },
+        { label: 'Open Working .md…', accelerator: 'CmdOrCtrl+O', click: function () { sendMenuAction('open-md'); } },
+        { label: 'Save Working .md', accelerator: 'CmdOrCtrl+S', click: function () { sendMenuAction('save-md'); } },
+        { label: 'Save Working .md As…', accelerator: 'CmdOrCtrl+Shift+S', click: function () { sendMenuAction('save-md-as'); } },
+        { type: 'separator' },
+        { label: 'Export Clean Markdown (.md)', accelerator: 'CmdOrCtrl+Shift+E', click: function () { sendMenuAction('export-clean-md'); } },
+        { label: 'Export Microsoft Word (.docx)', click: function () { sendMenuAction('export-docx'); } },
+        { label: 'Export LaTeX (.tex)', click: function () { sendMenuAction('export-tex'); } },
+        { type: 'separator' },
+        { label: 'Publish to gwilym.blog / LinkedIn…', accelerator: 'CmdOrCtrl+Shift+B', click: function () { sendMenuAction('publish-modal'); } },
+        { type: 'separator' },
+        { role: 'quit' }
+      ]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        { label: 'Bold', accelerator: 'CmdOrCtrl+B', click: function () { sendMenuAction('format-bold'); } },
+        { label: 'Italic', accelerator: 'CmdOrCtrl+I', click: function () { sendMenuAction('format-italic'); } }
+      ]
+    },
+    {
+      label: 'Places',
+      submenu: [
+        { label: 'Toggle Raw Markdown Source', accelerator: 'CmdOrCtrl+U', click: function () { sendMenuAction('toggle-source'); } },
+        { label: 'Toggle Overflow Stash', accelerator: 'CmdOrCtrl+Shift+D', click: function () { sendMenuAction('toggle-overflow'); } },
+        { label: 'Toggle The Lab', accelerator: 'CmdOrCtrl+Shift+L', click: function () { sendMenuAction('toggle-lab'); } }
+      ]
+    },
+    {
+      label: 'View',
+      submenu: [
+        { label: 'Toggle Minimal Chrome', accelerator: 'CmdOrCtrl+Shift+M', click: function () { sendMenuAction('toggle-minimal-chrome'); } },
+        { label: 'Toggle Spine View', accelerator: 'CmdOrCtrl+Shift+X', click: function () { sendMenuAction('toggle-spine'); } },
+        { type: 'separator' },
+        { role: 'reload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' }
+      ]
+    }
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow(explicitBounds) {
+  var prefs = readWindowPrefs();
+  var isFrameless = Boolean(prefs.frameless);
+  var winOpts = {
+    width: (explicitBounds && explicitBounds.width) || 1280,
+    height: (explicitBounds && explicitBounds.height) || 860,
+    x: explicitBounds ? explicitBounds.x : undefined,
+    y: explicitBounds ? explicitBounds.y : undefined,
+    minWidth: 720,
+    minHeight: 520,
+    title: 'Write_On',
+    icon: path.join(__dirname, 'icon.png'),
+    backgroundColor: '#080C1A',
+    frame: !isFrameless,
+    autoHideMenuBar: isFrameless || Boolean(prefs.minimalChrome),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js')
+    }
+  };
+
+  mainWindow = new BrowserWindow(winOpts);
+  if (mainWindow.webContents.session && typeof mainWindow.webContents.session.setSpellCheckerEnabled === 'function') {
+    mainWindow.webContents.session.setSpellCheckerEnabled(prefs.spellcheck !== false);
+  }
+  if (prefs.minimalChrome || isFrameless) {
+    mainWindow.setMenuBarVisibility(false);
+  }
+
+  mainWindow.loadFile(path.join(__dirname, '..', 'write_on.html'));
+
+  mainWindow.webContents.on('context-menu', function (_ev, params) {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    lastContextMenuParams = params || null;
+    mainWindow.webContents.send('writeon:spellcheck-context', {
+      misspelledWord: (params && params.misspelledWord) || '',
+      suggestions: params && Array.isArray(params.dictionarySuggestions)
+        ? params.dictionarySuggestions.slice(0, 5)
+        : [],
+      x: params && params.x,
+      y: params && params.y
+    });
+  });
+
+  mainWindow.on('closed', function () {
+    mainWindow = null;
+  });
+}
+
+function buildNativeContextMenuTemplate(params) {
+  var p = params || {};
+  var template = [];
+
+  if (Array.isArray(p.dictionarySuggestions) && p.dictionarySuggestions.length > 0) {
+    p.dictionarySuggestions.slice(0, 5).forEach(function (suggestion) {
+      template.push({
+        label: suggestion,
+        click: function () {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.replaceMisspelling(suggestion);
+          }
+        }
+      });
+    });
+    if (p.misspelledWord) {
+      template.push({
+        label: 'Add "' + p.misspelledWord + '" to Dictionary',
+        click: function () {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.session.addWordToSpellCheckerDictionary(p.misspelledWord);
+          }
+        }
+      });
+    }
+    template.push({ type: 'separator' });
+  }
+
+  template.push(
+    { role: 'undo' },
+    { role: 'redo' },
+    { type: 'separator' },
+    { role: 'cut' },
+    { role: 'copy' },
+    { role: 'paste' },
+    { role: 'pasteAndMatchStyle' },
+    { role: 'delete' },
+    { role: 'selectAll' },
+    { type: 'separator' },
+    { role: 'reload' },
+    { role: 'togglefullscreen' },
+    { type: 'separator' },
+    {
+      label: 'Inspect Element',
+      click: function () {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.inspectElement(Math.round(p.x || 0), Math.round(p.y || 0));
+        }
+      }
+    }
+  );
+  return template;
+}
+
+function registerIpcHandlers() {
+  ipcMain.handle('writeon:openFile', async function () {
+    var result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Open Working Markdown File',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Markdown Files', extensions: ['md', 'markdown', 'txt'] },
+        { name: 'All Files', extensions: ['*'] }
+      ]
+    });
+    if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    var filePath = result.filePaths[0];
+    var content = fs.readFileSync(filePath, 'utf8');
+    return { canceled: false, filePath: filePath, content: content };
+  });
+
+  ipcMain.handle('writeon:saveFile', async function (_ev, payload) {
+    var p = payload || {};
+    var targetPath = p.filePath;
+    if (!targetPath) {
+      var res = await dialog.showSaveDialog(mainWindow, {
+        title: 'Save Working Markdown File',
+        defaultPath: p.defaultName || 'draft.md',
+        filters: [{ name: 'Markdown Files', extensions: ['md'] }]
+      });
+      if (res.canceled || !res.filePath) {
+        return { canceled: true };
+      }
+      targetPath = res.filePath;
+    }
+    fs.writeFileSync(targetPath, String(p.content || ''), 'utf8');
+    return { canceled: false, filePath: targetPath, saved: true };
+  });
+
+  ipcMain.handle('writeon:exportFile', async function (_ev, payload) {
+    var p = payload || {};
+    var filters = [{ name: 'All Files', extensions: ['*'] }];
+    if (p.format === 'docx') {
+      filters = [{ name: 'Microsoft Word Document', extensions: ['docx'] }];
+    } else if (p.format === 'tex') {
+      filters = [{ name: 'LaTeX Document', extensions: ['tex'] }];
+    } else if (p.format === 'md') {
+      filters = [{ name: 'Markdown Document', extensions: ['md'] }];
+    }
+
+    var res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export Clean Document',
+      defaultPath: p.defaultName || 'export.' + (p.format || 'md'),
+      filters: filters
+    });
+
+    if (res.canceled || !res.filePath) {
+      return { canceled: true };
+    }
+
+    if (Array.isArray(p.bytes)) {
+      fs.writeFileSync(res.filePath, Buffer.from(p.bytes));
+    } else {
+      fs.writeFileSync(res.filePath, String(p.content || ''), 'utf8');
+    }
+
+    return { canceled: false, filePath: res.filePath, exported: true };
+  });
+
+  ipcMain.handle('writeon:aiRequest', async function (_ev, payload) {
+    var url = payload && payload.url;
+    var options = (payload && payload.options) || {};
+    var res = await fetch(url, options);
+    var text = await res.text();
+    return { ok: res.ok, status: res.status, text: text };
+  });
+
+  ipcMain.handle('writeon:httpRequest', async function (_ev, payload) {
+    var url = payload && payload.url;
+    var options = Object.assign({}, (payload && payload.options) || {});
+    if (options.bodyBase64) {
+      options.body = Buffer.from(options.bodyBase64, 'base64');
+      delete options.bodyBase64;
+    }
+    var res = await fetch(url, options);
+    var text = await res.text();
+    var headersObj = {};
+    if (res.headers && typeof res.headers.forEach === 'function') {
+      res.headers.forEach(function (val, key) {
+        headersObj[String(key).toLowerCase()] = String(val);
+      });
+    }
+    return { ok: res.ok, status: res.status, text: text, headers: headersObj };
+  });
+
+  ipcMain.handle('writeon:openExternal', async function (_ev, url) {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      await shell.openExternal(url);
+      return true;
+    }
+    return false;
+  });
+
+  ipcMain.handle('writeon:startLinkedinOAuth', function (_ev, payload) {
+    var p = payload || {};
+    var authUrl = String(p.authUrl || '');
+    if (!/^https:\/\/www\.linkedin\.com\/oauth\//i.test(authUrl)) {
+      return Promise.reject(new Error('Invalid LinkedIn authorization URL.'));
+    }
+    if (pendingOAuthServer) {
+      try { pendingOAuthServer.close(); } catch (_) {}
+      pendingOAuthServer = null;
+    }
+
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timerId = null;
+      var server = http.createServer(function (req, res) {
+        var reqUrl = new URL(req.url, 'http://127.0.0.1:43821');
+        if (reqUrl.pathname !== '/linkedin/callback') {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('Not found');
+          return;
+        }
+        var code = reqUrl.searchParams.get('code') || '';
+        var oauthState = reqUrl.searchParams.get('state') || '';
+        var errParam = reqUrl.searchParams.get('error_description') || reqUrl.searchParams.get('error') || '';
+
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(
+          '<!doctype html><html><body style="font-family:Georgia,serif;background:#faf8f5;color:#1c1b18;padding:48px;text-align:center;">' +
+          '<h2>' + (errParam ? 'LinkedIn Authorization Cancelled' : 'Write_On Connected to LinkedIn') + '</h2>' +
+          '<p>' + (errParam ? String(errParam).replace(/</g, '&lt;') : 'You can close this browser tab and return to Write_On.') + '</p>' +
+          '</body></html>'
+        );
+
+        settled = true;
+        if (timerId) clearTimeout(timerId);
+        pendingOAuthServer = null;
+        try { server.close(); } catch (_) {}
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.focus();
+        }
+        if (errParam) {
+          reject(new Error('LinkedIn OAuth error: ' + errParam));
+        } else if (!code) {
+          reject(new Error('LinkedIn callback did not contain an authorization code.'));
+        } else {
+          resolve({
+            code: code,
+            state: oauthState,
+            redirectUri: 'http://127.0.0.1:43821/linkedin/callback'
+          });
+        }
+      });
+
+      pendingOAuthServer = server;
+      server.on('error', function (err) {
+        if (settled) return;
+        settled = true;
+        if (timerId) clearTimeout(timerId);
+        pendingOAuthServer = null;
+        reject(new Error('Could not open local OAuth callback port 43821: ' + (err && err.message ? err.message : 'busy')));
+      });
+
+      server.listen(43821, '127.0.0.1', function () {
+        timerId = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          pendingOAuthServer = null;
+          try { server.close(); } catch (_) {}
+          reject(new Error('Timed out waiting for LinkedIn authorization callback (180s).'));
+        }, 180000);
+        shell.openExternal(authUrl);
+      });
+    });
+  });
+
+  ipcMain.handle('writeon:readClipboardText', function () {
+    return clipboard.readText();
+  });
+
+  ipcMain.handle('writeon:writeClipboardText', function (_ev, text) {
+    clipboard.writeText(String(text == null ? '' : text));
+    return true;
+  });
+
+  ipcMain.handle('writeon:showNativeContextMenu', function (_ev, payload) {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    var p = Object.assign({}, lastContextMenuParams || {}, payload || {});
+    var menu = Menu.buildFromTemplate(buildNativeContextMenuTemplate(p));
+    menu.popup({
+      window: mainWindow,
+      x: typeof p.x === 'number' ? Math.round(p.x) : undefined,
+      y: typeof p.y === 'number' ? Math.round(p.y) : undefined
+    });
+    return true;
+  });
+
+  ipcMain.handle('writeon:addSpellWord', function (_ev, word) {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    var clean = String(word || '').trim();
+    if (!clean || !mainWindow.webContents.session || typeof mainWindow.webContents.session.addWordToSpellCheckerDictionary !== 'function') {
+      return false;
+    }
+    return mainWindow.webContents.session.addWordToSpellCheckerDictionary(clean);
+  });
+
+  ipcMain.handle('writeon:setSpellcheck', function (_ev, enabled) {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    var next = Boolean(enabled);
+    writeWindowPrefs({ spellcheck: next });
+    if (mainWindow.webContents.session && typeof mainWindow.webContents.session.setSpellCheckerEnabled === 'function') {
+      mainWindow.webContents.session.setSpellCheckerEnabled(next);
+    }
+    return next;
+  });
+
+  ipcMain.handle('writeon:windowAction', function (_ev, req) {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    var action = req && req.action;
+    var p = (req && req.payload) || {};
+    if (action === 'inspect') {
+      mainWindow.webContents.inspectElement(Math.round(p.x || 0), Math.round(p.y || 0));
+    } else if (action === 'print') {
+      mainWindow.webContents.print();
+    } else if (action === 'reload') {
+      mainWindow.webContents.reload();
+    } else if (action === 'toggleFullScreen') {
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    } else if (action === 'setMinimalChrome') {
+      var minEnabled = Boolean(p.enabled);
+      writeWindowPrefs({ minimalChrome: minEnabled });
+      mainWindow.setAutoHideMenuBar(minEnabled);
+      mainWindow.setMenuBarVisibility(!minEnabled);
+    } else if (action === 'setFramelessWindow') {
+      var nextFrameless = Boolean(p.frameless);
+      var prevFrameless = Boolean(readWindowPrefs().frameless);
+      writeWindowPrefs({ frameless: nextFrameless });
+      if (nextFrameless !== prevFrameless) {
+        var oldBounds = mainWindow.getBounds();
+        var prevWin = mainWindow;
+        createWindow(oldBounds);
+        if (prevWin && !prevWin.isDestroyed()) {
+          prevWin.close();
+        }
+      }
+    } else if (action === 'getWindowState') {
+      var curPrefs = readWindowPrefs();
+      return {
+        frameless: Boolean(curPrefs.frameless),
+        minimalChrome: Boolean(curPrefs.minimalChrome),
+        isMaximized: mainWindow.isMaximized(),
+        isFullScreen: mainWindow.isFullScreen()
+      };
+    } else if (action === 'minimize') {
+      mainWindow.minimize();
+    } else if (action === 'maximize') {
+      if (mainWindow.isMaximized()) mainWindow.unmaximize();
+      else mainWindow.maximize();
+    } else if (action === 'close') {
+      mainWindow.close();
+    } else if (action === 'zoomIn') {
+      mainWindow.webContents.setZoomLevel(mainWindow.webContents.getZoomLevel() + 0.5);
+    } else if (action === 'zoomOut') {
+      mainWindow.webContents.setZoomLevel(mainWindow.webContents.getZoomLevel() - 0.5);
+    } else if (action === 'resetZoom') {
+      mainWindow.webContents.setZoomLevel(0);
+    }
+    return true;
+  });
+}
+
+app.whenReady().then(function () {
+  buildAppMenu();
+  registerIpcHandlers();
+  createWindow();
+
+  app.on('activate', function () {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', function () {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

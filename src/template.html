@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-font="serif" data-hl="squiggle" data-chrome="full" data-writeon="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Write_On" />
+  <meta id="themeColorMeta" name="theme-color" content="#faf8f5" />
+  <!--__PWA_HEAD__-->
+  <title>Write_On — Alternative Control Writing Studio</title>
+  <style>
+/*__INLINE_CSS__*/
+  </style>
+</head>
+<body>
+  <div id="appRoot" class="wo-app">
+    <!-- Top Chrome -->
+    <header class="wo-topbar" role="banner">
+      <div class="wo-topbar-left">
+        <div class="wo-brand" title="Write_On — Alternative control, not version control">
+          Write<span class="wo-brand-underscore">_</span>On
+        </div>
+
+        <div class="wo-dropdown-wrap">
+          <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="true" aria-expanded="false">
+            <span id="draftsCountLabel">Drafts</span>
+            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div id="draftsMenu" class="wo-menu wo-hidden" role="menu">
+            <div class="wo-menu-header">
+              <span>Local Drafts</span>
+              <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New Draft</button>
+            </div>
+            <div id="draftsList" class="wo-menu-list"></div>
+          </div>
+        </div>
+
+        <input
+          id="docTitleInput"
+          class="wo-title-input"
+          type="text"
+          value="Untitled"
+          aria-label="Document title"
+          placeholder="Document title…"
+        />
+        <span id="saveStatus" class="wo-save-status" aria-live="polite">Saved</span>
+      </div>
+
+      <div class="wo-topbar-right">
+        <div class="wo-dropdown-wrap">
+          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Live count excludes ghosted text & overflow">
+            <span id="statsSummaryText">0 words · 0 min</span>
+          </button>
+          <div id="statsPopover" class="wo-menu wo-stats-popover wo-hidden" role="dialog" aria-label="Document statistics">
+            <div class="wo-stats-grid">
+              <div><strong id="statActiveWords">0</strong><span>Active words</span></div>
+              <div><strong id="statReadingTime">0m</strong><span>Read time</span></div>
+              <div><strong id="statSentences">0</strong><span>Sentences</span></div>
+              <div><strong id="statActiveChars">0</strong><span>Characters</span></div>
+              <div><strong id="statGhostedWords">0</strong><span>Ghosted (excluded)</span></div>
+              <div><strong id="statAlternatives">0</strong><span>Open alternatives</span></div>
+            </div>
+            <p class="wo-stats-note">Word counts and exports strictly ignore ghosted passages and Overflow cards.</p>
+            <div class="wo-stats-tools">
+              <div class="wo-budget-row">
+                <label for="targetWordsInput">Target budget</label>
+                <input id="targetWordsInput" type="number" min="0" max="50000" step="25" placeholder="e.g. 450" />
+                <button id="trimToBudgetBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Cut to Fit</button>
+              </div>
+              <div id="budgetStatusText" class="wo-budget-status">No target cap set</div>
+              <div class="wo-session-row">
+                <span id="sessionStatsText" class="wo-budget-status">Session: +0 drafted · 0 ghosted · 0 settled</span>
+                <div class="wo-session-btns">
+                  <button id="todaysInkToggleBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Today’s Ink</button>
+                  <button id="openTimelapseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Time-Lapse</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wo-places-group" role="group" aria-label="Places">
+          <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Raw Markdown Source (Ctrl+U)">
+            Source
+          </button>
+          <button id="overflowToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Overflow Stash (Ctrl+Shift+D)">
+            Overflow <span id="overflowBadge" class="wo-badge">0</span>
+          </button>
+          <button id="labToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle The Lab (Ctrl+Shift+L)">
+            The Lab <span id="labBadge" class="wo-badge wo-badge-muted">0</span>
+          </button>
+          <button id="spineViewBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Spine View — Thesis X-Ray (Ctrl+Shift+X)">
+            Spine
+          </button>
+          <button id="earPassBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Spoken-Ear Pass (Ctrl+Shift+P)">
+            Ear
+          </button>
+          <button id="insertImageBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Insert inline image">+ Image</button>
+          <button id="insertMathBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Insert LaTeX equation (KaTeX)">∑ Math</button>
+          <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to gwilym.blog or LinkedIn (Ctrl+Shift+B)">Publish</button>
+        </div>
+
+        <div class="wo-dropdown-wrap">
+          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="true" aria-expanded="false">
+            File &amp; Export
+            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu">
+            <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open Working .md…</span><kbd>Ctrl+O</kbd></button>
+            <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save Working .md</span><kbd>Ctrl+S</kbd></button>
+            <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save Working .md As…</span><kbd>Ctrl+Shift+S</kbd></button>
+            <button id="menuFormatTypography" class="wo-menu-item" type="button"><span>Format Typography Across Draft</span></button>
+            <div class="wo-menu-divider"></div>
+            <div class="wo-menu-section-label">Publish Direct</div>
+            <button id="menuPublish" class="wo-menu-item" type="button"><span>Publish to gwilym.blog / LinkedIn…</span><kbd>Ctrl+Shift+B</kbd></button>
+            <div class="wo-menu-divider"></div>
+            <div class="wo-menu-section-label">Clean Settled Export (Active Prose Only)</div>
+            <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Export Clean Markdown (.md)</span><kbd>Ctrl+Shift+E</kbd></button>
+            <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy Clean Markdown</span></button>
+            <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Export Microsoft Word (.docx)</span></button>
+            <button id="menuExportLatex" class="wo-menu-item" type="button"><span>Export LaTeX (.tex)</span></button>
+            <div class="wo-menu-divider"></div>
+            <div class="wo-menu-section-label">iPad &amp; System Share Sheet</div>
+            <button id="menuShareCleanMd" class="wo-menu-item" type="button"><span>Share / Save Clean .md to Files…</span></button>
+            <button id="menuShareDocx" class="wo-menu-item" type="button"><span>Share / Save Word (.docx) to Files…</span></button>
+          </div>
+        </div>
+
+        <button id="soundToggleBtn" class="wo-icon-btn" type="button" title="Toggle subtle audio ticks" aria-pressed="true">
+          <svg id="soundIconOn" class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.5 7.2a4 4 0 010 5.6M15 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <svg id="soundIconOff" class="wo-icon wo-hidden" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 8l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+
+        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Minimise Chrome &amp; Frame (Ctrl+Shift+M)">
+          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9l-2 2 2 2M13 9l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+
+        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings &amp; AI Provider">
+          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v1.8M10 15.7v1.8M3.6 6.3l1.5.9M14.9 12.8l1.5.9M2.5 10h1.8M15.7 10h1.8M3.6 13.7l1.5-.9M14.9 7.2l1.5-.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Minimal Chrome / Frameless Whisper HUD -->
+    <div id="minimalHud" class="wo-min-hud wo-hidden">
+      <div class="wo-min-top">
+        <div class="wo-min-top-left">
+          <button id="minWordCountSwitch" class="wo-min-wordswitch" type="button" title="Click to toggle Write_On affordances ON / Plain Text Mode OFF">
+            <span id="minWriteOnDot" class="wo-min-dot"></span>
+            <span id="minWordsText">0 words · 0 chars</span>
+            <span id="minWriteOnLabel" class="wo-min-mode">Write_On ON</span>
+          </button>
+          <span id="minBudgetBadge" class="wo-min-budget wo-hidden"></span>
+        </div>
+        <div class="wo-frameless-drag" aria-hidden="true"></div>
+        <div class="wo-min-top-right">
+          <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Toggle Overflow (Ctrl+Shift+D)">Overflow <span id="minOverflowCount">0</span></button>
+          <button id="minSettingsBtn" class="wo-min-chip" type="button" title="Settings">⚙</button>
+          <button id="minExpandChromeBtn" class="wo-min-chip" type="button" title="Show Full Toolbar (Ctrl+Shift+M)">Bar</button>
+          <div id="minWinControls" class="wo-win-controls wo-hidden" aria-label="Window controls">
+            <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimize">—</button>
+            <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximize / Restore">□</button>
+            <button id="minWinCloseBtn" class="wo-win-btn wo-win-close" type="button" title="Close">×</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="wo-min-bottom">
+        <div class="wo-min-bottom-left">
+          <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Switch or create draft">Drafts</button>
+          <button id="minOpenBtn" class="wo-min-chip" type="button" title="Open Working .md">Open</button>
+          <button id="minSaveBtn" class="wo-min-chip" type="button" title="Save Working .md">Save</button>
+          <button id="minExportBtn" class="wo-min-chip" type="button" title="Export Menu">Export</button>
+          <button id="minSpineBtn" class="wo-min-chip" type="button" title="Spine View (Ctrl+Shift+X)">Spine</button>
+          <button id="minEarBtn" class="wo-min-chip" type="button" title="Spoken-Ear Pass (Ctrl+Shift+P)">Ear</button>
+          <button id="minPublishBtn" class="wo-min-chip" type="button" title="Publish (Ctrl+Shift+B)">Publish</button>
+        </div>
+        <button id="bottomLabPill" class="wo-lab-pill" type="button" title="Open In-Manuscript Lab Guide">LAB</button>
+        <div class="wo-min-bottom-right">
+          <span id="minEchoNote" class="wo-min-subtle">↑↓ flip · Right-click menu</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Split Area: Page + Optional Side Drawers -->
+    <div class="wo-main-shell">
+      <main id="pageContainer" class="wo-page-scroll">
+        <!-- Rich Block Page View -->
+        <div id="pageView" class="wo-page-sheet">
+          <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
+
+          <div class="wo-page-footer-actions">
+            <button id="addParagraphBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">+ Add paragraph</button>
+            <span class="wo-hint-inline">
+              Select text for <strong>+ Alt</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips options
+            </span>
+          </div>
+        </div>
+
+        <!-- In-Manuscript Floating Lab Guide (matching Jason's video) -->
+        <div id="labGuideOverlay" class="wo-lab-guide wo-hidden" role="dialog" aria-label="The Lab guide">
+          <div class="wo-lab-guide-head">
+            <strong>The Lab guide.</strong>
+            <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
+            <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide">×</button>
+          </div>
+          <div class="wo-lab-guide-checks">
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span>Check grammar and typos</span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="weak" /><span>Mark the weakest sentences</span><span id="lensBadge-weak" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="long" /><span>Mark sentences that run long</span><span id="lensBadge-long" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="convoluted" /><span>Mark convoluted sentences</span><span id="lensBadge-convoluted" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="tone" /><span>Mark words that don’t fit the tone</span><span id="lensBadge-tone" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="filler" /><span>Mark hedges and filler</span><span id="lensBadge-filler" class="wo-lens-count">0</span></label>
+          </div>
+          <div class="wo-lab-guide-trims">
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="0" type="button">Original</button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="10" type="button">Slight trim ~10%</button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="20" type="button">Tighten more ~20%</button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="35" type="button">Even sharper ~35%</button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="50" type="button">Cut in half ~50%</button>
+            <button id="guideBudgetTrimBtn" class="wo-guide-trim-btn wo-hidden" type="button">Cut to Budget</button>
+          </div>
+        </div>
+
+        <!-- Cut-by-Cut In-Manuscript Trim Walkthrough Bar -->
+        <div id="trimWalkthroughBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Trim walkthrough">
+          <div class="wo-walk-info">
+            <strong id="trimWalkSummary">Tighten preview</strong>
+            <span id="trimWalkPhrase" class="wo-walk-phrase"></span>
+          </div>
+          <div class="wo-walk-actions">
+            <button id="trimWalkPrevBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">‹</button>
+            <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep Phrase</button>
+            <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost Cut →</button>
+            <button id="trimWalkNextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">›</button>
+            <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
+            <button id="trimWalkDoneBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Done</button>
+          </div>
+        </div>
+
+        <!-- Spoken-Ear Pass Bar -->
+        <div id="earPassBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Spoken ear pass">
+          <div class="wo-walk-info">
+            <strong id="earPassStatus">Ear Pass ready</strong>
+            <span class="wo-walk-phrase">Press <kbd>Space</kbd> when a phrase sounds clunky to drop a stumble mark.</span>
+          </div>
+          <div class="wo-walk-actions">
+            <button id="earPlayPauseBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Pause</button>
+            <select id="earSpeedSelect" aria-label="Reading speed" class="wo-mini-select">
+              <option value="0.9">0.9x</option>
+              <option value="1.0" selected>1.0x</option>
+              <option value="1.15">1.15x</option>
+              <option value="1.3">1.3x</option>
+            </select>
+            <button id="earStumbleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Stumble (Space)</button>
+            <span id="earStumbleCount" class="wo-pill-tag">0 stumbles</span>
+            <button id="earStopBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Stop</button>
+          </div>
+        </div>
+
+        <!-- Draft Settlement Time-Lapse Scrubber -->
+        <div id="timelapseBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Draft time-lapse">
+          <div class="wo-walk-info">
+            <strong id="timelapseLabel">Snapshot</strong>
+          </div>
+          <div class="wo-walk-actions wo-timelapse-controls">
+            <input id="timelapseRange" type="range" min="0" max="0" value="0" />
+            <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore This State</button>
+            <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Return Live</button>
+          </div>
+        </div>
+
+        <!-- Raw Working Markdown Source View -->
+        <div id="sourceView" class="wo-source-sheet wo-hidden">
+          <div class="wo-source-header">
+            <div>
+              <strong>Working Markdown Source</strong>
+              <span class="wo-source-legend">
+                <code>{opt 1 || &gt;opt 2}</code> inline alt · <code>{~~ghost~~}</code> dimmed · <code>:::alt</code> block takes · <code>:::ghost</code> dimmed block · <code>&lt;!-- overflow --&gt;</code>
+              </span>
+            </div>
+            <button id="applySourceBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Return to Page View (Ctrl+U)</button>
+          </div>
+          <textarea id="sourceTextarea" class="wo-source-textarea" spellcheck="false" aria-label="Working Markdown source"></textarea>
+        </div>
+      </main>
+
+      <!-- Place 2: Overflow Stash Drawer -->
+      <aside id="overflowDrawer" class="wo-drawer wo-hidden" aria-label="Overflow stash panel">
+        <div class="wo-drawer-header">
+          <div>
+            <h2 class="wo-overflow-title">
+              Overflow
+              <svg class="wo-overflow-squiggle" viewBox="0 0 74 7" aria-hidden="true"><path d="M1 3.5 Q 7 1.4 13 3.5 T 25 3.5 T 37 3.5 T 49 3.5 T 61 3.5 T 73 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </h2>
+            <p class="wo-drawer-sub">Stashed cuts &amp; open scratchpad. Click or drag cards into your draft.</p>
+          </div>
+          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close Overflow">×</button>
+        </div>
+
+        <form id="overflowAddForm" class="wo-overflow-form">
+          <textarea id="overflowInput" rows="2" placeholder="Stash a cut line or spare opening card…"></textarea>
+          <div class="wo-overflow-form-actions">
+            <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">+ Stash Card</button>
+          </div>
+        </form>
+
+        <div id="overflowList" class="wo-drawer-list"></div>
+
+        <div class="wo-overflow-scratch-wrap">
+          <label for="overflowScratchpad" class="wo-lab-section-title">Open Margin Notes &amp; Outline</label>
+          <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Type freeform notes, word ideas, or rough outlines here (saved with your draft)…"></textarea>
+        </div>
+      </aside>
+
+      <!-- Place 3: The Lab & Editorial Desk Drawer -->
+      <aside id="labDrawer" class="wo-drawer wo-hidden" aria-label="The Lab prose diagnostics and trim">
+        <div class="wo-drawer-header">
+          <div>
+            <h2>The Lab</h2>
+            <p class="wo-drawer-sub">Trim excess, test classic style guides, and shape rhythm &amp; spine.</p>
+          </div>
+          <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab">×</button>
+        </div>
+
+        <div class="wo-lab-section">
+          <div class="wo-lab-section-title">
+            <span>Trim Preview</span>
+            <span id="labTrimSourceTag" class="wo-pill-tag">Offline</span>
+          </div>
+          <div class="wo-trim-buttons">
+            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="10" type="button">Slight 10%</button>
+            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="20" type="button">Tighten 20%</button>
+            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="35" type="button">Sharper 35%</button>
+            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="50" type="button">Half 50%</button>
+          </div>
+          <div class="wo-card-actions">
+            <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk Through Cuts In-Page →</button>
+          </div>
+          <div id="labTrimResults" class="wo-lab-trim-list"></div>
+        </div>
+
+        <div id="labStyleGuidesSection" class="wo-lab-section">
+          <div class="wo-lab-section-title">
+            <span>Editorial Style Guides</span>
+            <button id="aiStyleReviewBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Run AI review using active style guides">Deepen w/ AI</button>
+          </div>
+          <div id="styleGuideChips" class="wo-guide-chips">
+            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="orwell" type="button">Orwell: 6 Rules</button>
+            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="economist" type="button">The Economist</button>
+            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="strunk" type="button">Strunk &amp; White</button>
+            <button class="wo-guide-chip js-style-guide-chip" data-guide="zinsser" type="button">Zinsser</button>
+            <button class="wo-guide-chip js-style-guide-chip" data-guide="tufte" type="button">Tufte</button>
+            <button class="wo-guide-chip js-style-guide-chip" data-guide="plain" type="button">Plain English</button>
+            <button class="wo-guide-chip js-style-guide-chip" data-guide="hemingway" type="button">Hemingway</button>
+          </div>
+          <div id="styleScorecardGrid" class="wo-style-scorecard"></div>
+          <div id="styleFindingsList" class="wo-drawer-list"></div>
+        </div>
+
+        <div id="labCraftSection" class="wo-lab-section">
+          <div class="wo-lab-section-title">Craft &amp; Rhythm Lenses</div>
+          <div class="wo-craft-toggles">
+            <label class="wo-craft-check"><input id="craftCadenceToggle" type="checkbox" /><span>Cadence &amp; Breath Map</span></label>
+            <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
+            <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
+            <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
+            <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
+          </div>
+          <div id="echoRadarList" class="wo-drawer-list"></div>
+        </div>
+
+        <div class="wo-lab-section">
+          <div class="wo-lab-section-title">Prose Lens</div>
+          <div id="labCountsGrid" class="wo-lab-counts"></div>
+          <div id="labFindingsList" class="wo-drawer-list"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Floating Selection Toolbar -->
+    <div id="selectionToolbar" class="wo-float-toolbar wo-hidden" role="toolbar" aria-label="Selection actions">
+      <button id="selAltBtn" class="wo-float-btn wo-float-btn-accent" type="button" title="Add inline alternatives (Ctrl+/)">+ Alt</button>
+      <button id="selSuggestBtn" class="wo-float-btn" type="button" title="Suggest phrasing variations (??)">??</button>
+      <button id="selGhostBtn" class="wo-float-btn" type="button" title="Ghost selection (Ctrl+Shift+G)">Ghost</button>
+      <button id="selOverflowBtn" class="wo-float-btn" type="button" title="Sweep to Overflow (Ctrl+Shift+O)">→ Overflow</button>
+      <span class="wo-float-sep"></span>
+      <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
+      <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+      <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
+      <span class="wo-float-sep"></span>
+      <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
+    </div>
+
+    <!-- Alternative Stack Popover (Inline or Paragraph level, auto-docks left on wide screens) -->
+    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternative Control">
+      <div class="wo-alt-scope-tabs" role="tablist" aria-label="Alternative granularity">
+        <button id="altTabWord" class="wo-alt-tab is-active" type="button">Word</button>
+        <button id="altTabSentence" class="wo-alt-tab" type="button">Sentence</button>
+        <button id="altTabParagraph" class="wo-alt-tab" type="button">Paragraph</button>
+        <span class="wo-provenance-legend" title="Bullets = yours · Stars = AI">• you · ✦ bot</span>
+      </div>
+      <div class="wo-popover-head">
+        <span id="altPopoverTitle">Inline Alternatives</span>
+        <span class="wo-alt-stepper">
+          <button id="altPrevBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Previous option">‹</button>
+          <span id="altPopoverIndex" class="wo-alt-counter">1 / 2</span>
+          <button id="altNextBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Next option">›</button>
+        </span>
+        <button id="altCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close">×</button>
+      </div>
+      <div id="altOptionsList" class="wo-alt-options"></div>
+      <form id="altAddForm" class="wo-alt-add-form">
+        <input id="altNewInput" type="text" placeholder="New phrasing, or type ?? (e.g. ?? punchier)" autocomplete="off" />
+        <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
+        <button id="altAiSuggestBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Pull phrasing ideas">?? Suggest</button>
+      </form>
+      <div class="wo-popover-foot">
+        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Flatten to active option (Ctrl+Enter)">Settle (Ctrl+Enter)</button>
+        <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
+        <button id="altClearBotBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" title="Drop unused AI suggestions">Clear Bot</button>
+        <button id="altChordBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" title="Link inline alternatives so they flip in unison">Link Chord</button>
+        <button id="altStashUnusedBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Stash Unused</button>
+      </div>
+    </div>
+
+    <!-- Inline Image Inspector Popover -->
+    <div id="imagePopover" class="wo-popover wo-hidden" role="dialog" aria-label="Image settings">
+      <div class="wo-popover-head">
+        <span>Inline Image</span>
+        <button id="imgCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
+      </div>
+      <div class="wo-img-popover-body">
+        <label class="wo-lab-section-title" for="imgCaptionInput">Caption &amp; Alt Text</label>
+        <input id="imgCaptionInput" type="text" placeholder="Optional caption / alt text…" />
+        <div class="wo-img-width-row" aria-label="Ghost card width">
+          <button class="wo-type-chip js-img-width" data-width="regular" type="button">Normal</button>
+          <button class="wo-type-chip js-img-width" data-width="wide" type="button">Wide</button>
+          <button class="wo-type-chip js-img-width" data-width="full" type="button">Full</button>
+        </div>
+      </div>
+      <div class="wo-popover-foot">
+        <button id="imgSetFeatureBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Set as Feature Image</button>
+        <button id="imgDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+      </div>
+    </div>
+
+    <!-- Inline / Display LaTeX Equation Popover -->
+    <div id="mathPopover" class="wo-popover wo-math-popover wo-hidden" role="dialog" aria-label="LaTeX equation editor">
+      <div class="wo-popover-head">
+        <span>LaTeX Equation (KaTeX)</span>
+        <button id="mathCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
+      </div>
+      <div class="wo-math-popover-body">
+        <div id="mathPreviewBox" class="wo-math-preview"></div>
+        <textarea id="mathInput" rows="2" placeholder="E = mc^2 or \frac{a}{b}"></textarea>
+        <label class="wo-craft-check">
+          <input id="mathDisplayCheck" type="checkbox" />
+          <span>Display block ($$…$$ centered)</span>
+        </label>
+      </div>
+      <div class="wo-popover-foot">
+        <button id="mathApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
+        <button id="mathDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+      </div>
+    </div>
+
+    <!-- Ghost Span Popover -->
+    <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
+      <div class="wo-popover-head">
+        <span>Ghosted Text</span>
+        <button id="ghostCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
+      </div>
+      <p class="wo-ghost-preview" id="ghostPreviewText"></p>
+      <div class="wo-popover-foot">
+        <button id="ghostRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore to Page</button>
+        <button id="ghostToOverflowBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Move to Overflow</button>
+        <button id="ghostDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Delete</button>
+      </div>
+    </div>
+
+    <!-- Block Gutter Action Menu -->
+    <div id="blockMenu" class="wo-menu wo-block-menu wo-hidden" role="menu">
+      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
+      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd>Alt+]</kbd></button>
+      <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
+      <div class="wo-menu-divider"></div>
+      <button id="blkGhostToggleBtn" class="wo-menu-item" type="button"><span>Ghost / Restore Paragraph</span></button>
+      <button id="blkSweepOverflowBtn" class="wo-menu-item" type="button"><span>Sweep to Overflow</span></button>
+      <div class="wo-menu-divider"></div>
+      <div class="wo-block-types-row" aria-label="Block format">
+        <button class="wo-type-chip js-blk-type" data-type="p" type="button">Text</button>
+        <button class="wo-type-chip js-blk-type" data-type="h1" type="button">H1</button>
+        <button class="wo-type-chip js-blk-type" data-type="h2" type="button">H2</button>
+        <button class="wo-type-chip js-blk-type" data-type="h3" type="button">H3</button>
+        <button class="wo-type-chip js-blk-type" data-type="quote" type="button">Quote</button>
+        <button class="wo-type-chip js-blk-type" data-type="ul" type="button">Bullet</button>
+        <button class="wo-type-chip js-blk-type" data-type="ol" type="button">1. List</button>
+      </div>
+      <div class="wo-menu-divider"></div>
+      <button id="blkDeleteBtn" class="wo-menu-item wo-menu-danger" type="button"><span>Delete Block</span></button>
+    </div>
+
+    <!-- Custom Right-Click Context Menu -->
+    <div id="contextMenu" class="wo-menu wo-context-menu wo-hidden" role="menu" aria-label="Editor context menu">
+      <div id="ctxSpellSection" class="wo-ctx-section wo-hidden">
+        <div class="wo-menu-section-label">Spelling</div>
+        <div id="ctxSpellSuggestionsList"></div>
+        <button id="ctxSpellAddDictBtn" class="wo-menu-item" type="button"><span id="ctxSpellAddDictLabel">Add to Dictionary</span></button>
+        <button id="ctxSpellIgnoreBtn" class="wo-menu-item" type="button"><span>Ignore Word</span></button>
+        <div class="wo-menu-divider"></div>
+      </div>
+
+      <div id="ctxTokenSection" class="wo-ctx-section wo-hidden">
+        <div id="ctxTokenLabel" class="wo-menu-section-label">Active Token</div>
+        <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
+        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd>Alt+]</kbd></button>
+        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd>Ctrl+Enter</kbd></button>
+        <button id="ctxRestoreGhostBtn" class="wo-menu-item wo-hidden" type="button"><span>Restore Ghosted Text</span></button>
+        <button id="ctxGhostToOverflowBtn" class="wo-menu-item wo-hidden" type="button"><span>Move Ghosted to Overflow</span></button>
+        <button id="ctxDeleteGhostBtn" class="wo-menu-item wo-menu-danger wo-hidden" type="button"><span>Delete Ghosted Text</span></button>
+        <div class="wo-menu-divider"></div>
+      </div>
+
+      <div class="wo-ctx-section">
+        <div class="wo-menu-section-label">Write_On</div>
+        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd>Ctrl+/</kbd></button>
+        <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest Phrasings</span></button>
+        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
+        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd>Ctrl+Shift+G</kbd></button>
+        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd>Ctrl+Shift+O</kbd></button>
+        <div class="wo-ctx-format-bar" aria-label="Quick formatting">
+          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
+          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+          <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
+          <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
+          <span class="wo-ctx-chip-sep"></span>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="p" type="button">Text</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="h1" type="button">H1</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="h2" type="button">H2</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="h3" type="button">H3</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="quote" type="button">Quote</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="ul" type="button">•</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="ol" type="button">1.</button>
+        </div>
+      </div>
+
+      <div class="wo-menu-divider"></div>
+
+      <div class="wo-ctx-section">
+        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
+        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+        <div class="wo-menu-divider"></div>
+        <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd>Ctrl+X</kbd></button>
+        <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd>Ctrl+C</kbd></button>
+        <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd>Ctrl+V</kbd></button>
+        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd>Ctrl+Shift+V</kbd></button>
+        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd>Ctrl+A</kbd></button>
+        <div class="wo-menu-divider"></div>
+        <button id="ctxSpellcheckToggleBtn" class="wo-menu-item" type="button">
+          <span id="ctxSpellcheckToggleLabel">✓ Spellcheck</span>
+          <kbd id="ctxSpellcheckStateKbd">On</kbd>
+        </button>
+      </div>
+
+      <div class="wo-menu-divider"></div>
+
+      <div class="wo-ctx-browser-wrap">
+        <button id="ctxBrowserToggleBtn" class="wo-menu-item wo-ctx-expand-btn" type="button" aria-expanded="false">
+          <span>Browser &amp; System Menu</span>
+          <span id="ctxBrowserChevron" class="wo-ctx-chevron">▸</span>
+        </button>
+        <div id="ctxBrowserSubmenu" class="wo-ctx-submenu wo-hidden" role="group" aria-label="Browser and system options">
+          <button id="ctxNativeMenuBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Native System Menu…</span></button>
+          <button id="ctxNativePassBtn" class="wo-menu-item js-native-ctx-passthrough" type="button">
+            <span>Use Native Browser Right-Click</span><kbd>Shift+Right-Click</kbd>
+          </button>
+          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd>Ctrl+P</kbd></button>
+          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd>F11</kbd></button>
+          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd>Ctrl+R</kbd></button>
+          <button id="ctxInspectBtn" class="wo-menu-item wo-hidden" type="button"><span>Inspect Element</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Blind Settle ("Taste Test" A/B Tournament Modal) -->
+    <div id="blindSettleModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="blindSettleHeading">
+      <div class="wo-modal wo-blind-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="blindSettleHeading">Blind Settle — Taste Test</h2>
+            <span id="blindRoundLabel" class="wo-setting-status">Round 1 · Order shuffled &amp; provenance hidden</span>
+          </div>
+          <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button">×</button>
+        </div>
+        <div class="wo-modal-body">
+          <div class="wo-blind-grid">
+            <div class="wo-blind-card">
+              <div class="wo-blind-label">Candidate Left</div>
+              <p id="blindCardLeft" class="wo-blind-prose"></p>
+              <button id="blindChooseLeftBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Choose Left</button>
+            </div>
+            <div class="wo-blind-card">
+              <div class="wo-blind-label">Candidate Right</div>
+              <p id="blindCardRight" class="wo-blind-prose"></p>
+              <button id="blindChooseRightBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Choose Right</button>
+            </div>
+          </div>
+          <label class="wo-craft-check">
+            <input id="blindStashLosersCheck" type="checkbox" />
+            <span>Settle permanently &amp; stash unchosen options into Overflow</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Publish Studio Modal (gwilym.blog Ghost & LinkedIn) -->
+    <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
+      <div class="wo-modal wo-publish-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="publishHeading">Publish Studio</h2>
+            <span class="wo-setting-status">Strictly sends clean settled prose &amp; images — ghosts &amp; Overflow never leave your draft</span>
+          </div>
+          <button id="closePublishModalBtn" class="wo-icon-btn" type="button">×</button>
+        </div>
+
+        <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
+          <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">gwilym.blog (Ghost)</button>
+          <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn Post</button>
+        </div>
+
+        <div id="pubPanelGhost" class="wo-modal-body">
+          <section class="wo-settings-group">
+            <h3>Ghost Admin Connection</h3>
+            <div class="wo-setting-row">
+              <label for="ghostSiteUrlInput">Blog URL</label>
+              <input id="ghostSiteUrlInput" type="text" placeholder="https://gwilym.blog" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostApiKeyInput">Admin API Key</label>
+              <input id="ghostApiKeyInput" type="password" placeholder="key_id:hex_secret (Settings -> Integrations)" autocomplete="off" />
+            </div>
+            <div class="wo-setting-row">
+              <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
+              <span id="ghostConnStatus" class="wo-setting-status"></span>
+            </div>
+          </section>
+
+          <section class="wo-settings-group">
+            <h3>Post Details</h3>
+            <div class="wo-setting-row">
+              <label for="ghostTitleInput">Post Title</label>
+              <input id="ghostTitleInput" type="text" placeholder="Post title" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostStatusSelect">Publish Mode</label>
+              <select id="ghostStatusSelect">
+                <option value="draft" selected>Save as Draft on gwilym.blog (Default)</option>
+                <option value="published">Publish Immediately</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostTagsInput">Tags (comma-separated)</label>
+              <input id="ghostTagsInput" type="text" placeholder="writing, notes" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostSlugInput">Custom Slug</label>
+              <input id="ghostSlugInput" type="text" placeholder="optional-url-slug" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostExcerptInput">Excerpt</label>
+              <input id="ghostExcerptInput" type="text" placeholder="Short summary…" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostFeatureImageSelect">Feature Image</label>
+              <select id="ghostFeatureImageSelect">
+                <option value="">None</option>
+              </select>
+            </div>
+            <div id="ghostUpdateExistingRow" class="wo-setting-row wo-hidden">
+              <label for="ghostUpdateExistingCheck">Update previously pushed Ghost post</label>
+              <input id="ghostUpdateExistingCheck" type="checkbox" checked />
+            </div>
+          </section>
+
+          <details id="ghostCorsDetails" class="wo-cors-details">
+            <summary>Browser Publishing / CORS Help (for direct browser writes from write_on.html)</summary>
+            <p class="wo-setting-note">
+              <strong>gwilym.blog already allows <code>http://localhost</code> out of the box!</strong>
+              Double-clicking <code>write_on.html</code> as a local <code>file://</code> file sends <code>Origin: null</code>, which Ghost blocks.
+              For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
+              Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
+            </p>
+            <div class="wo-setting-row">
+              <label for="ghostProxyUrlInput">Optional CORS Proxy URL</label>
+              <input id="ghostProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
+            </div>
+            <pre id="ghostCorsSnippetCode" class="wo-code-box"></pre>
+            <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx Config</button>
+          </details>
+
+          <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
+          <div class="wo-modal-foot">
+            <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
+            <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to gwilym.blog</button>
+          </div>
+        </div>
+
+        <div id="pubPanelLinkedin" class="wo-modal-body wo-hidden">
+          <details id="linkedinGuideDetails" class="wo-cors-details" open>
+            <summary>Guided LinkedIn Setup (Developer App, OAuth &amp; Token)</summary>
+            <ol class="wo-guide-steps">
+              <li>Create a free app at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and add products <strong>Share on LinkedIn</strong> + <strong>Sign In with LinkedIn using OpenID Connect</strong>.</li>
+              <li>In the app’s <em>Auth</em> tab, add Redirect URL <code>http://127.0.0.1:43821/linkedin/callback</code> and copy your Client ID &amp; Secret below.</li>
+              <li>Click <strong>Authorize LinkedIn</strong> (in <code>Write_On.exe</code>) or paste a generated <code>w_member_social</code> + <code>profile</code> access token directly below.</li>
+            </ol>
+            <div class="wo-setting-row">
+              <label for="liClientIdInput">Client ID</label>
+              <input id="liClientIdInput" type="text" placeholder="LinkedIn App Client ID" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="liClientSecretInput">Client Secret</label>
+              <input id="liClientSecretInput" type="password" placeholder="LinkedIn App Client Secret" autocomplete="off" />
+            </div>
+            <div class="wo-setting-row">
+              <button id="liOAuthConnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Authorize LinkedIn (1-Click)</button>
+              <span class="wo-setting-status">Or exchange manual code:</span>
+            </div>
+            <div class="wo-li-inline-row">
+              <input id="liAuthCodeInput" type="text" placeholder="Paste callback code (if authorizing externally)" />
+              <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange Code</button>
+            </div>
+            <div class="wo-setting-row">
+              <label for="liAccessTokenInput">Access Token</label>
+              <input id="liAccessTokenInput" type="password" placeholder="Bearer access token (or auto-filled)" autocomplete="off" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="liAuthorUrnInput">Author URN</label>
+              <input id="liAuthorUrnInput" type="text" placeholder="urn:li:person:… (auto-fetched on verify)" />
+            </div>
+            <div class="wo-setting-row">
+              <button id="liVerifyTokenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Verify Token &amp; Fetch My URN</button>
+              <span id="liConnStatus" class="wo-setting-status"></span>
+            </div>
+          </details>
+
+          <section class="wo-settings-group">
+            <h3>People &amp; Org Mentions</h3>
+            <p class="wo-setting-note">
+              LinkedIn’s API cannot search arbitrary users globally and requires exact registered names + <code>urn:li:person:…</code> (or <code>urn:li:organization:…</code>).
+              Save frequent contacts below, or use <strong>Copy &amp; Open LinkedIn Composer</strong> for live <code>@</code> autocomplete.
+            </p>
+            <div id="liMentionChips" class="wo-guide-chips"></div>
+            <div class="wo-li-inline-row">
+              <input id="liContactNameInput" type="text" placeholder="Exact profile/org name" />
+              <input id="liContactUrnInput" type="text" placeholder="urn:li:person:… or urn:li:organization:…" />
+              <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save Tag</button>
+            </div>
+          </section>
+
+          <section class="wo-settings-group">
+            <h3>Post Preview</h3>
+            <div class="wo-setting-row">
+              <label for="liVisibilitySelect">Visibility</label>
+              <select id="liVisibilitySelect">
+                <option value="PUBLIC" selected>Anyone (Public Feed)</option>
+                <option value="CONNECTIONS">Connections Only</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="liImageSelect">Attach Inline Image</label>
+              <select id="liImageSelect">
+                <option value="">None (Text Only)</option>
+              </select>
+            </div>
+            <div class="wo-li-preview-head">
+              <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
+              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Reset from Draft</button>
+            </div>
+            <textarea id="liCommentaryTextarea" class="wo-li-textarea" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
+          </section>
+
+          <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
+          <div class="wo-modal-foot">
+            <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; Open LinkedIn Composer</button>
+            <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish Directly to LinkedIn</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+      <div class="wo-modal">
+        <div class="wo-modal-head">
+          <h2 id="settingsHeading">Settings</h2>
+          <button id="closeSettingsBtn" class="wo-icon-btn" type="button">×</button>
+        </div>
+
+        <div class="wo-modal-body">
+          <section class="wo-settings-group">
+            <h3>Page &amp; Feel</h3>
+            <div class="wo-setting-row">
+              <label for="settingTheme">Theme</label>
+              <select id="settingTheme">
+                <option value="light">Warm Paper (37signals Light)</option>
+                <option value="dark">Dark Paper (37signals Night)</option>
+                <option value="jason-midnight">Jason Midnight (Original Video Dark)</option>
+                <option value="gwilym-light">gwilym.blog — Marginalia Ivory</option>
+                <option value="gwilym-dark">gwilym.blog — Marginalia Dark</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingFont">Typography</label>
+              <select id="settingFont">
+                <option value="serif">Editorial Serif (Charter / Georgia)</option>
+                <option value="sans">Clean Sans (System UI)</option>
+                <option value="mono">Typewriter Mono (Video Style)</option>
+                <option value="alegreya">Alegreya Sans + Small Caps (gwilym.blog)</option>
+                <option value="source-sans">Source Sans 3 (gwilym.blog)</option>
+                <option value="inter-mono">Inter + Mono Meta (gwilym.blog)</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingHighlight">Highlight Style</label>
+              <select id="settingHighlight">
+                <option value="squiggle">Jason Squiggle + Variation Dots (Default)</option>
+                <option value="sketch">Fountain-Pen Sketch Stroke</option>
+                <option value="pencil">Editorial Pencil + Margin Bracket</option>
+                <option value="dotted">Quiet Dotted Underline (gwilym.blog)</option>
+                <option value="slip">Paper-Tint Slip (gwilym.blog)</option>
+                <option value="superscript">Tufte Superscript Only (gwilym.blog)</option>
+                <option value="underline">Accent Underline + Wash (37signals)</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingFontSize">Body Size (<span id="settingFontSizeVal">19</span>px)</label>
+              <input id="settingFontSize" type="range" min="15" max="23" step="1" value="19" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingAudio">Tactile Audio Ticks</label>
+              <input id="settingAudio" type="checkbox" checked />
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingSmartTypography">Smart Typography (Curly quotes, em/en dashes, ellipsis)</label>
+              <input id="settingSmartTypography" type="checkbox" checked />
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingSpellcheck">Spellcheck (Editorial underline &amp; right-click suggestions)</label>
+              <input id="settingSpellcheck" type="checkbox" checked />
+            </div>
+            <div class="wo-setting-row">
+              <span class="wo-setting-status">Apply across existing draft text</span>
+              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingMinimalChrome">Minimise Chrome &amp; Toolbar (Ctrl+Shift+M)</label>
+              <input id="settingMinimalChrome" type="checkbox" />
+            </div>
+            <div id="framelessSettingRow" class="wo-setting-row wo-hidden">
+              <label for="settingFramelessWindow">Frameless OS Window Frame (Desktop App)</label>
+              <input id="settingFramelessWindow" type="checkbox" />
+            </div>
+          </section>
+
+          <section class="wo-settings-group">
+            <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
+            <p class="wo-setting-note">
+              Works 100% offline with built-in rules by default. Optionally connect your own API key (saved locally in this app only).
+              <strong>Overflow cards and ghosted text are never transmitted.</strong>
+            </p>
+            <div class="wo-setting-row">
+              <label for="settingProvider">Provider</label>
+              <select id="settingProvider">
+                <option value="none">Offline Built-in Only</option>
+                <option value="anthropic">Anthropic (Claude)</option>
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="ollama">Local Ollama</option>
+              </select>
+            </div>
+            <div id="aiKeyRow" class="wo-setting-row wo-hidden">
+              <label for="settingApiKey">API Key</label>
+              <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
+            </div>
+            <div id="aiModelRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
+              <label for="settingModelSelect">Model</label>
+              <div class="wo-model-controls">
+                <div class="wo-model-select-row">
+                  <select id="settingModelSelect" aria-label="Preset or loaded models"></select>
+                  <button id="loadModelsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Load Models</button>
+                </div>
+                <input id="settingModel" type="text" placeholder="Or enter exact model ID (e.g. claude-opus-4-6)" />
+              </div>
+            </div>
+            <div id="aiBaseUrlRow" class="wo-setting-row wo-hidden">
+              <label for="settingBaseUrl">Ollama URL</label>
+              <input id="settingBaseUrl" type="text" placeholder="http://localhost:11434" />
+            </div>
+            <div id="aiTestRow" class="wo-setting-row wo-hidden">
+              <button id="testAiBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
+              <span id="testAiStatus" class="wo-setting-status"></span>
+            </div>
+          </section>
+        </div>
+
+        <div class="wo-modal-foot">
+          <button id="saveSettingsBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden Browser File Inputs -->
+    <input id="browserFileInput" type="file" accept=".md,.markdown,.txt" class="wo-hidden" />
+    <input id="imageFileInput" type="file" accept="image/*" multiple class="wo-hidden" />
+
+    <!-- Toast Stack -->
+    <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
+  </div>
+
+  <script>
+/*__INLINE_JS__*/
+  </script>
+</body>
+</html>
