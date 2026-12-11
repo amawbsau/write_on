@@ -1,8 +1,13 @@
 /*
  * Write_On Commands
- * The command registry (docs/reviews/2026-12-11-ui-slices.md, slice 5): every toolbar, menu and
- * global-shortcut action once, with the controls that run it and its shortcut. The palette lists
- * and fuzzy-matches it; the global shortcuts look their key up in it.
+ * The command registry (docs/reviews/2026-12-11-ui-slices.md, slices 5 and 5b): every toolbar,
+ * menu, editing and global-shortcut action once, with the controls it clicks (or the action it
+ * runs) and its shortcut. The palette lists and fuzzy-matches it; the global shortcuts look their
+ * key up in it; Settings lists its shortcuts; the menus and tooltips take their key labels from it.
+ *
+ * An editing command names its action in `run` and, where it has one, its condition in `when`;
+ * the app answers both. `palette: false` keeps a keyboard-only command out of the palette, and
+ * `moreKeys` gives a command a second shortcut.
  */
 (function (root) {
   'use strict';
@@ -43,8 +48,22 @@
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
     command('publish.ghost', 'Publish', 'Publish to gwilym.blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
-    command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin'])
+    command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
+    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
+    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
+    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/' }),
+    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false }),
+    command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G' }),
+    command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O' }),
+    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false }),
+    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false }),
+    command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false }),
+    command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
+    command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false })
   ];
+
+  var MAC_SYMBOLS = { Alt: '⌥', Shift: '⇧', Mod: '⌘' };
+  var MAC_KEYS = { Enter: '↩' };
 
   /** True on macOS and iOS, where shortcuts use Cmd and are shown as symbols. */
   function isMac(platform) {
@@ -55,22 +74,60 @@
   function keyLabel(keys, mac) {
     if (!keys) return '';
     var parts = keys.split('+');
-    var last = parts[parts.length - 1];
-    if (!mac) return parts.map(function (p) { return p === 'Mod' ? 'Ctrl' : p; }).join('+');
-    return (parts.indexOf('Shift') !== -1 ? '⇧' : '') + '⌘' + last;
+    var last = parts.pop();
+    if (!mac) return parts.map(function (p) { return p === 'Mod' ? 'Ctrl' : p; }).concat(last).join('+');
+    var mods = ['Alt', 'Shift', 'Mod'].filter(function (p) { return parts.indexOf(p) !== -1; });
+    return mods.map(function (p) { return MAC_SYMBOLS[p]; }).join('') + (MAC_KEYS[last] || last);
   }
 
-  /** A key press as the registry writes it ('Mod+Shift+S'), or '' when it is no Ctrl/Cmd chord. */
+  /** Every shortcut a command has, its main one first. */
+  function allKeys(c) {
+    return (c.keys ? [c.keys] : []).concat(c.moreKeys || []);
+  }
+
+  /**
+   * The key as the registry writes it: brackets by their place on the keyboard (Option+[ types
+   * a quote on a Mac), Shift+/ as /, other characters in capitals, named keys as they are.
+   */
+  function keyName(ev) {
+    var bracket = { BracketLeft: '[', BracketRight: ']' }[ev.code];
+    if (bracket) return bracket;
+    if (ev.key === '?') return '/';
+    return ev.key.length === 1 ? ev.key.toUpperCase() : ev.key;
+  }
+
+  /** A key press as the registry writes it ('Mod+Shift+S', 'Alt+]'), or '' when it is no chord. */
   function chord(ev) {
-    if (!ev.key || ev.altKey || !(ev.ctrlKey || ev.metaKey)) return '';
-    return 'Mod+' + (ev.shiftKey ? 'Shift+' : '') + ev.key.toUpperCase();
+    if (!ev.key) return '';
+    var mod = ev.ctrlKey || ev.metaKey;
+    if (mod && !ev.altKey) return 'Mod+' + (ev.shiftKey ? 'Shift+' : '') + keyName(ev);
+    if (ev.altKey && !mod) return 'Alt+' + keyName(ev);
+    return '';
   }
 
-  /** The command a key press runs, or null. */
-  function forKey(list, ev) {
+  /**
+   * The command a key press runs, or null. A command with a `when` runs only when `when(name)`
+   * says so; with no `when` to ask, it does not run.
+   */
+  function forKey(list, ev, when) {
     var pressed = chord(ev);
     if (!pressed) return null;
-    return list.filter(function (c) { return c.keys === pressed; })[0] || null;
+    var holds = when || function () { return false; };
+    return list.filter(function (c) {
+      return allKeys(c).indexOf(pressed) !== -1 && (!c.when || holds(c.when));
+    })[0] || null;
+  }
+
+  /** Whether the palette lists a command: all but the keyboard-only ones. */
+  function inPalette(c) {
+    return c.palette !== false;
+  }
+
+  /** The Shortcuts list: every command with a shortcut, in registry order, with all its keys. */
+  function shortcuts(list) {
+    return list.filter(function (c) { return c.keys; }).map(function (c) {
+      return { id: c.id, label: c.label, keys: allKeys(c) };
+    });
   }
 
   function isPaletteKey(ev) {
@@ -146,7 +203,10 @@
     COMMANDS: COMMANDS,
     isMac: isMac,
     keyLabel: keyLabel,
+    allKeys: allKeys,
     forKey: forKey,
+    inPalette: inPalette,
+    shortcuts: shortcuts,
     isPaletteKey: isPaletteKey,
     score: score,
     search: search,

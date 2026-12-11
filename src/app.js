@@ -6313,14 +6313,145 @@
   // Command palette (Ctrl+K / Cmd+K): the registry in src/commands.js, grouped and fuzzy-matched.
   var palette = { results: [], index: -1 };
 
-  /** Run a command as its controls do: open its draft, or click each control in turn. */
+  function inFormField() {
+    var ae = document.activeElement;
+    return Boolean(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+  }
+
+  /** A form field other than the source view's text area. */
+  function inOtherFormField(ae) {
+    var tag = ae ? ae.tagName : '';
+    return tag === 'INPUT' || tag === 'SELECT' || (tag === 'TEXTAREA' && !state.sourceMode);
+  }
+
+  /** The focus or the selection is in one of the page's paragraphs. */
+  function inPageText(ae) {
+    if (ae && ae.classList && ae.classList.contains('wo-editable')) return true;
+    return Boolean(state.selectionState && state.selectionState.editable);
+  }
+
+  /** Bold and Italic: in the page (or the source), never in another form field. */
+  function canFormat() {
+    var ae = document.activeElement;
+    if (inOtherFormField(ae)) return false;
+    return Boolean(state.sourceMode || state.multiBlockSelection || inPageText(ae));
+  }
+
+  // The `when` of each registered editing command (src/commands.js), as the app answers it.
+  var commandConditions = {
+    canUndo: function () { return !inFormField() && state.undoStack.length > 0; },
+    canRedo: function () { return !inFormField() && state.redoStack.length > 0; },
+    canFormat: canFormat,
+    altOpen: function () { return Boolean(state.altTarget); }
+  };
+
+  function commandHolds(name) {
+    return Boolean(commandConditions[name] && commandConditions[name]());
+  }
+
+  /** Alt+[ / Alt+]: the open alternative, else the hovered one, else the caret's paragraph. */
+  function flipTake(delta) {
+    var target = state.altTarget;
+    if (target) {
+      if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
+      else cycleBlockAlt(target.blockId, delta);
+    } else if (state.hoveredAlt) {
+      cycleInlineAlt(state.hoveredAlt.blockId, state.hoveredAlt.altId, delta);
+    } else if (state.activeBlockId) {
+      flipTakeInBlock(state.activeBlockId, delta);
+    }
+  }
+
+  /** A paragraph's own takes if it has some, else its first inline alternative. */
+  function flipTakeInBlock(blockId, delta) {
+    var blk = findBlock(activeDoc(), blockId);
+    if (blk && blk.variants.length > 1) {
+      cycleBlockAlt(blk.id, delta);
+      return;
+    }
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    var firstAlt = blockEl ? blockEl.querySelector('.wo-alt') : null;
+    if (firstAlt) cycleInlineAlt(blockId, firstAlt.getAttribute('data-alt-id'), delta);
+  }
+
+  // The action each registered editing command runs (`run` in src/commands.js).
+  var commandActions = {
+    undo: performUndo,
+    redo: performRedo,
+    inlineAlt: function () {
+      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
+      if (selInfo) makeInlineAltFromSelection(selInfo);
+      else if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
+    },
+    paragraphAlt: function () {
+      if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
+    },
+    ghost: ghostSelectionOrActiveBlock,
+    sweep: function () { sweepSelectionOrBlockToOverflow(); },
+    bold: function () { toggleFormatOnSelection('**'); },
+    italic: function () { toggleFormatOnSelection('*'); },
+    settle: function () { settleActiveAlt(false); },
+    flipPrevious: function () { flipTake(-1); },
+    flipNext: function () { flipTake(1); }
+  };
+
+  /** Run a command: open its draft, run its action, or click each of its controls in turn. */
   function runCommand(cmd) {
     if (cmd.draftId) {
       switchDraft(cmd.draftId);
       return;
     }
+    if (cmd.run) {
+      commandActions[cmd.run]();
+      return;
+    }
     cmd.controls.forEach(function (id) {
       if (el(id)) el(id).click();
+    });
+  }
+
+  /** A shortcut's label on this platform: Ctrl+… or the macOS symbols. */
+  function shortcutLabel(keys) {
+    return Commands.keyLabel(keys, Commands.isMac(navigator.platform));
+  }
+
+  /**
+   * Write each shortcut beside the controls that run it, from the registry: into a menu item's
+   * <kbd>, or at the end of a toolbar button's tooltip.
+   */
+  function labelShortcuts() {
+    Commands.COMMANDS.forEach(function (cmd) {
+      if (!cmd.keys) return;
+      cmd.controls.forEach(function (id) {
+        var node = el(id);
+        if (!node) return;
+        var kbd = node.querySelector('kbd');
+        if (kbd) kbd.textContent = shortcutLabel(cmd.keys);
+        else if (node.title) node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
+      });
+    });
+  }
+
+  /** The Shortcuts list in Settings: every registered shortcut, each key once. */
+  function renderShortcutsList() {
+    var list = el('shortcutsList');
+    if (!list) return;
+    list.textContent = '';
+    Commands.shortcuts(Commands.COMMANDS).forEach(function (item) {
+      var row = document.createElement('li');
+      row.className = 'wo-shortcut-row';
+      var label = document.createElement('span');
+      label.textContent = item.label;
+      row.appendChild(label);
+      var keys = document.createElement('span');
+      keys.className = 'wo-shortcut-keys';
+      item.keys.forEach(function (k) {
+        var kbd = document.createElement('kbd');
+        kbd.textContent = shortcutLabel(k);
+        keys.appendChild(kbd);
+      });
+      row.appendChild(keys);
+      list.appendChild(row);
     });
   }
 
@@ -6350,7 +6481,8 @@
   }
 
   function renderPalette() {
-    var groups = Commands.search(Commands.COMMANDS.concat(Commands.draftCommands(state.docs, state.activeDocId)), el('paletteInput').value);
+    var listed = Commands.COMMANDS.filter(Commands.inPalette).concat(Commands.draftCommands(state.docs, state.activeDocId));
+    var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
     var list = el('paletteList');
     var n = 0;
@@ -9277,7 +9409,6 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
-      var mod = ev.ctrlKey || ev.metaKey;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -9318,102 +9449,10 @@
         }
       }
 
-      var registered = Commands.forKey(Commands.COMMANDS, ev);
+      var registered = Commands.forKey(Commands.COMMANDS, ev, commandHolds);
       if (registered) {
         ev.preventDefault();
         runCommand(registered);
-        return;
-      }
-
-      if (mod && ev.key.toLowerCase() === 'z' && !ev.shiftKey) {
-        var ae = document.activeElement;
-        var isFormInput = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
-        if (!isFormInput && state.undoStack.length > 0) {
-          ev.preventDefault();
-          performUndo();
-          return;
-        }
-      }
-
-      if (mod && ((ev.key.toLowerCase() === 'y' && !ev.shiftKey) || (ev.key.toLowerCase() === 'z' && ev.shiftKey))) {
-        var aeRedo = document.activeElement;
-        var isFormRedo = aeRedo && (aeRedo.tagName === 'INPUT' || aeRedo.tagName === 'TEXTAREA');
-        if (!isFormRedo && state.redoStack.length > 0) {
-          ev.preventDefault();
-          performRedo();
-          return;
-        }
-      }
-
-      if (mod && ev.key === '/' && ev.shiftKey) {
-        ev.preventDefault();
-        if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
-        return;
-      }
-
-      if (mod && ev.key === '/' && !ev.shiftKey) {
-        ev.preventDefault();
-        var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
-        if (selInfo) makeInlineAltFromSelection(selInfo);
-        else if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'g') {
-        ev.preventDefault();
-        ghostSelectionOrActiveBlock();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'o') {
-        ev.preventDefault();
-        sweepSelectionOrBlockToOverflow();
-        return;
-      }
-
-      if (mod && !ev.shiftKey && !ev.altKey && (ev.key.toLowerCase() === 'b' || ev.key.toLowerCase() === 'i')) {
-        var aeFmt = document.activeElement;
-        var inNonEditorForm =
-          aeFmt &&
-          (aeFmt.tagName === 'INPUT' || aeFmt.tagName === 'SELECT' || (aeFmt.tagName === 'TEXTAREA' && !state.sourceMode));
-        if (
-          !inNonEditorForm &&
-          (state.sourceMode ||
-            state.multiBlockSelection ||
-            (aeFmt && aeFmt.classList && aeFmt.classList.contains('wo-editable')) ||
-            (state.selectionState && state.selectionState.editable))
-        ) {
-          ev.preventDefault();
-          toggleFormatOnSelection(ev.key.toLowerCase() === 'b' ? '**' : '*');
-          return;
-        }
-      }
-
-      if (mod && ev.key === 'Enter' && state.altTarget) {
-        ev.preventDefault();
-        settleActiveAlt(false);
-        return;
-      }
-
-      // Cycle active alternative with Alt+[ / Alt+] (including iPad Magic Keyboard Option+Bracket codes) or while hovering .wo-alt with Up/Down
-      if (ev.altKey && (ev.key === ']' || ev.key === '[' || ev.code === 'BracketRight' || ev.code === 'BracketLeft')) {
-        ev.preventDefault();
-        var delta = (ev.key === ']' || ev.code === 'BracketRight') ? 1 : -1;
-        if (state.altTarget) {
-          if (state.altTarget.mode === 'inline') cycleInlineAlt(state.altTarget.blockId, state.altTarget.altId, delta);
-          else cycleBlockAlt(state.altTarget.blockId, delta);
-        } else if (state.hoveredAlt) {
-          cycleInlineAlt(state.hoveredAlt.blockId, state.hoveredAlt.altId, delta);
-        } else if (state.activeBlockId) {
-          var blk = findBlock(activeDoc(), state.activeBlockId);
-          if (blk && blk.variants.length > 1) {
-            cycleBlockAlt(blk.id, delta);
-          } else {
-            var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + state.activeBlockId + '"]');
-            var firstAlt = blockEl ? blockEl.querySelector('.wo-alt') : null;
-            if (firstAlt) cycleInlineAlt(state.activeBlockId, firstAlt.getAttribute('data-alt-id'), delta);
-          }
-        }
         return;
       }
 
@@ -9453,6 +9492,8 @@
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    labelShortcuts();
+    renderShortcutsList();
     syncFaviconForColorScheme();
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       try {

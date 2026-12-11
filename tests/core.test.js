@@ -1195,3 +1195,12 @@ test('Unit: offline spellcheck engine & light/dark adaptive SVG favicons', funct
   assert.equal(darkPng[0], 0x89);
   assert.equal(darkPng[1], 0x50);
 });
+
+test('model aliases: every provider keeps an exact model id, and knows its short names', function () {
+  assert.equal(Core.normalizeModelAlias('openai', '4o'), 'gpt-4o');
+  assert.equal(Core.normalizeModelAlias('openai', 'GPT4o'), 'gpt-4o');
+  assert.equal(Core.normalizeModelAlias('openai', 'gpt-4.1'), 'gpt-4.1');
+  assert.equal(Core.normalizeModelAlias('gemini', 'gemini-2.0-flash'), 'gemini-2.0-flash');
+  assert.equal(Core.normalizeModelAlias('ollama', 'mistral'), 'mistral');
+  assert.equal(Core.normalizeModelAlias('none', ' raw '), 'raw');
+});

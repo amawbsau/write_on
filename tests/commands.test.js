@@ -12,15 +12,16 @@ function key(k, mods) {
   return { key: k, ctrlKey: Boolean(m.ctrl), metaKey: Boolean(m.meta), shiftKey: Boolean(m.shift), altKey: Boolean(m.alt) };
 }
 
-test('every command is registered once, in a known group, with a control to run it', function () {
+test('every command is registered once, in a known group, with a control to click or an action to run', function () {
   var ids = Commands.COMMANDS.map(function (c) { return c.id; });
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
   Commands.COMMANDS.forEach(function (c) {
     assert.ok(Commands.GROUPS.indexOf(c.group) !== -1, c.id + ' has a known group');
     assert.ok(c.label, c.id + ' has a label');
-    assert.ok(Array.isArray(c.controls) && c.controls.length > 0, c.id + ' names the controls it clicks');
+    assert.ok(Array.isArray(c.controls), c.id + ' lists its controls');
+    assert.ok(c.controls.length > 0 || c.run, c.id + ' clicks a control or runs an action');
   });
-  var keys = Commands.COMMANDS.filter(function (c) { return c.keys; }).map(function (c) { return c.keys; });
+  var keys = Commands.COMMANDS.reduce(function (all, c) { return all.concat(Commands.allKeys(c)); }, []);
   assert.equal(new Set(keys).size, keys.length, 'no two commands share a shortcut');
   assert.deepEqual(Commands.GROUPS, ['Actions', 'Drafts', 'Settings', 'Publish']);
 });
@@ -32,6 +33,11 @@ test('a shortcut reads Ctrl+… on Windows and Linux, and as macOS symbols on a 
   assert.equal(Commands.keyLabel('Mod+K', true), '⌘K');
   assert.equal(Commands.keyLabel('', false), '');
   assert.equal(Commands.keyLabel(undefined, true), '');
+  assert.equal(Commands.keyLabel('Alt+]', false), 'Alt+]');
+  assert.equal(Commands.keyLabel('Alt+[', true), '⌥[');
+  assert.equal(Commands.keyLabel('Mod+Enter', false), 'Ctrl+Enter');
+  assert.equal(Commands.keyLabel('Mod+Enter', true), '⌘↩');
+  assert.equal(Commands.keyLabel('Mod+Shift+/', true), '⇧⌘/');
 });
 
 test('Mac is told apart from the rest by the platform string', function () {
@@ -50,6 +56,73 @@ test('a key press finds its command: Ctrl or Cmd, Shift exactly, never with Alt'
   assert.equal(Commands.forKey(list, key('s', { ctrl: true, alt: true })), null, 'Alt is something else');
   assert.equal(Commands.forKey(list, key('q', { ctrl: true })), null, 'nothing registered');
   assert.equal(Commands.forKey(list, { ctrlKey: true }), null, 'no key at all');
+});
+
+test('the editing shortcuts are registered, each key once, with what they run', function () {
+  var expected = {
+    'Mod+Z': 'edit.undo', 'Mod+Y': 'edit.redo', 'Mod+Shift+Z': 'edit.redo',
+    'Mod+/': 'alt.inline', 'Mod+Shift+/': 'alt.paragraph', 'Mod+Shift+G': 'edit.ghost',
+    'Mod+Shift+O': 'edit.sweep', 'Mod+B': 'format.bold', 'Mod+I': 'format.italic',
+    'Mod+Enter': 'alt.settle', 'Alt+[': 'alt.previous', 'Alt+]': 'alt.next'
+  };
+  Object.keys(expected).forEach(function (k) {
+    var owner = Commands.COMMANDS.filter(function (c) { return Commands.allKeys(c).indexOf(k) !== -1; });
+    assert.deepEqual(owner.map(function (c) { return c.id; }), [expected[k]], k + ' belongs to ' + expected[k]);
+    assert.ok(owner[0].run, expected[k] + ' runs an action');
+  });
+});
+
+test('a key press finds editing commands too: Alt with brackets, Enter, Shift+/ typed as ?', function () {
+  var list = Commands.COMMANDS;
+  var open = function () { return true; };
+  assert.equal(Commands.forKey(list, key('z', { ctrl: true }), open).id, 'edit.undo');
+  assert.equal(Commands.forKey(list, key('Z', { meta: true, shift: true }), open).id, 'edit.redo');
+  assert.equal(Commands.forKey(list, key('y', { ctrl: true }), open).id, 'edit.redo');
+  assert.equal(Commands.forKey(list, key('/', { ctrl: true }), open).id, 'alt.inline');
+  assert.equal(Commands.forKey(list, key('/', { ctrl: true, shift: true }), open).id, 'alt.paragraph');
+  assert.equal(Commands.forKey(list, key('?', { ctrl: true, shift: true }), open).id, 'alt.paragraph', 'Shift+/ arrives as ?');
+  assert.equal(Commands.forKey(list, key('Enter', { ctrl: true }), open).id, 'alt.settle');
+  assert.equal(Commands.forKey(list, key(']', { alt: true })).id, 'alt.next');
+  assert.equal(Commands.forKey(list, { key: '\u2018', code: 'BracketRight', altKey: true }).id, 'alt.next', 'Option+] on a Mac');
+  assert.equal(Commands.forKey(list, { key: '\u201c', code: 'BracketLeft', altKey: true }).id, 'alt.previous');
+  assert.equal(Commands.forKey(list, key('x', { alt: true })), null, 'Alt with anything else is no command');
+});
+
+test('a command with a when runs only when the app says so', function () {
+  var list = Commands.COMMANDS;
+  var asked = [];
+  var never = function (name) { asked.push(name); return false; };
+  assert.equal(Commands.forKey(list, key('z', { ctrl: true }), never), null, 'nothing to undo, or in a form field');
+  assert.deepEqual(asked, ['canUndo']);
+  assert.equal(Commands.forKey(list, key('b', { ctrl: true }), never), null);
+  assert.equal(Commands.forKey(list, key('Enter', { ctrl: true }), never), null);
+  assert.equal(Commands.forKey(list, key('z', { ctrl: true })), null, 'with nobody to answer, a when is false');
+  assert.equal(Commands.forKey(list, key('s', { ctrl: true }), never).id, 'file.save', 'a command without a when always runs');
+});
+
+test('the palette lists the editing commands that make sense without the keyboard', function () {
+  var listed = Commands.COMMANDS.filter(Commands.inPalette).map(function (c) { return c.id; });
+  ['edit.undo', 'edit.redo', 'edit.ghost', 'edit.sweep', 'alt.inline', 'file.save'].forEach(function (id) {
+    assert.ok(listed.indexOf(id) !== -1, id + ' is in the palette');
+  });
+  ['alt.paragraph', 'format.bold', 'format.italic', 'alt.settle', 'alt.next', 'alt.previous'].forEach(function (id) {
+    assert.equal(listed.indexOf(id), -1, id + ' is keyboard only');
+  });
+  var undo = Commands.COMMANDS.filter(function (c) { return c.id === 'edit.undo'; })[0];
+  assert.equal(undo.group, 'Actions');
+});
+
+test('the shortcuts list has every registered command with a key, and its keys', function () {
+  var list = [
+    { id: 'a', label: 'Save', keys: 'Mod+S', controls: ['x'] },
+    { id: 'b', label: 'Image', controls: ['x'] },
+    { id: 'c', label: 'Redo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], controls: [], run: 'redo' }
+  ];
+  assert.deepEqual(Commands.shortcuts(list), [
+    { id: 'a', label: 'Save', keys: ['Mod+S'] },
+    { id: 'c', label: 'Redo', keys: ['Mod+Y', 'Mod+Shift+Z'] }
+  ]);
+  assert.deepEqual(Commands.allKeys({ id: 'b' }), []);
 });
 
 test('the palette opens on Ctrl+K or Cmd+K, and on nothing else', function () {
