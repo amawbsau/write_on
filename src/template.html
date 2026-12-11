@@ -371,63 +371,73 @@
         <div class="wo-drawer-header">
           <div>
             <h2>The Lab</h2>
-            <p class="wo-drawer-sub">Trim excess, test classic style guides, and shape rhythm &amp; spine.</p>
+            <p class="wo-drawer-sub">Things worth a look in this draft.</p>
           </div>
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab" aria-label="Close The Lab">×</button>
         </div>
 
+        <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
-          <div class="wo-lab-section-title">
-            <span>Trim Preview</span>
-            <span id="labTrimSourceTag" class="wo-pill-tag">Offline</span>
-          </div>
-          <div class="wo-trim-buttons">
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="10" type="button">Slight 10%</button>
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="20" type="button">Tighten 20%</button>
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="35" type="button">Sharper 35%</button>
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="50" type="button">Half 50%</button>
-          </div>
-          <div class="wo-card-actions">
-            <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk Through Cuts In-Page →</button>
-          </div>
-          <div id="labTrimResults" class="wo-lab-trim-list"></div>
-        </div>
-
-        <div id="labStyleGuidesSection" class="wo-lab-section">
-          <div class="wo-lab-section-title">
-            <span>Editorial Style Guides</span>
-            <button id="aiStyleReviewBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Run AI review using active style guides">Deepen w/ AI</button>
-          </div>
-          <div id="styleGuideChips" class="wo-guide-chips">
-            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="orwell" type="button">Orwell: 6 Rules</button>
-            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="economist" type="button">The Economist</button>
-            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="strunk" type="button">Strunk &amp; White</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="zinsser" type="button">Zinsser</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="tufte" type="button">Tufte</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="plain" type="button">Plain English</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="hemingway" type="button">Hemingway</button>
-          </div>
-          <div id="styleScorecardGrid" class="wo-style-scorecard"></div>
-          <div id="styleFindingsList" class="wo-drawer-list"></div>
-        </div>
-
-        <div id="labCraftSection" class="wo-lab-section">
-          <div class="wo-lab-section-title">Craft &amp; Rhythm Lenses</div>
-          <div class="wo-craft-toggles">
-            <label class="wo-craft-check"><input id="craftCadenceToggle" type="checkbox" /><span>Cadence &amp; Breath Map</span></label>
-            <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
-            <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
-            <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
-            <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
-          </div>
-          <div id="echoRadarList" class="wo-drawer-list"></div>
-        </div>
-
-        <div class="wo-lab-section">
-          <div class="wo-lab-section-title">Prose Lens</div>
-          <div id="labCountsGrid" class="wo-lab-counts"></div>
+          <div class="wo-lab-section-title">Worth a look</div>
           <div id="labFindingsList" class="wo-drawer-list"></div>
+          <p id="labLegend" class="wo-lab-legend"><span class="wo-lab-legend-bar is-high" aria-hidden="true"></span>A red bar beside a paragraph: a very long sentence. <span class="wo-lab-legend-bar is-warn" aria-hidden="true"></span>Amber: a long sentence or a word twice.</p>
         </div>
+
+        <details class="wo-lab-fold">
+          <summary>Trim</summary>
+          <div class="wo-lab-section">
+            <div class="wo-lab-section-title">
+              <span>Trim Preview</span>
+              <span id="labTrimSourceTag" class="wo-pill-tag">Offline</span>
+            </div>
+            <div class="wo-trim-buttons">
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="10" type="button">Slight 10%</button>
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="20" type="button">Tighten 20%</button>
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="35" type="button">Sharper 35%</button>
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="50" type="button">Half 50%</button>
+            </div>
+            <div class="wo-card-actions">
+              <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk Through Cuts In-Page →</button>
+            </div>
+            <div id="labTrimResults" class="wo-lab-trim-list"></div>
+          </div>
+        </details>
+
+        <details class="wo-lab-fold">
+          <summary>Style guides</summary>
+          <div id="labStyleGuidesSection" class="wo-lab-section">
+            <div class="wo-lab-section-title">
+              <span>Editorial Style Guides</span>
+              <button id="aiStyleReviewBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Run AI review using active style guides">Deepen w/ AI</button>
+            </div>
+            <div id="styleGuideChips" class="wo-guide-chips">
+              <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="orwell" type="button">Orwell: 6 Rules</button>
+              <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="economist" type="button">The Economist</button>
+              <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="strunk" type="button">Strunk &amp; White</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="zinsser" type="button">Zinsser</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="tufte" type="button">Tufte</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="plain" type="button">Plain English</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="hemingway" type="button">Hemingway</button>
+            </div>
+            <div id="styleScorecardGrid" class="wo-style-scorecard"></div>
+            <div id="styleFindingsList" class="wo-drawer-list"></div>
+          </div>
+        </details>
+
+        <details class="wo-lab-fold">
+          <summary>Craft lenses</summary>
+          <div id="labCraftSection" class="wo-lab-section">
+            <div class="wo-lab-section-title">Craft &amp; Rhythm Lenses</div>
+            <div class="wo-craft-toggles">
+              <label class="wo-craft-check"><input id="craftCadenceToggle" type="checkbox" /><span>Cadence &amp; Breath Map</span></label>
+              <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
+              <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
+              <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
+              <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
+            </div>
+            <div id="echoRadarList" class="wo-drawer-list"></div>
+          </div>
+        </details>
       </aside>
     </div>
 

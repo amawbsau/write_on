@@ -910,3 +910,40 @@ function publishGeometry(page) {
     }
   });
 });
+
+// Slice 9: the Lab opens on its scores and the findings worth a look; the rest is folded below.
+[DESKTOP, PHONE].forEach(function (viewport) {
+  test('at ' + viewport.width + ' px the Lab shows its scores and first finding, painted, with the rest folded below', async function () {
+    var s = await openApp(viewport);
+    try {
+      await addParagraph(s.page, 'The report was written by the committee, and we just really wanted it finished.');
+      await s.page.evaluate(function () { window.WriteOnApp.toggleLabDrawer(true); });
+      var g = await s.page.evaluate(function () {
+        function painted(node) {
+          var r = node.getBoundingClientRect();
+          var hit = document.elementFromPoint(r.left + Math.min(10, r.width / 2), r.top + Math.min(10, r.height / 2));
+          return Boolean(hit) && (hit === node || node.contains(hit));
+        }
+        var scores = document.querySelectorAll('#labScores .wo-lab-score');
+        var card = document.querySelector('#labFindingsList .wo-finding-card');
+        var remedy = card.querySelector('button');
+        var fold = document.querySelector('#labDrawer details.wo-lab-fold');
+        return {
+          scores: Array.prototype.map.call(scores, painted),
+          card: painted(card),
+          remedy: remedy.getBoundingClientRect(),
+          trimShown: document.querySelector('.js-trim-btn').checkVisibility(),
+          foldBelow: fold.getBoundingClientRect().top >= card.getBoundingClientRect().bottom
+        };
+      });
+      assert.deepEqual(g.scores, [true, true, true], 'the three scores are painted');
+      assert.ok(g.card, 'the first finding is painted');
+      assert.ok(g.remedy.right <= viewport.width && g.remedy.width > 0, 'its remedy is on screen');
+      assert.equal(g.trimShown, false, 'Trim is folded away');
+      assert.ok(g.foldBelow, 'the folds are below the findings');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});

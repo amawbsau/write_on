@@ -280,7 +280,7 @@ test('the key labels in Tools, File and the toolbar tooltips come from the regis
   assert.equal(mac.doc.querySelector('#menuSaveMdAs kbd').textContent, '⇧⌘S', 'File on a Mac');
   assert.equal(mac.doc.querySelector('#spineViewBtn kbd').textContent, '⇧⌘X', 'Tools on a Mac');
   assert.equal(mac.doc.querySelector('#menuFind kbd').textContent, '⌘F');
-  assert.match(mac.doc.getElementById('labToggleBtn').title, /^Lab: findings worth a look \(⇧⌘L\)$/, 'a toolbar tooltip');
+  assert.match(mac.doc.getElementById('labToggleBtn').title, /^Lab: \d+ findings? worth a look \(⇧⌘L\)$/, 'a toolbar tooltip');
   assert.match(mac.doc.getElementById('publishModalBtn').title, /\(⇧⌘B\)$/);
   assert.doesNotMatch(mac.doc.getElementById('chromeToggleBtn').title, /Ctrl/);
   var shortcuts = mac.doc.getElementById('shortcutsList').textContent;

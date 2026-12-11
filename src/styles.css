@@ -1756,10 +1756,69 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   margin: 4px 0 7px;
 }
 
-.wo-lab-counts {
+/* The Lab (slice 9): three plain scores, the findings worth a look, then the rest folded away. */
+.wo-lab-scores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.wo-lab-score {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  background: var(--wo-sheet);
+}
+
+.wo-lab-score-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--wo-ink);
+}
+
+.wo-lab-score-label {
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-lab-legend {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-lab-legend-bar {
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border-radius: 2px;
+  background: rgba(200, 109, 31, 0.45);
+}
+
+.wo-lab-legend-bar.is-high {
+  background: var(--wo-danger);
+}
+
+.wo-lab-fold {
+  border-top: 1px solid var(--wo-border);
+  padding-top: 8px;
+}
+
+.wo-lab-fold > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+  padding: 4px 0;
+}
+
+.wo-lab-fold > .wo-lab-section {
+  border-top: none;
 }
 
 .wo-count-chip {
@@ -1781,7 +1840,8 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   border-color: var(--wo-accent);
 }
 
-.wo-finding-kind {
+.wo-finding-kind,
+.wo-finding-place {
   display: inline-block;
   font-size: 10.5px;
   font-weight: 700;
@@ -1793,7 +1853,8 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   color: var(--wo-accent);
 }
 
-.wo-finding-kind.is-high {
+.wo-finding-kind.is-high,
+.wo-finding-place.is-high {
   background: var(--wo-danger-wash);
   color: var(--wo-danger);
 }
