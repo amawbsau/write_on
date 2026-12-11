@@ -80,3 +80,35 @@ test('the window never leaves the app page, and links open no new app window', {
     await s.app.close();
   }
 });
+
+test('the bridge\'s clipboard, spelling and zoom calls answer (the APIs an Electron upgrade can move)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    var result = await s.win.evaluate(async function () {
+      var api = window.electronAPI;
+      await api.writeClipboardText('Write_On clipboard check');
+      var clip = await api.readClipboardText();
+      var spellOff = await api.setSpellcheck(false);
+      var spellOn = await api.setSpellcheck(true);
+      var added = await api.addSpellWord('Writeonish');
+      var zoomed = await api.windowAction('zoomIn');
+      var reset = await api.windowAction('resetZoom');
+      return { clip: clip, spellOff: spellOff, spellOn: spellOn, added: added, zoomed: zoomed, reset: reset };
+    });
+    assert.deepEqual(result, {
+      clip: 'Write_On clipboard check',
+      spellOff: false,
+      spellOn: true,
+      added: true,
+      zoomed: true,
+      reset: true
+    });
+    var zoom = await s.app.evaluate(function (electron) {
+      return electron.BrowserWindow.getAllWindows()[0].webContents.getZoomLevel();
+    });
+    assert.equal(zoom, 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});

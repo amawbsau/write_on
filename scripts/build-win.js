@@ -3,7 +3,7 @@
 var path = require('path');
 var fs = require('fs');
 var execFileSync = require('child_process').execFileSync;
-var packager = require('@electron/packager');
+var packager = require('@electron/packager').packager; // a named export since packager 19
 
 var SHIPPED = /^\/(electron(\/(main|preload|navigation)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/;
 
