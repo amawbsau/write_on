@@ -679,3 +679,68 @@ test('on a phone, Ctrl+H shows find and replace within the screen', async functi
     await s.context.close();
   }
 });
+
+/** Where the popover, its pointer and the word it names are on the screen. */
+function altGeometry(page) {
+  return page.evaluate(function () {
+    var box = function (n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, cx: r.left + r.width / 2 }; };
+    var pop = document.getElementById('altPopover');
+    var pointer = pop.querySelector('.wo-alt-pointer');
+    var target = window.WriteOnApp.getState().altTarget;
+    var word = document.querySelectorAll('.wo-block[data-block-id="' + target.blockId + '"] .wo-alt')[target.domOrder];
+    return { pop: box(pop), pointer: box(pointer), word: box(word), vw: innerWidth, vh: innerHeight };
+  });
+}
+
+function inside(g) {
+  return g.pop.left >= 0 && g.pop.right <= g.vw && g.pop.top >= 0 && g.pop.bottom <= g.vh;
+}
+
+test('the alternatives popover opens under the word, its pointer at the word, inside the viewport', async function () {
+  var s = await openApp(DESKTOP);
+  try {
+    await s.page.click('.wo-alt');
+    var g = await altGeometry(s.page);
+    assert.ok(inside(g), 'inside the viewport: ' + JSON.stringify(g));
+    assert.ok(g.pop.top >= g.word.bottom && g.pop.top - g.word.bottom <= 16, 'just under the word: ' + JSON.stringify(g));
+    assert.ok(Math.abs(g.pointer.cx - g.word.cx) <= 2, 'the pointer is at the word: ' + JSON.stringify(g));
+    assert.ok(g.pop.left > 100, 'not docked at the left edge: ' + JSON.stringify(g));
+    assert.equal(await paintedAtCentre(s.page, 'altSettleBtn'), true);
+    assert.match(await s.page.textContent('#altSettleBtn'), /^Keep “earlier”$/);
+
+    // More opens a painted menu inside the window.
+    await s.page.click('#altMoreBtn');
+    assert.equal(await paintedAtCentre(s.page, 'altStashUnusedBtn'), true);
+    await s.page.keyboard.press('Escape');
+
+    // A word near the foot of the window: the popover opens above it.
+    await s.page.setViewportSize({ width: DESKTOP.width, height: 420 });
+    await s.page.evaluate(function () {
+      var alts = document.querySelectorAll('.wo-alt');
+      var last = alts[alts.length - 1];
+      last.scrollIntoView({ block: 'end' });
+      window.scrollBy(0, 0);
+    });
+    var alts = await s.page.$$('.wo-alt');
+    await alts[alts.length - 1].click();
+    var low = await altGeometry(s.page);
+    assert.ok(inside(low), 'inside the viewport: ' + JSON.stringify(low));
+    assert.ok(Math.abs(low.pointer.cx - low.word.cx) <= 2, 'the pointer is at the word: ' + JSON.stringify(low));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, the alternatives popover fits the screen and points at the word', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.click('.wo-alt');
+    var g = await altGeometry(s.page);
+    assert.ok(inside(g), 'inside the screen: ' + JSON.stringify(g));
+    assert.ok(Math.abs(g.pointer.cx - g.word.cx) <= 2, 'the pointer is at the word: ' + JSON.stringify(g));
+    assert.equal(await paintedAtCentre(s.page, 'altSettleBtn'), true);
+  } finally {
+    await s.context.close();
+  }
+});

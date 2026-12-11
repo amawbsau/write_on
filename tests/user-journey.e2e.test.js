@@ -365,7 +365,7 @@ test('E2E Workflow 1: Simulated user exercises inline & paragraph alternatives w
 
   // Switch to Paragraph tab & compare Blind A/B then settle with Ctrl+Enter
   user.click('#altTabParagraph');
-  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Paragraph Alternatives');
+  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Paragraph · 2 takes');
   user.typeIntoInput('#altNewInput', 'A distinct second paragraph take for comparison.');
   user.submitForm('#altAddForm');
   assert.equal(App.getDoc().blocks[1].variants.length, 2);
