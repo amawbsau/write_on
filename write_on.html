@@ -3059,6 +3059,45 @@ html.wo-frameless .wo-topbar .wo-menu {
   -webkit-app-region: no-drag;
 }
 
+/* The desktop app on Windows (slice 13). The chrome takes the system font (Segoe UI Variable on
+ * Windows 11; no font file shipped); the writing keeps its own, which html resolved already. */
+html.wo-look-windows body {
+  --wo-font-sans: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --wo-meta-font: var(--wo-font-sans);
+}
+
+/* The system accent, where Windows gives one, for focus rings and primary buttons. */
+html.wo-look-windows :focus-visible {
+  outline-color: var(--wo-system-accent, var(--wo-accent));
+}
+
+html.wo-look-windows .wo-btn-accent {
+  background: var(--wo-system-accent, var(--wo-accent));
+}
+
+/* Windows draws its caption buttons over the toolbar's end, which is where the window drags from. */
+html.wo-titlebar-overlay .wo-topbar {
+  -webkit-app-region: drag;
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px);
+}
+
+html.wo-titlebar-overlay .wo-topbar button,
+html.wo-titlebar-overlay .wo-topbar input,
+html.wo-titlebar-overlay .wo-topbar .wo-menu {
+  -webkit-app-region: no-drag;
+}
+
+/* Mica behind the window: the page lets it through and the chrome is translucent over it. The
+ * writing sheet stays solid. */
+html.wo-mica,
+html.wo-mica body {
+  background: transparent;
+}
+
+html.wo-mica .wo-topbar {
+  background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
+}
+
 /* Word-Count Plain Text Mode Toggle (data-writeon="off") */
 html[data-writeon="off"] .wo-alt {
   background: none !important;
@@ -12572,6 +12611,18 @@ html[data-high-contrast="on"] select:focus-visible {
     { id: 'gwilym-dark', name: 'Charcoal', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
   ];
 
+  /**
+   * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
+   * while it is dark. Its swatch is the one paper with the other's ink.
+   */
+  var SYSTEM_THEME = { id: 'system', name: 'System', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+
+  /** The theme the page shows for the one chosen: "System" by the system's scheme, others as they are. */
+  function resolveTheme(id, prefersDark) {
+    if (id !== SYSTEM_THEME.id) return id;
+    return prefersDark ? 'dark' : 'light';
+  }
+
   /** The alternative markers, in the order shown: the stored id and the name. */
   var MARKERS = [
     { id: 'squiggle', name: 'Squiggle and dots' },
@@ -12583,7 +12634,13 @@ html[data-high-contrast="on"] select:focus-visible {
     { id: 'underline', name: 'Underline and wash' }
   ];
 
-  var WriteOnSettingsView = { tabAfter: tabAfter, THEMES: THEMES, MARKERS: MARKERS };
+  var WriteOnSettingsView = {
+    tabAfter: tabAfter,
+    THEMES: THEMES,
+    SYSTEM_THEME: SYSTEM_THEME,
+    resolveTheme: resolveTheme,
+    MARKERS: MARKERS
+  };
 
   root.WriteOnSettingsView = WriteOnSettingsView;
   if (typeof module !== 'undefined' && module.exports) {
@@ -13598,7 +13655,7 @@ html[data-high-contrast="on"] select:focus-visible {
     applySettingsToDom();
   }
 
-  var VALID_THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var VALID_THEMES = ['system', 'light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
   var VALID_HIGHLIGHTS = ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline'];
 
@@ -13704,9 +13761,16 @@ html[data-high-contrast="on"] select:focus-visible {
     fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
   }
 
+  /** The system's dark: as the desktop app tells it, else as the page's media query says. */
+  function systemPrefersDark() {
+    if (typeof state.systemDark === 'boolean') return state.systemDark;
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
   function applySettingsToDom() {
     var html = document.documentElement;
-    var theme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+    var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+    var theme = SettingsView.resolveTheme(chosenTheme, systemPrefersDark());
     var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
     var hl = state.settings.highlight;
     if (VALID_HIGHLIGHTS.indexOf(hl) === -1) {
@@ -13719,7 +13783,7 @@ html[data-high-contrast="on"] select:focus-visible {
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', font);
     html.setAttribute('data-hl', hl);
-    checkChoice('settingTheme', theme);
+    checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
@@ -13765,6 +13829,7 @@ html[data-high-contrast="on"] select:focus-visible {
     keepFocusTimeTicking(chrome === 'minimal');
     if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
     placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), chrome === 'minimal');
+    syncTitleBarColors(theme);
 
     if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
 
@@ -19126,6 +19191,35 @@ html[data-high-contrast="on"] select:focus-visible {
     if (host && controls.parentNode !== host) host.appendChild(controls);
   }
 
+  /**
+   * The desktop window's look on Windows (slice 13): the system font for the chrome, the toolbar as
+   * the title bar under Windows' caption buttons, translucent over Mica, and the system accent.
+   */
+  function applyWindowLook(ws) {
+    var look = (ws && ws.look) || {};
+    var html = document.documentElement;
+    html.classList.toggle('wo-look-windows', Boolean(look.windows));
+    html.classList.toggle('wo-titlebar-overlay', Boolean(look.titleBarOverlay));
+    html.classList.toggle('wo-mica', Boolean(look.mica));
+    if (ws && ws.accent) html.style.setProperty('--wo-system-accent', ws.accent);
+    syncTitleBarColors(state.settings.theme);
+  }
+
+  /** The desktop app's word on the system's light or dark, which "System" follows. */
+  function followSystemScheme(dark) {
+    if (typeof dark === 'boolean') state.systemDark = dark;
+    applySettingsToDom();
+  }
+
+  /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
+  function syncTitleBarColors(themeId) {
+    if (!document.documentElement.classList.contains('wo-titlebar-overlay')) return;
+    var theme = SettingsView.THEMES.filter(function (t) { return t.id === themeId; })[0] || SettingsView.THEMES[0];
+    if (state._lastTitleBarInk === theme.ink) return;
+    state._lastTitleBarInk = theme.ink;
+    window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
+  }
+
   /** Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. */
   function toggleFullScreen() {
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
@@ -21356,7 +21450,8 @@ html[data-high-contrast="on"] select:focus-visible {
 
   /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
   function buildAppearanceChoices() {
-    SettingsView.THEMES.forEach(function (theme) {
+    var desktop = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
+    (desktop ? [SettingsView.SYSTEM_THEME] : []).concat(SettingsView.THEMES).forEach(function (theme) {
       el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
     });
     SettingsView.MARKERS.forEach(function (marker) {
@@ -23135,6 +23230,10 @@ html[data-high-contrast="on"] select:focus-visible {
       }
     });
 
+    if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {
+      window.electronAPI.onSystemScheme(function (data) { followSystemScheme(Boolean(data && data.dark)); });
+    }
+
     // Electron native menu IPC events
     if (window.electronAPI && typeof window.electronAPI.onMenuAction === 'function') {
       window.electronAPI.onMenuAction(function (action) {
@@ -23175,6 +23274,7 @@ html[data-high-contrast="on"] select:focus-visible {
         var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
         var onSchemeChange = function (e) {
           syncFaviconForColorScheme(Boolean(e && e.matches));
+          if (state.settings.theme === 'system') applySettingsToDom();
         };
         if (typeof darkMq.addEventListener === 'function') {
           darkMq.addEventListener('change', onSchemeChange);
@@ -23209,7 +23309,8 @@ html[data-high-contrast="on"] select:focus-visible {
           if (ws && typeof ws.frameless === 'boolean') {
             state.settings.frameless = ws.frameless;
             if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
-            applySettingsToDom();
+            applyWindowLook(ws);
+            followSystemScheme(ws.systemDark);
           }
         }).catch(function () {});
       } catch (_) {

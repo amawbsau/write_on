@@ -32,6 +32,18 @@
     { id: 'gwilym-dark', name: 'Charcoal', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
   ];
 
+  /**
+   * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
+   * while it is dark. Its swatch is the one paper with the other's ink.
+   */
+  var SYSTEM_THEME = { id: 'system', name: 'System', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+
+  /** The theme the page shows for the one chosen: "System" by the system's scheme, others as they are. */
+  function resolveTheme(id, prefersDark) {
+    if (id !== SYSTEM_THEME.id) return id;
+    return prefersDark ? 'dark' : 'light';
+  }
+
   /** The alternative markers, in the order shown: the stored id and the name. */
   var MARKERS = [
     { id: 'squiggle', name: 'Squiggle and dots' },
@@ -43,7 +55,13 @@
     { id: 'underline', name: 'Underline and wash' }
   ];
 
-  var WriteOnSettingsView = { tabAfter: tabAfter, THEMES: THEMES, MARKERS: MARKERS };
+  var WriteOnSettingsView = {
+    tabAfter: tabAfter,
+    THEMES: THEMES,
+    SYSTEM_THEME: SYSTEM_THEME,
+    resolveTheme: resolveTheme,
+    MARKERS: MARKERS
+  };
 
   root.WriteOnSettingsView = WriteOnSettingsView;
   if (typeof module !== 'undefined' && module.exports) {
