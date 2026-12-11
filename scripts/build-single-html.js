@@ -9,7 +9,7 @@ var srcDir = path.join(rootDir, 'src');
 var outPath = path.join(rootDir, 'write_on.html');
 
 // The app's scripts, in load order (KaTeX from node_modules comes first).
-var SOURCE_SCRIPTS = ['spellcheck.js', 'style-guides.js', 'publishing.js', 'core.js', 'storage-policy.js', 'toolbar.js', 'drafts.js', 'commands.js', 'find.js', 'alternatives.js', 'settings-view.js', 'audio.js', 'app.js'];
+var SOURCE_SCRIPTS = ['spellcheck.js', 'style-guides.js', 'publishing.js', 'core.js', 'storage-policy.js', 'toolbar.js', 'drafts.js', 'commands.js', 'find.js', 'alternatives.js', 'settings-view.js', 'lab-view.js', 'audio.js', 'app.js'];
 
 function katexScriptPath() {
   return path.join(rootDir, 'node_modules', 'katex', 'dist', 'katex.min.js');

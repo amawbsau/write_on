@@ -16,6 +16,7 @@
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
   var SettingsView = globalThis.WriteOnSettingsView;
+  var LabView = globalThis.WriteOnLabView;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -86,6 +87,7 @@
     overflowOpen: false,
     labOpen: false,
     labReport: null,
+    labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -1076,9 +1078,10 @@
 
     updateBudgetAndSessionUi(doc, stats);
 
-    var lab = Core.analyzeLab(doc);
-    state.labReport = lab;
-    el('labBadge').textContent = String(lab.summary.totalFindings);
+    state.labReport = Core.analyzeLab(doc);
+    var labCount = labWorthALook().length;
+    el('labBadge').textContent = String(labCount);
+    el('labToggleBtn').title = labButtonTitle(labCount);
 
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
       state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
@@ -1112,7 +1115,7 @@
     if (!container) return;
     var severityByBlock = {};
     if (state.labOpen && state.labReport) {
-      state.labReport.findings.forEach(function (f) {
+      labWorthALook().forEach(function (f) {
         if (f.severity === 'high') {
           severityByBlock[f.blockId] = 'high';
         } else if (f.severity === 'warn' && severityByBlock[f.blockId] !== 'high') {
@@ -5326,60 +5329,138 @@
     });
   }
 
+  /** The Lab's findings worth a look in the open draft, ranked, without those set aside. */
+  function labWorthALook() {
+    var doc = activeDoc();
+    if (!doc || !state.labReport) return [];
+    var ids = doc.blocks.map(function (b) { return b.id; });
+    return LabView.worthALook(state.labReport.findings, ids, state.labIgnored);
+  }
+
+  /** The Lab button's tooltip: how many findings it counts, and its shortcut from the registry. */
+  function labButtonTitle(count) {
+    var cmd = Commands.COMMANDS.filter(function (c) { return c.id === 'view.lab'; })[0];
+    return LabView.buttonTitle(count) + ' (' + shortcutLabel(cmd.keys) + ')';
+  }
+
+  function labButton(label, className, onClick) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-btn wo-btn-xs ' + className;
+    btn.textContent = label;
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      onClick();
+    });
+    return btn;
+  }
+
+  /** Filler: ghost each word the finding names, in one undo step. */
+  function ghostLabFinding(f) {
+    var blk = findBlock(activeDoc(), f.blockId);
+    if (!blk) return;
+    pushUndoSnapshot();
+    f.matches.forEach(function (word) {
+      var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
+      if (res.applied) blk.variants[blk.activeVariant] = res.text;
+    });
+    markSessionActivity(blk.id, 'ghosted');
+    recordHistorySnapshot('Ghosted filler');
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    refreshStatsAndLabIndicators();
+  }
+
+  /**
+   * A long sentence, passive voice or an adverb: make the words an alternative of themselves and
+   * open it, so the writer can write the other take. Where the words can't be found as plain
+   * text (formatting inside them), open the paragraph's alternatives instead.
+   */
+  function alternativeForLabFinding(f) {
+    var blk = findBlock(activeDoc(), f.blockId);
+    if (!blk) return;
+    var raw = blk.variants[blk.activeVariant];
+    var tokens = LabView.withAlternative(Core.parseInlineTokens(raw), f.matches[0]);
+    if (!tokens) {
+      openBlockAltPopover(blk.id);
+      return;
+    }
+    var priorAlts = Core.parseInlineTokens(raw.slice(0, raw.indexOf(f.matches[0]))).filter(function (t) {
+      return t.kind === 'alt';
+    }).length;
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = Core.serializeInlineTokens(tokens);
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    refreshStatsAndLabIndicators();
+    var span = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blk.id + '"] .wo-alt')[priorAlts];
+    if (span) openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
+  }
+
+  var LAB_REMEDIES = {
+    ghost: ghostLabFinding,
+    alternative: alternativeForLabFinding,
+    show: function (f) { focusAndPulseBlock(f.blockId); }
+  };
+
+  function labFindingCard(f) {
+    var card = document.createElement('div');
+    card.className = 'wo-card wo-finding-card';
+    var placeEl = document.createElement('span');
+    placeEl.className = 'wo-finding-place' + (f.severity === 'high' ? ' is-high' : '');
+    placeEl.textContent = f.paragraph ? '¶ ' + f.paragraph : '¶';
+    var msg = document.createElement('p');
+    msg.className = 'wo-card-text';
+    msg.textContent = f.description;
+    var acts = document.createElement('div');
+    acts.className = 'wo-card-actions';
+    acts.appendChild(labButton(f.remedy.label, 'wo-btn-outline', function () { LAB_REMEDIES[f.remedy.id](f); }));
+    acts.appendChild(labButton('Ignore', 'wo-btn-ghost', function () {
+      state.labIgnored[f.key] = true;
+      refreshStatsAndLabIndicators();
+    }));
+    card.appendChild(placeEl);
+    card.appendChild(msg);
+    card.appendChild(acts);
+    card.addEventListener('click', function () {
+      focusAndPulseBlock(f.blockId);
+    });
+    return card;
+  }
+
   function renderLabDrawer() {
-    var report = state.labReport || Core.analyzeLab(activeDoc());
-    var countsEl = el('labCountsGrid');
+    if (!state.labReport) state.labReport = Core.analyzeLab(activeDoc());
+    var scoresEl = el('labScores');
     var listEl = el('labFindingsList');
-    countsEl.innerHTML = '';
+    scoresEl.innerHTML = '';
     listEl.innerHTML = '';
 
-    var chipDefs = [
-      { label: 'Winding (25+w)', val: report.counts.longSentences },
-      { label: 'Very Long (35+w)', val: report.counts.veryLongSentences },
-      { label: 'Filler', val: report.counts.filler },
-      { label: 'Passive', val: report.counts.passive },
-      { label: 'Echo', val: report.counts.echo },
-      { label: 'Adverbs', val: report.counts.adverbs }
-    ];
-
-    chipDefs.forEach(function (c) {
-      var chip = document.createElement('span');
-      chip.className = 'wo-count-chip';
-      chip.textContent = c.label + ': ' + c.val;
-      countsEl.appendChild(chip);
+    var sentences = Core.computeDocumentStats(activeDoc()).sentences;
+    LabView.scores(state.labReport.counts, sentences).forEach(function (sc) {
+      var item = document.createElement('div');
+      item.className = 'wo-lab-score';
+      item.setAttribute('role', 'listitem');
+      var value = document.createElement('span');
+      value.className = 'wo-lab-score-value';
+      value.textContent = sc.value;
+      var label = document.createElement('span');
+      label.className = 'wo-lab-score-label';
+      label.textContent = sc.label;
+      item.appendChild(value);
+      item.appendChild(label);
+      scoresEl.appendChild(item);
     });
 
-    if (report.findings.length === 0) {
+    var findings = labWorthALook();
+    if (findings.length === 0) {
       var cleanState = document.createElement('div');
       cleanState.className = 'wo-empty-state';
-      cleanState.textContent = 'Clean bill of health — no winding sentences, filler, or echoes spotted.';
+      cleanState.textContent = 'Nothing worth a look: no long sentences, filler or passive voice.';
       listEl.appendChild(cleanState);
-    } else {
-      report.findings.forEach(function (f) {
-        var card = document.createElement('div');
-        card.className = 'wo-card wo-finding-card';
-
-        var kind = document.createElement('span');
-        kind.className = 'wo-finding-kind' + (f.severity === 'high' ? ' is-high' : '');
-        kind.textContent =
-          f.kind === 'veryLongSentence'
-            ? 'Very Long (' + f.wordCount + 'w)'
-            : f.kind === 'longSentence'
-            ? 'Winding (' + f.wordCount + 'w)'
-            : f.kind;
-
-        var msg = document.createElement('p');
-        msg.className = 'wo-card-text';
-        msg.textContent = f.message;
-
-        card.appendChild(kind);
-        card.appendChild(msg);
-        card.addEventListener('click', function () {
-          focusAndPulseBlock(f.blockId);
-        });
-        listEl.appendChild(card);
-      });
     }
+    findings.forEach(function (f) {
+      listEl.appendChild(labFindingCard(f));
+    });
 
     renderTrimProposals();
     renderStyleGuidesSection();
@@ -6532,7 +6613,9 @@
         if (!node) return;
         var kbd = node.querySelector('kbd');
         if (kbd) kbd.textContent = shortcutLabel(cmd.keys);
-        else if (node.title) node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
+        else if (node.title && node.title.indexOf('(' + shortcutLabel(cmd.keys) + ')') === -1) {
+          node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
+        }
       });
     });
   }

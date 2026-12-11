@@ -1924,10 +1924,69 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   margin: 4px 0 7px;
 }
 
-.wo-lab-counts {
+/* The Lab (slice 9): three plain scores, the findings worth a look, then the rest folded away. */
+.wo-lab-scores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.wo-lab-score {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  background: var(--wo-sheet);
+}
+
+.wo-lab-score-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--wo-ink);
+}
+
+.wo-lab-score-label {
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-lab-legend {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-lab-legend-bar {
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border-radius: 2px;
+  background: rgba(200, 109, 31, 0.45);
+}
+
+.wo-lab-legend-bar.is-high {
+  background: var(--wo-danger);
+}
+
+.wo-lab-fold {
+  border-top: 1px solid var(--wo-border);
+  padding-top: 8px;
+}
+
+.wo-lab-fold > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+  padding: 4px 0;
+}
+
+.wo-lab-fold > .wo-lab-section {
+  border-top: none;
 }
 
 .wo-count-chip {
@@ -1949,7 +2008,8 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   border-color: var(--wo-accent);
 }
 
-.wo-finding-kind {
+.wo-finding-kind,
+.wo-finding-place {
   display: inline-block;
   font-size: 10.5px;
   font-weight: 700;
@@ -1961,7 +2021,8 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   color: var(--wo-accent);
 }
 
-.wo-finding-kind.is-high {
+.wo-finding-kind.is-high,
+.wo-finding-place.is-high {
   background: var(--wo-danger-wash);
   color: var(--wo-danger);
 }
@@ -4494,63 +4555,73 @@ html[data-high-contrast="on"] select:focus-visible {
         <div class="wo-drawer-header">
           <div>
             <h2>The Lab</h2>
-            <p class="wo-drawer-sub">Trim excess, test classic style guides, and shape rhythm &amp; spine.</p>
+            <p class="wo-drawer-sub">Things worth a look in this draft.</p>
           </div>
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab" aria-label="Close The Lab">×</button>
         </div>
 
+        <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
-          <div class="wo-lab-section-title">
-            <span>Trim Preview</span>
-            <span id="labTrimSourceTag" class="wo-pill-tag">Offline</span>
-          </div>
-          <div class="wo-trim-buttons">
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="10" type="button">Slight 10%</button>
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="20" type="button">Tighten 20%</button>
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="35" type="button">Sharper 35%</button>
-            <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="50" type="button">Half 50%</button>
-          </div>
-          <div class="wo-card-actions">
-            <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk Through Cuts In-Page →</button>
-          </div>
-          <div id="labTrimResults" class="wo-lab-trim-list"></div>
-        </div>
-
-        <div id="labStyleGuidesSection" class="wo-lab-section">
-          <div class="wo-lab-section-title">
-            <span>Editorial Style Guides</span>
-            <button id="aiStyleReviewBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Run AI review using active style guides">Deepen w/ AI</button>
-          </div>
-          <div id="styleGuideChips" class="wo-guide-chips">
-            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="orwell" type="button">Orwell: 6 Rules</button>
-            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="economist" type="button">The Economist</button>
-            <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="strunk" type="button">Strunk &amp; White</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="zinsser" type="button">Zinsser</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="tufte" type="button">Tufte</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="plain" type="button">Plain English</button>
-            <button class="wo-guide-chip js-style-guide-chip" data-guide="hemingway" type="button">Hemingway</button>
-          </div>
-          <div id="styleScorecardGrid" class="wo-style-scorecard"></div>
-          <div id="styleFindingsList" class="wo-drawer-list"></div>
-        </div>
-
-        <div id="labCraftSection" class="wo-lab-section">
-          <div class="wo-lab-section-title">Craft &amp; Rhythm Lenses</div>
-          <div class="wo-craft-toggles">
-            <label class="wo-craft-check"><input id="craftCadenceToggle" type="checkbox" /><span>Cadence &amp; Breath Map</span></label>
-            <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
-            <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
-            <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
-            <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
-          </div>
-          <div id="echoRadarList" class="wo-drawer-list"></div>
-        </div>
-
-        <div class="wo-lab-section">
-          <div class="wo-lab-section-title">Prose Lens</div>
-          <div id="labCountsGrid" class="wo-lab-counts"></div>
+          <div class="wo-lab-section-title">Worth a look</div>
           <div id="labFindingsList" class="wo-drawer-list"></div>
+          <p id="labLegend" class="wo-lab-legend"><span class="wo-lab-legend-bar is-high" aria-hidden="true"></span>A red bar beside a paragraph: a very long sentence. <span class="wo-lab-legend-bar is-warn" aria-hidden="true"></span>Amber: a long sentence or a word twice.</p>
         </div>
+
+        <details class="wo-lab-fold">
+          <summary>Trim</summary>
+          <div class="wo-lab-section">
+            <div class="wo-lab-section-title">
+              <span>Trim Preview</span>
+              <span id="labTrimSourceTag" class="wo-pill-tag">Offline</span>
+            </div>
+            <div class="wo-trim-buttons">
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="10" type="button">Slight 10%</button>
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="20" type="button">Tighten 20%</button>
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="35" type="button">Sharper 35%</button>
+              <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="50" type="button">Half 50%</button>
+            </div>
+            <div class="wo-card-actions">
+              <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk Through Cuts In-Page →</button>
+            </div>
+            <div id="labTrimResults" class="wo-lab-trim-list"></div>
+          </div>
+        </details>
+
+        <details class="wo-lab-fold">
+          <summary>Style guides</summary>
+          <div id="labStyleGuidesSection" class="wo-lab-section">
+            <div class="wo-lab-section-title">
+              <span>Editorial Style Guides</span>
+              <button id="aiStyleReviewBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Run AI review using active style guides">Deepen w/ AI</button>
+            </div>
+            <div id="styleGuideChips" class="wo-guide-chips">
+              <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="orwell" type="button">Orwell: 6 Rules</button>
+              <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="economist" type="button">The Economist</button>
+              <button class="wo-guide-chip js-style-guide-chip is-active" data-guide="strunk" type="button">Strunk &amp; White</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="zinsser" type="button">Zinsser</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="tufte" type="button">Tufte</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="plain" type="button">Plain English</button>
+              <button class="wo-guide-chip js-style-guide-chip" data-guide="hemingway" type="button">Hemingway</button>
+            </div>
+            <div id="styleScorecardGrid" class="wo-style-scorecard"></div>
+            <div id="styleFindingsList" class="wo-drawer-list"></div>
+          </div>
+        </details>
+
+        <details class="wo-lab-fold">
+          <summary>Craft lenses</summary>
+          <div id="labCraftSection" class="wo-lab-section">
+            <div class="wo-lab-section-title">Craft &amp; Rhythm Lenses</div>
+            <div class="wo-craft-toggles">
+              <label class="wo-craft-check"><input id="craftCadenceToggle" type="checkbox" /><span>Cadence &amp; Breath Map</span></label>
+              <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
+              <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
+              <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
+              <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
+            </div>
+            <div id="echoRadarList" class="wo-drawer-list"></div>
+          </div>
+        </details>
       </aside>
     </div>
 
@@ -12402,6 +12473,167 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Lab view
+ * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
+ * plain scores, then the findings most important first, each with its paragraph, a plain
+ * description and the remedy that fits it (a long sentence gets a shorter take, filler is
+ * ghosted, passive voice gets an active alternative). Pure: the findings come from
+ * WriteOnCore.analyzeLab, and src/app.js draws them and runs the remedies.
+ */
+(function (root) {
+  'use strict';
+
+  var SHORTER = { id: 'alternative', label: 'Try a shorter take' };
+
+  /** Per kind of finding: its rank (most important first), its remedy, and its description. */
+  var KINDS = {
+    veryLongSentence: {
+      rank: 0,
+      remedy: SHORTER,
+      describe: function (f) { return 'A very long sentence: ' + f.wordCount + ' words. Readers may lose the thread.'; }
+    },
+    longSentence: {
+      rank: 1,
+      remedy: SHORTER,
+      describe: function (f) { return 'A long sentence: ' + f.wordCount + ' words.'; }
+    },
+    passive: {
+      rank: 2,
+      remedy: { id: 'alternative', label: 'Add an active alternative' },
+      describe: function (f) { return 'Passive voice: ' + quoted(f.matches) + '. Say who does it.'; }
+    },
+    filler: {
+      rank: 3,
+      remedy: { id: 'ghost', label: 'Ghost these' },
+      grouped: true,
+      describe: function (f) {
+        return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
+      }
+    },
+    echo: {
+      rank: 4,
+      remedy: { id: 'show', label: 'Show me' },
+      describe: function (f) { return 'The same word twice: ' + quoted(f.matches) + '.'; }
+    },
+    adverb: {
+      rank: 5,
+      remedy: { id: 'alternative', label: 'Try a stronger verb' },
+      describe: function (f) { return 'An adverb: ' + quoted(f.matches) + '. A stronger verb may do its work.'; }
+    }
+  };
+
+  function quoted(words) {
+    return words.map(function (w) { return '“' + w + '”'; }).join(', ');
+  }
+
+  function percent(part, whole) {
+    if (!whole) return '100%';
+    return Math.max(0, Math.round((100 * (whole - part)) / whole)) + '%';
+  }
+
+  /** The three scores at the top of the Lab, from analyzeLab's counts and the page's sentences. */
+  function scores(counts, sentences) {
+    var long = (counts.longSentences || 0) + (counts.veryLongSentences || 0);
+    return [
+      { id: 'clear', label: 'Clear sentences', value: percent(long, sentences) },
+      { id: 'active', label: 'Active voice', value: percent(counts.passive || 0, sentences) },
+      { id: 'long', label: 'Long sentences', value: String(long) }
+    ];
+  }
+
+  /** Each finding as shown, before ignoring: filler grouped per paragraph, one per match otherwise. */
+  function gather(findings, blockIds) {
+    var shown = [];
+    var groups = {};
+    findings.forEach(function (f) {
+      var kind = KINDS[f.kind];
+      if (!kind) return;
+      var group = kind.grouped ? f.kind + '|' + f.blockId : null;
+      if (group && groups[group]) {
+        groups[group].matches.push(f.match);
+        return;
+      }
+      var item = {
+        kind: f.kind,
+        blockId: f.blockId,
+        paragraph: blockIds.indexOf(f.blockId) + 1,
+        severity: f.severity,
+        wordCount: f.wordCount,
+        matches: [f.match],
+        remedy: kind.remedy
+      };
+      if (group) groups[group] = item;
+      shown.push(item);
+    });
+    return shown;
+  }
+
+  function place(f) {
+    return f.paragraph || Infinity;
+  }
+
+  /**
+   * The findings worth a look, most important first and then in the page's order: each with its
+   * key (what Ignore remembers), paragraph number (0 when the paragraph has gone), description
+   * and remedy. Findings whose key is in ignored are left out.
+   */
+  function worthALook(findings, blockIds, ignored) {
+    return gather(findings, blockIds)
+      .map(function (f) {
+        f.key = f.kind + '|' + f.blockId + '|' + f.matches.join(',');
+        f.description = KINDS[f.kind].describe(f);
+        return f;
+      })
+      .filter(function (f) { return !ignored[f.key]; })
+      .sort(function (a, b) {
+        return KINDS[a.kind].rank - KINDS[b.kind].rank || place(a) - place(b);
+      });
+  }
+
+  /** The Lab button's tooltip: how many findings its count is. */
+  function buttonTitle(count) {
+    if (count === 0) return 'Lab: no findings worth a look';
+    return 'Lab: ' + count + (count === 1 ? ' finding' : ' findings') + ' worth a look';
+  }
+
+  /**
+   * The inline tokens with phrase, in the first plain text that holds it, made an alternative of
+   * itself (two takes alike, the second to rewrite). Null when no plain text holds it.
+   */
+  function withAlternative(tokens, phrase) {
+    if (!phrase) return null;
+    for (var i = 0; i < tokens.length; i += 1) {
+      var tok = tokens[i];
+      var at = tok.kind === 'text' ? tok.value.indexOf(phrase) : -1;
+      if (at !== -1) {
+        return tokens.slice(0, i).concat(
+          [
+            { kind: 'text', value: tok.value.slice(0, at) },
+            { kind: 'alt', options: [phrase, phrase], active: 0 },
+            { kind: 'text', value: tok.value.slice(at + phrase.length) }
+          ],
+          tokens.slice(i + 1)
+        );
+      }
+    }
+    return null;
+  }
+
+  var WriteOnLabView = {
+    scores: scores,
+    worthALook: worthALook,
+    buttonTitle: buttonTitle,
+    withAlternative: withAlternative
+  };
+
+  root.WriteOnLabView = WriteOnLabView;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnLabView;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -12553,6 +12785,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
   var SettingsView = globalThis.WriteOnSettingsView;
+  var LabView = globalThis.WriteOnLabView;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -12623,6 +12856,7 @@ html[data-high-contrast="on"] select:focus-visible {
     overflowOpen: false,
     labOpen: false,
     labReport: null,
+    labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -13613,9 +13847,10 @@ html[data-high-contrast="on"] select:focus-visible {
 
     updateBudgetAndSessionUi(doc, stats);
 
-    var lab = Core.analyzeLab(doc);
-    state.labReport = lab;
-    el('labBadge').textContent = String(lab.summary.totalFindings);
+    state.labReport = Core.analyzeLab(doc);
+    var labCount = labWorthALook().length;
+    el('labBadge').textContent = String(labCount);
+    el('labToggleBtn').title = labButtonTitle(labCount);
 
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
       state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
@@ -13649,7 +13884,7 @@ html[data-high-contrast="on"] select:focus-visible {
     if (!container) return;
     var severityByBlock = {};
     if (state.labOpen && state.labReport) {
-      state.labReport.findings.forEach(function (f) {
+      labWorthALook().forEach(function (f) {
         if (f.severity === 'high') {
           severityByBlock[f.blockId] = 'high';
         } else if (f.severity === 'warn' && severityByBlock[f.blockId] !== 'high') {
@@ -17863,60 +18098,138 @@ html[data-high-contrast="on"] select:focus-visible {
     });
   }
 
+  /** The Lab's findings worth a look in the open draft, ranked, without those set aside. */
+  function labWorthALook() {
+    var doc = activeDoc();
+    if (!doc || !state.labReport) return [];
+    var ids = doc.blocks.map(function (b) { return b.id; });
+    return LabView.worthALook(state.labReport.findings, ids, state.labIgnored);
+  }
+
+  /** The Lab button's tooltip: how many findings it counts, and its shortcut from the registry. */
+  function labButtonTitle(count) {
+    var cmd = Commands.COMMANDS.filter(function (c) { return c.id === 'view.lab'; })[0];
+    return LabView.buttonTitle(count) + ' (' + shortcutLabel(cmd.keys) + ')';
+  }
+
+  function labButton(label, className, onClick) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-btn wo-btn-xs ' + className;
+    btn.textContent = label;
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      onClick();
+    });
+    return btn;
+  }
+
+  /** Filler: ghost each word the finding names, in one undo step. */
+  function ghostLabFinding(f) {
+    var blk = findBlock(activeDoc(), f.blockId);
+    if (!blk) return;
+    pushUndoSnapshot();
+    f.matches.forEach(function (word) {
+      var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
+      if (res.applied) blk.variants[blk.activeVariant] = res.text;
+    });
+    markSessionActivity(blk.id, 'ghosted');
+    recordHistorySnapshot('Ghosted filler');
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    refreshStatsAndLabIndicators();
+  }
+
+  /**
+   * A long sentence, passive voice or an adverb: make the words an alternative of themselves and
+   * open it, so the writer can write the other take. Where the words can't be found as plain
+   * text (formatting inside them), open the paragraph's alternatives instead.
+   */
+  function alternativeForLabFinding(f) {
+    var blk = findBlock(activeDoc(), f.blockId);
+    if (!blk) return;
+    var raw = blk.variants[blk.activeVariant];
+    var tokens = LabView.withAlternative(Core.parseInlineTokens(raw), f.matches[0]);
+    if (!tokens) {
+      openBlockAltPopover(blk.id);
+      return;
+    }
+    var priorAlts = Core.parseInlineTokens(raw.slice(0, raw.indexOf(f.matches[0]))).filter(function (t) {
+      return t.kind === 'alt';
+    }).length;
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = Core.serializeInlineTokens(tokens);
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    refreshStatsAndLabIndicators();
+    var span = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blk.id + '"] .wo-alt')[priorAlts];
+    if (span) openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
+  }
+
+  var LAB_REMEDIES = {
+    ghost: ghostLabFinding,
+    alternative: alternativeForLabFinding,
+    show: function (f) { focusAndPulseBlock(f.blockId); }
+  };
+
+  function labFindingCard(f) {
+    var card = document.createElement('div');
+    card.className = 'wo-card wo-finding-card';
+    var placeEl = document.createElement('span');
+    placeEl.className = 'wo-finding-place' + (f.severity === 'high' ? ' is-high' : '');
+    placeEl.textContent = f.paragraph ? '¶ ' + f.paragraph : '¶';
+    var msg = document.createElement('p');
+    msg.className = 'wo-card-text';
+    msg.textContent = f.description;
+    var acts = document.createElement('div');
+    acts.className = 'wo-card-actions';
+    acts.appendChild(labButton(f.remedy.label, 'wo-btn-outline', function () { LAB_REMEDIES[f.remedy.id](f); }));
+    acts.appendChild(labButton('Ignore', 'wo-btn-ghost', function () {
+      state.labIgnored[f.key] = true;
+      refreshStatsAndLabIndicators();
+    }));
+    card.appendChild(placeEl);
+    card.appendChild(msg);
+    card.appendChild(acts);
+    card.addEventListener('click', function () {
+      focusAndPulseBlock(f.blockId);
+    });
+    return card;
+  }
+
   function renderLabDrawer() {
-    var report = state.labReport || Core.analyzeLab(activeDoc());
-    var countsEl = el('labCountsGrid');
+    if (!state.labReport) state.labReport = Core.analyzeLab(activeDoc());
+    var scoresEl = el('labScores');
     var listEl = el('labFindingsList');
-    countsEl.innerHTML = '';
+    scoresEl.innerHTML = '';
     listEl.innerHTML = '';
 
-    var chipDefs = [
-      { label: 'Winding (25+w)', val: report.counts.longSentences },
-      { label: 'Very Long (35+w)', val: report.counts.veryLongSentences },
-      { label: 'Filler', val: report.counts.filler },
-      { label: 'Passive', val: report.counts.passive },
-      { label: 'Echo', val: report.counts.echo },
-      { label: 'Adverbs', val: report.counts.adverbs }
-    ];
-
-    chipDefs.forEach(function (c) {
-      var chip = document.createElement('span');
-      chip.className = 'wo-count-chip';
-      chip.textContent = c.label + ': ' + c.val;
-      countsEl.appendChild(chip);
+    var sentences = Core.computeDocumentStats(activeDoc()).sentences;
+    LabView.scores(state.labReport.counts, sentences).forEach(function (sc) {
+      var item = document.createElement('div');
+      item.className = 'wo-lab-score';
+      item.setAttribute('role', 'listitem');
+      var value = document.createElement('span');
+      value.className = 'wo-lab-score-value';
+      value.textContent = sc.value;
+      var label = document.createElement('span');
+      label.className = 'wo-lab-score-label';
+      label.textContent = sc.label;
+      item.appendChild(value);
+      item.appendChild(label);
+      scoresEl.appendChild(item);
     });
 
-    if (report.findings.length === 0) {
+    var findings = labWorthALook();
+    if (findings.length === 0) {
       var cleanState = document.createElement('div');
       cleanState.className = 'wo-empty-state';
-      cleanState.textContent = 'Clean bill of health — no winding sentences, filler, or echoes spotted.';
+      cleanState.textContent = 'Nothing worth a look: no long sentences, filler or passive voice.';
       listEl.appendChild(cleanState);
-    } else {
-      report.findings.forEach(function (f) {
-        var card = document.createElement('div');
-        card.className = 'wo-card wo-finding-card';
-
-        var kind = document.createElement('span');
-        kind.className = 'wo-finding-kind' + (f.severity === 'high' ? ' is-high' : '');
-        kind.textContent =
-          f.kind === 'veryLongSentence'
-            ? 'Very Long (' + f.wordCount + 'w)'
-            : f.kind === 'longSentence'
-            ? 'Winding (' + f.wordCount + 'w)'
-            : f.kind;
-
-        var msg = document.createElement('p');
-        msg.className = 'wo-card-text';
-        msg.textContent = f.message;
-
-        card.appendChild(kind);
-        card.appendChild(msg);
-        card.addEventListener('click', function () {
-          focusAndPulseBlock(f.blockId);
-        });
-        listEl.appendChild(card);
-      });
     }
+    findings.forEach(function (f) {
+      listEl.appendChild(labFindingCard(f));
+    });
 
     renderTrimProposals();
     renderStyleGuidesSection();
@@ -19069,7 +19382,9 @@ html[data-high-contrast="on"] select:focus-visible {
         if (!node) return;
         var kbd = node.querySelector('kbd');
         if (kbd) kbd.textContent = shortcutLabel(cmd.keys);
-        else if (node.title) node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
+        else if (node.title && node.title.indexOf('(' + shortcutLabel(cmd.keys) + ')') === -1) {
+          node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
+        }
       });
     });
   }
