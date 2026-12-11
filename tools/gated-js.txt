@@ -4,6 +4,7 @@
 # New modules start here. electron/main.js and electron/preload.js only wire modules to
 # Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
 electron/navigation.js
+src/drafts.js
 src/storage-policy.js
 src/toolbar.js
 tools/crap.mjs

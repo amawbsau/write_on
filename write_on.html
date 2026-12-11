@@ -868,6 +868,88 @@ body {
   color: var(--wo-ink-soft);
 }
 
+/* The drafts sidebar (slice 4): a drawer on the left, in place of the old drafts menu. */
+.wo-drafts-sidebar {
+  border-left: 0;
+  border-right: 1px solid var(--wo-border);
+  width: 290px;
+  gap: 10px;
+}
+
+.wo-drafts-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-drafts-search {
+  width: 100%;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 7px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: 13px var(--wo-font-sans);
+  padding: 7px 10px;
+}
+
+.wo-drafts-list {
+  flex: 1;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.wo-draft-row.is-current {
+  box-shadow: inset 3px 0 0 var(--wo-accent);
+}
+
+.wo-draft-select:hover {
+  background: var(--wo-accent-wash);
+}
+
+.wo-draft-select-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wo-draft-select-head .wo-draft-select-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-draft-first-line {
+  display: block;
+  margin: 2px 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wo-draft-mark {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--wo-border);
+  color: var(--wo-ink-soft);
+}
+
+.wo-draft-mark-alt {
+  color: var(--wo-accent);
+  border-color: var(--wo-accent);
+}
+
+.wo-draft-mark-ghost {
+  opacity: 0.7;
+}
+
+.wo-drafts-backup {
+  align-self: stretch;
+}
+
 .wo-menu-item {
   width: 100%;
   display: flex;
@@ -3284,6 +3366,11 @@ html[data-touch="true"] .wo-gutter-btn {
     top: 0;
     padding-top: max(16px, env(safe-area-inset-top, 0px));
   }
+  .wo-drafts-sidebar {
+    left: 0;
+    right: auto;
+    width: 300px;
+  }
   .wo-page-sheet {
     padding: 38px 36px 40px 52px;
   }
@@ -3434,6 +3521,10 @@ html[data-high-contrast="on"] select:focus-visible {
   #statsPillBtn,
   #addParagraphBtn,
   #newDraftBtn,
+  #closeDraftsBtn,
+  #backupDraftsBtn,
+  .wo-draft-row .wo-icon-btn,
+  .wo-drafts-search,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
   .wo-save-status { max-width: 78px; font-size: 10px; }
@@ -3493,19 +3584,10 @@ html[data-high-contrast="on"] select:focus-visible {
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
-        <div class="wo-dropdown-wrap">
-          <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="draftsMenu" aria-expanded="false">
-            <span id="draftsCountLabel">Drafts</span>
-            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <div id="draftsMenu" class="wo-menu wo-hidden" role="menu">
-            <div class="wo-menu-header">
-              <span>Local Drafts</span>
-              <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New Draft</button>
-            </div>
-            <div id="draftsList" class="wo-menu-list"></div>
-          </div>
-        </div>
+        <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Drafts: search, switch, start or back up" aria-controls="draftsSidebar" aria-expanded="false">
+          <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span id="draftsCountLabel">Drafts</span>
+        </button>
 
         <div class="wo-brand" title="Write_On — Alternative control, not version control">
           Write<span class="wo-brand-underscore">_</span>On
@@ -3681,6 +3763,20 @@ html[data-high-contrast="on"] select:focus-visible {
 
     <!-- Main Split Area: Page + Optional Side Drawers -->
     <div class="wo-main-shell">
+      <!-- Place 0: Drafts Sidebar -->
+      <aside id="draftsSidebar" class="wo-drawer wo-drafts-sidebar wo-hidden" aria-label="Drafts">
+        <div class="wo-drawer-header">
+          <h2>Drafts</h2>
+          <div class="wo-drafts-head-actions">
+            <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
+            <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Drafts" aria-label="Close Drafts">×</button>
+          </div>
+        </div>
+        <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
+        <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
+        <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
+      </aside>
+
       <main id="pageContainer" class="wo-page-scroll">
         <!-- Rich Block Page View -->
         <div id="pageView" class="wo-page-sheet">
@@ -10861,6 +10957,123 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Drafts
+ * Pure decisions behind the drafts sidebar (docs/reviews/2026-12-11-ui-slices.md, slice 4): what
+ * each draft's row says, which drafts a search keeps, and the files in "Back up all drafts".
+ */
+(function (root) {
+  'use strict';
+
+  var MINUTE = 60 * 1000;
+  var HOUR = 60 * MINUTE;
+  var DAY = 24 * HOUR;
+
+  /** A line of Markdown as plain words: no heading, quote or list marks, emphasis, code or link targets. */
+  function plainLine(line) {
+    return line
+      .replace(/^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+/, '')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`~]/g, '')
+      .trim();
+  }
+
+  /** The first line of the draft's text that says something, not counting a line that repeats its title. */
+  function firstLine(text, title) {
+    var lines = String(text || '').split('\n');
+    var skip = String(title || '').trim();
+    for (var i = 0; i < lines.length; i += 1) {
+      var line = plainLine(lines[i]);
+      if (line && line !== skip) return line;
+    }
+    return '';
+  }
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function isoDay(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /** When a draft was last edited, as a person would say it; a week or more back, its date. */
+  function editedAgo(updatedAt, now) {
+    var at = Number(updatedAt);
+    if (!(at > 0)) return '';
+    var gap = now - at;
+    if (gap < MINUTE) return 'just now';
+    if (gap < HOUR) return Math.floor(gap / MINUTE) + ' min ago';
+    if (gap < DAY) return Math.floor(gap / HOUR) + ' h ago';
+    if (gap < 2 * DAY) return 'yesterday';
+    if (gap < 7 * DAY) return Math.floor(gap / DAY) + ' days ago';
+    return isoDay(at);
+  }
+
+  /** One row of the sidebar, from a draft, its stats (Core.computeDocumentStats) and its settled text. */
+  function summarize(doc, stats, text, now) {
+    var s = stats || {};
+    var words = Number(s.activeWords) || 0;
+    var title = doc.title || 'Untitled';
+    return {
+      id: doc.id,
+      title: title,
+      firstLine: firstLine(text, title),
+      words: words + (words === 1 ? ' word' : ' words'),
+      edited: editedAgo(doc.updatedAt, now),
+      alternatives: Number(s.alternativeCount) || 0,
+      ghosts: Number(s.ghostedWords) > 0,
+      text: String(text || '')
+    };
+  }
+
+  /** The rows whose title or text holds every word of the search, ignoring case. */
+  function filter(rows, query) {
+    var terms = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return rows.filter(function (row) {
+      var hay = ((row.title || '') + '\n' + (row.text || '')).toLowerCase();
+      return terms.every(function (term) { return hay.indexOf(term) !== -1; });
+    });
+  }
+
+  function slug(title) {
+    return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
+  }
+
+  /** One .md file per draft, named after its title, numbered where two titles would share a name. */
+  function backupFiles(items) {
+    var taken = {};
+    return items.map(function (item) {
+      var base = slug(item.title);
+      var name = base + '.md';
+      for (var n = 2; taken[name]; n += 1) name = base + '-' + n + '.md';
+      taken[name] = true;
+      return { name: name, data: item.content };
+    });
+  }
+
+  /** The backup's file name, for the day it was made. */
+  function backupName(now) {
+    return 'write-on-drafts-' + isoDay(now) + '.zip';
+  }
+
+  var WriteOnDrafts = {
+    firstLine: firstLine,
+    editedAgo: editedAgo,
+    summarize: summarize,
+    filter: filter,
+    backupFiles: backupFiles,
+    backupName: backupName
+  };
+
+  root.WriteOnDrafts = WriteOnDrafts;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDrafts;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -11007,6 +11220,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
+  var Drafts = globalThis.WriteOnDrafts;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -11073,6 +11287,7 @@ html[data-high-contrast="on"] select:focus-visible {
     imageTarget: null,
     mathTarget: null,
     sourceMode: false,
+    draftsOpen: false,
     overflowOpen: false,
     labOpen: false,
     labReport: null,
@@ -12143,52 +12358,99 @@ html[data-high-contrast="on"] select:focus-visible {
     }
   }
 
+  /** The drafts sidebar (slice 4): one row per draft that the search keeps, the current one marked. */
   function renderDraftsList() {
     var list = el('draftsList');
     if (!list) return;
-    list.innerHTML = '';
     el('draftsCountLabel').textContent = 'Drafts (' + state.docs.length + ')';
+    if (!state.draftsOpen) return;
+    list.innerHTML = '';
+    var now = Date.now();
+    var rows = Drafts.filter(state.docs.map(function (d) {
+      return Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
+    }), el('draftsSearchInput').value);
+    rows.forEach(function (r) { list.appendChild(draftRow(r)); });
+    if (!rows.length) {
+      var none = document.createElement('p');
+      none.className = 'wo-drawer-sub';
+      none.textContent = 'No drafts match.';
+      list.appendChild(none);
+    }
+  }
 
-    state.docs.forEach(function (d) {
-      var row = document.createElement('div');
-      row.className = 'wo-draft-row' + (d.id === state.activeDocId ? ' is-current' : '');
+  function draftSpan(className, text) {
+    var span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    return span;
+  }
 
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-draft-select';
-      var stats = Core.computeDocumentStats(d);
-
-      var titleSpan = document.createElement('span');
-      titleSpan.className = 'wo-draft-select-title';
-      titleSpan.textContent = d.title || 'Untitled';
-
-      var metaSpan = document.createElement('span');
-      metaSpan.className = 'wo-draft-select-meta';
-      metaSpan.textContent = stats.activeWords + ' words · ' + d.overflow.length + ' overflow';
-
-      btn.appendChild(titleSpan);
-      btn.appendChild(metaSpan);
-      btn.addEventListener('click', function () {
-        switchDraft(d.id);
-        el('draftsMenu').classList.add('wo-hidden');
-      });
-      row.appendChild(btn);
-
-      if (state.docs.length > 1) {
-        var del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'wo-icon-btn wo-icon-btn-sm';
-        del.title = 'Delete draft';
-        del.textContent = '×';
-        del.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          deleteDraft(d.id);
-        });
-        row.appendChild(del);
-      }
-
-      list.appendChild(row);
+  function draftRow(r) {
+    var current = r.id === state.activeDocId;
+    var row = document.createElement('div');
+    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-draft-select';
+    if (current) btn.setAttribute('aria-current', 'true');
+    var head = draftSpan('wo-draft-select-head', '');
+    head.appendChild(draftSpan('wo-draft-select-title', r.title));
+    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open alternatives';
+    if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
+    btn.appendChild(head);
+    if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
+    btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    btn.addEventListener('click', function () {
+      switchDraft(r.id);
+      if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
+    row.appendChild(btn);
+    if (state.docs.length > 1) {
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'wo-icon-btn wo-icon-btn-sm';
+      del.title = 'Delete draft';
+      del.setAttribute('aria-label', 'Delete draft ' + r.title);
+      del.textContent = '×';
+      del.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        deleteDraft(r.id);
+      });
+      row.appendChild(del);
+    }
+    return row;
+  }
+
+  function toggleDraftsSidebar(force) {
+    state.draftsOpen = typeof force === 'boolean' ? force : !state.draftsOpen;
+    el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
+    el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
+    el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
+    renderDraftsList();
+  }
+
+  /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
+  async function backupAllDrafts() {
+    var now = Date.now();
+    var files = Drafts.backupFiles(state.docs.map(function (d) {
+      return { title: d.title, content: Core.serializeWorkingMarkdown(d) };
+    }));
+    var bytes = Core.buildStoredZip(files);
+    var filename = Drafts.backupName(now);
+    state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
+      if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
+      return bytes;
+    }
+    if (isStandaloneWebApp()) {
+      await shareFileOrDownload(filename, bytes, 'application/zip', false);
+    } else {
+      triggerBrowserDownload(filename, bytes, 'application/zip');
+      showToast('Backed up ' + files.length + ' drafts (' + filename + ')');
+    }
+    return bytes;
   }
 
   function renderBlockGutterDecorations(gutter, block) {
@@ -16573,9 +16835,9 @@ html[data-high-contrast="on"] select:focus-visible {
 
   var reparentedMenus = {};
   // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
-  var MENU_CONTROLLERS = { draftsMenu: 'draftsMenuBtn', fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
+  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
   // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
-  var TOPBAR_MENUS = { draftsMenu: true, fileMenu: true, toolsMenu: true };
+  var TOPBAR_MENUS = { fileMenu: true, toolsMenu: true };
 
   function openMenuInActiveChrome(menuId, anchorEl) {
     var menu = el(menuId);
@@ -17275,7 +17537,7 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['draftsMenu', 'fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
@@ -19024,7 +19286,6 @@ html[data-high-contrast="on"] select:focus-visible {
 
   function bindUi() {
     // Topbar menus
-    wireAccessibleMenu('draftsMenuBtn', 'draftsMenu');
     wireAccessibleMenu('fileMenuBtn', 'fileMenu');
     wireAccessibleMenu('toolsMenuBtn', 'toolsMenu');
     el('fileShareSection').classList.toggle('wo-hidden', !Toolbar.canShare(navigator));
@@ -19056,13 +19317,18 @@ html[data-high-contrast="on"] select:focus-visible {
     if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
-      var menu = el('draftsMenu');
-      var willOpen = menu.classList.contains('wo-hidden');
-      closeAllPopoversExcept(willOpen ? 'draftsMenu' : null);
-      if (willOpen) {
-        renderDraftsList();
-        openMenuInActiveChrome('draftsMenu', el('draftsMenuBtn'));
-      }
+      closeAllPopoversExcept(null);
+      toggleDraftsSidebar();
+    });
+    el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
+    el('draftsSearchInput').addEventListener('input', renderDraftsList);
+    el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
+    el('draftsSidebar').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      toggleDraftsSidebar(false);
+      el('draftsMenuBtn').focus();
     });
 
     el('newDraftBtn').addEventListener('click', function () {
@@ -19184,13 +19450,8 @@ html[data-high-contrast="on"] select:focus-visible {
     if (el('minDraftsBtn')) {
       el('minDraftsBtn').addEventListener('click', function (ev) {
         ev.stopPropagation();
-        var menu = el('draftsMenu');
-        var willOpen = menu && menu.classList.contains('wo-hidden');
-        closeAllPopoversExcept(willOpen ? 'draftsMenu' : null);
-        if (willOpen) {
-          renderDraftsList();
-          openMenuInActiveChrome('draftsMenu', el('minDraftsBtn'));
-        }
+        closeAllPopoversExcept(null);
+        toggleDraftsSidebar();
       });
     }
     if (el('minOpenBtn')) {

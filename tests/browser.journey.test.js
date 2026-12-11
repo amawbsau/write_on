@@ -196,12 +196,14 @@ function paintedAtCentre(page, id) {
 async function openDraftsFrom(page, buttonId) {
   await page.click('#' + buttonId);
   assert.equal(await page.getAttribute('#draftsMenuBtn', 'aria-expanded'), 'true');
-  assert.equal(await paintedAtCentre(page, 'draftsMenu'), true, 'the Drafts menu is painted, not clipped');
-  assert.equal(await paintedAtCentre(page, 'newDraftBtn'), true, '+ New Draft can be clicked');
+  assert.equal(await paintedAtCentre(page, 'draftsSidebar'), true, 'the drafts sidebar is painted, not clipped');
+  assert.equal(await paintedAtCentre(page, 'newDraftBtn'), true, '+ New can be clicked');
+  assert.equal(await paintedAtCentre(page, 'draftsSearchInput'), true, 'the search box can be reached');
+  assert.equal(await paintedAtCentre(page, 'backupDraftsBtn'), true, 'Back up all drafts can be reached');
 }
 
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
-  test('the Drafts menu is painted where it opens at ' + viewport.width + ' px', async function () {
+  test('the drafts sidebar is painted where it opens at ' + viewport.width + ' px', async function () {
     var s = await openApp(viewport);
     try {
       await openDraftsFrom(s.page, 'draftsMenuBtn');
@@ -212,7 +214,7 @@ async function openDraftsFrom(page, buttonId) {
   });
 });
 
-test('in minimal chrome, Drafts in the HUD opens a painted Drafts menu', async function () {
+test('in minimal chrome, Drafts in the HUD opens a painted drafts sidebar', async function () {
   var s = await openApp();
   try {
     await s.page.click('#chromeToggleBtn');
@@ -345,7 +347,7 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
     assert.deepEqual(await smallControls(s.page), [], 'in More');
     await s.page.keyboard.press('Escape');
     await s.page.click('#draftsMenuBtn');
-    assert.deepEqual(await smallControls(s.page), [], 'in the Drafts menu');
+    assert.deepEqual(await smallControls(s.page), [], 'in the drafts sidebar');
     await s.page.keyboard.press('Escape');
     assert.equal(await s.page.evaluate(function () {
       return document.querySelector('.wo-brand').checkVisibility();
@@ -475,6 +477,61 @@ test('the word pill shows a meter towards the target', async function () {
     assert.match(pill.text, /^\d+ words? of 450$/);
     assert.ok(pill.meter >= 24, 'the meter is drawn: ' + pill.meter);
     assert.ok(Math.abs(pill.fill - pill.meter * Math.min(1, pill.words / 450)) <= 1, JSON.stringify(pill));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+/* Slice 4: the drafts sidebar (docs/reviews/2026-12-11-ui-slices.md, mockup 2). */
+
+/** The sidebar's and the page's boxes, and the highlighted row's background. */
+function sidebarLayout(page) {
+  return page.evaluate(function () {
+    var box = function (n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+    var current = document.querySelector('#draftsList .wo-draft-row.is-current');
+    var other = document.querySelector('#draftsList .wo-draft-row:not(.is-current)');
+    return {
+      sidebar: box(document.getElementById('draftsSidebar')),
+      page: box(document.getElementById('pageContainer')),
+      currentBg: getComputedStyle(current).backgroundColor,
+      otherBg: other ? getComputedStyle(other).backgroundColor : null,
+      vw: window.innerWidth
+    };
+  });
+}
+
+test('on a desktop, the drafts sidebar sits at the left beside the page and highlights the current draft', async function () {
+  var s = await openApp();
+  try {
+    await s.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
+    await s.page.click('#draftsMenuBtn');
+    var l = await sidebarLayout(s.page);
+    assert.equal(l.sidebar.left, 0, 'at the left edge');
+    assert.ok(l.sidebar.right <= l.page.left + 1, 'beside the page, not over it: ' + JSON.stringify(l));
+    assert.notEqual(l.currentBg, l.otherBg, 'the current draft is highlighted');
+    await s.page.fill('#draftsSearchInput', 'no such words anywhere');
+    assert.equal(await s.page.locator('#draftsList .wo-draft-row').count(), 0, 'search narrows the list');
+    await s.page.fill('#draftsSearchInput', '');
+    assert.equal(await s.page.locator('#draftsList .wo-draft-row').count(), 2);
+    await s.page.keyboard.press('Escape');
+    assert.equal(await visible(s.page, 'draftsSidebar'), false, 'Escape closes it');
+    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'draftsMenuBtn');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, the drafts sidebar fits the screen and choosing a draft closes it', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
+    await s.page.click('#draftsMenuBtn');
+    var l = await sidebarLayout(s.page);
+    assert.ok(l.sidebar.left >= 0 && l.sidebar.right <= l.vw, 'inside the screen: ' + JSON.stringify(l));
+    await s.page.click('#draftsList .wo-draft-row:not(.is-current) .wo-draft-select');
+    assert.equal(await visible(s.page, 'draftsSidebar'), false, 'the page is back in view');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();

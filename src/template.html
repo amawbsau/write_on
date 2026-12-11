@@ -19,19 +19,10 @@
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
-        <div class="wo-dropdown-wrap">
-          <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="draftsMenu" aria-expanded="false">
-            <span id="draftsCountLabel">Drafts</span>
-            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <div id="draftsMenu" class="wo-menu wo-hidden" role="menu">
-            <div class="wo-menu-header">
-              <span>Local Drafts</span>
-              <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New Draft</button>
-            </div>
-            <div id="draftsList" class="wo-menu-list"></div>
-          </div>
-        </div>
+        <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Drafts: search, switch, start or back up" aria-controls="draftsSidebar" aria-expanded="false">
+          <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span id="draftsCountLabel">Drafts</span>
+        </button>
 
         <div class="wo-brand" title="Write_On — Alternative control, not version control">
           Write<span class="wo-brand-underscore">_</span>On
@@ -207,6 +198,20 @@
 
     <!-- Main Split Area: Page + Optional Side Drawers -->
     <div class="wo-main-shell">
+      <!-- Place 0: Drafts Sidebar -->
+      <aside id="draftsSidebar" class="wo-drawer wo-drafts-sidebar wo-hidden" aria-label="Drafts">
+        <div class="wo-drawer-header">
+          <h2>Drafts</h2>
+          <div class="wo-drafts-head-actions">
+            <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
+            <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Drafts" aria-label="Close Drafts">×</button>
+          </div>
+        </div>
+        <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
+        <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
+        <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
+      </aside>
+
       <main id="pageContainer" class="wo-page-scroll">
         <!-- Rich Block Page View -->
         <div id="pageView" class="wo-page-sheet">

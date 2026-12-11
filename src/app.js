@@ -11,6 +11,7 @@
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
+  var Drafts = globalThis.WriteOnDrafts;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -77,6 +78,7 @@
     imageTarget: null,
     mathTarget: null,
     sourceMode: false,
+    draftsOpen: false,
     overflowOpen: false,
     labOpen: false,
     labReport: null,
@@ -1147,52 +1149,99 @@
     }
   }
 
+  /** The drafts sidebar (slice 4): one row per draft that the search keeps, the current one marked. */
   function renderDraftsList() {
     var list = el('draftsList');
     if (!list) return;
-    list.innerHTML = '';
     el('draftsCountLabel').textContent = 'Drafts (' + state.docs.length + ')';
+    if (!state.draftsOpen) return;
+    list.innerHTML = '';
+    var now = Date.now();
+    var rows = Drafts.filter(state.docs.map(function (d) {
+      return Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
+    }), el('draftsSearchInput').value);
+    rows.forEach(function (r) { list.appendChild(draftRow(r)); });
+    if (!rows.length) {
+      var none = document.createElement('p');
+      none.className = 'wo-drawer-sub';
+      none.textContent = 'No drafts match.';
+      list.appendChild(none);
+    }
+  }
 
-    state.docs.forEach(function (d) {
-      var row = document.createElement('div');
-      row.className = 'wo-draft-row' + (d.id === state.activeDocId ? ' is-current' : '');
+  function draftSpan(className, text) {
+    var span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    return span;
+  }
 
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-draft-select';
-      var stats = Core.computeDocumentStats(d);
-
-      var titleSpan = document.createElement('span');
-      titleSpan.className = 'wo-draft-select-title';
-      titleSpan.textContent = d.title || 'Untitled';
-
-      var metaSpan = document.createElement('span');
-      metaSpan.className = 'wo-draft-select-meta';
-      metaSpan.textContent = stats.activeWords + ' words · ' + d.overflow.length + ' overflow';
-
-      btn.appendChild(titleSpan);
-      btn.appendChild(metaSpan);
-      btn.addEventListener('click', function () {
-        switchDraft(d.id);
-        el('draftsMenu').classList.add('wo-hidden');
-      });
-      row.appendChild(btn);
-
-      if (state.docs.length > 1) {
-        var del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'wo-icon-btn wo-icon-btn-sm';
-        del.title = 'Delete draft';
-        del.textContent = '×';
-        del.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          deleteDraft(d.id);
-        });
-        row.appendChild(del);
-      }
-
-      list.appendChild(row);
+  function draftRow(r) {
+    var current = r.id === state.activeDocId;
+    var row = document.createElement('div');
+    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-draft-select';
+    if (current) btn.setAttribute('aria-current', 'true');
+    var head = draftSpan('wo-draft-select-head', '');
+    head.appendChild(draftSpan('wo-draft-select-title', r.title));
+    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open alternatives';
+    if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
+    btn.appendChild(head);
+    if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
+    btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    btn.addEventListener('click', function () {
+      switchDraft(r.id);
+      if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
+    row.appendChild(btn);
+    if (state.docs.length > 1) {
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'wo-icon-btn wo-icon-btn-sm';
+      del.title = 'Delete draft';
+      del.setAttribute('aria-label', 'Delete draft ' + r.title);
+      del.textContent = '×';
+      del.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        deleteDraft(r.id);
+      });
+      row.appendChild(del);
+    }
+    return row;
+  }
+
+  function toggleDraftsSidebar(force) {
+    state.draftsOpen = typeof force === 'boolean' ? force : !state.draftsOpen;
+    el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
+    el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
+    el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
+    renderDraftsList();
+  }
+
+  /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
+  async function backupAllDrafts() {
+    var now = Date.now();
+    var files = Drafts.backupFiles(state.docs.map(function (d) {
+      return { title: d.title, content: Core.serializeWorkingMarkdown(d) };
+    }));
+    var bytes = Core.buildStoredZip(files);
+    var filename = Drafts.backupName(now);
+    state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
+      if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
+      return bytes;
+    }
+    if (isStandaloneWebApp()) {
+      await shareFileOrDownload(filename, bytes, 'application/zip', false);
+    } else {
+      triggerBrowserDownload(filename, bytes, 'application/zip');
+      showToast('Backed up ' + files.length + ' drafts (' + filename + ')');
+    }
+    return bytes;
   }
 
   function renderBlockGutterDecorations(gutter, block) {
@@ -5577,9 +5626,9 @@
 
   var reparentedMenus = {};
   // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
-  var MENU_CONTROLLERS = { draftsMenu: 'draftsMenuBtn', fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
+  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
   // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
-  var TOPBAR_MENUS = { draftsMenu: true, fileMenu: true, toolsMenu: true };
+  var TOPBAR_MENUS = { fileMenu: true, toolsMenu: true };
 
   function openMenuInActiveChrome(menuId, anchorEl) {
     var menu = el(menuId);
@@ -6279,7 +6328,7 @@
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['draftsMenu', 'fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
@@ -8028,7 +8077,6 @@
 
   function bindUi() {
     // Topbar menus
-    wireAccessibleMenu('draftsMenuBtn', 'draftsMenu');
     wireAccessibleMenu('fileMenuBtn', 'fileMenu');
     wireAccessibleMenu('toolsMenuBtn', 'toolsMenu');
     el('fileShareSection').classList.toggle('wo-hidden', !Toolbar.canShare(navigator));
@@ -8060,13 +8108,18 @@
     if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
-      var menu = el('draftsMenu');
-      var willOpen = menu.classList.contains('wo-hidden');
-      closeAllPopoversExcept(willOpen ? 'draftsMenu' : null);
-      if (willOpen) {
-        renderDraftsList();
-        openMenuInActiveChrome('draftsMenu', el('draftsMenuBtn'));
-      }
+      closeAllPopoversExcept(null);
+      toggleDraftsSidebar();
+    });
+    el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
+    el('draftsSearchInput').addEventListener('input', renderDraftsList);
+    el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
+    el('draftsSidebar').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      toggleDraftsSidebar(false);
+      el('draftsMenuBtn').focus();
     });
 
     el('newDraftBtn').addEventListener('click', function () {
@@ -8188,13 +8241,8 @@
     if (el('minDraftsBtn')) {
       el('minDraftsBtn').addEventListener('click', function (ev) {
         ev.stopPropagation();
-        var menu = el('draftsMenu');
-        var willOpen = menu && menu.classList.contains('wo-hidden');
-        closeAllPopoversExcept(willOpen ? 'draftsMenu' : null);
-        if (willOpen) {
-          renderDraftsList();
-          openMenuInActiveChrome('draftsMenu', el('minDraftsBtn'));
-        }
+        closeAllPopoversExcept(null);
+        toggleDraftsSidebar();
       });
     }
     if (el('minOpenBtn')) {
