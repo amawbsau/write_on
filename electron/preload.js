@@ -50,6 +50,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   windowAction: function (action, payload) {
     return ipcRenderer.invoke('writeon:windowAction', { action: action, payload: payload });
   },
+  onSystemScheme: function (callback) {
+    if (typeof callback !== 'function') return;
+    ipcRenderer.on('writeon:system-scheme', function (_ev, data) {
+      callback(data);
+    });
+  },
   onMenuAction: function (callback) {
     if (typeof callback !== 'function') return;
     ipcRenderer.on('writeon:menu-action', function (_ev, action) {

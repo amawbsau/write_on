@@ -44,3 +44,14 @@ test('the markers are seven examples, named plainly', function () {
   ]);
   View.MARKERS.forEach(function (m) { assert.doesNotMatch(m.name, SOURCES); });
 });
+
+// Slice 13: in the desktop app, "System" follows the system's light or dark.
+test('"System" is Warm paper in light and Dark paper in dark; every other theme is itself', function () {
+  assert.equal(View.SYSTEM_THEME.id, 'system');
+  assert.equal(View.SYSTEM_THEME.name, 'System');
+  ['paper', 'ink', 'accent'].forEach(function (k) { assert.match(View.SYSTEM_THEME[k], /^#[0-9a-f]{6}$/); });
+  assert.equal(View.resolveTheme('system', false), 'light');
+  assert.equal(View.resolveTheme('system', true), 'dark');
+  assert.equal(View.resolveTheme('gwilym-dark', false), 'gwilym-dark');
+  assert.equal(View.resolveTheme('light', true), 'light');
+});

@@ -16,6 +16,8 @@ A pre-packaged Windows x64 Electron build lives in:
 
 Copy the folder (or unzip the archive) onto a Windows PC and launch **`Write_On.exe`** for native File Open/Save/Export dialogs and CORS-free BYOK AI requests.
 
+On Windows the app looks like a Windows app: the toolbar is the title bar, under Windows' own caption buttons (snap layouts on hover), the chrome is in the system font and takes the system accent, and on Windows 11 the Mica backdrop shows through it. The **System** theme follows Windows' light or dark.
+
 To rebuild from source:
 ```bash
 npm ci

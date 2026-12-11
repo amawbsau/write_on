@@ -60,3 +60,75 @@ test('Alt pressed and let go on its own shows the menu; Alt with another key doe
   assert.deepEqual(W.altMenuStep(false, { type: 'keyDown', key: 'Alt', control: true }), { armed: false, show: false });
   assert.deepEqual(W.altMenuStep(true, { type: 'keyUp', key: 'a' }), { armed: true, show: false });
 });
+
+// Slice 13: the Windows look. Win-only options are decided from the platform given, so these run
+// on any machine.
+var WIN11 = W.windowLook('win32', '10.0.22631');
+var WIN10 = W.windowLook('win32', '10.0.19045');
+var LINUX = W.windowLook('linux', '6.8.0');
+
+test('Windows 11 gets the title bar overlay and Mica; Windows 10 the overlay only; elsewhere neither', function () {
+  assert.deepEqual(WIN11, { windows: true, titleBarOverlay: true, mica: true });
+  assert.deepEqual(WIN10, { windows: true, titleBarOverlay: true, mica: false });
+  assert.deepEqual(LINUX, { windows: false, titleBarOverlay: false, mica: false });
+  assert.deepEqual(W.windowLook('darwin', '24.1.0'), LINUX);
+  assert.deepEqual(W.windowLook('win32', ''), WIN10, 'an unreadable release is not taken for Windows 11');
+});
+
+test('on Windows 11 the window hides its title bar, keeps the caption buttons and shows Mica', function () {
+  var opts = W.windowOptions({}, null, WIN11);
+  assert.equal(opts.frame, true);
+  assert.equal(opts.titleBarStyle, 'hidden');
+  assert.deepEqual(opts.titleBarOverlay, { color: '#00000000', symbolColor: '#1c1b18', height: 52 });
+  assert.equal(opts.backgroundMaterial, 'mica');
+  assert.equal(opts.backgroundColor, '#00000000', 'transparent, so the Mica shows through');
+  assert.equal(opts.autoHideMenuBar, true, 'no menu bar under a hidden title bar: Alt brings the menu');
+});
+
+test('on Windows 10 the overlay comes with a solid background', function () {
+  var opts = W.windowOptions({}, null, WIN10);
+  assert.equal(opts.titleBarStyle, 'hidden');
+  assert.equal(opts.backgroundMaterial, undefined);
+  assert.equal(opts.backgroundColor, '#080C1A');
+});
+
+test('elsewhere the window is as before: no overlay, no Mica, a solid background', function () {
+  var opts = W.windowOptions({}, null, LINUX);
+  assert.deepEqual(opts, W.windowOptions({}));
+  assert.equal(opts.titleBarStyle, undefined);
+  assert.equal(opts.titleBarOverlay, undefined);
+  assert.equal(opts.backgroundMaterial, undefined);
+  assert.equal(opts.backgroundColor, '#080C1A');
+});
+
+test('hiding the window frame wins over the Windows title bar: only the page shows', function () {
+  var opts = W.windowOptions({ frameless: true }, null, WIN11);
+  assert.equal(opts.frame, false);
+  assert.equal(opts.autoHideMenuBar, true);
+  assert.equal(opts.titleBarStyle, undefined);
+  assert.equal(opts.titleBarOverlay, undefined);
+  assert.equal(opts.backgroundMaterial, undefined);
+  assert.equal(opts.backgroundColor, '#080C1A');
+});
+
+test('the look the page is told follows the options the window was made with', function () {
+  assert.deepEqual(W.pageLook(W.windowOptions({}, null, WIN11), WIN11), { windows: true, titleBarOverlay: true, mica: true });
+  assert.deepEqual(W.pageLook(W.windowOptions({ frameless: true }, null, WIN11), WIN11), { windows: true, titleBarOverlay: false, mica: false });
+  assert.deepEqual(W.pageLook(W.windowOptions({}), LINUX), { windows: false, titleBarOverlay: false, mica: false });
+});
+
+test('the caption buttons take the theme\'s colours, and only well-formed ones', function () {
+  assert.deepEqual(W.overlayColors({ color: '#00000000', symbolColor: '#ECE8E1' }), { color: '#00000000', symbolColor: '#ECE8E1', height: 52 });
+  assert.deepEqual(W.overlayColors({ color: '#161513', symbolColor: '#ece8e1' }), { color: '#161513', symbolColor: '#ece8e1', height: 52 });
+  assert.equal(W.overlayColors({ color: 'red', symbolColor: '#ece8e1' }), null);
+  assert.equal(W.overlayColors({ color: '#000', symbolColor: 'url(x)' }), null);
+  assert.equal(W.overlayColors(null), null);
+});
+
+test('the system accent colour arrives as a CSS colour, or not at all', function () {
+  assert.equal(W.accentHex('0078d4ff'), '#0078d4');
+  assert.equal(W.accentHex('#0078D4'), '#0078d4');
+  assert.equal(W.accentHex(''), null);
+  assert.equal(W.accentHex('nope'), null);
+  assert.equal(W.accentHex(undefined), null);
+});

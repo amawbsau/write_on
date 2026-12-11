@@ -420,7 +420,7 @@
     applySettingsToDom();
   }
 
-  var VALID_THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var VALID_THEMES = ['system', 'light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
   var VALID_HIGHLIGHTS = ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline'];
 
@@ -526,9 +526,16 @@
     fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
   }
 
+  /** The system's dark: as the desktop app tells it, else as the page's media query says. */
+  function systemPrefersDark() {
+    if (typeof state.systemDark === 'boolean') return state.systemDark;
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
   function applySettingsToDom() {
     var html = document.documentElement;
-    var theme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+    var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+    var theme = SettingsView.resolveTheme(chosenTheme, systemPrefersDark());
     var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
     var hl = state.settings.highlight;
     if (VALID_HIGHLIGHTS.indexOf(hl) === -1) {
@@ -541,7 +548,7 @@
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', font);
     html.setAttribute('data-hl', hl);
-    checkChoice('settingTheme', theme);
+    checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
@@ -587,6 +594,7 @@
     keepFocusTimeTicking(chrome === 'minimal');
     if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
     placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), chrome === 'minimal');
+    syncTitleBarColors(theme);
 
     if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
 
@@ -5948,6 +5956,35 @@
     if (host && controls.parentNode !== host) host.appendChild(controls);
   }
 
+  /**
+   * The desktop window's look on Windows (slice 13): the system font for the chrome, the toolbar as
+   * the title bar under Windows' caption buttons, translucent over Mica, and the system accent.
+   */
+  function applyWindowLook(ws) {
+    var look = (ws && ws.look) || {};
+    var html = document.documentElement;
+    html.classList.toggle('wo-look-windows', Boolean(look.windows));
+    html.classList.toggle('wo-titlebar-overlay', Boolean(look.titleBarOverlay));
+    html.classList.toggle('wo-mica', Boolean(look.mica));
+    if (ws && ws.accent) html.style.setProperty('--wo-system-accent', ws.accent);
+    syncTitleBarColors(state.settings.theme);
+  }
+
+  /** The desktop app's word on the system's light or dark, which "System" follows. */
+  function followSystemScheme(dark) {
+    if (typeof dark === 'boolean') state.systemDark = dark;
+    applySettingsToDom();
+  }
+
+  /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
+  function syncTitleBarColors(themeId) {
+    if (!document.documentElement.classList.contains('wo-titlebar-overlay')) return;
+    var theme = SettingsView.THEMES.filter(function (t) { return t.id === themeId; })[0] || SettingsView.THEMES[0];
+    if (state._lastTitleBarInk === theme.ink) return;
+    state._lastTitleBarInk = theme.ink;
+    window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
+  }
+
   /** Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. */
   function toggleFullScreen() {
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
@@ -8178,7 +8215,8 @@
 
   /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
   function buildAppearanceChoices() {
-    SettingsView.THEMES.forEach(function (theme) {
+    var desktop = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
+    (desktop ? [SettingsView.SYSTEM_THEME] : []).concat(SettingsView.THEMES).forEach(function (theme) {
       el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
     });
     SettingsView.MARKERS.forEach(function (marker) {
@@ -9957,6 +9995,10 @@
       }
     });
 
+    if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {
+      window.electronAPI.onSystemScheme(function (data) { followSystemScheme(Boolean(data && data.dark)); });
+    }
+
     // Electron native menu IPC events
     if (window.electronAPI && typeof window.electronAPI.onMenuAction === 'function') {
       window.electronAPI.onMenuAction(function (action) {
@@ -9997,6 +10039,7 @@
         var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
         var onSchemeChange = function (e) {
           syncFaviconForColorScheme(Boolean(e && e.matches));
+          if (state.settings.theme === 'system') applySettingsToDom();
         };
         if (typeof darkMq.addEventListener === 'function') {
           darkMq.addEventListener('change', onSchemeChange);
@@ -10031,7 +10074,8 @@
           if (ws && typeof ws.frameless === 'boolean') {
             state.settings.frameless = ws.frameless;
             if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
-            applySettingsToDom();
+            applyWindowLook(ws);
+            followSystemScheme(ws.systemDark);
           }
         }).catch(function () {});
       } catch (_) {

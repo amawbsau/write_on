@@ -14,11 +14,11 @@ var electronDriver = require('playwright')._electron;
 var APP = path.resolve(__dirname, '..', process.env.WRITE_ON_ELECTRON_APP || '.');
 var needsDisplay = process.platform === 'linux' && !process.env.DISPLAY;
 
-async function launch(existingUserData) {
+async function launch(existingUserData, extraEnv) {
   var userData = existingUserData || fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
   var app = await electronDriver.launch({
     args: (process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []).concat([APP]),
-    env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData })
+    env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData }, extraEnv || {})
   });
   var win = await app.firstWindow();
   var errors = [];
@@ -58,6 +58,8 @@ test('the desktop app boots the editor with its bridge and no page errors', { sk
     assert.equal(await s.win.evaluate(function () { return typeof window.electronAPI.saveFile; }), 'function');
     var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
     assert.equal(state.frameless, false);
+    assert.deepEqual(state.look, { windows: false, titleBarOverlay: false, mica: false }, 'away from Windows, the window is as before');
+    assert.equal(await s.win.evaluate(function () { return document.documentElement.classList.contains('wo-look-windows'); }), false);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
@@ -237,5 +239,110 @@ test('hiding the window frame and menu bar leaves only the page, every menu acti
     assert.deepEqual(again.errors, []);
   } finally {
     await again.app.close();
+  }
+});
+
+// Slice 13: the Windows look. Mica and the caption buttons are Windows' own; on Linux the platform
+// is injected (WRITE_ON_PLATFORM, WRITE_ON_OS_RELEASE) so the options and the page's side are checked.
+var AS_WINDOWS_11 = { WRITE_ON_PLATFORM: 'win32', WRITE_ON_OS_RELEASE: '10.0.22631' };
+
+function pageFacts(win) {
+  return win.evaluate(function () {
+    var html = document.documentElement;
+    var top = document.querySelector('.wo-topbar');
+    var btn = top.querySelector('button');
+    var style = function (node) { return getComputedStyle(node); };
+    return {
+      classes: ['wo-look-windows', 'wo-titlebar-overlay', 'wo-mica'].filter(function (c) { return html.classList.contains(c); }),
+      topRegion: style(top).getPropertyValue('-webkit-app-region') || style(top).webkitAppRegion,
+      buttonRegion: style(btn).getPropertyValue('-webkit-app-region') || style(btn).webkitAppRegion,
+      topFont: style(top).fontFamily,
+      editorFont: style(document.querySelector('.wo-editable')).fontFamily,
+      topBackground: style(top).backgroundColor,
+      bodyBackground: style(document.body).backgroundColor
+    };
+  });
+}
+
+test('as Windows 11, the toolbar is the title bar: caption buttons over it, the drag region, the system font, Mica behind', { skip: needsDisplay && 'no display' }, async function () {
+  var plain = await launch();
+  var plainFacts;
+  try {
+    plainFacts = await pageFacts(plain.win);
+  } finally {
+    await plain.app.close();
+  }
+
+  var s = await launch(null, AS_WINDOWS_11);
+  try {
+    var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
+    assert.deepEqual(state.look, { windows: true, titleBarOverlay: true, mica: true });
+    await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-mica'); });
+    var facts = await pageFacts(s.win);
+    assert.deepEqual(facts.classes, ['wo-look-windows', 'wo-titlebar-overlay', 'wo-mica']);
+    assert.equal(facts.topRegion, 'drag', 'the toolbar drags the window');
+    assert.equal(facts.buttonRegion, 'no-drag', 'its buttons still click');
+    assert.match(facts.topFont, /^system-ui/, 'the chrome is in the system font');
+    assert.equal(facts.editorFont, plainFacts.editorFont, 'the writing keeps its font');
+    assert.match(facts.topBackground, /[,/] 0\.\d+\)$/, 'the toolbar lets the Mica through');
+    assert.equal(facts.bodyBackground, 'rgba(0, 0, 0, 0)');
+
+    var win = await s.app.evaluate(function (electron) {
+      var w = electron.BrowserWindow.getAllWindows()[0];
+      return { menuBarVisible: w.isMenuBarVisible(), menuBarAutoHide: w.isMenuBarAutoHide() };
+    });
+    assert.deepEqual(win, { menuBarVisible: false, menuBarAutoHide: true }, 'no menu bar under the hidden title bar');
+    await s.app.evaluate(function (electron) {
+      globalThis.__menuPopups = 0;
+      electron.Menu.getApplicationMenu().popup = function () { globalThis.__menuPopups += 1; };
+    });
+    await pressKey(s.app, 'Alt');
+    assert.equal(await s.app.evaluate(function () { return globalThis.__menuPopups; }), 1, 'Alt shows the menu');
+
+    // The caption buttons follow the theme.
+    await s.app.evaluate(function (electron) {
+      var w = electron.BrowserWindow.getAllWindows()[0];
+      globalThis.__overlays = [];
+      w.setTitleBarOverlay = function (o) { globalThis.__overlays.push(o); };
+    });
+    await s.win.evaluate(function () {
+      document.getElementById('settingsBtn').click();
+      document.querySelector('#settingTheme input[value="dark"]').click();
+    });
+    await s.win.waitForTimeout(200);
+    var overlays = await s.app.evaluate(function () { return globalThis.__overlays; });
+    assert.deepEqual(overlays, [{ color: '#00000000', symbolColor: '#ece8e1', height: 52 }]);
+
+    // "System" follows Windows' light and dark (nativeTheme, as prefers-color-scheme).
+    await s.win.evaluate(function () { document.querySelector('#settingTheme input[value="system"]').click(); });
+    await s.app.evaluate(function (electron) { electron.nativeTheme.themeSource = 'dark'; });
+    await s.win.waitForFunction(function () { return document.documentElement.getAttribute('data-theme') === 'dark'; });
+    await s.app.evaluate(function (electron) { electron.nativeTheme.themeSource = 'light'; });
+    await s.win.waitForFunction(function () { return document.documentElement.getAttribute('data-theme') === 'light'; });
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getState().settings.theme; }), 'system');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('as Windows 11 with the frame hidden, the frameless setting wins: no caption buttons, no Mica, its own controls', { skip: needsDisplay && 'no display' }, async function () {
+  var userData = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
+  fs.writeFileSync(path.join(userData, 'window-prefs.json'), JSON.stringify({ frameless: true }));
+  var s = await launch(userData, AS_WINDOWS_11);
+  try {
+    var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
+    assert.equal(state.frameless, true);
+    assert.deepEqual(state.look, { windows: true, titleBarOverlay: false, mica: false });
+    await s.win.waitForFunction(function () {
+      var c = document.getElementById('minWinControls');
+      return document.documentElement.classList.contains('wo-look-windows') && c && !c.closest('.wo-hidden');
+    });
+    var facts = await pageFacts(s.win);
+    assert.deepEqual(facts.classes, ['wo-look-windows']);
+    assert.equal(facts.topRegion, 'drag', 'the frameless toolbar still drags the window');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
   }
 });

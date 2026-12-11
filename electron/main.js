@@ -1,6 +1,7 @@
 'use strict';
 
 var path = require('path');
+var os = require('os');
 var fs = require('fs');
 var http = require('http');
 var electron = require('electron');
@@ -14,6 +15,8 @@ var dialog = electron.dialog;
 var Menu = electron.Menu;
 var clipboard = electron.clipboard;
 var shell = electron.shell;
+var systemPreferences = electron.systemPreferences;
+var nativeTheme = electron.nativeTheme;
 
 var mainWindow = null;
 var APP_PAGE = path.join(__dirname, '..', 'write_on.html');
@@ -22,6 +25,12 @@ var APP_PAGE = path.join(__dirname, '..', 'write_on.html');
 if (process.env.WRITE_ON_USER_DATA) {
   app.setPath('userData', process.env.WRITE_ON_USER_DATA);
 }
+// The platform's look (slice 13). The journeys on Linux stand in for Windows by naming it.
+var windowLook = windowOptions.windowLook(
+  process.env.WRITE_ON_PLATFORM || process.platform,
+  process.env.WRITE_ON_OS_RELEASE || os.release()
+);
+var mainWindowOptions = null;
 var pendingOAuthServer = null;
 var lastContextMenuParams = null;
 
@@ -119,7 +128,7 @@ function buildAppMenu() {
 
 function createWindow(explicitBounds) {
   var prefs = readWindowPrefs();
-  var winOpts = Object.assign(windowOptions.windowOptions(prefs, explicitBounds), {
+  var winOpts = Object.assign(windowOptions.windowOptions(prefs, explicitBounds, windowLook), {
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       contextIsolation: true,
@@ -130,14 +139,16 @@ function createWindow(explicitBounds) {
 
   var win = new BrowserWindow(winOpts);
   mainWindow = win;
+  mainWindowOptions = winOpts;
   limitNavigation(win);
   if (mainWindow.webContents.session && typeof mainWindow.webContents.session.setSpellCheckerEnabled === 'function') {
     mainWindow.webContents.session.setSpellCheckerEnabled(prefs.spellcheck !== false);
   }
-  if (windowOptions.menuBarHidden(prefs)) {
+  // Without a frame, or under Windows' hidden title bar, there is no menu bar: Alt brings the menu.
+  if (winOpts.autoHideMenuBar) {
     mainWindow.setMenuBarVisibility(false);
   }
-  watchWindowKeys(win, !winOpts.frame);
+  watchWindowKeys(win, winOpts.autoHideMenuBar);
 
   mainWindow.loadFile(APP_PAGE);
 
@@ -163,11 +174,11 @@ function createWindow(explicitBounds) {
 
 // Esc leaves full screen (the page still sees the key, to close what it has open). In a window
 // without its frame, Alt on its own pops the app menu up where the menu bar would be.
-function watchWindowKeys(win, frameless) {
+function watchWindowKeys(win, noMenuBar) {
   var altArmed = false;
   win.webContents.on('before-input-event', function (_ev, input) {
     if (windowOptions.leavesFullScreen(input, win.isFullScreen())) win.setFullScreen(false);
-    if (!frameless) return;
+    if (!noMenuBar) return;
     var step = windowOptions.altMenuStep(altArmed, input);
     altArmed = step.armed;
     if (step.show) Menu.getApplicationMenu().popup({ window: win, x: 0, y: 0 });
@@ -487,8 +498,15 @@ function registerIpcHandlers() {
       return {
         frameless: windowOptions.menuBarHidden(curPrefs),
         isMaximized: mainWindow.isMaximized(),
-        isFullScreen: mainWindow.isFullScreen()
+        isFullScreen: mainWindow.isFullScreen(),
+        look: windowOptions.pageLook(mainWindowOptions, windowLook),
+        accent: windowLook.windows ? systemAccent() : null,
+        systemDark: nativeTheme.shouldUseDarkColors
       };
+    } else if (action === 'setTitleBarColors') {
+      var colors = windowOptions.overlayColors(p);
+      if (!colors || !mainWindowOptions.titleBarOverlay) return false;
+      mainWindow.setTitleBarOverlay(colors);
     } else if (action === 'minimize') {
       mainWindow.minimize();
     } else if (action === 'maximize') {
@@ -507,10 +525,27 @@ function registerIpcHandlers() {
   });
 }
 
+/** Windows' accent colour, for focus rings and primary buttons; null where it can't be read. */
+function systemAccent() {
+  try {
+    return windowOptions.accentHex(systemPreferences.getAccentColor());
+  } catch (_) {
+    return null;
+  }
+}
+
 app.whenReady().then(function () {
   buildAppMenu();
   registerIpcHandlers();
   createWindow();
+
+  // The system's light or dark, for the "System" theme: told as it changes (prefers-color-scheme
+  // does not follow nativeTheme everywhere, Linux among them).
+  nativeTheme.on('updated', function () {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('writeon:system-scheme', { dark: nativeTheme.shouldUseDarkColors });
+    }
+  });
 
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) {
