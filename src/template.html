@@ -158,22 +158,18 @@
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>
 
-    <!-- Minimal Chrome / Frameless Whisper HUD -->
+    <!-- Focus mode (minimal chrome): a hairline towards the target, one quiet line, a small dock -->
     <div id="minimalHud" class="wo-min-hud wo-hidden">
+      <div id="minTargetLine" class="wo-min-target wo-hidden" role="progressbar" aria-label="Words towards the target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="minTargetFill" class="wo-min-target-fill"></span>
+      </div>
       <div class="wo-min-top">
-        <div class="wo-min-top-left">
-          <button id="minWordCountSwitch" class="wo-min-wordswitch" type="button" title="Click to toggle Write_On affordances ON / Plain Text Mode OFF">
-            <span id="minWriteOnDot" class="wo-min-dot"></span>
-            <span id="minWordsText">0 words · 0 chars</span>
-            <span id="minWriteOnLabel" class="wo-min-mode">Write_On ON</span>
-          </button>
-          <span id="minBudgetBadge" class="wo-min-budget wo-hidden"></span>
-        </div>
+        <p id="minFocusLine" class="wo-min-line">
+          <span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
+        </p>
         <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
-          <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Toggle Overflow (Ctrl+Shift+D)">Overflow <span id="minOverflowCount">0</span></button>
-          <button id="minSettingsBtn" class="wo-min-chip" type="button" title="Settings">⚙</button>
-          <button id="minExpandChromeBtn" class="wo-min-chip" type="button" title="Show Full Toolbar (Ctrl+Shift+M)">Bar</button>
+          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">×</button>
           <div id="minWinControls" class="wo-win-controls wo-hidden" aria-label="Window controls">
             <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimize">—</button>
             <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximize / Restore">□</button>
@@ -182,21 +178,12 @@
         </div>
       </div>
 
-      <div class="wo-min-bottom">
-        <div class="wo-min-bottom-left">
-          <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Switch or create draft">Drafts</button>
-          <button id="minOpenBtn" class="wo-min-chip" type="button" title="Open Working .md">Open</button>
-          <button id="minSaveBtn" class="wo-min-chip" type="button" title="Save Working .md">Save</button>
-          <button id="minExportBtn" class="wo-min-chip" type="button" title="Export Menu">Export</button>
-          <button id="minSpineBtn" class="wo-min-chip" type="button" title="Spine View (Ctrl+Shift+X)">Spine</button>
-          <button id="minEarBtn" class="wo-min-chip" type="button" title="Spoken-Ear Pass (Ctrl+Shift+P)">Ear</button>
-          <button id="minPublishBtn" class="wo-min-chip" type="button" title="Publish (Ctrl+Shift+B)">Publish</button>
-        </div>
-        <button id="bottomLabPill" class="wo-lab-pill" type="button" title="Open In-Manuscript Lab Guide">LAB</button>
-        <div class="wo-min-bottom-right">
-          <span id="minEchoNote" class="wo-min-subtle">↑↓ flip · Right-click menu</span>
-        </div>
-      </div>
+      <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
+        <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Drafts">Drafts</button>
+        <button id="minLabBtn" class="wo-min-chip" type="button" title="Lab: findings worth a look">Lab <span id="minLabCount">0</span></button>
+        <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Overflow: passages set aside">Overflow <span id="minOverflowCount">0</span></button>
+        <button id="minPaletteBtn" class="wo-min-chip" type="button" aria-label="Command palette" title="Command palette"><kbd id="minPaletteKey">Ctrl+K</kbd></button>
+      </nav>
     </div>
 
     <!-- Main Split Area: Page + Optional Side Drawers -->
@@ -910,15 +897,16 @@
             <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
-              <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" />
+              <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
             </div>
+            <p id="settingGhostOpacityNote" class="wo-setting-note">Ghosted words stay in the draft, faded, so you can bring them back; they are left out of the word count and of exports. This sets how faint they look on the page.</p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingHighContrast" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingHighContrast">High-contrast controls and secondary text</label>
             </div>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingMinimalChrome">Minimal chrome: hide the toolbar (Ctrl+Shift+M)</label>
+              <label for="settingMinimalChrome">Focus mode: hide the toolbar (Ctrl+Shift+M; Esc leaves)</label>
             </div>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
               <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />

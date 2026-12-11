@@ -30,6 +30,7 @@ var LOGIC_MODULES = {
   'src/alternatives.js': [],
   'src/settings-view.js': [],
   'src/lab-view.js': [],
+  'src/focus-view.js': [],
   'electron/navigation.js': []
 };
 

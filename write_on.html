@@ -2881,13 +2881,76 @@ html[data-chrome="minimal"] .wo-min-hud {
   z-index: 45;
 }
 
-.wo-min-top,
-.wo-min-bottom {
+/* The hairline at the very top, filling towards the word target. */
+.wo-min-target {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--wo-border);
+}
+
+.wo-min-target-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+  transition: width 0.3s ease;
+}
+
+.wo-min-target.is-over .wo-min-target-fill {
+  background: var(--wo-danger);
+}
+
+.wo-min-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+/* One quiet line: words · session time · words added · saved. */
+.wo-min-line {
+  margin: 0;
+  pointer-events: auto;
+  font-family: var(--wo-meta-font, var(--wo-font-mono));
+  font-size: 11px;
+  color: var(--wo-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wo-min-sep {
+  margin: 0 6px;
+  opacity: 0.6;
+}
+
+/* The small dock: Drafts, Lab, Overflow, palette. */
+.wo-min-dock {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--wo-border);
+  border-radius: 10px;
+  background: var(--wo-chrome);
+  pointer-events: auto;
+}
+
+.wo-min-dock .wo-min-chip {
+  opacity: 0.72;
+}
+
+.wo-min-dock:hover .wo-min-chip,
+.wo-min-dock:focus-within .wo-min-chip {
+  opacity: 1;
+}
+
+.wo-min-dock kbd {
+  font: inherit;
 }
 
 @media (min-width: 961px) {
@@ -2905,20 +2968,9 @@ html[data-chrome="minimal"] .wo-min-hud {
     left: calc((100vw - 680px) / 2);
     max-width: calc(100vw - 704px);
   }
-  html[data-open-drawers="1"] .wo-min-bottom-right,
-  html[data-open-drawers="2"] .wo-min-bottom-right {
-    display: none;
-  }
-  html[data-open-drawers="1"] .wo-min-chip,
-  html[data-open-drawers="2"] .wo-min-chip {
-    padding: 3px 6px;
-  }
 }
 
-.wo-min-top-left,
-.wo-min-top-right,
-.wo-min-bottom-left,
-.wo-min-bottom-right {
+.wo-min-top-right {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2932,7 +2984,6 @@ html[data-chrome="minimal"] .wo-min-hud {
   pointer-events: auto;
 }
 
-.wo-min-wordswitch,
 .wo-min-chip {
   border: 1px solid transparent;
   background: transparent;
@@ -2948,74 +2999,23 @@ html[data-chrome="minimal"] .wo-min-hud {
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.wo-min-wordswitch:hover,
 .wo-min-chip:hover {
   background: var(--wo-chrome);
   border-color: var(--wo-border);
   color: var(--wo-ink);
 }
 
-.wo-min-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--wo-accent);
-}
-
-html[data-writeon="off"] .wo-min-dot {
-  background: var(--wo-ink-soft);
-  opacity: 0.45;
-}
-
-.wo-min-mode {
+.wo-min-chip.is-active {
   color: var(--wo-accent);
-  font-weight: 600;
 }
 
-html[data-writeon="off"] .wo-min-mode {
-  color: var(--wo-ink-soft);
-}
-
-.wo-min-budget {
-  font-family: var(--wo-font-mono);
-  font-size: 11px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--wo-chrome);
-  border: 1px solid var(--wo-border);
-  color: var(--wo-ink-muted);
-}
-
-.wo-min-budget.is-over {
-  color: var(--wo-danger);
-  border-color: var(--wo-danger);
-}
-
-.wo-lab-pill {
-  pointer-events: auto;
-  border: 1px solid var(--wo-border-strong);
-  background: var(--wo-chrome);
-  color: var(--wo-heading-ink, var(--wo-ink));
-  font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 4px 14px;
-  border-radius: 7px;
-  cursor: pointer;
-  opacity: 0.86;
-}
-
-.wo-lab-pill:hover {
-  opacity: 1;
-  border-color: var(--wo-accent);
-}
-
-.wo-min-subtle {
-  font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 10.5px;
-  color: var(--wo-ink-soft);
-  opacity: 0.72;
+/* Phone: the dock and the way out are 44 px touch targets. */
+@media (max-width: 600px) {
+  .wo-min-chip {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
 }
 
 .wo-win-controls {
@@ -4342,22 +4342,18 @@ html[data-high-contrast="on"] select:focus-visible {
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>
 
-    <!-- Minimal Chrome / Frameless Whisper HUD -->
+    <!-- Focus mode (minimal chrome): a hairline towards the target, one quiet line, a small dock -->
     <div id="minimalHud" class="wo-min-hud wo-hidden">
+      <div id="minTargetLine" class="wo-min-target wo-hidden" role="progressbar" aria-label="Words towards the target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="minTargetFill" class="wo-min-target-fill"></span>
+      </div>
       <div class="wo-min-top">
-        <div class="wo-min-top-left">
-          <button id="minWordCountSwitch" class="wo-min-wordswitch" type="button" title="Click to toggle Write_On affordances ON / Plain Text Mode OFF">
-            <span id="minWriteOnDot" class="wo-min-dot"></span>
-            <span id="minWordsText">0 words · 0 chars</span>
-            <span id="minWriteOnLabel" class="wo-min-mode">Write_On ON</span>
-          </button>
-          <span id="minBudgetBadge" class="wo-min-budget wo-hidden"></span>
-        </div>
+        <p id="minFocusLine" class="wo-min-line">
+          <span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
+        </p>
         <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
-          <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Toggle Overflow (Ctrl+Shift+D)">Overflow <span id="minOverflowCount">0</span></button>
-          <button id="minSettingsBtn" class="wo-min-chip" type="button" title="Settings">⚙</button>
-          <button id="minExpandChromeBtn" class="wo-min-chip" type="button" title="Show Full Toolbar (Ctrl+Shift+M)">Bar</button>
+          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">×</button>
           <div id="minWinControls" class="wo-win-controls wo-hidden" aria-label="Window controls">
             <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimize">—</button>
             <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximize / Restore">□</button>
@@ -4366,21 +4362,12 @@ html[data-high-contrast="on"] select:focus-visible {
         </div>
       </div>
 
-      <div class="wo-min-bottom">
-        <div class="wo-min-bottom-left">
-          <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Switch or create draft">Drafts</button>
-          <button id="minOpenBtn" class="wo-min-chip" type="button" title="Open Working .md">Open</button>
-          <button id="minSaveBtn" class="wo-min-chip" type="button" title="Save Working .md">Save</button>
-          <button id="minExportBtn" class="wo-min-chip" type="button" title="Export Menu">Export</button>
-          <button id="minSpineBtn" class="wo-min-chip" type="button" title="Spine View (Ctrl+Shift+X)">Spine</button>
-          <button id="minEarBtn" class="wo-min-chip" type="button" title="Spoken-Ear Pass (Ctrl+Shift+P)">Ear</button>
-          <button id="minPublishBtn" class="wo-min-chip" type="button" title="Publish (Ctrl+Shift+B)">Publish</button>
-        </div>
-        <button id="bottomLabPill" class="wo-lab-pill" type="button" title="Open In-Manuscript Lab Guide">LAB</button>
-        <div class="wo-min-bottom-right">
-          <span id="minEchoNote" class="wo-min-subtle">↑↓ flip · Right-click menu</span>
-        </div>
-      </div>
+      <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
+        <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Drafts">Drafts</button>
+        <button id="minLabBtn" class="wo-min-chip" type="button" title="Lab: findings worth a look">Lab <span id="minLabCount">0</span></button>
+        <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Overflow: passages set aside">Overflow <span id="minOverflowCount">0</span></button>
+        <button id="minPaletteBtn" class="wo-min-chip" type="button" aria-label="Command palette" title="Command palette"><kbd id="minPaletteKey">Ctrl+K</kbd></button>
+      </nav>
     </div>
 
     <!-- Main Split Area: Page + Optional Side Drawers -->
@@ -5094,15 +5081,16 @@ html[data-high-contrast="on"] select:focus-visible {
             <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
-              <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" />
+              <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
             </div>
+            <p id="settingGhostOpacityNote" class="wo-setting-note">Ghosted words stay in the draft, faded, so you can bring them back; they are left out of the word count and of exports. This sets how faint they look on the page.</p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingHighContrast" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingHighContrast">High-contrast controls and secondary text</label>
             </div>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingMinimalChrome">Minimal chrome: hide the toolbar (Ctrl+Shift+M)</label>
+              <label for="settingMinimalChrome">Focus mode: hide the toolbar (Ctrl+Shift+M; Esc leaves)</label>
             </div>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
               <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
@@ -11799,6 +11787,8 @@ html[data-high-contrast="on"] select:focus-visible {
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
+    command('view.plain', 'Actions', 'Plain view on or off', [], { run: 'plainView', words: 'clean reading marks hide alternatives' }),
+    command('view.labGuide', 'Actions', 'Lab guide: lenses and word budget', [], { run: 'labGuide', words: 'target cap trim' }),
     command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),
     command('file.save', 'Actions', 'Save', ['menuSaveMd'], { words: 'file', keys: 'Mod+S' }),
     command('file.saveAs', 'Actions', 'Save as…', ['menuSaveMdAs'], { words: 'file', keys: 'Mod+Shift+S' }),
@@ -12634,6 +12624,85 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Focus View
+ * Pure decisions behind focus mode (docs/reviews/2026-12-11-ui-slices.md, slice 10, mockup 8):
+ * the quiet line (words, the session's time, words added, saved) and the hairline filling
+ * towards the word target.
+ */
+(function (root) {
+  'use strict';
+
+  var MINUTE = 60 * 1000;
+
+  /** A whole number of at least zero, or 0 for anything else. */
+  function wholeCount(value) {
+    var n = Math.floor(Number(value));
+    return n > 0 ? n : 0;
+  }
+
+  /** How long the session has run: "25 min", then "1 h 05". */
+  function duration(ms) {
+    var minutes = wholeCount(Number(ms) / MINUTE);
+    if (minutes < 60) return minutes + ' min';
+    var rest = minutes % 60;
+    return Math.floor(minutes / 60) + ' h ' + (rest < 10 ? '0' : '') + rest;
+  }
+
+  /** The words added since the session began, signed: "+40 added", "−20 added". */
+  function added(words, startWords) {
+    var diff = startWords === undefined ? 0 : wholeCount(words) - wholeCount(startWords);
+    return (diff < 0 ? '−' + -diff : '+' + diff) + ' added';
+  }
+
+  /** Whether the draft is saved, as the save status says it. */
+  function savedWord(status) {
+    if (status.error) return 'Not saved';
+    return status.saving ? 'Saving…' : 'Saved';
+  }
+
+  function wordsLabel(count) {
+    return count + (count === 1 ? ' word' : ' words');
+  }
+
+  /** The quiet line's four parts. */
+  function focusLine(s) {
+    return {
+      words: wordsLabel(wholeCount(s.words)),
+      time: duration(s.elapsedMs),
+      added: added(s.words, s.startWords),
+      saved: savedWord(s)
+    };
+  }
+
+  /** The hairline: shown only with a target, filled in whole percents, full once past it. */
+  function targetLine(words, target) {
+    var count = wholeCount(words);
+    var cap = wholeCount(target);
+    if (!cap) return { shown: false, percent: 0, over: false, label: '' };
+    return {
+      shown: true,
+      percent: Math.min(100, Math.floor((count / cap) * 100)),
+      over: count > cap,
+      label: count + ' of ' + cap + ' words'
+    };
+  }
+
+  var WriteOnFocusView = {
+    duration: duration,
+    added: added,
+    savedWord: savedWord,
+    focusLine: focusLine,
+    targetLine: targetLine
+  };
+
+  root.WriteOnFocusView = WriteOnFocusView;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFocusView;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -12786,6 +12855,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var Alternatives = globalThis.WriteOnAlternatives;
   var SettingsView = globalThis.WriteOnSettingsView;
   var LabView = globalThis.WriteOnLabView;
+  var FocusView = globalThis.WriteOnFocusView;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -12826,6 +12896,8 @@ html[data-high-contrast="on"] select:focus-visible {
       linkedinContacts: []
     },
     writeOnMode: true,
+    // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
+    focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
     todaysInk: false,
     craftCadence: false,
@@ -13046,6 +13118,7 @@ html[data-high-contrast="on"] select:focus-visible {
         ? baseName(doc.filePath)
         : (localOk ? 'Saved locally' : 'Saved to recovery store');
       statusEl.title = !localOk && idbOk ? 'Primary storage was unavailable; a recovery copy was saved.' : '';
+      syncFocusSaved();
       syncScriptableState();
       return true;
     }
@@ -13056,6 +13129,7 @@ html[data-high-contrast="on"] select:focus-visible {
     statusEl.classList.remove('is-saved');
     statusEl.classList.remove('is-recovery');
     statusEl.title = 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.';
+    syncFocusSaved();
     showToast('Save failed — export a backup or click the save status to retry');
     return false;
   }
@@ -13065,6 +13139,7 @@ html[data-high-contrast="on"] select:focus-visible {
     statusEl.textContent = 'Saving…';
     statusEl.classList.remove('is-error', 'is-recovery', 'is-saved');
     statusEl.title = '';
+    syncFocusSaved();
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
   }
@@ -13345,6 +13420,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
     var hasElectronWin = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
     if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', chrome !== 'minimal');
+    keepFocusTimeTicking(chrome === 'minimal');
     if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
     if (el('minWinControls')) {
       el('minWinControls').classList.toggle('wo-hidden', !(hasElectronWin && state.settings.frameless));
@@ -13356,12 +13432,7 @@ html[data-high-contrast="on"] select:focus-visible {
       el('chromeToggleBtn').classList.toggle('is-active', chrome === 'minimal');
     }
     if (el('spineViewBtn')) el('spineViewBtn').classList.toggle('is-active', Boolean(state.spineView));
-    if (el('minSpineBtn')) el('minSpineBtn').classList.toggle('is-active', Boolean(state.spineView));
     if (el('earPassBtn')) el('earPassBtn').classList.toggle('is-active', Boolean(state.earState.active));
-    if (el('minEarBtn')) el('minEarBtn').classList.toggle('is-active', Boolean(state.earState.active));
-    if (el('minWriteOnLabel')) {
-      el('minWriteOnLabel').textContent = state.writeOnMode ? 'Write_On ON' : 'Plain Mode';
-    }
 
     var trimTag = el('labTrimSourceTag');
     if (trimTag) {
@@ -13772,19 +13843,14 @@ html[data-high-contrast="on"] select:focus-visible {
 
   function updateBudgetAndSessionUi(doc, stats) {
     var meta = ensureDocMeta(doc);
-    if (el('minWordsText')) {
-      el('minWordsText').textContent = stats.activeWords + ' words · ' + stats.activeChars + ' chars';
-    }
-    if (el('minOverflowCount')) {
-      el('minOverflowCount').textContent = String(stats.overflowCount);
-    }
+    el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
+    renderFocusLine(doc, stats.activeWords, cap);
     if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
       el('targetWordsInput').value = cap > 0 ? String(cap) : '';
     }
     var statusEl = el('budgetStatusText');
-    var minBadge = el('minBudgetBadge');
     var guideBudgetBtn = el('guideBudgetTrimBtn');
     if (cap > 0) {
       var diff = stats.activeWords - cap;
@@ -13796,11 +13862,6 @@ html[data-high-contrast="on"] select:focus-visible {
         statusEl.textContent = msg;
         statusEl.classList.toggle('is-over', diff > 0);
       }
-      if (minBadge) {
-        minBadge.textContent = stats.activeWords + '/' + cap + 'w';
-        minBadge.classList.toggle('is-over', diff > 0);
-        minBadge.classList.remove('wo-hidden');
-      }
       if (guideBudgetBtn) {
         guideBudgetBtn.classList.toggle('wo-hidden', diff <= 0);
         guideBudgetBtn.textContent = diff > 0 ? 'Cut to ' + cap + 'w (-' + diff + 'w)' : 'On Budget';
@@ -13810,7 +13871,6 @@ html[data-high-contrast="on"] select:focus-visible {
         statusEl.textContent = 'No target cap set';
         statusEl.classList.remove('is-over');
       }
-      if (minBadge) minBadge.classList.add('wo-hidden');
       if (guideBudgetBtn) guideBudgetBtn.classList.add('wo-hidden');
     }
 
@@ -13818,6 +13878,45 @@ html[data-high-contrast="on"] select:focus-visible {
       var ss = meta.sessionStats || {};
       el('sessionStatsText').textContent =
         'Session: +' + (ss.drafted || 0) + ' edits · ' + (ss.ghosted || 0) + ' ghosted · ' + (ss.settled || 0) + ' settled';
+    }
+  }
+
+  /**
+   * Focus mode's quiet line (words, session time, words added, saved) and its hairline towards
+   * the target. A draft's words are counted from when it is first shown in this session.
+   */
+  function renderFocusLine(doc, words, target) {
+    var session = state.focusSession;
+    if (!(doc.id in session.startWords)) session.startWords[doc.id] = words;
+    state.focusWords = words;
+    var line = FocusView.focusLine({ words: words, startWords: session.startWords[doc.id], elapsedMs: Date.now() - session.startedAt });
+    el('minWordsText').textContent = line.words;
+    el('minSessionTime').textContent = line.time;
+    el('minWordsAdded').textContent = line.added;
+    syncFocusSaved();
+    var hair = FocusView.targetLine(words, target);
+    el('minTargetLine').classList.toggle('wo-hidden', !hair.shown);
+    el('minTargetLine').classList.toggle('is-over', hair.over);
+    el('minTargetLine').setAttribute('aria-valuenow', String(hair.percent));
+    el('minTargetLine').setAttribute('aria-valuetext', hair.label);
+    el('minTargetFill').style.width = hair.percent + '%';
+  }
+
+  /** The quiet line's "Saved", as the save status reads. */
+  function syncFocusSaved() {
+    var status = el('saveStatus').classList;
+    el('minSavedText').textContent = FocusView.savedWord({ error: status.contains('is-error'), saving: !status.contains('is-saved') });
+  }
+
+  /** The session's time, kept current only while focus mode shows it. */
+  function keepFocusTimeTicking(on) {
+    if (!on) {
+      clearInterval(state.focusTimer);
+      state.focusTimer = null;
+    } else if (!state.focusTimer) {
+      state.focusTimer = setInterval(function () {
+        el('minSessionTime').textContent = FocusView.duration(Date.now() - state.focusSession.startedAt);
+      }, 30 * 1000);
     }
   }
 
@@ -13850,6 +13949,7 @@ html[data-high-contrast="on"] select:focus-visible {
     state.labReport = Core.analyzeLab(doc);
     var labCount = labWorthALook().length;
     el('labBadge').textContent = String(labCount);
+    el('minLabCount').textContent = String(labCount);
     el('labToggleBtn').title = labButtonTitle(labCount);
 
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
@@ -17740,7 +17840,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
       var insertBtn = document.createElement('button');
       insertBtn.type = 'button';
-      insertBtn.className = 'wo-btn wo-btn-accent wo-btn-xs';
+      insertBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
       insertBtn.textContent = 'Insert into Draft';
       insertBtn.addEventListener('click', function () {
         insertOverflowCard(card.id);
@@ -18649,7 +18749,7 @@ html[data-high-contrast="on"] select:focus-visible {
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
       window.electronAPI.windowAction('setMinimalChrome', nextMinimal);
     }
-    showToast(nextMinimal ? 'Minimal Chrome ON (Ctrl+Shift+M to restore)' : 'Full Chrome restored');
+    showToast(nextMinimal ? 'Focus mode: Esc leaves' : 'Toolbar back');
     return state.settings.chrome;
   }
 
@@ -19347,8 +19447,22 @@ html[data-high-contrast="on"] select:focus-visible {
     italic: function () { toggleFormatOnSelection('*'); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
-    flipNext: function () { flipTake(1); }
+    flipNext: function () { flipTake(1); },
+    plainView: function () { toggleWriteOnMode(); },
+    labGuide: function () { openLabGuideOverlay(true); }
   };
+
+  /**
+   * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
+   * selection toolbar or blocks selected.
+   */
+  function escapeLeavesFocus() {
+    if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+      return el(id) && !el(id).classList.contains('wo-hidden');
+    });
+    return open.length === 0;
+  }
 
   /** Run a command: open its draft, run its action, or click each of its controls in turn. */
   function runCommand(cmd) {
@@ -21723,25 +21837,13 @@ html[data-high-contrast="on"] select:focus-visible {
       });
     }
 
-    // Minimal Chrome / Frameless HUD
-    if (el('minWordCountSwitch')) {
-      el('minWordCountSwitch').addEventListener('click', function () {
-        toggleWriteOnMode();
-      });
-    }
-    if (el('minOverflowBtn')) {
-      el('minOverflowBtn').addEventListener('click', function () {
-        toggleOverflowDrawer();
-      });
-    }
-    if (el('minSettingsBtn')) {
-      el('minSettingsBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        syncSettingsModalFields();
-        el('testAiStatus').textContent = '';
-        openAccessibleModal('settingsModal', document.activeElement);
-      });
-    }
+    // Focus mode: the dock (Drafts, Lab, Overflow, palette) and the way out
+    el('minLabBtn').addEventListener('click', function () { el('labToggleBtn').click(); });
+    el('minOverflowBtn').addEventListener('click', function () {
+      toggleOverflowDrawer();
+    });
+    el('minPaletteBtn').addEventListener('click', togglePalette);
+    el('minPaletteKey').textContent = shortcutLabel('Mod+K');
     if (el('minExpandChromeBtn')) {
       el('minExpandChromeBtn').addEventListener('click', function () {
         toggleMinimalChrome(false);
@@ -21769,34 +21871,6 @@ html[data-high-contrast="on"] select:focus-visible {
         toggleDraftsSidebar();
       });
     }
-    if (el('minOpenBtn')) {
-      el('minOpenBtn').addEventListener('click', openWorkingMarkdown);
-    }
-    if (el('minSaveBtn')) {
-      el('minSaveBtn').addEventListener('click', function () {
-        saveWorkingMarkdown(false);
-      });
-    }
-    if (el('minExportBtn')) {
-      el('minExportBtn').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var menu = el('fileMenu');
-        var willOpen = menu && menu.classList.contains('wo-hidden');
-        closeAllPopoversExcept(willOpen ? 'fileMenu' : null);
-        if (willOpen) openMenuInActiveChrome('fileMenu', el('minExportBtn'));
-      });
-    }
-    if (el('minSpineBtn')) {
-      el('minSpineBtn').addEventListener('click', function () {
-        toggleSpineView();
-      });
-    }
-    if (el('minEarBtn')) {
-      el('minEarBtn').addEventListener('click', function () {
-        if (state.earState.active) stopEarPass();
-        else startEarPass();
-      });
-    }
     if (el('insertImageBtn')) {
       el('insertImageBtn').addEventListener('click', function () {
         state.pendingImageBlockId = state.activeBlockId;
@@ -21814,18 +21888,6 @@ html[data-high-contrast="on"] select:focus-visible {
         openPublishModal('ghost');
       });
     }
-    if (el('minPublishBtn')) {
-      el('minPublishBtn').addEventListener('click', function () {
-        openPublishModal('ghost');
-      });
-    }
-    if (el('bottomLabPill')) {
-      el('bottomLabPill').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        openLabGuideOverlay();
-      });
-    }
-
     el('saveStatus').addEventListener('click', function () {
       if (state.saveFailed) {
         el('saveStatus').textContent = 'Retrying…';
@@ -22534,7 +22596,6 @@ html[data-high-contrast="on"] select:focus-visible {
         !t.closest('.wo-math') &&
         !t.closest('.wo-inline-image') &&
         !t.closest('.wo-lab-guide') &&
-        !t.closest('.wo-lab-pill') &&
         !t.closest('.wo-min-chip') &&
         !t.closest('#insertMathBtn') &&
         !t.closest('#insertImageBtn') &&
@@ -22556,6 +22617,10 @@ html[data-high-contrast="on"] select:focus-visible {
       }
 
       if (ev.key === 'Escape') {
+        if (escapeLeavesFocus()) {
+          toggleMinimalChrome(false);
+          return;
+        }
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
@@ -22690,6 +22755,7 @@ html[data-high-contrast="on"] select:focus-visible {
       return state;
     },
     getDoc: activeDoc,
+    runCommand: runCommand,
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());
     },

@@ -2713,13 +2713,76 @@ html[data-chrome="minimal"] .wo-min-hud {
   z-index: 45;
 }
 
-.wo-min-top,
-.wo-min-bottom {
+/* The hairline at the very top, filling towards the word target. */
+.wo-min-target {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--wo-border);
+}
+
+.wo-min-target-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+  transition: width 0.3s ease;
+}
+
+.wo-min-target.is-over .wo-min-target-fill {
+  background: var(--wo-danger);
+}
+
+.wo-min-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+/* One quiet line: words · session time · words added · saved. */
+.wo-min-line {
+  margin: 0;
+  pointer-events: auto;
+  font-family: var(--wo-meta-font, var(--wo-font-mono));
+  font-size: 11px;
+  color: var(--wo-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wo-min-sep {
+  margin: 0 6px;
+  opacity: 0.6;
+}
+
+/* The small dock: Drafts, Lab, Overflow, palette. */
+.wo-min-dock {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--wo-border);
+  border-radius: 10px;
+  background: var(--wo-chrome);
+  pointer-events: auto;
+}
+
+.wo-min-dock .wo-min-chip {
+  opacity: 0.72;
+}
+
+.wo-min-dock:hover .wo-min-chip,
+.wo-min-dock:focus-within .wo-min-chip {
+  opacity: 1;
+}
+
+.wo-min-dock kbd {
+  font: inherit;
 }
 
 @media (min-width: 961px) {
@@ -2737,20 +2800,9 @@ html[data-chrome="minimal"] .wo-min-hud {
     left: calc((100vw - 680px) / 2);
     max-width: calc(100vw - 704px);
   }
-  html[data-open-drawers="1"] .wo-min-bottom-right,
-  html[data-open-drawers="2"] .wo-min-bottom-right {
-    display: none;
-  }
-  html[data-open-drawers="1"] .wo-min-chip,
-  html[data-open-drawers="2"] .wo-min-chip {
-    padding: 3px 6px;
-  }
 }
 
-.wo-min-top-left,
-.wo-min-top-right,
-.wo-min-bottom-left,
-.wo-min-bottom-right {
+.wo-min-top-right {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2764,7 +2816,6 @@ html[data-chrome="minimal"] .wo-min-hud {
   pointer-events: auto;
 }
 
-.wo-min-wordswitch,
 .wo-min-chip {
   border: 1px solid transparent;
   background: transparent;
@@ -2780,74 +2831,23 @@ html[data-chrome="minimal"] .wo-min-hud {
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.wo-min-wordswitch:hover,
 .wo-min-chip:hover {
   background: var(--wo-chrome);
   border-color: var(--wo-border);
   color: var(--wo-ink);
 }
 
-.wo-min-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--wo-accent);
-}
-
-html[data-writeon="off"] .wo-min-dot {
-  background: var(--wo-ink-soft);
-  opacity: 0.45;
-}
-
-.wo-min-mode {
+.wo-min-chip.is-active {
   color: var(--wo-accent);
-  font-weight: 600;
 }
 
-html[data-writeon="off"] .wo-min-mode {
-  color: var(--wo-ink-soft);
-}
-
-.wo-min-budget {
-  font-family: var(--wo-font-mono);
-  font-size: 11px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--wo-chrome);
-  border: 1px solid var(--wo-border);
-  color: var(--wo-ink-muted);
-}
-
-.wo-min-budget.is-over {
-  color: var(--wo-danger);
-  border-color: var(--wo-danger);
-}
-
-.wo-lab-pill {
-  pointer-events: auto;
-  border: 1px solid var(--wo-border-strong);
-  background: var(--wo-chrome);
-  color: var(--wo-heading-ink, var(--wo-ink));
-  font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 4px 14px;
-  border-radius: 7px;
-  cursor: pointer;
-  opacity: 0.86;
-}
-
-.wo-lab-pill:hover {
-  opacity: 1;
-  border-color: var(--wo-accent);
-}
-
-.wo-min-subtle {
-  font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 10.5px;
-  color: var(--wo-ink-soft);
-  opacity: 0.72;
+/* Phone: the dock and the way out are 44 px touch targets. */
+@media (max-width: 600px) {
+  .wo-min-chip {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
 }
 
 .wo-win-controls {

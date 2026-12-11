@@ -947,3 +947,46 @@ function publishGeometry(page) {
     }
   });
 });
+
+/* Slice 10: focus mode (docs/reviews/2026-12-11-ui-slices.md, mockup 8). */
+
+[DESKTOP, PHONE].forEach(function (viewport) {
+  test('at ' + viewport.width + ' px focus mode paints a hairline towards the target, a quiet line and a dock on screen; Esc leaves', async function () {
+    var s = await openApp(viewport);
+    try {
+      await s.page.evaluate(function () {
+        var doc = window.WriteOnApp.getDoc();
+        var words = window.WriteOnApp.getStats().activeWords;
+        doc.meta.targetWords = words * 4;
+        window.WriteOnApp.switchDraft(doc.id);
+      });
+      await s.page.keyboard.press('Control+Shift+M');
+      var layout = await s.page.evaluate(function () {
+        function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
+        var line = document.getElementById('minTargetLine');
+        return {
+          line: box(line),
+          fill: box(document.getElementById('minTargetFill')),
+          quiet: document.getElementById('minFocusLine').checkVisibility(),
+          dock: Array.prototype.map.call(document.querySelectorAll('#minDock button'), function (b) {
+            return Object.assign({ id: b.id, shown: b.checkVisibility() }, box(b));
+          })
+        };
+      });
+      assert.equal(Math.round(layout.line.top), 0, 'the hairline is at the very top');
+      assert.ok(Math.abs(layout.line.width - viewport.width) <= 1, 'it runs across the window');
+      assert.ok(Math.abs(layout.fill.width - layout.line.width / 4) <= 2, 'filled a quarter of the way: ' + JSON.stringify(layout));
+      assert.equal(layout.quiet, true);
+      assert.equal(layout.dock.length, 4);
+      layout.dock.forEach(function (b) {
+        assert.ok(b.shown && b.left >= 0 && b.right <= viewport.width && b.bottom <= viewport.height, b.id + ' on screen: ' + JSON.stringify(b));
+        if (viewport === PHONE) assert.ok(b.width >= 44 && b.height >= 44, b.id + ' is a 44 px target: ' + JSON.stringify(b));
+      });
+      await s.page.keyboard.press('Escape');
+      assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-chrome'); }), 'full');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});

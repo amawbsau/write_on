@@ -17,6 +17,7 @@
   var Alternatives = globalThis.WriteOnAlternatives;
   var SettingsView = globalThis.WriteOnSettingsView;
   var LabView = globalThis.WriteOnLabView;
+  var FocusView = globalThis.WriteOnFocusView;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -57,6 +58,8 @@
       linkedinContacts: []
     },
     writeOnMode: true,
+    // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
+    focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
     todaysInk: false,
     craftCadence: false,
@@ -277,6 +280,7 @@
         ? baseName(doc.filePath)
         : (localOk ? 'Saved locally' : 'Saved to recovery store');
       statusEl.title = !localOk && idbOk ? 'Primary storage was unavailable; a recovery copy was saved.' : '';
+      syncFocusSaved();
       syncScriptableState();
       return true;
     }
@@ -287,6 +291,7 @@
     statusEl.classList.remove('is-saved');
     statusEl.classList.remove('is-recovery');
     statusEl.title = 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.';
+    syncFocusSaved();
     showToast('Save failed — export a backup or click the save status to retry');
     return false;
   }
@@ -296,6 +301,7 @@
     statusEl.textContent = 'Saving…';
     statusEl.classList.remove('is-error', 'is-recovery', 'is-saved');
     statusEl.title = '';
+    syncFocusSaved();
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
   }
@@ -576,6 +582,7 @@
 
     var hasElectronWin = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
     if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', chrome !== 'minimal');
+    keepFocusTimeTicking(chrome === 'minimal');
     if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
     if (el('minWinControls')) {
       el('minWinControls').classList.toggle('wo-hidden', !(hasElectronWin && state.settings.frameless));
@@ -587,12 +594,7 @@
       el('chromeToggleBtn').classList.toggle('is-active', chrome === 'minimal');
     }
     if (el('spineViewBtn')) el('spineViewBtn').classList.toggle('is-active', Boolean(state.spineView));
-    if (el('minSpineBtn')) el('minSpineBtn').classList.toggle('is-active', Boolean(state.spineView));
     if (el('earPassBtn')) el('earPassBtn').classList.toggle('is-active', Boolean(state.earState.active));
-    if (el('minEarBtn')) el('minEarBtn').classList.toggle('is-active', Boolean(state.earState.active));
-    if (el('minWriteOnLabel')) {
-      el('minWriteOnLabel').textContent = state.writeOnMode ? 'Write_On ON' : 'Plain Mode';
-    }
 
     var trimTag = el('labTrimSourceTag');
     if (trimTag) {
@@ -1003,19 +1005,14 @@
 
   function updateBudgetAndSessionUi(doc, stats) {
     var meta = ensureDocMeta(doc);
-    if (el('minWordsText')) {
-      el('minWordsText').textContent = stats.activeWords + ' words · ' + stats.activeChars + ' chars';
-    }
-    if (el('minOverflowCount')) {
-      el('minOverflowCount').textContent = String(stats.overflowCount);
-    }
+    el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
+    renderFocusLine(doc, stats.activeWords, cap);
     if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
       el('targetWordsInput').value = cap > 0 ? String(cap) : '';
     }
     var statusEl = el('budgetStatusText');
-    var minBadge = el('minBudgetBadge');
     var guideBudgetBtn = el('guideBudgetTrimBtn');
     if (cap > 0) {
       var diff = stats.activeWords - cap;
@@ -1027,11 +1024,6 @@
         statusEl.textContent = msg;
         statusEl.classList.toggle('is-over', diff > 0);
       }
-      if (minBadge) {
-        minBadge.textContent = stats.activeWords + '/' + cap + 'w';
-        minBadge.classList.toggle('is-over', diff > 0);
-        minBadge.classList.remove('wo-hidden');
-      }
       if (guideBudgetBtn) {
         guideBudgetBtn.classList.toggle('wo-hidden', diff <= 0);
         guideBudgetBtn.textContent = diff > 0 ? 'Cut to ' + cap + 'w (-' + diff + 'w)' : 'On Budget';
@@ -1041,7 +1033,6 @@
         statusEl.textContent = 'No target cap set';
         statusEl.classList.remove('is-over');
       }
-      if (minBadge) minBadge.classList.add('wo-hidden');
       if (guideBudgetBtn) guideBudgetBtn.classList.add('wo-hidden');
     }
 
@@ -1049,6 +1040,45 @@
       var ss = meta.sessionStats || {};
       el('sessionStatsText').textContent =
         'Session: +' + (ss.drafted || 0) + ' edits · ' + (ss.ghosted || 0) + ' ghosted · ' + (ss.settled || 0) + ' settled';
+    }
+  }
+
+  /**
+   * Focus mode's quiet line (words, session time, words added, saved) and its hairline towards
+   * the target. A draft's words are counted from when it is first shown in this session.
+   */
+  function renderFocusLine(doc, words, target) {
+    var session = state.focusSession;
+    if (!(doc.id in session.startWords)) session.startWords[doc.id] = words;
+    state.focusWords = words;
+    var line = FocusView.focusLine({ words: words, startWords: session.startWords[doc.id], elapsedMs: Date.now() - session.startedAt });
+    el('minWordsText').textContent = line.words;
+    el('minSessionTime').textContent = line.time;
+    el('minWordsAdded').textContent = line.added;
+    syncFocusSaved();
+    var hair = FocusView.targetLine(words, target);
+    el('minTargetLine').classList.toggle('wo-hidden', !hair.shown);
+    el('minTargetLine').classList.toggle('is-over', hair.over);
+    el('minTargetLine').setAttribute('aria-valuenow', String(hair.percent));
+    el('minTargetLine').setAttribute('aria-valuetext', hair.label);
+    el('minTargetFill').style.width = hair.percent + '%';
+  }
+
+  /** The quiet line's "Saved", as the save status reads. */
+  function syncFocusSaved() {
+    var status = el('saveStatus').classList;
+    el('minSavedText').textContent = FocusView.savedWord({ error: status.contains('is-error'), saving: !status.contains('is-saved') });
+  }
+
+  /** The session's time, kept current only while focus mode shows it. */
+  function keepFocusTimeTicking(on) {
+    if (!on) {
+      clearInterval(state.focusTimer);
+      state.focusTimer = null;
+    } else if (!state.focusTimer) {
+      state.focusTimer = setInterval(function () {
+        el('minSessionTime').textContent = FocusView.duration(Date.now() - state.focusSession.startedAt);
+      }, 30 * 1000);
     }
   }
 
@@ -1081,6 +1111,7 @@
     state.labReport = Core.analyzeLab(doc);
     var labCount = labWorthALook().length;
     el('labBadge').textContent = String(labCount);
+    el('minLabCount').textContent = String(labCount);
     el('labToggleBtn').title = labButtonTitle(labCount);
 
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
@@ -4971,7 +5002,7 @@
 
       var insertBtn = document.createElement('button');
       insertBtn.type = 'button';
-      insertBtn.className = 'wo-btn wo-btn-accent wo-btn-xs';
+      insertBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
       insertBtn.textContent = 'Insert into Draft';
       insertBtn.addEventListener('click', function () {
         insertOverflowCard(card.id);
@@ -5880,7 +5911,7 @@
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
       window.electronAPI.windowAction('setMinimalChrome', nextMinimal);
     }
-    showToast(nextMinimal ? 'Minimal Chrome ON (Ctrl+Shift+M to restore)' : 'Full Chrome restored');
+    showToast(nextMinimal ? 'Focus mode: Esc leaves' : 'Toolbar back');
     return state.settings.chrome;
   }
 
@@ -6578,8 +6609,22 @@
     italic: function () { toggleFormatOnSelection('*'); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
-    flipNext: function () { flipTake(1); }
+    flipNext: function () { flipTake(1); },
+    plainView: function () { toggleWriteOnMode(); },
+    labGuide: function () { openLabGuideOverlay(true); }
   };
+
+  /**
+   * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
+   * selection toolbar or blocks selected.
+   */
+  function escapeLeavesFocus() {
+    if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+      return el(id) && !el(id).classList.contains('wo-hidden');
+    });
+    return open.length === 0;
+  }
 
   /** Run a command: open its draft, run its action, or click each of its controls in turn. */
   function runCommand(cmd) {
@@ -8954,25 +8999,13 @@
       });
     }
 
-    // Minimal Chrome / Frameless HUD
-    if (el('minWordCountSwitch')) {
-      el('minWordCountSwitch').addEventListener('click', function () {
-        toggleWriteOnMode();
-      });
-    }
-    if (el('minOverflowBtn')) {
-      el('minOverflowBtn').addEventListener('click', function () {
-        toggleOverflowDrawer();
-      });
-    }
-    if (el('minSettingsBtn')) {
-      el('minSettingsBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        syncSettingsModalFields();
-        el('testAiStatus').textContent = '';
-        openAccessibleModal('settingsModal', document.activeElement);
-      });
-    }
+    // Focus mode: the dock (Drafts, Lab, Overflow, palette) and the way out
+    el('minLabBtn').addEventListener('click', function () { el('labToggleBtn').click(); });
+    el('minOverflowBtn').addEventListener('click', function () {
+      toggleOverflowDrawer();
+    });
+    el('minPaletteBtn').addEventListener('click', togglePalette);
+    el('minPaletteKey').textContent = shortcutLabel('Mod+K');
     if (el('minExpandChromeBtn')) {
       el('minExpandChromeBtn').addEventListener('click', function () {
         toggleMinimalChrome(false);
@@ -9000,34 +9033,6 @@
         toggleDraftsSidebar();
       });
     }
-    if (el('minOpenBtn')) {
-      el('minOpenBtn').addEventListener('click', openWorkingMarkdown);
-    }
-    if (el('minSaveBtn')) {
-      el('minSaveBtn').addEventListener('click', function () {
-        saveWorkingMarkdown(false);
-      });
-    }
-    if (el('minExportBtn')) {
-      el('minExportBtn').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var menu = el('fileMenu');
-        var willOpen = menu && menu.classList.contains('wo-hidden');
-        closeAllPopoversExcept(willOpen ? 'fileMenu' : null);
-        if (willOpen) openMenuInActiveChrome('fileMenu', el('minExportBtn'));
-      });
-    }
-    if (el('minSpineBtn')) {
-      el('minSpineBtn').addEventListener('click', function () {
-        toggleSpineView();
-      });
-    }
-    if (el('minEarBtn')) {
-      el('minEarBtn').addEventListener('click', function () {
-        if (state.earState.active) stopEarPass();
-        else startEarPass();
-      });
-    }
     if (el('insertImageBtn')) {
       el('insertImageBtn').addEventListener('click', function () {
         state.pendingImageBlockId = state.activeBlockId;
@@ -9045,18 +9050,6 @@
         openPublishModal('ghost');
       });
     }
-    if (el('minPublishBtn')) {
-      el('minPublishBtn').addEventListener('click', function () {
-        openPublishModal('ghost');
-      });
-    }
-    if (el('bottomLabPill')) {
-      el('bottomLabPill').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        openLabGuideOverlay();
-      });
-    }
-
     el('saveStatus').addEventListener('click', function () {
       if (state.saveFailed) {
         el('saveStatus').textContent = 'Retrying…';
@@ -9765,7 +9758,6 @@
         !t.closest('.wo-math') &&
         !t.closest('.wo-inline-image') &&
         !t.closest('.wo-lab-guide') &&
-        !t.closest('.wo-lab-pill') &&
         !t.closest('.wo-min-chip') &&
         !t.closest('#insertMathBtn') &&
         !t.closest('#insertImageBtn') &&
@@ -9787,6 +9779,10 @@
       }
 
       if (ev.key === 'Escape') {
+        if (escapeLeavesFocus()) {
+          toggleMinimalChrome(false);
+          return;
+        }
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
@@ -9921,6 +9917,7 @@
       return state;
     },
     getDoc: activeDoc,
+    runCommand: runCommand,
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());
     },
