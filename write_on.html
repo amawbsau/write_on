@@ -2170,6 +2170,95 @@ html[data-hl="pencil"] .wo-alt.is-open {
   box-shadow: var(--wo-shadow-lg);
 }
 
+/* Command palette (Ctrl+K): one input over the page, grouped results, the keys at its foot. */
+.wo-palette-backdrop {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.wo-palette {
+  width: 560px;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wo-palette-input {
+  border: 0;
+  border-bottom: 1px solid var(--wo-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  padding: 14px 16px;
+  min-height: 44px;
+}
+
+.wo-palette-list {
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.wo-palette-group-label {
+  padding: 8px 16px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wo-ink-soft);
+}
+
+.wo-palette-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.wo-palette-item.is-selected {
+  background: var(--wo-chrome);
+  box-shadow: inset 3px 0 0 var(--wo-accent);
+}
+
+.wo-palette-label {
+  flex: 1 1 auto;
+}
+
+.wo-palette-hint,
+.wo-palette-item kbd,
+.wo-palette-foot,
+.wo-palette-empty {
+  font-size: 12px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-palette-item kbd,
+.wo-palette-foot kbd {
+  font-family: var(--wo-font-sans);
+}
+
+.wo-palette-empty {
+  padding: 12px 16px;
+}
+
+.wo-palette-foot {
+  border-top: 1px solid var(--wo-border);
+  padding: 8px 16px;
+}
+
+@media (max-width: 600px) {
+  .wo-palette-backdrop {
+    padding-top: 16px;
+  }
+
+  .wo-palette-item {
+    min-height: 44px;
+  }
+}
+
 .wo-modal-head,
 .wo-modal-foot {
   display: flex;
@@ -4521,6 +4610,14 @@ html[data-high-contrast="on"] select:focus-visible {
     <input id="imageFileInput" type="file" accept="image/*" multiple class="wo-hidden" />
 
     <!-- Toast Stack -->
+    <div id="commandPalette" class="wo-modal-backdrop wo-palette-backdrop wo-hidden" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="wo-modal wo-palette">
+        <input id="paletteInput" class="wo-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" aria-label="Command" placeholder="Type a command, a setting or a draft’s name" autocomplete="off" spellcheck="false" />
+        <div id="paletteList" class="wo-palette-list" role="listbox" aria-label="Commands"></div>
+        <div class="wo-palette-foot"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</div>
+      </div>
+    </div>
+
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
   </div>
 
@@ -11074,6 +11171,168 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Commands
+ * The command registry (docs/reviews/2026-12-11-ui-slices.md, slice 5): every toolbar, menu and
+ * global-shortcut action once, with the controls that run it and its shortcut. The palette lists
+ * and fuzzy-matches it; the global shortcuts look their key up in it.
+ */
+(function (root) {
+  'use strict';
+
+  var GROUPS = ['Actions', 'Drafts', 'Settings', 'Publish'];
+
+  function command(id, group, label, controls, extra) {
+    var c = { id: id, group: group, label: label, controls: controls };
+    Object.keys(extra || {}).forEach(function (k) { c[k] = extra[k]; });
+    return c;
+  }
+
+  var COMMANDS = [
+    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
+    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
+    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
+    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { hint: 'Spine', keys: 'Mod+Shift+X' }),
+    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { hint: 'Spoken Ear', keys: 'Mod+Shift+P' }),
+    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
+    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
+    command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
+    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
+    command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),
+    command('file.save', 'Actions', 'Save', ['menuSaveMd'], { words: 'file', keys: 'Mod+S' }),
+    command('file.saveAs', 'Actions', 'Save as…', ['menuSaveMdAs'], { words: 'file', keys: 'Mod+Shift+S' }),
+    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E' }),
+    command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
+    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx']),
+    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex']),
+    command('drafts.show', 'Drafts', 'Show drafts', ['draftsMenuBtn'], { words: 'sidebar search switch' }),
+    command('drafts.new', 'Drafts', 'New draft', ['newDraftBtn']),
+    command('drafts.backup', 'Drafts', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
+    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
+    command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
+    command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
+    command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
+    command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
+    command('publish.ghost', 'Publish', 'Publish to gwilym.blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
+    command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin'])
+  ];
+
+  /** True on macOS and iOS, where shortcuts use Cmd and are shown as symbols. */
+  function isMac(platform) {
+    return /Mac|iPhone|iPad|iPod/.test(String(platform || ''));
+  }
+
+  /** How a shortcut ('Mod+Shift+S') reads: Ctrl+Shift+S, or ⇧⌘S on a Mac. */
+  function keyLabel(keys, mac) {
+    if (!keys) return '';
+    var parts = keys.split('+');
+    var last = parts[parts.length - 1];
+    if (!mac) return parts.map(function (p) { return p === 'Mod' ? 'Ctrl' : p; }).join('+');
+    return (parts.indexOf('Shift') !== -1 ? '⇧' : '') + '⌘' + last;
+  }
+
+  /** A key press as the registry writes it ('Mod+Shift+S'), or '' when it is no Ctrl/Cmd chord. */
+  function chord(ev) {
+    if (!ev.key || ev.altKey || !(ev.ctrlKey || ev.metaKey)) return '';
+    return 'Mod+' + (ev.shiftKey ? 'Shift+' : '') + ev.key.toUpperCase();
+  }
+
+  /** The command a key press runs, or null. */
+  function forKey(list, ev) {
+    var pressed = chord(ev);
+    if (!pressed) return null;
+    return list.filter(function (c) { return c.keys === pressed; })[0] || null;
+  }
+
+  function isPaletteKey(ev) {
+    return chord(ev) === 'Mod+K';
+  }
+
+  function isWordStart(text, i) {
+    return i === 0 || /[^a-z0-9]/.test(text.charAt(i - 1));
+  }
+
+  /**
+   * How well a query matches a text: its letters must appear in order; each scores 1, plus 2
+   * when it follows the last one and 3 at the start of a word; shorter texts win ties. Null when
+   * the letters are not all there.
+   */
+  function score(query, text) {
+    var q = String(query || '').toLowerCase().replace(/\s+/g, '');
+    if (!q) return 0;
+    var t = String(text || '').toLowerCase();
+    var total = 0;
+    var prev = -2;
+    for (var n = 0; n < q.length; n += 1) {
+      var i = t.indexOf(q.charAt(n), prev + 1);
+      if (i === -1) return null;
+      total += 1 + (i === prev + 1 ? 2 : 0) + (isWordStart(t, i) ? 3 : 0);
+      prev = i;
+    }
+    return total - t.length / 1000;
+  }
+
+  function searchText(c) {
+    return [c.label, c.hint, c.words].filter(Boolean).join(' ');
+  }
+
+  /** The commands that match, grouped in GROUPS order (empty groups left out), best first. */
+  function search(list, query) {
+    var scored = list
+      .map(function (c, at) { return { c: c, at: at, s: score(query, searchText(c)) }; })
+      .filter(function (r) { return r.s !== null; })
+      .sort(function (a, b) { return b.s - a.s || a.at - b.at; });
+    return GROUPS.map(function (group) {
+      var items = scored.filter(function (r) { return r.c.group === group; }).map(function (r) { return r.c; });
+      return { group: group, items: items };
+    }).filter(function (g) { return g.items.length > 0; });
+  }
+
+  /** One command per draft, in the Drafts group; the current draft is marked. */
+  function draftCommands(docs, activeId) {
+    return (docs || []).map(function (doc) {
+      return {
+        id: 'draft:' + doc.id,
+        group: 'Drafts',
+        label: doc.title || 'Untitled',
+        hint: doc.id === activeId ? 'current' : '',
+        draftId: doc.id
+      };
+    });
+  }
+
+  /** The grouped results as one list, in the order the arrow keys walk them. */
+  function flatten(groups) {
+    return groups.reduce(function (all, g) { return all.concat(g.items); }, []);
+  }
+
+  /** The next place after an arrow key, wrapping at both ends; -1 when there is nothing. */
+  function step(index, delta, count) {
+    if (!count) return -1;
+    return (index + delta + count) % count;
+  }
+
+  var WriteOnCommands = {
+    GROUPS: GROUPS,
+    COMMANDS: COMMANDS,
+    isMac: isMac,
+    keyLabel: keyLabel,
+    forKey: forKey,
+    isPaletteKey: isPaletteKey,
+    score: score,
+    search: search,
+    draftCommands: draftCommands,
+    flatten: flatten,
+    step: step
+  };
+
+  root.WriteOnCommands = WriteOnCommands;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCommands;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -11221,6 +11480,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
   var Drafts = globalThis.WriteOnDrafts;
+  var Commands = globalThis.WriteOnCommands;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -17517,6 +17777,126 @@ html[data-high-contrast="on"] select:focus-visible {
     }
   }
 
+  // Command palette (Ctrl+K / Cmd+K): the registry in src/commands.js, grouped and fuzzy-matched.
+  var palette = { results: [], index: -1 };
+
+  /** Run a command as its controls do: open its draft, or click each control in turn. */
+  function runCommand(cmd) {
+    if (cmd.draftId) {
+      switchDraft(cmd.draftId);
+      return;
+    }
+    cmd.controls.forEach(function (id) {
+      if (el(id)) el(id).click();
+    });
+  }
+
+  function paletteOption(cmd, n, mac) {
+    var opt = document.createElement('div');
+    opt.id = 'paletteOpt' + n;
+    opt.className = 'wo-palette-item';
+    opt.setAttribute('role', 'option');
+    var label = document.createElement('span');
+    label.className = 'wo-palette-label';
+    label.textContent = cmd.label;
+    opt.appendChild(label);
+    if (cmd.hint) {
+      var hint = document.createElement('small');
+      hint.className = 'wo-palette-hint';
+      hint.textContent = cmd.hint;
+      opt.appendChild(hint);
+    }
+    if (cmd.keys) {
+      var kbd = document.createElement('kbd');
+      kbd.textContent = Commands.keyLabel(cmd.keys, mac);
+      opt.appendChild(kbd);
+    }
+    opt.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    opt.addEventListener('click', function () { runPaletteItem(n); });
+    return opt;
+  }
+
+  function renderPalette() {
+    var groups = Commands.search(Commands.COMMANDS.concat(Commands.draftCommands(state.docs, state.activeDocId)), el('paletteInput').value);
+    var mac = Commands.isMac(navigator.platform);
+    var list = el('paletteList');
+    var n = 0;
+    list.textContent = '';
+    palette.results = Commands.flatten(groups);
+    palette.index = palette.results.length ? 0 : -1;
+    groups.forEach(function (g) {
+      var box = document.createElement('div');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', g.group);
+      var head = document.createElement('div');
+      head.className = 'wo-palette-group-label';
+      head.setAttribute('aria-hidden', 'true');
+      head.textContent = g.group;
+      box.appendChild(head);
+      g.items.forEach(function (cmd) {
+        box.appendChild(paletteOption(cmd, n, mac));
+        n += 1;
+      });
+      list.appendChild(box);
+    });
+    if (!n) {
+      var empty = document.createElement('div');
+      empty.className = 'wo-palette-empty';
+      empty.textContent = 'No matching commands';
+      list.appendChild(empty);
+    }
+    markPaletteChoice();
+  }
+
+  function markPaletteChoice() {
+    var chosen = null;
+    Array.prototype.forEach.call(el('paletteList').querySelectorAll('[role="option"]'), function (opt, i) {
+      var on = i === palette.index;
+      opt.setAttribute('aria-selected', on ? 'true' : 'false');
+      opt.classList.toggle('is-selected', on);
+      if (on) chosen = opt;
+    });
+    if (chosen) {
+      el('paletteInput').setAttribute('aria-activedescendant', chosen.id);
+      if (typeof chosen.scrollIntoView === 'function') chosen.scrollIntoView({ block: 'nearest' });
+    } else {
+      el('paletteInput').removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function togglePalette() {
+    var isOpen = activeModalContext && activeModalContext.id === 'commandPalette';
+    if (isOpen) {
+      closeAccessibleModal('commandPalette');
+      return;
+    }
+    if (activeModalContext) return;
+    closeAllPopoversExcept(null);
+    el('paletteInput').value = '';
+    renderPalette();
+    openAccessibleModal('commandPalette', document.activeElement);
+    el('paletteInput').focus();
+  }
+
+  function runPaletteItem(index) {
+    var cmd = palette.results[index];
+    if (!cmd) return;
+    closeAccessibleModal('commandPalette');
+    runCommand(cmd);
+  }
+
+  function onPaletteKeydown(ev) {
+    var delta = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+    if (delta) {
+      ev.preventDefault();
+      palette.index = Commands.step(palette.index, delta, palette.results.length);
+      markPaletteChoice();
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      runPaletteItem(palette.index);
+    }
+  }
+
   function handleModalTab(ev) {
     if (!activeModalContext || ev.key !== 'Tab') return false;
     var modal = el(activeModalContext.id);
@@ -19331,6 +19711,12 @@ html[data-high-contrast="on"] select:focus-visible {
       el('draftsMenuBtn').focus();
     });
 
+    el('paletteInput').addEventListener('input', renderPalette);
+    el('paletteInput').addEventListener('keydown', onPaletteKeydown);
+    el('commandPalette').addEventListener('mousedown', function (ev) {
+      if (ev.target === el('commandPalette')) closeAccessibleModal('commandPalette');
+    });
+
     el('newDraftBtn').addEventListener('click', function () {
       closeAllPopoversExcept(null);
       createNewDraft();
@@ -20236,6 +20622,12 @@ html[data-high-contrast="on"] select:focus-visible {
       var mod = ev.ctrlKey || ev.metaKey;
       if (handleModalTab(ev)) return;
 
+      if (Commands.isPaletteKey(ev)) {
+        ev.preventDefault();
+        togglePalette();
+        return;
+      }
+
       if (ev.key === 'Escape') {
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
@@ -20268,28 +20660,10 @@ html[data-high-contrast="on"] select:focus-visible {
         }
       }
 
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'm') {
+      var registered = Commands.forKey(Commands.COMMANDS, ev);
+      if (registered) {
         ev.preventDefault();
-        toggleMinimalChrome();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'b') {
-        ev.preventDefault();
-        openPublishModal('ghost');
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'x') {
-        ev.preventDefault();
-        toggleSpineView();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'p') {
-        ev.preventDefault();
-        if (state.earState.active) stopEarPass(false);
-        else startEarPass();
+        runCommand(registered);
         return;
       }
 
@@ -20311,42 +20685,6 @@ html[data-high-contrast="on"] select:focus-visible {
           performRedo();
           return;
         }
-      }
-
-      if (mod && ev.key.toLowerCase() === 'u' && !ev.shiftKey) {
-        ev.preventDefault();
-        toggleSourceMode();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'd') {
-        ev.preventDefault();
-        toggleOverflowDrawer();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'l') {
-        ev.preventDefault();
-        toggleLabDrawer();
-        return;
-      }
-
-      if (mod && ev.key.toLowerCase() === 'o' && !ev.shiftKey) {
-        ev.preventDefault();
-        openWorkingMarkdown();
-        return;
-      }
-
-      if (mod && ev.key.toLowerCase() === 's') {
-        ev.preventDefault();
-        saveWorkingMarkdown(ev.shiftKey);
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'e') {
-        ev.preventDefault();
-        exportCleanMarkdown();
-        return;
       }
 
       if (mod && ev.key === '/' && ev.shiftKey) {

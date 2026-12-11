@@ -537,3 +537,44 @@ test('on a phone, the drafts sidebar fits the screen and choosing a draft closes
     await s.context.close();
   }
 });
+
+test('Ctrl+K opens a painted palette over the page, keeps focus in its input, and Esc gives it back', async function () {
+  var s = await openApp();
+  try {
+    await s.page.focus('#fileMenuBtn');
+    await s.page.keyboard.press('Control+k');
+    assert.equal(await visible(s.page, 'commandPalette'), true);
+    assert.equal(await paintedAtCentre(s.page, 'paletteInput'), true, 'the input is painted on top of the page');
+    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'paletteInput');
+    await s.page.keyboard.type('outline');
+    assert.equal(await paintedAtCentre(s.page, 'paletteList'), true, 'the results are painted');
+    for (var i = 0; i < 6; i += 1) await s.page.keyboard.press('Tab');
+    assert.equal(await s.page.evaluate(function () {
+      return document.getElementById('commandPalette').contains(document.activeElement);
+    }), true, 'Tab stays in the palette');
+    await s.page.keyboard.press('Escape');
+    assert.equal(await visible(s.page, 'commandPalette'), false);
+    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'fileMenuBtn');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, the palette fits the screen', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.evaluate(function () {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    var box = await s.page.evaluate(function () {
+      var r = document.querySelector('#commandPalette .wo-palette').getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    });
+    assert.ok(box.left >= 0 && box.right <= PHONE.width, 'within the width: ' + JSON.stringify(box));
+    assert.ok(box.top >= 0 && box.bottom <= PHONE.height, 'within the height: ' + JSON.stringify(box));
+    assert.equal(await paintedAtCentre(s.page, 'paletteInput'), true);
+  } finally {
+    await s.context.close();
+  }
+});
