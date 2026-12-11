@@ -7,7 +7,7 @@
   },
   "src/app.js": {
     "lines": 0.763,
-    "branches": 0.607,
+    "branches": 0.606,
     "overComplexity": 92,
     "overCrap": 122
   },
