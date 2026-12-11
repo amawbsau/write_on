@@ -106,7 +106,7 @@
       var prev = out[i - 1];
       if (!tok || tok.kind !== 'alt' || !prev || prev.kind !== 'text') continue;
       var activeOpt = tok.options[Math.max(0, Math.min(tok.active || 0, tok.options.length - 1))] || '';
-      var artMatch = prev.value.match(/(^|[\s"'\u201C\u2018(\[\u2014\u2013-])(a|an|A|An)(\s+)$/);
+      var artMatch = prev.value.match(/(^|[\s"'\u201C\u2018([\u2014\u2013-])(a|an|A|An)(\s+)$/);
       if (!artMatch) continue;
       var origArt = artMatch[2];
       var nextArt = getArticleReplacement(origArt, activeOpt);
@@ -131,7 +131,7 @@
         if (before.trim().length > 0) break;
       }
     }
-    var trimmedBefore = before.replace(/[\s"'\u201C\u2018(\[]+$/, '');
+    var trimmedBefore = before.replace(/[\s"'\u201C\u2018([]+$/, '');
     if (!trimmedBefore) return true;
     return /[.!?]$/.test(trimmedBefore);
   }

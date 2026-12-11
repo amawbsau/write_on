@@ -1,0 +1,23 @@
+'use strict';
+
+// `node scripts/run-tests.js <kind> [<kind>...]`: node --test over the files scripts/test-lists.js
+// names for each kind (unit, dom, browser, electron, package, visual).
+var path = require('path');
+var spawnSync = require('child_process').spawnSync;
+var lists = require('./test-lists.js');
+
+var kinds = process.argv.slice(2);
+var files = [];
+kinds.forEach(function (kind) {
+  var list = lists[kind.toUpperCase()];
+  if (!list) {
+    console.error('unknown kind of test: ' + kind);
+    process.exit(2);
+  }
+  files = files.concat(list);
+});
+var result = spawnSync(process.execPath, ['--test'].concat(files), {
+  cwd: path.resolve(__dirname, '..'),
+  stdio: 'inherit'
+});
+process.exit(result.status === null ? 1 : result.status);

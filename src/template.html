@@ -24,7 +24,7 @@
         </div>
 
         <div class="wo-dropdown-wrap">
-          <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="true" aria-expanded="false">
+          <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="draftsMenu" aria-expanded="false">
             <span id="draftsCountLabel">Drafts</span>
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -50,7 +50,7 @@
 
       <div class="wo-topbar-right">
         <div class="wo-dropdown-wrap">
-          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Live count excludes ghosted text & overflow">
+          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Live count excludes ghosted text & overflow" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
             <span id="statsSummaryText">0 words · 0 min</span>
           </button>
           <div id="statsPopover" class="wo-menu wo-stats-popover wo-hidden" role="dialog" aria-label="Document statistics">
@@ -81,7 +81,9 @@
           </div>
         </div>
 
-        <div class="wo-places-group" role="group" aria-label="Places">
+        <button id="mobileMoreBtn" class="wo-icon-btn wo-mobile-more-btn" type="button" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false" aria-label="More writing tools">More</button>
+
+        <div class="wo-places-group" role="group" aria-label="Writing tools">
           <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Raw Markdown Source (Ctrl+U)">
             Source
           </button>
@@ -103,7 +105,7 @@
         </div>
 
         <div class="wo-dropdown-wrap">
-          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="true" aria-expanded="false">
+          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
             File &amp; Export
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -128,20 +130,33 @@
           </div>
         </div>
 
-        <button id="soundToggleBtn" class="wo-icon-btn" type="button" title="Toggle subtle audio ticks" aria-pressed="true">
+        <button id="soundToggleBtn" class="wo-icon-btn" type="button" title="Toggle subtle audio ticks" aria-label="Toggle subtle audio ticks" aria-pressed="false">
           <svg id="soundIconOn" class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.5 7.2a4 4 0 010 5.6M15 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <svg id="soundIconOff" class="wo-icon wo-hidden" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 8l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         </button>
 
-        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Minimise Chrome &amp; Frame (Ctrl+Shift+M)">
+        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Minimise Chrome &amp; Frame (Ctrl+Shift+M)" aria-label="Minimise toolbar">
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9l-2 2 2 2M13 9l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
 
-        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings &amp; AI Provider">
+        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings &amp; AI Provider" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v1.8M10 15.7v1.8M3.6 6.3l1.5.9M14.9 12.8l1.5.9M2.5 10h1.8M15.7 10h1.8M3.6 13.7l1.5-.9M14.9 7.2l1.5-.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         </button>
       </div>
     </header>
+
+    <nav id="mobileActions" class="wo-mobile-actions wo-hidden" aria-label="More writing tools">
+      <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
+      <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
+      <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
+      <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Spine</button>
+      <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Spoken Ear</button>
+      <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Insert Image</button>
+      <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Insert Equation</button>
+      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File &amp; Export</button>
+      <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
+      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
+    </nav>
 
     <!-- Minimal Chrome / Frameless Whisper HUD -->
     <div id="minimalHud" class="wo-min-hud wo-hidden">
@@ -204,7 +219,7 @@
           <div class="wo-lab-guide-head">
             <strong>The Lab guide.</strong>
             <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
-            <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide">×</button>
+            <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide" aria-label="Close Lab guide">×</button>
           </div>
           <div class="wo-lab-guide-checks">
             <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span>Check grammar and typos</span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
@@ -231,10 +246,10 @@
             <span id="trimWalkPhrase" class="wo-walk-phrase"></span>
           </div>
           <div class="wo-walk-actions">
-            <button id="trimWalkPrevBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">‹</button>
+            <button id="trimWalkPrevBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
             <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep Phrase</button>
             <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost Cut →</button>
-            <button id="trimWalkNextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">›</button>
+            <button id="trimWalkNextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
             <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
             <button id="trimWalkDoneBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Done</button>
           </div>
@@ -266,7 +281,7 @@
             <strong id="timelapseLabel">Snapshot</strong>
           </div>
           <div class="wo-walk-actions wo-timelapse-controls">
-            <input id="timelapseRange" type="range" min="0" max="0" value="0" />
+            <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore This State</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Return Live</button>
           </div>
@@ -297,11 +312,11 @@
             </h2>
             <p class="wo-drawer-sub">Stashed cuts &amp; open scratchpad. Click or drag cards into your draft.</p>
           </div>
-          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close Overflow">×</button>
+          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close Overflow" aria-label="Close Overflow">×</button>
         </div>
 
         <form id="overflowAddForm" class="wo-overflow-form">
-          <textarea id="overflowInput" rows="2" placeholder="Stash a cut line or spare opening card…"></textarea>
+          <textarea id="overflowInput" rows="2" aria-label="New Overflow card" placeholder="Stash a cut line or spare opening card…"></textarea>
           <div class="wo-overflow-form-actions">
             <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">+ Stash Card</button>
           </div>
@@ -322,7 +337,7 @@
             <h2>The Lab</h2>
             <p class="wo-drawer-sub">Trim excess, test classic style guides, and shape rhythm &amp; spine.</p>
           </div>
-          <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab">×</button>
+          <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab" aria-label="Close The Lab">×</button>
         </div>
 
         <div class="wo-lab-section">
@@ -413,7 +428,7 @@
       </div>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <form id="altAddForm" class="wo-alt-add-form">
-        <input id="altNewInput" type="text" placeholder="New phrasing, or type ?? (e.g. ?? punchier)" autocomplete="off" />
+        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="New phrasing, or type ?? (e.g. ?? punchier)" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
         <button id="altAiSuggestBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Pull phrasing ideas">?? Suggest</button>
       </form>
@@ -434,7 +449,7 @@
       </div>
       <div class="wo-img-popover-body">
         <label class="wo-lab-section-title" for="imgCaptionInput">Caption &amp; Alt Text</label>
-        <input id="imgCaptionInput" type="text" placeholder="Optional caption / alt text…" />
+        <input id="imgCaptionInput" type="text" aria-label="Image caption and alternative text" placeholder="Optional caption / alt text…" />
         <div class="wo-img-width-row" aria-label="Ghost card width">
           <button class="wo-type-chip js-img-width" data-width="regular" type="button">Normal</button>
           <button class="wo-type-chip js-img-width" data-width="wide" type="button">Wide</button>
@@ -455,7 +470,7 @@
       </div>
       <div class="wo-math-popover-body">
         <div id="mathPreviewBox" class="wo-math-preview"></div>
-        <textarea id="mathInput" rows="2" placeholder="E = mc^2 or \frac{a}{b}"></textarea>
+        <textarea id="mathInput" rows="2" aria-label="LaTeX equation" placeholder="E = mc^2 or \frac{a}{b}"></textarea>
         <label class="wo-craft-check">
           <input id="mathDisplayCheck" type="checkbox" />
           <span>Display block ($$…$$ centered)</span>
@@ -593,7 +608,7 @@
             <h2 id="blindSettleHeading">Blind Settle — Taste Test</h2>
             <span id="blindRoundLabel" class="wo-setting-status">Round 1 · Order shuffled &amp; provenance hidden</span>
           </div>
-          <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button">×</button>
+          <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button" aria-label="Close blind settle">×</button>
         </div>
         <div class="wo-modal-body">
           <div class="wo-blind-grid">
@@ -624,7 +639,7 @@
             <h2 id="publishHeading">Publish Studio</h2>
             <span class="wo-setting-status">Strictly sends clean settled prose &amp; images — ghosts &amp; Overflow never leave your draft</span>
           </div>
-          <button id="closePublishModalBtn" class="wo-icon-btn" type="button">×</button>
+          <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
         </div>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
@@ -730,7 +745,7 @@
               <span class="wo-setting-status">Or exchange manual code:</span>
             </div>
             <div class="wo-li-inline-row">
-              <input id="liAuthCodeInput" type="text" placeholder="Paste callback code (if authorizing externally)" />
+              <input id="liAuthCodeInput" type="text" aria-label="LinkedIn authorization code" placeholder="Paste callback code (if authorizing externally)" />
               <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange Code</button>
             </div>
             <div class="wo-setting-row">
@@ -755,8 +770,8 @@
             </p>
             <div id="liMentionChips" class="wo-guide-chips"></div>
             <div class="wo-li-inline-row">
-              <input id="liContactNameInput" type="text" placeholder="Exact profile/org name" />
-              <input id="liContactUrnInput" type="text" placeholder="urn:li:person:… or urn:li:organization:…" />
+              <input id="liContactNameInput" type="text" aria-label="LinkedIn contact name" placeholder="Exact profile/org name" />
+              <input id="liContactUrnInput" type="text" aria-label="LinkedIn contact or organization URN" placeholder="urn:li:person:… or urn:li:organization:…" />
               <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save Tag</button>
             </div>
           </section>
@@ -780,7 +795,7 @@
               <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
               <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Reset from Draft</button>
             </div>
-            <textarea id="liCommentaryTextarea" class="wo-li-textarea" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
+            <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
           </section>
 
           <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
@@ -797,7 +812,7 @@
       <div class="wo-modal">
         <div class="wo-modal-head">
           <h2 id="settingsHeading">Settings</h2>
-          <button id="closeSettingsBtn" class="wo-icon-btn" type="button">×</button>
+          <button id="closeSettingsBtn" class="wo-icon-btn" type="button" aria-label="Close settings">×</button>
         </div>
 
         <div class="wo-modal-body">
@@ -842,7 +857,15 @@
             </div>
             <div class="wo-setting-row">
               <label for="settingAudio">Tactile Audio Ticks</label>
-              <input id="settingAudio" type="checkbox" checked />
+              <input id="settingAudio" type="checkbox" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingHighContrast">High-contrast controls and secondary text</label>
+              <input id="settingHighContrast" type="checkbox" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
+              <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" />
             </div>
             <div class="wo-setting-row">
               <label for="settingSmartTypography">Smart Typography (Curly quotes, em/en dashes, ellipsis)</label>
@@ -869,7 +892,7 @@
           <section class="wo-settings-group">
             <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
             <p class="wo-setting-note">
-              Works 100% offline with built-in rules by default. Optionally connect your own API key (saved locally in this app only).
+              Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.
               <strong>Overflow cards and ghosted text are never transmitted.</strong>
             </p>
             <div class="wo-setting-row">
@@ -893,7 +916,7 @@
                   <select id="settingModelSelect" aria-label="Preset or loaded models"></select>
                   <button id="loadModelsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Load Models</button>
                 </div>
-                <input id="settingModel" type="text" placeholder="Or enter exact model ID (e.g. claude-opus-4-6)" />
+                <input id="settingModel" type="text" aria-label="Custom AI model ID" placeholder="Or enter exact model ID (e.g. claude-opus-4-6)" />
               </div>
             </div>
             <div id="aiBaseUrlRow" class="wo-setting-row wo-hidden">
@@ -903,6 +926,10 @@
             <div id="aiTestRow" class="wo-setting-row wo-hidden">
               <button id="testAiBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
               <span id="testAiStatus" class="wo-setting-status"></span>
+            </div>
+            <div class="wo-setting-row wo-security-note">
+              <span class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
+              <button id="forgetCredentialsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Forget credentials now</button>
             </div>
           </section>
         </div>

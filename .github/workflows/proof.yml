@@ -1,0 +1,39 @@
+name: Proof
+
+# The merge gate (docs/WORKFLOW.md, "The proof"; MUAM's ADR 0032 in spirit). It reads the proof
+# block in the pull request's body, written by `npm run prove -- --body <file>`, and fails unless
+# it proves the pull request's head tree with every required step passing. `edited` runs it again
+# when the proof is pasted in. It runs main's copy of scripts/prove.js, so a pull request can't
+# change the check that judges it (the pull request's own copy only until main has one).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .ci-tools
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+      - name: Check the proof in the pull request's body
+        run: |
+          tool=.ci-tools/scripts/prove.js
+          if [ ! -f "$tool" ]; then
+            echo "main has no scripts/prove.js yet: using the pull request's copy"
+            tool=pr/scripts/prove.js
+          fi
+          node "$tool" --verify-event "$GITHUB_EVENT_PATH" --repo pr

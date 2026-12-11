@@ -4,6 +4,7 @@ var path = require('path');
 var fs = require('fs');
 var http = require('http');
 var electron = require('electron');
+var navigation = require('./navigation.js');
 
 var app = electron.app;
 var BrowserWindow = electron.BrowserWindow;
@@ -14,6 +15,12 @@ var clipboard = electron.clipboard;
 var shell = electron.shell;
 
 var mainWindow = null;
+var APP_PAGE = path.join(__dirname, '..', 'write_on.html');
+
+// Journeys against Electron (tests/electron.journey.test.js) keep their settings out of the user's.
+if (process.env.WRITE_ON_USER_DATA) {
+  app.setPath('userData', process.env.WRITE_ON_USER_DATA);
+}
 var pendingOAuthServer = null;
 var lastContextMenuParams = null;
 
@@ -128,7 +135,9 @@ function createWindow(explicitBounds) {
     }
   };
 
-  mainWindow = new BrowserWindow(winOpts);
+  var win = new BrowserWindow(winOpts);
+  mainWindow = win;
+  limitNavigation(win);
   if (mainWindow.webContents.session && typeof mainWindow.webContents.session.setSpellCheckerEnabled === 'function') {
     mainWindow.webContents.session.setSpellCheckerEnabled(prefs.spellcheck !== false);
   }
@@ -136,7 +145,7 @@ function createWindow(explicitBounds) {
     mainWindow.setMenuBarVisibility(false);
   }
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'write_on.html'));
+  mainWindow.loadFile(APP_PAGE);
 
   mainWindow.webContents.on('context-menu', function (_ev, params) {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -151,8 +160,25 @@ function createWindow(explicitBounds) {
     });
   });
 
-  mainWindow.on('closed', function () {
-    mainWindow = null;
+  // When the frameless setting rebuilds the window, the old one closes after the new one is
+  // made: only forget the window that actually closed.
+  win.on('closed', function () {
+    if (mainWindow === win) mainWindow = null;
+  });
+}
+
+// The window shows only the app's page; web links open in the default browser (navigation.js).
+function limitNavigation(win) {
+  var appUrl = require('url').pathToFileURL(APP_PAGE).href;
+  win.webContents.setWindowOpenHandler(function (details) {
+    if (navigation.navigationAction(details.url, appUrl) === 'external') shell.openExternal(details.url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', function (ev, url) {
+    var action = navigation.navigationAction(url, appUrl);
+    if (action === 'allow') return;
+    ev.preventDefault();
+    if (action === 'external') shell.openExternal(url);
   });
 }
 
@@ -303,7 +329,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('writeon:openExternal', async function (_ev, url) {
-    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+    if (navigation.isExternalUrl(url)) {
       await shell.openExternal(url);
       return true;
     }

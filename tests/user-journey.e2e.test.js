@@ -2,41 +2,16 @@
 
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var path = require('node:path');
-var JSDOM = require('jsdom').JSDOM;
+var appDom = require('./helpers/app-dom.js');
 
-var HTML_PATH = path.resolve(__dirname, '..', 'write_on.html');
 var TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 function createDom(storageSnapshot, urlOverride) {
-  var html = fs.readFileSync(HTML_PATH, 'utf8');
-  return new JSDOM(html, {
+  return appDom.openApp({
     url: urlOverride || 'http://localhost:8765/',
-    runScripts: 'dangerously',
-    pretendToBeVisual: true,
-    beforeParse: function (win) {
-      win.URL.createObjectURL = function () {
-        return 'blob:sim-user-url';
-      };
-      win.URL.revokeObjectURL = function () {};
-      win.HTMLAnchorElement.prototype.click = function () {};
-      var clipText = '';
-      win.navigator.clipboard = {
-        writeText: async function (txt) {
-          clipText = String(txt == null ? '' : txt);
-        },
-        readText: async function () {
-          return clipText;
-        }
-      };
-      if (storageSnapshot) {
-        Object.keys(storageSnapshot).forEach(function (k) {
-          win.localStorage.setItem(k, storageSnapshot[k]);
-        });
-      }
-    }
+    storage: storageSnapshot,
+    beforeParse: appDom.stubBrowserServices
   });
 }
 

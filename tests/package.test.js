@@ -93,6 +93,15 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
   assert.ok(asarBuf.includes(Buffer.from('write_on.html')), 'app.asar must contain write_on.html');
   assert.ok(asarBuf.includes(Buffer.from('electron/main.js')) || asarBuf.includes(Buffer.from('main.js')), 'app.asar must contain main.js');
 
+  // Only the app itself is shipped: no node_modules, sources, tests, tools or coverage.
+  var shipped = require('@electron/asar').listPackage(asarPath).map(function (p) {
+    return p.replace(/\\/g, '/');
+  });
+  var stray = shipped.filter(function (p) {
+    return !/^\/(electron(\/(main|preload|navigation)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/.test(p);
+  });
+  assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html and package.json');
+
   // Verify zip archive integrity using Python zipfile -t
   execFileSync('python3', ['-m', 'zipfile', '-t', zipPath], { stdio: 'pipe' });
 });

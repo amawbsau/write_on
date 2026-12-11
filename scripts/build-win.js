@@ -3,7 +3,9 @@
 var path = require('path');
 var fs = require('fs');
 var execFileSync = require('child_process').execFileSync;
-var packager = require('@electron/packager');
+var packager = require('@electron/packager').packager; // a named export since packager 19
+
+var SHIPPED = /^\/(electron(\/(main|preload|navigation)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/;
 
 async function buildWin() {
   var rootDir = path.resolve(__dirname, '..');
@@ -23,14 +25,11 @@ async function buildWin() {
     out: distDir,
     overwrite: true,
     asar: true,
-    ignore: [
-      /^\/dist($|\/)/,
-      /^\/tests($|\/)/,
-      /^\/\.git($|\/)/,
-      /^\/scripts($|\/)/,
-      /^\/test-results($|\/)/,
-      /^\/Start_Write_On_Browser\.bat$/
-    ]
+    // Ship only the app: its Electron files, the built page and package.json (no node_modules:
+    // the app has no runtime dependencies). tests/package.test.js checks app.asar's contents.
+    ignore: function (file) {
+      return file !== '' && !SHIPPED.test(file);
+    }
   });
 
   console.log('Packaged app folder:', appPaths[0]);
