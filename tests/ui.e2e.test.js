@@ -92,7 +92,9 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   assert.equal(doc.getElementById('overflowBadge').textContent, '4');
 
   // Insert top overflow card back
-  doc.querySelector('#overflowList .wo-card .wo-btn-accent').click();
+  Array.prototype.filter.call(doc.querySelectorAll('#overflowList .wo-card button'), function (b) {
+    return b.textContent === 'Insert into Draft';
+  })[0].click();
   assert.equal(doc.getElementById('overflowBadge').textContent, '3');
   assert.equal(App.getDoc().blocks.length, blockCountBeforeSweep);
 
@@ -537,14 +539,15 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   assert.equal(doc.documentElement.getAttribute('data-font'), 'mono');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
 
-  // 2. Minimal Chrome + top-left Word-Count Plain Mode switch
+  // 2. Focus mode (minimal chrome); plain view from the registry
   doc.getElementById('chromeToggleBtn').click();
   assert.equal(doc.documentElement.getAttribute('data-chrome'), 'minimal');
   assert.ok(!doc.getElementById('minimalHud').classList.contains('wo-hidden'));
 
-  doc.getElementById('minWordCountSwitch').click();
+  var plainView = win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'view.plain'; })[0];
+  App.runCommand(plainView);
   assert.equal(doc.documentElement.getAttribute('data-writeon'), 'off');
-  doc.getElementById('minWordCountSwitch').click();
+  App.runCommand(plainView);
   assert.equal(doc.documentElement.getAttribute('data-writeon'), 'on');
 
   doc.getElementById('minExpandChromeBtn').click();
