@@ -6,6 +6,7 @@
 electron/navigation.js
 src/commands.js
 src/drafts.js
+src/find.js
 src/storage-policy.js
 src/toolbar.js
 tools/crap.mjs

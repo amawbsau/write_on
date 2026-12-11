@@ -871,6 +871,87 @@ body {
   padding: 40px 28px calc(96px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
 }
 
+/* Find and replace (Ctrl+F, Ctrl+H): a bar held at the top of the page while it scrolls, flush
+   under the toolbar (the page's 40px top padding is taken back). */
+.wo-find-bar {
+  position: sticky;
+  top: -40px;
+  z-index: 20;
+  max-width: 740px;
+  margin: -40px auto 16px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--wo-chrome);
+  border: 1px solid var(--wo-border);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: var(--wo-shadow-lg);
+  font: 13px var(--wo-font-sans);
+  color: var(--wo-ink);
+}
+
+.wo-find-row,
+.wo-find-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wo-find-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 7px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+  padding: 6px 10px;
+}
+
+.wo-find-count {
+  min-width: 4em;
+  color: var(--wo-ink-soft);
+  white-space: nowrap;
+}
+
+.wo-find-options {
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-find-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.wo-block.wo-find-current {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+@media (max-width: 600px) {
+  .wo-find-input {
+    flex-basis: 90px;
+  }
+
+  .wo-find-count {
+    min-width: 0;
+  }
+
+  .wo-find-input,
+  .wo-find-bar .wo-btn,
+  .wo-find-options label {
+    min-height: 44px;
+  }
+}
+
 .wo-page-sheet {
   max-width: 740px;
   margin: 0 auto;
