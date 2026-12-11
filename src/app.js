@@ -18,6 +18,7 @@
   var SettingsView = globalThis.WriteOnSettingsView;
   var LabView = globalThis.WriteOnLabView;
   var FocusView = globalThis.WriteOnFocusView;
+  var LineNav = globalThis.WriteOnLineNav;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -94,6 +95,7 @@
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
+    lineGoalX: null, // Up and Down's goal column over a run of presses (line-nav.js)
     altTarget: null, // { mode: 'inline'|'block', blockId, altId }
     ghostTarget: null, // { blockId, ghostId }
     blockMenuId: null,
@@ -1623,6 +1625,37 @@
    * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
    * ------------------------------------------------------------------------*/
 
+  /** Whether there is a block beyond in `dir` and the selection's focus is on the editable's first (-1) or last (1) line. */
+  function caretOnEdgeLine(editable, idx, dir) {
+    var sel = window.getSelection();
+    if (!activeDoc().blocks[idx + dir] || !sel || !sel.focusNode) return false;
+    return LineNav.onEdgeLine(editable, sel.focusNode, sel.focusOffset, dir);
+  }
+
+  /** The editable of the next text block from block `idx` in `dir` (rules stepped over), or null. */
+  function neighbourEditable(idx, dir) {
+    var blocks = activeDoc().blocks;
+    var n = LineNav.nextTextBlock(blocks.map(function (b) { return b.type; }), idx, dir);
+    if (n === -1) return null;
+    return el('editorContainer').querySelector('.wo-block[data-block-id="' + blocks[n].id + '"] .wo-editable');
+  }
+
+  /** Up or Down to the goal column on the line above or below, across blocks (line-nav.js). */
+  function moveCaretByLine(editable, idx, ev) {
+    var dir = LineNav.direction(ev);
+    var sel = window.getSelection();
+    if (!dir || !sel || !sel.focusNode) return false;
+    var move = LineNav.target(editable, sel.focusNode, sel.focusOffset, dir, state.lineGoalX, neighbourEditable(idx, dir));
+    var pos = move && !(move.crossed && ev.shiftKey) ? LineNav.positionAt(move.editable, move.point) : null;
+    if (!pos) return false;
+    ev.preventDefault();
+    state.lineGoalX = move.goal;
+    if (move.crossed) move.editable.focus({ preventScroll: true });
+    if (ev.shiftKey) sel.extend(pos.node, pos.offset);
+    else sel.collapse(pos.node, pos.offset);
+    return true;
+  }
+
   function isCaretAtStart(editable) {
     var sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return false;
@@ -1916,7 +1949,8 @@
         if (
           state.multiBlockSelection ||
           (deltaStep > 0 && isCaretAtEnd(editable)) ||
-          (deltaStep < 0 && isCaretAtStart(editable))
+          (deltaStep < 0 && isCaretAtStart(editable)) ||
+          caretOnEdgeLine(editable, idx, deltaStep)
         ) {
           if (typeof extendMultiBlockSelectionByStep === 'function') {
             ev.preventDefault();
@@ -1985,6 +2019,8 @@
           return;
         }
       }
+
+      if (!state.hoveredAlt && moveCaretByLine(editable, idx, ev)) return;
 
       if (ev.key === 'ArrowUp' && !state.hoveredAlt && !ev.shiftKey && isCaretAtStart(editable) && idx > 0) {
         var prevIndex = idx - 1;
@@ -9851,6 +9887,14 @@
         closeAllPopoversExcept(null);
       }
     });
+
+    // Up and Down keep their goal column only over a run of presses: any other key or a click ends it.
+    document.addEventListener('keydown', function (ev) {
+      if (!LineNav.keepsGoal(ev)) state.lineGoalX = null;
+    }, true);
+    document.addEventListener('mousedown', function () {
+      state.lineGoalX = null;
+    }, true);
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
