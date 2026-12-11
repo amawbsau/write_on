@@ -421,7 +421,6 @@ body {
 }
 
 .wo-title-input:focus {
-  outline: none;
   background: var(--wo-sheet);
   border-color: var(--wo-accent);
 }
@@ -876,7 +875,6 @@ body {
 .wo-editable {
   flex: 1;
   min-width: 0;
-  outline: none;
   white-space: pre-wrap;
   word-break: normal;
   overflow-wrap: break-word;
@@ -1338,7 +1336,6 @@ html[data-hl="pencil"] .wo-alt.is-open {
   line-height: 1.65;
   padding: 24px 28px;
   resize: vertical;
-  outline: none;
 }
 
 /* Side Drawers: Overflow & The Lab */
@@ -1387,7 +1384,6 @@ html[data-hl="pencil"] .wo-alt.is-open {
   font-size: 13px;
   padding: 8px 10px;
   resize: vertical;
-  outline: none;
 }
 
 .wo-overflow-form textarea:focus {
@@ -1696,7 +1692,6 @@ html[data-hl="pencil"] .wo-alt.is-open {
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
   font-size: 14.5px;
-  outline: none;
   min-width: 0;
 }
 
@@ -1737,7 +1732,6 @@ html[data-hl="pencil"] .wo-alt.is-open {
   color: var(--wo-ink);
   font-size: 12.5px;
   padding: 5px 8px;
-  outline: none;
   min-width: 0;
 }
 
@@ -2384,7 +2378,6 @@ html[data-writeon="off"] .wo-block.is-ghosted {
   line-height: 1.5;
   padding: 8px 10px;
   resize: vertical;
-  outline: none;
 }
 
 /* Style Guide Chips & Scorecard inside The Lab */
@@ -3174,6 +3167,17 @@ html[data-high-contrast="on"] {
   --wo-border: var(--wo-border-strong);
   --wo-ghost-opacity: 0.78;
 }
+/* One focus ring for every control, in the accent, shown when focus comes from the keyboard.
+ * The writing surface gets a quieter ring, so it doesn't shout while someone types. */
+:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+.wo-editable:focus-visible {
+  outline: 1px solid var(--wo-accent-wash-strong);
+  outline-offset: 4px;
+}
+
 html[data-high-contrast="on"] .wo-btn:focus-visible,
 html[data-high-contrast="on"] .wo-icon-btn:focus-visible,
 html[data-high-contrast="on"] .wo-editable:focus-visible,
@@ -3215,12 +3219,21 @@ html[data-high-contrast="on"] select:focus-visible {
     padding-left: max(10px, env(safe-area-inset-left, 0px));
     padding-right: max(10px, env(safe-area-inset-right, 0px));
   }
-  .wo-topbar-left { gap: 5px; }
-  .wo-brand { font-size: 14px; }
-  .wo-title-input { width: min(31vw, 132px); min-width: 72px; padding-inline: 5px; }
+  .wo-topbar-left { gap: 5px; flex: 1; }
+  .wo-brand { display: none; }
+  /* Every control is a 44 x 44 touch target; the title takes the room the brand gave up. */
+  #draftsMenuBtn,
+  #statsPillBtn,
+  #addParagraphBtn,
+  #newDraftBtn,
+  .wo-draft-select { min-height: 44px; min-width: 44px; }
+  .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
   .wo-save-status { max-width: 78px; font-size: 10px; }
   .wo-topbar-right { gap: 5px; }
   #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+  .wo-page-sheet { padding-left: 52px; }
+  .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
+  .wo-block-gutter button { min-width: 44px; min-height: 44px; }
   .wo-places-group,
   #fileMenuBtn,
   #soundToggleBtn,
