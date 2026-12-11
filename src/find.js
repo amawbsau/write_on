@@ -99,6 +99,48 @@
     return out;
   }
 
+  // The inline runs the editor renders (src/core.js, createInlineRunRegex; tests/find.test.js
+  // keeps the two the same): code, equations, images, bold and italic.
+  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
+
+  /** How many characters of mark a run's token has at each end; -1 for an equation or image, which shows no words. */
+  function markLength(token) {
+    if (token[0] === '$' || token[0] === '!') return -1;
+    return /^(\*\*\*|\*\*|\*|__|_|`)/.exec(token)[0].length;
+  }
+
+  /**
+   * What the page does not show as words in text[from..to): equations and images (atoms, which
+   * are not searched) and the marks around code, bold and italic.
+   */
+  function hiddenIn(text, from, to) {
+    var re = new RegExp(INLINE_RUNS, 'g');
+    var part = text.slice(from, to);
+    var out = [];
+    var m;
+    while ((m = re.exec(part)) !== null) {
+      var s = from + m.index;
+      var e = s + m[0].length;
+      var d = markLength(m[0]);
+      if (d < 0) out.push({ start: s, end: e, atom: true });
+      else out.push({ start: s, end: s + d }, { start: e - d, end: e });
+    }
+    return out;
+  }
+
+  /** A searchable run, split round its equations and images. */
+  function withoutAtoms(text, seg) {
+    var out = [];
+    var from = seg.start;
+    hiddenIn(text, seg.start, seg.end).forEach(function (h) {
+      if (!h.atom) return;
+      if (h.start > from) out.push(segment(from, h.start, seg.where));
+      from = h.end;
+    });
+    if (seg.end > from) out.push(segment(from, seg.end, seg.where));
+    return out;
+  }
+
   /** The query as a global regular expression, or null for an empty query. */
   function pattern(query, opts) {
     if (!query) return null;
@@ -127,9 +169,58 @@
     var o = opts || {};
     var re = pattern(query, o);
     if (!re) return [];
-    return segments(String(text)).filter(function (s) { return wanted(s.where, o); }).reduce(function (all, s) {
-      return all.concat(matchesIn(text, re, s));
+    var str = String(text);
+    return segments(str).filter(function (s) { return wanted(s.where, o); }).reduce(function (all, s) {
+      return withoutAtoms(str, s).reduce(function (acc, part) { return acc.concat(matchesIn(str, re, part)); }, all);
     }, []);
+  }
+
+  function run(markup, inMarkup, start, end) {
+    return { markup: markup, inMarkup: inMarkup, start: start, end: end };
+  }
+
+  function shownTake(n, markup) {
+    var take = markup.parts.filter(function (p) { return p.where === 'text'; })[0];
+    return run(n, true, take.start, take.end);
+  }
+
+  /**
+   * The run of words on the page that holds text[at]: the words after the n-th alternative or
+   * ghost (inMarkup false), or the n-th alternative's shown take (inMarkup true).
+   */
+  function runOf(text, at) {
+    var n = 0;
+    var from = 0;
+    for (var i = 0; i < text.length; i += 1) {
+      var markup = text[i] === '{' ? markupAt(text, i) : null;
+      if (!markup) continue;
+      if (at < i) return run(n, false, from, i);
+      if (at < markup.end) return shownTake(n, markup);
+      n += 1;
+      from = markup.end;
+      i = from - 1;
+    }
+    return run(n, false, from, text.length);
+  }
+
+  /** How many of the words shown in a run come before text[at]. */
+  function shownBefore(hidden, from, at) {
+    return hidden.reduce(function (n, h) { return n - Math.max(0, Math.min(at, h.end) - Math.max(from, h.start)); }, at - from);
+  }
+
+  /**
+   * Where a match in the words that show sits on the page: its run (runOf) and its start and end
+   * in that run's shown words, which leave out formatting marks, equations and images. null for
+   * a match in another take or in ghosted words, which the page does not show as such.
+   */
+  function pagePlace(text, match) {
+    if (match.where !== 'text') return null;
+    var str = String(text);
+    var place = runOf(str, match.start);
+    var hidden = hiddenIn(str, place.start, place.end);
+    place.start = shownBefore(hidden, place.start, match.start);
+    place.end = place.start + shownBefore(hidden, match.start, match.end);
+    return place;
   }
 
   /** Which of a block's takes are searched: the one that shows, and the others when asked. */
@@ -206,7 +297,9 @@
     replace: replace,
     indexAfter: indexAfter,
     step: step,
-    countLabel: countLabel
+    countLabel: countLabel,
+    pagePlace: pagePlace,
+    INLINE_RUNS: INLINE_RUNS
   };
 
   root.WriteOnFind = WriteOnFind;

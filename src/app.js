@@ -6574,12 +6574,96 @@
     };
   }
 
-  /** Mark the block that holds the current match, bring it into view, and say which one it is. */
+  /** The text nodes of an element's shown words, leaving out equations, images and the zero-width spaces round markup. */
+  function shownTextNodes(node, out) {
+    if (!node) return out;
+    if (node.nodeType === 3) {
+      if (node.nodeValue !== '\u200B') out.push(node);
+    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image')) {
+      Array.prototype.forEach.call(node.childNodes, function (c) { shownTextNodes(c, out); });
+    }
+    return out;
+  }
+
+  /** The text nodes of a run of words (Find.pagePlace): after the n-th alternative or ghost, or in its shown take. */
+  function runTextNodes(editable, place) {
+    var n = 0;
+    var out = [];
+    Array.prototype.forEach.call(editable.childNodes, function (child) {
+      var isMarkup = child.nodeType === 1 && child.matches('.wo-alt, .wo-ghost');
+      if (isMarkup && place.inMarkup && n === place.markup) shownTextNodes(child.querySelector('.wo-alt-label'), out);
+      if (!isMarkup && !place.inMarkup && n === place.markup) shownTextNodes(child, out);
+      if (isMarkup) n += 1;
+    });
+    return out;
+  }
+
+  /** The node and offset at the given count of shown characters into a run; an end may sit at a node's end. */
+  function pointIn(nodes, offset, isEnd) {
+    var left = offset;
+    for (var i = 0; i < nodes.length; i += 1) {
+      var len = nodes[i].nodeValue.length;
+      if (left < len || (isEnd && left === len)) return { node: nodes[i], offset: left };
+      left -= len;
+    }
+    return null;
+  }
+
+  /** The match's words on the page as a Range, or null when the page doesn't show them as such. */
+  function findMatchRange(m) {
+    var doc = activeDoc();
+    var b = doc && doc.blocks[m.blockIndex];
+    var place = b ? Find.pagePlace(b.variants[m.variant], m) : null;
+    var editable = place && el('editorContainer').querySelector('.wo-editable[data-block-id="' + m.blockId + '"]');
+    if (!editable) return null;
+    var nodes = runTextNodes(editable, place);
+    var start = pointIn(nodes, place.start, false);
+    var end = pointIn(nodes, place.end, true);
+    if (!start || !end) return null;
+    var range = document.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
+    return range;
+  }
+
+  function highlightOf(ranges) {
+    var h = new window.Highlight();
+    ranges.forEach(function (r) { h.add(r); });
+    return h;
+  }
+
+  /**
+   * Mark the current match's words, and the others more quietly, with the CSS Custom Highlight
+   * API; without it, select the current match's words.
+   */
+  function paintFindMatches() {
+    var registry = window.CSS && window.CSS.highlights;
+    var current = [];
+    var others = [];
+    finder.matches.forEach(function (m, i) {
+      var range = findMatchRange(m);
+      if (range) (i === finder.index ? current : others).push(range);
+    });
+    if (registry && typeof window.Highlight === 'function') {
+      registry.delete('wo-find-current');
+      registry.delete('wo-find-match');
+      if (!finder.matches.length) return;
+      registry.set('wo-find-current', highlightOf(current));
+      registry.set('wo-find-match', highlightOf(others));
+    } else if (current.length) {
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(current[0]);
+    }
+  }
+
+  /** Mark the current match and its block, bring it into view, and say which one it is. */
   function showFindMatch() {
     Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
       n.classList.remove('wo-find-current');
     });
     el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
+    paintFindMatches();
     var m = finder.matches[finder.index];
     var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
     if (!node) return;

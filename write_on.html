@@ -1104,6 +1104,16 @@ body {
   border-radius: 4px;
 }
 
+/* The match itself (slice 6b): the current one in the accent, the others more quietly. */
+::highlight(wo-find-current) {
+  background-color: var(--wo-accent);
+  color: var(--wo-sheet);
+}
+
+::highlight(wo-find-match) {
+  background-color: color-mix(in srgb, var(--wo-accent) 22%, transparent);
+}
+
 @media (max-width: 600px) {
   .wo-find-input {
     flex-basis: 90px;
@@ -10962,6 +10972,7 @@ html[data-high-contrast="on"] select:focus-visible {
     serializeInlineTokens: serializeInlineTokens,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
+    createInlineRunRegex: createInlineRunRegex,
     stripMarkdownFormatting: stripMarkdownFormatting,
     stripBlockPrefix: stripBlockPrefix,
     formatBlockWithPrefix: formatBlockWithPrefix,
@@ -11634,6 +11645,48 @@ html[data-high-contrast="on"] select:focus-visible {
     return out;
   }
 
+  // The inline runs the editor renders (src/core.js, createInlineRunRegex; tests/find.test.js
+  // keeps the two the same): code, equations, images, bold and italic.
+  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
+
+  /** How many characters of mark a run's token has at each end; -1 for an equation or image, which shows no words. */
+  function markLength(token) {
+    if (token[0] === '$' || token[0] === '!') return -1;
+    return /^(\*\*\*|\*\*|\*|__|_|`)/.exec(token)[0].length;
+  }
+
+  /**
+   * What the page does not show as words in text[from..to): equations and images (atoms, which
+   * are not searched) and the marks around code, bold and italic.
+   */
+  function hiddenIn(text, from, to) {
+    var re = new RegExp(INLINE_RUNS, 'g');
+    var part = text.slice(from, to);
+    var out = [];
+    var m;
+    while ((m = re.exec(part)) !== null) {
+      var s = from + m.index;
+      var e = s + m[0].length;
+      var d = markLength(m[0]);
+      if (d < 0) out.push({ start: s, end: e, atom: true });
+      else out.push({ start: s, end: s + d }, { start: e - d, end: e });
+    }
+    return out;
+  }
+
+  /** A searchable run, split round its equations and images. */
+  function withoutAtoms(text, seg) {
+    var out = [];
+    var from = seg.start;
+    hiddenIn(text, seg.start, seg.end).forEach(function (h) {
+      if (!h.atom) return;
+      if (h.start > from) out.push(segment(from, h.start, seg.where));
+      from = h.end;
+    });
+    if (seg.end > from) out.push(segment(from, seg.end, seg.where));
+    return out;
+  }
+
   /** The query as a global regular expression, or null for an empty query. */
   function pattern(query, opts) {
     if (!query) return null;
@@ -11662,9 +11715,58 @@ html[data-high-contrast="on"] select:focus-visible {
     var o = opts || {};
     var re = pattern(query, o);
     if (!re) return [];
-    return segments(String(text)).filter(function (s) { return wanted(s.where, o); }).reduce(function (all, s) {
-      return all.concat(matchesIn(text, re, s));
+    var str = String(text);
+    return segments(str).filter(function (s) { return wanted(s.where, o); }).reduce(function (all, s) {
+      return withoutAtoms(str, s).reduce(function (acc, part) { return acc.concat(matchesIn(str, re, part)); }, all);
     }, []);
+  }
+
+  function run(markup, inMarkup, start, end) {
+    return { markup: markup, inMarkup: inMarkup, start: start, end: end };
+  }
+
+  function shownTake(n, markup) {
+    var take = markup.parts.filter(function (p) { return p.where === 'text'; })[0];
+    return run(n, true, take.start, take.end);
+  }
+
+  /**
+   * The run of words on the page that holds text[at]: the words after the n-th alternative or
+   * ghost (inMarkup false), or the n-th alternative's shown take (inMarkup true).
+   */
+  function runOf(text, at) {
+    var n = 0;
+    var from = 0;
+    for (var i = 0; i < text.length; i += 1) {
+      var markup = text[i] === '{' ? markupAt(text, i) : null;
+      if (!markup) continue;
+      if (at < i) return run(n, false, from, i);
+      if (at < markup.end) return shownTake(n, markup);
+      n += 1;
+      from = markup.end;
+      i = from - 1;
+    }
+    return run(n, false, from, text.length);
+  }
+
+  /** How many of the words shown in a run come before text[at]. */
+  function shownBefore(hidden, from, at) {
+    return hidden.reduce(function (n, h) { return n - Math.max(0, Math.min(at, h.end) - Math.max(from, h.start)); }, at - from);
+  }
+
+  /**
+   * Where a match in the words that show sits on the page: its run (runOf) and its start and end
+   * in that run's shown words, which leave out formatting marks, equations and images. null for
+   * a match in another take or in ghosted words, which the page does not show as such.
+   */
+  function pagePlace(text, match) {
+    if (match.where !== 'text') return null;
+    var str = String(text);
+    var place = runOf(str, match.start);
+    var hidden = hiddenIn(str, place.start, place.end);
+    place.start = shownBefore(hidden, place.start, match.start);
+    place.end = place.start + shownBefore(hidden, match.start, match.end);
+    return place;
   }
 
   /** Which of a block's takes are searched: the one that shows, and the others when asked. */
@@ -11741,7 +11843,9 @@ html[data-high-contrast="on"] select:focus-visible {
     replace: replace,
     indexAfter: indexAfter,
     step: step,
-    countLabel: countLabel
+    countLabel: countLabel,
+    pagePlace: pagePlace,
+    INLINE_RUNS: INLINE_RUNS
   };
 
   root.WriteOnFind = WriteOnFind;
@@ -18461,12 +18565,96 @@ html[data-high-contrast="on"] select:focus-visible {
     };
   }
 
-  /** Mark the block that holds the current match, bring it into view, and say which one it is. */
+  /** The text nodes of an element's shown words, leaving out equations, images and the zero-width spaces round markup. */
+  function shownTextNodes(node, out) {
+    if (!node) return out;
+    if (node.nodeType === 3) {
+      if (node.nodeValue !== '\u200B') out.push(node);
+    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image')) {
+      Array.prototype.forEach.call(node.childNodes, function (c) { shownTextNodes(c, out); });
+    }
+    return out;
+  }
+
+  /** The text nodes of a run of words (Find.pagePlace): after the n-th alternative or ghost, or in its shown take. */
+  function runTextNodes(editable, place) {
+    var n = 0;
+    var out = [];
+    Array.prototype.forEach.call(editable.childNodes, function (child) {
+      var isMarkup = child.nodeType === 1 && child.matches('.wo-alt, .wo-ghost');
+      if (isMarkup && place.inMarkup && n === place.markup) shownTextNodes(child.querySelector('.wo-alt-label'), out);
+      if (!isMarkup && !place.inMarkup && n === place.markup) shownTextNodes(child, out);
+      if (isMarkup) n += 1;
+    });
+    return out;
+  }
+
+  /** The node and offset at the given count of shown characters into a run; an end may sit at a node's end. */
+  function pointIn(nodes, offset, isEnd) {
+    var left = offset;
+    for (var i = 0; i < nodes.length; i += 1) {
+      var len = nodes[i].nodeValue.length;
+      if (left < len || (isEnd && left === len)) return { node: nodes[i], offset: left };
+      left -= len;
+    }
+    return null;
+  }
+
+  /** The match's words on the page as a Range, or null when the page doesn't show them as such. */
+  function findMatchRange(m) {
+    var doc = activeDoc();
+    var b = doc && doc.blocks[m.blockIndex];
+    var place = b ? Find.pagePlace(b.variants[m.variant], m) : null;
+    var editable = place && el('editorContainer').querySelector('.wo-editable[data-block-id="' + m.blockId + '"]');
+    if (!editable) return null;
+    var nodes = runTextNodes(editable, place);
+    var start = pointIn(nodes, place.start, false);
+    var end = pointIn(nodes, place.end, true);
+    if (!start || !end) return null;
+    var range = document.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
+    return range;
+  }
+
+  function highlightOf(ranges) {
+    var h = new window.Highlight();
+    ranges.forEach(function (r) { h.add(r); });
+    return h;
+  }
+
+  /**
+   * Mark the current match's words, and the others more quietly, with the CSS Custom Highlight
+   * API; without it, select the current match's words.
+   */
+  function paintFindMatches() {
+    var registry = window.CSS && window.CSS.highlights;
+    var current = [];
+    var others = [];
+    finder.matches.forEach(function (m, i) {
+      var range = findMatchRange(m);
+      if (range) (i === finder.index ? current : others).push(range);
+    });
+    if (registry && typeof window.Highlight === 'function') {
+      registry.delete('wo-find-current');
+      registry.delete('wo-find-match');
+      if (!finder.matches.length) return;
+      registry.set('wo-find-current', highlightOf(current));
+      registry.set('wo-find-match', highlightOf(others));
+    } else if (current.length) {
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(current[0]);
+    }
+  }
+
+  /** Mark the current match and its block, bring it into view, and say which one it is. */
   function showFindMatch() {
     Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
       n.classList.remove('wo-find-current');
     });
     el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
+    paintFindMatches();
     var m = finder.matches[finder.index];
     var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
     if (!node) return;

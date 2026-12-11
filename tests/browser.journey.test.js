@@ -617,6 +617,51 @@ test('Ctrl+F opens a find bar painted at the top of the page, which stays there 
   }
 });
 
+test('after Next, the highlighted range is the match, in the paragraph the count names', async function () {
+  var s = await openApp();
+  try {
+    await s.page.evaluate(function () {
+      var App = window.WriteOnApp;
+      var md = [
+        '# The harbour',
+        'A **harbour** wall and $harbour$ by ![harbour](wo-img://none).',
+        'The boats came {in late || >harbour} to the *old harbour* at last.'
+      ].join('\n\n');
+      var doc = window.WriteOnCore.parseWorkingMarkdown(md, { title: 'Harbour' });
+      App.getState().docs.unshift(doc);
+      App.switchDraft(doc.id);
+    });
+    await s.page.keyboard.press('Control+f');
+    await s.page.keyboard.type('harbour');
+    var paragraphOf = [0, 1, 2, 2];
+    for (var i = 0; i < 5; i += 1) {
+      var n = i % 4;
+      assert.equal(await s.page.textContent('#findCount'), (n + 1) + ' of 4');
+      var seen = await s.page.evaluate(function () {
+        var h = CSS.highlights.get('wo-find-current');
+        var ranges = h ? Array.from(h) : [];
+        var r = ranges[0];
+        var blocks = Array.from(document.querySelectorAll('#editorContainer .wo-block'));
+        var marked = document.querySelector('.wo-find-current');
+        var inBlock = r ? r.startContainer.parentElement.closest('.wo-block') : null;
+        return {
+          ranges: ranges.length,
+          text: r ? r.toString() : null,
+          paragraph: blocks.indexOf(inBlock),
+          marked: blocks.indexOf(marked),
+          others: Array.from(CSS.highlights.get('wo-find-match') || []).length,
+          painted: r ? r.getBoundingClientRect().width > 0 : false
+        };
+      });
+      assert.deepEqual(seen, { ranges: 1, text: 'harbour', paragraph: paragraphOf[n], marked: paragraphOf[n], others: 3, painted: true }, 'match ' + (n + 1));
+      await s.page.keyboard.press('Enter');
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 test('on a phone, Ctrl+H shows find and replace within the screen', async function () {
   var s = await openApp(PHONE);
   try {

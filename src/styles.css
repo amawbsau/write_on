@@ -936,6 +936,16 @@ body {
   border-radius: 4px;
 }
 
+/* The match itself (slice 6b): the current one in the accent, the others more quietly. */
+::highlight(wo-find-current) {
+  background-color: var(--wo-accent);
+  color: var(--wo-sheet);
+}
+
+::highlight(wo-find-match) {
+  background-color: color-mix(in srgb, var(--wo-accent) 22%, transparent);
+}
+
 @media (max-width: 600px) {
   .wo-find-input {
     flex-basis: 90px;

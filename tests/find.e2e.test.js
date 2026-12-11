@@ -214,3 +214,52 @@ test('find starts from the selected words, and the Tools menu and the palette op
   assert.deepEqual(Commands.search(Commands.COMMANDS, 'replace')[0].items.map(function (c) { return c.id; })[0], 'edit.replace');
   await appDom.closeApp(ctx.dom);
 });
+
+// Slice 6b: the match itself is marked on the page, not only its paragraph.
+
+function stubHighlights(win) {
+  win.CSS = win.CSS || {};
+  win.CSS.highlights = new win.Map();
+  win.Highlight = function () { this.ranges = []; };
+  win.Highlight.prototype.add = function (r) { this.ranges.push(r); };
+  return win.CSS.highlights;
+}
+
+test('without the Highlight API, the current match is selected on the page', async function () {
+  var ctx = open();
+  press(ctx, null, 'f', { ctrl: true });
+  type(ctx, 'findInput', 'home');
+  var sel = ctx.win.getSelection();
+  assert.equal(sel.toString(), 'home', 'the shown take of an alternative');
+  assert.ok(sel.anchorNode.parentElement.closest('.wo-alt-label'));
+  type(ctx, 'findInput', 'harbour');
+  tick(ctx, 'findNextBtn');
+  assert.equal(count(ctx), '2 of 3');
+  assert.equal(sel.toString(), 'harbour');
+  assert.equal(sel.anchorNode.parentElement.closest('.wo-block').getAttribute('data-block-id'), current(ctx));
+  assert.equal(ctx.doc.activeElement.id, 'findInput', 'the query keeps the focus');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with the Highlight API, the current match is highlighted and the others more quietly', async function () {
+  var ctx = open();
+  var highlights = stubHighlights(ctx.win);
+  press(ctx, null, 'f', { ctrl: true });
+  type(ctx, 'findInput', 'harbour');
+  tick(ctx, 'findNextBtn');
+  var cur = highlights.get('wo-find-current').ranges;
+  assert.equal(cur.length, 1);
+  assert.equal(cur[0].toString(), 'harbour');
+  assert.equal(cur[0].startContainer.parentElement.closest('.wo-block').getAttribute('data-block-id'), current(ctx));
+  assert.deepEqual(highlights.get('wo-find-match').ranges.map(String), ['Harbour', 'Harbour']);
+  tick(ctx, 'findAlts');
+  tick(ctx, 'findNextBtn');
+  tick(ctx, 'findNextBtn');
+  assert.equal(count(ctx), '3 of 4 · in an alternative');
+  assert.equal(highlights.get('wo-find-current').ranges.length, 0, 'a match in another take keeps only the paragraph mark');
+  assert.ok(current(ctx));
+  tick(ctx, 'findCloseBtn');
+  assert.equal(highlights.has('wo-find-current'), false, 'closing clears the highlights');
+  assert.equal(highlights.has('wo-find-match'), false);
+  await appDom.closeApp(ctx.dom);
+});
