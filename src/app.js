@@ -3745,12 +3745,23 @@
     else cycleBlockAlt(target.blockId, delta);
   }
 
-  /** Up and Down with the popover open, from anywhere but a text field or the page. */
-  function handleAltPopoverArrows(ev) {
-    if ((ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return false;
-    if (!state.altTarget || el('altPopover').classList.contains('wo-hidden')) return false;
+  /** A plain Up or Down, with no modifier. */
+  function isPlainUpDown(ev) {
+    var upDown = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
+    return upDown && !(ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey);
+  }
+
+  /** True where the arrows are the focused control's own: a text field, the page, a menu. */
+  function arrowsBelongToFocus() {
     var focus = document.activeElement;
-    if (focus && (/^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName) || focus.isContentEditable || focus.closest('.wo-menu'))) return false;
+    if (!focus) return false;
+    return /^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName) || focus.isContentEditable || Boolean(focus.closest('.wo-menu'));
+  }
+
+  /** Up and Down with the popover open try the takes in place, unless the focus uses them. */
+  function handleAltPopoverArrows(ev) {
+    if (!isPlainUpDown(ev) || !state.altTarget || el('altPopover').classList.contains('wo-hidden')) return false;
+    if (arrowsBelongToFocus()) return false;
     ev.preventDefault();
     cyclePopoverAlt(ev.key === 'ArrowDown' ? 1 : -1);
     return true;
