@@ -289,3 +289,84 @@ test('on a tablet, the writing tools are in More and each reaches its tool', asy
     await s.context.close();
   }
 });
+
+/** The focused control's id and whether a focus ring (an outline or a box shadow) is painted. */
+function focusRing(page) {
+  return page.evaluate(function () {
+    var n = document.activeElement;
+    var cs = getComputedStyle(n);
+    var outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+    return { id: n.id || n.className, inTopbar: Boolean(n.closest('.wo-topbar')), ring: outline || cs.boxShadow !== 'none' };
+  });
+}
+
+test('tabbing through the toolbar, every stop shows a focus ring', async function () {
+  var s = await openApp();
+  try {
+    await s.page.focus('#draftsMenuBtn');
+    var stops = [];
+    for (var i = 0; i < 40; i += 1) {
+      var f = await focusRing(s.page);
+      if (!f.inTopbar) break;
+      stops.push(f);
+      await s.page.keyboard.press('Tab');
+    }
+    assert.ok(stops.length >= 8, 'the toolbar has its stops: ' + stops.length);
+    stops.forEach(function (f) { assert.ok(f.ring, f.id + ' shows a focus ring'); });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('the title field shows a focus ring when reached from the keyboard', async function () {
+  var s = await openApp();
+  try {
+    await s.page.focus('#draftsMenuBtn');
+    await s.page.keyboard.press('Tab');
+    for (var i = 0; i < 5 && (await focusRing(s.page)).id !== 'docTitleInput'; i += 1) {
+      await s.page.keyboard.press('Tab');
+    }
+    var f = await focusRing(s.page);
+    assert.equal(f.id, 'docTitleInput');
+    var outline = await s.page.evaluate(function () { return getComputedStyle(document.activeElement).outlineStyle; });
+    assert.notEqual(outline, 'none', 'the title has an outline, not only a border colour');
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, every visible control is at least 44 px tall and wide, and the brand gives way to the title', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await addParagraph(s.page, 'A paragraph with its handles');
+    assert.deepEqual(await smallControls(s.page), [], 'on the page');
+    await s.page.click('#mobileMoreBtn');
+    assert.deepEqual(await smallControls(s.page), [], 'in More');
+    await s.page.keyboard.press('Escape');
+    await s.page.click('#draftsMenuBtn');
+    assert.deepEqual(await smallControls(s.page), [], 'in the Drafts menu');
+    await s.page.keyboard.press('Escape');
+    assert.equal(await s.page.evaluate(function () {
+      return document.querySelector('.wo-brand').checkVisibility();
+    }), false, 'the brand is hidden on a phone');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+/** The visible controls smaller than a 44 x 44 touch target, as "id width x height". */
+function smallControls(page) {
+  return page.evaluate(function () {
+    var controls = document.querySelectorAll('button, input, select, [role="button"]');
+    return Array.prototype.filter.call(controls, function (n) {
+      if (!n.checkVisibility()) return false;
+      var r = n.getBoundingClientRect();
+      return r.width > 0 && (r.height < 44 || r.width < 44);
+    }).map(function (n) {
+      var r = n.getBoundingClientRect();
+      return (n.id || n.className) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height);
+    });
+  });
+}
