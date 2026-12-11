@@ -4154,7 +4154,7 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-block-gutter button { min-width: 44px; min-height: 44px; }
   .wo-places-group,
   .wo-tools-wrap,
-  #publishModalBtn,
+  #statsPillBtn,
   #wordMeter,
   #wordTargetText,
   #fileMenuBtn,
@@ -4193,8 +4193,109 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   #mobileFileBtn,
-  #mobileSettingsBtn { display: none; }
+  #mobileSettingsBtn,
+  #mobileStatsBtn { display: none; }
 }
+
+/* The phone layout (slice 10b, mockup 7). The top bar is the title, a saved dot and Publish; the
+ * bottom bar is Drafts, Overflow, Lab, Format and More, as 44 px targets above the on-screen
+ * keyboard and the safe area. More opens a sheet above it in three groups. */
+:root { --wo-phone-bar-h: 56px; }
+.wo-mobile-bar,
+.wo-phone-slot,
+.wo-mobile-group-label { display: none; }
+.wo-mobile-bar-btn {
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--wo-ink-soft);
+  font: 600 12px var(--wo-font-sans);
+  cursor: pointer;
+}
+.wo-mobile-bar-btn:hover,
+.wo-mobile-bar-btn[aria-expanded="true"] { background: var(--wo-accent-wash); color: var(--wo-ink); }
+
+@media (min-width: 641px) and (max-width: 1099px) {
+  .wo-mobile-group-label { display: block; }
+}
+
+@media (max-width: 640px) {
+  .wo-mobile-bar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--wo-kb-offset, 0px);
+    z-index: 50;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    height: calc(var(--wo-phone-bar-h) + env(safe-area-inset-bottom, 0px));
+    padding: 0 max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
+    background: var(--wo-chrome);
+    border-top: 1px solid var(--wo-border);
+  }
+  html[data-chrome="minimal"] .wo-mobile-bar { display: none; }
+  .wo-mobile-bar > button {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 96px;
+    padding: 0 4px;
+  }
+  .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
+
+  #publishModalBtn { min-height: 44px; flex-shrink: 0; }
+  .wo-save-status,
+  .wo-save-status.is-error {
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    max-width: 10px;
+    border-radius: 50%;
+    font-size: 0;
+    color: transparent;
+    text-decoration: none;
+    background: var(--wo-ink-soft);
+  }
+  .wo-save-status.is-saved,
+  .wo-save-status.is-recovery { background: var(--wo-success); }
+  .wo-save-status.is-error { background: var(--wo-danger); }
+  .wo-save-status.is-saved::before { content: none; }
+
+  /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
+  .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
+  .wo-drawer { bottom: calc(var(--wo-phone-bar-h) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
+  .wo-toasts,
+  .wo-lab-guide,
+  .wo-walkthrough-bar { bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
+
+  .wo-mobile-actions {
+    top: auto;
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--wo-phone-bar-h) + 8px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+    width: auto;
+    max-height: calc(100dvh - var(--wo-phone-bar-h) - 76px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .wo-mobile-group-label { display: block; }
+  #mobileOverflowBtn,
+  #mobileLabBtn,
+  #mobilePublishBtn { display: none; }
+}
+
+.wo-mobile-group-label {
+  grid-column: 1 / -1;
+  padding: 4px 2px 0;
+  color: var(--wo-ink-soft);
+  font: 700 10.5px var(--wo-font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wo-mobile-group-label:first-child { padding-top: 0; }
 
   </style>
 </head>
@@ -4329,15 +4430,28 @@ html[data-high-contrast="on"] select:focus-visible {
       </div>
     </header>
 
+    <!-- Phone (640 px and below): Drafts and More move into this bar (syncPhoneBar in app.js). -->
+    <nav id="mobileBar" class="wo-mobile-bar" aria-label="Writing places">
+      <span class="wo-phone-slot" data-phone-slot="draftsMenuBtn"></span>
+      <button id="mobileBarOverflowBtn" class="wo-mobile-bar-btn" type="button" aria-controls="overflowDrawer">Overflow</button>
+      <button id="mobileBarLabBtn" class="wo-mobile-bar-btn" type="button" aria-controls="labDrawer">Lab</button>
+      <button id="mobileFormatBtn" class="wo-mobile-bar-btn" type="button" aria-controls="selectionToolbar" title="Bold, italic, ghost or an alternative for the words at the caret">Format</button>
+      <span class="wo-phone-slot" data-phone-slot="mobileMoreBtn"></span>
+    </nav>
+
     <nav id="mobileActions" class="wo-mobile-actions wo-hidden" aria-label="More writing tools">
+      <div class="wo-mobile-group-label">Read &amp; review</div>
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
       <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
+      <button id="mobileStatsBtn" class="wo-btn wo-btn-ghost" type="button">Words &amp; target</button>
       <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
       <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Outline &amp; reorder</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Read aloud</button>
-      <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Insert Image</button>
-      <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Insert Equation</button>
-      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File</button>
+      <div class="wo-mobile-group-label">Insert</div>
+      <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Image…</button>
+      <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Equation</button>
+      <div class="wo-mobile-group-label">File</div>
+      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>
@@ -21706,6 +21820,56 @@ html[data-high-contrast="on"] select:focus-visible {
     }
   }
 
+  /*
+   * The phone layout (640 px and below): Drafts and More leave the toolbar for the bottom bar,
+   * each just before its slot there, and go back to where they were when the window widens.
+   * The same elements move, so their ids, listeners and shortcuts stay as they are.
+   */
+  var PHONE_BAR_QUERY = '(max-width: 640px)';
+  var phoneBarHomes = {};
+
+  function placeInPhoneBar(id, onPhone) {
+    var node = el(id);
+    var slot = document.querySelector('[data-phone-slot="' + id + '"]');
+    if (!phoneBarHomes[id]) {
+      phoneBarHomes[id] = document.createComment(id + ' (toolbar)');
+      node.parentNode.insertBefore(phoneBarHomes[id], node);
+    }
+    var mark = onPhone ? slot : phoneBarHomes[id];
+    mark.parentNode.insertBefore(node, mark);
+  }
+
+  function syncPhoneBar() {
+    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_BAR_QUERY).matches;
+    placeInPhoneBar('draftsMenuBtn', onPhone);
+    placeInPhoneBar('mobileMoreBtn', onPhone);
+  }
+
+  /** The whole text of the paragraph with the caret, when the caret is not on a word. */
+  function activeParagraphSelection() {
+    var editable = state.activeBlockId
+      ? el('editorContainer').querySelector('.wo-editable[data-block-id="' + state.activeBlockId + '"]')
+      : null;
+    if (!editable || !editable.textContent.trim()) return null;
+    var range = document.createRange();
+    range.selectNodeContents(editable);
+    return { range: range };
+  }
+
+  /** Format, on a phone: the selection toolbar (bold, italic, ghost, alternative) for the words at the caret. */
+  function openFormatAtCaret() {
+    closeAllPopoversExcept(null);
+    var info = expandCaretToWordIfCollapsed() || activeParagraphSelection();
+    if (!info) {
+      showToast('Put the caret in a paragraph to format it');
+      return;
+    }
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(info.range);
+    updateSelectionToolbar();
+  }
+
   function bindUi() {
     // Topbar menus
     wireAccessibleMenu('fileMenuBtn', 'fileMenu');
@@ -21723,7 +21887,10 @@ html[data-high-contrast="on"] select:focus-visible {
       panel.classList.toggle('wo-hidden', !opening);
       el('mobileMoreBtn').setAttribute('aria-expanded', opening ? 'true' : 'false');
       if (opening) {
-        var first = panel.querySelector('button');
+        var shownItems = Array.prototype.filter.call(panel.querySelectorAll('button'), function (b) {
+          return b.getClientRects().length > 0;
+        });
+        var first = shownItems[0] || panel.querySelector('button');
         if (first) first.focus();
       }
     });
@@ -21737,6 +21904,20 @@ html[data-high-contrast="on"] select:focus-visible {
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
+    el('mobileStatsBtn').addEventListener('click', function () {
+      closeMobileActions();
+      closeAllPopoversExcept('statsPopover');
+      openMenuInActiveChrome('statsPopover', el('docTitleInput'));
+    });
+    el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleOverflowDrawer(); });
+    el('mobileBarLabBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleLabDrawer(); });
+    el('mobileFormatBtn').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
+    syncPhoneBar();
+    if (typeof window.matchMedia === 'function') {
+      var phoneMq = window.matchMedia(PHONE_BAR_QUERY);
+      if (typeof phoneMq.addEventListener === 'function') phoneMq.addEventListener('change', syncPhoneBar);
+    }
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
       closeAllPopoversExcept(null);
@@ -22600,6 +22781,7 @@ html[data-high-contrast="on"] select:focus-visible {
         !t.closest('#insertMathBtn') &&
         !t.closest('#insertImageBtn') &&
         !t.closest('#mobileActions') &&
+        !t.closest('#mobileBar') &&
         !t.closest('#blindSettleModal')
       ) {
         closeAllPopoversExcept(null);

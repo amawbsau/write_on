@@ -145,15 +145,28 @@
       </div>
     </header>
 
+    <!-- Phone (640 px and below): Drafts and More move into this bar (syncPhoneBar in app.js). -->
+    <nav id="mobileBar" class="wo-mobile-bar" aria-label="Writing places">
+      <span class="wo-phone-slot" data-phone-slot="draftsMenuBtn"></span>
+      <button id="mobileBarOverflowBtn" class="wo-mobile-bar-btn" type="button" aria-controls="overflowDrawer">Overflow</button>
+      <button id="mobileBarLabBtn" class="wo-mobile-bar-btn" type="button" aria-controls="labDrawer">Lab</button>
+      <button id="mobileFormatBtn" class="wo-mobile-bar-btn" type="button" aria-controls="selectionToolbar" title="Bold, italic, ghost or an alternative for the words at the caret">Format</button>
+      <span class="wo-phone-slot" data-phone-slot="mobileMoreBtn"></span>
+    </nav>
+
     <nav id="mobileActions" class="wo-mobile-actions wo-hidden" aria-label="More writing tools">
+      <div class="wo-mobile-group-label">Read &amp; review</div>
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
       <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
+      <button id="mobileStatsBtn" class="wo-btn wo-btn-ghost" type="button">Words &amp; target</button>
       <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
       <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Outline &amp; reorder</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Read aloud</button>
-      <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Insert Image</button>
-      <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Insert Equation</button>
-      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File</button>
+      <div class="wo-mobile-group-label">Insert</div>
+      <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Image…</button>
+      <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Equation</button>
+      <div class="wo-mobile-group-label">File</div>
+      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>

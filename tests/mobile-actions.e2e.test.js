@@ -69,3 +69,114 @@ test('A click outside the More panel closes it', async function () {
   assert.ok(!shown(ctx.doc, 'mobileActions'));
   await appDom.closeApp(ctx.dom);
 });
+
+/* Slice 10b: the phone layout. jsdom has no media queries, so a phone is a matchMedia stub. */
+
+function openPhoneWidthApp() {
+  var listeners = [];
+  var dom = appDom.openApp({
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      win.phoneWidth = true;
+      win.matchMedia = function (query) {
+        return {
+          get matches() { return query.indexOf('max-width: 640px') !== -1 && win.phoneWidth; },
+          addEventListener: function (type, fn) { listeners.push(fn); }
+        };
+      };
+    }
+  });
+  var win = dom.window;
+  return {
+    dom: dom, win: win, doc: win.document, App: win.WriteOnApp,
+    resize: function (phone) { win.phoneWidth = phone; listeners.forEach(function (fn) { fn(); }); }
+  };
+}
+
+function caretIn(ctx, text, offset) {
+  var editable = Array.prototype.filter.call(ctx.doc.querySelectorAll('.wo-editable'), function (e) {
+    return e.textContent.indexOf(text) !== -1;
+  })[0];
+  var walker = ctx.doc.createTreeWalker(editable, ctx.win.NodeFilter.SHOW_TEXT);
+  var node = walker.nextNode();
+  var range = ctx.doc.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.App.getState().activeBlockId = editable.getAttribute('data-block-id');
+  return editable;
+}
+
+function addParagraph(ctx, text) {
+  var doc = ctx.App.getDoc();
+  doc.blocks.push(ctx.win.WriteOnCore.createBlock('p', [text]));
+  ctx.App.switchDraft(doc.id);
+}
+
+test('On a phone, Drafts and More move to the bottom bar, and back when the window widens', async function () {
+  var ctx = openPhoneWidthApp();
+  var bar = ctx.doc.getElementById('mobileBar');
+  var ids = Array.prototype.map.call(bar.querySelectorAll('button'), function (b) { return b.id; });
+  assert.deepEqual(ids, ['draftsMenuBtn', 'mobileBarOverflowBtn', 'mobileBarLabBtn', 'mobileFormatBtn', 'mobileMoreBtn']);
+  ctx.resize(false);
+  assert.ok(ctx.doc.querySelector('.wo-topbar-left #draftsMenuBtn'), 'Drafts is back where it was');
+  assert.ok(ctx.doc.querySelector('.wo-topbar-right #mobileMoreBtn'), 'More is back where it was');
+  assert.ok(ctx.doc.getElementById('draftsMenuBtn').nextElementSibling.classList.contains('wo-brand'), 'in its place, before the brand');
+  ctx.resize(true);
+  assert.ok(ctx.doc.querySelector('#mobileBar #draftsMenuBtn'), 'and in the bar again');
+  ctx.doc.getElementById('draftsMenuBtn').click();
+  assert.equal(ctx.App.getState().draftsOpen, true, 'Drafts still opens the drafts from the bar');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('The bottom bar opens and closes Overflow and the Lab', async function () {
+  var ctx = openPhoneWidthApp();
+  ctx.doc.getElementById('mobileBarOverflowBtn').click();
+  assert.ok(shown(ctx.doc, 'overflowDrawer'));
+  ctx.doc.getElementById('mobileBarLabBtn').click();
+  assert.ok(shown(ctx.doc, 'labDrawer'));
+  ctx.doc.getElementById('mobileBarLabBtn').click();
+  assert.ok(!shown(ctx.doc, 'labDrawer'), 'a second tap closes the Lab');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('More > Words & target opens the statistics and the target', async function () {
+  var ctx = openPhoneWidthApp();
+  chooseFromMore(ctx, 'mobileStatsBtn');
+  assert.ok(shown(ctx.doc, 'statsPopover'));
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Format selects the word at the caret and shows the selection toolbar; Bold makes it bold', async function () {
+  var ctx = openPhoneWidthApp();
+  addParagraph(ctx, 'Walking clears the head');
+  caretIn(ctx, 'Walking clears', 10);
+  ctx.doc.getElementById('mobileFormatBtn').click();
+  assert.equal(ctx.win.getSelection().toString(), 'clears');
+  assert.ok(shown(ctx.doc, 'selectionToolbar'), 'the selection toolbar is shown');
+  ctx.doc.getElementById('selBoldBtn').click();
+  assert.ok(JSON.stringify(ctx.App.getDoc().blocks).indexOf('**clears**') !== -1, 'the word is bold');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Format with the caret between words takes the whole paragraph', async function () {
+  var ctx = openPhoneWidthApp();
+  addParagraph(ctx, 'Short. Then more');
+  caretIn(ctx, 'Short. Then', 6);
+  ctx.doc.getElementById('mobileFormatBtn').click();
+  assert.equal(ctx.win.getSelection().toString(), 'Short. Then more');
+  assert.ok(shown(ctx.doc, 'selectionToolbar'));
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Format with no paragraph to format says where to put the caret', async function () {
+  var ctx = openPhoneWidthApp();
+  ctx.win.getSelection().removeAllRanges();
+  ctx.App.getState().activeBlockId = null;
+  ctx.doc.getElementById('mobileFormatBtn').click();
+  assert.ok(!shown(ctx.doc, 'selectionToolbar'));
+  assert.match(ctx.doc.getElementById('toastContainer').textContent, /Put the caret in a paragraph/);
+  await appDom.closeApp(ctx.dom);
+});
