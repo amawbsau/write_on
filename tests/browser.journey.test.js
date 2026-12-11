@@ -181,3 +181,111 @@ test('the File menu opens from the keyboard and reports its state', async functi
     await s.context.close();
   }
 });
+
+/** True when the point at the centre of the element's box hits the element or a child of it. */
+function paintedAtCentre(page, id) {
+  return page.evaluate(function (i) {
+    var n = document.getElementById(i);
+    var r = n.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return false;
+    var hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20));
+    return Boolean(hit) && n.contains(hit);
+  }, id);
+}
+
+async function openDraftsFrom(page, buttonId) {
+  await page.click('#' + buttonId);
+  assert.equal(await page.getAttribute('#draftsMenuBtn', 'aria-expanded'), 'true');
+  assert.equal(await paintedAtCentre(page, 'draftsMenu'), true, 'the Drafts menu is painted, not clipped');
+  assert.equal(await paintedAtCentre(page, 'newDraftBtn'), true, '+ New Draft can be clicked');
+}
+
+[DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
+  test('the Drafts menu is painted where it opens at ' + viewport.width + ' px', async function () {
+    var s = await openApp(viewport);
+    try {
+      await openDraftsFrom(s.page, 'draftsMenuBtn');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('in minimal chrome, Drafts in the HUD opens a painted Drafts menu', async function () {
+  var s = await openApp();
+  try {
+    await s.page.click('#chromeToggleBtn');
+    assert.equal(await visible(s.page, 'minDraftsBtn'), true);
+    await openDraftsFrom(s.page, 'minDraftsBtn');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+/** The toolbar buttons a person can see: those whose box is not empty and not hidden by CSS. */
+function toolbarButtonBoxes(page) {
+  return page.evaluate(function () {
+    var bar = document.querySelector('.wo-topbar');
+    return Array.prototype.filter.call(bar.querySelectorAll('button, input'), function (n) {
+      return n.checkVisibility() && n.getBoundingClientRect().width > 0;
+    }).map(function (n) {
+      var r = n.getBoundingClientRect();
+      var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { id: n.id, left: r.left, right: r.right, top: r.top, bottom: r.bottom, hit: Boolean(hit) && n.contains(hit) };
+    }).concat([{ id: '(viewport)', right: window.innerWidth, bottom: window.innerHeight }]);
+  });
+}
+
+[390, 768, 820, 1024, 1100, 1280].forEach(function (width) {
+  test('at ' + width + ' px every toolbar control is on screen, and Settings and Drafts open', async function () {
+    var s = await openApp({ width: width, height: 900 });
+    try {
+      var boxes = await toolbarButtonBoxes(s.page);
+      var vp = boxes.pop();
+      boxes.forEach(function (b) {
+        assert.ok(b.left >= 0 && b.right <= vp.right, b.id + ' lies inside the viewport: ' + JSON.stringify(b));
+        assert.ok(b.hit, b.id + ' is not covered by another control');
+      });
+      var ids = boxes.map(function (b) { return b.id; });
+      assert.ok(ids.indexOf('draftsMenuBtn') !== -1, 'Drafts is in the toolbar');
+      if (ids.indexOf('settingsBtn') !== -1) {
+        await s.page.click('#settingsBtn');
+      } else {
+        await s.page.click('#mobileMoreBtn');
+        await s.page.click('#mobileSettingsBtn');
+      }
+      assert.equal(await visible(s.page, 'settingsModal'), true, 'Settings opens');
+      await s.page.keyboard.press('Escape');
+      await openDraftsFrom(s.page, 'draftsMenuBtn');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('on a tablet, the writing tools are in More and each reaches its tool', async function () {
+  var s = await openApp({ width: 820, height: 1180 });
+  try {
+    assert.equal(await visible(s.page, 'mobileMoreBtn'), true);
+    assert.equal(await visible(s.page, 'fileMenuBtn'), true, 'File stays in the toolbar');
+    var items = [
+      ['mobileOverflowBtn', 'overflowDrawer'],
+      ['mobileLabBtn', 'labDrawer'],
+      ['mobileMathBtn', 'mathPopover'],
+      ['mobilePublishBtn', 'publishModal']
+    ];
+    for (var i = 0; i < items.length; i += 1) {
+      await s.page.keyboard.press('Escape');
+      await s.page.click('#mobileMoreBtn');
+      assert.equal(await visible(s.page, 'mobileFileBtn'), false, 'no second File in More');
+      await s.page.click('#' + items[i][0]);
+      assert.equal(await visible(s.page, items[i][1]), true, items[i][0] + ' opens ' + items[i][1]);
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
