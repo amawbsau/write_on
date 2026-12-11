@@ -1697,6 +1697,14 @@
     { re: /,\s+which\s+[^,.!?]{8,70}(?=[,.!?])/gi, replacement: '', reason: 'Non-essential clause' }
   ];
 
+  function getTrimSafeProseSegments(text) {
+    return parseInlineRuns(text).filter(function (run) {
+      return !run.image && !run.math && !run.code;
+    }).map(function (run) {
+      return run.text || '';
+    }).filter(Boolean);
+  }
+
   function proposeOfflineTrims(doc, targetPercent) {
     var pct = Math.max(5, Math.min(80, Number(targetPercent) || 20));
     var stats = computeDocumentStats(doc);
@@ -1714,46 +1722,49 @@
       // Only propose cuts inside plain text tokens so existing alts/ghosts are untouched
       for (var t = 0; t < tokens.length; t += 1) {
         if (tokens[t].kind !== 'text') continue;
-        var seg = tokens[t].value;
+        var proseSegments = getTrimSafeProseSegments(tokens[t].value);
+        for (var ps = 0; ps < proseSegments.length; ps += 1) {
+          var seg = proseSegments[ps];
 
-        for (var r = 0; r < TRIM_REPLACEMENTS.length; r += 1) {
-          var rule = TRIM_REPLACEMENTS[r];
-          rule.re.lastIndex = 0;
-          var m;
-          while ((m = rule.re.exec(seg)) !== null) {
-            var phrase = m[0];
-            var saved = Math.max(1, countWords(phrase) - countWords(rule.replacement));
-            if (saved > 0) {
-              candidates.push({
-                priority: rule.replacement ? 1 : 2,
-                blockId: b.id,
-                phrase: phrase.trim(),
-                rawMatch: phrase,
-                replacement: rule.replacement,
-                wordsSaved: saved,
-                reason: rule.reason
-              });
+          for (var r = 0; r < TRIM_REPLACEMENTS.length; r += 1) {
+            var rule = TRIM_REPLACEMENTS[r];
+            rule.re.lastIndex = 0;
+            var m;
+            while ((m = rule.re.exec(seg)) !== null) {
+              var phrase = m[0];
+              var saved = Math.max(1, countWords(phrase) - countWords(rule.replacement));
+              if (saved > 0) {
+                candidates.push({
+                  priority: rule.replacement ? 1 : 2,
+                  blockId: b.id,
+                  phrase: phrase.trim(),
+                  rawMatch: phrase,
+                  replacement: rule.replacement,
+                  wordsSaved: saved,
+                  reason: rule.reason
+                });
+              }
             }
           }
-        }
 
-        // At 30% or 50% trim targets, also propose trimming trailing/low-signal sentences in multi-sentence paragraphs
-        if (pct >= 30 && b.type === 'p') {
-          var cleanSeg = seg.trim();
-          var sents = splitSentences(cleanSeg);
-          if (sents.length >= 2) {
-            var lastSent = sents[sents.length - 1];
-            var sw = countWords(lastSent);
-            if (sw >= 5) {
-              candidates.push({
-                priority: 3,
-                blockId: b.id,
-                phrase: lastSent,
-                rawMatch: lastSent,
-                replacement: '',
-                wordsSaved: sw,
-                reason: 'Aggressive ' + pct + '% cut candidate'
-              });
+          // At 30% or 50% trim targets, also propose trimming trailing/low-signal prose sentences.
+          if (pct >= 30 && b.type === 'p') {
+            var cleanSeg = seg.trim();
+            var sents = splitSentences(cleanSeg);
+            if (sents.length >= 2) {
+              var lastSent = sents[sents.length - 1];
+              var sw = countWords(lastSent);
+              if (sw >= 5) {
+                candidates.push({
+                  priority: 3,
+                  blockId: b.id,
+                  phrase: lastSent,
+                  rawMatch: lastSent,
+                  replacement: '',
+                  wordsSaved: sw,
+                  reason: 'Aggressive ' + pct + '% cut candidate'
+                });
+              }
             }
           }
         }

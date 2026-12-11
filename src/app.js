@@ -23,7 +23,9 @@
       chrome: 'full',
       frameless: false,
       fontSize: 19,
-      audio: true,
+      audio: false,
+      highContrast: false,
+      ghostOpacity: 58,
       smartTypography: true,
       spellcheck: true,
       customDictionary: [],
@@ -92,7 +94,8 @@
     fetchedModels: {}, // { [provider]: Array<{ id, label }> }
     lastExport: null,
     ignoredSpellWords: {},
-    dirtySaveTimer: null
+    dirtySaveTimer: null,
+    saveFailed: false
   };
 
   function el(id) {
@@ -165,11 +168,16 @@
   }
 
   function idbPut(key, val) {
-    if (typeof indexedDB === 'undefined') return;
-    openIdb().then(function (db) {
-      var tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(val, key);
-    }).catch(function () {});
+    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
+    return openIdb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('IndexedDB write failed')); };
+        tx.onabort = function () { reject(tx.error || new Error('IndexedDB write aborted')); };
+      });
+    });
   }
 
   function idbGet(key) {
@@ -186,13 +194,24 @@
     });
   }
 
+  function settingsForPersistence() {
+    var safe = JSON.parse(JSON.stringify(state.settings || {}));
+    safe.apiKey = '';
+    if (safe.ghost) safe.ghost.adminApiKey = '';
+    if (safe.linkedin) {
+      safe.linkedin.clientSecret = '';
+      safe.linkedin.accessToken = '';
+    }
+    return safe;
+  }
+
   function syncScriptableState() {
     if (window.scriptableAPI && typeof window.scriptableAPI.saveState === 'function') {
       try {
         window.scriptableAPI.saveState({
           activeDocId: state.activeDocId,
           docs: state.docs,
-          settings: state.settings
+          settings: settingsForPersistence()
         }).catch(function () {});
       } catch (_) {
         // ignore bridge failures
@@ -200,28 +219,73 @@
     }
   }
 
-  function saveToStorage() {
+  async function saveToStorage() {
+    var statusEl = el('saveStatus');
+    var doc = activeDoc();
+    if (doc) doc.updatedAt = Date.now();
+    var payload;
     try {
-      var doc = activeDoc();
-      if (doc) doc.updatedAt = Date.now();
-      var payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
-      localStorage.setItem(STORAGE_DOCS_KEY, payload);
-      idbPut(STORAGE_DOCS_KEY, payload);
-      el('saveStatus').textContent = doc && doc.filePath ? baseName(doc.filePath) : 'Saved locally';
-      syncScriptableState();
-    } catch (_) {
-      // ignore quota failures
+      payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
+    } catch (err) {
+      state.saveFailed = true;
+      statusEl.textContent = 'Save failed — click to retry';
+      statusEl.classList.add('is-error');
+      statusEl.classList.remove('is-recovery');
+      statusEl.title = 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.';
+      return false;
     }
+
+    var localOk = false;
+    var idbOk = false;
+    try {
+      localStorage.setItem(STORAGE_DOCS_KEY, payload);
+      localOk = true;
+    } catch (_) {}
+    try {
+      await idbPut(STORAGE_DOCS_KEY, payload);
+      idbOk = true;
+    } catch (_) {}
+
+    if (localOk || idbOk) {
+      state.saveFailed = false;
+      statusEl.classList.remove('is-error');
+      statusEl.classList.toggle('is-recovery', !localOk && idbOk);
+      statusEl.textContent = doc && doc.filePath
+        ? baseName(doc.filePath)
+        : (localOk ? 'Saved locally' : 'Saved to recovery store');
+      statusEl.title = !localOk && idbOk ? 'Primary storage was unavailable; a recovery copy was saved.' : '';
+      syncScriptableState();
+      return true;
+    }
+
+    state.saveFailed = true;
+    statusEl.textContent = 'Save failed — click to retry';
+    statusEl.classList.add('is-error');
+    statusEl.classList.remove('is-recovery');
+    statusEl.title = 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.';
+    showToast('Save failed — export a backup or click the save status to retry');
+    return false;
   }
 
   function scheduleSave() {
-    el('saveStatus').textContent = 'Saving…';
+    var statusEl = el('saveStatus');
+    statusEl.textContent = 'Saving…';
+    statusEl.classList.remove('is-error', 'is-recovery');
+    statusEl.title = '';
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
-    state.dirtySaveTimer = setTimeout(saveToStorage, 180);
+    state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
   }
 
   function mergeLoadedSettings(parsedSettings) {
     if (!parsedSettings || typeof parsedSettings !== 'object') return;
+    var safeLoaded = JSON.parse(JSON.stringify(parsedSettings));
+    safeLoaded.apiKey = '';
+    if (safeLoaded.ghost) safeLoaded.ghost.adminApiKey = '';
+    if (safeLoaded.linkedin) {
+      safeLoaded.linkedin.clientSecret = '';
+      safeLoaded.linkedin.accessToken = '';
+    }
+    parsedSettings = safeLoaded;
     var nextGhost = Object.assign({}, state.settings.ghost, parsedSettings.ghost || {});
     var nextLinkedin = Object.assign({}, state.settings.linkedin, parsedSettings.linkedin || {});
     var nextContacts = Array.isArray(parsedSettings.linkedinContacts)
@@ -233,6 +297,8 @@
     state.settings.linkedinContacts = nextContacts;
     if (typeof state.settings.smartTypography !== 'boolean') state.settings.smartTypography = true;
     if (typeof state.settings.spellcheck !== 'boolean') state.settings.spellcheck = true;
+    if (typeof state.settings.highContrast !== 'boolean') state.settings.highContrast = false;
+    if (!Number.isFinite(Number(state.settings.ghostOpacity))) state.settings.ghostOpacity = 58;
     if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
   }
 
@@ -287,7 +353,7 @@
 
   function saveSettings() {
     try {
-      var rawSet = JSON.stringify(state.settings);
+      var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
       idbPut(STORAGE_SETTINGS_KEY, rawSet);
       syncScriptableState();
@@ -425,6 +491,8 @@
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
+    html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || 58) / 100))));
+    html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     syncOpenDrawersLayout();
 
     if (el('pageView')) {
@@ -518,6 +586,11 @@
     editable.setAttribute('spellcheck', spellOn ? 'true' : 'false');
     editable.spellcheck = spellOn;
     editable.setAttribute('data-block-id', block.id);
+    editable.setAttribute('role', 'textbox');
+    editable.setAttribute('aria-multiline', 'true');
+    var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
+    var blockKind = block.type === 'h1' ? 'Heading' : (block.type === 'quote' ? 'Quotation' : 'Paragraph');
+    editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
     if (block.type === 'h1') editable.setAttribute('data-placeholder', 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
@@ -1784,10 +1857,20 @@
       }
 
       if (ev.key === 'ArrowUp' && !state.hoveredAlt && !ev.shiftKey && isCaretAtStart(editable) && idx > 0) {
-        var targetPrev = doc.blocks[idx - 1];
-        if (targetPrev.type !== 'hr') {
+        var prevIndex = idx - 1;
+        while (prevIndex >= 0 && doc.blocks[prevIndex].type === 'hr') prevIndex -= 1;
+        if (prevIndex >= 0) {
           ev.preventDefault();
-          focusBlock(targetPrev.id, true);
+          focusBlock(doc.blocks[prevIndex].id, true);
+        }
+      }
+
+      if (ev.key === 'ArrowDown' && !state.hoveredAlt && !ev.shiftKey && isCaretAtEnd(editable) && idx < doc.blocks.length - 1) {
+        var nextIndex = idx + 1;
+        while (nextIndex < doc.blocks.length && doc.blocks[nextIndex].type === 'hr') nextIndex += 1;
+        if (nextIndex < doc.blocks.length) {
+          ev.preventDefault();
+          focusBlock(doc.blocks[nextIndex].id, false);
         }
       }
     });
@@ -4115,7 +4198,7 @@
         saveToStorage();
         showToast('Blind A/B winner selected — alternatives retained');
       }
-      el('blindSettleModal').classList.add('wo-hidden');
+      closeAccessibleModal('blindSettleModal');
       state.blindState = null;
       return;
     }
@@ -4214,7 +4297,7 @@
     };
 
     renderBlindRound();
-    if (el('blindSettleModal')) el('blindSettleModal').classList.remove('wo-hidden');
+    if (el('blindSettleModal')) openAccessibleModal('blindSettleModal', document.activeElement);
     return true;
   }
 
@@ -5494,6 +5577,9 @@
       }
     }
     menu.classList.remove('wo-hidden');
+    var controllerId = menuId === 'draftsMenu' ? 'draftsMenuBtn' : (menuId === 'fileMenu' ? 'fileMenuBtn' : 'statsPillBtn');
+    var controller = el(controllerId);
+    if (controller) controller.setAttribute('aria-expanded', 'true');
   }
 
   function restoreFloatingMenusToTopbar() {
@@ -6104,12 +6190,73 @@
    * Drawers, Menus, Modals & Global Event Wiring
    * ------------------------------------------------------------------------*/
 
+  var activeModalContext = null;
+
+  function openAccessibleModal(modalId, triggerEl) {
+    var modal = el(modalId);
+    if (!modal) return;
+    var app = el('appRoot');
+    var inerted = [];
+    if (app) {
+      Array.prototype.forEach.call(app.children, function (child) {
+        if (child !== modal && !child.hasAttribute('inert')) {
+          child.setAttribute('inert', '');
+          inerted.push(child);
+        }
+      });
+    }
+    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted };
+    modal.classList.remove('wo-hidden');
+    var heading = modal.querySelector('h2');
+    if (heading) {
+      heading.setAttribute('tabindex', '-1');
+      heading.focus();
+    } else {
+      var first = modal.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (first) first.focus();
+    }
+  }
+
+  function closeAccessibleModal(modalId) {
+    var modal = el(modalId);
+    if (modal) modal.classList.add('wo-hidden');
+    var ctx = activeModalContext;
+    if (ctx && ctx.id === modalId) {
+      (ctx.inerted || []).forEach(function (node) { node.removeAttribute('inert'); });
+      activeModalContext = null;
+      if (ctx.trigger && document.contains(ctx.trigger) && typeof ctx.trigger.focus === 'function') ctx.trigger.focus();
+    }
+  }
+
+  function handleModalTab(ev) {
+    if (!activeModalContext || ev.key !== 'Tab') return false;
+    var modal = el(activeModalContext.id);
+    if (!modal || modal.classList.contains('wo-hidden')) return false;
+    var focusable = Array.prototype.filter.call(
+      modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      function (node) { return node.offsetParent !== null; }
+    );
+    if (!focusable.length) return false;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (ev.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+      ev.preventDefault(); last.focus(); return true;
+    }
+    if (!ev.shiftKey && document.activeElement === last) {
+      ev.preventDefault(); first.focus(); return true;
+    }
+    return false;
+  }
+
   function closeAllPopoversExcept(keepId) {
     ['draftsMenu', 'fileMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
-          if (node) node.classList.add('wo-hidden');
+          if (node) {
+            node.classList.add('wo-hidden');
+            var controllerId = id === 'draftsMenu' ? 'draftsMenuBtn' : (id === 'fileMenu' ? 'fileMenuBtn' : (id === 'statsPopover' ? 'statsPillBtn' : null));
+            if (controllerId && el(controllerId)) el(controllerId).setAttribute('aria-expanded', 'false');
+          }
         }
       }
     );
@@ -6125,6 +6272,35 @@
     if (keepId !== 'mathPopover') state.mathTarget = null;
     if (keepId !== 'blockMenu') state.blockMenuId = null;
     if (keepId !== 'contextMenu') state.contextTarget = null;
+  }
+
+  function wireAccessibleMenu(buttonId, menuId) {
+    var button = el(buttonId), menu = el(menuId);
+    if (!button || !menu) return;
+    button.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (menu.classList.contains('wo-hidden')) button.click();
+        var items = menu.querySelectorAll('button:not([disabled]), [role="menuitem"]');
+        if (items.length) items[ev.key === 'ArrowUp' ? items.length - 1 : 0].focus();
+      }
+    });
+    menu.addEventListener('keydown', function (ev) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled]), [role="menuitem"]'));
+      if (!items.length) return;
+      var idx = items.indexOf(document.activeElement);
+      if (ev.key === 'Escape') {
+        ev.preventDefault(); closeAllPopoversExcept(null); button.focus(); return;
+      }
+      if (ev.key === 'Home' || ev.key === 'End' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (ev.key === 'Home') idx = 0;
+        else if (ev.key === 'End') idx = items.length - 1;
+        else if (ev.key === 'ArrowDown') idx = (idx + 1 + items.length) % items.length;
+        else idx = (idx - 1 + items.length) % items.length;
+        items[idx].focus();
+      }
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -7008,16 +7184,30 @@
 
   function toggleOverflowDrawer(force) {
     state.overflowOpen = typeof force === 'boolean' ? force : !state.overflowOpen;
+    if (state.overflowOpen && window.innerWidth <= 960 && state.labOpen) {
+      state.labOpen = false;
+      el('labDrawer').classList.add('wo-hidden');
+      el('labToggleBtn').classList.remove('is-active');
+      el('labToggleBtn').setAttribute('aria-pressed', 'false');
+    }
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
     el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
+    el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
   }
 
   function toggleLabDrawer(force) {
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
+    if (state.labOpen && window.innerWidth <= 960 && state.overflowOpen) {
+      state.overflowOpen = false;
+      el('overflowDrawer').classList.add('wo-hidden');
+      el('overflowToggleBtn').classList.remove('is-active');
+      el('overflowToggleBtn').setAttribute('aria-pressed', 'false');
+    }
     el('labDrawer').classList.toggle('wo-hidden', !state.labOpen);
     el('labToggleBtn').classList.toggle('is-active', state.labOpen);
+    el('labToggleBtn').setAttribute('aria-pressed', state.labOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.labOpen) {
       state.labReport = Core.analyzeLab(activeDoc());
@@ -7069,6 +7259,9 @@
     el('settingFontSize').value = String(state.settings.fontSize || 19);
     el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
     el('settingAudio').checked = Boolean(state.settings.audio);
+    if (el('settingHighContrast')) el('settingHighContrast').checked = Boolean(state.settings.highContrast);
+    if (el('settingGhostOpacity')) el('settingGhostOpacity').value = String(state.settings.ghostOpacity || 58);
+    if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || 58);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
@@ -7301,7 +7494,7 @@
     if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
 
     switchPublishTab(defaultTab === 'linkedin' ? 'linkedin' : 'ghost');
-    if (el('publishModal')) el('publishModal').classList.remove('wo-hidden');
+    if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
 
   async function publishCurrentDraftToGhost(overrides, transportFn) {
@@ -7609,7 +7802,7 @@
     // Publish Studio Modal
     if (el('closePublishModalBtn')) {
       el('closePublishModalBtn').addEventListener('click', function () {
-        el('publishModal').classList.add('wo-hidden');
+        closeAccessibleModal('publishModal');
       });
     }
     if (el('pubTabGhost')) {
@@ -7797,6 +7990,34 @@
 
   function bindUi() {
     // Topbar menus
+    wireAccessibleMenu('draftsMenuBtn', 'draftsMenu');
+    wireAccessibleMenu('fileMenuBtn', 'fileMenu');
+
+    function closeMobileActions() {
+      if (el('mobileActions')) el('mobileActions').classList.add('wo-hidden');
+      if (el('mobileMoreBtn')) el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
+    }
+    if (el('mobileMoreBtn')) el('mobileMoreBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var panel = el('mobileActions');
+      var opening = panel.classList.contains('wo-hidden');
+      panel.classList.toggle('wo-hidden', !opening);
+      el('mobileMoreBtn').setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) {
+        var first = panel.querySelector('button');
+        if (first) first.focus();
+      }
+    });
+    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); toggleOverflowDrawer(true); });
+    if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
+    if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
+    if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
+    if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
+    if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
+    if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
+    if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
+    if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
+    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
       var menu = el('draftsMenu');
@@ -7885,7 +8106,7 @@
         closeAllPopoversExcept(null);
         syncSettingsModalFields();
         el('testAiStatus').textContent = '';
-        el('settingsModal').classList.remove('wo-hidden');
+        openAccessibleModal('settingsModal', document.activeElement);
       });
     }
     if (el('minExpandChromeBtn')) {
@@ -7977,6 +8198,13 @@
       });
     }
 
+    el('saveStatus').addEventListener('click', function () {
+      if (state.saveFailed) {
+        el('saveStatus').textContent = 'Retrying…';
+        saveToStorage();
+      }
+    });
+
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();
       if (!doc) return;
@@ -8065,14 +8293,14 @@
       closeAllPopoversExcept(null);
       syncSettingsModalFields();
       el('testAiStatus').textContent = '';
-      el('settingsModal').classList.remove('wo-hidden');
+      openAccessibleModal('settingsModal', document.activeElement);
     });
 
     el('closeSettingsBtn').addEventListener('click', function () {
-      el('settingsModal').classList.add('wo-hidden');
+      closeAccessibleModal('settingsModal');
     });
     el('saveSettingsBtn').addEventListener('click', function () {
-      el('settingsModal').classList.add('wo-hidden');
+      closeAccessibleModal('settingsModal');
     });
 
     el('settingTheme').addEventListener('change', function (e) {
@@ -8101,6 +8329,28 @@
       }
       saveSettings();
     });
+    if (el('settingHighContrast')) el('settingHighContrast').addEventListener('change', function (e) {
+      state.settings.highContrast = Boolean(e.target.checked);
+      saveSettings();
+    });
+    if (el('settingGhostOpacity')) el('settingGhostOpacity').addEventListener('input', function (e) {
+      state.settings.ghostOpacity = Number(e.target.value) || 58;
+      if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity);
+      saveSettings();
+    });
+    if (el('forgetCredentialsBtn')) el('forgetCredentialsBtn').addEventListener('click', function () {
+      state.settings.apiKey = '';
+      state.settings.ghost.adminApiKey = '';
+      state.settings.linkedin.clientSecret = '';
+      state.settings.linkedin.accessToken = '';
+      if (el('settingApiKey')) el('settingApiKey').value = '';
+      if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = '';
+      if (el('liClientSecretInput')) el('liClientSecretInput').value = '';
+      if (el('liAccessTokenInput')) el('liAccessTokenInput').value = '';
+      saveSettings();
+      showToast('Session credentials forgotten');
+    });
+
     el('settingFont').addEventListener('change', function (e) {
       state.settings.font = e.target.value;
       saveSettings();
@@ -8549,7 +8799,7 @@
     if (el('blindChooseRightBtn')) el('blindChooseRightBtn').addEventListener('click', function () { chooseBlindCandidate('right'); });
     if (el('closeBlindSettleBtn')) {
       el('closeBlindSettleBtn').addEventListener('click', function () {
-        el('blindSettleModal').classList.add('wo-hidden');
+        closeAccessibleModal('blindSettleModal');
         state.blindState = null;
       });
     }
@@ -8654,6 +8904,10 @@
     document.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !document.body.contains(t) || !t.closest) return;
+      if (!t.closest('#mobileActions') && !t.closest('#mobileMoreBtn')) {
+        if (el('mobileActions')) el('mobileActions').classList.add('wo-hidden');
+        if (el('mobileMoreBtn')) el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
+      }
       if (
         !t.closest('.wo-menu') &&
         !t.closest('.wo-popover') &&
@@ -8678,13 +8932,15 @@
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
       var mod = ev.ctrlKey || ev.metaKey;
+      if (handleModalTab(ev)) return;
 
       if (ev.key === 'Escape') {
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
-        el('settingsModal').classList.add('wo-hidden');
-        if (el('blindSettleModal')) el('blindSettleModal').classList.add('wo-hidden');
-        if (el('publishModal')) el('publishModal').classList.add('wo-hidden');
+        if (activeModalContext) closeAccessibleModal(activeModalContext.id);
+        if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
+        if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
+        if (el('publishModal') && !activeModalContext) el('publishModal').classList.add('wo-hidden');
         state.blindState = null;
         el('selectionToolbar').classList.add('wo-hidden');
         return;
@@ -8893,6 +9149,11 @@
 
   function init() {
     loadFromStorage();
+    try {
+      var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
+      localStorage.setItem(STORAGE_SETTINGS_KEY, sanitizedBootSettings);
+      idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
+    } catch (_) {}
     applySettingsToDom();
     syncFaviconForColorScheme();
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {

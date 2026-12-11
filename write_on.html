@@ -183,7 +183,7 @@
   --wo-border-strong: #cfc8bc;
   --wo-ink: #1c1b18;
   --wo-ink-muted: #6e6a63;
-  --wo-ink-soft: #979289;
+  --wo-ink-soft: #625d55;
   --wo-ghost-ink: rgba(28, 27, 24, 0.22);
   --wo-accent: #c86d1f;
   --wo-accent-hover: #ae5b15;
@@ -223,7 +223,7 @@ html[data-theme="dark"] {
   --wo-border-strong: #443f37;
   --wo-ink: #ece8e1;
   --wo-ink-muted: #9e978d;
-  --wo-ink-soft: #6f6960;
+  --wo-ink-soft: #aaa49b;
   --wo-ghost-ink: rgba(236, 232, 225, 0.16);
   --wo-accent: #e58e3c;
   --wo-accent-hover: #f09e50;
@@ -257,7 +257,7 @@ html[data-theme="gwilym-light"] {
   --wo-border-strong: #c8c5b4;
   --wo-ink: #111111;
   --wo-ink-muted: #5e5d55;
-  --wo-ink-soft: #828076;
+  --wo-ink-soft: #625f57;
   --wo-ghost-ink: rgba(17, 17, 17, 0.20);
   --wo-accent: #b22d2a;
   --wo-accent-hover: #922320;
@@ -289,7 +289,7 @@ html[data-theme="gwilym-dark"] {
   --wo-border-strong: #525049;
   --wo-ink: #eceae0;
   --wo-ink-muted: #a9a79b;
-  --wo-ink-soft: #7c7a70;
+  --wo-ink-soft: #b8b5aa;
   --wo-ghost-ink: rgba(236, 234, 224, 0.16);
   --wo-accent: #d17f7d;
   --wo-accent-hover: #df9290;
@@ -323,7 +323,7 @@ html[data-theme="jason-midnight"] {
   --wo-ink: #e2c5af;
   --wo-heading-ink: #f2c5a0;
   --wo-ink-muted: #8a95b5;
-  --wo-ink-soft: #5a6585;
+  --wo-ink-soft: #7a86a8;
   --wo-ghost-ink: rgba(226, 197, 175, 0.14);
   --wo-accent: #8ea1dc;
   --wo-accent-hover: #a7b8f0;
@@ -3310,6 +3310,112 @@ html[data-touch="true"] .wo-gutter-btn {
   }
 }
 
+/* Revision 04 — usability, accessibility, resilience and mobile improvements */
+:root { --wo-ghost-opacity: 0.58; }
+
+.wo-mobile-more-btn,
+.wo-mobile-actions { display: none; }
+
+.wo-mobile-actions {
+  position: fixed;
+  z-index: 80;
+  top: calc(58px + env(safe-area-inset-top, 0px));
+  right: 10px;
+  width: min(310px, calc(100vw - 20px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 14px;
+  background: var(--wo-sheet);
+  box-shadow: var(--wo-shadow-lg);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wo-mobile-actions:not(.wo-hidden) { display: grid; }
+.wo-mobile-actions .wo-btn { justify-content: flex-start; min-height: 44px; }
+.wo-mobile-actions .is-primary { grid-column: 1 / -1; justify-content: center; }
+
+html[data-high-contrast="on"] {
+  --wo-ink-soft: var(--wo-ink);
+  --wo-border: var(--wo-border-strong);
+  --wo-ghost-opacity: 0.78;
+}
+html[data-high-contrast="on"] .wo-btn:focus-visible,
+html[data-high-contrast="on"] .wo-icon-btn:focus-visible,
+html[data-high-contrast="on"] .wo-editable:focus-visible,
+html[data-high-contrast="on"] input:focus-visible,
+html[data-high-contrast="on"] textarea:focus-visible,
+html[data-high-contrast="on"] select:focus-visible {
+  outline: 3px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-block.is-ghosted .wo-editable,
+.wo-ghost {
+  color: var(--wo-ink-soft);
+  opacity: var(--wo-ghost-opacity);
+}
+.wo-block.is-ghosted:hover .wo-editable,
+.wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+
+.wo-security-note {
+  padding: 9px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  background: var(--wo-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .wo-topbar {
+    overflow: visible;
+    height: calc(58px + env(safe-area-inset-top, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+  }
+  .wo-topbar-left { gap: 5px; overflow: hidden; }
+  .wo-brand { font-size: 14px; }
+  .wo-title-input { width: min(31vw, 132px); min-width: 72px; padding-inline: 5px; }
+  .wo-save-status { max-width: 78px; font-size: 10px; }
+  .wo-topbar-right { gap: 5px; }
+  #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+  .wo-places-group,
+  #fileMenuBtn,
+  #soundToggleBtn,
+  #chromeToggleBtn,
+  #settingsBtn { display: none !important; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 44px; }
+  .wo-drawer {
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    left: 0;
+    right: 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-left: 0;
+  }
+  .wo-page-footer-actions .wo-hint-inline { display: none; }
+}
+
+.wo-save-status.is-error {
+  color: var(--wo-danger);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.wo-save-status.is-recovery {
+  color: var(--wo-success);
+  font-weight: 650;
+}
   </style>
 </head>
 <body>
@@ -3322,7 +3428,7 @@ html[data-touch="true"] .wo-gutter-btn {
         </div>
 
         <div class="wo-dropdown-wrap">
-          <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="true" aria-expanded="false">
+          <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="draftsMenu" aria-expanded="false">
             <span id="draftsCountLabel">Drafts</span>
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -3348,7 +3454,7 @@ html[data-touch="true"] .wo-gutter-btn {
 
       <div class="wo-topbar-right">
         <div class="wo-dropdown-wrap">
-          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Live count excludes ghosted text & overflow">
+          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Live count excludes ghosted text & overflow" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
             <span id="statsSummaryText">0 words · 0 min</span>
           </button>
           <div id="statsPopover" class="wo-menu wo-stats-popover wo-hidden" role="dialog" aria-label="Document statistics">
@@ -3379,7 +3485,9 @@ html[data-touch="true"] .wo-gutter-btn {
           </div>
         </div>
 
-        <div class="wo-places-group" role="group" aria-label="Places">
+        <button id="mobileMoreBtn" class="wo-icon-btn wo-mobile-more-btn" type="button" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false" aria-label="More writing tools">More</button>
+
+        <div class="wo-places-group" role="group" aria-label="Writing tools">
           <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Raw Markdown Source (Ctrl+U)">
             Source
           </button>
@@ -3401,7 +3509,7 @@ html[data-touch="true"] .wo-gutter-btn {
         </div>
 
         <div class="wo-dropdown-wrap">
-          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="true" aria-expanded="false">
+          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
             File &amp; Export
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -3426,20 +3534,33 @@ html[data-touch="true"] .wo-gutter-btn {
           </div>
         </div>
 
-        <button id="soundToggleBtn" class="wo-icon-btn" type="button" title="Toggle subtle audio ticks" aria-pressed="true">
+        <button id="soundToggleBtn" class="wo-icon-btn" type="button" title="Toggle subtle audio ticks" aria-label="Toggle subtle audio ticks" aria-pressed="false">
           <svg id="soundIconOn" class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.5 7.2a4 4 0 010 5.6M15 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <svg id="soundIconOff" class="wo-icon wo-hidden" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 8l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         </button>
 
-        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Minimise Chrome &amp; Frame (Ctrl+Shift+M)">
+        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Minimise Chrome &amp; Frame (Ctrl+Shift+M)" aria-label="Minimise toolbar">
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9l-2 2 2 2M13 9l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
 
-        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings &amp; AI Provider">
+        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings &amp; AI Provider" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v1.8M10 15.7v1.8M3.6 6.3l1.5.9M14.9 12.8l1.5.9M2.5 10h1.8M15.7 10h1.8M3.6 13.7l1.5-.9M14.9 7.2l1.5-.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         </button>
       </div>
     </header>
+
+    <nav id="mobileActions" class="wo-mobile-actions wo-hidden" aria-label="More writing tools">
+      <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
+      <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
+      <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
+      <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Spine</button>
+      <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Spoken Ear</button>
+      <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Insert Image</button>
+      <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Insert Equation</button>
+      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File &amp; Export</button>
+      <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
+      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
+    </nav>
 
     <!-- Minimal Chrome / Frameless Whisper HUD -->
     <div id="minimalHud" class="wo-min-hud wo-hidden">
@@ -3502,7 +3623,7 @@ html[data-touch="true"] .wo-gutter-btn {
           <div class="wo-lab-guide-head">
             <strong>The Lab guide.</strong>
             <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
-            <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide">×</button>
+            <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide" aria-label="Close Lab guide">×</button>
           </div>
           <div class="wo-lab-guide-checks">
             <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span>Check grammar and typos</span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
@@ -3529,10 +3650,10 @@ html[data-touch="true"] .wo-gutter-btn {
             <span id="trimWalkPhrase" class="wo-walk-phrase"></span>
           </div>
           <div class="wo-walk-actions">
-            <button id="trimWalkPrevBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">‹</button>
+            <button id="trimWalkPrevBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
             <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep Phrase</button>
             <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost Cut →</button>
-            <button id="trimWalkNextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">›</button>
+            <button id="trimWalkNextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
             <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
             <button id="trimWalkDoneBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Done</button>
           </div>
@@ -3564,7 +3685,7 @@ html[data-touch="true"] .wo-gutter-btn {
             <strong id="timelapseLabel">Snapshot</strong>
           </div>
           <div class="wo-walk-actions wo-timelapse-controls">
-            <input id="timelapseRange" type="range" min="0" max="0" value="0" />
+            <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore This State</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Return Live</button>
           </div>
@@ -3595,11 +3716,11 @@ html[data-touch="true"] .wo-gutter-btn {
             </h2>
             <p class="wo-drawer-sub">Stashed cuts &amp; open scratchpad. Click or drag cards into your draft.</p>
           </div>
-          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close Overflow">×</button>
+          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close Overflow" aria-label="Close Overflow">×</button>
         </div>
 
         <form id="overflowAddForm" class="wo-overflow-form">
-          <textarea id="overflowInput" rows="2" placeholder="Stash a cut line or spare opening card…"></textarea>
+          <textarea id="overflowInput" rows="2" aria-label="New Overflow card" placeholder="Stash a cut line or spare opening card…"></textarea>
           <div class="wo-overflow-form-actions">
             <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">+ Stash Card</button>
           </div>
@@ -3620,7 +3741,7 @@ html[data-touch="true"] .wo-gutter-btn {
             <h2>The Lab</h2>
             <p class="wo-drawer-sub">Trim excess, test classic style guides, and shape rhythm &amp; spine.</p>
           </div>
-          <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab">×</button>
+          <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab" aria-label="Close The Lab">×</button>
         </div>
 
         <div class="wo-lab-section">
@@ -3711,7 +3832,7 @@ html[data-touch="true"] .wo-gutter-btn {
       </div>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <form id="altAddForm" class="wo-alt-add-form">
-        <input id="altNewInput" type="text" placeholder="New phrasing, or type ?? (e.g. ?? punchier)" autocomplete="off" />
+        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="New phrasing, or type ?? (e.g. ?? punchier)" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
         <button id="altAiSuggestBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Pull phrasing ideas">?? Suggest</button>
       </form>
@@ -3732,7 +3853,7 @@ html[data-touch="true"] .wo-gutter-btn {
       </div>
       <div class="wo-img-popover-body">
         <label class="wo-lab-section-title" for="imgCaptionInput">Caption &amp; Alt Text</label>
-        <input id="imgCaptionInput" type="text" placeholder="Optional caption / alt text…" />
+        <input id="imgCaptionInput" type="text" aria-label="Image caption and alternative text" placeholder="Optional caption / alt text…" />
         <div class="wo-img-width-row" aria-label="Ghost card width">
           <button class="wo-type-chip js-img-width" data-width="regular" type="button">Normal</button>
           <button class="wo-type-chip js-img-width" data-width="wide" type="button">Wide</button>
@@ -3753,7 +3874,7 @@ html[data-touch="true"] .wo-gutter-btn {
       </div>
       <div class="wo-math-popover-body">
         <div id="mathPreviewBox" class="wo-math-preview"></div>
-        <textarea id="mathInput" rows="2" placeholder="E = mc^2 or \frac{a}{b}"></textarea>
+        <textarea id="mathInput" rows="2" aria-label="LaTeX equation" placeholder="E = mc^2 or \frac{a}{b}"></textarea>
         <label class="wo-craft-check">
           <input id="mathDisplayCheck" type="checkbox" />
           <span>Display block ($$…$$ centered)</span>
@@ -3891,7 +4012,7 @@ html[data-touch="true"] .wo-gutter-btn {
             <h2 id="blindSettleHeading">Blind Settle — Taste Test</h2>
             <span id="blindRoundLabel" class="wo-setting-status">Round 1 · Order shuffled &amp; provenance hidden</span>
           </div>
-          <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button">×</button>
+          <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button" aria-label="Close blind settle">×</button>
         </div>
         <div class="wo-modal-body">
           <div class="wo-blind-grid">
@@ -3922,7 +4043,7 @@ html[data-touch="true"] .wo-gutter-btn {
             <h2 id="publishHeading">Publish Studio</h2>
             <span class="wo-setting-status">Strictly sends clean settled prose &amp; images — ghosts &amp; Overflow never leave your draft</span>
           </div>
-          <button id="closePublishModalBtn" class="wo-icon-btn" type="button">×</button>
+          <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
         </div>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
@@ -4028,7 +4149,7 @@ html[data-touch="true"] .wo-gutter-btn {
               <span class="wo-setting-status">Or exchange manual code:</span>
             </div>
             <div class="wo-li-inline-row">
-              <input id="liAuthCodeInput" type="text" placeholder="Paste callback code (if authorizing externally)" />
+              <input id="liAuthCodeInput" type="text" aria-label="LinkedIn authorization code" placeholder="Paste callback code (if authorizing externally)" />
               <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange Code</button>
             </div>
             <div class="wo-setting-row">
@@ -4053,8 +4174,8 @@ html[data-touch="true"] .wo-gutter-btn {
             </p>
             <div id="liMentionChips" class="wo-guide-chips"></div>
             <div class="wo-li-inline-row">
-              <input id="liContactNameInput" type="text" placeholder="Exact profile/org name" />
-              <input id="liContactUrnInput" type="text" placeholder="urn:li:person:… or urn:li:organization:…" />
+              <input id="liContactNameInput" type="text" aria-label="LinkedIn contact name" placeholder="Exact profile/org name" />
+              <input id="liContactUrnInput" type="text" aria-label="LinkedIn contact or organization URN" placeholder="urn:li:person:… or urn:li:organization:…" />
               <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save Tag</button>
             </div>
           </section>
@@ -4078,7 +4199,7 @@ html[data-touch="true"] .wo-gutter-btn {
               <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
               <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Reset from Draft</button>
             </div>
-            <textarea id="liCommentaryTextarea" class="wo-li-textarea" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
+            <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
           </section>
 
           <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
@@ -4095,7 +4216,7 @@ html[data-touch="true"] .wo-gutter-btn {
       <div class="wo-modal">
         <div class="wo-modal-head">
           <h2 id="settingsHeading">Settings</h2>
-          <button id="closeSettingsBtn" class="wo-icon-btn" type="button">×</button>
+          <button id="closeSettingsBtn" class="wo-icon-btn" type="button" aria-label="Close settings">×</button>
         </div>
 
         <div class="wo-modal-body">
@@ -4140,7 +4261,15 @@ html[data-touch="true"] .wo-gutter-btn {
             </div>
             <div class="wo-setting-row">
               <label for="settingAudio">Tactile Audio Ticks</label>
-              <input id="settingAudio" type="checkbox" checked />
+              <input id="settingAudio" type="checkbox" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingHighContrast">High-contrast controls and secondary text</label>
+              <input id="settingHighContrast" type="checkbox" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
+              <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" />
             </div>
             <div class="wo-setting-row">
               <label for="settingSmartTypography">Smart Typography (Curly quotes, em/en dashes, ellipsis)</label>
@@ -4167,7 +4296,7 @@ html[data-touch="true"] .wo-gutter-btn {
           <section class="wo-settings-group">
             <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
             <p class="wo-setting-note">
-              Works 100% offline with built-in rules by default. Optionally connect your own API key (saved locally in this app only).
+              Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.
               <strong>Overflow cards and ghosted text are never transmitted.</strong>
             </p>
             <div class="wo-setting-row">
@@ -4191,7 +4320,7 @@ html[data-touch="true"] .wo-gutter-btn {
                   <select id="settingModelSelect" aria-label="Preset or loaded models"></select>
                   <button id="loadModelsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Load Models</button>
                 </div>
-                <input id="settingModel" type="text" placeholder="Or enter exact model ID (e.g. claude-opus-4-6)" />
+                <input id="settingModel" type="text" aria-label="Custom AI model ID" placeholder="Or enter exact model ID (e.g. claude-opus-4-6)" />
               </div>
             </div>
             <div id="aiBaseUrlRow" class="wo-setting-row wo-hidden">
@@ -4201,6 +4330,10 @@ html[data-touch="true"] .wo-gutter-btn {
             <div id="aiTestRow" class="wo-setting-row wo-hidden">
               <button id="testAiBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
               <span id="testAiStatus" class="wo-setting-status"></span>
+            </div>
+            <div class="wo-setting-row wo-security-note">
+              <span class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
+              <button id="forgetCredentialsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Forget credentials now</button>
             </div>
           </section>
         </div>
@@ -9130,6 +9263,14 @@ html[data-touch="true"] .wo-gutter-btn {
     { re: /,\s+which\s+[^,.!?]{8,70}(?=[,.!?])/gi, replacement: '', reason: 'Non-essential clause' }
   ];
 
+  function getTrimSafeProseSegments(text) {
+    return parseInlineRuns(text).filter(function (run) {
+      return !run.image && !run.math && !run.code;
+    }).map(function (run) {
+      return run.text || '';
+    }).filter(Boolean);
+  }
+
   function proposeOfflineTrims(doc, targetPercent) {
     var pct = Math.max(5, Math.min(80, Number(targetPercent) || 20));
     var stats = computeDocumentStats(doc);
@@ -9147,46 +9288,49 @@ html[data-touch="true"] .wo-gutter-btn {
       // Only propose cuts inside plain text tokens so existing alts/ghosts are untouched
       for (var t = 0; t < tokens.length; t += 1) {
         if (tokens[t].kind !== 'text') continue;
-        var seg = tokens[t].value;
+        var proseSegments = getTrimSafeProseSegments(tokens[t].value);
+        for (var ps = 0; ps < proseSegments.length; ps += 1) {
+          var seg = proseSegments[ps];
 
-        for (var r = 0; r < TRIM_REPLACEMENTS.length; r += 1) {
-          var rule = TRIM_REPLACEMENTS[r];
-          rule.re.lastIndex = 0;
-          var m;
-          while ((m = rule.re.exec(seg)) !== null) {
-            var phrase = m[0];
-            var saved = Math.max(1, countWords(phrase) - countWords(rule.replacement));
-            if (saved > 0) {
-              candidates.push({
-                priority: rule.replacement ? 1 : 2,
-                blockId: b.id,
-                phrase: phrase.trim(),
-                rawMatch: phrase,
-                replacement: rule.replacement,
-                wordsSaved: saved,
-                reason: rule.reason
-              });
+          for (var r = 0; r < TRIM_REPLACEMENTS.length; r += 1) {
+            var rule = TRIM_REPLACEMENTS[r];
+            rule.re.lastIndex = 0;
+            var m;
+            while ((m = rule.re.exec(seg)) !== null) {
+              var phrase = m[0];
+              var saved = Math.max(1, countWords(phrase) - countWords(rule.replacement));
+              if (saved > 0) {
+                candidates.push({
+                  priority: rule.replacement ? 1 : 2,
+                  blockId: b.id,
+                  phrase: phrase.trim(),
+                  rawMatch: phrase,
+                  replacement: rule.replacement,
+                  wordsSaved: saved,
+                  reason: rule.reason
+                });
+              }
             }
           }
-        }
 
-        // At 30% or 50% trim targets, also propose trimming trailing/low-signal sentences in multi-sentence paragraphs
-        if (pct >= 30 && b.type === 'p') {
-          var cleanSeg = seg.trim();
-          var sents = splitSentences(cleanSeg);
-          if (sents.length >= 2) {
-            var lastSent = sents[sents.length - 1];
-            var sw = countWords(lastSent);
-            if (sw >= 5) {
-              candidates.push({
-                priority: 3,
-                blockId: b.id,
-                phrase: lastSent,
-                rawMatch: lastSent,
-                replacement: '',
-                wordsSaved: sw,
-                reason: 'Aggressive ' + pct + '% cut candidate'
-              });
+          // At 30% or 50% trim targets, also propose trimming trailing/low-signal prose sentences.
+          if (pct >= 30 && b.type === 'p') {
+            var cleanSeg = seg.trim();
+            var sents = splitSentences(cleanSeg);
+            if (sents.length >= 2) {
+              var lastSent = sents[sents.length - 1];
+              var sw = countWords(lastSent);
+              if (sw >= 5) {
+                candidates.push({
+                  priority: 3,
+                  blockId: b.id,
+                  phrase: lastSent,
+                  rawMatch: lastSent,
+                  replacement: '',
+                  wordsSaved: sw,
+                  reason: 'Aggressive ' + pct + '% cut candidate'
+                });
+              }
             }
           }
         }
@@ -10700,7 +10844,9 @@ html[data-touch="true"] .wo-gutter-btn {
       chrome: 'full',
       frameless: false,
       fontSize: 19,
-      audio: true,
+      audio: false,
+      highContrast: false,
+      ghostOpacity: 58,
       smartTypography: true,
       spellcheck: true,
       customDictionary: [],
@@ -10769,7 +10915,8 @@ html[data-touch="true"] .wo-gutter-btn {
     fetchedModels: {}, // { [provider]: Array<{ id, label }> }
     lastExport: null,
     ignoredSpellWords: {},
-    dirtySaveTimer: null
+    dirtySaveTimer: null,
+    saveFailed: false
   };
 
   function el(id) {
@@ -10842,11 +10989,16 @@ html[data-touch="true"] .wo-gutter-btn {
   }
 
   function idbPut(key, val) {
-    if (typeof indexedDB === 'undefined') return;
-    openIdb().then(function (db) {
-      var tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(val, key);
-    }).catch(function () {});
+    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
+    return openIdb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('IndexedDB write failed')); };
+        tx.onabort = function () { reject(tx.error || new Error('IndexedDB write aborted')); };
+      });
+    });
   }
 
   function idbGet(key) {
@@ -10863,13 +11015,24 @@ html[data-touch="true"] .wo-gutter-btn {
     });
   }
 
+  function settingsForPersistence() {
+    var safe = JSON.parse(JSON.stringify(state.settings || {}));
+    safe.apiKey = '';
+    if (safe.ghost) safe.ghost.adminApiKey = '';
+    if (safe.linkedin) {
+      safe.linkedin.clientSecret = '';
+      safe.linkedin.accessToken = '';
+    }
+    return safe;
+  }
+
   function syncScriptableState() {
     if (window.scriptableAPI && typeof window.scriptableAPI.saveState === 'function') {
       try {
         window.scriptableAPI.saveState({
           activeDocId: state.activeDocId,
           docs: state.docs,
-          settings: state.settings
+          settings: settingsForPersistence()
         }).catch(function () {});
       } catch (_) {
         // ignore bridge failures
@@ -10877,28 +11040,73 @@ html[data-touch="true"] .wo-gutter-btn {
     }
   }
 
-  function saveToStorage() {
+  async function saveToStorage() {
+    var statusEl = el('saveStatus');
+    var doc = activeDoc();
+    if (doc) doc.updatedAt = Date.now();
+    var payload;
     try {
-      var doc = activeDoc();
-      if (doc) doc.updatedAt = Date.now();
-      var payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
-      localStorage.setItem(STORAGE_DOCS_KEY, payload);
-      idbPut(STORAGE_DOCS_KEY, payload);
-      el('saveStatus').textContent = doc && doc.filePath ? baseName(doc.filePath) : 'Saved locally';
-      syncScriptableState();
-    } catch (_) {
-      // ignore quota failures
+      payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
+    } catch (err) {
+      state.saveFailed = true;
+      statusEl.textContent = 'Save failed — click to retry';
+      statusEl.classList.add('is-error');
+      statusEl.classList.remove('is-recovery');
+      statusEl.title = 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.';
+      return false;
     }
+
+    var localOk = false;
+    var idbOk = false;
+    try {
+      localStorage.setItem(STORAGE_DOCS_KEY, payload);
+      localOk = true;
+    } catch (_) {}
+    try {
+      await idbPut(STORAGE_DOCS_KEY, payload);
+      idbOk = true;
+    } catch (_) {}
+
+    if (localOk || idbOk) {
+      state.saveFailed = false;
+      statusEl.classList.remove('is-error');
+      statusEl.classList.toggle('is-recovery', !localOk && idbOk);
+      statusEl.textContent = doc && doc.filePath
+        ? baseName(doc.filePath)
+        : (localOk ? 'Saved locally' : 'Saved to recovery store');
+      statusEl.title = !localOk && idbOk ? 'Primary storage was unavailable; a recovery copy was saved.' : '';
+      syncScriptableState();
+      return true;
+    }
+
+    state.saveFailed = true;
+    statusEl.textContent = 'Save failed — click to retry';
+    statusEl.classList.add('is-error');
+    statusEl.classList.remove('is-recovery');
+    statusEl.title = 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.';
+    showToast('Save failed — export a backup or click the save status to retry');
+    return false;
   }
 
   function scheduleSave() {
-    el('saveStatus').textContent = 'Saving…';
+    var statusEl = el('saveStatus');
+    statusEl.textContent = 'Saving…';
+    statusEl.classList.remove('is-error', 'is-recovery');
+    statusEl.title = '';
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
-    state.dirtySaveTimer = setTimeout(saveToStorage, 180);
+    state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
   }
 
   function mergeLoadedSettings(parsedSettings) {
     if (!parsedSettings || typeof parsedSettings !== 'object') return;
+    var safeLoaded = JSON.parse(JSON.stringify(parsedSettings));
+    safeLoaded.apiKey = '';
+    if (safeLoaded.ghost) safeLoaded.ghost.adminApiKey = '';
+    if (safeLoaded.linkedin) {
+      safeLoaded.linkedin.clientSecret = '';
+      safeLoaded.linkedin.accessToken = '';
+    }
+    parsedSettings = safeLoaded;
     var nextGhost = Object.assign({}, state.settings.ghost, parsedSettings.ghost || {});
     var nextLinkedin = Object.assign({}, state.settings.linkedin, parsedSettings.linkedin || {});
     var nextContacts = Array.isArray(parsedSettings.linkedinContacts)
@@ -10910,6 +11118,8 @@ html[data-touch="true"] .wo-gutter-btn {
     state.settings.linkedinContacts = nextContacts;
     if (typeof state.settings.smartTypography !== 'boolean') state.settings.smartTypography = true;
     if (typeof state.settings.spellcheck !== 'boolean') state.settings.spellcheck = true;
+    if (typeof state.settings.highContrast !== 'boolean') state.settings.highContrast = false;
+    if (!Number.isFinite(Number(state.settings.ghostOpacity))) state.settings.ghostOpacity = 58;
     if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
   }
 
@@ -10964,7 +11174,7 @@ html[data-touch="true"] .wo-gutter-btn {
 
   function saveSettings() {
     try {
-      var rawSet = JSON.stringify(state.settings);
+      var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
       idbPut(STORAGE_SETTINGS_KEY, rawSet);
       syncScriptableState();
@@ -11102,6 +11312,8 @@ html[data-touch="true"] .wo-gutter-btn {
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
+    html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || 58) / 100))));
+    html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     syncOpenDrawersLayout();
 
     if (el('pageView')) {
@@ -11195,6 +11407,11 @@ html[data-touch="true"] .wo-gutter-btn {
     editable.setAttribute('spellcheck', spellOn ? 'true' : 'false');
     editable.spellcheck = spellOn;
     editable.setAttribute('data-block-id', block.id);
+    editable.setAttribute('role', 'textbox');
+    editable.setAttribute('aria-multiline', 'true');
+    var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
+    var blockKind = block.type === 'h1' ? 'Heading' : (block.type === 'quote' ? 'Quotation' : 'Paragraph');
+    editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
     if (block.type === 'h1') editable.setAttribute('data-placeholder', 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
@@ -12461,10 +12678,20 @@ html[data-touch="true"] .wo-gutter-btn {
       }
 
       if (ev.key === 'ArrowUp' && !state.hoveredAlt && !ev.shiftKey && isCaretAtStart(editable) && idx > 0) {
-        var targetPrev = doc.blocks[idx - 1];
-        if (targetPrev.type !== 'hr') {
+        var prevIndex = idx - 1;
+        while (prevIndex >= 0 && doc.blocks[prevIndex].type === 'hr') prevIndex -= 1;
+        if (prevIndex >= 0) {
           ev.preventDefault();
-          focusBlock(targetPrev.id, true);
+          focusBlock(doc.blocks[prevIndex].id, true);
+        }
+      }
+
+      if (ev.key === 'ArrowDown' && !state.hoveredAlt && !ev.shiftKey && isCaretAtEnd(editable) && idx < doc.blocks.length - 1) {
+        var nextIndex = idx + 1;
+        while (nextIndex < doc.blocks.length && doc.blocks[nextIndex].type === 'hr') nextIndex += 1;
+        if (nextIndex < doc.blocks.length) {
+          ev.preventDefault();
+          focusBlock(doc.blocks[nextIndex].id, false);
         }
       }
     });
@@ -14792,7 +15019,7 @@ html[data-touch="true"] .wo-gutter-btn {
         saveToStorage();
         showToast('Blind A/B winner selected — alternatives retained');
       }
-      el('blindSettleModal').classList.add('wo-hidden');
+      closeAccessibleModal('blindSettleModal');
       state.blindState = null;
       return;
     }
@@ -14891,7 +15118,7 @@ html[data-touch="true"] .wo-gutter-btn {
     };
 
     renderBlindRound();
-    if (el('blindSettleModal')) el('blindSettleModal').classList.remove('wo-hidden');
+    if (el('blindSettleModal')) openAccessibleModal('blindSettleModal', document.activeElement);
     return true;
   }
 
@@ -16171,6 +16398,9 @@ html[data-touch="true"] .wo-gutter-btn {
       }
     }
     menu.classList.remove('wo-hidden');
+    var controllerId = menuId === 'draftsMenu' ? 'draftsMenuBtn' : (menuId === 'fileMenu' ? 'fileMenuBtn' : 'statsPillBtn');
+    var controller = el(controllerId);
+    if (controller) controller.setAttribute('aria-expanded', 'true');
   }
 
   function restoreFloatingMenusToTopbar() {
@@ -16781,12 +17011,73 @@ html[data-touch="true"] .wo-gutter-btn {
    * Drawers, Menus, Modals & Global Event Wiring
    * ------------------------------------------------------------------------*/
 
+  var activeModalContext = null;
+
+  function openAccessibleModal(modalId, triggerEl) {
+    var modal = el(modalId);
+    if (!modal) return;
+    var app = el('appRoot');
+    var inerted = [];
+    if (app) {
+      Array.prototype.forEach.call(app.children, function (child) {
+        if (child !== modal && !child.hasAttribute('inert')) {
+          child.setAttribute('inert', '');
+          inerted.push(child);
+        }
+      });
+    }
+    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted };
+    modal.classList.remove('wo-hidden');
+    var heading = modal.querySelector('h2');
+    if (heading) {
+      heading.setAttribute('tabindex', '-1');
+      heading.focus();
+    } else {
+      var first = modal.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (first) first.focus();
+    }
+  }
+
+  function closeAccessibleModal(modalId) {
+    var modal = el(modalId);
+    if (modal) modal.classList.add('wo-hidden');
+    var ctx = activeModalContext;
+    if (ctx && ctx.id === modalId) {
+      (ctx.inerted || []).forEach(function (node) { node.removeAttribute('inert'); });
+      activeModalContext = null;
+      if (ctx.trigger && document.contains(ctx.trigger) && typeof ctx.trigger.focus === 'function') ctx.trigger.focus();
+    }
+  }
+
+  function handleModalTab(ev) {
+    if (!activeModalContext || ev.key !== 'Tab') return false;
+    var modal = el(activeModalContext.id);
+    if (!modal || modal.classList.contains('wo-hidden')) return false;
+    var focusable = Array.prototype.filter.call(
+      modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      function (node) { return node.offsetParent !== null; }
+    );
+    if (!focusable.length) return false;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (ev.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+      ev.preventDefault(); last.focus(); return true;
+    }
+    if (!ev.shiftKey && document.activeElement === last) {
+      ev.preventDefault(); first.focus(); return true;
+    }
+    return false;
+  }
+
   function closeAllPopoversExcept(keepId) {
     ['draftsMenu', 'fileMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
-          if (node) node.classList.add('wo-hidden');
+          if (node) {
+            node.classList.add('wo-hidden');
+            var controllerId = id === 'draftsMenu' ? 'draftsMenuBtn' : (id === 'fileMenu' ? 'fileMenuBtn' : (id === 'statsPopover' ? 'statsPillBtn' : null));
+            if (controllerId && el(controllerId)) el(controllerId).setAttribute('aria-expanded', 'false');
+          }
         }
       }
     );
@@ -16802,6 +17093,35 @@ html[data-touch="true"] .wo-gutter-btn {
     if (keepId !== 'mathPopover') state.mathTarget = null;
     if (keepId !== 'blockMenu') state.blockMenuId = null;
     if (keepId !== 'contextMenu') state.contextTarget = null;
+  }
+
+  function wireAccessibleMenu(buttonId, menuId) {
+    var button = el(buttonId), menu = el(menuId);
+    if (!button || !menu) return;
+    button.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (menu.classList.contains('wo-hidden')) button.click();
+        var items = menu.querySelectorAll('button:not([disabled]), [role="menuitem"]');
+        if (items.length) items[ev.key === 'ArrowUp' ? items.length - 1 : 0].focus();
+      }
+    });
+    menu.addEventListener('keydown', function (ev) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled]), [role="menuitem"]'));
+      if (!items.length) return;
+      var idx = items.indexOf(document.activeElement);
+      if (ev.key === 'Escape') {
+        ev.preventDefault(); closeAllPopoversExcept(null); button.focus(); return;
+      }
+      if (ev.key === 'Home' || ev.key === 'End' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (ev.key === 'Home') idx = 0;
+        else if (ev.key === 'End') idx = items.length - 1;
+        else if (ev.key === 'ArrowDown') idx = (idx + 1 + items.length) % items.length;
+        else idx = (idx - 1 + items.length) % items.length;
+        items[idx].focus();
+      }
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -17685,16 +18005,30 @@ html[data-touch="true"] .wo-gutter-btn {
 
   function toggleOverflowDrawer(force) {
     state.overflowOpen = typeof force === 'boolean' ? force : !state.overflowOpen;
+    if (state.overflowOpen && window.innerWidth <= 960 && state.labOpen) {
+      state.labOpen = false;
+      el('labDrawer').classList.add('wo-hidden');
+      el('labToggleBtn').classList.remove('is-active');
+      el('labToggleBtn').setAttribute('aria-pressed', 'false');
+    }
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
     el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
+    el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
   }
 
   function toggleLabDrawer(force) {
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
+    if (state.labOpen && window.innerWidth <= 960 && state.overflowOpen) {
+      state.overflowOpen = false;
+      el('overflowDrawer').classList.add('wo-hidden');
+      el('overflowToggleBtn').classList.remove('is-active');
+      el('overflowToggleBtn').setAttribute('aria-pressed', 'false');
+    }
     el('labDrawer').classList.toggle('wo-hidden', !state.labOpen);
     el('labToggleBtn').classList.toggle('is-active', state.labOpen);
+    el('labToggleBtn').setAttribute('aria-pressed', state.labOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.labOpen) {
       state.labReport = Core.analyzeLab(activeDoc());
@@ -17746,6 +18080,9 @@ html[data-touch="true"] .wo-gutter-btn {
     el('settingFontSize').value = String(state.settings.fontSize || 19);
     el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
     el('settingAudio').checked = Boolean(state.settings.audio);
+    if (el('settingHighContrast')) el('settingHighContrast').checked = Boolean(state.settings.highContrast);
+    if (el('settingGhostOpacity')) el('settingGhostOpacity').value = String(state.settings.ghostOpacity || 58);
+    if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || 58);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
@@ -17978,7 +18315,7 @@ html[data-touch="true"] .wo-gutter-btn {
     if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
 
     switchPublishTab(defaultTab === 'linkedin' ? 'linkedin' : 'ghost');
-    if (el('publishModal')) el('publishModal').classList.remove('wo-hidden');
+    if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
 
   async function publishCurrentDraftToGhost(overrides, transportFn) {
@@ -18286,7 +18623,7 @@ html[data-touch="true"] .wo-gutter-btn {
     // Publish Studio Modal
     if (el('closePublishModalBtn')) {
       el('closePublishModalBtn').addEventListener('click', function () {
-        el('publishModal').classList.add('wo-hidden');
+        closeAccessibleModal('publishModal');
       });
     }
     if (el('pubTabGhost')) {
@@ -18474,6 +18811,34 @@ html[data-touch="true"] .wo-gutter-btn {
 
   function bindUi() {
     // Topbar menus
+    wireAccessibleMenu('draftsMenuBtn', 'draftsMenu');
+    wireAccessibleMenu('fileMenuBtn', 'fileMenu');
+
+    function closeMobileActions() {
+      if (el('mobileActions')) el('mobileActions').classList.add('wo-hidden');
+      if (el('mobileMoreBtn')) el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
+    }
+    if (el('mobileMoreBtn')) el('mobileMoreBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var panel = el('mobileActions');
+      var opening = panel.classList.contains('wo-hidden');
+      panel.classList.toggle('wo-hidden', !opening);
+      el('mobileMoreBtn').setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) {
+        var first = panel.querySelector('button');
+        if (first) first.focus();
+      }
+    });
+    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); toggleOverflowDrawer(true); });
+    if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
+    if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
+    if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
+    if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
+    if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
+    if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
+    if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
+    if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
+    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
       var menu = el('draftsMenu');
@@ -18562,7 +18927,7 @@ html[data-touch="true"] .wo-gutter-btn {
         closeAllPopoversExcept(null);
         syncSettingsModalFields();
         el('testAiStatus').textContent = '';
-        el('settingsModal').classList.remove('wo-hidden');
+        openAccessibleModal('settingsModal', document.activeElement);
       });
     }
     if (el('minExpandChromeBtn')) {
@@ -18654,6 +19019,13 @@ html[data-touch="true"] .wo-gutter-btn {
       });
     }
 
+    el('saveStatus').addEventListener('click', function () {
+      if (state.saveFailed) {
+        el('saveStatus').textContent = 'Retrying…';
+        saveToStorage();
+      }
+    });
+
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();
       if (!doc) return;
@@ -18742,14 +19114,14 @@ html[data-touch="true"] .wo-gutter-btn {
       closeAllPopoversExcept(null);
       syncSettingsModalFields();
       el('testAiStatus').textContent = '';
-      el('settingsModal').classList.remove('wo-hidden');
+      openAccessibleModal('settingsModal', document.activeElement);
     });
 
     el('closeSettingsBtn').addEventListener('click', function () {
-      el('settingsModal').classList.add('wo-hidden');
+      closeAccessibleModal('settingsModal');
     });
     el('saveSettingsBtn').addEventListener('click', function () {
-      el('settingsModal').classList.add('wo-hidden');
+      closeAccessibleModal('settingsModal');
     });
 
     el('settingTheme').addEventListener('change', function (e) {
@@ -18778,6 +19150,28 @@ html[data-touch="true"] .wo-gutter-btn {
       }
       saveSettings();
     });
+    if (el('settingHighContrast')) el('settingHighContrast').addEventListener('change', function (e) {
+      state.settings.highContrast = Boolean(e.target.checked);
+      saveSettings();
+    });
+    if (el('settingGhostOpacity')) el('settingGhostOpacity').addEventListener('input', function (e) {
+      state.settings.ghostOpacity = Number(e.target.value) || 58;
+      if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity);
+      saveSettings();
+    });
+    if (el('forgetCredentialsBtn')) el('forgetCredentialsBtn').addEventListener('click', function () {
+      state.settings.apiKey = '';
+      state.settings.ghost.adminApiKey = '';
+      state.settings.linkedin.clientSecret = '';
+      state.settings.linkedin.accessToken = '';
+      if (el('settingApiKey')) el('settingApiKey').value = '';
+      if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = '';
+      if (el('liClientSecretInput')) el('liClientSecretInput').value = '';
+      if (el('liAccessTokenInput')) el('liAccessTokenInput').value = '';
+      saveSettings();
+      showToast('Session credentials forgotten');
+    });
+
     el('settingFont').addEventListener('change', function (e) {
       state.settings.font = e.target.value;
       saveSettings();
@@ -19226,7 +19620,7 @@ html[data-touch="true"] .wo-gutter-btn {
     if (el('blindChooseRightBtn')) el('blindChooseRightBtn').addEventListener('click', function () { chooseBlindCandidate('right'); });
     if (el('closeBlindSettleBtn')) {
       el('closeBlindSettleBtn').addEventListener('click', function () {
-        el('blindSettleModal').classList.add('wo-hidden');
+        closeAccessibleModal('blindSettleModal');
         state.blindState = null;
       });
     }
@@ -19331,6 +19725,10 @@ html[data-touch="true"] .wo-gutter-btn {
     document.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !document.body.contains(t) || !t.closest) return;
+      if (!t.closest('#mobileActions') && !t.closest('#mobileMoreBtn')) {
+        if (el('mobileActions')) el('mobileActions').classList.add('wo-hidden');
+        if (el('mobileMoreBtn')) el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
+      }
       if (
         !t.closest('.wo-menu') &&
         !t.closest('.wo-popover') &&
@@ -19355,13 +19753,15 @@ html[data-touch="true"] .wo-gutter-btn {
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
       var mod = ev.ctrlKey || ev.metaKey;
+      if (handleModalTab(ev)) return;
 
       if (ev.key === 'Escape') {
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
-        el('settingsModal').classList.add('wo-hidden');
-        if (el('blindSettleModal')) el('blindSettleModal').classList.add('wo-hidden');
-        if (el('publishModal')) el('publishModal').classList.add('wo-hidden');
+        if (activeModalContext) closeAccessibleModal(activeModalContext.id);
+        if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
+        if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
+        if (el('publishModal') && !activeModalContext) el('publishModal').classList.add('wo-hidden');
         state.blindState = null;
         el('selectionToolbar').classList.add('wo-hidden');
         return;
@@ -19570,6 +19970,11 @@ html[data-touch="true"] .wo-gutter-btn {
 
   function init() {
     loadFromStorage();
+    try {
+      var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
+      localStorage.setItem(STORAGE_SETTINGS_KEY, sanitizedBootSettings);
+      idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
+    } catch (_) {}
     applySettingsToDom();
     syncFaviconForColorScheme();
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
