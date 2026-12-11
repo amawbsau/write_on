@@ -27,7 +27,8 @@ var DOM = [
   'tests/toolbar.e2e.test.js',
   'tests/drafts.e2e.test.js',
   'tests/palette.e2e.test.js',
-  'tests/find.e2e.test.js'
+  'tests/find.e2e.test.js',
+  'tests/shortcuts.e2e.test.js'
 ];
 
 module.exports = {
