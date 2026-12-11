@@ -1210,72 +1210,90 @@ html .wo-editable .wo-ghost::spelling-error {
   background: var(--wo-accent-wash-strong);
 }
 
-html[data-hl="dotted"] .wo-alt {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="dotted"] .wo-alt {
   background: transparent;
   border-bottom: 1.5px dotted var(--wo-accent-dotted);
   border-radius: 3px 3px 0 0;
   padding: 0 2px;
 }
 
-html[data-hl="dotted"] .wo-alt .wo-alt-badge {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt .wo-alt-badge {
   color: var(--wo-ink-muted);
   opacity: 0.85;
 }
 
-html[data-hl="dotted"] .wo-alt:hover,
-html[data-hl="dotted"] .wo-alt.is-open {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="dotted"] .wo-alt:hover,
+.wo-marker-sample[data-hl="dotted"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px solid var(--wo-accent);
 }
 
-html[data-hl="dotted"] .wo-alt:hover .wo-alt-badge,
-html[data-hl="dotted"] .wo-alt.is-open .wo-alt-badge {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt:hover .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 1;
 }
 
-html[data-hl="slip"] .wo-alt {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="slip"] .wo-alt {
   background: var(--wo-chrome);
   border-bottom: 1px solid var(--wo-border);
   border-radius: 3px;
   padding: 0 5px;
 }
 
-html[data-hl="slip"] .wo-alt .wo-alt-badge {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="slip"] .wo-alt .wo-alt-badge {
   color: var(--wo-ink-muted);
 }
 
-html[data-hl="slip"] .wo-alt:hover,
-html[data-hl="slip"] .wo-alt.is-open {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="slip"] .wo-alt:hover,
+.wo-marker-sample[data-hl="slip"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px solid var(--wo-accent);
 }
 
-html[data-hl="slip"] .wo-alt:hover .wo-alt-badge,
-html[data-hl="slip"] .wo-alt.is-open .wo-alt-badge {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="slip"] .wo-alt:hover .wo-alt-badge,
+.wo-marker-sample[data-hl="slip"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
 }
 
-html[data-hl="superscript"] .wo-alt {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="superscript"] .wo-alt {
   background: transparent;
   border-bottom: 1.5px dashed transparent;
   border-radius: 3px;
   padding: 0 2px;
 }
 
-html[data-hl="superscript"] .wo-alt .wo-alt-badge {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 0.92;
 }
 
-html[data-hl="superscript"] .wo-alt:hover,
-html[data-hl="superscript"] .wo-alt.is-open {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="superscript"] .wo-alt:hover,
+.wo-marker-sample[data-hl="superscript"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px dashed var(--wo-accent);
 }
 
-html[data-hl="superscript"] .wo-alt:hover .wo-alt-badge,
-html[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt:hover .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 1;
 }
@@ -1328,7 +1346,8 @@ html[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
 }
 
 /* Jason Organic Squiggle + Variation Dots (Default highlight style) */
-html[data-hl="squiggle"] .wo-alt {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="squiggle"] .wo-alt {
   background-color: transparent;
   background-image: var(--wo-squiggle-svg);
   background-repeat: repeat-x;
@@ -1339,46 +1358,56 @@ html[data-hl="squiggle"] .wo-alt {
   padding: 0 1px 4px;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="1"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="1"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="1"] {
   background-size: 20px 6px;
   background-position: -4px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="2"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="2"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="2"] {
   background-size: 24px 6px;
   background-position: -6px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="3"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="3"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="3"] {
   background-size: 22px 6px;
   background-position: -11px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="4"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="4"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="4"] {
   background-size: 26px 6px;
   background-position: -5px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="5"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="5"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="5"] {
   background-size: 24px 6px;
   background-position: -10px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt .wo-alt-badge {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt .wo-alt-badge {
   display: none;
 }
 
-html[data-hl="squiggle"] .wo-alt .wo-alt-dots {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt .wo-alt-dots {
   display: inline;
 }
 
-html[data-hl="squiggle"] .wo-alt:hover,
-html[data-hl="squiggle"] .wo-alt.is-open {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt:hover,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
 }
 
 /* Fountain-Pen Sketch Stroke */
-html[data-hl="sketch"] .wo-alt {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="sketch"] .wo-alt {
   background-color: transparent;
   background-image: var(--wo-sketch-svg);
   background-repeat: no-repeat;
@@ -1389,21 +1418,26 @@ html[data-hl="sketch"] .wo-alt {
   padding: 0 2px 5px;
 }
 
-html[data-hl="sketch"] .wo-alt .wo-alt-badge {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="sketch"] .wo-alt .wo-alt-badge {
   display: none;
 }
 
-html[data-hl="sketch"] .wo-alt .wo-alt-dots {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
+.wo-marker-sample[data-hl="sketch"] .wo-alt .wo-alt-dots {
   display: inline;
 }
 
-html[data-hl="sketch"] .wo-alt:hover,
-html[data-hl="sketch"] .wo-alt.is-open {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="sketch"] .wo-alt:hover,
+.wo-marker-sample[data-hl="sketch"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
 }
 
 /* Editorial Pencil + Margin Bracket */
-html[data-hl="pencil"] .wo-alt {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="pencil"] .wo-alt {
   background-color: transparent;
   background-image: var(--wo-pencil-svg);
   background-repeat: repeat-x;
@@ -1413,16 +1447,20 @@ html[data-hl="pencil"] .wo-alt {
   padding: 0 2px 4px;
 }
 
-html[data-hl="pencil"] .wo-alt .wo-alt-badge {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="pencil"] .wo-alt .wo-alt-badge {
   display: none;
 }
 
-html[data-hl="pencil"] .wo-alt .wo-alt-dots {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
+.wo-marker-sample[data-hl="pencil"] .wo-alt .wo-alt-dots {
   display: inline;
 }
 
-html[data-hl="pencil"] .wo-alt:hover,
-html[data-hl="pencil"] .wo-alt.is-open {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="pencil"] .wo-alt:hover,
+.wo-marker-sample[data-hl="pencil"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
 }
 
@@ -2371,6 +2409,107 @@ html[data-hl="pencil"] .wo-alt.is-open {
   font-size: var(--wo-editor-size);
   line-height: 1.5;
   color: var(--wo-ink);
+}
+
+/* Appearance: themes as swatches, alternative markers as examples (slice 8b). */
+.wo-setting-row.wo-setting-choices {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.wo-setting-choices-label {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.wo-choice-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.wo-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.wo-choice input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.wo-choice:has(input:checked) {
+  border-color: var(--wo-accent);
+  box-shadow: inset 0 0 0 1px var(--wo-accent);
+}
+
+.wo-choice:has(input:focus-visible) {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-swatch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 22px;
+  border: 1px solid;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.wo-swatch-ink,
+.wo-swatch-accent {
+  position: absolute;
+  left: 5px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.wo-swatch-ink {
+  top: 6px;
+  width: 16px;
+}
+
+.wo-swatch-accent {
+  top: 13px;
+  width: 10px;
+}
+
+.wo-marker-sample {
+  flex: 0 0 auto;
+  font-family: var(--wo-editor-font);
+  font-size: 15px;
+  color: var(--wo-ink);
+  white-space: nowrap;
+}
+
+.wo-choice-name {
+  color: var(--wo-ink-muted);
+}
+
+#settingHighlight .wo-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+@media (max-width: 600px) {
+  .wo-choice {
+    min-height: 44px;
+  }
 }
 
 /* On/off settings are switches, each just before its label. */

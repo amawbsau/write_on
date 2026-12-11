@@ -788,6 +788,43 @@ function settingsGeometry(page) {
   });
 });
 
+/** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
+function appearanceLooks(page) {
+  return page.evaluate(function () {
+    var swatches = Array.prototype.map.call(document.querySelectorAll('#settingTheme .wo-swatch'), function (s) {
+      var r = s.getBoundingClientRect();
+      return { paper: getComputedStyle(s).backgroundColor, width: r.width, height: r.height };
+    });
+    var markers = Array.prototype.map.call(document.querySelectorAll('#settingHighlight .wo-marker-sample .wo-alt'), function (a) {
+      var cs = getComputedStyle(a);
+      var badge = getComputedStyle(a.querySelector('.wo-alt-badge')).display;
+      var dots = getComputedStyle(a.querySelector('.wo-alt-dots')).display;
+      return [cs.backgroundColor, cs.backgroundImage, cs.borderBottom, cs.padding, badge, dots].join(' | ');
+    });
+    return { swatches: swatches, markers: markers };
+  });
+}
+
+test('Appearance shows five swatches in five colours and seven markers that each look different', async function () {
+  var s = await openApp();
+  try {
+    await clickById(s.page, 'settingsBtn');
+    var looks = await appearanceLooks(s.page);
+    assert.equal(looks.swatches.length, 5);
+    looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
+    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 5, JSON.stringify(looks.swatches));
+    assert.equal(looks.markers.length, 7);
+    assert.equal(new Set(looks.markers).size, 7, JSON.stringify(looks.markers, null, 1));
+
+    await s.page.click('#settingHighlight input[value="slip"]');
+    assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-hl'); }), 'slip');
+    assert.deepEqual((await appearanceLooks(s.page)).markers, looks.markers, 'the page\'s marker does not change the examples');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 test('the text size sample follows the slider', async function () {
   var s = await openApp();
   try {

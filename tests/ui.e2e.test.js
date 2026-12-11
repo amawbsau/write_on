@@ -136,15 +136,13 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   doc.getElementById('settingsBtn').click();
 
   // Switch to gwilym-light -> auto-pairs alegreya + dotted
-  doc.getElementById('settingTheme').value = 'gwilym-light';
-  doc.getElementById('settingTheme').dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'gwilym-light');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'dotted');
 
   // Switch to gwilym-dark, Source Sans 3, Inter + Mono, Paper-Tint Slip, and Tufte Superscript Only
-  doc.getElementById('settingTheme').value = 'gwilym-dark';
-  doc.getElementById('settingTheme').dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'gwilym-dark');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
 
@@ -156,21 +154,17 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
   assert.equal(doc.documentElement.getAttribute('data-font'), 'inter-mono');
 
-  doc.getElementById('settingHighlight').value = 'slip';
-  doc.getElementById('settingHighlight').dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingHighlight input[value="slip"]').click();
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'slip');
 
-  doc.getElementById('settingHighlight').value = 'superscript';
-  doc.getElementById('settingHighlight').dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingHighlight input[value="superscript"]').click();
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'superscript');
 
   // Return to gwilym-light + alegreya + dotted to verify reload persistence
-  doc.getElementById('settingTheme').value = 'gwilym-light';
-  doc.getElementById('settingTheme').dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
   doc.getElementById('settingFont').value = 'alegreya';
   doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
-  doc.getElementById('settingHighlight').value = 'dotted';
-  doc.getElementById('settingHighlight').dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingHighlight input[value="dotted"]').click();
 
   doc.getElementById('settingProvider').value = 'anthropic';
   doc.getElementById('settingProvider').dispatchEvent(new win.Event('change', { bubbles: true }));
@@ -538,9 +532,7 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   assert.equal(multiWordAlt.querySelector('.wo-alt-dots').textContent[0], '\u2060');
 
   // Switch theme to jason-midnight
-  var themeSel = doc.getElementById('settingTheme');
-  themeSel.value = 'jason-midnight';
-  themeSel.dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'mono');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
@@ -758,9 +750,7 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
   // 1. Touch detection & dynamic theme-color meta sync
   assert.equal(App.isTouchDevice(), true);
   assert.equal(doc.documentElement.getAttribute('data-touch'), 'true');
-  var themeSel = doc.getElementById('settingTheme');
-  themeSel.value = 'jason-midnight';
-  themeSel.dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
   assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#080c1a');
 
   // 2. Selection toolbar places BELOW selection on touch, touchstart preserves selection, and More button opens context menu

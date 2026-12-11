@@ -205,8 +205,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspel
         ])
       );
       window.WriteOnApp.switchDraft(d.id);
-      document.getElementById('settingTheme').value = 'jason-midnight';
-      document.getElementById('settingTheme').dispatchEvent(new Event('change'));
+      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
     });
 
     await page.click('#chromeToggleBtn');
@@ -261,8 +260,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      document.getElementById('settingTheme').value = 'jason-midnight';
-      document.getElementById('settingTheme').dispatchEvent(new Event('change'));
+      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
       var Core = window.WriteOnCore;
       var App = window.WriteOnApp;
       var d = Core.createDocument({
@@ -408,8 +406,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspel
 
     async function captureAndVerifyTheme(themeName, bgRgb) {
       await page.evaluate(function (th) {
-        document.getElementById('settingTheme').value = th;
-        document.getElementById('settingTheme').dispatchEvent(new Event('change'));
+        document.querySelector('#settingTheme input[value="' + th + '"]').click();
       }, themeName);
       await new Promise(function (r) { setTimeout(r, 300); });
 
@@ -553,8 +550,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      document.getElementById('settingTheme').value = 'jason-midnight';
-      document.getElementById('settingTheme').dispatchEvent(new Event('change'));
+      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
       var Core = window.WriteOnCore;
       var App = window.WriteOnApp;
       var d = Core.createDocument({

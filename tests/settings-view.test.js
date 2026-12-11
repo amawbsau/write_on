@@ -22,3 +22,25 @@ test('any other key, or an empty list, moves nowhere', function () {
   assert.equal(View.tabAfter(2, 6, 'a'), -1);
   assert.equal(View.tabAfter(0, 0, 'ArrowDown'), -1);
 });
+
+// Slice 8b: Appearance shows themes as swatches and markers as examples, named by look.
+var SOURCES = /37signals|jason|gwilym|tufte|marginalia|video|blog|default/i;
+
+test('the themes are five swatches, each named by its look and with its paper, ink and accent', function () {
+  assert.deepEqual(View.THEMES.map(function (t) { return t.id; }), ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark']);
+  assert.deepEqual(View.THEMES.map(function (t) { return t.name; }), ['Warm paper', 'Dark paper', 'Midnight blue', 'Ivory', 'Charcoal']);
+  View.THEMES.forEach(function (t) {
+    ['paper', 'ink', 'accent'].forEach(function (k) { assert.match(t[k], /^#[0-9a-f]{6}$/, t.id + ' ' + k); });
+    assert.doesNotMatch(t.name, SOURCES);
+  });
+  var papers = View.THEMES.map(function (t) { return t.paper; });
+  assert.equal(new Set(papers).size, 5, 'five different papers');
+});
+
+test('the markers are seven examples, named plainly', function () {
+  assert.deepEqual(View.MARKERS.map(function (m) { return m.id; }), ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline']);
+  assert.deepEqual(View.MARKERS.map(function (m) { return m.name; }), [
+    'Squiggle and dots', 'Pen stroke', 'Pencil and bracket', 'Dotted underline', 'Tinted slip', 'Small number only', 'Underline and wash'
+  ]);
+  View.MARKERS.forEach(function (m) { assert.doesNotMatch(m.name, SOURCES); });
+});

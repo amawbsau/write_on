@@ -137,3 +137,69 @@ test('Publish Studio\'s API-key placeholder is short', async function () {
   assert.ok(ctx.doc.getElementById('ghostApiKeyInput').placeholder.length <= 24);
   await appDom.closeApp(ctx.dom);
 });
+
+// Slice 8b: themes as swatches, markers as rendered examples.
+var SOURCES = /37signals|jason|gwilym|tufte|marginalia|video|blog/i;
+
+function radios(doc, group) {
+  return Array.prototype.slice.call(doc.querySelectorAll('#' + group + ' input[type="radio"]'));
+}
+
+function checkedValue(doc, group) {
+  var on = doc.querySelector('#' + group + ' input[type="radio"]:checked');
+  return on ? on.value : null;
+}
+
+function stored(win) {
+  return JSON.parse(win.localStorage.getItem('writeon_settings_v1'));
+}
+
+test('Theme is a group of five swatches named by look; choosing one applies and stores it', async function () {
+  var ctx = open();
+  var group = ctx.doc.getElementById('settingTheme');
+  assert.equal(group.getAttribute('role'), 'radiogroup');
+  var list = radios(ctx.doc, 'settingTheme');
+  assert.equal(list.length, 5);
+  assert.deepEqual(list.map(function (r) { return r.closest('label').textContent.trim(); }),
+    ['Warm paper', 'Dark paper', 'Midnight blue', 'Ivory', 'Charcoal']);
+  assert.doesNotMatch(group.textContent, SOURCES);
+  list.forEach(function (r) { assert.ok(r.closest('label').querySelector('.wo-swatch'), r.value + ' has a swatch'); });
+  assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'light');
+
+  list[2].click();
+  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
+  assert.equal(stored(ctx.win).theme, 'jason-midnight');
+  assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'jason-midnight');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Marker is a group of seven examples named plainly; choosing one applies and stores it', async function () {
+  var ctx = open();
+  var group = ctx.doc.getElementById('settingHighlight');
+  assert.equal(group.getAttribute('role'), 'radiogroup');
+  var list = radios(ctx.doc, 'settingHighlight');
+  assert.deepEqual(list.map(function (r) { return r.value; }), ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline']);
+  assert.doesNotMatch(group.textContent, SOURCES);
+  list.forEach(function (r) {
+    var sample = r.closest('label').querySelector('.wo-marker-sample');
+    assert.equal(sample.getAttribute('data-hl'), r.value, r.value + ' is marked as the page marks it');
+    assert.match(sample.textContent, /^the older.* version$/);
+    assert.equal(sample.querySelector('.wo-alt-label').textContent, 'older');
+    assert.ok(sample.querySelector('.wo-alt .wo-alt-badge') && sample.querySelector('.wo-alt .wo-alt-dots'));
+  });
+  assert.equal(checkedValue(ctx.doc, 'settingHighlight'), 'squiggle');
+
+  list[4].click();
+  assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), 'slip');
+  assert.equal(stored(ctx.win).highlight, 'slip');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a theme that brings its own marker checks that marker', async function () {
+  var ctx = open();
+  ctx.doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
+  assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), 'dotted');
+  assert.equal(checkedValue(ctx.doc, 'settingHighlight'), 'dotted');
+  assert.equal(stored(ctx.win).highlight, 'dotted');
+  await appDom.closeApp(ctx.dom);
+});
