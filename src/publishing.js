@@ -166,7 +166,7 @@
 
   function isOpeningBoundaryChar(ch) {
     if (!ch) return true;
-    return /[\s(\[{\u2014\u2013\u201c\u2018/>]/.test(ch);
+    return /[\s([{\u2014\u2013\u201c\u2018/>]/.test(ch);
   }
 
   function convertProseTypographySegment(prose, prevGlobalChar) {
@@ -1096,7 +1096,7 @@
    * ------------------------------------------------------------------------*/
 
   function escapeLinkedinLittleTextSegment(str) {
-    return String(str || '').replace(/([\\|{}@\[\]()<>#*_~])/g, '\\$1');
+    return String(str || '').replace(/([\\|{}@[\]()<>#*_~])/g, '\\$1');
   }
 
   function escapeLinkedinCommentary(text) {

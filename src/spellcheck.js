@@ -157,7 +157,6 @@
     ahve: ['have'],
     hvae: ['have'],
     fro: ['for', 'from'],
-    nad: ['and'],
     togehter: ['together'],
     togther: ['together'],
     knowlege: ['knowledge'],
@@ -265,7 +264,6 @@
     peice: ['piece'],
     plagarize: ['plagiarize'],
     playright: ['playwright'],
-    posess: ['possess'],
     potatoe: ['potato'],
     preceed: ['precede'],
     presance: ['presence'],
@@ -290,7 +288,6 @@
     sissors: ['scissors'],
     secratary: ['secretary'],
     seige: ['siege'],
-    sentance: ['sentence'],
     sargent: ['sergeant'],
     supercede: ['supersede'],
     suprise: ['surprise'],
@@ -534,7 +531,7 @@
   function isKnownWord(word, opts) {
     var clean = cleanSurfaceWord(word);
     if (!clean || clean.length < 2) return true;
-    if (/[^A-Za-z'\-]/.test(clean)) return true;
+    if (/[^A-Za-z'-]/.test(clean)) return true;
 
     var low = clean.toLowerCase();
     var o = opts || {};
@@ -621,7 +618,7 @@
       return { word: clean, misspelled: false, suggestions: [] };
     }
     // Ignore numbers, underscores, URLs, emails, non-Latin tokens
-    if (/[^A-Za-z'\-]/.test(clean)) {
+    if (/[^A-Za-z'-]/.test(clean)) {
       return { word: clean, misspelled: false, suggestions: [] };
     }
     // Ignore short uppercase acronyms (HTML, API, CORS, PDF, etc.)

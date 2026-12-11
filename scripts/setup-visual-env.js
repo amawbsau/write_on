@@ -216,7 +216,7 @@ function getMissingLibsForBinary(binPath, libPath) {
 function findPackageForSoname(soname) {
   var base = soname.replace(/\.so.*$/, '').toLowerCase();
   var ver = '';
-  var vm = soname.match(/\.so\.([0-9][0-9.\-]*)/);
+  var vm = soname.match(/\.so\.([0-9][0-9.-]*)/);
   if (vm) ver = vm[1].split('.')[0];
 
   var candidates = [];

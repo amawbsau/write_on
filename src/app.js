@@ -952,7 +952,7 @@
       }
       if (node.classList && node.classList.contains('wo-inline-image')) {
         var imgSrc = decodeURIComponent(node.getAttribute('data-img-src') || '');
-        var imgAlt = decodeURIComponent(node.getAttribute('data-img-alt') || '').replace(/[\[\]\r\n]/g, ' ').trim();
+        var imgAlt = decodeURIComponent(node.getAttribute('data-img-alt') || '').replace(/[[\]\r\n]/g, ' ').trim();
         return '![' + imgAlt + '](' + imgSrc + ')';
       }
       if (tag === 'BR') return '';
@@ -1614,7 +1614,7 @@
 
     if (isOffsetInsideMathOrCode(before)) return;
     if (/https?:\/\/[^\s]*$/i.test(before)) return;
-    if (/!\[[^\]]*\]\([^\)]*$/.test(before)) return;
+    if (/!\[[^\]]*\]\([^)]*$/.test(before)) return;
     if (block && block.type === 'p' && /^\s*-{1,3}$/.test(val)) return;
 
     var nextBefore = before;
@@ -1640,11 +1640,11 @@
       nextBefore = before.slice(0, -2) + '\u00b1';
     } else if (before.endsWith('"')) {
       var prevDbl = before.length >= 2 ? before[before.length - 2] : '';
-      var isOpenDbl = !prevDbl || /[\s(\[\u2014\u2013\u2018]/.test(prevDbl);
+      var isOpenDbl = !prevDbl || /[\s([\u2014\u2013\u2018]/.test(prevDbl);
       nextBefore = before.slice(0, -1) + (isOpenDbl ? '\u201c' : '\u201d');
     } else if (before.endsWith("'")) {
       var prevSgl = before.length >= 2 ? before[before.length - 2] : '';
-      var isOpenSgl = !prevSgl || /[\s(\[\u201c\u2014\u2013]/.test(prevSgl);
+      var isOpenSgl = !prevSgl || /[\s([\u201c\u2014\u2013]/.test(prevSgl);
       nextBefore = before.slice(0, -1) + (isOpenSgl ? '\u2018' : '\u2019');
     }
 
@@ -2273,7 +2273,7 @@
 
     var imgId = Core.nextId('img');
     var cleanName = String(filename || 'image.png').replace(/[^A-Za-z0-9._-]/g, '_');
-    var safeAlt = String(altText || '').replace(/[\[\]\r\n]/g, ' ').trim();
+    var safeAlt = String(altText || '').replace(/[[\]\r\n]/g, ' ').trim();
     doc.meta.images[imgId] = {
       id: imgId,
       filename: cleanName,
@@ -2361,7 +2361,7 @@
         renderSingleBlock(blockId);
       }
     } else {
-      var cleanAlt = String(nextAltOrNull || '').replace(/[\[\]\r\n]/g, ' ').trim();
+      var cleanAlt = String(nextAltOrNull || '').replace(/[[\]\r\n]/g, ' ').trim();
       blk.variants[blk.activeVariant] = raw.replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
       if (imgSrc.indexOf('wo-img://') === 0) {
         ensureDocMeta(doc);
@@ -2582,10 +2582,10 @@
       var pos = range.startOffset;
       var left = pos;
       var right = pos;
-      while (left > 0 && /[A-Za-z0-9'\u2019\-]/.test(val[left - 1])) left -= 1;
-      while (right < val.length && /[A-Za-z0-9'\u2019\-]/.test(val[right])) right += 1;
-      while (left < right && /['\u2019\-]/.test(val[left])) left += 1;
-      while (right > left && /['\u2019\-]/.test(val[right - 1])) right -= 1;
+      while (left > 0 && /[A-Za-z0-9'\u2019-]/.test(val[left - 1])) left -= 1;
+      while (right < val.length && /[A-Za-z0-9'\u2019-]/.test(val[right])) right += 1;
+      while (left < right && /['\u2019-]/.test(val[left])) left += 1;
+      while (right > left && /['\u2019-]/.test(val[right - 1])) right -= 1;
       if (right > left) {
         var wordRange = document.createRange();
         wordRange.setStart(node, left);
@@ -2727,22 +2727,6 @@
     } catch (_) {
       // ignore
     }
-  }
-
-  function replaceSelectionRangeWithNode(selInfo, replacementNode) {
-    pushUndoSnapshot();
-    var range = selInfo.range;
-    range.deleteContents();
-    range.insertNode(replacementNode);
-    var doc = activeDoc();
-    var blk = findBlock(doc, selInfo.blockId);
-    if (!blk) return null;
-    blk.variants[blk.activeVariant] = serializeEditableDom(selInfo.editable);
-    renderSingleBlock(selInfo.blockId);
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    scheduleSave();
-    return blk;
   }
 
   function makeInlineAltFromSelection(selInfo, initialOptions) {
@@ -6424,7 +6408,7 @@
       if (!b || b.ghosted || b.type === 'hr') continue;
       var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
       var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(raw));
-      var matches = plain.match(/[A-Za-z'\u2019\-]{2,}/g) || [];
+      var matches = plain.match(/[A-Za-z'\u2019-]{2,}/g) || [];
       for (var m = 0; m < matches.length; m += 1) {
         var key = matches[m].replace(/\u2019/g, "'").toLowerCase();
         counts[key] = (counts[key] || 0) + 1;
@@ -6439,7 +6423,7 @@
       var pre = document.createRange();
       pre.selectNodeContents(editableEl);
       pre.setEnd(range.startContainer, range.startOffset);
-      var before = pre.toString().replace(/[\s"'\u201C\u2018(\[]+$/, '');
+      var before = pre.toString().replace(/[\s"'\u201C\u2018([]+$/, '');
       if (!before) return true;
       return /[.!?]$/.test(before);
     } catch (_) {
@@ -6454,7 +6438,7 @@
       var cleaned = trimmed
         .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
         .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
-      if (cleaned && /^[A-Za-z][A-Za-z'\u2019\-]{1,48}$/.test(cleaned) && !/\s/.test(trimmed)) {
+      if (cleaned && /^[A-Za-z][A-Za-z'\u2019-]{1,48}$/.test(cleaned) && !/\s/.test(trimmed)) {
         src = {
           blockId: selInfo.blockId,
           text: cleaned,
@@ -6466,7 +6450,7 @@
       var wClean = String(wordInfo.text || '')
         .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
         .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
-      if (wClean && /^[A-Za-z][A-Za-z'\u2019\-]{1,48}$/.test(wClean)) {
+      if (wClean && /^[A-Za-z][A-Za-z'\u2019-]{1,48}$/.test(wClean)) {
         src = {
           blockId: wordInfo.blockId,
           text: wClean,

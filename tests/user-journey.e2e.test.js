@@ -2,8 +2,6 @@
 
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var path = require('node:path');
 var appDom = require('./helpers/app-dom.js');
 
 var TINY_PNG =

@@ -2,8 +2,6 @@
 
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var path = require('node:path');
 var appDom = require('./helpers/app-dom.js');
 
 
@@ -247,7 +245,6 @@ test('Right-click context menu provides Write_On actions, standard text editing,
   var blocks = doc.querySelectorAll('.wo-block');
   assert.ok(blocks.length >= 3);
   var secondEditable = blocks[1].querySelector('.wo-editable');
-  var secondBlockId = blocks[1].getAttribute('data-block-id');
 
   // 1. Right-click opens custom context menu with Browser submenu collapsed initially
   var ctxEv = new win.MouseEvent('contextmenu', {
@@ -579,6 +576,8 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   var alt1 = doc.querySelectorAll('.wo-block')[1].querySelectorAll('.wo-alt')[1];
   var alt2 = doc.querySelectorAll('.wo-block')[1].querySelectorAll('.wo-alt')[2];
   assert.equal(alt0.querySelector('.wo-alt-label').textContent, 'unique');
+  assert.equal(alt1.querySelector('.wo-alt-label').textContent, 'take', 'linked chord starts on its active take');
+  assert.equal(alt2.querySelector('.wo-alt-label').textContent, 'rings', 'its partner starts on the matching take');
 
   // Hover alt0 and press ArrowDown continuously without re-hovering (unique -> honest -> unusual -> unique)
   alt0.dispatchEvent(new win.MouseEvent('mouseover', { bubbles: true }));

@@ -2048,13 +2048,13 @@
     }
     s = s.replace(/^\s*(?:[-*\u2022\u2726]|\d+[.)])\s*/, '');
     s = s.replace(/^(?:["']|\u201c|\u2018)([\s\S]*)(?:["']|\u201d|\u2019)$/, '$1');
-    s = s.replace(/^[.,!?;:'"\u201c\u201d\u2018\u2019()\[\]{}<>]+|[.,!?;:'"\u201c\u201d\u2018\u2019()\[\]{}<>]+$/g, '');
+    s = s.replace(/^[.,!?;:'"\u201c\u201d\u2018\u2019()[\]{}<>]+|[.,!?;:'"\u201c\u201d\u2018\u2019()[\]{}<>]+$/g, '');
     return s.replace(/\s+/g, ' ').trim().toLowerCase();
   }
 
   function isFakeDecoratorTemplate(raw) {
     var s = stripMarkdownFormatting(String(raw || '')).trim();
-    if (!s || /^[\[\]{}]+$/.test(s)) return true;
+    if (!s || /^[[\]{}]+$/.test(s)) return true;
     if (/\((?:alt|alternative)\)\s*$/i.test(s)) return true;
     if (/^\[(?:tighter|bolder|quieter)\s+take\]$/i.test(s)) return true;
     if (/^take(?:\s*\([^)]*\))?\s*:/i.test(s)) return true;
@@ -2296,7 +2296,7 @@
         return line.replace(/^\s*(?:[-*]|\d+[.)])\s*/, '').replace(/^["']|["']$/g, '').trim();
       })
       .filter(function (line) {
-        if (!line || /^[\[\]{},]+$/.test(line)) return false;
+        if (!line || /^[[\]{},]+$/.test(line)) return false;
         if (/^(?:here\s+are|sure\b|alternatives?|suggestions?|options?)\b.*:\s*$/i.test(line)) return false;
         return true;
       })
