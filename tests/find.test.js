@@ -110,3 +110,37 @@ test('next and previous wrap, and the count says where the match is', function (
   assert.equal(Find.countLabel('x', m, 1), '2 of 3 · in an alternative');
   assert.equal(Find.countLabel('x', m, 2), '3 of 3 · ghosted');
 });
+
+// Slice 6b: the match itself on the page.
+
+test('image references and equations are left out of what is searched, so Replace all cannot break them', function () {
+  var text = 'See ![the harbour](wo-img://harbour1) and $harbour^2$ and $$harbour$$ by the harbour.';
+  assert.deepEqual(spans(text, Find.findInText(text, 'harbour', {})), ['harbour']);
+  assert.equal(Find.findInText(text, 'harbour', {})[0].start, text.lastIndexOf('harbour'));
+  var blocks = [block('a', [text])];
+  var out = Find.replace(blocks, Find.find(blocks, 'harbour', {}), 'quay');
+  assert.equal(out[0].variants[0], 'See ![the harbour](wo-img://harbour1) and $harbour^2$ and $$harbour$$ by the quay.');
+  assert.deepEqual(Find.findInText('{a ![x](wo-img://x) || >b $x$ x}', 'x', { alternatives: true }).length, 1, 'inside alternatives too');
+});
+
+test('the inline runs are the ones the editor renders', function () {
+  var Core = require('../src/core.js');
+  assert.equal(Find.INLINE_RUNS, Core.createInlineRunRegex().source);
+});
+
+test('a match in the words that show has a place on the page: its run and where it sits in the shown words', function () {
+  function place(text, query) {
+    return Find.findInText(text, query, { alternatives: true, ghosts: true }).map(function (m) { return Find.pagePlace(text, m); });
+  }
+  assert.deepEqual(place('The **old** boat', 'old'), [{ markup: 0, inMarkup: false, start: 4, end: 7 }], 'bold marks do not show');
+  assert.deepEqual(place('A $x$ and *the* boat', 'boat'), [{ markup: 0, inMarkup: false, start: 11, end: 15 }], 'nor do equations or italic marks');
+  var line = 'The boats came {in late || >home} to the harbour.';
+  assert.deepEqual(place(line, 'home'), [{ markup: 0, inMarkup: true, start: 0, end: 4 }], 'the shown take of the first alternative');
+  assert.deepEqual(place(line, 'harbour'), [{ markup: 1, inMarkup: false, start: 8, end: 15 }], 'the run after it');
+  assert.deepEqual(place(line, 'late'), [null], 'another take has no place');
+  assert.deepEqual(place('A {~~ghost~~} and a {x || >y **ghost**} ghost', 'ghost'), [
+    null,
+    { markup: 1, inMarkup: true, start: 2, end: 7 },
+    { markup: 2, inMarkup: false, start: 1, end: 6 }
+  ], 'ghosted words have none; marks inside a take do not show');
+});

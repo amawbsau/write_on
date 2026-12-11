@@ -2991,6 +2991,7 @@
     serializeInlineTokens: serializeInlineTokens,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
+    createInlineRunRegex: createInlineRunRegex,
     stripMarkdownFormatting: stripMarkdownFormatting,
     stripBlockPrefix: stripBlockPrefix,
     formatBlockWithPrefix: formatBlockWithPrefix,
