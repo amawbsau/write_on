@@ -14,6 +14,7 @@ var UNIT = [
   'tests/settings-view.test.js',
   'tests/lab-view.test.js',
   'tests/focus-view.test.js',
+  'tests/line-nav.test.js',
   'tests/electron-navigation.test.js',
   'tests/window-options.test.js',
   'tests/architecture.test.js',

@@ -1191,3 +1191,191 @@ test('on a phone, Format opens bold, italic, ghost and alternative for the word 
     await s.context.close();
   }
 });
+
+// Slice 12: Up and Down keep their column across paragraphs. Each block is its own editable, so
+// these need real layout: where each line starts, and the caret's x.
+var LONG = 'The quick brown fox jumps over the lazy dog and keeps running far into the distance. '.repeat(3).trim();
+
+/** Open the app on a draft of these blocks ('---' is a rule); returns each editable's line starts. */
+async function openLines(blocks) {
+  var s = await openApp();
+  await s.page.evaluate(function (texts) {
+    var doc = window.WriteOnApp.getDoc();
+    doc.blocks = texts.map(function (t) {
+      return t === '---' ? window.WriteOnCore.createBlock('hr', ['']) : window.WriteOnCore.createBlock('p', [t]);
+    });
+    window.WriteOnApp.switchDraft(doc.id);
+  }, blocks);
+  s.lines = await s.page.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll('.wo-editable'), function (ed) {
+      var starts = [];
+      var top = -Infinity;
+      var n = 0;
+      var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+      for (var t = walker.nextNode(); t; t = walker.nextNode()) {
+        for (var i = 0; i < t.length; i++, n++) {
+          var r = document.createRange();
+          r.setStart(t, i);
+          r.setEnd(t, i + 1);
+          var rect = r.getClientRects()[0];
+          if (rect && rect.top > top + 2) { starts.push(n); top = rect.top; }
+        }
+      }
+      return starts;
+    });
+  });
+  return s;
+}
+
+/** The character offset halfway along the last line of a paragraph of LONG. */
+function midLastLine(starts) {
+  var last = starts[starts.length - 1];
+  return last + Math.floor((LONG.length - last) / 2);
+}
+
+/** Put the caret in editable `block` at character `offset`, by clicking there first. */
+async function caretAt(page, block, offset) {
+  await page.locator('.wo-editable').nth(block).click();
+  await page.evaluate(function (a) {
+    var ed = document.querySelectorAll('.wo-editable')[a.block];
+    var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    var left = a.offset;
+    for (var t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (left <= t.length) {
+        window.getSelection().collapse(t, left);
+        return;
+      }
+      left -= t.length;
+    }
+  }, { block: block, offset: offset });
+}
+
+/** Which editable holds the selection's focus, the character offset there, and the caret's x. */
+function caretInfo(page) {
+  return page.evaluate(function () {
+    var sel = window.getSelection();
+    var eds = Array.prototype.slice.call(document.querySelectorAll('.wo-editable'));
+    var ed = eds.filter(function (e) { return e.contains(sel.focusNode); })[0];
+    var r = document.createRange();
+    r.selectNodeContents(ed);
+    r.setEnd(sel.focusNode, sel.focusOffset);
+    var offset = r.toString().length;
+    var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    var left = offset;
+    var x = null;
+    for (var t = walker.nextNode(); t && x === null; t = walker.nextNode()) {
+      if (left < t.length) {
+        var c = document.createRange();
+        c.setStart(t, left);
+        c.setEnd(t, left + 1);
+        x = c.getClientRects()[0].left;
+      }
+      left -= t.length;
+    }
+    return { block: eds.indexOf(ed), offset: offset, x: x, collapsed: sel.isCollapsed };
+  });
+}
+
+test('Down from the start of a line lands at the start of each next line, into the next paragraph', async function () {
+  var s = await openLines([LONG, LONG]);
+  try {
+    assert.ok(s.lines[0].length >= 3 && s.lines[1].length >= 2, 'both paragraphs wrap: ' + JSON.stringify(s.lines));
+    var expected = s.lines[0].slice(1).map(function (o) { return [0, o]; }).concat([[1, 0], [1, s.lines[1][1]]]);
+    await caretAt(s.page, 0, 0);
+    for (var i = 0; i < expected.length; i++) {
+      await s.page.keyboard.press('ArrowDown');
+      var c = await caretInfo(s.page);
+      assert.deepEqual([c.block, c.offset], expected[i], 'press ' + (i + 1));
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Up from the start of a line lands at the start of each line before, into the paragraph above', async function () {
+  var s = await openLines([LONG, LONG]);
+  try {
+    var expected = [[1, 0]].concat(s.lines[0].slice().reverse().map(function (o) { return [0, o]; }));
+    await caretAt(s.page, 1, s.lines[1][1]);
+    for (var i = 0; i < expected.length; i++) {
+      await s.page.keyboard.press('ArrowUp');
+      var c = await caretInfo(s.page);
+      assert.deepEqual([c.block, c.offset], expected[i], 'press ' + (i + 1));
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('a caret mid-line keeps its x across a paragraph boundary and over a rule, down and back up', async function () {
+  var s = await openLines([LONG, '---', LONG]);
+  try {
+    var last = midLastLine(s.lines[0]);
+    await caretAt(s.page, 0, last);
+    var start = await caretInfo(s.page);
+    await s.page.keyboard.press('ArrowDown');
+    var down = await caretInfo(s.page);
+    assert.equal(down.block, 1, 'the rule is stepped over');
+    assert.ok(down.offset < s.lines[1][1], 'on the next paragraph\'s first line');
+    assert.ok(Math.abs(down.x - start.x) <= 6, 'x kept going down: ' + start.x + ' to ' + down.x);
+    await s.page.keyboard.press('ArrowUp');
+    var up = await caretInfo(s.page);
+    assert.deepEqual([up.block, up.offset], [0, last], 'back where it was');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('the goal column is kept over a short paragraph, and another key resets it', async function () {
+  var s = await openLines([LONG, 'Short.', LONG]);
+  try {
+    await caretAt(s.page, 0, midLastLine(s.lines[0]));
+    var start = await caretInfo(s.page);
+    await s.page.keyboard.press('ArrowDown');
+    assert.deepEqual((await caretInfo(s.page)).block, 1);
+    await s.page.keyboard.press('ArrowDown');
+    var kept = await caretInfo(s.page);
+    assert.equal(kept.block, 2);
+    assert.ok(Math.abs(kept.x - start.x) <= 6, 'goal column kept: ' + start.x + ' to ' + kept.x);
+    await s.page.keyboard.press('ArrowUp');
+    await s.page.keyboard.press('ArrowLeft');
+    var moved = await s.page.evaluate(function () {
+      var sel = window.getSelection();
+      var c = document.createRange();
+      c.setStart(sel.focusNode, sel.focusOffset - 1);
+      c.setEnd(sel.focusNode, sel.focusOffset);
+      return c.getClientRects()[0].right;
+    });
+    await s.page.keyboard.press('ArrowDown');
+    var reset = await caretInfo(s.page);
+    assert.equal(reset.block, 2);
+    assert.ok(Math.abs(reset.x - moved) <= 6, 'goal column reset by ArrowLeft: ' + moved + ' to ' + reset.x);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Shift+Down extends to the start of the next line, and from the last line into the next paragraph', async function () {
+  var s = await openLines([LONG, LONG]);
+  try {
+    await caretAt(s.page, 0, 0);
+    await s.page.keyboard.press('Shift+ArrowDown');
+    var c = await caretInfo(s.page);
+    assert.deepEqual([c.block, c.offset, c.collapsed], [0, s.lines[0][1], false], 'extended one line, column kept');
+    await caretAt(s.page, 0, s.lines[0][s.lines[0].length - 1]);
+    await s.page.keyboard.press('Shift+ArrowDown');
+    var mb = await s.page.evaluate(function () {
+      var m = window.WriteOnApp.getState().multiBlockSelection;
+      var ids = window.WriteOnApp.getDoc().blocks.map(function (b) { return b.id; });
+      return m && [ids.indexOf(m.anchorBlockId), ids.indexOf(m.focusBlockId)];
+    });
+    assert.deepEqual(mb, [0, 1], 'one press from the last line selects into the next paragraph');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});

@@ -12833,6 +12833,216 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Line Navigation
+ * Up and Down keep their column across paragraphs (docs/reviews/2026-12-11-ui-slices.md,
+ * slice 12). Each block is its own editable, so the browser's own Up and Down stop at a block's
+ * edge: Down from the start of a paragraph's last line goes to that line's end, and only the next
+ * press reaches the next paragraph. Here every Up and Down lands at the goal column (the caret's
+ * x when the run of presses began) on the line above or below, in this block or the next text
+ * block. The decisions are pure; the measuring reads only the nodes it is given.
+ */
+(function (root) {
+  'use strict';
+
+  var VERTICAL = { ArrowUp: -1, ArrowDown: 1 };
+  var MODIFIERS = { Shift: true, Control: true, Alt: true, Meta: true };
+
+  /** -1 for Up, 1 for Down (Shift allowed, to extend), 0 for any other key or chord. */
+  function direction(ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return 0;
+    return VERTICAL[ev.key] || 0;
+  }
+
+  /** Whether a key keeps the goal column: Up, Down, or a modifier pressed on its own. */
+  function keepsGoal(ev) {
+    return Boolean(direction(ev)) || MODIFIERS[ev.key] === true;
+  }
+
+  /** The index of the next block in `dir` that holds text (rules are stepped over), or -1. */
+  function nextTextBlock(types, index, dir) {
+    for (var i = index + dir; i >= 0 && i < types.length; i += dir) {
+      if (types[i] !== 'hr') return i;
+    }
+    return -1;
+  }
+
+  /** Rects (one or more per line, as getClientRects gives them) grouped into lines, top first. */
+  function groupLines(rects) {
+    var lines = [];
+    Array.prototype.slice.call(rects)
+      .filter(function (r) { return r.bottom > r.top; })
+      .sort(function (a, b) { return a.top - b.top; })
+      .forEach(function (r) {
+        var last = lines[lines.length - 1];
+        var mid = (r.top + r.bottom) / 2;
+        if (last && mid < last.bottom) {
+          last.left = Math.min(last.left, r.left);
+          last.right = Math.max(last.right, r.right);
+          last.bottom = Math.max(last.bottom, r.bottom);
+        } else {
+          lines.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+        }
+      });
+    return lines;
+  }
+
+  /** The index of the line holding height y, or of the nearest line. */
+  function lineIndex(lines, y) {
+    var best = 0;
+    var bestDistance = Infinity;
+    lines.forEach(function (line, i) {
+      var distance = y < line.top ? line.top - y : Math.max(0, y - line.bottom);
+      if (distance < bestDistance) {
+        best = i;
+        bestDistance = distance;
+      }
+    });
+    return best;
+  }
+
+  /** Where to land on a line: the goal column, kept within the line's text, at its middle. */
+  function landing(line, goalX) {
+    return {
+      x: Math.max(line.left, Math.min(goalX, line.right - 1)),
+      y: (line.top + line.bottom) / 2
+    };
+  }
+
+  function firstRect(range) {
+    return range.getClientRects()[0] || null;
+  }
+
+  function charRect(textNode, offset) {
+    var range = textNode.ownerDocument.createRange();
+    range.setStart(textNode, offset);
+    range.setEnd(textNode, offset + 1);
+    return firstRect(range);
+  }
+
+  function isText(node) {
+    return Boolean(node) && node.nodeType === 3 && node.length > 0;
+  }
+
+  /** The rect of the character after (node, offset), within its text node or the next child. */
+  function rectAfter(node, offset) {
+    if (node.nodeType === 3) return offset < node.length ? charRect(node, offset) : null;
+    var next = node.childNodes[offset];
+    return isText(next) ? charRect(next, 0) : null;
+  }
+
+  /** The rect of the character before (node, offset), within its text node or the child before. */
+  function rectBefore(node, offset) {
+    if (node.nodeType === 3) return offset > 0 ? charRect(node, offset - 1) : null;
+    var prev = node.childNodes[offset - 1];
+    return isText(prev) ? charRect(prev, prev.length - 1) : null;
+  }
+
+  /**
+   * The caret's x and the middle of its line. A collapsed range at the start of a wrapped line
+   * reports the end of the line before, so the caret is measured by the character after it
+   * (its left edge) or, at the end of a text, the character before it (its right edge).
+   */
+  function caretBox(editable, node, offset) {
+    var after = rectAfter(node, offset);
+    var before = after ? null : rectBefore(node, offset);
+    var rect = after || before || editable.getBoundingClientRect();
+    return { x: before ? rect.right : rect.left, y: (rect.top + rect.bottom) / 2 };
+  }
+
+  /** The editable's lines; an empty one is a single line, its own box. */
+  function linesOf(editable) {
+    var range = editable.ownerDocument.createRange();
+    range.selectNodeContents(editable);
+    var lines = groupLines(range.getClientRects());
+    return lines.length ? lines : groupLines([editable.getBoundingClientRect()]);
+  }
+
+  function viewportHeight(editable) {
+    return editable.ownerDocument.defaultView.innerHeight;
+  }
+
+  /** The target line's landing point, scrolling the editable into view first if it is off screen. */
+  function landingIn(editable, pick, goalX) {
+    var lines = linesOf(editable);
+    var point = landing(lines[pick(lines)], goalX);
+    if (point.y >= 0 && point.y <= viewportHeight(editable)) return point;
+    editable.scrollIntoView({ block: 'nearest' });
+    lines = linesOf(editable);
+    return landing(lines[pick(lines)], goalX);
+  }
+
+  function supported(editable) {
+    return typeof editable.ownerDocument.caretRangeFromPoint === 'function';
+  }
+
+  /**
+   * Where Up or Down goes from the caret at (node, offset): `{ editable, point, goal, crossed }`,
+   * or null when the browser's own move should stand (no layout, or no line or block beyond).
+   * `goalX` is the column kept from earlier presses in the run (null starts a run); `neighbour`
+   * is the next text block's editable in `dir`, or null.
+   */
+  function target(editable, node, offset, dir, goalX, neighbour) {
+    if (!supported(editable)) return null;
+    var lines = linesOf(editable);
+    var caret = caretBox(editable, node, offset);
+    var goal = goalX === null || goalX === undefined ? caret.x : goalX;
+    var next = lineIndex(lines, caret.y) + dir;
+    if (next >= 0 && next < lines.length) {
+      return { editable: editable, point: landing(lines[next], goal), goal: goal, crossed: false };
+    }
+    if (!neighbour) return null;
+    var point = landingIn(neighbour, function (l) { return dir > 0 ? 0 : l.length - 1; }, goal);
+    return { editable: neighbour, point: point, goal: goal, crossed: true };
+  }
+
+  /**
+   * The caret position at a landing point inside `editable`, or null. A point past the end of a
+   * wrapped line can land after the space the line wraps at, which shows at the start of the
+   * next line: step back one character so the caret stays on the line it was aimed at.
+   */
+  function positionAt(editable, point) {
+    var range = editable.ownerDocument.caretRangeFromPoint(point.x, point.y);
+    if (!range || !editable.contains(range.startContainer)) return null;
+    var node = range.startContainer;
+    var offset = range.startOffset;
+    var lines = linesOf(editable);
+    var aimed = lineIndex(lines, point.y);
+    if (offset > 0 && node.nodeType === 3 && lineIndex(lines, caretBox(editable, node, offset).y) !== aimed) {
+      offset -= 1;
+    }
+    return { node: node, offset: offset };
+  }
+
+  /** Whether the caret at (node, offset) is on the editable's first (dir -1) or last (dir 1) line. */
+  function onEdgeLine(editable, node, offset, dir) {
+    if (!supported(editable)) return false;
+    var lines = linesOf(editable);
+    var line = lineIndex(lines, caretBox(editable, node, offset).y);
+    return dir > 0 ? line === lines.length - 1 : line === 0;
+  }
+
+  var WriteOnLineNav = {
+    direction: direction,
+    keepsGoal: keepsGoal,
+    nextTextBlock: nextTextBlock,
+    groupLines: groupLines,
+    lineIndex: lineIndex,
+    landing: landing,
+    caretBox: caretBox,
+    linesOf: linesOf,
+    target: target,
+    positionAt: positionAt,
+    onEdgeLine: onEdgeLine
+  };
+
+  root.WriteOnLineNav = WriteOnLineNav;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnLineNav;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -12986,6 +13196,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var SettingsView = globalThis.WriteOnSettingsView;
   var LabView = globalThis.WriteOnLabView;
   var FocusView = globalThis.WriteOnFocusView;
+  var LineNav = globalThis.WriteOnLineNav;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -13062,6 +13273,7 @@ html[data-high-contrast="on"] select:focus-visible {
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
+    lineGoalX: null, // Up and Down's goal column over a run of presses (line-nav.js)
     altTarget: null, // { mode: 'inline'|'block', blockId, altId }
     ghostTarget: null, // { blockId, ghostId }
     blockMenuId: null,
@@ -14591,6 +14803,37 @@ html[data-high-contrast="on"] select:focus-visible {
    * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
    * ------------------------------------------------------------------------*/
 
+  /** Whether there is a block beyond in `dir` and the selection's focus is on the editable's first (-1) or last (1) line. */
+  function caretOnEdgeLine(editable, idx, dir) {
+    var sel = window.getSelection();
+    if (!activeDoc().blocks[idx + dir] || !sel || !sel.focusNode) return false;
+    return LineNav.onEdgeLine(editable, sel.focusNode, sel.focusOffset, dir);
+  }
+
+  /** The editable of the next text block from block `idx` in `dir` (rules stepped over), or null. */
+  function neighbourEditable(idx, dir) {
+    var blocks = activeDoc().blocks;
+    var n = LineNav.nextTextBlock(blocks.map(function (b) { return b.type; }), idx, dir);
+    if (n === -1) return null;
+    return el('editorContainer').querySelector('.wo-block[data-block-id="' + blocks[n].id + '"] .wo-editable');
+  }
+
+  /** Up or Down to the goal column on the line above or below, across blocks (line-nav.js). */
+  function moveCaretByLine(editable, idx, ev) {
+    var dir = LineNav.direction(ev);
+    var sel = window.getSelection();
+    if (!dir || !sel || !sel.focusNode) return false;
+    var move = LineNav.target(editable, sel.focusNode, sel.focusOffset, dir, state.lineGoalX, neighbourEditable(idx, dir));
+    var pos = move && !(move.crossed && ev.shiftKey) ? LineNav.positionAt(move.editable, move.point) : null;
+    if (!pos) return false;
+    ev.preventDefault();
+    state.lineGoalX = move.goal;
+    if (move.crossed) move.editable.focus({ preventScroll: true });
+    if (ev.shiftKey) sel.extend(pos.node, pos.offset);
+    else sel.collapse(pos.node, pos.offset);
+    return true;
+  }
+
   function isCaretAtStart(editable) {
     var sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return false;
@@ -14884,7 +15127,8 @@ html[data-high-contrast="on"] select:focus-visible {
         if (
           state.multiBlockSelection ||
           (deltaStep > 0 && isCaretAtEnd(editable)) ||
-          (deltaStep < 0 && isCaretAtStart(editable))
+          (deltaStep < 0 && isCaretAtStart(editable)) ||
+          caretOnEdgeLine(editable, idx, deltaStep)
         ) {
           if (typeof extendMultiBlockSelectionByStep === 'function') {
             ev.preventDefault();
@@ -14953,6 +15197,8 @@ html[data-high-contrast="on"] select:focus-visible {
           return;
         }
       }
+
+      if (!state.hoveredAlt && moveCaretByLine(editable, idx, ev)) return;
 
       if (ev.key === 'ArrowUp' && !state.hoveredAlt && !ev.shiftKey && isCaretAtStart(editable) && idx > 0) {
         var prevIndex = idx - 1;
@@ -22819,6 +23065,14 @@ html[data-high-contrast="on"] select:focus-visible {
         closeAllPopoversExcept(null);
       }
     });
+
+    // Up and Down keep their goal column only over a run of presses: any other key or a click ends it.
+    document.addEventListener('keydown', function (ev) {
+      if (!LineNav.keepsGoal(ev)) state.lineGoalX = null;
+    }, true);
+    document.addEventListener('mousedown', function () {
+      state.lineGoalX = null;
+    }, true);
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {

@@ -31,6 +31,7 @@ var LOGIC_MODULES = {
   'src/settings-view.js': [],
   'src/lab-view.js': [],
   'src/focus-view.js': [],
+  'src/line-nav.js': [],
   'electron/navigation.js': [],
   'electron/window-options.js': []
 };
