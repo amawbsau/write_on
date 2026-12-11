@@ -577,8 +577,10 @@ body {
   font-size: 13.5px;
   padding: 4px 8px;
   border-radius: 6px;
-  width: clamp(82px, 9.5vw, 175px);
-  flex: 0 1 175px;
+  /* The title takes the room the toolbar leaves, so a full title shows when it fits. */
+  width: auto;
+  flex: 1 1 240px;
+  max-width: 560px;
   min-width: 72px;
   text-overflow: ellipsis;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -600,7 +602,14 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
-  flex-shrink: 1;
+  flex-shrink: 0;
+}
+
+.wo-save-status.is-saved::before {
+  content: "\2713";
+  color: var(--wo-success);
+  font-weight: 700;
+  margin-right: 4px;
 }
 
 .wo-places-group {
@@ -734,6 +743,30 @@ body {
   white-space: nowrap;
 }
 
+.wo-stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The meter in the word pill, filling towards the target word count. */
+.wo-word-meter {
+  display: inline-block;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--wo-border);
+  overflow: hidden;
+}
+.wo-word-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--wo-accent);
+}
+.wo-word-meter.is-over .wo-word-meter-fill {
+  background: var(--wo-danger);
+}
+
 .wo-stats-pill:hover {
   border-color: var(--wo-border-strong);
   color: var(--wo-ink);
@@ -773,6 +806,13 @@ body {
   color: var(--wo-ink-muted);
   border-bottom: 1px solid var(--wo-border);
   margin-bottom: 4px;
+}
+
+.wo-menu-brand {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--wo-ink-soft);
 }
 
 .wo-menu-section-label {
@@ -3403,8 +3443,11 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
   .wo-block-gutter button { min-width: 44px; min-height: 44px; }
   .wo-places-group,
+  .wo-tools-wrap,
+  #publishModalBtn,
+  #wordMeter,
+  #wordTargetText,
   #fileMenuBtn,
-  #soundToggleBtn,
   #chromeToggleBtn,
   #settingsBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 44px; }
@@ -3430,11 +3473,13 @@ html[data-high-contrast="on"] select:focus-visible {
   color: var(--wo-success);
   font-weight: 650;
 }
-/* Tablet widths (641–1099 px): the writing tools don't fit beside the title, so they move into
- * More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More leaves
- * out its own copies of File and Settings here. */
+/* Tablet widths (641–1099 px): the places, Tools and Publish don't fit beside the title, so they
+ * move into More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More
+ * leaves out its own copies of File and Settings here. */
 @media (min-width: 641px) and (max-width: 1099px) {
-  .wo-places-group { display: none !important; }
+  .wo-places-group,
+  .wo-tools-wrap,
+  #publishModalBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   #mobileFileBtn,
@@ -3448,10 +3493,6 @@ html[data-high-contrast="on"] select:focus-visible {
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
-        <div class="wo-brand" title="Write_On — Alternative control, not version control">
-          Write<span class="wo-brand-underscore">_</span>On
-        </div>
-
         <div class="wo-dropdown-wrap">
           <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="draftsMenu" aria-expanded="false">
             <span id="draftsCountLabel">Drafts</span>
@@ -3466,6 +3507,10 @@ html[data-high-contrast="on"] select:focus-visible {
           </div>
         </div>
 
+        <div class="wo-brand" title="Write_On — Alternative control, not version control">
+          Write<span class="wo-brand-underscore">_</span>On
+        </div>
+
         <input
           id="docTitleInput"
           class="wo-title-input"
@@ -3474,13 +3519,15 @@ html[data-high-contrast="on"] select:focus-visible {
           aria-label="Document title"
           placeholder="Document title…"
         />
-        <span id="saveStatus" class="wo-save-status" aria-live="polite">Saved</span>
+        <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite">Saved</span>
       </div>
 
       <div class="wo-topbar-right">
         <div class="wo-dropdown-wrap">
-          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Live count excludes ghosted text & overflow" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
-            <span id="statsSummaryText">0 words · 0 min</span>
+          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Words, not counting ghosted text or Overflow; set a target here" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
+            <span id="statsSummaryText">0 words</span>
+            <span id="wordMeter" class="wo-word-meter wo-hidden" aria-hidden="true"><span id="wordMeterFill" class="wo-word-meter-fill"></span></span>
+            <span id="wordTargetText" class="wo-word-target wo-hidden"></span>
           </button>
           <div id="statsPopover" class="wo-menu wo-stats-popover wo-hidden" role="dialog" aria-label="Document statistics">
             <div class="wo-stats-grid">
@@ -3510,67 +3557,71 @@ html[data-high-contrast="on"] select:focus-visible {
           </div>
         </div>
 
+
         <button id="mobileMoreBtn" class="wo-icon-btn wo-mobile-more-btn" type="button" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false" aria-label="More writing tools">More</button>
 
-        <div class="wo-places-group" role="group" aria-label="Writing tools">
-          <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Raw Markdown Source (Ctrl+U)">
-            Source
+        <div class="wo-places-group" role="group" aria-label="Places">
+          <button id="labToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Lab: findings worth a look (Ctrl+Shift+L)">
+            Lab <span id="labBadge" class="wo-badge wo-badge-muted">0</span>
           </button>
-          <button id="overflowToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Overflow Stash (Ctrl+Shift+D)">
+          <button id="overflowToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Overflow: passages set aside (Ctrl+Shift+D)">
             Overflow <span id="overflowBadge" class="wo-badge">0</span>
           </button>
-          <button id="labToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle The Lab (Ctrl+Shift+L)">
-            The Lab <span id="labBadge" class="wo-badge wo-badge-muted">0</span>
+          <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Source: the Markdown underneath (Ctrl+U)">
+            Source
           </button>
-          <button id="spineViewBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Spine View — Thesis X-Ray (Ctrl+Shift+X)">
-            Spine
-          </button>
-          <button id="earPassBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Spoken-Ear Pass (Ctrl+Shift+P)">
-            Ear
-          </button>
-          <button id="insertImageBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Insert inline image">+ Image</button>
-          <button id="insertMathBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Insert LaTeX equation (KaTeX)">∑ Math</button>
-          <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to gwilym.blog or LinkedIn (Ctrl+Shift+B)">Publish</button>
         </div>
 
-        <div class="wo-dropdown-wrap">
-          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
-            File &amp; Export
+        <div class="wo-dropdown-wrap wo-tools-wrap">
+          <button id="toolsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="toolsMenu" aria-expanded="false">
+            Tools
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu">
-            <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open Working .md…</span><kbd>Ctrl+O</kbd></button>
-            <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save Working .md</span><kbd>Ctrl+S</kbd></button>
-            <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save Working .md As…</span><kbd>Ctrl+Shift+S</kbd></button>
-            <button id="menuFormatTypography" class="wo-menu-item" type="button"><span>Format Typography Across Draft</span></button>
+          <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
+            <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd>Ctrl+Shift+X</kbd></button>
+            <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd>Ctrl+Shift+P</kbd></button>
             <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">Publish Direct</div>
-            <button id="menuPublish" class="wo-menu-item" type="button"><span>Publish to gwilym.blog / LinkedIn…</span><kbd>Ctrl+Shift+B</kbd></button>
+            <div class="wo-menu-section-label">Insert</div>
+            <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
+            <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">Clean Settled Export (Active Prose Only)</div>
-            <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Export Clean Markdown (.md)</span><kbd>Ctrl+Shift+E</kbd></button>
-            <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy Clean Markdown</span></button>
-            <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Export Microsoft Word (.docx)</span></button>
-            <button id="menuExportLatex" class="wo-menu-item" type="button"><span>Export LaTeX (.tex)</span></button>
-            <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">iPad &amp; System Share Sheet</div>
-            <button id="menuShareCleanMd" class="wo-menu-item" type="button"><span>Share / Save Clean .md to Files…</span></button>
-            <button id="menuShareDocx" class="wo-menu-item" type="button"><span>Share / Save Word (.docx) to Files…</span></button>
+            <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
           </div>
         </div>
 
-        <button id="soundToggleBtn" class="wo-icon-btn" type="button" title="Toggle subtle audio ticks" aria-label="Toggle subtle audio ticks" aria-pressed="false">
-          <svg id="soundIconOn" class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.5 7.2a4 4 0 010 5.6M15 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <svg id="soundIconOff" class="wo-icon wo-hidden" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 8l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Focus mode: hide the toolbar (Ctrl+Shift+M)" aria-label="Focus mode">
+          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 014.5 3H7M13 3h2.5A1.5 1.5 0 0117 4.5V7M17 13v2.5a1.5 1.5 0 01-1.5 1.5H13M7 17H4.5A1.5 1.5 0 013 15.5V13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>
         </button>
 
-        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Minimise Chrome &amp; Frame (Ctrl+Shift+M)" aria-label="Minimise toolbar">
-          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9l-2 2 2 2M13 9l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
+          <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
         </button>
 
-        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings &amp; AI Provider" aria-label="Open settings">
-          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v1.8M10 15.7v1.8M3.6 6.3l1.5.9M14.9 12.8l1.5.9M2.5 10h1.8M15.7 10h1.8M3.6 13.7l1.5-.9M14.9 7.2l1.5-.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        </button>
+        <div class="wo-dropdown-wrap">
+          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
+            File
+            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="File">
+            <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd>Ctrl+O</kbd></button>
+            <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd>Ctrl+S</kbd></button>
+            <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd>Ctrl+Shift+S</kbd></button>
+            <div class="wo-menu-divider"></div>
+            <div class="wo-menu-section-label">Export the settled text</div>
+            <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Markdown (.md)</span><kbd>Ctrl+Shift+E</kbd></button>
+            <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy as Markdown</span></button>
+            <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Word (.docx)</span></button>
+            <button id="menuExportLatex" class="wo-menu-item" type="button"><span>LaTeX (.tex)</span></button>
+            <div id="fileShareSection" class="wo-hidden">
+              <div class="wo-menu-divider"></div>
+              <div class="wo-menu-section-label">Share</div>
+              <button id="menuShareCleanMd" class="wo-menu-item" type="button"><span>Share Markdown (.md)…</span></button>
+              <button id="menuShareDocx" class="wo-menu-item" type="button"><span>Share Word (.docx)…</span></button>
+            </div>
+          </div>
+        </div>
+
+        <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to gwilym.blog or LinkedIn (Ctrl+Shift+B)">Publish…</button>
       </div>
     </header>
 
@@ -3578,11 +3629,11 @@ html[data-high-contrast="on"] select:focus-visible {
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
       <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
       <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
-      <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Spine</button>
-      <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Spoken Ear</button>
+      <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Outline &amp; reorder</button>
+      <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Read aloud</button>
       <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Insert Image</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Insert Equation</button>
-      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File &amp; Export</button>
+      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>
@@ -10769,6 +10820,47 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Toolbar
+ * Pure decisions behind the toolbar (docs/reviews/2026-12-11-ui-slices.md, slice 3): what the
+ * word pill says and how full its meter is towards the target, and whether the File menu offers
+ * the system share sheet.
+ */
+(function (root) {
+  'use strict';
+
+  /** A whole number of at least zero, or 0 for anything else. */
+  function wholeCount(value) {
+    var n = Math.floor(Number(value));
+    return n > 0 ? n : 0;
+  }
+
+  /**
+   * The word pill: "160 words", and with a target "of 450" and the share of it reached
+   * (0 to 1, full once past it).
+   */
+  function wordPill(words, target) {
+    var count = wholeCount(words);
+    var cap = wholeCount(target);
+    var label = count + (count === 1 ? ' word' : ' words');
+    if (!cap) return { label: label, target: '', fraction: 0, over: false };
+    return { label: label, target: 'of ' + cap, fraction: Math.min(1, count / cap), over: count > cap };
+  }
+
+  /** True where the system share sheet exists (iPad, phones), so File offers to share. */
+  function canShare(nav) {
+    return Boolean(nav) && typeof nav.share === 'function';
+  }
+
+  var WriteOnToolbar = { wordPill: wordPill, canShare: canShare };
+
+  root.WriteOnToolbar = WriteOnToolbar;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnToolbar;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -10914,6 +11006,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var Core = globalThis.WriteOnCore;
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
+  var Toolbar = globalThis.WriteOnToolbar;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -11146,6 +11239,7 @@ html[data-high-contrast="on"] select:focus-visible {
       state.saveFailed = true;
       statusEl.textContent = 'Save failed — click to retry';
       statusEl.classList.add('is-error');
+      statusEl.classList.remove('is-saved');
       statusEl.classList.remove('is-recovery');
       statusEl.title = 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.';
       return false;
@@ -11165,6 +11259,7 @@ html[data-high-contrast="on"] select:focus-visible {
     if (localOk || idbOk) {
       state.saveFailed = false;
       statusEl.classList.remove('is-error');
+      statusEl.classList.add('is-saved');
       statusEl.classList.toggle('is-recovery', !localOk && idbOk);
       statusEl.textContent = doc && doc.filePath
         ? baseName(doc.filePath)
@@ -11177,6 +11272,7 @@ html[data-high-contrast="on"] select:focus-visible {
     state.saveFailed = true;
     statusEl.textContent = 'Save failed — click to retry';
     statusEl.classList.add('is-error');
+    statusEl.classList.remove('is-saved');
     statusEl.classList.remove('is-recovery');
     statusEl.title = 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.';
     showToast('Save failed — export a backup or click the save status to retry');
@@ -11186,7 +11282,7 @@ html[data-high-contrast="on"] select:focus-visible {
   function scheduleSave() {
     var statusEl = el('saveStatus');
     statusEl.textContent = 'Saving…';
-    statusEl.classList.remove('is-error', 'is-recovery');
+    statusEl.classList.remove('is-error', 'is-recovery', 'is-saved');
     statusEl.title = '';
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
@@ -11472,13 +11568,6 @@ html[data-high-contrast="on"] select:focus-visible {
     }
 
     if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
-
-    var soundBtn = el('soundToggleBtn');
-    if (soundBtn) {
-      soundBtn.setAttribute('aria-pressed', String(Boolean(state.settings.audio)));
-      el('soundIconOn').classList.toggle('wo-hidden', !state.settings.audio);
-      el('soundIconOff').classList.toggle('wo-hidden', Boolean(state.settings.audio));
-    }
 
     if (el('chromeToggleBtn')) {
       el('chromeToggleBtn').classList.toggle('is-active', chrome === 'minimal');
@@ -11949,12 +12038,22 @@ html[data-high-contrast="on"] select:focus-visible {
     }
   }
 
+  /** The toolbar's word pill: the count, and a meter filling towards the target when one is set. */
+  function renderWordPill(words, target) {
+    var pill = Toolbar.wordPill(words, target);
+    el('statsSummaryText').textContent = pill.label;
+    el('wordTargetText').textContent = pill.target;
+    el('wordTargetText').classList.toggle('wo-hidden', !pill.target);
+    el('wordMeter').classList.toggle('wo-hidden', !pill.target);
+    el('wordMeter').classList.toggle('is-over', pill.over);
+    el('wordMeterFill').style.width = (pill.fraction * 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+  }
+
   function refreshStatsAndLabIndicators() {
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
-    el('statsSummaryText').textContent =
-      stats.activeWords + ' word' + (stats.activeWords === 1 ? '' : 's') + ' · ' + stats.readingTimeMinutes + ' min';
+    renderWordPill(stats.activeWords, ensureDocMeta(doc).targetWords);
     el('statActiveWords').textContent = String(stats.activeWords);
     el('statReadingTime').textContent = stats.readingTimeMinutes + 'm';
     el('statSentences').textContent = String(stats.sentences);
@@ -16473,6 +16572,10 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 
   var reparentedMenus = {};
+  // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
+  var MENU_CONTROLLERS = { draftsMenu: 'draftsMenuBtn', fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
+  // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
+  var TOPBAR_MENUS = { draftsMenu: true, fileMenu: true, toolsMenu: true };
 
   function openMenuInActiveChrome(menuId, anchorEl) {
     var menu = el(menuId);
@@ -16502,8 +16605,7 @@ html[data-high-contrast="on"] select:focus-visible {
       }
     }
     menu.classList.remove('wo-hidden');
-    var controllerId = menuId === 'draftsMenu' ? 'draftsMenuBtn' : (menuId === 'fileMenu' ? 'fileMenuBtn' : 'statsPillBtn');
-    var controller = el(controllerId);
+    var controller = el(MENU_CONTROLLERS[menuId]);
     if (controller) controller.setAttribute('aria-expanded', 'true');
   }
 
@@ -17173,19 +17275,19 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['draftsMenu', 'fileMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['draftsMenu', 'fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
           if (node) {
             node.classList.add('wo-hidden');
-            var controllerId = id === 'draftsMenu' ? 'draftsMenuBtn' : (id === 'fileMenu' ? 'fileMenuBtn' : (id === 'statsPopover' ? 'statsPillBtn' : null));
-            if (controllerId && el(controllerId)) el(controllerId).setAttribute('aria-expanded', 'false');
+            var controller = el(MENU_CONTROLLERS[id]);
+            if (controller) controller.setAttribute('aria-expanded', 'false');
           }
         }
       }
     );
-    if (keepId !== 'draftsMenu' && keepId !== 'fileMenu') {
+    if (!TOPBAR_MENUS[keepId]) {
       restoreFloatingMenusToTopbar();
     }
     if (keepId !== 'altPopover') {
@@ -17199,6 +17301,13 @@ html[data-high-contrast="on"] select:focus-visible {
     if (keepId !== 'contextMenu') state.contextTarget = null;
   }
 
+  /** A menu's items that can be reached: enabled, and not in a hidden section (File's Share). */
+  function shownMenuItems(menu) {
+    return Array.prototype.filter.call(menu.querySelectorAll('button:not([disabled]), [role="menuitem"]'), function (item) {
+      return !item.parentElement.closest('.wo-hidden:not(.wo-menu)');
+    });
+  }
+
   function wireAccessibleMenu(buttonId, menuId) {
     var button = el(buttonId), menu = el(menuId);
     if (!button || !menu) return;
@@ -17206,12 +17315,12 @@ html[data-high-contrast="on"] select:focus-visible {
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
         if (menu.classList.contains('wo-hidden')) button.click();
-        var items = menu.querySelectorAll('button:not([disabled]), [role="menuitem"]');
+        var items = shownMenuItems(menu);
         if (items.length) items[ev.key === 'ArrowUp' ? items.length - 1 : 0].focus();
       }
     });
     menu.addEventListener('keydown', function (ev) {
-      var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled]), [role="menuitem"]'));
+      var items = shownMenuItems(menu);
       if (!items.length) return;
       var idx = items.indexOf(document.activeElement);
       if (ev.key === 'Escape') {
@@ -18917,6 +19026,8 @@ html[data-high-contrast="on"] select:focus-visible {
     // Topbar menus
     wireAccessibleMenu('draftsMenuBtn', 'draftsMenu');
     wireAccessibleMenu('fileMenuBtn', 'fileMenu');
+    wireAccessibleMenu('toolsMenuBtn', 'toolsMenu');
+    el('fileShareSection').classList.toggle('wo-hidden', !Toolbar.canShare(navigator));
 
     function closeMobileActions() {
       if (el('mobileActions')) el('mobileActions').classList.add('wo-hidden');
@@ -18966,6 +19077,22 @@ html[data-high-contrast="on"] select:focus-visible {
       closeAllPopoversExcept(willOpen ? 'fileMenu' : null);
       if (willOpen) openMenuInActiveChrome('fileMenu', el('fileMenuBtn'));
     });
+
+    el('toolsMenuBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var willOpen = el('toolsMenu').classList.contains('wo-hidden');
+      closeAllPopoversExcept(willOpen ? 'toolsMenu' : null);
+      if (willOpen) openMenuInActiveChrome('toolsMenu', el('toolsMenuBtn'));
+    });
+    // Choosing a tool closes the menu first (capture), so what the tool opens stays open.
+    el('toolsMenu').addEventListener('click', function (ev) {
+      if (!ev.target.closest('.wo-menu-item')) return;
+      var fromKeyboard = el('toolsMenu').contains(document.activeElement);
+      el('toolsMenu').classList.add('wo-hidden');
+      el('toolsMenuBtn').setAttribute('aria-expanded', 'false');
+      restoreFloatingMenusToTopbar();
+      if (fromKeyboard) el('toolsMenuBtn').focus();
+    }, true);
 
     el('statsPillBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -19177,12 +19304,6 @@ html[data-high-contrast="on"] select:focus-visible {
         formatDocumentTypography();
       });
     }
-    if (el('menuPublish')) {
-      el('menuPublish').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        openPublishModal('ghost');
-      });
-    }
     if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', shareCleanMarkdown);
     if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', shareDocxFile);
 
@@ -19207,13 +19328,7 @@ html[data-high-contrast="on"] select:focus-visible {
       ev.target.value = '';
     });
 
-    // Sound & Settings
-    el('soundToggleBtn').addEventListener('click', function () {
-      state.settings.audio = !state.settings.audio;
-      saveSettings();
-      if (state.settings.audio && Audio) Audio.playTick(1);
-    });
-
+    // Settings
     el('settingsBtn').addEventListener('click', function () {
       closeAllPopoversExcept(null);
       syncSettingsModalFields();

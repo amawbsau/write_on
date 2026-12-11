@@ -5,6 +5,7 @@
 # Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
 electron/navigation.js
 src/storage-policy.js
+src/toolbar.js
 tools/crap.mjs
 tools/gated.mjs
 tools/quality-baseline.mjs

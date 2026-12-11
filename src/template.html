@@ -19,10 +19,6 @@
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
-        <div class="wo-brand" title="Write_On — Alternative control, not version control">
-          Write<span class="wo-brand-underscore">_</span>On
-        </div>
-
         <div class="wo-dropdown-wrap">
           <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="draftsMenu" aria-expanded="false">
             <span id="draftsCountLabel">Drafts</span>
@@ -37,6 +33,10 @@
           </div>
         </div>
 
+        <div class="wo-brand" title="Write_On — Alternative control, not version control">
+          Write<span class="wo-brand-underscore">_</span>On
+        </div>
+
         <input
           id="docTitleInput"
           class="wo-title-input"
@@ -45,13 +45,15 @@
           aria-label="Document title"
           placeholder="Document title…"
         />
-        <span id="saveStatus" class="wo-save-status" aria-live="polite">Saved</span>
+        <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite">Saved</span>
       </div>
 
       <div class="wo-topbar-right">
         <div class="wo-dropdown-wrap">
-          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Live count excludes ghosted text & overflow" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
-            <span id="statsSummaryText">0 words · 0 min</span>
+          <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Words, not counting ghosted text or Overflow; set a target here" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
+            <span id="statsSummaryText">0 words</span>
+            <span id="wordMeter" class="wo-word-meter wo-hidden" aria-hidden="true"><span id="wordMeterFill" class="wo-word-meter-fill"></span></span>
+            <span id="wordTargetText" class="wo-word-target wo-hidden"></span>
           </button>
           <div id="statsPopover" class="wo-menu wo-stats-popover wo-hidden" role="dialog" aria-label="Document statistics">
             <div class="wo-stats-grid">
@@ -81,67 +83,71 @@
           </div>
         </div>
 
+
         <button id="mobileMoreBtn" class="wo-icon-btn wo-mobile-more-btn" type="button" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false" aria-label="More writing tools">More</button>
 
-        <div class="wo-places-group" role="group" aria-label="Writing tools">
-          <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Raw Markdown Source (Ctrl+U)">
-            Source
+        <div class="wo-places-group" role="group" aria-label="Places">
+          <button id="labToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Lab: findings worth a look (Ctrl+Shift+L)">
+            Lab <span id="labBadge" class="wo-badge wo-badge-muted">0</span>
           </button>
-          <button id="overflowToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle Overflow Stash (Ctrl+Shift+D)">
+          <button id="overflowToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Overflow: passages set aside (Ctrl+Shift+D)">
             Overflow <span id="overflowBadge" class="wo-badge">0</span>
           </button>
-          <button id="labToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Toggle The Lab (Ctrl+Shift+L)">
-            The Lab <span id="labBadge" class="wo-badge wo-badge-muted">0</span>
+          <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Source: the Markdown underneath (Ctrl+U)">
+            Source
           </button>
-          <button id="spineViewBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Spine View — Thesis X-Ray (Ctrl+Shift+X)">
-            Spine
-          </button>
-          <button id="earPassBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Spoken-Ear Pass (Ctrl+Shift+P)">
-            Ear
-          </button>
-          <button id="insertImageBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Insert inline image">+ Image</button>
-          <button id="insertMathBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Insert LaTeX equation (KaTeX)">∑ Math</button>
-          <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to gwilym.blog or LinkedIn (Ctrl+Shift+B)">Publish</button>
         </div>
 
-        <div class="wo-dropdown-wrap">
-          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
-            File &amp; Export
+        <div class="wo-dropdown-wrap wo-tools-wrap">
+          <button id="toolsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="toolsMenu" aria-expanded="false">
+            Tools
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu">
-            <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open Working .md…</span><kbd>Ctrl+O</kbd></button>
-            <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save Working .md</span><kbd>Ctrl+S</kbd></button>
-            <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save Working .md As…</span><kbd>Ctrl+Shift+S</kbd></button>
-            <button id="menuFormatTypography" class="wo-menu-item" type="button"><span>Format Typography Across Draft</span></button>
+          <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
+            <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd>Ctrl+Shift+X</kbd></button>
+            <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd>Ctrl+Shift+P</kbd></button>
             <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">Publish Direct</div>
-            <button id="menuPublish" class="wo-menu-item" type="button"><span>Publish to gwilym.blog / LinkedIn…</span><kbd>Ctrl+Shift+B</kbd></button>
+            <div class="wo-menu-section-label">Insert</div>
+            <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
+            <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">Clean Settled Export (Active Prose Only)</div>
-            <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Export Clean Markdown (.md)</span><kbd>Ctrl+Shift+E</kbd></button>
-            <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy Clean Markdown</span></button>
-            <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Export Microsoft Word (.docx)</span></button>
-            <button id="menuExportLatex" class="wo-menu-item" type="button"><span>Export LaTeX (.tex)</span></button>
-            <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">iPad &amp; System Share Sheet</div>
-            <button id="menuShareCleanMd" class="wo-menu-item" type="button"><span>Share / Save Clean .md to Files…</span></button>
-            <button id="menuShareDocx" class="wo-menu-item" type="button"><span>Share / Save Word (.docx) to Files…</span></button>
+            <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
           </div>
         </div>
 
-        <button id="soundToggleBtn" class="wo-icon-btn" type="button" title="Toggle subtle audio ticks" aria-label="Toggle subtle audio ticks" aria-pressed="false">
-          <svg id="soundIconOn" class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.5 7.2a4 4 0 010 5.6M15 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <svg id="soundIconOff" class="wo-icon wo-hidden" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 4.5L5.2 7.8H2.5v4.4h2.7L9 15.5V4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 8l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Focus mode: hide the toolbar (Ctrl+Shift+M)" aria-label="Focus mode">
+          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 014.5 3H7M13 3h2.5A1.5 1.5 0 0117 4.5V7M17 13v2.5a1.5 1.5 0 01-1.5 1.5H13M7 17H4.5A1.5 1.5 0 013 15.5V13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>
         </button>
 
-        <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Minimise Chrome &amp; Frame (Ctrl+Shift+M)" aria-label="Minimise toolbar">
-          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9l-2 2 2 2M13 9l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
+          <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
         </button>
 
-        <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings &amp; AI Provider" aria-label="Open settings">
-          <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v1.8M10 15.7v1.8M3.6 6.3l1.5.9M14.9 12.8l1.5.9M2.5 10h1.8M15.7 10h1.8M3.6 13.7l1.5-.9M14.9 7.2l1.5-.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        </button>
+        <div class="wo-dropdown-wrap">
+          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
+            File
+            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="File">
+            <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd>Ctrl+O</kbd></button>
+            <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd>Ctrl+S</kbd></button>
+            <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd>Ctrl+Shift+S</kbd></button>
+            <div class="wo-menu-divider"></div>
+            <div class="wo-menu-section-label">Export the settled text</div>
+            <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Markdown (.md)</span><kbd>Ctrl+Shift+E</kbd></button>
+            <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy as Markdown</span></button>
+            <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Word (.docx)</span></button>
+            <button id="menuExportLatex" class="wo-menu-item" type="button"><span>LaTeX (.tex)</span></button>
+            <div id="fileShareSection" class="wo-hidden">
+              <div class="wo-menu-divider"></div>
+              <div class="wo-menu-section-label">Share</div>
+              <button id="menuShareCleanMd" class="wo-menu-item" type="button"><span>Share Markdown (.md)…</span></button>
+              <button id="menuShareDocx" class="wo-menu-item" type="button"><span>Share Word (.docx)…</span></button>
+            </div>
+          </div>
+        </div>
+
+        <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to gwilym.blog or LinkedIn (Ctrl+Shift+B)">Publish…</button>
       </div>
     </header>
 
@@ -149,11 +155,11 @@
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
       <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
       <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
-      <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Spine</button>
-      <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Spoken Ear</button>
+      <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Outline &amp; reorder</button>
+      <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Read aloud</button>
       <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Insert Image</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Insert Equation</button>
-      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File &amp; Export</button>
+      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">File</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>
