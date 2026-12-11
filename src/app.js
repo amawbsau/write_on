@@ -584,9 +584,7 @@
     if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', chrome !== 'minimal');
     keepFocusTimeTicking(chrome === 'minimal');
     if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
-    if (el('minWinControls')) {
-      el('minWinControls').classList.toggle('wo-hidden', !(hasElectronWin && state.settings.frameless));
-    }
+    placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), chrome === 'minimal');
 
     if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
 
@@ -5901,6 +5899,30 @@
     });
   }
 
+  /**
+   * Without the window's frame, its minimise, maximise and close controls sit at the end of the
+   * toolbar, or of focus mode's top line, and the toolbar is where the window is dragged from.
+   */
+  function placeWindowControls(frameless, minimal) {
+    var controls = el('minWinControls');
+    if (!controls) return;
+    document.documentElement.classList.toggle('wo-frameless', frameless);
+    controls.classList.toggle('wo-hidden', !frameless);
+    var host = minimal ? document.querySelector('.wo-min-top-right') : document.querySelector('.wo-topbar-right');
+    if (host && controls.parentNode !== host) host.appendChild(controls);
+  }
+
+  /** Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. */
+  function toggleFullScreen() {
+    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+      window.electronAPI.windowAction('toggleFullScreen');
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen();
+    } else if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(function () {});
+    }
+  }
+
   function toggleMinimalChrome(force) {
     var nextMinimal = typeof force === 'boolean' ? force : state.settings.chrome !== 'minimal';
     state.settings.chrome = nextMinimal ? 'minimal' : 'full';
@@ -5908,9 +5930,6 @@
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
     saveSettings();
     refreshStatsAndLabIndicators();
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      window.electronAPI.windowAction('setMinimalChrome', nextMinimal);
-    }
     showToast(nextMinimal ? 'Focus mode: Esc leaves' : 'Toolbar back');
     return state.settings.chrome;
   }
@@ -5921,8 +5940,9 @@
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = nextFrameless;
     saveSettings();
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      await window.electronAPI.windowAction('setFramelessWindow', nextFrameless);
-      showToast(nextFrameless ? 'Frameless OS window saved (applies on window reopen)' : 'Standard OS window frame saved');
+      applySettingsToDom();
+      // The window is rebuilt with or without its frame, so this window may close before it answers.
+      await window.electronAPI.windowAction('setFramelessWindow', { frameless: nextFrameless });
     }
     return state.settings.frameless;
   }
@@ -7909,15 +7929,11 @@
       }
     });
 
-    el('ctxFullScreenBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-        window.electronAPI.windowAction('toggleFullScreen');
-      } else if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen();
-      } else if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(function () {});
-      }
+    ['ctxFullScreenBtn', 'menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
+      el(id).addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        toggleFullScreen();
+      });
     });
 
     el('ctxReloadBtn').addEventListener('click', function () {
@@ -9970,6 +9986,7 @@
         Promise.resolve(window.electronAPI.windowAction('getWindowState')).then(function (ws) {
           if (ws && typeof ws.frameless === 'boolean') {
             state.settings.frameless = ws.frameless;
+            if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
             applySettingsToDom();
           }
         }).catch(function () {});

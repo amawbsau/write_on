@@ -103,6 +103,7 @@
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
+            <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFind" class="wo-menu-item" type="button" title="Find in the draft"><span>Find…</span><kbd></kbd></button>
             <button id="menuReplace" class="wo-menu-item" type="button" title="Find and replace in the draft"><span>Replace…</span><kbd></kbd></button>
@@ -923,7 +924,10 @@
             </div>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
               <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingFramelessWindow">Frameless window (desktop app)</label>
+              <label for="settingFramelessWindow">Hide window frame and menu bar</label>
+            </div>
+            <div class="wo-setting-row">
+              <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
           </section>
 
