@@ -94,7 +94,7 @@ function proofProblems(body, tree) {
   if (start === -1 || end < start) return ['no proof block: run `npm run prove -- --body <file>` and paste the block'];
   var text = body.slice(start, end);
   var problems = [];
-  var proved = /tree: `([0-9a-f]{40})`/.exec(text);
+  var proved = /tree: `([0-9a-f]{40}|[0-9a-f]{64})`/.exec(text);
   if (!proved) problems.push('the proof names no tree');
   else if (proved[1] !== tree) problems.push('the proof is of tree ' + proved[1].slice(0, 12) + ', not this one (' + tree.slice(0, 12) + '): prove again');
   STEPS.forEach(function (step) {

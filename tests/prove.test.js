@@ -19,6 +19,13 @@ test('a passing proof of this tree is accepted, optional steps skipped or not', 
   assert.deepEqual(Prove.proofProblems('Description\n\n' + proof, TREE), []);
 });
 
+test('SHA-256 repositories (64-character ids, as this one) prove alike', function () {
+  var tree = 'e'.repeat(64);
+  var proof = Prove.block(tree, 'f'.repeat(64), results(), ['visual']);
+  assert.deepEqual(Prove.proofProblems(proof, tree), []);
+  assert.match(Prove.proofProblems(proof, 'a'.repeat(64))[0], /not this one/);
+});
+
 test('a proof of another tree is stale', function () {
   var proof = Prove.block(TREE, COMMIT, results(), ['visual']);
   assert.match(Prove.proofProblems(proof, 'c'.repeat(40))[0], /not this one/);
