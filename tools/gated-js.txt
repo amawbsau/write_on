@@ -8,6 +8,7 @@ src/alternatives.js
 src/commands.js
 src/drafts.js
 src/find.js
+src/settings-view.js
 src/storage-policy.js
 src/toolbar.js
 tools/crap.mjs

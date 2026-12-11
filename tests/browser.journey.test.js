@@ -744,3 +744,132 @@ test('on a phone, the alternatives popover fits the screen and points at the wor
     await s.context.close();
   }
 });
+
+/** Click a toolbar button even where the phone layout keeps it in More (reaching it is tested above). */
+function clickById(page, id) {
+  return page.evaluate(function (i) { document.getElementById(i).click(); }, id);
+}
+
+/** Where Settings' parts sit: the section list, the shown panel, the switches and their labels. */
+function settingsGeometry(page) {
+  return page.evaluate(function () {
+    function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
+    var tabs = Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]'), box);
+    var switches = Array.prototype.filter.call(document.querySelectorAll('#settingsModal .wo-switch'), function (s) {
+      return s.getBoundingClientRect().width > 0;
+    }).map(function (s) {
+      return { id: s.id, sw: box(s), label: box(document.querySelector('label[for="' + s.id + '"]')) };
+    });
+    return { tabs: tabs, modal: box(document.querySelector('#settingsModal .wo-modal')), vw: window.innerWidth, switches: switches };
+  });
+}
+
+[DESKTOP, PHONE].forEach(function (viewport) {
+  test('at ' + viewport.width + ' px Settings shows its section list, and each section is painted when chosen', async function () {
+    var s = await openApp(viewport);
+    try {
+      await clickById(s.page, 'settingsBtn');
+      var g = await settingsGeometry(s.page);
+      assert.equal(g.tabs.length, 6);
+      g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
+      assert.ok(g.modal.left >= 0 && g.modal.right <= g.vw, 'Settings fits the screen');
+      var ids = await s.page.evaluate(function () {
+        return Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]'), function (t) { return [t.id, t.getAttribute('aria-controls')]; });
+      });
+      for (var i = 0; i < ids.length; i += 1) {
+        await s.page.click('#' + ids[i][0]);
+        assert.equal(await visible(s.page, ids[i][1]), true, ids[i][1] + ' is shown');
+        assert.equal(await paintedAtCentre(s.page, ids[i][1]), true, ids[i][1] + ' is painted');
+      }
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('the text size sample follows the slider', async function () {
+  var s = await openApp();
+  try {
+    await clickById(s.page, 'settingsBtn');
+    var sizeOf = function () {
+      return s.page.evaluate(function () { return getComputedStyle(document.getElementById('settingFontSizeSample')).fontSize; });
+    };
+    await s.page.fill('#settingFontSize', '23');
+    assert.equal(await sizeOf(), '23px');
+    await s.page.fill('#settingFontSize', '15');
+    assert.equal(await sizeOf(), '15px');
+  } finally {
+    await s.context.close();
+  }
+});
+
+[DESKTOP, PHONE].forEach(function (viewport) {
+  test('at ' + viewport.width + ' px every switch sits beside its label', async function () {
+    var s = await openApp(viewport);
+    try {
+      await clickById(s.page, 'settingsBtn');
+      var seen = 0;
+      for (var t = 0; t < 2; t += 1) {
+        await s.page.click('#settingsSections [role="tab"]:nth-child(' + (t + 1) + ')');
+        var g = await settingsGeometry(s.page);
+        g.switches.forEach(function (p) {
+          seen += 1;
+          assert.ok(p.label.left - p.sw.right >= 4 && p.label.left - p.sw.right <= 16, p.id + ': the label follows the switch: ' + JSON.stringify(p));
+          var mid = (p.sw.top + p.sw.bottom) / 2;
+          assert.ok(mid > p.label.top && mid < p.label.bottom, p.id + ': on the label\'s line');
+        });
+      }
+      assert.ok(seen >= 5, 'switches checked: ' + seen);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+/** Publish Studio's tabs, its API-key field and its placeholder's width, the foot's buttons. */
+function publishGeometry(page) {
+  return page.evaluate(function () {
+    function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }
+    var key = document.getElementById('ghostApiKeyInput');
+    var cs = getComputedStyle(key);
+    var ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = cs.fontSize + ' ' + cs.fontFamily;
+    var room = key.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var foot = Array.prototype.map.call(document.querySelectorAll('#pubPanelGhost .wo-modal-foot button'), box);
+    var rows = Array.prototype.map.call(document.querySelectorAll('#pubPanelGhost .wo-setting-row'), function (row) {
+      var label = row.querySelector('label');
+      var field = row.querySelector('input[type="text"], input[type="password"], select');
+      return label && field ? { label: box(label), field: box(field), id: field.id } : null;
+    }).filter(Boolean).filter(function (r) { return r.field.right > r.field.left; });
+    return {
+      tabSizes: Array.prototype.map.call(document.querySelectorAll('.wo-pub-tabs button'), function (b) { return parseFloat(getComputedStyle(b).fontSize); }),
+      placeholder: ctx.measureText(key.placeholder).width,
+      room: room,
+      foot: foot,
+      rows: rows
+    };
+  });
+}
+
+[DESKTOP, PHONE].forEach(function (viewport) {
+  test('at ' + viewport.width + ' px Publish Studio\'s tabs are readable, its key placeholder fits and its buttons have room', async function () {
+    var s = await openApp(viewport);
+    try {
+      await clickById(s.page, 'publishModalBtn');
+      var g = await publishGeometry(s.page);
+      g.tabSizes.forEach(function (px) { assert.ok(px >= 13, 'tab text ' + px + ' px'); });
+      assert.ok(g.placeholder <= g.room, 'the placeholder fits: ' + g.placeholder + ' in ' + g.room);
+      assert.equal(g.foot.length, 2);
+      var sameLine = Math.abs(g.foot[0].top - g.foot[1].top) < 4;
+      var gap = sameLine ? g.foot[1].left - g.foot[0].right : g.foot[1].top - g.foot[0].bottom;
+      assert.ok(gap >= 8, 'a gap between the buttons: ' + gap);
+      if (viewport === PHONE) {
+        assert.ok(g.rows.length >= 5);
+        g.rows.forEach(function (r) { assert.ok(r.label.bottom <= r.field.top + 1, r.id + ': the label is above its input'); });
+      }
+    } finally {
+      await s.context.close();
+    }
+  });
+});
