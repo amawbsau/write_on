@@ -15,6 +15,16 @@ function katexScriptPath() {
   return path.join(rootDir, 'node_modules', 'katex', 'dist', 'katex.min.js');
 }
 
+/** The icon links the standalone page carries in its head (the PWA builds pass their own). */
+function defaultPwaHead() {
+  return [
+    '<link id="woFaviconLight" rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="' + icons.getInlineSvgFaviconDataUri('light') + '" />',
+    '  <link id="woFaviconDark" rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="' + icons.getInlineSvgFaviconDataUri('dark') + '" />',
+    '  <link id="woFavicon" rel="icon" type="image/svg+xml" href="' + icons.getInlineSvgFaviconDataUri() + '" />',
+    '  <link rel="apple-touch-icon" sizes="180x180" href="' + icons.getInlineTouchIconDataUri() + '" />'
+  ].join('\n');
+}
+
 /**
  * The standalone page. With options.omitScripts the inline script is left empty, so tests can
  * run each source file under its own name and coverage maps back to src/ (tests/helpers/app-dom.js).
@@ -48,14 +58,7 @@ function buildHtmlString(pwaHeadHtml, options) {
     throw new Error('Template is missing inline CSS or JS placeholder markers.');
   }
 
-  var pwaBlock = typeof pwaHeadHtml === 'string'
-    ? pwaHeadHtml
-    : [
-        '<link id="woFaviconLight" rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="' + icons.getInlineSvgFaviconDataUri('light') + '" />',
-        '  <link id="woFaviconDark" rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="' + icons.getInlineSvgFaviconDataUri('dark') + '" />',
-        '  <link id="woFavicon" rel="icon" type="image/svg+xml" href="' + icons.getInlineSvgFaviconDataUri() + '" />',
-        '  <link rel="apple-touch-icon" sizes="180x180" href="' + icons.getInlineTouchIconDataUri() + '" />'
-      ].join('\n');
+  var pwaBlock = typeof pwaHeadHtml === 'string' ? pwaHeadHtml : defaultPwaHead();
 
   // Use split/join instead of String.prototype.replace so $& / $1 / $$ patterns in JS/LaTeX stay intact
   var html = template
@@ -78,6 +81,7 @@ if (require.main === module) {
 
 module.exports = {
   buildHtmlString: buildHtmlString,
+  defaultPwaHead: defaultPwaHead,
   SOURCE_SCRIPTS: SOURCE_SCRIPTS,
   katexScriptPath: katexScriptPath
 };

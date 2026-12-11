@@ -1,0 +1,10 @@
+# Modules held to the quality gates (docs/QUALITY.md): every function complexity <= 10 and
+# CRAP <= 15, every module >= 90 % line and branch coverage. Sorted, one per line. Add a module
+# in the pull request that brings it within the gates; once listed, it stays within them.
+# New modules start here. electron/main.js and electron/preload.js only wire modules to
+# Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
+electron/navigation.js
+src/storage-policy.js
+tools/crap.mjs
+tools/gated.mjs
+tools/quality-baseline.mjs

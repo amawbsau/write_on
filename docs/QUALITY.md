@@ -1,0 +1,93 @@
+# Quality gates
+
+Write_On holds its code to the gates MUAM uses (MUAM's `docs/QUALITY.md`), adapted to plain
+JavaScript and `node:test` ([ADR 0001](adr/0001-adopt-muam-quality-gates.md)). The tools are
+MUAM's, ported: `tools/crap.mjs` is MUAM's `frontend/tools/crap.mjs` without TypeScript.
+
+## The gates
+
+Per function:
+
+- cyclomatic complexity ≤ 10 (ESLint's `complexity` rule);
+- CRAP ≤ 15, where CRAP = c² × (1 − cov)³ + c, and cov is the function's combined line and
+  branch coverage (covered statements plus covered branch outcomes, over their total). A nested
+  function's body counts for it, not for the function around it.
+
+Per module: at least 90 % line coverage and 90 % branch coverage.
+
+## Which modules they hold
+
+**Gated modules** are listed in `tools/gated-js.txt`, sorted, one per line
+(`tools/gated.test.mjs` keeps it so). Every function and the module as a whole must be within
+the gates. New modules start here. Today: `electron/navigation.js`, `src/storage-policy.js` and
+the gate tools themselves.
+
+**Legacy modules** are the modules that existed when the gates were adopted. They are far from
+the gates (`src/app.js` alone has 92 functions over complexity 10), so they are held to a
+ratchet instead, as MUAM holds its migrated code: `tools/quality-baseline.json` records, per
+module, its line and branch coverage and how many of its functions are over each gate. A change
+may raise coverage and lower those counts, never the reverse. `npm run baseline` checks;
+`node tools/quality-baseline.mjs --update` records improvements and never loosens a floor.
+
+The baseline also refuses a module it has not recorded: a new module goes on the gated list.
+`--adopt` (record every module as it is) was used once, when the gates were adopted.
+
+**Wiring**: `electron/main.js` and `electron/preload.js` run only inside Electron, where c8
+can't measure them. Only their complexity count is held; the Electron journeys cover them.
+
+The gates are a ratchet. To bring a legacy module within them: refactor it, test-first, until
+`node tools/crap.mjs <module>` passes, then move it from the baseline to the gated list in the
+same pull request. Each such pull request's body has a before/after table of complexity and
+CRAP for the functions it touched (`npm run gates:table`, or `node tools/crap.mjs --table <module>`).
+
+## Coverage of the app
+
+`npm run coverage` runs the unit, tool and jsdom tests under c8. The jsdom tests normally open
+the built `write_on.html`, where every script is inline and coverage can't be traced to a file.
+Under coverage (`WRITE_ON_SOURCE_SCRIPTS=1`) `tests/helpers/app-dom.js` opens the same page built
+without its inline script and runs each `src/*.js` under its own path, in the same order, so the
+report maps to `src/`. Both ways run the same code; the checks run the jsdom tests both ways.
+
+The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` and
+`npm run baseline` read it, so run coverage first.
+
+## Architecture
+
+`tests/architecture.test.js`:
+
+- the logic modules (`core.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`,
+  `style-guides.js`, `electron/navigation.js`) use no browser globals, except the network
+  transports listed with their reason, and every module is classed as logic, UI or wiring;
+- every `src/*.js` is in the build, and `app.js` loads last;
+- the committed `write_on.html` is a fresh build of `src/`, and loads nothing from the network;
+- the Electron window keeps `contextIsolation` on, `nodeIntegration` off, no sandbox or web
+  security switched off, and its navigation limited (ADR 0003).
+
+## The checks
+
+| Command | Runs | Where |
+|---|---|---|
+| `npm run lint` | ESLint recommended rules on all code; complexity ≤ 10 on gated modules | CI, proof |
+| `npm run coverage` | unit, tool and jsdom tests, source files, under c8 | CI, proof |
+| `npm run gates` | `tools/crap.mjs` on the gated list | CI, proof |
+| `npm run baseline` | `tools/quality-baseline.mjs` on every module | CI, proof |
+| `npm run test:dom` | the jsdom journeys on the built `write_on.html` | CI, proof |
+| `npm run test:browser` | Chromium journeys: recovery store, phone layout, focus, menus | CI, proof |
+| `npm run test:electron` | Electron journeys: boot, frameless switch, navigation | CI, proof |
+| `npm run test:package` | builds every distribution; checks them; Electron journeys on the packaged `app.asar` | proof |
+| `npm run test:visual` | pixel checks in Chromium (needs `npm run setup:visual` for the spelling dictionary) | proof, optional |
+
+`npm run check` is the first five; `npm run prove` is all of them.
+
+## Order
+
+Bring the legacy modules within the gates in this order, smallest risk first, one module (or a
+coherent part of `app.js`) per pull request, with no change in behaviour:
+
+1. `src/audio.js` (no function over complexity; coverage only).
+2. `src/style-guides.js`, then `src/spellcheck.js`.
+3. `src/publishing.js` (the transports behind an adapter, as the architecture test anticipates).
+4. `src/core.js`, by area: parser and serializer, stats, the Lab and trims, exporters, AI adapters.
+5. `src/app.js`, by place: storage and settings, the editor, alternatives, the Lab, Overflow,
+   menus and modals, publishing. Each part that becomes its own module joins the gated list.
+6. `electron/main.js`: the IPC handlers into small modules with their own tests.

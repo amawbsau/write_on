@@ -7,7 +7,7 @@
 ## Quick Start
 
 ### 1. Standalone Web App (Zero Dependencies)
-Open `write_on.html` directly in any modern browser on Windows, macOS, or Linux (double-click or `File -> Open`). Drafts auto-save locally in browser storage.
+Open `write_on.html` directly in any modern browser on Windows, macOS, or Linux (double-click or `File -> Open`). Drafts auto-save in browser storage, with a second recovery copy in IndexedDB: if the browser clears or fills localStorage, the newer copy is restored at the next start.
 
 ### 2. Windows Desktop App (`.exe`)
 A pre-packaged Windows x64 Electron build lives in:
@@ -18,10 +18,13 @@ Copy the folder (or unzip the archive) onto a Windows PC and launch **`Write_On.
 
 To rebuild from source:
 ```bash
-npm install
-npm run build:html   # Regenerates standalone write_on.html
+npm ci
+npm run build:html   # Regenerates standalone write_on.html from src/
 npm run build:win    # Rebuilds write_on.html + Windows x64 Electron .exe and .zip
+npm run build:all    # Also the Windows browser bundle and the iPad builds
 ```
+
+`write_on.html` is built from `src/`: edit `src/`, never the built file. A copy edited by hand is brought back with `node scripts/import-build.js <copy> --write`.
 
 ---
 
@@ -77,4 +80,23 @@ Open **Settings** (gear icon) to switch between:
 
 ## Optional BYOK AI Configuration
 
-Open **Settings** (gear icon) to optionally configure **Anthropic (Claude)**, **OpenAI**, **Google Gemini**, or **Local Ollama** (`http://localhost:11434`) for `??` phrasing suggestions and Lab AI trims. API keys are stored locally in `localStorage`; **Overflow cards and ghosted text are never transmitted**.
+Open **Settings** (gear icon) to optionally configure **Anthropic (Claude)**, **OpenAI**, **Google Gemini**, or **Local Ollama** (`http://localhost:11434`) for `??` phrasing suggestions and Lab AI trims. Credentials are **session-only**: API keys, the Ghost Admin key and LinkedIn tokens are kept in memory for the open tab and never written to storage (**Forget credentials now** clears them at once). **Overflow cards and ghosted text are never transmitted**.
+
+---
+
+## Development and quality control
+
+Write_On uses the quality regime of MUAM, adapted to plain JavaScript: test-first slices, per-function complexity and CRAP gates, coverage floors that only rise, journeys in jsdom, Chromium and Electron, and a proof before merging.
+
+- [`CLAUDE.md`](CLAUDE.md): the working agreement (agents other than Claude: [`AGENTS.md`](AGENTS.md))
+- [`docs/QUALITY.md`](docs/QUALITY.md): the gates, and the modules they hold
+- [`docs/WORKFLOW.md`](docs/WORKFLOW.md): slices, checks, the proof, CI
+- [`docs/adr/`](docs/adr/): decisions
+
+```bash
+npm run check          # lint, coverage, gates, coverage floors, jsdom journeys
+npm run test:browser   # Chromium journeys
+npm run test:electron  # Electron journeys
+npm run prove          # everything, the Windows package included, with a proof block
+```
+

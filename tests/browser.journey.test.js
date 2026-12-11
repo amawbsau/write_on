@@ -1,0 +1,183 @@
+'use strict';
+
+// Journeys in real Chromium (Playwright) for what jsdom can't show: IndexedDB, layout, focus and
+// visibility. Opens the built write_on.html over http://localhost, as the Windows launcher does.
+// WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own build isn't installed.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var http = require('node:http');
+var path = require('node:path');
+var chromium = require('playwright').chromium;
+
+var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var PHONE = { width: 390, height: 844 };
+var DESKTOP = { width: 1280, height: 860 };
+
+var server;
+var browser;
+var baseUrl;
+
+test.before(async function () {
+  server = http.createServer(function (req, res) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(fs.readFileSync(HTML));
+  });
+  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
+  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
+  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+});
+
+test.after(async function () {
+  if (browser) await browser.close();
+  if (server) server.close();
+});
+
+/** A fresh browser context (its own storage) with the app open; page errors are collected. */
+async function openApp(viewport) {
+  var context = await browser.newContext({ viewport: viewport || DESKTOP });
+  var page = await context.newPage();
+  var errors = [];
+  page.on('pageerror', function (err) { errors.push(err.message); });
+  page.on('console', function (msg) { if (msg.type() === 'error') errors.push(msg.text()); });
+  await page.goto(baseUrl);
+  await page.waitForSelector('.wo-editable');
+  await waitForBoot(page);
+  return { context: context, page: page, errors: errors };
+}
+
+function waitForBoot(page) {
+  return page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+}
+
+async function reload(page) {
+  await page.reload();
+  await page.waitForSelector('.wo-editable');
+  await waitForBoot(page);
+}
+
+/** Add a paragraph through the app's own API and wait until the save has landed. */
+async function addParagraph(page, text) {
+  await page.evaluate(function (t) {
+    var doc = window.WriteOnApp.getDoc();
+    doc.blocks.push(window.WriteOnCore.createBlock('p', [t]));
+    window.WriteOnApp.switchDraft(doc.id);
+  }, text);
+  await page.waitForFunction(function () {
+    var s = document.getElementById('saveStatus').textContent;
+    return s && s.indexOf('Saving') === -1;
+  });
+}
+
+function draftsContain(page, text) {
+  return page.evaluate(function (t) {
+    return JSON.stringify(window.WriteOnApp.getState().docs).indexOf(t) !== -1;
+  }, text);
+}
+
+function visible(page, id) {
+  return page.evaluate(function (i) {
+    var n = document.getElementById(i);
+    return Boolean(n) && !n.classList.contains('wo-hidden') && n.checkVisibility();
+  }, id);
+}
+
+test('drafts come back from the recovery store when localStorage is cleared', async function () {
+  var s = await openApp();
+  try {
+    await addParagraph(s.page, 'Kept only by the recovery store');
+    await s.page.evaluate(function () { localStorage.clear(); });
+    await reload(s.page);
+    assert.equal(await draftsContain(s.page, 'Kept only by the recovery store'), true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('with localStorage full, the newer recovery copy wins over the stale local one', async function () {
+  var s = await openApp();
+  try {
+    await addParagraph(s.page, 'Older paragraph');
+    await s.page.evaluate(function () {
+      var setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'writeon_docs_v1') throw new DOMException('full', 'QuotaExceededError');
+        return setItem.call(this, key, value);
+      };
+    });
+    await addParagraph(s.page, 'Newest paragraph');
+    assert.equal(await s.page.textContent('#saveStatus'), 'Saved to recovery store');
+    await reload(s.page);
+    assert.equal(await draftsContain(s.page, 'Newest paragraph'), true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, every item in More reaches its tool, and nothing is wider than the screen', async function () {
+  var s = await openApp(PHONE);
+  try {
+    assert.equal(await visible(s.page, 'mobileMoreBtn'), true);
+    var width = await s.page.evaluate(function () {
+      return { page: document.documentElement.scrollWidth, screen: window.innerWidth };
+    });
+    assert.ok(width.page <= width.screen, 'no sideways scrolling: ' + JSON.stringify(width));
+    var items = [
+      ['mobileOverflowBtn', 'overflowDrawer'],
+      ['mobileLabBtn', 'labDrawer'],
+      ['mobileFileBtn', 'fileMenu'],
+      ['mobileMathBtn', 'mathPopover'],
+      ['mobileSettingsBtn', 'settingsModal'],
+      ['mobilePublishBtn', 'publishModal']
+    ];
+    for (var i = 0; i < items.length; i += 1) {
+      await s.page.keyboard.press('Escape');
+      await s.page.click('#mobileMoreBtn');
+      assert.equal(await visible(s.page, 'mobileActions'), true, 'More opens');
+      await s.page.click('#' + items[i][0]);
+      assert.equal(await visible(s.page, items[i][1]), true, items[i][0] + ' opens ' + items[i][1]);
+      assert.equal(await visible(s.page, 'mobileActions'), false, 'More closes');
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Settings keeps keyboard focus inside and returns it on Escape', async function () {
+  var s = await openApp();
+  try {
+    await s.page.click('#settingsBtn');
+    assert.equal(await visible(s.page, 'settingsModal'), true);
+    for (var i = 0; i < 40; i += 1) await s.page.keyboard.press('Tab');
+    assert.equal(await s.page.evaluate(function () {
+      return document.getElementById('settingsModal').contains(document.activeElement);
+    }), true, 'Tab stays in the dialog');
+    await s.page.keyboard.press('Escape');
+    assert.equal(await visible(s.page, 'settingsModal'), false);
+    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'settingsBtn');
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('the File menu opens from the keyboard and reports its state', async function () {
+  var s = await openApp();
+  try {
+    await s.page.focus('#fileMenuBtn');
+    await s.page.keyboard.press('ArrowDown');
+    assert.equal(await visible(s.page, 'fileMenu'), true);
+    assert.equal(await s.page.getAttribute('#fileMenuBtn', 'aria-expanded'), 'true');
+    assert.equal(await s.page.evaluate(function () {
+      return document.getElementById('fileMenu').contains(document.activeElement);
+    }), true, 'focus moves into the menu');
+    await s.page.keyboard.press('Escape');
+    assert.equal(await visible(s.page, 'fileMenu'), false);
+    assert.equal(await s.page.getAttribute('#fileMenuBtn', 'aria-expanded'), 'false');
+    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'fileMenuBtn');
+  } finally {
+    await s.context.close();
+  }
+});

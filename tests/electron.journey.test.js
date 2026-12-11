@@ -2,6 +2,8 @@
 
 // Journeys against the real Electron app (electron/main.js and preload.js are wiring: these cover
 // them, as MUAM's desktop shell e2e does). Needs a display: `npm run test:electron` provides one.
+// WRITE_ON_ELECTRON_APP runs them against a packaged app instead of the checkout, e.g.
+// dist/Write_On-win32-x64/resources/app.asar (`npm run test:packaged`).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -9,13 +11,13 @@ var os = require('node:os');
 var path = require('node:path');
 var electronDriver = require('playwright')._electron;
 
-var ROOT = path.resolve(__dirname, '..');
+var APP = path.resolve(__dirname, '..', process.env.WRITE_ON_ELECTRON_APP || '.');
 var needsDisplay = process.platform === 'linux' && !process.env.DISPLAY;
 
 async function launch() {
   var userData = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
   var app = await electronDriver.launch({
-    args: (process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []).concat([ROOT]),
+    args: (process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []).concat([APP]),
     env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData })
   });
   var win = await app.firstWindow();

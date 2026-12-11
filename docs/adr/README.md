@@ -1,0 +1,8 @@
+# Architecture decisions
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-adopt-muam-quality-gates.md) | Write_On adopts MUAM's quality gates, with a ratchet for the code that exists |
+| [0002](0002-boot-from-the-newer-stored-copy.md) | At boot, start from whichever stored copy of the drafts holds the newer edits |
+| [0003](0003-electron-window-shows-only-the-app.md) | The Electron window shows only the app's page; links open in the default browser |
+| [0004](0004-src-is-the-source.md) | `src/` is the source; a hand-edited build is imported back, not kept |

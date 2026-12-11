@@ -1,0 +1,47 @@
+name: Checks
+
+# The checks on every pull request and on main (docs/WORKFLOW.md, "CI"). CI confirms what the
+# proof already showed; it should never be where a failure is first found. The slow steps the
+# proof runs (the Windows package and the packaged app, the visual suite) are not repeated here.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit, tool and jsdom tests with coverage (source files)
+        run: npm run coverage
+      - name: Gates for the listed modules (tools/gated-js.txt)
+        run: npm run gates
+      - name: The legacy modules' floors (tools/quality-baseline.json)
+        run: npm run baseline
+      - name: jsdom journeys on the built write_on.html
+        run: npm run test:dom
+      - name: Chromium for the browser journeys
+        run: npx playwright install --with-deps chromium
+      - name: Browser journeys (Chromium)
+        run: npm run test:browser
+      - name: Let Electron's sandbox start on Ubuntu 24.04
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Electron journeys
+        run: npm run test:electron

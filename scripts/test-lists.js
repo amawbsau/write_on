@@ -1,0 +1,33 @@
+'use strict';
+
+// Which test files each kind of run takes (docs/QUALITY.md, "The checks"). One list, so the
+// npm scripts, coverage and the proof can't drift apart.
+var UNIT = [
+  'tests/core.test.js',
+  'tests/spellcheck.test.js',
+  'tests/storage-policy.test.js',
+  'tests/electron-navigation.test.js',
+  'tests/architecture.test.js',
+  'tests/prove.test.js',
+  'tests/import-build.test.js',
+  'tools/crap.test.mjs',
+  'tools/gated.test.mjs',
+  'tools/quality-baseline.test.mjs'
+];
+
+// The app in jsdom: the built write_on.html by default, the source files under coverage.
+var DOM = [
+  'tests/ui.e2e.test.js',
+  'tests/user-journey.e2e.test.js',
+  'tests/mobile-actions.e2e.test.js'
+];
+
+module.exports = {
+  UNIT: UNIT,
+  DOM: DOM,
+  COVERED: UNIT.concat(DOM),
+  BROWSER: ['tests/browser.journey.test.js'],
+  ELECTRON: ['tests/electron.journey.test.js'],
+  PACKAGE: ['tests/package.test.js'],
+  VISUAL: ['tests/visual.playwright.test.js']
+};

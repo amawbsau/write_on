@@ -1,0 +1,90 @@
+'use strict';
+
+// Architecture rules (docs/QUALITY.md, "Architecture"; MUAM's architecture tests in spirit).
+// Each rule says what it protects; an exception names its reason.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var path = require('node:path');
+var Linter = require('eslint').Linter;
+var build = require('../scripts/build-single-html.js');
+
+var ROOT = path.resolve(__dirname, '..');
+var read = function (rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); };
+
+var BROWSER_GLOBALS = ['document', 'window', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'XMLHttpRequest', 'location'];
+
+// The logic modules: pure, so they run and are tested in Node. Only app.js (the UI) and audio.js
+// (Web Audio) work with the browser. Exceptions are the network transports, which fall back to
+// window.electronAPI / window.scriptableAPI / fetch when no transport is passed in.
+var LOGIC_MODULES = {
+  'src/core.js': ['window', 'fetch'], // executeProviderCall: AI provider transport
+  'src/publishing.js': ['window', 'fetch', 'location'], // Ghost and LinkedIn HTTP transport (and its local relay)
+  'src/spellcheck.js': [],
+  'src/storage-policy.js': [],
+  'src/style-guides.js': [],
+  'electron/navigation.js': []
+};
+
+/** The browser globals a module refers to (real references, not words in strings). */
+function browserGlobalsUsed(rel) {
+  var linter = new Linter({ configType: 'flat' });
+  var messages = linter.verify(read(rel), [{
+    files: ['**/*.js'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs' },
+    rules: { 'no-restricted-globals': ['error'].concat(BROWSER_GLOBALS) }
+  }], rel);
+  var found = new Set();
+  messages.forEach(function (m) {
+    if (m.fatal) throw new Error(rel + ':' + m.line + ' ' + m.message);
+    var name = /'(\w+)'/.exec(m.message);
+    if (name) found.add(name[1]);
+  });
+  return Array.from(found).sort();
+}
+
+test('logic modules use no browser globals beyond their listed transport exceptions', function () {
+  Object.keys(LOGIC_MODULES).forEach(function (rel) {
+    assert.deepEqual(browserGlobalsUsed(rel), LOGIC_MODULES[rel].slice().sort(), rel);
+  });
+});
+
+test('every source module is in the build, in a load order that exists', function () {
+  var onDisk = fs.readdirSync(path.join(ROOT, 'src')).filter(function (n) { return n.endsWith('.js'); }).sort();
+  assert.deepEqual(build.SOURCE_SCRIPTS.slice().sort(), onDisk, 'scripts/build-single-html.js SOURCE_SCRIPTS');
+  assert.equal(build.SOURCE_SCRIPTS[build.SOURCE_SCRIPTS.length - 1], 'app.js', 'the UI loads last, after what it uses');
+});
+
+test('every logic module is listed above, so a new module gets a rule', function () {
+  var ui = ['src/app.js', 'src/audio.js'];
+  var wiring = ['electron/main.js', 'electron/preload.js'];
+  var all = ['src', 'electron'].reduce(function (acc, dir) {
+    return acc.concat(fs.readdirSync(path.join(ROOT, dir)).filter(function (n) { return n.endsWith('.js'); }).map(function (n) { return dir + '/' + n; }));
+  }, []);
+  var unlisted = all.filter(function (rel) {
+    return !(rel in LOGIC_MODULES) && ui.indexOf(rel) === -1 && wiring.indexOf(rel) === -1;
+  });
+  assert.deepEqual(unlisted, []);
+});
+
+test('the committed write_on.html is a fresh build of src/ (run npm run build:html)', function () {
+  assert.ok(read('write_on.html') === build.buildHtmlString(), 'write_on.html is stale: run npm run build:html and commit it');
+});
+
+test('the built page loads nothing from the network', function () {
+  var html = read('write_on.html');
+  assert.doesNotMatch(html, /<script[^>]+src\s*=/i);
+  assert.doesNotMatch(html, /<link[^>]+href\s*=\s*["']https?:/i);
+});
+
+test('the Electron window keeps the renderer isolated and its navigation limited', function () {
+  var main = read('electron/main.js');
+  assert.match(main, /contextIsolation:\s*true/);
+  assert.match(main, /nodeIntegration:\s*false/);
+  assert.doesNotMatch(main, /sandbox:\s*false|webSecurity:\s*false|enableRemoteModule|allowRunningInsecureContent:\s*true/);
+  assert.match(main, /setWindowOpenHandler\(/, 'new windows go through navigation.js');
+  assert.match(main, /'will-navigate'/, 'navigation goes through navigation.js');
+  var preload = read('electron/preload.js');
+  assert.match(preload, /contextBridge\.exposeInMainWorld\('electronAPI'/);
+  assert.doesNotMatch(preload, /window\.\w+\s*=|globalThis\.\w+\s*=/, 'the preload exposes only through contextBridge');
+});
