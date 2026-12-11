@@ -370,3 +370,113 @@ function smallControls(page) {
     });
   });
 }
+
+/* Slice 3: the toolbar grouped by job (docs/reviews/2026-12-11-ui-slices.md, mockup 1). */
+
+var TOOLBAR_ORDER = ['draftsMenuBtn', '.wo-brand', 'docTitleInput', 'saveStatus', 'statsPillBtn', 'labToggleBtn',
+  'overflowToggleBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'chromeToggleBtn', 'settingsBtn', 'fileMenuBtn', 'publishModalBtn'];
+
+/** Each toolbar item's left edge, or null when it isn't shown. */
+function toolbarLefts(page, order) {
+  return page.evaluate(function (sels) {
+    return sels.map(function (sel) {
+      var n = sel.charAt(0) === '.' ? document.querySelector(sel) : document.getElementById(sel);
+      return { sel: sel, left: n && n.checkVisibility() ? n.getBoundingClientRect().left : null };
+    });
+  }, order);
+}
+
+[1100, 1280].forEach(function (width) {
+  test('at ' + width + ' px the toolbar runs drafts, title, words, places, Tools, focus, settings, File, Publish', async function () {
+    var s = await openApp({ width: width, height: 860 });
+    try {
+      var lefts = await toolbarLefts(s.page, TOOLBAR_ORDER);
+      lefts.forEach(function (item, i) {
+        assert.notEqual(item.left, null, item.sel + ' is shown');
+        if (i > 0) assert.ok(item.left > lefts[i - 1].left, item.sel + ' comes after ' + lefts[i - 1].sel + ': ' + JSON.stringify(lefts));
+      });
+      assert.equal(await s.page.evaluate(function () {
+        return Boolean(document.querySelector('.wo-topbar #soundToggleBtn'));
+      }), false, 'the sound switch lives in Settings, not the toolbar');
+      var titleWidth = await s.page.evaluate(function () { return document.getElementById('docTitleInput').getBoundingClientRect().width; });
+      assert.ok(titleWidth >= 200, 'the title takes the room there is: ' + titleWidth);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('Tools opens a painted menu, and its items reach Outline and Equation', async function () {
+  var s = await openApp();
+  try {
+    await s.page.click('#toolsMenuBtn');
+    assert.equal(await paintedAtCentre(s.page, 'toolsMenu'), true, 'the Tools menu is painted');
+    await s.page.click('#spineViewBtn');
+    assert.equal(await visible(s.page, 'toolsMenu'), false, 'choosing closes the menu');
+    assert.equal(await s.page.evaluate(function () { return window.WriteOnApp.getState().spineView; }), true);
+    await s.page.click('#toolsMenuBtn');
+    await s.page.click('#spineViewBtn');
+    await s.page.click('.wo-editable');
+    await s.page.click('#toolsMenuBtn');
+    await s.page.click('#insertMathBtn');
+    assert.equal(await visible(s.page, 'mathPopover'), true, 'Equation opens its editor');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+async function visibleFileMenu(page) {
+  await page.click('#fileMenuBtn');
+  return page.evaluate(function () {
+    return Array.prototype.filter.call(document.querySelectorAll('#fileMenu .wo-menu-item'), function (n) {
+      return n.checkVisibility();
+    }).map(function (n) { return n.id; });
+  });
+}
+
+test('File shows open, save, save as and export, and share items only with a share sheet', async function () {
+  var s = await openApp();
+  try {
+    assert.deepEqual(await visibleFileMenu(s.page), ['menuOpenMd', 'menuSaveMd', 'menuSaveMdAs',
+      'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex']);
+  } finally {
+    await s.context.close();
+  }
+  var context = await browser.newContext({ viewport: DESKTOP });
+  try {
+    await context.addInitScript(function () { navigator.share = async function () {}; });
+    var page = await context.newPage();
+    await page.goto(baseUrl);
+    await page.waitForSelector('.wo-editable');
+    var ids = await visibleFileMenu(page);
+    assert.deepEqual(ids.slice(-2), ['menuShareCleanMd', 'menuShareDocx']);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the word pill shows a meter towards the target', async function () {
+  var s = await openApp();
+  try {
+    await s.page.click('#statsPillBtn');
+    await s.page.fill('#targetWordsInput', '450');
+    await s.page.keyboard.press('Escape');
+    var pill = await s.page.evaluate(function () {
+      var meter = document.getElementById('wordMeter').getBoundingClientRect();
+      var fill = document.getElementById('wordMeterFill').getBoundingClientRect();
+      return {
+        text: document.getElementById('statsPillBtn').textContent.replace(/\s+/g, ' ').trim(),
+        words: Number(document.getElementById('statActiveWords').textContent),
+        meter: meter.width, fill: fill.width
+      };
+    });
+    assert.match(pill.text, /^\d+ words? of 450$/);
+    assert.ok(pill.meter >= 24, 'the meter is drawn: ' + pill.meter);
+    assert.ok(Math.abs(pill.fill - pill.meter * Math.min(1, pill.words / 450)) <= 1, JSON.stringify(pill));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});

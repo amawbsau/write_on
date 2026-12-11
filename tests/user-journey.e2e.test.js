@@ -522,8 +522,9 @@ test('E2E Workflow 3: Full app user journey (Smart Typography, Ghost without mar
   user.click('#overflowList .wo-card button');
   assert.ok(App.getDoc().blocks.length >= 4);
 
-  // 5. Insert Math via Math button + edit via popover
+  // 5. Insert Math via Tools > Equation + edit via popover
   user.focusEditable(1, true);
+  user.click('#toolsMenuBtn');
   user.click('#insertMathBtn');
   assert.ok(user.isVisible('#mathPopover'));
   user.typeIntoInput('#mathInput', '\\int_0^1 x^2 dx');

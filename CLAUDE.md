@@ -8,7 +8,7 @@ The quality regime is MUAM's, adapted to plain JavaScript (`docs/adr/0001-adopt-
 
 | Path | Holds |
 |---|---|
-| `src/` | The app. `app.js` is the UI; `core.js`, `style-guides.js`, `publishing.js`, `spellcheck.js` and `storage-policy.js` are logic, run and tested in Node; `audio.js` is Web Audio; `template.html`, `styles.css` and `fonts.css` are the page |
+| `src/` | The app. `app.js` is the UI; `core.js`, `style-guides.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js` and `toolbar.js` are logic, run and tested in Node; `audio.js` is Web Audio; `template.html`, `styles.css` and `fonts.css` are the page |
 | `write_on.html` | **Build output** of `src/` (`npm run build:html`). Committed so it can be opened directly. Never edit it: edit `src/` and rebuild. A hand-edited copy is brought back with `scripts/import-build.js` (ADR 0004) |
 | `electron/` | `main.js` and `preload.js` wire the page to Electron; `navigation.js` decides where the window may go (ADR 0003) |
 | `scripts/` | Builds (`build-*.js`), the test runners, coverage, the proof (`prove.js`), `import-build.js` |

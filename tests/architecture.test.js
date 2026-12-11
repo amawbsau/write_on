@@ -23,6 +23,7 @@ var LOGIC_MODULES = {
   'src/spellcheck.js': [],
   'src/storage-policy.js': [],
   'src/style-guides.js': [],
+  'src/toolbar.js': [],
   'electron/navigation.js': []
 };
 

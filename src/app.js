@@ -10,6 +10,7 @@
   var Core = globalThis.WriteOnCore;
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
+  var Toolbar = globalThis.WriteOnToolbar;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -242,6 +243,7 @@
       state.saveFailed = true;
       statusEl.textContent = 'Save failed — click to retry';
       statusEl.classList.add('is-error');
+      statusEl.classList.remove('is-saved');
       statusEl.classList.remove('is-recovery');
       statusEl.title = 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.';
       return false;
@@ -261,6 +263,7 @@
     if (localOk || idbOk) {
       state.saveFailed = false;
       statusEl.classList.remove('is-error');
+      statusEl.classList.add('is-saved');
       statusEl.classList.toggle('is-recovery', !localOk && idbOk);
       statusEl.textContent = doc && doc.filePath
         ? baseName(doc.filePath)
@@ -273,6 +276,7 @@
     state.saveFailed = true;
     statusEl.textContent = 'Save failed — click to retry';
     statusEl.classList.add('is-error');
+    statusEl.classList.remove('is-saved');
     statusEl.classList.remove('is-recovery');
     statusEl.title = 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.';
     showToast('Save failed — export a backup or click the save status to retry');
@@ -282,7 +286,7 @@
   function scheduleSave() {
     var statusEl = el('saveStatus');
     statusEl.textContent = 'Saving…';
-    statusEl.classList.remove('is-error', 'is-recovery');
+    statusEl.classList.remove('is-error', 'is-recovery', 'is-saved');
     statusEl.title = '';
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
@@ -568,13 +572,6 @@
     }
 
     if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
-
-    var soundBtn = el('soundToggleBtn');
-    if (soundBtn) {
-      soundBtn.setAttribute('aria-pressed', String(Boolean(state.settings.audio)));
-      el('soundIconOn').classList.toggle('wo-hidden', !state.settings.audio);
-      el('soundIconOff').classList.toggle('wo-hidden', Boolean(state.settings.audio));
-    }
 
     if (el('chromeToggleBtn')) {
       el('chromeToggleBtn').classList.toggle('is-active', chrome === 'minimal');
@@ -1045,12 +1042,22 @@
     }
   }
 
+  /** The toolbar's word pill: the count, and a meter filling towards the target when one is set. */
+  function renderWordPill(words, target) {
+    var pill = Toolbar.wordPill(words, target);
+    el('statsSummaryText').textContent = pill.label;
+    el('wordTargetText').textContent = pill.target;
+    el('wordTargetText').classList.toggle('wo-hidden', !pill.target);
+    el('wordMeter').classList.toggle('wo-hidden', !pill.target);
+    el('wordMeter').classList.toggle('is-over', pill.over);
+    el('wordMeterFill').style.width = (pill.fraction * 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+  }
+
   function refreshStatsAndLabIndicators() {
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
-    el('statsSummaryText').textContent =
-      stats.activeWords + ' word' + (stats.activeWords === 1 ? '' : 's') + ' · ' + stats.readingTimeMinutes + ' min';
+    renderWordPill(stats.activeWords, ensureDocMeta(doc).targetWords);
     el('statActiveWords').textContent = String(stats.activeWords);
     el('statReadingTime').textContent = stats.readingTimeMinutes + 'm';
     el('statSentences').textContent = String(stats.sentences);
@@ -5569,6 +5576,10 @@
   }
 
   var reparentedMenus = {};
+  // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
+  var MENU_CONTROLLERS = { draftsMenu: 'draftsMenuBtn', fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
+  // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
+  var TOPBAR_MENUS = { draftsMenu: true, fileMenu: true, toolsMenu: true };
 
   function openMenuInActiveChrome(menuId, anchorEl) {
     var menu = el(menuId);
@@ -5598,8 +5609,7 @@
       }
     }
     menu.classList.remove('wo-hidden');
-    var controllerId = menuId === 'draftsMenu' ? 'draftsMenuBtn' : (menuId === 'fileMenu' ? 'fileMenuBtn' : 'statsPillBtn');
-    var controller = el(controllerId);
+    var controller = el(MENU_CONTROLLERS[menuId]);
     if (controller) controller.setAttribute('aria-expanded', 'true');
   }
 
@@ -6269,19 +6279,19 @@
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['draftsMenu', 'fileMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['draftsMenu', 'fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
           if (node) {
             node.classList.add('wo-hidden');
-            var controllerId = id === 'draftsMenu' ? 'draftsMenuBtn' : (id === 'fileMenu' ? 'fileMenuBtn' : (id === 'statsPopover' ? 'statsPillBtn' : null));
-            if (controllerId && el(controllerId)) el(controllerId).setAttribute('aria-expanded', 'false');
+            var controller = el(MENU_CONTROLLERS[id]);
+            if (controller) controller.setAttribute('aria-expanded', 'false');
           }
         }
       }
     );
-    if (keepId !== 'draftsMenu' && keepId !== 'fileMenu') {
+    if (!TOPBAR_MENUS[keepId]) {
       restoreFloatingMenusToTopbar();
     }
     if (keepId !== 'altPopover') {
@@ -6295,6 +6305,13 @@
     if (keepId !== 'contextMenu') state.contextTarget = null;
   }
 
+  /** A menu's items that can be reached: enabled, and not in a hidden section (File's Share). */
+  function shownMenuItems(menu) {
+    return Array.prototype.filter.call(menu.querySelectorAll('button:not([disabled]), [role="menuitem"]'), function (item) {
+      return !item.parentElement.closest('.wo-hidden:not(.wo-menu)');
+    });
+  }
+
   function wireAccessibleMenu(buttonId, menuId) {
     var button = el(buttonId), menu = el(menuId);
     if (!button || !menu) return;
@@ -6302,12 +6319,12 @@
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
         if (menu.classList.contains('wo-hidden')) button.click();
-        var items = menu.querySelectorAll('button:not([disabled]), [role="menuitem"]');
+        var items = shownMenuItems(menu);
         if (items.length) items[ev.key === 'ArrowUp' ? items.length - 1 : 0].focus();
       }
     });
     menu.addEventListener('keydown', function (ev) {
-      var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled]), [role="menuitem"]'));
+      var items = shownMenuItems(menu);
       if (!items.length) return;
       var idx = items.indexOf(document.activeElement);
       if (ev.key === 'Escape') {
@@ -8013,6 +8030,8 @@
     // Topbar menus
     wireAccessibleMenu('draftsMenuBtn', 'draftsMenu');
     wireAccessibleMenu('fileMenuBtn', 'fileMenu');
+    wireAccessibleMenu('toolsMenuBtn', 'toolsMenu');
+    el('fileShareSection').classList.toggle('wo-hidden', !Toolbar.canShare(navigator));
 
     function closeMobileActions() {
       if (el('mobileActions')) el('mobileActions').classList.add('wo-hidden');
@@ -8062,6 +8081,22 @@
       closeAllPopoversExcept(willOpen ? 'fileMenu' : null);
       if (willOpen) openMenuInActiveChrome('fileMenu', el('fileMenuBtn'));
     });
+
+    el('toolsMenuBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var willOpen = el('toolsMenu').classList.contains('wo-hidden');
+      closeAllPopoversExcept(willOpen ? 'toolsMenu' : null);
+      if (willOpen) openMenuInActiveChrome('toolsMenu', el('toolsMenuBtn'));
+    });
+    // Choosing a tool closes the menu first (capture), so what the tool opens stays open.
+    el('toolsMenu').addEventListener('click', function (ev) {
+      if (!ev.target.closest('.wo-menu-item')) return;
+      var fromKeyboard = el('toolsMenu').contains(document.activeElement);
+      el('toolsMenu').classList.add('wo-hidden');
+      el('toolsMenuBtn').setAttribute('aria-expanded', 'false');
+      restoreFloatingMenusToTopbar();
+      if (fromKeyboard) el('toolsMenuBtn').focus();
+    }, true);
 
     el('statsPillBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -8273,12 +8308,6 @@
         formatDocumentTypography();
       });
     }
-    if (el('menuPublish')) {
-      el('menuPublish').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        openPublishModal('ghost');
-      });
-    }
     if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', shareCleanMarkdown);
     if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', shareDocxFile);
 
@@ -8303,13 +8332,7 @@
       ev.target.value = '';
     });
 
-    // Sound & Settings
-    el('soundToggleBtn').addEventListener('click', function () {
-      state.settings.audio = !state.settings.audio;
-      saveSettings();
-      if (state.settings.audio && Audio) Audio.playTick(1);
-    });
-
+    // Settings
     el('settingsBtn').addEventListener('click', function () {
       closeAllPopoversExcept(null);
       syncSettingsModalFields();
