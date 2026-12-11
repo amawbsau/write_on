@@ -12,6 +12,7 @@
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
   var Drafts = globalThis.WriteOnDrafts;
+  var Commands = globalThis.WriteOnCommands;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -6308,6 +6309,126 @@
     }
   }
 
+  // Command palette (Ctrl+K / Cmd+K): the registry in src/commands.js, grouped and fuzzy-matched.
+  var palette = { results: [], index: -1 };
+
+  /** Run a command as its controls do: open its draft, or click each control in turn. */
+  function runCommand(cmd) {
+    if (cmd.draftId) {
+      switchDraft(cmd.draftId);
+      return;
+    }
+    cmd.controls.forEach(function (id) {
+      if (el(id)) el(id).click();
+    });
+  }
+
+  function paletteOption(cmd, n, mac) {
+    var opt = document.createElement('div');
+    opt.id = 'paletteOpt' + n;
+    opt.className = 'wo-palette-item';
+    opt.setAttribute('role', 'option');
+    var label = document.createElement('span');
+    label.className = 'wo-palette-label';
+    label.textContent = cmd.label;
+    opt.appendChild(label);
+    if (cmd.hint) {
+      var hint = document.createElement('small');
+      hint.className = 'wo-palette-hint';
+      hint.textContent = cmd.hint;
+      opt.appendChild(hint);
+    }
+    if (cmd.keys) {
+      var kbd = document.createElement('kbd');
+      kbd.textContent = Commands.keyLabel(cmd.keys, mac);
+      opt.appendChild(kbd);
+    }
+    opt.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    opt.addEventListener('click', function () { runPaletteItem(n); });
+    return opt;
+  }
+
+  function renderPalette() {
+    var groups = Commands.search(Commands.COMMANDS.concat(Commands.draftCommands(state.docs, state.activeDocId)), el('paletteInput').value);
+    var mac = Commands.isMac(navigator.platform);
+    var list = el('paletteList');
+    var n = 0;
+    list.textContent = '';
+    palette.results = Commands.flatten(groups);
+    palette.index = palette.results.length ? 0 : -1;
+    groups.forEach(function (g) {
+      var box = document.createElement('div');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', g.group);
+      var head = document.createElement('div');
+      head.className = 'wo-palette-group-label';
+      head.setAttribute('aria-hidden', 'true');
+      head.textContent = g.group;
+      box.appendChild(head);
+      g.items.forEach(function (cmd) {
+        box.appendChild(paletteOption(cmd, n, mac));
+        n += 1;
+      });
+      list.appendChild(box);
+    });
+    if (!n) {
+      var empty = document.createElement('div');
+      empty.className = 'wo-palette-empty';
+      empty.textContent = 'No matching commands';
+      list.appendChild(empty);
+    }
+    markPaletteChoice();
+  }
+
+  function markPaletteChoice() {
+    var chosen = null;
+    Array.prototype.forEach.call(el('paletteList').querySelectorAll('[role="option"]'), function (opt, i) {
+      var on = i === palette.index;
+      opt.setAttribute('aria-selected', on ? 'true' : 'false');
+      opt.classList.toggle('is-selected', on);
+      if (on) chosen = opt;
+    });
+    if (chosen) {
+      el('paletteInput').setAttribute('aria-activedescendant', chosen.id);
+      if (typeof chosen.scrollIntoView === 'function') chosen.scrollIntoView({ block: 'nearest' });
+    } else {
+      el('paletteInput').removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function togglePalette() {
+    var isOpen = activeModalContext && activeModalContext.id === 'commandPalette';
+    if (isOpen) {
+      closeAccessibleModal('commandPalette');
+      return;
+    }
+    if (activeModalContext) return;
+    closeAllPopoversExcept(null);
+    el('paletteInput').value = '';
+    renderPalette();
+    openAccessibleModal('commandPalette', document.activeElement);
+    el('paletteInput').focus();
+  }
+
+  function runPaletteItem(index) {
+    var cmd = palette.results[index];
+    if (!cmd) return;
+    closeAccessibleModal('commandPalette');
+    runCommand(cmd);
+  }
+
+  function onPaletteKeydown(ev) {
+    var delta = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+    if (delta) {
+      ev.preventDefault();
+      palette.index = Commands.step(palette.index, delta, palette.results.length);
+      markPaletteChoice();
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      runPaletteItem(palette.index);
+    }
+  }
+
   function handleModalTab(ev) {
     if (!activeModalContext || ev.key !== 'Tab') return false;
     var modal = el(activeModalContext.id);
@@ -8122,6 +8243,12 @@
       el('draftsMenuBtn').focus();
     });
 
+    el('paletteInput').addEventListener('input', renderPalette);
+    el('paletteInput').addEventListener('keydown', onPaletteKeydown);
+    el('commandPalette').addEventListener('mousedown', function (ev) {
+      if (ev.target === el('commandPalette')) closeAccessibleModal('commandPalette');
+    });
+
     el('newDraftBtn').addEventListener('click', function () {
       closeAllPopoversExcept(null);
       createNewDraft();
@@ -9027,6 +9154,12 @@
       var mod = ev.ctrlKey || ev.metaKey;
       if (handleModalTab(ev)) return;
 
+      if (Commands.isPaletteKey(ev)) {
+        ev.preventDefault();
+        togglePalette();
+        return;
+      }
+
       if (ev.key === 'Escape') {
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
@@ -9059,28 +9192,10 @@
         }
       }
 
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'm') {
+      var registered = Commands.forKey(Commands.COMMANDS, ev);
+      if (registered) {
         ev.preventDefault();
-        toggleMinimalChrome();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'b') {
-        ev.preventDefault();
-        openPublishModal('ghost');
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'x') {
-        ev.preventDefault();
-        toggleSpineView();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'p') {
-        ev.preventDefault();
-        if (state.earState.active) stopEarPass(false);
-        else startEarPass();
+        runCommand(registered);
         return;
       }
 
@@ -9102,42 +9217,6 @@
           performRedo();
           return;
         }
-      }
-
-      if (mod && ev.key.toLowerCase() === 'u' && !ev.shiftKey) {
-        ev.preventDefault();
-        toggleSourceMode();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'd') {
-        ev.preventDefault();
-        toggleOverflowDrawer();
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'l') {
-        ev.preventDefault();
-        toggleLabDrawer();
-        return;
-      }
-
-      if (mod && ev.key.toLowerCase() === 'o' && !ev.shiftKey) {
-        ev.preventDefault();
-        openWorkingMarkdown();
-        return;
-      }
-
-      if (mod && ev.key.toLowerCase() === 's') {
-        ev.preventDefault();
-        saveWorkingMarkdown(ev.shiftKey);
-        return;
-      }
-
-      if (mod && ev.shiftKey && ev.key.toLowerCase() === 'e') {
-        ev.preventDefault();
-        exportCleanMarkdown();
-        return;
       }
 
       if (mod && ev.key === '/' && ev.shiftKey) {

@@ -25,6 +25,7 @@ var LOGIC_MODULES = {
   'src/style-guides.js': [],
   'src/toolbar.js': [],
   'src/drafts.js': [],
+  'src/commands.js': [],
   'electron/navigation.js': []
 };
 

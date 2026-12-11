@@ -956,6 +956,14 @@
     <input id="imageFileInput" type="file" accept="image/*" multiple class="wo-hidden" />
 
     <!-- Toast Stack -->
+    <div id="commandPalette" class="wo-modal-backdrop wo-palette-backdrop wo-hidden" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="wo-modal wo-palette">
+        <input id="paletteInput" class="wo-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" aria-label="Command" placeholder="Type a command, a setting or a draft’s name" autocomplete="off" spellcheck="false" />
+        <div id="paletteList" class="wo-palette-list" role="listbox" aria-label="Commands"></div>
+        <div class="wo-palette-foot"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</div>
+      </div>
+    </div>
+
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
   </div>
 
