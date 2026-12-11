@@ -72,7 +72,7 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 | `npm run gates` | `tools/crap.mjs` on the gated list | CI, proof |
 | `npm run baseline` | `tools/quality-baseline.mjs` on every module | CI, proof |
 | `npm run test:dom` | the jsdom journeys on the built `write_on.html` | CI, proof |
-| `npm run test:browser` | Chromium journeys: recovery store, phone layout, focus, menus | CI, proof |
+| `npm run test:browser` | Chromium journeys: recovery store, phone and iPad layout, focus, menus | CI, proof |
 | `npm run test:electron` | Electron journeys: boot, frameless switch, navigation | CI, proof |
 | `npm run test:package` | builds every distribution; checks them; Electron journeys on the packaged `app.asar` | proof |
 | `npm run test:visual` | pixel checks in Chromium (needs `npm run setup:visual` for the spelling dictionary) | proof, optional |
