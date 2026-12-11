@@ -1039,6 +1039,87 @@ body {
   padding: 40px 28px calc(96px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
 }
 
+/* Find and replace (Ctrl+F, Ctrl+H): a bar held at the top of the page while it scrolls, flush
+   under the toolbar (the page's 40px top padding is taken back). */
+.wo-find-bar {
+  position: sticky;
+  top: -40px;
+  z-index: 20;
+  max-width: 740px;
+  margin: -40px auto 16px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--wo-chrome);
+  border: 1px solid var(--wo-border);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: var(--wo-shadow-lg);
+  font: 13px var(--wo-font-sans);
+  color: var(--wo-ink);
+}
+
+.wo-find-row,
+.wo-find-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wo-find-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 7px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+  padding: 6px 10px;
+}
+
+.wo-find-count {
+  min-width: 4em;
+  color: var(--wo-ink-soft);
+  white-space: nowrap;
+}
+
+.wo-find-options {
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-find-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.wo-block.wo-find-current {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+@media (max-width: 600px) {
+  .wo-find-input {
+    flex-basis: 90px;
+  }
+
+  .wo-find-count {
+    min-width: 0;
+  }
+
+  .wo-find-input,
+  .wo-find-bar .wo-btn,
+  .wo-find-options label {
+    min-height: 44px;
+  }
+}
+
 .wo-page-sheet {
   max-width: 740px;
   margin: 0 auto;
@@ -3757,6 +3838,9 @@ html[data-high-contrast="on"] select:focus-visible {
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
+            <div class="wo-menu-divider"></div>
+            <button id="menuFind" class="wo-menu-item" type="button" title="Find in the draft"><span>Find…</span><kbd>Ctrl+F</kbd></button>
+            <button id="menuReplace" class="wo-menu-item" type="button" title="Find and replace in the draft"><span>Replace…</span><kbd>Ctrl+H</kbd></button>
           </div>
         </div>
 
@@ -3867,6 +3951,28 @@ html[data-high-contrast="on"] select:focus-visible {
       </aside>
 
       <main id="pageContainer" class="wo-page-scroll">
+        <!-- Find and replace (Ctrl+F, Ctrl+H) -->
+        <div id="findBar" class="wo-find-bar wo-hidden" role="search" aria-label="Find and replace">
+          <div class="wo-find-row">
+            <input id="findInput" class="wo-find-input" type="text" aria-label="Find" placeholder="Find" autocomplete="off" spellcheck="false" />
+            <span id="findCount" class="wo-find-count" aria-live="polite"></span>
+            <button id="findPrevBtn" class="wo-icon-btn" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match"><svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button id="findNextBtn" class="wo-icon-btn" type="button" title="Next match (Enter)" aria-label="Next match"><svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button id="findCloseBtn" class="wo-icon-btn" type="button" title="Close (Esc)" aria-label="Close find"><svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+          <div id="findReplaceRow" class="wo-find-row wo-hidden">
+            <input id="replaceInput" class="wo-find-input" type="text" aria-label="Replace with" placeholder="Replace with" autocomplete="off" spellcheck="false" />
+            <button id="replaceBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Replace this match (Enter)">Replace</button>
+            <button id="replaceAllBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Replace all</button>
+          </div>
+          <div class="wo-find-options">
+            <label><input id="findCase" type="checkbox" /> Match case</label>
+            <label><input id="findWord" type="checkbox" /> Whole word</label>
+            <label><input id="findAlts" type="checkbox" /> Include alternatives</label>
+            <label><input id="findGhosts" type="checkbox" /> Include ghosted text</label>
+          </div>
+        </div>
+
         <!-- Rich Block Page View -->
         <div id="pageView" class="wo-page-sheet">
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
@@ -11188,6 +11294,8 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 
   var COMMANDS = [
+    command('edit.find', 'Actions', 'Find…', ['menuFind'], { words: 'search', keys: 'Mod+F' }),
+    command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
     command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
     command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
@@ -11328,6 +11436,224 @@ html[data-high-contrast="on"] select:focus-visible {
   root.WriteOnCommands = WriteOnCommands;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnCommands;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Find
+ * Find and replace on the working Markdown (docs/reviews/2026-12-11-ui-slices.md, slice 6). Each
+ * block's takes are read as the working format writes them: the words that show, the other takes
+ * of an inline alternative ({a || >b}) and ghosted words ({~~c~~}). Other paragraph takes and
+ * ghosted paragraphs come from the block itself. Matches never cross that markup, so a replace
+ * cannot break it.
+ */
+(function (root) {
+  'use strict';
+
+  var WORD = '[\\p{L}\\p{N}_]';
+
+  function segment(start, end, where) {
+    return { start: start, end: end, where: where };
+  }
+
+  /** The end of the brace that opens at i, counting nested braces; -1 when it never closes. */
+  function closingBrace(text, i) {
+    var depth = 0;
+    for (var j = i; j < text.length; j += 1) {
+      if (text[j] === '{') depth += 1;
+      else if (text[j] === '}' && (depth -= 1) === 0) return j;
+    }
+    return -1;
+  }
+
+  /** The parts of an alternative's inside between top-level '||', as [start, end) in the text. */
+  function pipeParts(text, from, to) {
+    var parts = [];
+    var depth = 0;
+    var start = from;
+    for (var i = from; i < to; i += 1) {
+      if (text[i] === '{') depth += 1;
+      else if (text[i] === '}') depth = Math.max(0, depth - 1);
+      else if (depth === 0 && text[i] === '|' && text[i + 1] === '|') {
+        parts.push([start, i]);
+        start = i + 2;
+        i += 1;
+      }
+    }
+    parts.push([start, to]);
+    return parts;
+  }
+
+  /** One take of an alternative, trimmed, without its '>' mark: [start, end, chosen]. */
+  function option(text, part, idx) {
+    var s = part[0];
+    var e = part[1];
+    while (s < e && /\s/.test(text[s])) s += 1;
+    while (e > s && /\s/.test(text[e - 1])) e -= 1;
+    var chosen = idx > 0 && text[s] === '>';
+    if (chosen) {
+      s += 1;
+      while (s < e && /\s/.test(text[s])) s += 1;
+    }
+    return [s, e, chosen];
+  }
+
+  /** The takes of the alternative in text[open..close], or null when it is no alternative. */
+  function alternative(text, open, close) {
+    var from = open + 1;
+    var chord = /^#[A-Za-z0-9_-]+:/.exec(text.slice(from, close));
+    if (chord) from += chord[0].length;
+    var parts = pipeParts(text, from, close);
+    if (parts.length < 2) return null;
+    var opts = parts.map(function (p, idx) { return option(text, p, idx); });
+    var active = opts.reduce(function (a, o, idx) { return o[2] ? idx : a; }, 0);
+    return opts.map(function (o, idx) { return segment(o[0], o[1], idx === active ? 'text' : 'alternative'); });
+  }
+
+  /** The inline markup that opens at i: its segments and where it ends, or null. */
+  function markupAt(text, i) {
+    if (text.startsWith('{~~', i)) {
+      var ghostEnd = text.indexOf('~~}', i + 3);
+      return ghostEnd === -1 ? null : { parts: [segment(i + 3, ghostEnd, 'ghost')], end: ghostEnd + 3 };
+    }
+    var close = closingBrace(text, i);
+    var parts = close === -1 ? null : alternative(text, i, close);
+    return parts ? { parts: parts, end: close + 1 } : null;
+  }
+
+  /** A take, split into the searchable runs between its markup, each marked text, alternative or ghost. */
+  function segments(text) {
+    var out = [];
+    var plainFrom = 0;
+    var i = 0;
+    while (i < text.length) {
+      var markup = text[i] === '{' ? markupAt(text, i) : null;
+      if (!markup) {
+        i += 1;
+        continue;
+      }
+      if (i > plainFrom) out.push(segment(plainFrom, i, 'text'));
+      out.push.apply(out, markup.parts);
+      i = plainFrom = markup.end;
+    }
+    if (text.length > plainFrom) out.push(segment(plainFrom, text.length, 'text'));
+    return out;
+  }
+
+  /** The query as a global regular expression, or null for an empty query. */
+  function pattern(query, opts) {
+    if (!query) return null;
+    var body = query.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+    if (opts.wholeWord) body = '(?<!' + WORD + ')' + body + '(?!' + WORD + ')';
+    return new RegExp(body, opts.caseSensitive ? 'gu' : 'giu');
+  }
+
+  function wanted(where, opts) {
+    return where === 'text' || (where === 'alternative' && Boolean(opts.alternatives)) || (where === 'ghost' && Boolean(opts.ghosts));
+  }
+
+  function matchesIn(text, re, seg) {
+    var found = [];
+    var part = text.slice(seg.start, seg.end);
+    var m;
+    re.lastIndex = 0;
+    while ((m = re.exec(part)) !== null) {
+      found.push({ start: seg.start + m.index, end: seg.start + m.index + m[0].length, where: seg.where });
+    }
+    return found;
+  }
+
+  /** The matches of a query in one take, in order, each with where it is. */
+  function findInText(text, query, opts) {
+    var o = opts || {};
+    var re = pattern(query, o);
+    if (!re) return [];
+    return segments(String(text)).filter(function (s) { return wanted(s.where, o); }).reduce(function (all, s) {
+      return all.concat(matchesIn(text, re, s));
+    }, []);
+  }
+
+  /** Which of a block's takes are searched: the one that shows, and the others when asked. */
+  function takesOf(b, opts) {
+    if (b.type === 'hr' || (b.ghosted && !opts.ghosts)) return [];
+    return (b.variants || []).map(function (v, n) { return n; }).filter(function (n) {
+      return n === (b.activeVariant || 0) || Boolean(opts.alternatives);
+    });
+  }
+
+  function blockWhere(b, n, where) {
+    if (b.ghosted) return 'ghost';
+    return n === (b.activeVariant || 0) ? where : 'alternative';
+  }
+
+  /** Every match in the draft's blocks, in reading order. */
+  function find(blocks, query, opts) {
+    var o = opts || {};
+    var out = [];
+    (blocks || []).forEach(function (b, blockIndex) {
+      takesOf(b, o).forEach(function (n) {
+        findInText(b.variants[n], query, o).forEach(function (m) {
+          out.push({ blockIndex: blockIndex, blockId: b.id, variant: n, start: m.start, end: m.end, where: blockWhere(b, n, m.where) });
+        });
+      });
+    });
+    return out;
+  }
+
+  /** New blocks with the given matches replaced; the blocks passed in are not changed. */
+  function replace(blocks, matches, replacement) {
+    var out = blocks.slice();
+    matches.slice().sort(function (a, b) { return b.start - a.start; }).forEach(function (m) {
+      var b = out[m.blockIndex];
+      if (b === blocks[m.blockIndex]) out[m.blockIndex] = b = Object.assign({}, b, { variants: b.variants.slice() });
+      var v = b.variants[m.variant];
+      b.variants[m.variant] = v.slice(0, m.start) + replacement + v.slice(m.end);
+    });
+    return out;
+  }
+
+  function compare(a, b) {
+    return a.blockIndex - b.blockIndex || a.variant - b.variant || a.start - b.start;
+  }
+
+  /** The first match after a replace, past the words put in; wraps to 0, -1 when none are left. */
+  function indexAfter(matches, replaced, length) {
+    if (!matches.length) return -1;
+    var past = Object.assign({}, replaced, { start: replaced.start + length });
+    var i = matches.findIndex(function (m) { return compare(m, past) >= 0; });
+    return i === -1 ? 0 : i;
+  }
+
+  /** The next match after Next (+1) or Previous (-1), wrapping; -1 when there is none. */
+  function step(index, delta, count) {
+    if (!count) return -1;
+    return (index + delta + count) % count;
+  }
+
+  var WHERE_LABEL = { text: '', alternative: ' · in an alternative', ghost: ' · ghosted' };
+
+  /** "2 of 5", with where the match is; "No matches"; nothing while the query is empty. */
+  function countLabel(query, matches, index) {
+    if (!query) return '';
+    if (!matches.length) return 'No matches';
+    return (index + 1) + ' of ' + matches.length + WHERE_LABEL[matches[index].where];
+  }
+
+  var WriteOnFind = {
+    segments: segments,
+    pattern: pattern,
+    findInText: findInText,
+    find: find,
+    replace: replace,
+    indexAfter: indexAfter,
+    step: step,
+    countLabel: countLabel
+  };
+
+  root.WriteOnFind = WriteOnFind;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFind;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -11481,6 +11807,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var Toolbar = globalThis.WriteOnToolbar;
   var Drafts = globalThis.WriteOnDrafts;
   var Commands = globalThis.WriteOnCommands;
+  var Find = globalThis.WriteOnFind;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -17897,6 +18224,130 @@ html[data-high-contrast="on"] select:focus-visible {
     }
   }
 
+  // Find and replace (Ctrl+F / Ctrl+H): the matching runs on the working Markdown in src/find.js.
+  var finder = { matches: [], index: -1 };
+
+  function findOptions() {
+    return {
+      caseSensitive: el('findCase').checked,
+      wholeWord: el('findWord').checked,
+      alternatives: el('findAlts').checked,
+      ghosts: el('findGhosts').checked
+    };
+  }
+
+  /** Mark the block that holds the current match, bring it into view, and say which one it is. */
+  function showFindMatch() {
+    Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
+      n.classList.remove('wo-find-current');
+    });
+    el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
+    var m = finder.matches[finder.index];
+    var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
+    if (!node) return;
+    node.classList.add('wo-find-current');
+    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  }
+
+  /** Search the draft again; the current match is the first one in startBlockId, if given. */
+  function runFind(startBlockId) {
+    var doc = activeDoc();
+    finder.matches = doc ? Find.find(doc.blocks, el('findInput').value, findOptions()) : [];
+    var at = finder.matches.findIndex(function (m) { return m.blockId === startBlockId; });
+    finder.index = finder.matches.length ? Math.max(0, at) : -1;
+    showFindMatch();
+  }
+
+  function stepFind(delta) {
+    finder.index = Find.step(finder.index, delta, finder.matches.length);
+    showFindMatch();
+  }
+
+  /** The words selected in a paragraph, and that paragraph, or null. */
+  function selectedWords() {
+    var sel = window.getSelection && window.getSelection();
+    var text = sel && sel.rangeCount ? sel.toString() : '';
+    if (!text.trim() || /\n/.test(text)) return null;
+    var node = sel.getRangeAt(0).startContainer;
+    var editable = (node.nodeType === 1 ? node : node.parentElement).closest('.wo-editable');
+    return editable ? { text: text, blockId: editable.getAttribute('data-block-id') } : null;
+  }
+
+  function openFindBar(withReplace) {
+    if (state.sourceMode) toggleSourceMode();
+    closeAllPopoversExcept(null);
+    var picked = selectedWords();
+    if (picked) el('findInput').value = picked.text;
+    el('findBar').classList.remove('wo-hidden');
+    el('findReplaceRow').classList.toggle('wo-hidden', !withReplace);
+    runFind(picked ? picked.blockId : null);
+    el('findInput').focus();
+    el('findInput').select();
+  }
+
+  function closeFindBar() {
+    var m = finder.matches[finder.index];
+    el('findBar').classList.add('wo-hidden');
+    finder.matches = [];
+    finder.index = -1;
+    showFindMatch();
+    if (m) focusBlock(m.blockId, false);
+  }
+
+  /** Replace matches in one step of the app's undo. */
+  function applyReplace(matches) {
+    var doc = activeDoc();
+    if (!doc || !matches.length) return;
+    pushUndoSnapshot();
+    doc.blocks = Find.replace(doc.blocks, matches, el('replaceInput').value);
+    renderPageBlocks();
+    saveToStorage();
+  }
+
+  function replaceCurrent() {
+    var m = finder.matches[finder.index];
+    if (!m) return;
+    applyReplace([m]);
+    runFind();
+    finder.index = Find.indexAfter(finder.matches, m, el('replaceInput').value.length);
+    showFindMatch();
+  }
+
+  function replaceAllMatches() {
+    var n = finder.matches.length;
+    applyReplace(finder.matches);
+    runFind();
+    if (n) showToast('Replaced ' + n + (n === 1 ? ' match' : ' matches'));
+  }
+
+  function onFindKeydown(ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeFindBar();
+      return;
+    }
+    if (ev.key !== 'Enter' || ev.target.type !== 'text') return;
+    ev.preventDefault();
+    if (ev.target.id === 'replaceInput') replaceCurrent();
+    else stepFind(ev.shiftKey ? -1 : 1);
+  }
+
+  function wireFindBar() {
+    el('menuFind').addEventListener('click', function () { openFindBar(false); });
+    el('menuReplace').addEventListener('click', function () { openFindBar(true); });
+    el('findInput').addEventListener('input', function () { runFind(null); });
+    ['findCase', 'findWord', 'findAlts', 'findGhosts'].forEach(function (id) {
+      el(id).addEventListener('change', function () { runFind(null); });
+    });
+    el('findNextBtn').addEventListener('click', function () { stepFind(1); });
+    el('findPrevBtn').addEventListener('click', function () { stepFind(-1); });
+    el('findCloseBtn').addEventListener('click', closeFindBar);
+    el('replaceBtn').addEventListener('click', replaceCurrent);
+    el('replaceAllBtn').addEventListener('click', replaceAllMatches);
+    el('findBar').addEventListener('keydown', onFindKeydown);
+  }
+
   function handleModalTab(ev) {
     if (!activeModalContext || ev.key !== 'Tab') return false;
     var modal = el(activeModalContext.id);
@@ -19713,6 +20164,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
     el('paletteInput').addEventListener('input', renderPalette);
     el('paletteInput').addEventListener('keydown', onPaletteKeydown);
+    wireFindBar();
     el('commandPalette').addEventListener('mousedown', function (ev) {
       if (ev.target === el('commandPalette')) closeAccessibleModal('commandPalette');
     });

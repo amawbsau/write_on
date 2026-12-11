@@ -45,7 +45,9 @@ test('Tools lists its tools by plain name first, brand name second', async funct
     'Read aloud Spoken Ear',
     'Image…',
     'Equation',
-    'Format typography'
+    'Format typography',
+    'Find…',
+    'Replace…'
   ]);
   assert.match(ctx.doc.getElementById('spineViewBtn').title, /^Outline & reorder/);
   assert.match(ctx.doc.getElementById('earPassBtn').title, /^Read aloud/);

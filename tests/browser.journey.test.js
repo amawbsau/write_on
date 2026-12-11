@@ -578,3 +578,59 @@ test('on a phone, the palette fits the screen', async function () {
     await s.context.close();
   }
 });
+
+test('Ctrl+F opens a find bar painted at the top of the page, which stays there as the page scrolls', async function () {
+  var s = await openApp();
+  try {
+    await s.page.evaluate(function () {
+      var App = window.WriteOnApp;
+      var md = '# Long\n\n' + new Array(40).fill('A paragraph about the harbour and its boats.').join('\n\n');
+      var doc = window.WriteOnCore.parseWorkingMarkdown(md, { title: 'Long' });
+      App.getState().docs.unshift(doc);
+      App.switchDraft(doc.id);
+    });
+    await s.page.keyboard.press('Control+f');
+    assert.equal(await visible(s.page, 'findBar'), true);
+    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'findInput');
+    await s.page.keyboard.type('harbour');
+    assert.equal(await s.page.textContent('#findCount'), '1 of 40');
+    for (var i = 0; i < 30; i += 1) await s.page.keyboard.press('Enter');
+    assert.equal(await s.page.textContent('#findCount'), '31 of 40');
+    var layout = await s.page.evaluate(function () {
+      var bar = document.getElementById('findBar').getBoundingClientRect();
+      var page = document.getElementById('pageContainer').getBoundingClientRect();
+      var cur = document.querySelector('.wo-find-current').getBoundingClientRect();
+      return { barTop: bar.top, pageTop: page.top, scrolled: document.getElementById('pageContainer').scrollTop, curTop: cur.top, curBottom: cur.bottom, vh: window.innerHeight };
+    });
+    assert.ok(layout.scrolled > 0, 'the page scrolled to the match: ' + JSON.stringify(layout));
+    assert.ok(Math.abs(layout.barTop - layout.pageTop) < 2, 'the bar stays at the top: ' + JSON.stringify(layout));
+    assert.ok(layout.curTop >= 0 && layout.curBottom <= layout.vh, 'the current match is in view');
+    assert.equal(await paintedAtCentre(s.page, 'findInput'), true, 'the bar is painted over the page');
+    await s.page.keyboard.press('Escape');
+    assert.equal(await visible(s.page, 'findBar'), false);
+    assert.equal(await s.page.evaluate(function () {
+      return document.activeElement.classList.contains('wo-editable');
+    }), true, 'the focus goes back to the writing');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, Ctrl+H shows find and replace within the screen', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.evaluate(function () {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    var box = await s.page.evaluate(function () {
+      var r = document.getElementById('findBar').getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    });
+    assert.ok(box.left >= 0 && box.right <= PHONE.width, 'within the width: ' + JSON.stringify(box));
+    assert.equal(await paintedAtCentre(s.page, 'replaceInput'), true, 'the replace box is painted');
+    assert.equal(await paintedAtCentre(s.page, 'replaceAllBtn'), true);
+  } finally {
+    await s.context.close();
+  }
+});

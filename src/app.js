@@ -13,6 +13,7 @@
   var Toolbar = globalThis.WriteOnToolbar;
   var Drafts = globalThis.WriteOnDrafts;
   var Commands = globalThis.WriteOnCommands;
+  var Find = globalThis.WriteOnFind;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -6429,6 +6430,130 @@
     }
   }
 
+  // Find and replace (Ctrl+F / Ctrl+H): the matching runs on the working Markdown in src/find.js.
+  var finder = { matches: [], index: -1 };
+
+  function findOptions() {
+    return {
+      caseSensitive: el('findCase').checked,
+      wholeWord: el('findWord').checked,
+      alternatives: el('findAlts').checked,
+      ghosts: el('findGhosts').checked
+    };
+  }
+
+  /** Mark the block that holds the current match, bring it into view, and say which one it is. */
+  function showFindMatch() {
+    Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
+      n.classList.remove('wo-find-current');
+    });
+    el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
+    var m = finder.matches[finder.index];
+    var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
+    if (!node) return;
+    node.classList.add('wo-find-current');
+    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  }
+
+  /** Search the draft again; the current match is the first one in startBlockId, if given. */
+  function runFind(startBlockId) {
+    var doc = activeDoc();
+    finder.matches = doc ? Find.find(doc.blocks, el('findInput').value, findOptions()) : [];
+    var at = finder.matches.findIndex(function (m) { return m.blockId === startBlockId; });
+    finder.index = finder.matches.length ? Math.max(0, at) : -1;
+    showFindMatch();
+  }
+
+  function stepFind(delta) {
+    finder.index = Find.step(finder.index, delta, finder.matches.length);
+    showFindMatch();
+  }
+
+  /** The words selected in a paragraph, and that paragraph, or null. */
+  function selectedWords() {
+    var sel = window.getSelection && window.getSelection();
+    var text = sel && sel.rangeCount ? sel.toString() : '';
+    if (!text.trim() || /\n/.test(text)) return null;
+    var node = sel.getRangeAt(0).startContainer;
+    var editable = (node.nodeType === 1 ? node : node.parentElement).closest('.wo-editable');
+    return editable ? { text: text, blockId: editable.getAttribute('data-block-id') } : null;
+  }
+
+  function openFindBar(withReplace) {
+    if (state.sourceMode) toggleSourceMode();
+    closeAllPopoversExcept(null);
+    var picked = selectedWords();
+    if (picked) el('findInput').value = picked.text;
+    el('findBar').classList.remove('wo-hidden');
+    el('findReplaceRow').classList.toggle('wo-hidden', !withReplace);
+    runFind(picked ? picked.blockId : null);
+    el('findInput').focus();
+    el('findInput').select();
+  }
+
+  function closeFindBar() {
+    var m = finder.matches[finder.index];
+    el('findBar').classList.add('wo-hidden');
+    finder.matches = [];
+    finder.index = -1;
+    showFindMatch();
+    if (m) focusBlock(m.blockId, false);
+  }
+
+  /** Replace matches in one step of the app's undo. */
+  function applyReplace(matches) {
+    var doc = activeDoc();
+    if (!doc || !matches.length) return;
+    pushUndoSnapshot();
+    doc.blocks = Find.replace(doc.blocks, matches, el('replaceInput').value);
+    renderPageBlocks();
+    saveToStorage();
+  }
+
+  function replaceCurrent() {
+    var m = finder.matches[finder.index];
+    if (!m) return;
+    applyReplace([m]);
+    runFind();
+    finder.index = Find.indexAfter(finder.matches, m, el('replaceInput').value.length);
+    showFindMatch();
+  }
+
+  function replaceAllMatches() {
+    var n = finder.matches.length;
+    applyReplace(finder.matches);
+    runFind();
+    if (n) showToast('Replaced ' + n + (n === 1 ? ' match' : ' matches'));
+  }
+
+  function onFindKeydown(ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeFindBar();
+      return;
+    }
+    if (ev.key !== 'Enter' || ev.target.type !== 'text') return;
+    ev.preventDefault();
+    if (ev.target.id === 'replaceInput') replaceCurrent();
+    else stepFind(ev.shiftKey ? -1 : 1);
+  }
+
+  function wireFindBar() {
+    el('menuFind').addEventListener('click', function () { openFindBar(false); });
+    el('menuReplace').addEventListener('click', function () { openFindBar(true); });
+    el('findInput').addEventListener('input', function () { runFind(null); });
+    ['findCase', 'findWord', 'findAlts', 'findGhosts'].forEach(function (id) {
+      el(id).addEventListener('change', function () { runFind(null); });
+    });
+    el('findNextBtn').addEventListener('click', function () { stepFind(1); });
+    el('findPrevBtn').addEventListener('click', function () { stepFind(-1); });
+    el('findCloseBtn').addEventListener('click', closeFindBar);
+    el('replaceBtn').addEventListener('click', replaceCurrent);
+    el('replaceAllBtn').addEventListener('click', replaceAllMatches);
+    el('findBar').addEventListener('keydown', onFindKeydown);
+  }
+
   function handleModalTab(ev) {
     if (!activeModalContext || ev.key !== 'Tab') return false;
     var modal = el(activeModalContext.id);
@@ -8245,6 +8370,7 @@
 
     el('paletteInput').addEventListener('input', renderPalette);
     el('paletteInput').addEventListener('keydown', onPaletteKeydown);
+    wireFindBar();
     el('commandPalette').addEventListener('mousedown', function (ev) {
       if (ev.target === el('commandPalette')) closeAccessibleModal('commandPalette');
     });
