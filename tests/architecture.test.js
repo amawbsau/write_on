@@ -31,7 +31,8 @@ var LOGIC_MODULES = {
   'src/settings-view.js': [],
   'src/lab-view.js': [],
   'src/focus-view.js': [],
-  'electron/navigation.js': []
+  'electron/navigation.js': [],
+  'electron/window-options.js': []
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */

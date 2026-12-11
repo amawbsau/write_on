@@ -32,6 +32,7 @@
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
+    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide' }),
     command('view.plain', 'Actions', 'Plain view on or off', [], { run: 'plainView', words: 'clean reading marks hide alternatives' }),
     command('view.labGuide', 'Actions', 'Lab guide: lenses and word budget', [], { run: 'labGuide', words: 'target cap trim' }),
     command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),

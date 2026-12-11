@@ -5,7 +5,7 @@ var fs = require('fs');
 var execFileSync = require('child_process').execFileSync;
 var packager = require('@electron/packager').packager; // a named export since packager 19
 
-var SHIPPED = /^\/(electron(\/(main|preload|navigation)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/;
+var SHIPPED = /^\/(electron(\/(main|preload|navigation|window-options)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/;
 
 async function buildWin() {
   var rootDir = path.resolve(__dirname, '..');

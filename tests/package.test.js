@@ -98,7 +98,7 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
     return p.replace(/\\/g, '/');
   });
   var stray = shipped.filter(function (p) {
-    return !/^\/(electron(\/(main|preload|navigation)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/.test(p);
+    return !/^\/(electron(\/(main|preload|navigation|window-options)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/.test(p);
   });
   assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html and package.json');
 

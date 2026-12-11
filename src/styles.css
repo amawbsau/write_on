@@ -2880,6 +2880,17 @@ html[data-chrome="minimal"] .wo-min-hud {
   color: #ffffff;
 }
 
+/* Without the window's frame, the toolbar is where the window is dragged from (slice 11). */
+html.wo-frameless .wo-topbar {
+  -webkit-app-region: drag;
+}
+
+html.wo-frameless .wo-topbar button,
+html.wo-frameless .wo-topbar input,
+html.wo-frameless .wo-topbar .wo-menu {
+  -webkit-app-region: no-drag;
+}
+
 /* Word-Count Plain Text Mode Toggle (data-writeon="off") */
 html[data-writeon="off"] .wo-alt {
   background: none !important;

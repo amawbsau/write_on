@@ -5,6 +5,7 @@ var fs = require('fs');
 var http = require('http');
 var electron = require('electron');
 var navigation = require('./navigation.js');
+var windowOptions = require('./window-options.js');
 
 var app = electron.app;
 var BrowserWindow = electron.BrowserWindow;
@@ -100,6 +101,9 @@ function buildAppMenu() {
         { label: 'Toggle Minimal Chrome', accelerator: 'CmdOrCtrl+Shift+M', click: function () { sendMenuAction('toggle-minimal-chrome'); } },
         { label: 'Toggle Spine View', accelerator: 'CmdOrCtrl+Shift+X', click: function () { sendMenuAction('toggle-spine'); } },
         { type: 'separator' },
+        // F11, or Ctrl+Cmd+F on macOS: the role's own accelerators.
+        { label: 'Full Screen', role: 'togglefullscreen' },
+        { type: 'separator' },
         { role: 'reload' },
         { role: 'toggleDevTools' },
         { type: 'separator' },
@@ -115,25 +119,14 @@ function buildAppMenu() {
 
 function createWindow(explicitBounds) {
   var prefs = readWindowPrefs();
-  var isFrameless = Boolean(prefs.frameless);
-  var winOpts = {
-    width: (explicitBounds && explicitBounds.width) || 1280,
-    height: (explicitBounds && explicitBounds.height) || 860,
-    x: explicitBounds ? explicitBounds.x : undefined,
-    y: explicitBounds ? explicitBounds.y : undefined,
-    minWidth: 720,
-    minHeight: 520,
-    title: 'Write_On',
+  var winOpts = Object.assign(windowOptions.windowOptions(prefs, explicitBounds), {
     icon: path.join(__dirname, 'icon.png'),
-    backgroundColor: '#080C1A',
-    frame: !isFrameless,
-    autoHideMenuBar: isFrameless || Boolean(prefs.minimalChrome),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js')
     }
-  };
+  });
 
   var win = new BrowserWindow(winOpts);
   mainWindow = win;
@@ -141,9 +134,10 @@ function createWindow(explicitBounds) {
   if (mainWindow.webContents.session && typeof mainWindow.webContents.session.setSpellCheckerEnabled === 'function') {
     mainWindow.webContents.session.setSpellCheckerEnabled(prefs.spellcheck !== false);
   }
-  if (prefs.minimalChrome || isFrameless) {
+  if (windowOptions.menuBarHidden(prefs)) {
     mainWindow.setMenuBarVisibility(false);
   }
+  watchWindowKeys(win, !winOpts.frame);
 
   mainWindow.loadFile(APP_PAGE);
 
@@ -164,6 +158,19 @@ function createWindow(explicitBounds) {
   // made: only forget the window that actually closed.
   win.on('closed', function () {
     if (mainWindow === win) mainWindow = null;
+  });
+}
+
+// Esc leaves full screen (the page still sees the key, to close what it has open). In a window
+// without its frame, Alt on its own pops the app menu up where the menu bar would be.
+function watchWindowKeys(win, frameless) {
+  var altArmed = false;
+  win.webContents.on('before-input-event', function (_ev, input) {
+    if (windowOptions.leavesFullScreen(input, win.isFullScreen())) win.setFullScreen(false);
+    if (!frameless) return;
+    var step = windowOptions.altMenuStep(altArmed, input);
+    altArmed = step.armed;
+    if (step.show) Menu.getApplicationMenu().popup({ window: win, x: 0, y: 0 });
   });
 }
 
@@ -463,11 +470,6 @@ function registerIpcHandlers() {
       mainWindow.webContents.reload();
     } else if (action === 'toggleFullScreen') {
       mainWindow.setFullScreen(!mainWindow.isFullScreen());
-    } else if (action === 'setMinimalChrome') {
-      var minEnabled = Boolean(p.enabled);
-      writeWindowPrefs({ minimalChrome: minEnabled });
-      mainWindow.setAutoHideMenuBar(minEnabled);
-      mainWindow.setMenuBarVisibility(!minEnabled);
     } else if (action === 'setFramelessWindow') {
       var nextFrameless = Boolean(p.frameless);
       var prevFrameless = Boolean(readWindowPrefs().frameless);
@@ -483,8 +485,7 @@ function registerIpcHandlers() {
     } else if (action === 'getWindowState') {
       var curPrefs = readWindowPrefs();
       return {
-        frameless: Boolean(curPrefs.frameless),
-        minimalChrome: Boolean(curPrefs.minimalChrome),
+        frameless: windowOptions.menuBarHidden(curPrefs),
         isMaximized: mainWindow.isMaximized(),
         isFullScreen: mainWindow.isFullScreen()
       };

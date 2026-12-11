@@ -46,6 +46,7 @@ test('Tools lists its tools by plain name first, brand name second', async funct
     'Image…',
     'Equation',
     'Format typography',
+    'Full screen',
     'Find…',
     'Replace…'
   ]);
