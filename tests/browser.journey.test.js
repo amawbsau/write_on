@@ -699,7 +699,7 @@ function inside(g) {
 test('the alternatives popover opens under the word, its pointer at the word, inside the viewport', async function () {
   var s = await openApp(DESKTOP);
   try {
-    await s.page.click('.wo-alt');
+    await s.page.click('#editorContainer .wo-alt');
     var g = await altGeometry(s.page);
     assert.ok(inside(g), 'inside the viewport: ' + JSON.stringify(g));
     assert.ok(g.pop.top >= g.word.bottom && g.pop.top - g.word.bottom <= 16, 'just under the word: ' + JSON.stringify(g));
@@ -716,12 +716,12 @@ test('the alternatives popover opens under the word, its pointer at the word, in
     // A word near the foot of the window: the popover opens above it.
     await s.page.setViewportSize({ width: DESKTOP.width, height: 420 });
     await s.page.evaluate(function () {
-      var alts = document.querySelectorAll('.wo-alt');
+      var alts = document.querySelectorAll('#editorContainer .wo-alt');
       var last = alts[alts.length - 1];
       last.scrollIntoView({ block: 'end' });
       window.scrollBy(0, 0);
     });
-    var alts = await s.page.$$('.wo-alt');
+    var alts = await s.page.$$('#editorContainer .wo-alt');
     await alts[alts.length - 1].click();
     var low = await altGeometry(s.page);
     assert.ok(inside(low), 'inside the viewport: ' + JSON.stringify(low));
@@ -735,7 +735,7 @@ test('the alternatives popover opens under the word, its pointer at the word, in
 test('on a phone, the alternatives popover fits the screen and points at the word', async function () {
   var s = await openApp(PHONE);
   try {
-    await s.page.click('.wo-alt');
+    await s.page.click('#editorContainer .wo-alt');
     var g = await altGeometry(s.page);
     assert.ok(inside(g), 'inside the screen: ' + JSON.stringify(g));
     assert.ok(Math.abs(g.pointer.cx - g.word.cx) <= 2, 'the pointer is at the word: ' + JSON.stringify(g));
@@ -786,6 +786,43 @@ function settingsGeometry(page) {
       await s.context.close();
     }
   });
+});
+
+/** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
+function appearanceLooks(page) {
+  return page.evaluate(function () {
+    var swatches = Array.prototype.map.call(document.querySelectorAll('#settingTheme .wo-swatch'), function (s) {
+      var r = s.getBoundingClientRect();
+      return { paper: getComputedStyle(s).backgroundColor, width: r.width, height: r.height };
+    });
+    var markers = Array.prototype.map.call(document.querySelectorAll('#settingHighlight .wo-marker-sample .wo-alt'), function (a) {
+      var cs = getComputedStyle(a);
+      var badge = getComputedStyle(a.querySelector('.wo-alt-badge')).display;
+      var dots = getComputedStyle(a.querySelector('.wo-alt-dots')).display;
+      return [cs.backgroundColor, cs.backgroundImage, cs.borderBottom, cs.padding, badge, dots].join(' | ');
+    });
+    return { swatches: swatches, markers: markers };
+  });
+}
+
+test('Appearance shows five swatches in five colours and seven markers that each look different', async function () {
+  var s = await openApp();
+  try {
+    await clickById(s.page, 'settingsBtn');
+    var looks = await appearanceLooks(s.page);
+    assert.equal(looks.swatches.length, 5);
+    looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
+    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 5, JSON.stringify(looks.swatches));
+    assert.equal(looks.markers.length, 7);
+    assert.equal(new Set(looks.markers).size, 7, JSON.stringify(looks.markers, null, 1));
+
+    await s.page.click('#settingHighlight input[value="slip"]');
+    assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-hl'); }), 'slip');
+    assert.deepEqual((await appearanceLooks(s.page)).markers, looks.markers, 'the page\'s marker does not change the examples');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
 });
 
 test('the text size sample follows the slider', async function () {

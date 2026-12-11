@@ -2,6 +2,8 @@
  * Write_On Settings view
  * How the arrow keys move along Settings' section list (docs/reviews/2026-12-11-ui-slices.md,
  * slice 8): the section list is a set of tabs, and the arrows, Home and End move between them.
+ * And what Appearance offers (slice 8b): the themes as swatches and the alternative markers as
+ * examples, each named by how it looks.
  */
 (function (root) {
   'use strict';
@@ -21,7 +23,27 @@
     return (index + step + count) % count;
   }
 
-  var WriteOnSettingsView = { tabAfter: tabAfter };
+  /** The themes, in the order shown: the stored id, the name, and the swatch's colours. */
+  var THEMES = [
+    { id: 'light', name: 'Warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
+    { id: 'dark', name: 'Dark paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
+    { id: 'jason-midnight', name: 'Midnight blue', paper: '#080c1a', ink: '#e2c5af', accent: '#8ea1dc' },
+    { id: 'gwilym-light', name: 'Ivory', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
+    { id: 'gwilym-dark', name: 'Charcoal', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
+  ];
+
+  /** The alternative markers, in the order shown: the stored id and the name. */
+  var MARKERS = [
+    { id: 'squiggle', name: 'Squiggle and dots' },
+    { id: 'sketch', name: 'Pen stroke' },
+    { id: 'pencil', name: 'Pencil and bracket' },
+    { id: 'dotted', name: 'Dotted underline' },
+    { id: 'slip', name: 'Tinted slip' },
+    { id: 'superscript', name: 'Small number only' },
+    { id: 'underline', name: 'Underline and wash' }
+  ];
+
+  var WriteOnSettingsView = { tabAfter: tabAfter, THEMES: THEMES, MARKERS: MARKERS };
 
   root.WriteOnSettingsView = WriteOnSettingsView;
   if (typeof module !== 'undefined' && module.exports) {

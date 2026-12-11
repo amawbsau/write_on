@@ -874,15 +874,9 @@
 
         <div class="wo-modal-body wo-settings-panels">
           <section id="settingsPanel-appearance" class="wo-settings-group" role="tabpanel" aria-labelledby="settingsTab-appearance">
-            <div class="wo-setting-row">
-              <label for="settingTheme">Theme</label>
-              <select id="settingTheme">
-                <option value="light">Warm Paper (37signals Light)</option>
-                <option value="dark">Dark Paper (37signals Night)</option>
-                <option value="jason-midnight">Jason Midnight (Original Video Dark)</option>
-                <option value="gwilym-light">gwilym.blog — Marginalia Ivory</option>
-                <option value="gwilym-dark">gwilym.blog — Marginalia Dark</option>
-              </select>
+            <div class="wo-setting-row wo-setting-choices">
+              <span id="settingThemeLabel" class="wo-setting-choices-label">Theme</span>
+              <div id="settingTheme" class="wo-choice-group" role="radiogroup" aria-labelledby="settingThemeLabel"></div>
             </div>
             <div class="wo-setting-row">
               <label for="settingFont">Typography</label>
@@ -895,17 +889,9 @@
                 <option value="inter-mono">Inter + Mono Meta (gwilym.blog)</option>
               </select>
             </div>
-            <div class="wo-setting-row">
-              <label for="settingHighlight">Highlight Style</label>
-              <select id="settingHighlight">
-                <option value="squiggle">Jason Squiggle + Variation Dots (Default)</option>
-                <option value="sketch">Fountain-Pen Sketch Stroke</option>
-                <option value="pencil">Editorial Pencil + Margin Bracket</option>
-                <option value="dotted">Quiet Dotted Underline (gwilym.blog)</option>
-                <option value="slip">Paper-Tint Slip (gwilym.blog)</option>
-                <option value="superscript">Tufte Superscript Only (gwilym.blog)</option>
-                <option value="underline">Accent Underline + Wash (37signals)</option>
-              </select>
+            <div class="wo-setting-row wo-setting-choices">
+              <span id="settingHighlightLabel" class="wo-setting-choices-label">Alternative marker</span>
+              <div id="settingHighlight" class="wo-choice-group" role="radiogroup" aria-labelledby="settingHighlightLabel"></div>
             </div>
             <div class="wo-setting-row">
               <label for="settingFontSize">Text size (<span id="settingFontSizeVal">19</span>px)</label>

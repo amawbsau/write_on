@@ -531,6 +531,8 @@
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', font);
     html.setAttribute('data-hl', hl);
+    checkChoice('settingTheme', theme);
+    checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
@@ -7935,10 +7937,77 @@
     }
   }
 
+  /** Check the radio in a Settings choice group whose value is the setting's. */
+  function checkChoice(groupId, value) {
+    var radios = el(groupId).querySelectorAll('input[type="radio"]');
+    for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
+  }
+
+  /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
+  function choiceRadio(group, id, picture, name) {
+    var label = document.createElement('label');
+    label.className = 'wo-choice';
+    var radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = group;
+    radio.value = id;
+    radio.id = group + '-' + id;
+    var caption = document.createElement('span');
+    caption.className = 'wo-choice-name';
+    caption.textContent = name;
+    label.appendChild(radio);
+    label.appendChild(picture);
+    label.appendChild(caption);
+    return label;
+  }
+
+  /** A theme's swatch: its paper, with its ink and accent on it. */
+  function themeSwatch(theme) {
+    var swatch = document.createElement('span');
+    swatch.className = 'wo-swatch';
+    swatch.setAttribute('aria-hidden', 'true');
+    swatch.style.backgroundColor = theme.paper;
+    swatch.style.borderColor = theme.ink;
+    var ink = document.createElement('i');
+    ink.className = 'wo-swatch-ink';
+    ink.style.backgroundColor = theme.ink;
+    var accent = document.createElement('i');
+    accent.className = 'wo-swatch-accent';
+    accent.style.backgroundColor = theme.accent;
+    swatch.appendChild(ink);
+    swatch.appendChild(accent);
+    return swatch;
+  }
+
+  /** "the older version", with "older" marked as the page marks an alternative in this style. */
+  function markerSample(marker) {
+    var sample = document.createElement('span');
+    sample.className = 'wo-marker-sample';
+    sample.setAttribute('data-hl', marker.id);
+    sample.setAttribute('aria-hidden', 'true');
+    var alt = document.createElement('span');
+    alt.className = 'wo-alt wo-alt-nowrap';
+    alt.setAttribute('data-seed', '2');
+    alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
+      '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
+    sample.appendChild(document.createTextNode('the '));
+    sample.appendChild(alt);
+    sample.appendChild(document.createTextNode(' version'));
+    return sample;
+  }
+
+  /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
+  function buildAppearanceChoices() {
+    SettingsView.THEMES.forEach(function (theme) {
+      el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
+    });
+    SettingsView.MARKERS.forEach(function (marker) {
+      el('settingHighlight').appendChild(choiceRadio('settingHighlight', marker.id, markerSample(marker), marker.name));
+    });
+  }
+
   function syncSettingsModalFields() {
-    el('settingTheme').value = state.settings.theme;
     el('settingFont').value = state.settings.font;
-    if (el('settingHighlight')) el('settingHighlight').value = state.settings.highlight || 'squiggle';
     el('settingFontSize').value = String(state.settings.fontSize || 19);
     el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
     el('settingAudio').checked = Boolean(state.settings.audio);
@@ -9705,6 +9774,7 @@
 
   function init() {
     bindSettingsSections();
+    buildAppearanceChoices();
     loadFromStorage();
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());

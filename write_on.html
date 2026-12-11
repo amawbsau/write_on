@@ -1378,72 +1378,90 @@ html .wo-editable .wo-ghost::spelling-error {
   background: var(--wo-accent-wash-strong);
 }
 
-html[data-hl="dotted"] .wo-alt {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="dotted"] .wo-alt {
   background: transparent;
   border-bottom: 1.5px dotted var(--wo-accent-dotted);
   border-radius: 3px 3px 0 0;
   padding: 0 2px;
 }
 
-html[data-hl="dotted"] .wo-alt .wo-alt-badge {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt .wo-alt-badge {
   color: var(--wo-ink-muted);
   opacity: 0.85;
 }
 
-html[data-hl="dotted"] .wo-alt:hover,
-html[data-hl="dotted"] .wo-alt.is-open {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="dotted"] .wo-alt:hover,
+.wo-marker-sample[data-hl="dotted"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px solid var(--wo-accent);
 }
 
-html[data-hl="dotted"] .wo-alt:hover .wo-alt-badge,
-html[data-hl="dotted"] .wo-alt.is-open .wo-alt-badge {
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt:hover .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 1;
 }
 
-html[data-hl="slip"] .wo-alt {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="slip"] .wo-alt {
   background: var(--wo-chrome);
   border-bottom: 1px solid var(--wo-border);
   border-radius: 3px;
   padding: 0 5px;
 }
 
-html[data-hl="slip"] .wo-alt .wo-alt-badge {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="slip"] .wo-alt .wo-alt-badge {
   color: var(--wo-ink-muted);
 }
 
-html[data-hl="slip"] .wo-alt:hover,
-html[data-hl="slip"] .wo-alt.is-open {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="slip"] .wo-alt:hover,
+.wo-marker-sample[data-hl="slip"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px solid var(--wo-accent);
 }
 
-html[data-hl="slip"] .wo-alt:hover .wo-alt-badge,
-html[data-hl="slip"] .wo-alt.is-open .wo-alt-badge {
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="slip"] .wo-alt:hover .wo-alt-badge,
+.wo-marker-sample[data-hl="slip"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
 }
 
-html[data-hl="superscript"] .wo-alt {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="superscript"] .wo-alt {
   background: transparent;
   border-bottom: 1.5px dashed transparent;
   border-radius: 3px;
   padding: 0 2px;
 }
 
-html[data-hl="superscript"] .wo-alt .wo-alt-badge {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 0.92;
 }
 
-html[data-hl="superscript"] .wo-alt:hover,
-html[data-hl="superscript"] .wo-alt.is-open {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="superscript"] .wo-alt:hover,
+.wo-marker-sample[data-hl="superscript"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px dashed var(--wo-accent);
 }
 
-html[data-hl="superscript"] .wo-alt:hover .wo-alt-badge,
-html[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt:hover .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 1;
 }
@@ -1496,7 +1514,8 @@ html[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
 }
 
 /* Jason Organic Squiggle + Variation Dots (Default highlight style) */
-html[data-hl="squiggle"] .wo-alt {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="squiggle"] .wo-alt {
   background-color: transparent;
   background-image: var(--wo-squiggle-svg);
   background-repeat: repeat-x;
@@ -1507,46 +1526,56 @@ html[data-hl="squiggle"] .wo-alt {
   padding: 0 1px 4px;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="1"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="1"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="1"] {
   background-size: 20px 6px;
   background-position: -4px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="2"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="2"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="2"] {
   background-size: 24px 6px;
   background-position: -6px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="3"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="3"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="3"] {
   background-size: 22px 6px;
   background-position: -11px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="4"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="4"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="4"] {
   background-size: 26px 6px;
   background-position: -5px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt[data-seed="5"] {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="5"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="5"] {
   background-size: 24px 6px;
   background-position: -10px 100%;
 }
 
-html[data-hl="squiggle"] .wo-alt .wo-alt-badge {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt .wo-alt-badge {
   display: none;
 }
 
-html[data-hl="squiggle"] .wo-alt .wo-alt-dots {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt .wo-alt-dots {
   display: inline;
 }
 
-html[data-hl="squiggle"] .wo-alt:hover,
-html[data-hl="squiggle"] .wo-alt.is-open {
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt:hover,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
 }
 
 /* Fountain-Pen Sketch Stroke */
-html[data-hl="sketch"] .wo-alt {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="sketch"] .wo-alt {
   background-color: transparent;
   background-image: var(--wo-sketch-svg);
   background-repeat: no-repeat;
@@ -1557,21 +1586,26 @@ html[data-hl="sketch"] .wo-alt {
   padding: 0 2px 5px;
 }
 
-html[data-hl="sketch"] .wo-alt .wo-alt-badge {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="sketch"] .wo-alt .wo-alt-badge {
   display: none;
 }
 
-html[data-hl="sketch"] .wo-alt .wo-alt-dots {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
+.wo-marker-sample[data-hl="sketch"] .wo-alt .wo-alt-dots {
   display: inline;
 }
 
-html[data-hl="sketch"] .wo-alt:hover,
-html[data-hl="sketch"] .wo-alt.is-open {
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="sketch"] .wo-alt:hover,
+.wo-marker-sample[data-hl="sketch"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
 }
 
 /* Editorial Pencil + Margin Bracket */
-html[data-hl="pencil"] .wo-alt {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="pencil"] .wo-alt {
   background-color: transparent;
   background-image: var(--wo-pencil-svg);
   background-repeat: repeat-x;
@@ -1581,16 +1615,20 @@ html[data-hl="pencil"] .wo-alt {
   padding: 0 2px 4px;
 }
 
-html[data-hl="pencil"] .wo-alt .wo-alt-badge {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="pencil"] .wo-alt .wo-alt-badge {
   display: none;
 }
 
-html[data-hl="pencil"] .wo-alt .wo-alt-dots {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
+.wo-marker-sample[data-hl="pencil"] .wo-alt .wo-alt-dots {
   display: inline;
 }
 
-html[data-hl="pencil"] .wo-alt:hover,
-html[data-hl="pencil"] .wo-alt.is-open {
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="pencil"] .wo-alt:hover,
+.wo-marker-sample[data-hl="pencil"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
 }
 
@@ -2539,6 +2577,107 @@ html[data-hl="pencil"] .wo-alt.is-open {
   font-size: var(--wo-editor-size);
   line-height: 1.5;
   color: var(--wo-ink);
+}
+
+/* Appearance: themes as swatches, alternative markers as examples (slice 8b). */
+.wo-setting-row.wo-setting-choices {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.wo-setting-choices-label {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.wo-choice-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.wo-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.wo-choice input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.wo-choice:has(input:checked) {
+  border-color: var(--wo-accent);
+  box-shadow: inset 0 0 0 1px var(--wo-accent);
+}
+
+.wo-choice:has(input:focus-visible) {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-swatch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 22px;
+  border: 1px solid;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.wo-swatch-ink,
+.wo-swatch-accent {
+  position: absolute;
+  left: 5px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.wo-swatch-ink {
+  top: 6px;
+  width: 16px;
+}
+
+.wo-swatch-accent {
+  top: 13px;
+  width: 10px;
+}
+
+.wo-marker-sample {
+  flex: 0 0 auto;
+  font-family: var(--wo-editor-font);
+  font-size: 15px;
+  color: var(--wo-ink);
+  white-space: nowrap;
+}
+
+.wo-choice-name {
+  color: var(--wo-ink-muted);
+}
+
+#settingHighlight .wo-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+@media (max-width: 600px) {
+  .wo-choice {
+    min-height: 44px;
+  }
 }
 
 /* On/off settings are switches, each just before its label. */
@@ -4858,15 +4997,9 @@ html[data-high-contrast="on"] select:focus-visible {
 
         <div class="wo-modal-body wo-settings-panels">
           <section id="settingsPanel-appearance" class="wo-settings-group" role="tabpanel" aria-labelledby="settingsTab-appearance">
-            <div class="wo-setting-row">
-              <label for="settingTheme">Theme</label>
-              <select id="settingTheme">
-                <option value="light">Warm Paper (37signals Light)</option>
-                <option value="dark">Dark Paper (37signals Night)</option>
-                <option value="jason-midnight">Jason Midnight (Original Video Dark)</option>
-                <option value="gwilym-light">gwilym.blog — Marginalia Ivory</option>
-                <option value="gwilym-dark">gwilym.blog — Marginalia Dark</option>
-              </select>
+            <div class="wo-setting-row wo-setting-choices">
+              <span id="settingThemeLabel" class="wo-setting-choices-label">Theme</span>
+              <div id="settingTheme" class="wo-choice-group" role="radiogroup" aria-labelledby="settingThemeLabel"></div>
             </div>
             <div class="wo-setting-row">
               <label for="settingFont">Typography</label>
@@ -4879,17 +5012,9 @@ html[data-high-contrast="on"] select:focus-visible {
                 <option value="inter-mono">Inter + Mono Meta (gwilym.blog)</option>
               </select>
             </div>
-            <div class="wo-setting-row">
-              <label for="settingHighlight">Highlight Style</label>
-              <select id="settingHighlight">
-                <option value="squiggle">Jason Squiggle + Variation Dots (Default)</option>
-                <option value="sketch">Fountain-Pen Sketch Stroke</option>
-                <option value="pencil">Editorial Pencil + Margin Bracket</option>
-                <option value="dotted">Quiet Dotted Underline (gwilym.blog)</option>
-                <option value="slip">Paper-Tint Slip (gwilym.blog)</option>
-                <option value="superscript">Tufte Superscript Only (gwilym.blog)</option>
-                <option value="underline">Accent Underline + Wash (37signals)</option>
-              </select>
+            <div class="wo-setting-row wo-setting-choices">
+              <span id="settingHighlightLabel" class="wo-setting-choices-label">Alternative marker</span>
+              <div id="settingHighlight" class="wo-choice-group" role="radiogroup" aria-labelledby="settingHighlightLabel"></div>
             </div>
             <div class="wo-setting-row">
               <label for="settingFontSize">Text size (<span id="settingFontSizeVal">19</span>px)</label>
@@ -12226,6 +12351,8 @@ html[data-high-contrast="on"] select:focus-visible {
  * Write_On Settings view
  * How the arrow keys move along Settings' section list (docs/reviews/2026-12-11-ui-slices.md,
  * slice 8): the section list is a set of tabs, and the arrows, Home and End move between them.
+ * And what Appearance offers (slice 8b): the themes as swatches and the alternative markers as
+ * examples, each named by how it looks.
  */
 (function (root) {
   'use strict';
@@ -12245,7 +12372,27 @@ html[data-high-contrast="on"] select:focus-visible {
     return (index + step + count) % count;
   }
 
-  var WriteOnSettingsView = { tabAfter: tabAfter };
+  /** The themes, in the order shown: the stored id, the name, and the swatch's colours. */
+  var THEMES = [
+    { id: 'light', name: 'Warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
+    { id: 'dark', name: 'Dark paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
+    { id: 'jason-midnight', name: 'Midnight blue', paper: '#080c1a', ink: '#e2c5af', accent: '#8ea1dc' },
+    { id: 'gwilym-light', name: 'Ivory', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
+    { id: 'gwilym-dark', name: 'Charcoal', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
+  ];
+
+  /** The alternative markers, in the order shown: the stored id and the name. */
+  var MARKERS = [
+    { id: 'squiggle', name: 'Squiggle and dots' },
+    { id: 'sketch', name: 'Pen stroke' },
+    { id: 'pencil', name: 'Pencil and bracket' },
+    { id: 'dotted', name: 'Dotted underline' },
+    { id: 'slip', name: 'Tinted slip' },
+    { id: 'superscript', name: 'Small number only' },
+    { id: 'underline', name: 'Underline and wash' }
+  ];
+
+  var WriteOnSettingsView = { tabAfter: tabAfter, THEMES: THEMES, MARKERS: MARKERS };
 
   root.WriteOnSettingsView = WriteOnSettingsView;
   if (typeof module !== 'undefined' && module.exports) {
@@ -12921,6 +13068,8 @@ html[data-high-contrast="on"] select:focus-visible {
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', font);
     html.setAttribute('data-hl', hl);
+    checkChoice('settingTheme', theme);
+    checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
@@ -20325,10 +20474,77 @@ html[data-high-contrast="on"] select:focus-visible {
     }
   }
 
+  /** Check the radio in a Settings choice group whose value is the setting's. */
+  function checkChoice(groupId, value) {
+    var radios = el(groupId).querySelectorAll('input[type="radio"]');
+    for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
+  }
+
+  /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
+  function choiceRadio(group, id, picture, name) {
+    var label = document.createElement('label');
+    label.className = 'wo-choice';
+    var radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = group;
+    radio.value = id;
+    radio.id = group + '-' + id;
+    var caption = document.createElement('span');
+    caption.className = 'wo-choice-name';
+    caption.textContent = name;
+    label.appendChild(radio);
+    label.appendChild(picture);
+    label.appendChild(caption);
+    return label;
+  }
+
+  /** A theme's swatch: its paper, with its ink and accent on it. */
+  function themeSwatch(theme) {
+    var swatch = document.createElement('span');
+    swatch.className = 'wo-swatch';
+    swatch.setAttribute('aria-hidden', 'true');
+    swatch.style.backgroundColor = theme.paper;
+    swatch.style.borderColor = theme.ink;
+    var ink = document.createElement('i');
+    ink.className = 'wo-swatch-ink';
+    ink.style.backgroundColor = theme.ink;
+    var accent = document.createElement('i');
+    accent.className = 'wo-swatch-accent';
+    accent.style.backgroundColor = theme.accent;
+    swatch.appendChild(ink);
+    swatch.appendChild(accent);
+    return swatch;
+  }
+
+  /** "the older version", with "older" marked as the page marks an alternative in this style. */
+  function markerSample(marker) {
+    var sample = document.createElement('span');
+    sample.className = 'wo-marker-sample';
+    sample.setAttribute('data-hl', marker.id);
+    sample.setAttribute('aria-hidden', 'true');
+    var alt = document.createElement('span');
+    alt.className = 'wo-alt wo-alt-nowrap';
+    alt.setAttribute('data-seed', '2');
+    alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
+      '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
+    sample.appendChild(document.createTextNode('the '));
+    sample.appendChild(alt);
+    sample.appendChild(document.createTextNode(' version'));
+    return sample;
+  }
+
+  /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
+  function buildAppearanceChoices() {
+    SettingsView.THEMES.forEach(function (theme) {
+      el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
+    });
+    SettingsView.MARKERS.forEach(function (marker) {
+      el('settingHighlight').appendChild(choiceRadio('settingHighlight', marker.id, markerSample(marker), marker.name));
+    });
+  }
+
   function syncSettingsModalFields() {
-    el('settingTheme').value = state.settings.theme;
     el('settingFont').value = state.settings.font;
-    if (el('settingHighlight')) el('settingHighlight').value = state.settings.highlight || 'squiggle';
     el('settingFontSize').value = String(state.settings.fontSize || 19);
     el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
     el('settingAudio').checked = Boolean(state.settings.audio);
@@ -22095,6 +22311,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
   function init() {
     bindSettingsSections();
+    buildAppearanceChoices();
     loadFromStorage();
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
