@@ -4,42 +4,15 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
-var JSDOM = require('jsdom').JSDOM;
+var appDom = require('./helpers/app-dom.js');
 
-var HTML_PATH = path.resolve(__dirname, '..', 'write_on.html');
 
 function createDom(storageSnapshot, urlOverride) {
-  var html = fs.readFileSync(HTML_PATH, 'utf8');
-  var dom = new JSDOM(html, {
-    url: urlOverride || 'http://localhost/',
-    runScripts: 'dangerously',
-    pretendToBeVisual: true,
-    beforeParse: function (win) {
-      // Polyfill URL.createObjectURL / revokeObjectURL & clipboard for export buttons
-      win.URL.createObjectURL = function () {
-        return 'blob:test-url';
-      };
-      win.URL.revokeObjectURL = function () {};
-      win.HTMLAnchorElement.prototype.click = function () {};
-      var clipText = '';
-      if (!win.navigator.clipboard) {
-        win.navigator.clipboard = {
-          writeText: async function (txt) {
-            clipText = String(txt == null ? '' : txt);
-          },
-          readText: async function () {
-            return clipText;
-          }
-        };
-      }
-      if (storageSnapshot) {
-        Object.keys(storageSnapshot).forEach(function (k) {
-          win.localStorage.setItem(k, storageSnapshot[k]);
-        });
-      }
-    }
+  return appDom.openApp({
+    url: urlOverride,
+    storage: storageSnapshot,
+    beforeParse: appDom.stubBrowserServices
   });
-  return dom;
 }
 
 test('Built standalone write_on.html renders Welcome draft and exercises full UI lifecycle', async function () {
@@ -761,11 +734,7 @@ test('Style Guides Desk, Floating Lab Guide lenses, Walkthrough, Budget, Craft L
 
 test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-tap Edit, and Web Share Sheet export', async function () {
   var sharedPayloads = [];
-  var html = fs.readFileSync(HTML_PATH, 'utf8');
-  var dom = new JSDOM(html, {
-    url: 'http://localhost/',
-    runScripts: 'dangerously',
-    pretendToBeVisual: true,
+  var dom = appDom.openApp({
     beforeParse: function (win) {
       win.URL.createObjectURL = function () { return 'blob:ipad-test'; };
       win.URL.revokeObjectURL = function () {};

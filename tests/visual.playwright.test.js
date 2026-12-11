@@ -174,7 +174,8 @@ async function resetAppPage(page) {
 test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspell + Pixel Checks)', async function () {
   var userDataDir = await seedUserDataDir();
   var context = await chromium.launchPersistentContext(userDataDir, {
-    channel: 'chromium',
+    channel: process.env.WRITE_ON_CHROMIUM ? undefined : 'chromium',
+    executablePath: process.env.WRITE_ON_CHROMIUM || undefined,
     headless: true,
     viewport: { width: 1280, height: 860 },
     deviceScaleFactor: 2,

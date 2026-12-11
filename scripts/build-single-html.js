@@ -8,7 +8,19 @@ var rootDir = path.resolve(__dirname, '..');
 var srcDir = path.join(rootDir, 'src');
 var outPath = path.join(rootDir, 'write_on.html');
 
-function buildHtmlString(pwaHeadHtml) {
+// The app's scripts, in load order (KaTeX from node_modules comes first).
+var SOURCE_SCRIPTS = ['spellcheck.js', 'style-guides.js', 'publishing.js', 'core.js', 'storage-policy.js', 'audio.js', 'app.js'];
+
+function katexScriptPath() {
+  return path.join(rootDir, 'node_modules', 'katex', 'dist', 'katex.min.js');
+}
+
+/**
+ * The standalone page. With options.omitScripts the inline script is left empty, so tests can
+ * run each source file under its own name and coverage maps back to src/ (tests/helpers/app-dom.js).
+ */
+function buildHtmlString(pwaHeadHtml, options) {
+  var omitScripts = Boolean(options && options.omitScripts);
   icons.ensureElectronIcons(path.join(rootDir, 'electron'));
 
   var template = fs.readFileSync(path.join(srcDir, 'template.html'), 'utf8');
@@ -16,21 +28,17 @@ function buildHtmlString(pwaHeadHtml) {
   var fontsCss = fs.existsSync(fontsPath) ? fs.readFileSync(fontsPath, 'utf8') + '\n' : '';
   var css = fontsCss + fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf8');
 
-  var katexPath = path.join(rootDir, 'node_modules', 'katex', 'dist', 'katex.min.js');
+  var katexPath = katexScriptPath();
   var katexJs = fs.existsSync(katexPath)
     ? fs.readFileSync(katexPath, 'utf8').replace(/<\/script/gi, '<\\/script')
     : '';
-  var spellcheckJs = fs.readFileSync(path.join(srcDir, 'spellcheck.js'), 'utf8');
-  var styleGuidesJs = fs.readFileSync(path.join(srcDir, 'style-guides.js'), 'utf8');
-  var publishingJs = fs.readFileSync(path.join(srcDir, 'publishing.js'), 'utf8');
-  var coreJs = fs.readFileSync(path.join(srcDir, 'core.js'), 'utf8');
-  var storagePolicyJs = fs.readFileSync(path.join(srcDir, 'storage-policy.js'), 'utf8');
-  var audioJs = fs.readFileSync(path.join(srcDir, 'audio.js'), 'utf8');
-  var appJs = fs.readFileSync(path.join(srcDir, 'app.js'), 'utf8');
-
-  var combinedJs = [katexJs, spellcheckJs, styleGuidesJs, publishingJs, coreJs, storagePolicyJs, audioJs, appJs]
-    .filter(Boolean)
-    .join('\n;\n');
+  var combinedJs = omitScripts
+    ? ''
+    : [katexJs].concat(SOURCE_SCRIPTS.map(function (name) {
+        return fs.readFileSync(path.join(srcDir, name), 'utf8');
+      }))
+        .filter(Boolean)
+        .join('\n;\n');
 
   if (/<\/script>/i.test(combinedJs)) {
     throw new Error('Bundled JS contains a literal closing script tag, which breaks inline HTML.');
@@ -69,5 +77,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  buildHtmlString: buildHtmlString
+  buildHtmlString: buildHtmlString,
+  SOURCE_SCRIPTS: SOURCE_SCRIPTS,
+  katexScriptPath: katexScriptPath
 };

@@ -8960,6 +8960,7 @@
         !t.closest('.wo-min-chip') &&
         !t.closest('#insertMathBtn') &&
         !t.closest('#insertImageBtn') &&
+        !t.closest('#mobileActions') &&
         !t.closest('#blindSettleModal')
       ) {
         closeAllPopoversExcept(null);
