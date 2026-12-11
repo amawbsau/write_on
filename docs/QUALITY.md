@@ -79,6 +79,9 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 
 `npm run check` is the first five; `npm run prove` is all of them.
 
+Reviews of the code as a whole go in `docs/reviews/` (the first:
+[2026-12-11-rev-04.md](reviews/2026-12-11-rev-04.md)).
+
 ## Order
 
 Bring the legacy modules within the gates in this order, smallest risk first, one module (or a
