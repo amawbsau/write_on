@@ -28,6 +28,7 @@ var LOGIC_MODULES = {
   'src/commands.js': [],
   'src/find.js': [],
   'src/alternatives.js': [],
+  'src/settings-view.js': [],
   'electron/navigation.js': []
 };
 

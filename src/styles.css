@@ -2191,7 +2191,7 @@ html[data-hl="pencil"] .wo-alt.is-open {
 .wo-modal-foot {
   border-bottom: none;
   border-top: 1px solid var(--wo-border);
-  justify-content: flex-end;
+  justify-content: flex-end;  gap: 8px;
 }
 
 .wo-modal-head h2 {
@@ -2308,6 +2308,148 @@ html[data-hl="pencil"] .wo-alt.is-open {
   font-family: var(--wo-font-sans);
   font-size: 12px;
   color: var(--wo-ink-soft);
+}
+
+/* Settings in sections (slice 8): a section list beside one section at a time. */
+.wo-settings-modal {
+  width: 760px;
+  height: min(660px, 90vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wo-settings-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.wo-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 172px;
+  padding: 12px 8px;
+  border-right: 1px solid var(--wo-border);
+  background: var(--wo-chrome);
+}
+
+.wo-settings-tab {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wo-ink-muted);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  padding: 7px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.wo-settings-tab[aria-selected="true"] {
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  box-shadow: inset 3px 0 0 var(--wo-accent);
+}
+
+.wo-settings-panels {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* The text size slider's live sample, in the page's type at the chosen size. */
+.wo-settings-modal input[type="range"] {
+  accent-color: var(--wo-accent);
+}
+
+.wo-size-sample {
+  margin: 0 0 8px;
+  font-family: var(--wo-editor-font);
+  font-size: var(--wo-editor-size);
+  line-height: 1.5;
+  color: var(--wo-ink);
+}
+
+/* On/off settings are switches, each just before its label. */
+.wo-setting-row.wo-setting-switch {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.wo-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--wo-border-strong);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.wo-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--wo-sheet);
+  transition: transform 0.12s ease;
+}
+
+.wo-switch:checked {
+  background: var(--wo-accent);
+}
+
+.wo-switch:checked::before {
+  transform: translateX(14px);
+}
+
+@media (max-width: 600px) {
+  .wo-settings-layout {
+    flex-direction: column;
+  }
+
+  .wo-settings-nav {
+    flex: 0 0 auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 6px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--wo-border);
+  }
+
+  .wo-settings-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .wo-settings-tab[aria-selected="true"] {
+    box-shadow: inset 0 -3px 0 var(--wo-accent);
+  }
+
+  /* Publish Studio: each label above its input, the input full width. */
+  .wo-publish-modal .wo-setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .wo-publish-modal .wo-setting-row select,
+  .wo-publish-modal .wo-setting-row input[type="text"],
+  .wo-publish-modal .wo-setting-row input[type="password"] {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 /* Toast Notifications */
@@ -3276,6 +3418,11 @@ html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after 
   gap: 6px;
   padding: 10px 18px 0;
   border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-pub-tabs .wo-alt-tab {
+  font-size: 13px;
+  padding: 6px 10px;
 }
 
 .wo-cors-details {

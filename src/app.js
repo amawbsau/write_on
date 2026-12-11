@@ -15,6 +15,7 @@
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
+  var SettingsView = globalThis.WriteOnSettingsView;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -6534,6 +6535,38 @@
     });
   }
 
+  /** Show one section of Settings and mark its place in the section list. */
+  function showSettingsSection(tab) {
+    var tabs = el('settingsSections').querySelectorAll('[role="tab"]');
+    for (var i = 0; i < tabs.length; i += 1) {
+      var on = tabs[i] === tab;
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      tabs[i].tabIndex = on ? 0 : -1;
+      el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
+    }
+  }
+
+  function bindSettingsSections() {
+    var list = el('settingsSections');
+    list.addEventListener('click', function (ev) {
+      var tab = ev.target.closest('[role="tab"]');
+      if (tab) showSettingsSection(tab);
+    });
+    list.addEventListener('keydown', function (ev) {
+      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+      var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
+      if (next === -1) return;
+      ev.preventDefault();
+      showSettingsSection(tabs[next]);
+      tabs[next].focus();
+    });
+    el('settingsPublishBtn').addEventListener('click', function () {
+      closeAccessibleModal('settingsModal');
+      el('publishModalBtn').click();
+    });
+    el('settingsBackupBtn').addEventListener('click', backupAllDrafts);
+  }
+
   /** The Shortcuts list in Settings: every registered shortcut, each key once. */
   function renderShortcutsList() {
     var list = el('shortcutsList');
@@ -9671,6 +9704,7 @@
   }
 
   function init() {
+    bindSettingsSections();
     loadFromStorage();
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());

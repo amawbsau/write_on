@@ -700,7 +700,7 @@
             </div>
             <div class="wo-setting-row">
               <label for="ghostApiKeyInput">Admin API Key</label>
-              <input id="ghostApiKeyInput" type="password" placeholder="key_id:hex_secret (Settings -> Integrations)" autocomplete="off" />
+              <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
             </div>
             <div class="wo-setting-row">
               <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
@@ -851,17 +851,29 @@
       </div>
     </div>
 
-    <!-- Settings Modal -->
+    <!-- Settings Modal: a section list and one section at a time; changes apply as they are made -->
     <div id="settingsModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
-      <div class="wo-modal">
+      <div class="wo-modal wo-settings-modal">
         <div class="wo-modal-head">
-          <h2 id="settingsHeading">Settings</h2>
+          <div>
+            <h2 id="settingsHeading">Settings</h2>
+            <span class="wo-setting-status">Changes apply as you make them.</span>
+          </div>
           <button id="closeSettingsBtn" class="wo-icon-btn" type="button" aria-label="Close settings">×</button>
         </div>
 
-        <div class="wo-modal-body">
-          <section class="wo-settings-group">
-            <h3>Page &amp; Feel</h3>
+        <div class="wo-settings-layout">
+          <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+            <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
+            <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
+            <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
+            <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
+            <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
+            <button id="settingsTab-drafts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-drafts" aria-selected="false" tabindex="-1">Drafts &amp; backup</button>
+          </div>
+
+        <div class="wo-modal-body wo-settings-panels">
+          <section id="settingsPanel-appearance" class="wo-settings-group" role="tabpanel" aria-labelledby="settingsTab-appearance">
             <div class="wo-setting-row">
               <label for="settingTheme">Theme</label>
               <select id="settingTheme">
@@ -896,44 +908,48 @@
               </select>
             </div>
             <div class="wo-setting-row">
-              <label for="settingFontSize">Body Size (<span id="settingFontSizeVal">19</span>px)</label>
+              <label for="settingFontSize">Text size (<span id="settingFontSizeVal">19</span>px)</label>
               <input id="settingFontSize" type="range" min="15" max="23" step="1" value="19" />
             </div>
-            <div class="wo-setting-row">
-              <label for="settingAudio">Tactile Audio Ticks</label>
-              <input id="settingAudio" type="checkbox" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingHighContrast">High-contrast controls and secondary text</label>
-              <input id="settingHighContrast" type="checkbox" />
-            </div>
+            <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" />
             </div>
-            <div class="wo-setting-row">
-              <label for="settingSmartTypography">Smart Typography (Curly quotes, em/en dashes, ellipsis)</label>
-              <input id="settingSmartTypography" type="checkbox" checked />
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingHighContrast" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingHighContrast">High-contrast controls and secondary text</label>
             </div>
-            <div class="wo-setting-row">
-              <label for="settingSpellcheck">Spellcheck (Editorial underline &amp; right-click suggestions)</label>
-              <input id="settingSpellcheck" type="checkbox" checked />
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingMinimalChrome">Minimal chrome: hide the toolbar (Ctrl+Shift+M)</label>
             </div>
-            <div class="wo-setting-row">
-              <span class="wo-setting-status">Apply across existing draft text</span>
-              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingMinimalChrome">Minimise Chrome &amp; Toolbar (Ctrl+Shift+M)</label>
-              <input id="settingMinimalChrome" type="checkbox" />
-            </div>
-            <div id="framelessSettingRow" class="wo-setting-row wo-hidden">
-              <label for="settingFramelessWindow">Frameless OS Window Frame (Desktop App)</label>
-              <input id="settingFramelessWindow" type="checkbox" />
+            <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
+              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingFramelessWindow">Frameless window (desktop app)</label>
             </div>
           </section>
 
-          <section class="wo-settings-group">
+          <section id="settingsPanel-writing" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-writing">
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingSmartTypography" class="wo-switch" type="checkbox" role="switch" checked />
+              <label for="settingSmartTypography">Smart typography (curly quotes, dashes, ellipsis)</label>
+            </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingSpellcheck" class="wo-switch" type="checkbox" role="switch" checked />
+              <label for="settingSpellcheck">Spellcheck (underline and right-click suggestions)</label>
+            </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingAudio">Typing sounds</label>
+            </div>
+            <div class="wo-setting-row">
+              <span class="wo-setting-status">Apply smart typography to the text already written</span>
+              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
+            </div>
+          </section>
+
+          <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
             <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
             <p class="wo-setting-note">
               Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.
@@ -977,14 +993,28 @@
             </div>
           </section>
 
-          <section class="wo-settings-group" aria-labelledby="shortcutsHeading">
-            <h3 id="shortcutsHeading">Shortcuts</h3>
-            <ul id="shortcutsList" class="wo-shortcuts"></ul>
+          <section id="settingsPanel-publishing" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-publishing">
+            <p class="wo-setting-note">Your blog (Ghost) and LinkedIn are set up where you publish: Publish Studio keeps each connection, and its keys stay in memory for this session only.</p>
+            <div class="wo-setting-row">
+              <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish Studio</button>
+            </div>
           </section>
+
+          <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
+            <ul id="shortcutsList" class="wo-shortcuts" aria-label="Shortcuts"></ul>
+          </section>
+
+          <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
+            <p class="wo-setting-note">Drafts are saved as you write, on this device only. A backup is one working .md file per draft, alternatives and ghosts included, in a .zip.</p>
+            <div class="wo-setting-row">
+              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
+            </div>
+          </section>
+        </div>
         </div>
 
         <div class="wo-modal-foot">
-          <button id="saveSettingsBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Done</button>
+          <button id="saveSettingsBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
         </div>
       </div>
     </div>

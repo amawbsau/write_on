@@ -11,6 +11,7 @@ var UNIT = [
   'tests/commands.test.js',
   'tests/find.test.js',
   'tests/alternatives.test.js',
+  'tests/settings-view.test.js',
   'tests/electron-navigation.test.js',
   'tests/architecture.test.js',
   'tests/prove.test.js',
@@ -30,7 +31,8 @@ var DOM = [
   'tests/palette.e2e.test.js',
   'tests/find.e2e.test.js',
   'tests/alternatives.e2e.test.js',
-  'tests/shortcuts.e2e.test.js'
+  'tests/shortcuts.e2e.test.js',
+  'tests/settings.e2e.test.js'
 ];
 
 module.exports = {

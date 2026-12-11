@@ -2359,7 +2359,7 @@ html[data-hl="pencil"] .wo-alt.is-open {
 .wo-modal-foot {
   border-bottom: none;
   border-top: 1px solid var(--wo-border);
-  justify-content: flex-end;
+  justify-content: flex-end;  gap: 8px;
 }
 
 .wo-modal-head h2 {
@@ -2476,6 +2476,148 @@ html[data-hl="pencil"] .wo-alt.is-open {
   font-family: var(--wo-font-sans);
   font-size: 12px;
   color: var(--wo-ink-soft);
+}
+
+/* Settings in sections (slice 8): a section list beside one section at a time. */
+.wo-settings-modal {
+  width: 760px;
+  height: min(660px, 90vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wo-settings-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.wo-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 172px;
+  padding: 12px 8px;
+  border-right: 1px solid var(--wo-border);
+  background: var(--wo-chrome);
+}
+
+.wo-settings-tab {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wo-ink-muted);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  padding: 7px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.wo-settings-tab[aria-selected="true"] {
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  box-shadow: inset 3px 0 0 var(--wo-accent);
+}
+
+.wo-settings-panels {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* The text size slider's live sample, in the page's type at the chosen size. */
+.wo-settings-modal input[type="range"] {
+  accent-color: var(--wo-accent);
+}
+
+.wo-size-sample {
+  margin: 0 0 8px;
+  font-family: var(--wo-editor-font);
+  font-size: var(--wo-editor-size);
+  line-height: 1.5;
+  color: var(--wo-ink);
+}
+
+/* On/off settings are switches, each just before its label. */
+.wo-setting-row.wo-setting-switch {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.wo-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--wo-border-strong);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.wo-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--wo-sheet);
+  transition: transform 0.12s ease;
+}
+
+.wo-switch:checked {
+  background: var(--wo-accent);
+}
+
+.wo-switch:checked::before {
+  transform: translateX(14px);
+}
+
+@media (max-width: 600px) {
+  .wo-settings-layout {
+    flex-direction: column;
+  }
+
+  .wo-settings-nav {
+    flex: 0 0 auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 6px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--wo-border);
+  }
+
+  .wo-settings-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .wo-settings-tab[aria-selected="true"] {
+    box-shadow: inset 0 -3px 0 var(--wo-accent);
+  }
+
+  /* Publish Studio: each label above its input, the input full width. */
+  .wo-publish-modal .wo-setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .wo-publish-modal .wo-setting-row select,
+  .wo-publish-modal .wo-setting-row input[type="text"],
+  .wo-publish-modal .wo-setting-row input[type="password"] {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 /* Toast Notifications */
@@ -3444,6 +3586,11 @@ html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after 
   gap: 6px;
   padding: 10px 18px 0;
   border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-pub-tabs .wo-alt-tab {
+  font-size: 13px;
+  padding: 6px 10px;
 }
 
 .wo-cors-details {
@@ -4537,7 +4684,7 @@ html[data-high-contrast="on"] select:focus-visible {
             </div>
             <div class="wo-setting-row">
               <label for="ghostApiKeyInput">Admin API Key</label>
-              <input id="ghostApiKeyInput" type="password" placeholder="key_id:hex_secret (Settings -> Integrations)" autocomplete="off" />
+              <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
             </div>
             <div class="wo-setting-row">
               <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
@@ -4688,17 +4835,29 @@ html[data-high-contrast="on"] select:focus-visible {
       </div>
     </div>
 
-    <!-- Settings Modal -->
+    <!-- Settings Modal: a section list and one section at a time; changes apply as they are made -->
     <div id="settingsModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
-      <div class="wo-modal">
+      <div class="wo-modal wo-settings-modal">
         <div class="wo-modal-head">
-          <h2 id="settingsHeading">Settings</h2>
+          <div>
+            <h2 id="settingsHeading">Settings</h2>
+            <span class="wo-setting-status">Changes apply as you make them.</span>
+          </div>
           <button id="closeSettingsBtn" class="wo-icon-btn" type="button" aria-label="Close settings">×</button>
         </div>
 
-        <div class="wo-modal-body">
-          <section class="wo-settings-group">
-            <h3>Page &amp; Feel</h3>
+        <div class="wo-settings-layout">
+          <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+            <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
+            <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
+            <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
+            <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
+            <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
+            <button id="settingsTab-drafts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-drafts" aria-selected="false" tabindex="-1">Drafts &amp; backup</button>
+          </div>
+
+        <div class="wo-modal-body wo-settings-panels">
+          <section id="settingsPanel-appearance" class="wo-settings-group" role="tabpanel" aria-labelledby="settingsTab-appearance">
             <div class="wo-setting-row">
               <label for="settingTheme">Theme</label>
               <select id="settingTheme">
@@ -4733,44 +4892,48 @@ html[data-high-contrast="on"] select:focus-visible {
               </select>
             </div>
             <div class="wo-setting-row">
-              <label for="settingFontSize">Body Size (<span id="settingFontSizeVal">19</span>px)</label>
+              <label for="settingFontSize">Text size (<span id="settingFontSizeVal">19</span>px)</label>
               <input id="settingFontSize" type="range" min="15" max="23" step="1" value="19" />
             </div>
-            <div class="wo-setting-row">
-              <label for="settingAudio">Tactile Audio Ticks</label>
-              <input id="settingAudio" type="checkbox" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingHighContrast">High-contrast controls and secondary text</label>
-              <input id="settingHighContrast" type="checkbox" />
-            </div>
+            <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" />
             </div>
-            <div class="wo-setting-row">
-              <label for="settingSmartTypography">Smart Typography (Curly quotes, em/en dashes, ellipsis)</label>
-              <input id="settingSmartTypography" type="checkbox" checked />
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingHighContrast" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingHighContrast">High-contrast controls and secondary text</label>
             </div>
-            <div class="wo-setting-row">
-              <label for="settingSpellcheck">Spellcheck (Editorial underline &amp; right-click suggestions)</label>
-              <input id="settingSpellcheck" type="checkbox" checked />
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingMinimalChrome">Minimal chrome: hide the toolbar (Ctrl+Shift+M)</label>
             </div>
-            <div class="wo-setting-row">
-              <span class="wo-setting-status">Apply across existing draft text</span>
-              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingMinimalChrome">Minimise Chrome &amp; Toolbar (Ctrl+Shift+M)</label>
-              <input id="settingMinimalChrome" type="checkbox" />
-            </div>
-            <div id="framelessSettingRow" class="wo-setting-row wo-hidden">
-              <label for="settingFramelessWindow">Frameless OS Window Frame (Desktop App)</label>
-              <input id="settingFramelessWindow" type="checkbox" />
+            <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
+              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingFramelessWindow">Frameless window (desktop app)</label>
             </div>
           </section>
 
-          <section class="wo-settings-group">
+          <section id="settingsPanel-writing" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-writing">
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingSmartTypography" class="wo-switch" type="checkbox" role="switch" checked />
+              <label for="settingSmartTypography">Smart typography (curly quotes, dashes, ellipsis)</label>
+            </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingSpellcheck" class="wo-switch" type="checkbox" role="switch" checked />
+              <label for="settingSpellcheck">Spellcheck (underline and right-click suggestions)</label>
+            </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingAudio">Typing sounds</label>
+            </div>
+            <div class="wo-setting-row">
+              <span class="wo-setting-status">Apply smart typography to the text already written</span>
+              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
+            </div>
+          </section>
+
+          <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
             <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
             <p class="wo-setting-note">
               Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.
@@ -4814,14 +4977,28 @@ html[data-high-contrast="on"] select:focus-visible {
             </div>
           </section>
 
-          <section class="wo-settings-group" aria-labelledby="shortcutsHeading">
-            <h3 id="shortcutsHeading">Shortcuts</h3>
-            <ul id="shortcutsList" class="wo-shortcuts"></ul>
+          <section id="settingsPanel-publishing" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-publishing">
+            <p class="wo-setting-note">Your blog (Ghost) and LinkedIn are set up where you publish: Publish Studio keeps each connection, and its keys stay in memory for this session only.</p>
+            <div class="wo-setting-row">
+              <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish Studio</button>
+            </div>
           </section>
+
+          <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
+            <ul id="shortcutsList" class="wo-shortcuts" aria-label="Shortcuts"></ul>
+          </section>
+
+          <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
+            <p class="wo-setting-note">Drafts are saved as you write, on this device only. A backup is one working .md file per draft, alternatives and ghosts included, in a .zip.</p>
+            <div class="wo-setting-row">
+              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
+            </div>
+          </section>
+        </div>
         </div>
 
         <div class="wo-modal-foot">
-          <button id="saveSettingsBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Done</button>
+          <button id="saveSettingsBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
         </div>
       </div>
     </div>
@@ -12046,6 +12223,38 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Settings view
+ * How the arrow keys move along Settings' section list (docs/reviews/2026-12-11-ui-slices.md,
+ * slice 8): the section list is a set of tabs, and the arrows, Home and End move between them.
+ */
+(function (root) {
+  'use strict';
+
+  var STEPS = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+
+  /**
+   * The section the key moves to from the one at index, in a list of count: the arrows step
+   * and wrap, Home and End go to the ends. -1 for any other key or an empty list.
+   */
+  function tabAfter(index, count, key) {
+    if (count < 1) return -1;
+    if (key === 'Home') return 0;
+    if (key === 'End') return count - 1;
+    var step = STEPS[key];
+    if (!step) return -1;
+    return (index + step + count) % count;
+  }
+
+  var WriteOnSettingsView = { tabAfter: tabAfter };
+
+  root.WriteOnSettingsView = WriteOnSettingsView;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnSettingsView;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -12196,6 +12405,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
+  var SettingsView = globalThis.WriteOnSettingsView;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -18715,6 +18925,38 @@ html[data-high-contrast="on"] select:focus-visible {
     });
   }
 
+  /** Show one section of Settings and mark its place in the section list. */
+  function showSettingsSection(tab) {
+    var tabs = el('settingsSections').querySelectorAll('[role="tab"]');
+    for (var i = 0; i < tabs.length; i += 1) {
+      var on = tabs[i] === tab;
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      tabs[i].tabIndex = on ? 0 : -1;
+      el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
+    }
+  }
+
+  function bindSettingsSections() {
+    var list = el('settingsSections');
+    list.addEventListener('click', function (ev) {
+      var tab = ev.target.closest('[role="tab"]');
+      if (tab) showSettingsSection(tab);
+    });
+    list.addEventListener('keydown', function (ev) {
+      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+      var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
+      if (next === -1) return;
+      ev.preventDefault();
+      showSettingsSection(tabs[next]);
+      tabs[next].focus();
+    });
+    el('settingsPublishBtn').addEventListener('click', function () {
+      closeAccessibleModal('settingsModal');
+      el('publishModalBtn').click();
+    });
+    el('settingsBackupBtn').addEventListener('click', backupAllDrafts);
+  }
+
   /** The Shortcuts list in Settings: every registered shortcut, each key once. */
   function renderShortcutsList() {
     var list = el('shortcutsList');
@@ -21852,6 +22094,7 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 
   function init() {
+    bindSettingsSections();
     loadFromStorage();
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
