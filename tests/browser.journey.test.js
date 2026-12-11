@@ -116,7 +116,7 @@ test('with localStorage full, the newer recovery copy wins over the stale local 
   }
 });
 
-test('on a phone, every item in More reaches its tool, and nothing is wider than the screen', async function () {
+test('on a phone, More reaches File, Equation and Settings, and nothing is wider than the screen', async function () {
   var s = await openApp(PHONE);
   try {
     assert.equal(await visible(s.page, 'mobileMoreBtn'), true);
@@ -125,12 +125,9 @@ test('on a phone, every item in More reaches its tool, and nothing is wider than
     });
     assert.ok(width.page <= width.screen, 'no sideways scrolling: ' + JSON.stringify(width));
     var items = [
-      ['mobileOverflowBtn', 'overflowDrawer'],
-      ['mobileLabBtn', 'labDrawer'],
       ['mobileFileBtn', 'fileMenu'],
       ['mobileMathBtn', 'mathPopover'],
-      ['mobileSettingsBtn', 'settingsModal'],
-      ['mobilePublishBtn', 'publishModal']
+      ['mobileSettingsBtn', 'settingsModal']
     ];
     for (var i = 0; i < items.length; i += 1) {
       await s.page.keyboard.press('Escape');
@@ -229,8 +226,8 @@ test('in minimal chrome, Drafts in the HUD opens a painted drafts sidebar', asyn
 /** The toolbar buttons a person can see: those whose box is not empty and not hidden by CSS. */
 function toolbarButtonBoxes(page) {
   return page.evaluate(function () {
-    var bar = document.querySelector('.wo-topbar');
-    return Array.prototype.filter.call(bar.querySelectorAll('button, input'), function (n) {
+    var controls = document.querySelectorAll('.wo-topbar button, .wo-topbar input, #mobileBar button');
+    return Array.prototype.filter.call(controls, function (n) {
       return n.checkVisibility() && n.getBoundingClientRect().width > 0;
     }).map(function (n) {
       var r = n.getBoundingClientRect();
@@ -251,7 +248,7 @@ function toolbarButtonBoxes(page) {
         assert.ok(b.hit, b.id + ' is not covered by another control');
       });
       var ids = boxes.map(function (b) { return b.id; });
-      assert.ok(ids.indexOf('draftsMenuBtn') !== -1, 'Drafts is in the toolbar');
+      assert.ok(ids.indexOf('draftsMenuBtn') !== -1, 'Drafts is in the toolbar (on a phone, the bottom bar)');
       if (ids.indexOf('settingsBtn') !== -1) {
         await s.page.click('#settingsBtn');
       } else {
@@ -989,4 +986,208 @@ function publishGeometry(page) {
       await s.context.close();
     }
   });
+});
+
+/* Slice 10b: the phone layout (docs/reviews/2026-12-11-ui-slices.md, mockup 7). */
+
+var PHONE_BAR = ['draftsMenuBtn', 'mobileBarOverflowBtn', 'mobileBarLabBtn', 'mobileFormatBtn', 'mobileMoreBtn'];
+
+/** A box for each id: where it is, whether it is shown and whether it is painted at its centre. */
+function boxesOf(page, ids) {
+  return page.evaluate(function (list) {
+    return list.map(function (i) {
+      var n = document.getElementById(i);
+      var r = n.getBoundingClientRect();
+      var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        id: i, left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height,
+        shown: n.checkVisibility(), hit: Boolean(hit) && n.contains(hit),
+        inTopbar: Boolean(n.closest('.wo-topbar')), inBar: Boolean(n.closest('#mobileBar')),
+        vw: window.innerWidth, vh: window.innerHeight
+      };
+    });
+  }, ids);
+}
+
+function onScreen(b) {
+  return b.shown && b.left >= 0 && b.right <= b.vw && b.top >= 0 && b.bottom <= b.vh;
+}
+
+test('on a phone, the top bar shows the whole title of a short draft, the saved dot and Publish', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.fill('#docTitleInput', 'A short essay on walking');
+    await s.page.keyboard.press('Enter');
+    var b = await boxesOf(s.page, ['docTitleInput', 'saveStatus', 'publishModalBtn']);
+    b.forEach(function (x) { assert.ok(onScreen(x) && x.inTopbar && x.hit, x.id + ' is on screen in the top bar: ' + JSON.stringify(x)); });
+    assert.equal(await s.page.evaluate(function () {
+      var t = document.getElementById('docTitleInput');
+      return t.scrollWidth <= t.clientWidth;
+    }), true, 'the whole title shows');
+    assert.ok(b[1].width <= 16 && b[1].height <= 16, 'the save status is a dot: ' + JSON.stringify(b[1]));
+    assert.ok(b[2].width >= 44 && b[2].height >= 44, 'Publish is a 44 px target');
+    assert.equal(await s.page.getAttribute('#saveStatus', 'aria-live'), 'polite', 'the dot still says what it means');
+    await s.page.click('#publishModalBtn');
+    assert.equal(await visible(s.page, 'publishModal'), true, 'Publish opens');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, the bottom bar holds Drafts, Overflow, Lab, Format and More as 44 px targets', async function () {
+  var s = await openApp(PHONE);
+  try {
+    var boxes = await boxesOf(s.page, PHONE_BAR);
+    boxes.forEach(function (b) {
+      assert.ok(b.inBar && !b.inTopbar, b.id + ' is in the bottom bar');
+      assert.ok(onScreen(b) && b.hit, b.id + ' is on screen and not covered: ' + JSON.stringify(b));
+      assert.ok(b.width >= 44 && b.height >= 44, b.id + ' is at least 44 x 44: ' + JSON.stringify(b));
+    });
+    for (var i = 1; i < boxes.length; i += 1) assert.ok(boxes[i].left >= boxes[i - 1].right, 'in order: ' + boxes[i].id);
+    assert.ok(boxes[0].bottom >= boxes[0].vh - 12, 'the bar sits at the foot of the screen');
+    await addParagraph(s.page, 'The last paragraph of the draft');
+    await s.page.evaluate(function () { var sc = document.querySelector('.wo-page-scroll'); sc.scrollTop = sc.scrollHeight; });
+    assert.equal(await paintedAtCentre(s.page, 'addParagraphBtn'), true, 'the page foot clears the bar');
+    var opens = [['mobileBarOverflowBtn', 'overflowDrawer'], ['mobileBarLabBtn', 'labDrawer']];
+    for (var j = 0; j < opens.length; j += 1) {
+      await s.page.keyboard.press('Escape');
+      await s.page.click('#' + opens[j][0]);
+      assert.equal(await visible(s.page, opens[j][1]), true, opens[j][0] + ' opens ' + opens[j][1]);
+      assert.equal(await paintedAtCentre(s.page, 'mobileBarLabBtn'), true, 'the bar stays usable with a drawer open');
+    }
+    await s.page.click('#mobileBarLabBtn');
+    assert.equal(await visible(s.page, 'labDrawer'), false, 'Lab again closes the Lab');
+    await openDraftsFrom(s.page, 'draftsMenuBtn');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, the bottom bar is back in the toolbar when the window widens', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.setViewportSize({ width: 1280, height: 860 });
+    await s.page.waitForFunction(function () { return Boolean(document.querySelector('.wo-topbar #draftsMenuBtn')); });
+    var b = await boxesOf(s.page, ['draftsMenuBtn', 'mobileMoreBtn']);
+    assert.ok(b[0].inTopbar && b[0].shown, 'Drafts is back in the toolbar');
+    assert.ok(b[1].inTopbar && !b[1].shown, 'More is back in the toolbar, hidden on a desktop');
+    assert.equal(await visible(s.page, 'mobileBar'), false, 'no bottom bar on a desktop');
+    await s.page.setViewportSize(PHONE);
+    await s.page.waitForFunction(function () { return Boolean(document.querySelector('#mobileBar #draftsMenuBtn')); });
+    assert.equal((await boxesOf(s.page, ['draftsMenuBtn']))[0].inBar, true, 'and in the bar again on a phone');
+  } finally {
+    await s.context.close();
+  }
+});
+
+var MORE_ITEMS = [
+  ['mobileStatsBtn', function () { return !document.getElementById('statsPopover').classList.contains('wo-hidden'); }],
+  ['mobileSourceBtn', function () { return window.WriteOnApp.getState().sourceMode === true; }],
+  ['mobileSpineBtn', function () { return window.WriteOnApp.getState().spineView === true; }],
+  ['mobileEarBtn', function () { return window.WriteOnApp.getState().earState.active === true; }],
+  ['mobileMathBtn', function () { return !document.getElementById('mathPopover').classList.contains('wo-hidden'); }],
+  ['mobileFileBtn', function () { return document.getElementById('fileMenu').checkVisibility(); }],
+  ['mobileSettingsBtn', function () { return document.getElementById('settingsModal').checkVisibility(); }]
+];
+
+test('on a phone, More opens a sheet in three groups above the bottom bar', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.click('#mobileMoreBtn');
+    var sheet = await s.page.evaluate(function () {
+      var n = document.getElementById('mobileActions');
+      var r = n.getBoundingClientRect();
+      var bar = document.getElementById('mobileBar').getBoundingClientRect();
+      var groups = Array.prototype.filter.call(n.querySelectorAll('.wo-mobile-group-label'), function (g) {
+        return g.checkVisibility();
+      }).map(function (g) { return g.textContent.trim(); });
+      var items = Array.prototype.filter.call(n.querySelectorAll('button'), function (b) {
+        return b.checkVisibility();
+      }).map(function (b) { return b.id; });
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, barTop: bar.top, vw: window.innerWidth, groups: groups, items: items };
+    });
+    assert.deepEqual(sheet.groups, ['Read & review', 'Insert', 'File']);
+    assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
+    assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
+    assert.deepEqual(sheet.items, ['mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
+      'mobileImageBtn', 'mobileMathBtn', 'mobileFileBtn', 'mobileSettingsBtn'],
+    'Overflow, Lab and Publish are in the bars, not in More');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+MORE_ITEMS.forEach(function (item) {
+  test('on a phone, More > ' + item[0] + ' reaches its tool', async function () {
+    var s = await openApp(PHONE);
+    try {
+      await s.page.click('#mobileMoreBtn');
+      await s.page.click('#' + item[0]);
+      assert.equal(await s.page.evaluate(item[1]), true, item[0] + ' reaches its tool');
+      assert.equal(await visible(s.page, 'mobileActions'), false, 'More closes');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('on a phone, More > Insert Image asks for an image', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.click('#mobileMoreBtn');
+    var chooser = s.page.waitForEvent('filechooser');
+    await s.page.click('#mobileImageBtn');
+    assert.ok(await chooser, 'the file chooser opens');
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, the words and target open on screen from More', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await s.page.click('#mobileMoreBtn');
+    await s.page.click('#mobileStatsBtn');
+    var b = (await boxesOf(s.page, ['statsPopover']))[0];
+    assert.ok(onScreen(b), 'the statistics fit the screen: ' + JSON.stringify(b));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on a phone, Format opens bold, italic, ghost and alternative for the word at the caret', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await addParagraph(s.page, 'Walking clears the head');
+    var target = s.page.locator('.wo-editable', { hasText: 'Walking clears the head' });
+    await target.click();
+    await s.page.evaluate(function () {
+      var ed = Array.prototype.filter.call(document.querySelectorAll('.wo-editable'), function (e) {
+        return e.textContent.indexOf('Walking clears') !== -1;
+      })[0];
+      var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+      var node = walker.nextNode();
+      var r = document.createRange();
+      r.setStart(node, node.nodeValue.indexOf('clears') + 2);
+      r.collapse(true);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    });
+    await s.page.click('#mobileFormatBtn');
+    var b = await boxesOf(s.page, ['selectionToolbar', 'selBoldBtn', 'selItalicBtn', 'selGhostBtn', 'selAltBtn']);
+    b.forEach(function (x) { assert.ok(onScreen(x), x.id + ' is shown on screen: ' + JSON.stringify(x)); });
+    await s.page.click('#selBoldBtn');
+    assert.equal(await s.page.evaluate(function () {
+      return JSON.stringify(window.WriteOnApp.getDoc().blocks).indexOf('**clears**') !== -1;
+    }), true, 'the word at the caret is bold');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
 });

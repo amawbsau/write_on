@@ -8868,6 +8868,56 @@
     }
   }
 
+  /*
+   * The phone layout (640 px and below): Drafts and More leave the toolbar for the bottom bar,
+   * each just before its slot there, and go back to where they were when the window widens.
+   * The same elements move, so their ids, listeners and shortcuts stay as they are.
+   */
+  var PHONE_BAR_QUERY = '(max-width: 640px)';
+  var phoneBarHomes = {};
+
+  function placeInPhoneBar(id, onPhone) {
+    var node = el(id);
+    var slot = document.querySelector('[data-phone-slot="' + id + '"]');
+    if (!phoneBarHomes[id]) {
+      phoneBarHomes[id] = document.createComment(id + ' (toolbar)');
+      node.parentNode.insertBefore(phoneBarHomes[id], node);
+    }
+    var mark = onPhone ? slot : phoneBarHomes[id];
+    mark.parentNode.insertBefore(node, mark);
+  }
+
+  function syncPhoneBar() {
+    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_BAR_QUERY).matches;
+    placeInPhoneBar('draftsMenuBtn', onPhone);
+    placeInPhoneBar('mobileMoreBtn', onPhone);
+  }
+
+  /** The whole text of the paragraph with the caret, when the caret is not on a word. */
+  function activeParagraphSelection() {
+    var editable = state.activeBlockId
+      ? el('editorContainer').querySelector('.wo-editable[data-block-id="' + state.activeBlockId + '"]')
+      : null;
+    if (!editable || !editable.textContent.trim()) return null;
+    var range = document.createRange();
+    range.selectNodeContents(editable);
+    return { range: range };
+  }
+
+  /** Format, on a phone: the selection toolbar (bold, italic, ghost, alternative) for the words at the caret. */
+  function openFormatAtCaret() {
+    closeAllPopoversExcept(null);
+    var info = expandCaretToWordIfCollapsed() || activeParagraphSelection();
+    if (!info) {
+      showToast('Put the caret in a paragraph to format it');
+      return;
+    }
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(info.range);
+    updateSelectionToolbar();
+  }
+
   function bindUi() {
     // Topbar menus
     wireAccessibleMenu('fileMenuBtn', 'fileMenu');
@@ -8885,7 +8935,10 @@
       panel.classList.toggle('wo-hidden', !opening);
       el('mobileMoreBtn').setAttribute('aria-expanded', opening ? 'true' : 'false');
       if (opening) {
-        var first = panel.querySelector('button');
+        var shownItems = Array.prototype.filter.call(panel.querySelectorAll('button'), function (b) {
+          return b.getClientRects().length > 0;
+        });
+        var first = shownItems[0] || panel.querySelector('button');
         if (first) first.focus();
       }
     });
@@ -8899,6 +8952,20 @@
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
+    el('mobileStatsBtn').addEventListener('click', function () {
+      closeMobileActions();
+      closeAllPopoversExcept('statsPopover');
+      openMenuInActiveChrome('statsPopover', el('docTitleInput'));
+    });
+    el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleOverflowDrawer(); });
+    el('mobileBarLabBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleLabDrawer(); });
+    el('mobileFormatBtn').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
+    syncPhoneBar();
+    if (typeof window.matchMedia === 'function') {
+      var phoneMq = window.matchMedia(PHONE_BAR_QUERY);
+      if (typeof phoneMq.addEventListener === 'function') phoneMq.addEventListener('change', syncPhoneBar);
+    }
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
       closeAllPopoversExcept(null);
@@ -9762,6 +9829,7 @@
         !t.closest('#insertMathBtn') &&
         !t.closest('#insertImageBtn') &&
         !t.closest('#mobileActions') &&
+        !t.closest('#mobileBar') &&
         !t.closest('#blindSettleModal')
       ) {
         closeAllPopoversExcept(null);
