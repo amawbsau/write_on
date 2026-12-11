@@ -140,6 +140,14 @@ test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and l
     assert.equal(buf.readUInt32BE(20), spec.size, spec.rel + ' PNG height');
   });
 
+  // The offline cache is named after the page it holds, so an installed home-screen app takes
+  // each new build on its next launch instead of keeping the first one it cached.
+  var pwaBuilder = require('../scripts/build-ipad-pwa.js');
+  var sw = fs.readFileSync(path.join(pwaDir, 'sw.js'), 'utf8');
+  assert.ok(sw.includes("var CACHE_NAME = '" + pwaBuilder.cacheName(pwaHtml) + "';"), 'sw.js caches under the page\'s own name');
+  assert.notEqual(pwaBuilder.cacheName(pwaHtml), pwaBuilder.cacheName(pwaHtml + ' '), 'another page, another cache');
+  assert.equal(manifest.background_color, manifest.theme_color, 'the launch screen and the status bar share the paper colour');
+
   assert.ok(fs.existsSync(pwaZip), 'Write_On-ipad-pwa.zip must exist');
   execFileSync('python3', ['-m', 'zipfile', '-t', pwaZip], { stdio: 'pipe' });
 

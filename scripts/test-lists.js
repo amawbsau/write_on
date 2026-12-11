@@ -46,7 +46,7 @@ module.exports = {
   UNIT: UNIT,
   DOM: DOM,
   COVERED: UNIT.concat(DOM),
-  BROWSER: ['tests/browser.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']

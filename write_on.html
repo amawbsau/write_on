@@ -586,8 +586,10 @@ body {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.wo-title-input:hover {
-  border-color: var(--wo-border);
+@media (hover: hover) and (pointer: fine) {
+  .wo-title-input:hover {
+    border-color: var(--wo-border);
+  }
 }
 
 .wo-title-input:focus {
@@ -651,10 +653,15 @@ body {
   color: var(--wo-ink-muted);
 }
 
-.wo-btn-ghost:hover,
 .wo-btn-ghost.is-active {
   background: var(--wo-chrome-hover);
   color: var(--wo-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-btn-ghost:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
 }
 
 .wo-btn-ghost.is-active {
@@ -667,8 +674,10 @@ body {
   color: var(--wo-ink);
 }
 
-.wo-btn-outline:hover {
-  border-color: var(--wo-ink-muted);
+@media (hover: hover) and (pointer: fine) {
+  .wo-btn-outline:hover {
+    border-color: var(--wo-ink-muted);
+  }
 }
 
 .wo-btn-accent {
@@ -676,8 +685,10 @@ body {
   color: #ffffff;
 }
 
-.wo-btn-accent:hover {
-  background: var(--wo-accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .wo-btn-accent:hover {
+    background: var(--wo-accent-hover);
+  }
 }
 
 .wo-icon-btn {
@@ -695,9 +706,11 @@ body {
   line-height: 1;
 }
 
-.wo-icon-btn:hover {
-  background: var(--wo-chrome-hover);
-  color: var(--wo-ink);
+@media (hover: hover) and (pointer: fine) {
+  .wo-icon-btn:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
 }
 
 .wo-icon-btn-sm {
@@ -767,9 +780,11 @@ body {
   background: var(--wo-danger);
 }
 
-.wo-stats-pill:hover {
-  border-color: var(--wo-border-strong);
-  color: var(--wo-ink);
+@media (hover: hover) and (pointer: fine) {
+  .wo-stats-pill:hover {
+    border-color: var(--wo-border-strong);
+    color: var(--wo-ink);
+  }
 }
 
 /* Dropdown Menus */
@@ -902,8 +917,10 @@ body {
   box-shadow: inset 3px 0 0 var(--wo-accent);
 }
 
-.wo-draft-select:hover {
-  background: var(--wo-accent-wash);
+@media (hover: hover) and (pointer: fine) {
+  .wo-draft-select:hover {
+    background: var(--wo-accent-wash);
+  }
 }
 
 .wo-draft-select-head {
@@ -966,8 +983,10 @@ body {
   cursor: pointer;
 }
 
-.wo-menu-item:hover {
-  background: var(--wo-chrome);
+@media (hover: hover) and (pointer: fine) {
+  .wo-menu-item:hover {
+    background: var(--wo-chrome);
+  }
 }
 
 .wo-menu-item kbd {
@@ -1183,8 +1202,10 @@ body {
   transition: color 0.15s ease;
 }
 
-.wo-block.is-ghosted:hover .wo-editable {
-  color: var(--wo-ink-muted);
+@media (hover: hover) and (pointer: fine) {
+  .wo-block.is-ghosted:hover .wo-editable {
+    color: var(--wo-ink-muted);
+  }
 }
 
 .wo-block.is-lab-warn {
@@ -1225,15 +1246,21 @@ body {
   transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 
-.wo-block:hover .wo-gutter-btn,
 .wo-block:focus-within .wo-gutter-btn,
 .wo-gutter-btn.has-badge {
   opacity: 1;
 }
+@media (hover: hover) and (pointer: fine) {
+  .wo-block:hover .wo-gutter-btn {
+    opacity: 1;
+  }
+}
 
-.wo-gutter-btn:hover {
-  background: var(--wo-chrome);
-  color: var(--wo-ink);
+@media (hover: hover) and (pointer: fine) {
+  .wo-gutter-btn:hover {
+    background: var(--wo-chrome);
+    color: var(--wo-ink);
+  }
 }
 
 .wo-gutter-btn.has-alts {
@@ -1373,9 +1400,13 @@ html .wo-editable .wo-ghost::spelling-error {
   overflow-wrap: normal;
 }
 
-.wo-alt:hover,
 .wo-alt.is-open {
   background: var(--wo-accent-wash-strong);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-alt:hover {
+    background: var(--wo-accent-wash-strong);
+  }
 }
 
 html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)),
@@ -1392,20 +1423,30 @@ html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
   opacity: 0.85;
 }
 
-html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
 html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
-.wo-marker-sample[data-hl="dotted"] .wo-alt:hover,
 .wo-marker-sample[data-hl="dotted"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px solid var(--wo-accent);
 }
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="dotted"] .wo-alt:hover {
+    background: var(--wo-chrome);
+    border-bottom: 1.5px solid var(--wo-accent);
+  }
+}
 
-html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
 html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
-.wo-marker-sample[data-hl="dotted"] .wo-alt:hover .wo-alt-badge,
 .wo-marker-sample[data-hl="dotted"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+  .wo-marker-sample[data-hl="dotted"] .wo-alt:hover .wo-alt-badge {
+    color: var(--wo-accent);
+    opacity: 1;
+  }
 }
 
 html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)),
@@ -1421,19 +1462,28 @@ html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
   color: var(--wo-ink-muted);
 }
 
-html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
 html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
-.wo-marker-sample[data-hl="slip"] .wo-alt:hover,
 .wo-marker-sample[data-hl="slip"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px solid var(--wo-accent);
 }
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="slip"] .wo-alt:hover {
+    background: var(--wo-chrome);
+    border-bottom: 1.5px solid var(--wo-accent);
+  }
+}
 
-html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
 html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
-.wo-marker-sample[data-hl="slip"] .wo-alt:hover .wo-alt-badge,
 .wo-marker-sample[data-hl="slip"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="slip"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+  .wo-marker-sample[data-hl="slip"] .wo-alt:hover .wo-alt-badge {
+    color: var(--wo-accent);
+  }
 }
 
 html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)),
@@ -1450,20 +1500,30 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-bad
   opacity: 0.92;
 }
 
-html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
 html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
-.wo-marker-sample[data-hl="superscript"] .wo-alt:hover,
 .wo-marker-sample[data-hl="superscript"] .wo-alt.is-open {
   background: var(--wo-chrome);
   border-bottom: 1.5px dashed var(--wo-accent);
 }
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="superscript"] .wo-alt:hover {
+    background: var(--wo-chrome);
+    border-bottom: 1.5px dashed var(--wo-accent);
+  }
+}
 
-html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
 html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
-.wo-marker-sample[data-hl="superscript"] .wo-alt:hover .wo-alt-badge,
 .wo-marker-sample[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
   color: var(--wo-accent);
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+  .wo-marker-sample[data-hl="superscript"] .wo-alt:hover .wo-alt-badge {
+    color: var(--wo-accent);
+    opacity: 1;
+  }
 }
 
 .wo-alt-badge {
@@ -1566,11 +1626,15 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
   display: inline;
 }
 
-html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
 html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
-.wo-marker-sample[data-hl="squiggle"] .wo-alt:hover,
 .wo-marker-sample[data-hl="squiggle"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="squiggle"] .wo-alt:hover {
+    background-color: var(--wo-chrome);
+  }
 }
 
 /* Fountain-Pen Sketch Stroke */
@@ -1596,11 +1660,15 @@ html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
   display: inline;
 }
 
-html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
 html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
-.wo-marker-sample[data-hl="sketch"] .wo-alt:hover,
 .wo-marker-sample[data-hl="sketch"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="sketch"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="sketch"] .wo-alt:hover {
+    background-color: var(--wo-chrome);
+  }
 }
 
 /* Editorial Pencil + Margin Bracket */
@@ -1625,11 +1693,15 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
   display: inline;
 }
 
-html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
 html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
-.wo-marker-sample[data-hl="pencil"] .wo-alt:hover,
 .wo-marker-sample[data-hl="pencil"] .wo-alt.is-open {
   background-color: var(--wo-chrome);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="pencil"] .wo-alt:hover {
+    background-color: var(--wo-chrome);
+  }
 }
 
 /* Paragraph Left-Margin Vertical Rail & Stacked Dots */
@@ -1679,9 +1751,11 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   transition: color 0.14s ease, background 0.14s ease;
 }
 
-.wo-ghost:hover {
-  background: var(--wo-chrome);
-  color: var(--wo-ink-muted);
+@media (hover: hover) and (pointer: fine) {
+  .wo-ghost:hover {
+    background: var(--wo-chrome);
+    color: var(--wo-ink-muted);
+  }
 }
 
 /* Footer Hints */
@@ -2004,8 +2078,10 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   transition: border-color 0.12s ease;
 }
 
-.wo-finding-card:hover {
-  border-color: var(--wo-accent);
+@media (hover: hover) and (pointer: fine) {
+  .wo-finding-card:hover {
+    border-color: var(--wo-accent);
+  }
 }
 
 .wo-finding-kind,
@@ -2053,8 +2129,10 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   cursor: pointer;
 }
 
-.wo-float-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+@media (hover: hover) and (pointer: fine) {
+  .wo-float-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 
 .wo-float-btn-accent {
@@ -2062,8 +2140,10 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   color: #ffffff;
 }
 
-.wo-float-btn-accent:hover {
-  background: var(--wo-accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .wo-float-btn-accent:hover {
+    background: var(--wo-accent-hover);
+  }
 }
 
 .wo-float-sep {
@@ -2262,11 +2342,17 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   cursor: pointer;
 }
 
-.wo-type-chip:hover,
 .wo-type-chip.is-current {
   border-color: var(--wo-accent);
   color: var(--wo-accent);
   background: var(--wo-accent-wash);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-type-chip:hover {
+    border-color: var(--wo-accent);
+    color: var(--wo-accent);
+    background: var(--wo-accent-wash);
+  }
 }
 
 /* Custom Context Menu */
@@ -2944,9 +3030,13 @@ html[data-chrome="minimal"] .wo-min-hud {
   opacity: 0.72;
 }
 
-.wo-min-dock:hover .wo-min-chip,
 .wo-min-dock:focus-within .wo-min-chip {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-min-dock:hover .wo-min-chip {
+    opacity: 1;
+  }
 }
 
 .wo-min-dock kbd {
@@ -2999,10 +3089,12 @@ html[data-chrome="minimal"] .wo-min-hud {
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.wo-min-chip:hover {
-  background: var(--wo-chrome);
-  border-color: var(--wo-border);
-  color: var(--wo-ink);
+@media (hover: hover) and (pointer: fine) {
+  .wo-min-chip:hover {
+    background: var(--wo-chrome);
+    border-color: var(--wo-border);
+    color: var(--wo-ink);
+  }
 }
 
 .wo-min-chip.is-active {
@@ -3038,14 +3130,18 @@ html[data-chrome="minimal"] .wo-min-hud {
   cursor: pointer;
 }
 
-.wo-win-btn:hover {
-  background: var(--wo-chrome-hover);
-  color: var(--wo-ink);
+@media (hover: hover) and (pointer: fine) {
+  .wo-win-btn:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
 }
 
-.wo-win-close:hover {
-  background: var(--wo-danger);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .wo-win-close:hover {
+    background: var(--wo-danger);
+    color: #ffffff;
+  }
 }
 
 /* Without the window's frame, the toolbar is where the window is dragged from (slice 11). */
@@ -3491,11 +3587,17 @@ html[data-writeon="off"] .wo-block.is-ghosted {
   cursor: pointer;
 }
 
-.wo-guide-trim-btn.is-active,
-.wo-guide-trim-btn:hover {
+.wo-guide-trim-btn.is-active {
   border-color: var(--wo-accent);
   color: var(--wo-accent);
   background: var(--wo-accent-wash);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-guide-trim-btn:hover {
+    border-color: var(--wo-accent);
+    color: var(--wo-accent);
+    background: var(--wo-accent-wash);
+  }
 }
 
 .wo-walkthrough-bar {
@@ -3631,8 +3733,10 @@ html[data-spine="on"] .wo-spine-controls {
   transition: color 0.14s ease;
 }
 
-.wo-block:hover .wo-spine-body {
-  color: var(--wo-ink-muted);
+@media (hover: hover) and (pointer: fine) {
+  .wo-block:hover .wo-spine-body {
+    color: var(--wo-ink-muted);
+  }
 }
 
 .wo-lens-mark {
@@ -3712,8 +3816,10 @@ html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after 
   transition: background 0.12s ease;
 }
 
-.wo-math:hover {
-  background: var(--wo-chrome);
+@media (hover: hover) and (pointer: fine) {
+  .wo-math:hover {
+    background: var(--wo-chrome);
+  }
 }
 
 .wo-math.is-display {
@@ -3965,15 +4071,12 @@ html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after 
   color: var(--wo-ink);
 }
 
-/* iPad & Touch Device Ergonomics */
+/* iPad & Touch Device Ergonomics: by touch, every control is a 44 x 44 target (slice 14). */
 @media (hover: none), (pointer: coarse) {
   .wo-gutter-btn {
     opacity: 0.72;
-    min-width: 32px;
-    min-height: 32px;
   }
   .wo-float-btn {
-    min-height: 36px;
     padding: 6px 10px;
     font-size: 13px;
   }
@@ -3984,16 +4087,10 @@ html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after 
   .wo-menu-item {
     padding: 10px 12px;
   }
-  .wo-icon-btn {
-    min-width: 34px;
-    min-height: 34px;
-  }
 }
 
 html[data-touch="true"] .wo-gutter-btn {
   opacity: 0.72;
-  min-width: 32px;
-  min-height: 32px;
 }
 
 @media (pointer: coarse) {
@@ -4157,8 +4254,9 @@ html[data-high-contrast="on"] select:focus-visible {
   color: var(--wo-ink-soft);
   opacity: var(--wo-ghost-opacity);
 }
-.wo-block.is-ghosted:hover .wo-editable,
-.wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+@media (hover: hover) and (pointer: fine) {
+  .wo-block.is-ghosted:hover .wo-editable, .wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+}
 
 .wo-security-note {
   padding: 9px 10px;
@@ -4262,8 +4360,10 @@ html[data-high-contrast="on"] select:focus-visible {
   font: 600 12px var(--wo-font-sans);
   cursor: pointer;
 }
-.wo-mobile-bar-btn:hover,
 .wo-mobile-bar-btn[aria-expanded="true"] { background: var(--wo-accent-wash); color: var(--wo-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .wo-mobile-bar-btn:hover { background: var(--wo-accent-wash); color: var(--wo-ink); }
+}
 
 @media (min-width: 641px) and (max-width: 1099px) {
   .wo-mobile-group-label { display: block; }
@@ -4346,6 +4446,31 @@ html[data-high-contrast="on"] select:focus-visible {
   text-transform: uppercase;
 }
 .wo-mobile-group-label:first-child { padding-top: 0; }
+
+/* The iPad (slice 14). By touch, every control is a 44 x 44 target at every width; the touch
+ * rules above and the tablet "More" button's 34 px come first, so these win. In a home-screen
+ * app the drawers and the palette keep clear of the status bar and the home indicator. */
+@media (pointer: coarse) {
+  .wo-btn,
+  .wo-icon-btn,
+  .wo-stats-pill,
+  .wo-title-input,
+  .wo-mobile-more-btn,
+  .wo-gutter-btn,
+  .wo-float-btn,
+  .wo-menu-item,
+  .wo-drafts-search,
+  .wo-draft-select { min-width: 44px; min-height: 44px; }
+  .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
+}
+.wo-drawer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+.wo-palette-backdrop { padding-top: max(12vh, calc(16px + env(safe-area-inset-top, 0px))); }
+@media (max-width: 600px) {
+  .wo-palette-backdrop { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+}
+@media (max-width: 640px) {
+  .wo-drawer { padding-bottom: 16px; }
+}
 
   </style>
 </head>

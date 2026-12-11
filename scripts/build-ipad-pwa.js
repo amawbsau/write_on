@@ -2,16 +2,23 @@
 
 var fs = require('fs');
 var path = require('path');
+var crypto = require('crypto');
 var execFileSync = require('child_process').execFileSync;
 var icons = require('./generate-icons.js');
 var singleBuilder = require('./build-single-html.js');
 
-var CACHE_VERSION = 'write-on-ipad-v1';
+/**
+ * The offline cache's name, from the page it holds: a new build is a new cache, so an installed
+ * home-screen app replaces the old one on its next launch (the worker serves from the cache first).
+ */
+function cacheName(pageHtml) {
+  return 'write-on-ipad-' + crypto.createHash('sha256').update(pageHtml).digest('hex').slice(0, 12);
+}
 
-function buildServiceWorkerSource() {
+function buildServiceWorkerSource(pageHtml) {
   return [
     "/* Write_On Offline Service Worker for iPadOS PWA */",
-    "var CACHE_NAME = '" + CACHE_VERSION + "';",
+    "var CACHE_NAME = '" + cacheName(pageHtml || '') + "';",
     "var ASSETS = [",
     "  './',",
     "  './index.html',",
@@ -96,6 +103,8 @@ function buildReadmeContent() {
     '2. Open your HTTPS URL once in iPad **Safari**, wait 2 seconds, then tap **Share -> Add to Home Screen**.',
     '3. From then on, Write_On launches offline in Airplane Mode with your drafts stored locally in both `localStorage` and `IndexedDB`.',
     '',
+    '**Updating:** put the new `Write_On-ipad-pwa/` folder where the old one was (same address). With the iPad online, open Write_On from the Home Screen, close it and open it again: the second launch is the new build. Your drafts stay; there is no need to remove and re-add the icon.',
+    '',
     '---',
     '',
     '## Option 3 — Opening `write_on.html` Directly Without Any Server',
@@ -157,7 +166,7 @@ function buildIpadPwa() {
     ]
   };
   fs.writeFileSync(path.join(outDir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-  fs.writeFileSync(path.join(outDir, 'sw.js'), buildServiceWorkerSource(), 'utf8');
+  fs.writeFileSync(path.join(outDir, 'sw.js'), buildServiceWorkerSource(pwaHtml), 'utf8');
   fs.writeFileSync(path.join(outDir, 'README-iPad.md'), buildReadmeContent(), 'utf8');
 
   var zipPath = path.join(distDir, 'Write_On-ipad-pwa.zip');
@@ -179,5 +188,6 @@ if (require.main === module) {
 
 module.exports = {
   buildIpadPwa: buildIpadPwa,
+  cacheName: cacheName,
   buildServiceWorkerSource: buildServiceWorkerSource
 };

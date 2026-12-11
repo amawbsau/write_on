@@ -1,0 +1,279 @@
+'use strict';
+
+// The iPad look (slice 14, docs/reviews/2026-12-11-ui-slices.md): journeys in Chromium at iPad
+// sizes, with touch (a coarse pointer and no hover) or a trackpad (a fine pointer), the safe
+// areas of a home-screen app, and iPadOS's hardware keyboard. WRITE_ON_CHROMIUM names a Chromium
+// binary when Playwright's own build isn't installed.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var http = require('node:http');
+var path = require('node:path');
+var chromium = require('playwright').chromium;
+
+var HTML = path.resolve(__dirname, '..', 'write_on.html');
+
+// iPad Pro 12.9" and iPad Air, both ways up, and the Split View and Slide Over widths.
+var IPAD = [
+  { name: 'portrait', width: 1024, height: 1366 },
+  { name: 'landscape', width: 1366, height: 1024 },
+  { name: 'Air portrait', width: 820, height: 1180 },
+  { name: 'Air landscape', width: 1180, height: 820 },
+  { name: 'Split View 1/2', width: 678, height: 1024 },
+  { name: 'Split View 2/3', width: 981, height: 1024 },
+  { name: 'Split View 1/3', width: 375, height: 1024 },
+  { name: 'Slide Over', width: 320, height: 1024 }
+];
+// A home-screen app on iPad: the status bar above, the home indicator below.
+var SAFE = { top: 24, bottom: 20, left: 0, right: 0 };
+var IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+
+var server;
+var browser;
+var baseUrl;
+
+test.before(async function () {
+  server = http.createServer(function (req, res) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(fs.readFileSync(HTML));
+  });
+  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
+  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
+  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+});
+
+test.after(async function () {
+  if (browser) await browser.close();
+  if (server) server.close();
+});
+
+/**
+ * The app at an iPad size. `touch` makes the pointer coarse with no hover; `safe` sets the safe
+ * area insets; `ipados` makes the page see iPadOS as Safari reports it (a Mac with touch points).
+ */
+async function openIpad(viewport, opts) {
+  var o = opts || {};
+  var context = await browser.newContext({
+    viewport: { width: viewport.width, height: viewport.height },
+    hasTouch: Boolean(o.touch),
+    userAgent: o.ipados ? IPAD_UA : undefined
+  });
+  if (o.ipados) {
+    await context.addInitScript(function () {
+      Object.defineProperty(Navigator.prototype, 'platform', { get: function () { return 'MacIntel'; } });
+      Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: function () { return 5; } });
+    });
+  }
+  var page = await context.newPage();
+  if (o.safe) {
+    var cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: o.safe });
+  }
+  var errors = [];
+  page.on('pageerror', function (err) { errors.push(err.message); });
+  await page.goto(baseUrl);
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  await page.evaluate(function () {
+    var doc = window.WriteOnApp.getDoc();
+    doc.blocks.push(window.WriteOnCore.createBlock('p', ['A paragraph with its handles']));
+    window.WriteOnApp.switchDraft(doc.id);
+  });
+  return { context: context, page: page, errors: errors };
+}
+
+/** Open a place by clicking its control, wherever the layout has put it. */
+function clickById(page, id) {
+  return page.evaluate(function (i) { document.getElementById(i).click(); }, id);
+}
+
+/**
+ * The controls a finger can reach (shown, on top where they are, not scrolled out of sight)
+ * that fail `bad(rect, viewport)`, as "id left,top,right,bottom". Every scroller is first scrolled
+ * to its end, so what sits at the foot of a list or drawer is checked where it stops.
+ */
+function reachableControls(page, check) {
+  return page.evaluate(function (c) {
+    var bad = new Function('r', 'W', 'H', 'return ' + c);
+    var W = window.innerWidth;
+    var H = window.innerHeight;
+    document.querySelectorAll('*').forEach(function (n) {
+      if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) n.scrollTop = n.scrollHeight;
+    });
+    function scrolledAway(n, r) {
+      for (var p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+        var st = getComputedStyle(p);
+        if (!/auto|scroll|hidden/.test(st.overflowX + st.overflowY)) continue;
+        var pr = p.getBoundingClientRect();
+        if (r.bottom <= pr.top + 1 || r.top >= pr.bottom - 1 || r.right <= pr.left + 1 || r.left >= pr.right - 1) return true;
+      }
+      return false;
+    }
+    var controls = document.querySelectorAll('button, input, select, textarea, [role="button"], [role="tab"]');
+    return Array.prototype.filter.call(controls, function (n) {
+      if (!n.checkVisibility({ visibilityProperty: true })) return false;
+      var r = n.getBoundingClientRect();
+      if (!r.width || !r.height || scrolledAway(n, r)) return false;
+      var x = Math.min(W - 1, Math.max(0, r.left + r.width / 2));
+      var y = Math.min(H - 1, Math.max(0, r.top + r.height / 2));
+      var top = document.elementFromPoint(x, y);
+      if (!top || !(top === n || n.contains(top) || top.contains(n))) return false;
+      return bad(r, W, H);
+    }).map(function (n) {
+      var r = n.getBoundingClientRect();
+      return (n.id || n.className) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(',');
+    });
+  }, check);
+}
+
+var SMALL = 'r.width < 44 || r.height < 44';
+var OUTSIDE_SAFE_AREA = 'r.left < -0.5 || r.right > W + 0.5 || r.top < ' + SAFE.top + ' - 0.5 || r.bottom > H - ' + SAFE.bottom + ' + 0.5';
+
+IPAD.forEach(function (vp) {
+  test('iPad ' + vp.name + ' (' + vp.width + ' px), by touch: every control is a 44 px target and nothing is off screen', async function () {
+    var s = await openIpad(vp, { touch: true });
+    try {
+      var p = s.page;
+      assert.equal(await p.evaluate(function () { return document.documentElement.scrollWidth; }), vp.width, 'no sideways scroll');
+      assert.deepEqual(await reachableControls(p, SMALL + ' || r.left < -0.5 || r.right > W + 0.5'), [], 'on the page');
+      if (await p.evaluate(function () { return document.getElementById('mobileMoreBtn').checkVisibility(); })) {
+        await clickById(p, 'mobileMoreBtn');
+        assert.deepEqual(await reachableControls(p, SMALL + ' || r.right > W + 0.5'), [], 'in More');
+        await p.keyboard.press('Escape');
+      }
+      await clickById(p, 'draftsMenuBtn');
+      assert.deepEqual(await reachableControls(p, SMALL + ' || r.right > W + 0.5'), [], 'in the drafts sidebar');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+// What opens over the page, and how it is opened.
+var PLACES = [
+  ['the page', null],
+  ['the drafts sidebar', function (p) { return clickById(p, 'draftsMenuBtn'); }],
+  ['the palette', async function (p) { await p.click('.wo-editable'); await p.keyboard.press('Control+K'); }],
+  ['the find bar', async function (p) { await p.click('.wo-editable'); await p.keyboard.press('Control+F'); }],
+  ['the Lab', async function (p) { await p.click('.wo-editable'); await p.keyboard.press('Control+Shift+L'); }],
+  ['Overflow', async function (p) { await p.click('.wo-editable'); await p.keyboard.press('Control+Shift+D'); }],
+  ['Settings', function (p) { return clickById(p, 'settingsBtn'); }],
+  ['More', function (p) { return clickById(p, 'mobileMoreBtn'); }]
+];
+
+[IPAD[0], IPAD[1], IPAD[4], IPAD[7]].forEach(function (vp) {
+  test('iPad ' + vp.name + ' as a home-screen app: ' + PLACES.map(function (pl) { return pl[0]; }).join(', ') + ' keep clear of the status bar and home indicator', async function () {
+    var failures = [];
+    for (var i = 0; i < PLACES.length; i += 1) {
+      var s = await openIpad(vp, { touch: true, safe: SAFE });
+      try {
+        if (PLACES[i][1]) await PLACES[i][1](s.page);
+        await s.page.waitForTimeout(150);
+        var out = await reachableControls(s.page, OUTSIDE_SAFE_AREA);
+        if (out.length) failures.push(PLACES[i][0] + ': ' + out.join('; '));
+        assert.deepEqual(s.errors, []);
+      } finally {
+        await s.context.close();
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+});
+
+test('every hover style is kept for a pointer that hovers, so a tap leaves nothing lit', async function () {
+  var s = await openIpad(IPAD[0], { touch: true });
+  try {
+    var loose = await s.page.evaluate(function () {
+      var found = [];
+      function walk(rules, hoverMedia) {
+        Array.prototype.forEach.call(rules, function (rule) {
+          if (rule.cssRules && rule.media) {
+            walk(rule.cssRules, hoverMedia || /\(hover: hover\) and \(pointer: fine\)/.test(rule.media.mediaText));
+          } else if (rule.selectorText && rule.selectorText.indexOf(':hover') !== -1 && !hoverMedia) {
+            found.push(rule.selectorText);
+          }
+        });
+      }
+      Array.prototype.forEach.call(document.styleSheets, function (sheet) { walk(sheet.cssRules, false); });
+      return found;
+    });
+    assert.deepEqual(loose, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+/** The settings button's background with the pointer over it and away from it. */
+async function settingsHover(page) {
+  var box = await page.locator('#settingsBtn').boundingBox();
+  await page.mouse.move(2, box.y + box.height + 200);
+  var away = await page.$eval('#settingsBtn', function (n) { return getComputedStyle(n).backgroundColor; });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  var over = await page.$eval('#settingsBtn', function (n) { return getComputedStyle(n).backgroundColor; });
+  return { away: away, over: over };
+}
+
+test('with a trackpad, a toolbar button lights under the pointer; by touch it does not stay lit', async function () {
+  var trackpad = await openIpad(IPAD[1], {});
+  var finger = await openIpad(IPAD[1], { touch: true });
+  try {
+    var t = await settingsHover(trackpad.page);
+    assert.notEqual(t.over, t.away, 'lit under the trackpad pointer');
+    var f = await settingsHover(finger.page);
+    assert.equal(f.over, f.away, 'not lit after a touch');
+  } finally {
+    await trackpad.context.close();
+    await finger.context.close();
+  }
+});
+
+test('with a hardware keyboard on iPadOS, ⌘ runs the shortcuts and the palette shows ⌘', async function () {
+  var s = await openIpad(IPAD[1], { ipados: true, touch: true });
+  try {
+    var p = s.page;
+    await p.click('.wo-editable');
+    await p.keyboard.press('Meta+K');
+    await p.waitForSelector('#paletteInput', { state: 'visible' });
+    var keys = await p.$$eval('.wo-palette-item kbd', function (ns) { return ns.map(function (n) { return n.textContent; }); });
+    assert.ok(keys.some(function (k) { return k.indexOf('⌘') !== -1; }), 'shortcuts read with ⌘: ' + keys.join(' '));
+    assert.ok(!keys.some(function (k) { return k.indexOf('Ctrl') !== -1; }), 'and never Ctrl');
+    await p.keyboard.press('Escape');
+    await p.click('.wo-editable');
+    await p.keyboard.press('Meta+F');
+    await p.waitForSelector('#findBar', { state: 'visible' });
+    await p.keyboard.press('Escape');
+    await p.click('.wo-editable');
+    await p.keyboard.press('Meta+Shift+L');
+    await p.waitForFunction(function () { return document.getElementById('labToggleBtn').getAttribute('aria-expanded') === 'true' || window.WriteOnApp.getState().labOpen; });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('the page carries the home-screen app\'s status bar style, an embedded touch icon and launch colours that follow the theme', async function () {
+  var s = await openIpad(IPAD[0], { touch: true });
+  try {
+    var head = await s.page.evaluate(function () {
+      function attr(sel, a) { var n = document.querySelector(sel); return n ? n.getAttribute(a) : null; }
+      return {
+        viewport: attr('meta[name="viewport"]', 'content'),
+        capable: attr('meta[name="apple-mobile-web-app-capable"]', 'content'),
+        statusBar: attr('meta[name="apple-mobile-web-app-status-bar-style"]', 'content'),
+        icon: attr('link[rel="apple-touch-icon"]', 'href'),
+        theme: attr('meta[name="theme-color"]', 'content'),
+        sheet: getComputedStyle(document.body).backgroundColor
+      };
+    });
+    assert.match(head.viewport, /viewport-fit=cover/);
+    assert.equal(head.capable, 'yes');
+    assert.equal(head.statusBar, 'default');
+    assert.match(head.icon, /^data:image\/png;base64,/, 'the icon is embedded, not fetched');
+    await s.page.evaluate(function () { document.querySelector('#settingTheme input[value="dark"]').click(); });
+    var dark = await s.page.$eval('meta[name="theme-color"]', function (n) { return n.getAttribute('content'); });
+    assert.notEqual(dark, head.theme, 'the status bar takes the dark theme\'s colour');
+  } finally {
+    await s.context.close();
+  }
+});
