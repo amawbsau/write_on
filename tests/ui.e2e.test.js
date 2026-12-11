@@ -916,7 +916,7 @@ test('Blind Settle deduplicates identical candidates and Paragraph Alternatives 
   doc.dispatchEvent(new win.Event('selectionchange'));
   doc.getElementById('selAltBtn').click();
   assert.ok(!doc.getElementById('altPopover').classList.contains('wo-hidden'));
-  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Paragraph Alternatives');
+  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Paragraph · 3 takes');
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-textarea').length, 3);
 
   await new Promise(function (res) { setTimeout(res, 180); });

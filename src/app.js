@@ -14,6 +14,7 @@
   var Drafts = globalThis.WriteOnDrafts;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
+  var Alternatives = globalThis.WriteOnAlternatives;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -1292,7 +1293,6 @@
               if (state.altTarget.mode === 'block') renderAltPopoverContent();
               else {
                 el('altPopover').classList.add('wo-hidden');
-                el('altPopover').classList.remove('is-docked');
                 state.altTarget = null;
               }
             }
@@ -3674,7 +3674,6 @@
         renderAltPopoverContent();
       } else {
         el('altPopover').classList.add('wo-hidden');
-        el('altPopover').classList.remove('is-docked');
         state.altTarget = null;
       }
     }
@@ -3697,12 +3696,64 @@
     }
     state.altTarget = { mode: 'inline', blockId: blockId, altId: altId, domOrder: domOrder };
     renderAltPopoverContent();
+    state.altAnchor = null;
+    showAltPopover();
+  }
+
+  /** Open the alternatives popover with More closed, beside the word or paragraph it is for. */
+  function showAltPopover() {
+    setAltMoreOpen(false);
+    el('altPopover').classList.remove('wo-hidden');
+    positionAltPopover();
+  }
+
+  /** What the popover points at: the alternative's word, or the paragraph's badge. */
+  function altAnchorEl() {
+    var target = state.altTarget;
+    var blockEl = target && el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
+    if (!blockEl) return null;
+    if (target.mode === 'inline') return blockEl.querySelectorAll('.wo-alt')[target.domOrder] || null;
+    return state.altAnchor && state.altAnchor.isConnected ? state.altAnchor : blockEl;
+  }
+
+  /** Under the word with a pointer at it, or above it near the foot; always in the viewport. */
+  function positionAltPopover() {
     var pop = el('altPopover');
-    pop.classList.toggle('is-docked', (window.innerWidth || 1280) >= 1120);
-    pop.classList.remove('wo-hidden');
-    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-      positionFloatingElement(pop, anchorEl.getBoundingClientRect(), false);
-    }
+    var anchor = altAnchorEl();
+    if (!anchor || pop.classList.contains('wo-hidden')) return;
+    var place = Alternatives.placeBeside(
+      anchor.getBoundingClientRect(),
+      { width: pop.offsetWidth || 390, height: pop.offsetHeight || 300 },
+      { width: window.innerWidth || 1024, height: window.innerHeight || 768 }
+    );
+    pop.style.left = place.left + 'px';
+    pop.style.top = place.top + 'px';
+    pop.setAttribute('data-side', place.side);
+    pop.querySelector('.wo-alt-pointer').style.left = place.arrowX + 'px';
+  }
+
+  function setAltMoreOpen(open) {
+    el('altMoreMenu').classList.toggle('wo-hidden', !open);
+    el('altMoreBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  /** Try the previous or next take in place, from the popover's stepper or the arrow keys. */
+  function cyclePopoverAlt(delta) {
+    var target = state.altTarget;
+    if (!target) return;
+    if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
+    else cycleBlockAlt(target.blockId, delta);
+  }
+
+  /** Up and Down with the popover open, from anywhere but a text field or the page. */
+  function handleAltPopoverArrows(ev) {
+    if ((ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return false;
+    if (!state.altTarget || el('altPopover').classList.contains('wo-hidden')) return false;
+    var focus = document.activeElement;
+    if (focus && (/^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName) || focus.isContentEditable || focus.closest('.wo-menu'))) return false;
+    ev.preventDefault();
+    cyclePopoverAlt(ev.key === 'ArrowDown' ? 1 : -1);
+    return true;
   }
 
   function autoSizeAltTextarea(ta) {
@@ -3737,16 +3788,10 @@
     }
     closeAllPopoversExcept('altPopover');
     state.altTarget = { mode: 'block', blockId: blockId };
+    state.altAnchor = anchorEl || null;
     renderAltPopoverContent();
-    var pop = el('altPopover');
-    pop.classList.toggle('is-docked', (window.innerWidth || 1280) >= 1120);
-    pop.classList.remove('wo-hidden');
+    showAltPopover();
     autoSizeAllAltTextareas();
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    var rectEl = anchorEl || blockEl;
-    if (rectEl && typeof rectEl.getBoundingClientRect === 'function') {
-      positionFloatingElement(pop, rectEl.getBoundingClientRect(), false);
-    }
   }
 
   function activateAltOptionInPlace(idx) {
@@ -3776,9 +3821,19 @@
 
     if (Audio) Audio.playTick(activeIdx);
     el('altPopoverIndex').textContent = activeIdx + 1 + ' / ' + total;
-    var rows = el('altOptionsList') ? el('altOptionsList').querySelectorAll('.wo-alt-option-row') : [];
+    markShowingTake(activeIdx);
+  }
+
+  /** Mark the take on the page as showing, and name it on the Keep button. */
+  function markShowingTake(activeIdx) {
+    var rows = el('altOptionsList').querySelectorAll('.wo-alt-option-row');
     for (var r = 0; r < rows.length; r += 1) {
-      rows[r].classList.toggle('is-active', r === activeIdx);
+      var showing = r === activeIdx;
+      rows[r].classList.toggle('is-active', showing);
+      rows[r].querySelector('.wo-alt-radio').setAttribute('aria-checked', showing ? 'true' : 'false');
+      var prov = rows[r].querySelector('.wo-alt-prov');
+      prov.textContent = Alternatives.takeLabel(prov.classList.contains('is-bot'), showing);
+      if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
     }
   }
 
@@ -3794,7 +3849,6 @@
     var ctx = null;
 
     if (target.mode === 'inline') {
-      el('altPopoverTitle').textContent = 'Inline Alternatives';
       ctx = getAltTokenContext(target.blockId, target.altId);
       if (!ctx) {
         el('altPopover').classList.add('wo-hidden');
@@ -3803,7 +3857,6 @@
       options = ctx.token.options;
       active = ctx.token.active;
     } else {
-      el('altPopoverTitle').textContent = 'Paragraph Alternatives';
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) {
         el('altPopover').classList.add('wo-hidden');
@@ -3821,6 +3874,8 @@
     if (el('altTabWord')) el('altTabWord').classList.toggle('is-active', activeTab === 'word');
     if (el('altTabSentence')) el('altTabSentence').classList.toggle('is-active', activeTab === 'sentence');
     if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
+    el('altPopoverTitle').textContent = Alternatives.scopeTitle(activeTab, options.length);
+    var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
     el('altPopoverIndex').textContent = active + 1 + ' / ' + options.length;
 
@@ -3837,14 +3892,13 @@
 
       var prov = document.createElement('span');
       prov.className = 'wo-alt-prov' + (isBot ? ' is-bot' : '');
-      prov.textContent = isBot ? '✦' : '•';
       prov.title = isBot ? 'Suggested by ?? / AI' : 'Written by you';
 
       var radio = document.createElement('button');
       radio.type = 'button';
       radio.className = 'wo-alt-radio';
-      radio.textContent = String(idx + 1);
-      radio.title = 'Activate take ' + (idx + 1);
+      radio.setAttribute('role', 'radio');
+      radio.setAttribute('aria-label', 'Show take ' + (idx + 1));
       radio.addEventListener('click', function (ev) {
         ev.stopPropagation();
         activateAltIndex(idx);
@@ -3861,6 +3915,7 @@
         input.className = 'wo-alt-option-input';
       }
       input.value = optText;
+      if (around) input.size = Math.max(3, String(optText).length + 1);
       input.setAttribute('aria-label', 'Alternative option ' + (idx + 1));
       input.addEventListener('focus', function () {
         activateAltOptionInPlace(idx);
@@ -3871,6 +3926,7 @@
       });
       input.addEventListener('input', function () {
         if (target.mode === 'block') autoSizeAltTextarea(input);
+        else input.size = Math.max(3, input.value.length + 1);
         updateAltOptionText(idx, input.value);
       });
 
@@ -3882,9 +3938,18 @@
         }
       });
 
-      row.appendChild(prov);
       row.appendChild(radio);
-      row.appendChild(input);
+      if (around) {
+        var sentence = document.createElement('span');
+        sentence.className = 'wo-alt-sentence';
+        sentence.appendChild(altContext(around.before));
+        sentence.appendChild(input);
+        sentence.appendChild(altContext(around.after));
+        row.appendChild(sentence);
+      } else {
+        row.appendChild(input);
+      }
+      row.appendChild(prov);
 
       if (options.length > 1) {
         var delBtn = document.createElement('button');
@@ -3901,6 +3966,7 @@
 
       list.appendChild(row);
     });
+    markShowingTake(active);
 
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
@@ -3909,7 +3975,7 @@
     if (chordBtn) {
       chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
       if (target.mode === 'inline' && ctx && ctx.token) {
-        chordBtn.textContent = ctx.token.chordGroup ? 'Unlink #' + ctx.token.chordGroup : 'Link Chord';
+        chordBtn.textContent = ctx.token.chordGroup ? 'Unlink #' + ctx.token.chordGroup : 'Link chord';
         chordBtn.classList.toggle('is-active', Boolean(ctx.token.chordGroup));
       }
     }
@@ -3926,6 +3992,33 @@
     if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
       autoSizeAllAltTextareas();
     }
+    positionAltPopover();
+  }
+
+  /** The words of the sentence either side of a take, read but not edited. */
+  function altContext(text) {
+    var span = document.createElement('span');
+    span.className = 'wo-alt-context';
+    span.textContent = text;
+    return span;
+  }
+
+  /** The keys, listed at the popover's foot from the registry. */
+  function renderAltKeys() {
+    var settle = Commands.COMMANDS.filter(function (c) { return c.id === 'alt.settle'; })[0];
+    var parts = [[['↑', '↓'], 'try in place'], [[shortcutLabel(settle.keys)], 'keep'], [['Esc'], 'close']];
+    var foot = el('altKeys');
+    foot.textContent = '';
+    parts.forEach(function (part) {
+      var item = document.createElement('span');
+      part[0].forEach(function (key) {
+        var kbd = document.createElement('kbd');
+        kbd.textContent = key;
+        item.appendChild(kbd);
+      });
+      item.appendChild(document.createTextNode(' ' + part[1]));
+      foot.appendChild(item);
+    });
   }
 
   function activateAltIndex(idx) {
@@ -4533,7 +4626,6 @@
           latestCtx.tokens[latestCtx.tokenIndex] = { kind: 'text', value: latestCtx.token.options[0] };
           commitInlineTokens(target.blockId, latestCtx.tokens, latestCtx.domOrder);
           el('altPopover').classList.add('wo-hidden');
-          el('altPopover').classList.remove('is-docked');
           state.altTarget = null;
         }
       } else {
@@ -4548,7 +4640,6 @@
           renderSingleBlock(target.blockId);
           scheduleSave();
           el('altPopover').classList.add('wo-hidden');
-          el('altPopover').classList.remove('is-docked');
           state.altTarget = null;
         }
       }
@@ -6807,7 +6898,6 @@
     }
     if (keepId !== 'altPopover') {
       state.altTarget = null;
-      if (el('altPopover')) el('altPopover').classList.remove('is-docked');
     }
     if (keepId !== 'ghostPopover') state.ghostTarget = null;
     if (keepId !== 'imagePopover') state.imageTarget = null;
@@ -9260,18 +9350,19 @@
     // Alternative Popover controls
     el('altCloseBtn').addEventListener('click', function () {
       el('altPopover').classList.add('wo-hidden');
-      el('altPopover').classList.remove('is-docked');
       state.altTarget = null;
     });
 
-    function cycleCurrentPopoverAlt(delta) {
-      var target = state.altTarget;
-      if (!target) return;
-      if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
-      else cycleBlockAlt(target.blockId, delta);
-    }
-    if (el('altPrevBtn')) el('altPrevBtn').addEventListener('click', function () { cycleCurrentPopoverAlt(-1); });
-    if (el('altNextBtn')) el('altNextBtn').addEventListener('click', function () { cycleCurrentPopoverAlt(1); });
+    if (el('altPrevBtn')) el('altPrevBtn').addEventListener('click', function () { cyclePopoverAlt(-1); });
+    if (el('altNextBtn')) el('altNextBtn').addEventListener('click', function () { cyclePopoverAlt(1); });
+    el('altMoreBtn').addEventListener('click', function () {
+      setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
+    });
+    el('altMoreMenu').addEventListener('click', function () { setAltMoreOpen(false); });
+    wireAccessibleMenu('altMoreBtn', 'altMoreMenu');
+    renderAltKeys();
+    window.addEventListener('resize', positionAltPopover);
+    window.addEventListener('scroll', positionAltPopover, true);
 
     if (el('altTabWord')) el('altTabWord').addEventListener('click', function () { switchAltGranularityTab('word'); });
     if (el('altTabSentence')) el('altTabSentence').addEventListener('click', function () { switchAltGranularityTab('sentence'); });
@@ -9290,7 +9381,6 @@
       var t = state.altTarget;
       if (!t) {
         el('altPopover').classList.add('wo-hidden');
-        el('altPopover').classList.remove('is-docked');
         return;
       }
       var curOpts = null;
@@ -9303,7 +9393,6 @@
       }
       if (!curOpts) {
         el('altPopover').classList.add('wo-hidden');
-        el('altPopover').classList.remove('is-docked');
         state.altTarget = null;
         return;
       }
@@ -9539,6 +9628,8 @@
         runCommand(registered);
         return;
       }
+
+      if (handleAltPopoverArrows(ev)) return;
 
       if (state.hoveredAlt && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
         ev.preventDefault();

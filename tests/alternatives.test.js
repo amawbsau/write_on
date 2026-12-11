@@ -1,0 +1,96 @@
+'use strict';
+
+// The alternatives popover's pure decisions (slice 7 of docs/reviews/2026-12-11-ui-slices.md):
+// where it sits beside the word, each take read in its sentence, and its labels.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Alt = require('../src/alternatives.js');
+
+var VIEW = { width: 1280, height: 860 };
+var SIZE = { width: 390, height: 300 };
+
+function word(left, top) {
+  return { left: left, top: top, width: 60, height: 24, right: left + 60, bottom: top + 24 };
+}
+
+test('the popover sits under the word, centred on it, with the pointer at the word', function () {
+  var place = Alt.placeBeside(word(540, 280), SIZE, VIEW);
+  assert.equal(place.side, 'below');
+  assert.equal(place.top, 280 + 24 + Alt.GAP);
+  assert.equal(place.left, 570 - 195);
+  assert.equal(place.arrowX, 195);
+});
+
+test('near the right edge it stays in the viewport and the pointer still names the word', function () {
+  var place = Alt.placeBeside(word(1200, 280), SIZE, VIEW);
+  assert.equal(place.left, 1280 - 390 - Alt.MARGIN);
+  assert.equal(place.arrowX, 1230 - place.left);
+  var left = Alt.placeBeside(word(0, 280), SIZE, VIEW);
+  assert.equal(left.left, Alt.MARGIN);
+  assert.equal(left.arrowX, Alt.ARROW_INSET, 'the pointer keeps clear of the rounded corner');
+});
+
+test('near the foot of the window it opens above the word', function () {
+  var place = Alt.placeBeside(word(540, 700), SIZE, VIEW);
+  assert.equal(place.side, 'above');
+  assert.equal(place.top, 700 - Alt.GAP - 300);
+});
+
+test('when it fits on neither side it stays inside the viewport', function () {
+  var place = Alt.placeBeside(word(540, 120), { width: 390, height: 800 }, VIEW);
+  assert.equal(place.side, 'below');
+  assert.equal(place.top, VIEW.height - Alt.MARGIN - 800);
+  var phone = Alt.placeBeside(word(100, 300), SIZE, { width: 320, height: 640 });
+  assert.equal(phone.left, Alt.MARGIN, 'wider than a phone: pinned to the margin');
+});
+
+test('a take is read in its sentence, a few words either side', function () {
+  var tokens = [
+    { kind: 'text', value: 'Most software treats a draft like code. You save a copy and hope the ' },
+    { kind: 'alt', options: ['older', 'earlier'], active: 1 },
+    { kind: 'text', value: ' version is buried somewhere in undo history. Writing is different.' }
+  ];
+  assert.deepEqual(Alt.sentenceAround(tokens, 1), { before: '…and hope the ', after: ' version is buried…' });
+});
+
+test('the sentence stops at its ends, and other alternatives read as they show; ghosts are left out', function () {
+  var tokens = [
+    { kind: 'text', value: 'Done. It ' },
+    { kind: 'alt', options: ['ran', 'went'], active: 0 },
+    { kind: 'text', value: ' ' },
+    { kind: 'ghost', text: 'very' },
+    { kind: 'alt', options: ['far', 'fast'], active: 1 },
+    { kind: 'text', value: '. Next one.' }
+  ];
+  assert.deepEqual(Alt.sentenceAround(tokens, 1), { before: 'It ', after: ' fast.' });
+  assert.deepEqual(Alt.sentenceAround(tokens, 4), { before: 'It ran ', after: '.' });
+});
+
+test('formatting marks are taken out by the function the app passes', function () {
+  var tokens = [{ kind: 'text', value: 'A **bold** ' }, { kind: 'alt', options: ['x', 'y'], active: 0 }];
+  var strip = function (s) { return s.replace(/\*\*/g, ''); };
+  assert.deepEqual(Alt.sentenceAround(tokens, 1, strip), { before: 'A bold ', after: '' });
+  assert.deepEqual(Alt.sentenceAround([{ kind: 'alt', options: ['x', 'y'], active: 0 }], 0), { before: '', after: '' });
+});
+
+test('each take says who wrote it and whether it is showing', function () {
+  assert.equal(Alt.takeLabel(false, false), 'you');
+  assert.equal(Alt.takeLabel(false, true), 'you · showing');
+  assert.equal(Alt.takeLabel(true, false), 'suggested');
+  assert.equal(Alt.takeLabel(true, true), 'suggested · showing');
+});
+
+test('the main action is named for the take it keeps', function () {
+  assert.equal(Alt.keepLabel('earlier'), 'Keep “earlier”');
+  assert.equal(Alt.keepLabel('  a  **bold**   take '), 'Keep “a bold take”');
+  assert.equal(Alt.keepLabel('A whole paragraph take that runs on for a while'), 'Keep “A whole paragraph take…”');
+  assert.equal(Alt.keepLabel('Unbreakablelongwordthatgoesonandonforever'), 'Keep “Unbreakablelongwordthatg…”');
+  assert.equal(Alt.keepLabel(''), 'Keep this take');
+  assert.equal(Alt.keepLabel(null), 'Keep this take');
+});
+
+test('the heading names the scope and counts the takes', function () {
+  assert.equal(Alt.scopeTitle('word', 3), 'Word · 3 takes');
+  assert.equal(Alt.scopeTitle('sentence', 2), 'Sentence · 2 takes');
+  assert.equal(Alt.scopeTitle('paragraph', 1), 'Paragraph · 1 take');
+});

@@ -1,0 +1,116 @@
+/*
+ * Write_On Alternatives
+ * Pure decisions behind the alternatives popover (docs/reviews/2026-12-11-ui-slices.md, slice 7):
+ * where it sits beside the word (under it, with a pointer, inside the viewport), each take read
+ * in its sentence, and the labels it shows.
+ */
+(function (root) {
+  'use strict';
+
+  var GAP = 10; // between the word and the popover: room for the pointer
+  var MARGIN = 12; // kept clear at the viewport's edges
+  var ARROW_INSET = 20; // the pointer keeps clear of the popover's rounded corners
+  var CONTEXT_WORDS = 3; // words of the sentence shown either side of a take
+  var KEEP_CHARS = 24; // the longest take the Keep button names in full
+
+  function clamp(value, lo, hi) {
+    return Math.max(lo, Math.min(value, hi));
+  }
+
+  /**
+   * Where the popover goes for a word at `anchor` (a DOMRect): under it and centred on it, above
+   * it when it fits only there, and always inside the viewport. `arrowX` is the pointer's place
+   * from the popover's left edge.
+   */
+  function placeBeside(anchor, size, viewport) {
+    var width = Math.min(size.width, viewport.width - 2 * MARGIN);
+    var centre = anchor.left + anchor.width / 2;
+    var left = clamp(centre - width / 2, MARGIN, viewport.width - width - MARGIN);
+    var spaceBelow = viewport.height - MARGIN - (anchor.bottom + GAP);
+    var spaceAbove = anchor.top - GAP - MARGIN;
+    var below = size.height <= spaceBelow || spaceBelow >= spaceAbove;
+    var top = below ? anchor.bottom + GAP : anchor.top - GAP - size.height;
+    return {
+      left: Math.round(left),
+      top: Math.round(Math.max(MARGIN, Math.min(top, viewport.height - MARGIN - size.height))),
+      side: below ? 'below' : 'above',
+      arrowX: Math.round(clamp(centre - left, ARROW_INSET, width - ARROW_INSET))
+    };
+  }
+
+  /** The words a token shows on the page: text, an alternative's chosen take; ghosts show none. */
+  function shownText(token) {
+    if (token.kind === 'text') return token.value;
+    if (token.kind === 'alt') return token.options[token.active] || '';
+    return '';
+  }
+
+  /** The end of the sentence before a take: the last few words since the last full stop. */
+  function clipBefore(text) {
+    var ends = text.match(/^[\s\S]*[.!?]+["'”’)\]]*\s+/);
+    var sentence = ends ? text.slice(ends[0].length) : text;
+    var words = sentence.match(/\S+\s*/g) || [];
+    var kept = words.slice(-CONTEXT_WORDS).join('');
+    var lead = sentence.slice(0, sentence.length - kept.length);
+    return (lead.trim() ? '…' : lead) + kept;
+  }
+
+  /** The start of the sentence after a take: the next few words, up to its full stop. */
+  function clipAfter(text) {
+    var end = text.match(/^[\s\S]*?[.!?]+["'”’)\]]*(?=\s|$)/);
+    var sentence = end ? end[0] : text;
+    var words = sentence.match(/\s*\S+/g) || [];
+    var kept = words.slice(0, CONTEXT_WORDS).join('');
+    return words.length > CONTEXT_WORDS ? kept + '…' : kept;
+  }
+
+  /**
+   * The sentence around the alternative at tokens[index] (Core.parseInlineTokens), as the page
+   * shows it: `before` and `after`, a few words each way, with '…' where they are cut short.
+   * `strip` takes formatting marks out (Core.stripMarkdownFormatting in the app).
+   */
+  function sentenceAround(tokens, index, strip) {
+    var plain = strip || String;
+    var before = plain(tokens.slice(0, index).map(shownText).join(''));
+    var after = plain(tokens.slice(index + 1).map(shownText).join(''));
+    return { before: clipBefore(before), after: clipAfter(after) };
+  }
+
+  /** Who wrote a take ("you" or "suggested"), and "showing" for the take on the page. */
+  function takeLabel(isSuggested, isShowing) {
+    return (isSuggested ? 'suggested' : 'you') + (isShowing ? ' · showing' : '');
+  }
+
+  /** The main action, named for what it keeps: Keep “earlier”. */
+  function keepLabel(take) {
+    var text = String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
+    if (!text) return 'Keep this take';
+    if (text.length > KEEP_CHARS) {
+      var cut = text.slice(0, KEEP_CHARS);
+      var space = cut.lastIndexOf(' ');
+      text = (space > 0 ? cut.slice(0, space) : cut) + '…';
+    }
+    return 'Keep “' + text + '”';
+  }
+
+  /** The popover's heading: "Word · 3 takes". */
+  function scopeTitle(scope, count) {
+    return scope.charAt(0).toUpperCase() + scope.slice(1) + ' · ' + count + (count === 1 ? ' take' : ' takes');
+  }
+
+  var WriteOnAlternatives = {
+    GAP: GAP,
+    MARGIN: MARGIN,
+    ARROW_INSET: ARROW_INSET,
+    placeBeside: placeBeside,
+    sentenceAround: sentenceAround,
+    takeLabel: takeLabel,
+    keepLabel: keepLabel,
+    scopeTitle: scopeTitle
+  };
+
+  root.WriteOnAlternatives = WriteOnAlternatives;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAlternatives;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

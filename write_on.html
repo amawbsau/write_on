@@ -2047,15 +2047,12 @@ html[data-hl="pencil"] .wo-alt.is-open {
 }
 
 .wo-alt-radio {
-  border: none;
   background: var(--wo-sheet);
-  border: 1px solid var(--wo-border-strong);
-  color: var(--wo-ink-muted);
-  width: 22px;
-  height: 22px;
+  border: 1.5px solid var(--wo-border-strong);
+  width: 18px;
+  height: 18px;
+  padding: 0;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -2063,7 +2060,7 @@ html[data-hl="pencil"] .wo-alt.is-open {
 .wo-alt-option-row.is-active .wo-alt-radio {
   background: var(--wo-accent);
   border-color: var(--wo-accent);
-  color: #ffffff;
+  box-shadow: inset 0 0 0 3px var(--wo-sheet);
 }
 
 .wo-alt-option-input {
@@ -2732,12 +2729,88 @@ html[data-writeon="off"] .wo-block.is-ghosted {
 /* ==========================================================================
  * Docked Alternative Panel, Provenance (Bullet vs Bot), Lab Guide & Bars
  * ========================================================================*/
-@media (min-width: 1120px) {
-  .wo-alt-popover.is-docked {
-    left: 20px !important;
-    top: 76px !important;
-    width: 306px;
-  }
+/* The alternatives popover sits beside its word (slice 7): a pointer at the word, each take in
+   its sentence, the keys at the foot. */
+.wo-alt-pointer {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border-left: 1px solid var(--wo-border-strong);
+  border-top: 1px solid var(--wo-border-strong);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.wo-alt-popover[data-side="above"] .wo-alt-pointer {
+  top: auto;
+  bottom: -7px;
+  transform: rotate(225deg);
+}
+
+.wo-alt-sentence {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-popover {
+  width: 430px;
+}
+
+.wo-alt-sentence .wo-alt-option-input {
+  flex: none;
+  field-sizing: content;
+  min-width: 2ch;
+  width: auto;
+  max-width: 100%;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-weight: 700;
+  color: var(--wo-ink);
+  background: var(--wo-accent-wash);
+}
+
+.wo-alt-foot {
+  align-items: center;
+}
+
+.wo-alt-more {
+  position: relative;
+}
+
+.wo-alt-more-menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+  min-width: 190px;
+}
+
+.wo-alt-more-menu .wo-menu-item {
+  width: 100%;
+}
+
+.wo-alt-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-keys kbd {
+  font-family: var(--wo-font-sans);
+  font-size: 10.5px;
+  padding: 0 4px;
+  margin-right: 2px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 4px;
 }
 
 .wo-alt-scope-tabs {
@@ -2766,18 +2839,9 @@ html[data-writeon="off"] .wo-block.is-ghosted {
   background: var(--wo-accent-wash);
 }
 
-.wo-provenance-legend {
-  margin-left: auto;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-size: 10px;
-  color: var(--wo-ink-soft);
-}
-
 .wo-alt-prov {
   font-size: 11.5px;
-  width: 14px;
-  text-align: center;
+  white-space: nowrap;
   flex-shrink: 0;
   color: var(--wo-ink-muted);
 }
@@ -4219,35 +4283,43 @@ html[data-high-contrast="on"] select:focus-visible {
     </div>
 
     <!-- Alternative Stack Popover (Inline or Paragraph level, auto-docks left on wide screens) -->
-    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternative Control">
+    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternatives">
+      <span class="wo-alt-pointer" aria-hidden="true"></span>
       <div class="wo-alt-scope-tabs" role="tablist" aria-label="Alternative granularity">
         <button id="altTabWord" class="wo-alt-tab is-active" type="button">Word</button>
         <button id="altTabSentence" class="wo-alt-tab" type="button">Sentence</button>
         <button id="altTabParagraph" class="wo-alt-tab" type="button">Paragraph</button>
-        <span class="wo-provenance-legend" title="Bullets = yours · Stars = AI">• you · ✦ bot</span>
       </div>
       <div class="wo-popover-head">
-        <span id="altPopoverTitle">Inline Alternatives</span>
+        <span id="altPopoverTitle">Word · 2 takes</span>
         <span class="wo-alt-stepper">
-          <button id="altPrevBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Previous option">‹</button>
+          <button id="altPrevBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Previous take">‹</button>
           <span id="altPopoverIndex" class="wo-alt-counter">1 / 2</span>
-          <button id="altNextBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Next option">›</button>
+          <button id="altNextBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Next take">›</button>
         </span>
         <button id="altCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close">×</button>
       </div>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <form id="altAddForm" class="wo-alt-add-form">
-        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="New phrasing, or type ?? (e.g. ?? punchier)" autocomplete="off" />
+        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
-        <button id="altAiSuggestBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Pull phrasing ideas">?? Suggest</button>
+        <button id="altAiSuggestBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Ask for other takes (??)">?? Suggest</button>
       </form>
-      <div class="wo-popover-foot">
-        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Flatten to active option (Ctrl+Enter)">Settle (Ctrl+Enter)</button>
+      <div class="wo-popover-foot wo-alt-foot">
+        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing and settle the alternative">Keep this take</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
-        <button id="altClearBotBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" title="Drop unused AI suggestions">Clear Bot</button>
-        <button id="altChordBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" title="Link inline alternatives so they flip in unison">Link Chord</button>
-        <button id="altStashUnusedBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Stash Unused</button>
+        <span class="wo-alt-more">
+          <button id="altMoreBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
+            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for this alternative">
+            <button id="altChordBtn" class="wo-menu-item" type="button" role="menuitem" title="Link inline alternatives so they flip in unison">Link chord</button>
+            <button id="altStashUnusedBtn" class="wo-menu-item" type="button" role="menuitem" title="Keep the take showing and send the others to Overflow">Stash unused</button>
+            <button id="altClearBotBtn" class="wo-menu-item wo-hidden" type="button" role="menuitem" title="Drop the suggested takes that are not showing">Clear suggestions</button>
+          </span>
+        </span>
       </div>
+      <div id="altKeys" class="wo-alt-keys"></div>
     </div>
 
     <!-- Inline Image Inspector Popover -->
@@ -11856,6 +11928,124 @@ html[data-high-contrast="on"] select:focus-visible {
 
 ;
 /*
+ * Write_On Alternatives
+ * Pure decisions behind the alternatives popover (docs/reviews/2026-12-11-ui-slices.md, slice 7):
+ * where it sits beside the word (under it, with a pointer, inside the viewport), each take read
+ * in its sentence, and the labels it shows.
+ */
+(function (root) {
+  'use strict';
+
+  var GAP = 10; // between the word and the popover: room for the pointer
+  var MARGIN = 12; // kept clear at the viewport's edges
+  var ARROW_INSET = 20; // the pointer keeps clear of the popover's rounded corners
+  var CONTEXT_WORDS = 3; // words of the sentence shown either side of a take
+  var KEEP_CHARS = 24; // the longest take the Keep button names in full
+
+  function clamp(value, lo, hi) {
+    return Math.max(lo, Math.min(value, hi));
+  }
+
+  /**
+   * Where the popover goes for a word at `anchor` (a DOMRect): under it and centred on it, above
+   * it when it fits only there, and always inside the viewport. `arrowX` is the pointer's place
+   * from the popover's left edge.
+   */
+  function placeBeside(anchor, size, viewport) {
+    var width = Math.min(size.width, viewport.width - 2 * MARGIN);
+    var centre = anchor.left + anchor.width / 2;
+    var left = clamp(centre - width / 2, MARGIN, viewport.width - width - MARGIN);
+    var spaceBelow = viewport.height - MARGIN - (anchor.bottom + GAP);
+    var spaceAbove = anchor.top - GAP - MARGIN;
+    var below = size.height <= spaceBelow || spaceBelow >= spaceAbove;
+    var top = below ? anchor.bottom + GAP : anchor.top - GAP - size.height;
+    return {
+      left: Math.round(left),
+      top: Math.round(Math.max(MARGIN, Math.min(top, viewport.height - MARGIN - size.height))),
+      side: below ? 'below' : 'above',
+      arrowX: Math.round(clamp(centre - left, ARROW_INSET, width - ARROW_INSET))
+    };
+  }
+
+  /** The words a token shows on the page: text, an alternative's chosen take; ghosts show none. */
+  function shownText(token) {
+    if (token.kind === 'text') return token.value;
+    if (token.kind === 'alt') return token.options[token.active] || '';
+    return '';
+  }
+
+  /** The end of the sentence before a take: the last few words since the last full stop. */
+  function clipBefore(text) {
+    var ends = text.match(/^[\s\S]*[.!?]+["'”’)\]]*\s+/);
+    var sentence = ends ? text.slice(ends[0].length) : text;
+    var words = sentence.match(/\S+\s*/g) || [];
+    var kept = words.slice(-CONTEXT_WORDS).join('');
+    var lead = sentence.slice(0, sentence.length - kept.length);
+    return (lead.trim() ? '…' : lead) + kept;
+  }
+
+  /** The start of the sentence after a take: the next few words, up to its full stop. */
+  function clipAfter(text) {
+    var end = text.match(/^[\s\S]*?[.!?]+["'”’)\]]*(?=\s|$)/);
+    var sentence = end ? end[0] : text;
+    var words = sentence.match(/\s*\S+/g) || [];
+    var kept = words.slice(0, CONTEXT_WORDS).join('');
+    return words.length > CONTEXT_WORDS ? kept + '…' : kept;
+  }
+
+  /**
+   * The sentence around the alternative at tokens[index] (Core.parseInlineTokens), as the page
+   * shows it: `before` and `after`, a few words each way, with '…' where they are cut short.
+   * `strip` takes formatting marks out (Core.stripMarkdownFormatting in the app).
+   */
+  function sentenceAround(tokens, index, strip) {
+    var plain = strip || String;
+    var before = plain(tokens.slice(0, index).map(shownText).join(''));
+    var after = plain(tokens.slice(index + 1).map(shownText).join(''));
+    return { before: clipBefore(before), after: clipAfter(after) };
+  }
+
+  /** Who wrote a take ("you" or "suggested"), and "showing" for the take on the page. */
+  function takeLabel(isSuggested, isShowing) {
+    return (isSuggested ? 'suggested' : 'you') + (isShowing ? ' · showing' : '');
+  }
+
+  /** The main action, named for what it keeps: Keep “earlier”. */
+  function keepLabel(take) {
+    var text = String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
+    if (!text) return 'Keep this take';
+    if (text.length > KEEP_CHARS) {
+      var cut = text.slice(0, KEEP_CHARS);
+      var space = cut.lastIndexOf(' ');
+      text = (space > 0 ? cut.slice(0, space) : cut) + '…';
+    }
+    return 'Keep “' + text + '”';
+  }
+
+  /** The popover's heading: "Word · 3 takes". */
+  function scopeTitle(scope, count) {
+    return scope.charAt(0).toUpperCase() + scope.slice(1) + ' · ' + count + (count === 1 ? ' take' : ' takes');
+  }
+
+  var WriteOnAlternatives = {
+    GAP: GAP,
+    MARGIN: MARGIN,
+    ARROW_INSET: ARROW_INSET,
+    placeBeside: placeBeside,
+    sentenceAround: sentenceAround,
+    takeLabel: takeLabel,
+    keepLabel: keepLabel,
+    scopeTitle: scopeTitle
+  };
+
+  root.WriteOnAlternatives = WriteOnAlternatives;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAlternatives;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -12005,6 +12195,7 @@ html[data-high-contrast="on"] select:focus-visible {
   var Drafts = globalThis.WriteOnDrafts;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
+  var Alternatives = globalThis.WriteOnAlternatives;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -13283,7 +13474,6 @@ html[data-high-contrast="on"] select:focus-visible {
               if (state.altTarget.mode === 'block') renderAltPopoverContent();
               else {
                 el('altPopover').classList.add('wo-hidden');
-                el('altPopover').classList.remove('is-docked');
                 state.altTarget = null;
               }
             }
@@ -15665,7 +15855,6 @@ html[data-high-contrast="on"] select:focus-visible {
         renderAltPopoverContent();
       } else {
         el('altPopover').classList.add('wo-hidden');
-        el('altPopover').classList.remove('is-docked');
         state.altTarget = null;
       }
     }
@@ -15688,12 +15877,64 @@ html[data-high-contrast="on"] select:focus-visible {
     }
     state.altTarget = { mode: 'inline', blockId: blockId, altId: altId, domOrder: domOrder };
     renderAltPopoverContent();
+    state.altAnchor = null;
+    showAltPopover();
+  }
+
+  /** Open the alternatives popover with More closed, beside the word or paragraph it is for. */
+  function showAltPopover() {
+    setAltMoreOpen(false);
+    el('altPopover').classList.remove('wo-hidden');
+    positionAltPopover();
+  }
+
+  /** What the popover points at: the alternative's word, or the paragraph's badge. */
+  function altAnchorEl() {
+    var target = state.altTarget;
+    var blockEl = target && el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
+    if (!blockEl) return null;
+    if (target.mode === 'inline') return blockEl.querySelectorAll('.wo-alt')[target.domOrder] || null;
+    return state.altAnchor && state.altAnchor.isConnected ? state.altAnchor : blockEl;
+  }
+
+  /** Under the word with a pointer at it, or above it near the foot; always in the viewport. */
+  function positionAltPopover() {
     var pop = el('altPopover');
-    pop.classList.toggle('is-docked', (window.innerWidth || 1280) >= 1120);
-    pop.classList.remove('wo-hidden');
-    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-      positionFloatingElement(pop, anchorEl.getBoundingClientRect(), false);
-    }
+    var anchor = altAnchorEl();
+    if (!anchor || pop.classList.contains('wo-hidden')) return;
+    var place = Alternatives.placeBeside(
+      anchor.getBoundingClientRect(),
+      { width: pop.offsetWidth || 390, height: pop.offsetHeight || 300 },
+      { width: window.innerWidth || 1024, height: window.innerHeight || 768 }
+    );
+    pop.style.left = place.left + 'px';
+    pop.style.top = place.top + 'px';
+    pop.setAttribute('data-side', place.side);
+    pop.querySelector('.wo-alt-pointer').style.left = place.arrowX + 'px';
+  }
+
+  function setAltMoreOpen(open) {
+    el('altMoreMenu').classList.toggle('wo-hidden', !open);
+    el('altMoreBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  /** Try the previous or next take in place, from the popover's stepper or the arrow keys. */
+  function cyclePopoverAlt(delta) {
+    var target = state.altTarget;
+    if (!target) return;
+    if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
+    else cycleBlockAlt(target.blockId, delta);
+  }
+
+  /** Up and Down with the popover open, from anywhere but a text field or the page. */
+  function handleAltPopoverArrows(ev) {
+    if ((ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return false;
+    if (!state.altTarget || el('altPopover').classList.contains('wo-hidden')) return false;
+    var focus = document.activeElement;
+    if (focus && (/^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName) || focus.isContentEditable || focus.closest('.wo-menu'))) return false;
+    ev.preventDefault();
+    cyclePopoverAlt(ev.key === 'ArrowDown' ? 1 : -1);
+    return true;
   }
 
   function autoSizeAltTextarea(ta) {
@@ -15728,16 +15969,10 @@ html[data-high-contrast="on"] select:focus-visible {
     }
     closeAllPopoversExcept('altPopover');
     state.altTarget = { mode: 'block', blockId: blockId };
+    state.altAnchor = anchorEl || null;
     renderAltPopoverContent();
-    var pop = el('altPopover');
-    pop.classList.toggle('is-docked', (window.innerWidth || 1280) >= 1120);
-    pop.classList.remove('wo-hidden');
+    showAltPopover();
     autoSizeAllAltTextareas();
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    var rectEl = anchorEl || blockEl;
-    if (rectEl && typeof rectEl.getBoundingClientRect === 'function') {
-      positionFloatingElement(pop, rectEl.getBoundingClientRect(), false);
-    }
   }
 
   function activateAltOptionInPlace(idx) {
@@ -15767,9 +16002,19 @@ html[data-high-contrast="on"] select:focus-visible {
 
     if (Audio) Audio.playTick(activeIdx);
     el('altPopoverIndex').textContent = activeIdx + 1 + ' / ' + total;
-    var rows = el('altOptionsList') ? el('altOptionsList').querySelectorAll('.wo-alt-option-row') : [];
+    markShowingTake(activeIdx);
+  }
+
+  /** Mark the take on the page as showing, and name it on the Keep button. */
+  function markShowingTake(activeIdx) {
+    var rows = el('altOptionsList').querySelectorAll('.wo-alt-option-row');
     for (var r = 0; r < rows.length; r += 1) {
-      rows[r].classList.toggle('is-active', r === activeIdx);
+      var showing = r === activeIdx;
+      rows[r].classList.toggle('is-active', showing);
+      rows[r].querySelector('.wo-alt-radio').setAttribute('aria-checked', showing ? 'true' : 'false');
+      var prov = rows[r].querySelector('.wo-alt-prov');
+      prov.textContent = Alternatives.takeLabel(prov.classList.contains('is-bot'), showing);
+      if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
     }
   }
 
@@ -15785,7 +16030,6 @@ html[data-high-contrast="on"] select:focus-visible {
     var ctx = null;
 
     if (target.mode === 'inline') {
-      el('altPopoverTitle').textContent = 'Inline Alternatives';
       ctx = getAltTokenContext(target.blockId, target.altId);
       if (!ctx) {
         el('altPopover').classList.add('wo-hidden');
@@ -15794,7 +16038,6 @@ html[data-high-contrast="on"] select:focus-visible {
       options = ctx.token.options;
       active = ctx.token.active;
     } else {
-      el('altPopoverTitle').textContent = 'Paragraph Alternatives';
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) {
         el('altPopover').classList.add('wo-hidden');
@@ -15812,6 +16055,8 @@ html[data-high-contrast="on"] select:focus-visible {
     if (el('altTabWord')) el('altTabWord').classList.toggle('is-active', activeTab === 'word');
     if (el('altTabSentence')) el('altTabSentence').classList.toggle('is-active', activeTab === 'sentence');
     if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
+    el('altPopoverTitle').textContent = Alternatives.scopeTitle(activeTab, options.length);
+    var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
     el('altPopoverIndex').textContent = active + 1 + ' / ' + options.length;
 
@@ -15828,14 +16073,13 @@ html[data-high-contrast="on"] select:focus-visible {
 
       var prov = document.createElement('span');
       prov.className = 'wo-alt-prov' + (isBot ? ' is-bot' : '');
-      prov.textContent = isBot ? '✦' : '•';
       prov.title = isBot ? 'Suggested by ?? / AI' : 'Written by you';
 
       var radio = document.createElement('button');
       radio.type = 'button';
       radio.className = 'wo-alt-radio';
-      radio.textContent = String(idx + 1);
-      radio.title = 'Activate take ' + (idx + 1);
+      radio.setAttribute('role', 'radio');
+      radio.setAttribute('aria-label', 'Show take ' + (idx + 1));
       radio.addEventListener('click', function (ev) {
         ev.stopPropagation();
         activateAltIndex(idx);
@@ -15852,6 +16096,7 @@ html[data-high-contrast="on"] select:focus-visible {
         input.className = 'wo-alt-option-input';
       }
       input.value = optText;
+      if (around) input.size = Math.max(3, String(optText).length + 1);
       input.setAttribute('aria-label', 'Alternative option ' + (idx + 1));
       input.addEventListener('focus', function () {
         activateAltOptionInPlace(idx);
@@ -15862,6 +16107,7 @@ html[data-high-contrast="on"] select:focus-visible {
       });
       input.addEventListener('input', function () {
         if (target.mode === 'block') autoSizeAltTextarea(input);
+        else input.size = Math.max(3, input.value.length + 1);
         updateAltOptionText(idx, input.value);
       });
 
@@ -15873,9 +16119,18 @@ html[data-high-contrast="on"] select:focus-visible {
         }
       });
 
-      row.appendChild(prov);
       row.appendChild(radio);
-      row.appendChild(input);
+      if (around) {
+        var sentence = document.createElement('span');
+        sentence.className = 'wo-alt-sentence';
+        sentence.appendChild(altContext(around.before));
+        sentence.appendChild(input);
+        sentence.appendChild(altContext(around.after));
+        row.appendChild(sentence);
+      } else {
+        row.appendChild(input);
+      }
+      row.appendChild(prov);
 
       if (options.length > 1) {
         var delBtn = document.createElement('button');
@@ -15892,6 +16147,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
       list.appendChild(row);
     });
+    markShowingTake(active);
 
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
@@ -15900,7 +16156,7 @@ html[data-high-contrast="on"] select:focus-visible {
     if (chordBtn) {
       chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
       if (target.mode === 'inline' && ctx && ctx.token) {
-        chordBtn.textContent = ctx.token.chordGroup ? 'Unlink #' + ctx.token.chordGroup : 'Link Chord';
+        chordBtn.textContent = ctx.token.chordGroup ? 'Unlink #' + ctx.token.chordGroup : 'Link chord';
         chordBtn.classList.toggle('is-active', Boolean(ctx.token.chordGroup));
       }
     }
@@ -15917,6 +16173,33 @@ html[data-high-contrast="on"] select:focus-visible {
     if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
       autoSizeAllAltTextareas();
     }
+    positionAltPopover();
+  }
+
+  /** The words of the sentence either side of a take, read but not edited. */
+  function altContext(text) {
+    var span = document.createElement('span');
+    span.className = 'wo-alt-context';
+    span.textContent = text;
+    return span;
+  }
+
+  /** The keys, listed at the popover's foot from the registry. */
+  function renderAltKeys() {
+    var settle = Commands.COMMANDS.filter(function (c) { return c.id === 'alt.settle'; })[0];
+    var parts = [[['↑', '↓'], 'try in place'], [[shortcutLabel(settle.keys)], 'keep'], [['Esc'], 'close']];
+    var foot = el('altKeys');
+    foot.textContent = '';
+    parts.forEach(function (part) {
+      var item = document.createElement('span');
+      part[0].forEach(function (key) {
+        var kbd = document.createElement('kbd');
+        kbd.textContent = key;
+        item.appendChild(kbd);
+      });
+      item.appendChild(document.createTextNode(' ' + part[1]));
+      foot.appendChild(item);
+    });
   }
 
   function activateAltIndex(idx) {
@@ -16524,7 +16807,6 @@ html[data-high-contrast="on"] select:focus-visible {
           latestCtx.tokens[latestCtx.tokenIndex] = { kind: 'text', value: latestCtx.token.options[0] };
           commitInlineTokens(target.blockId, latestCtx.tokens, latestCtx.domOrder);
           el('altPopover').classList.add('wo-hidden');
-          el('altPopover').classList.remove('is-docked');
           state.altTarget = null;
         }
       } else {
@@ -16539,7 +16821,6 @@ html[data-high-contrast="on"] select:focus-visible {
           renderSingleBlock(target.blockId);
           scheduleSave();
           el('altPopover').classList.add('wo-hidden');
-          el('altPopover').classList.remove('is-docked');
           state.altTarget = null;
         }
       }
@@ -18798,7 +19079,6 @@ html[data-high-contrast="on"] select:focus-visible {
     }
     if (keepId !== 'altPopover') {
       state.altTarget = null;
-      if (el('altPopover')) el('altPopover').classList.remove('is-docked');
     }
     if (keepId !== 'ghostPopover') state.ghostTarget = null;
     if (keepId !== 'imagePopover') state.imageTarget = null;
@@ -21251,18 +21531,19 @@ html[data-high-contrast="on"] select:focus-visible {
     // Alternative Popover controls
     el('altCloseBtn').addEventListener('click', function () {
       el('altPopover').classList.add('wo-hidden');
-      el('altPopover').classList.remove('is-docked');
       state.altTarget = null;
     });
 
-    function cycleCurrentPopoverAlt(delta) {
-      var target = state.altTarget;
-      if (!target) return;
-      if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
-      else cycleBlockAlt(target.blockId, delta);
-    }
-    if (el('altPrevBtn')) el('altPrevBtn').addEventListener('click', function () { cycleCurrentPopoverAlt(-1); });
-    if (el('altNextBtn')) el('altNextBtn').addEventListener('click', function () { cycleCurrentPopoverAlt(1); });
+    if (el('altPrevBtn')) el('altPrevBtn').addEventListener('click', function () { cyclePopoverAlt(-1); });
+    if (el('altNextBtn')) el('altNextBtn').addEventListener('click', function () { cyclePopoverAlt(1); });
+    el('altMoreBtn').addEventListener('click', function () {
+      setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
+    });
+    el('altMoreMenu').addEventListener('click', function () { setAltMoreOpen(false); });
+    wireAccessibleMenu('altMoreBtn', 'altMoreMenu');
+    renderAltKeys();
+    window.addEventListener('resize', positionAltPopover);
+    window.addEventListener('scroll', positionAltPopover, true);
 
     if (el('altTabWord')) el('altTabWord').addEventListener('click', function () { switchAltGranularityTab('word'); });
     if (el('altTabSentence')) el('altTabSentence').addEventListener('click', function () { switchAltGranularityTab('sentence'); });
@@ -21281,7 +21562,6 @@ html[data-high-contrast="on"] select:focus-visible {
       var t = state.altTarget;
       if (!t) {
         el('altPopover').classList.add('wo-hidden');
-        el('altPopover').classList.remove('is-docked');
         return;
       }
       var curOpts = null;
@@ -21294,7 +21574,6 @@ html[data-high-contrast="on"] select:focus-visible {
       }
       if (!curOpts) {
         el('altPopover').classList.add('wo-hidden');
-        el('altPopover').classList.remove('is-docked');
         state.altTarget = null;
         return;
       }
@@ -21530,6 +21809,8 @@ html[data-high-contrast="on"] select:focus-visible {
         runCommand(registered);
         return;
       }
+
+      if (handleAltPopoverArrows(ev)) return;
 
       if (state.hoveredAlt && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
         ev.preventDefault();

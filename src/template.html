@@ -446,35 +446,43 @@
     </div>
 
     <!-- Alternative Stack Popover (Inline or Paragraph level, auto-docks left on wide screens) -->
-    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternative Control">
+    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternatives">
+      <span class="wo-alt-pointer" aria-hidden="true"></span>
       <div class="wo-alt-scope-tabs" role="tablist" aria-label="Alternative granularity">
         <button id="altTabWord" class="wo-alt-tab is-active" type="button">Word</button>
         <button id="altTabSentence" class="wo-alt-tab" type="button">Sentence</button>
         <button id="altTabParagraph" class="wo-alt-tab" type="button">Paragraph</button>
-        <span class="wo-provenance-legend" title="Bullets = yours · Stars = AI">• you · ✦ bot</span>
       </div>
       <div class="wo-popover-head">
-        <span id="altPopoverTitle">Inline Alternatives</span>
+        <span id="altPopoverTitle">Word · 2 takes</span>
         <span class="wo-alt-stepper">
-          <button id="altPrevBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Previous option">‹</button>
+          <button id="altPrevBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Previous take">‹</button>
           <span id="altPopoverIndex" class="wo-alt-counter">1 / 2</span>
-          <button id="altNextBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Next option">›</button>
+          <button id="altNextBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Next take">›</button>
         </span>
         <button id="altCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close">×</button>
       </div>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <form id="altAddForm" class="wo-alt-add-form">
-        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="New phrasing, or type ?? (e.g. ?? punchier)" autocomplete="off" />
+        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
-        <button id="altAiSuggestBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Pull phrasing ideas">?? Suggest</button>
+        <button id="altAiSuggestBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Ask for other takes (??)">?? Suggest</button>
       </form>
-      <div class="wo-popover-foot">
-        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Flatten to active option (Ctrl+Enter)">Settle (Ctrl+Enter)</button>
+      <div class="wo-popover-foot wo-alt-foot">
+        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing and settle the alternative">Keep this take</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
-        <button id="altClearBotBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" title="Drop unused AI suggestions">Clear Bot</button>
-        <button id="altChordBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" title="Link inline alternatives so they flip in unison">Link Chord</button>
-        <button id="altStashUnusedBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Stash Unused</button>
+        <span class="wo-alt-more">
+          <button id="altMoreBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
+            <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for this alternative">
+            <button id="altChordBtn" class="wo-menu-item" type="button" role="menuitem" title="Link inline alternatives so they flip in unison">Link chord</button>
+            <button id="altStashUnusedBtn" class="wo-menu-item" type="button" role="menuitem" title="Keep the take showing and send the others to Overflow">Stash unused</button>
+            <button id="altClearBotBtn" class="wo-menu-item wo-hidden" type="button" role="menuitem" title="Drop the suggested takes that are not showing">Clear suggestions</button>
+          </span>
+        </span>
       </div>
+      <div id="altKeys" class="wo-alt-keys"></div>
     </div>
 
     <!-- Inline Image Inspector Popover -->
