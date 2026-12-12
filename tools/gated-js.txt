@@ -5,6 +5,11 @@
 # Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
 electron/navigation.js
 electron/window-options.js
+server/lib/app.js
+server/lib/config.js
+server/lib/headers.js
+server/lib/log.js
+server/main.js
 src/alternatives.js
 src/commands.js
 src/drafts.js
