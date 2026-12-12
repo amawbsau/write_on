@@ -2,7 +2,7 @@
  * Write_On Focus View
  * Pure decisions behind focus mode (docs/reviews/2026-12-11-ui-slices.md, slice 10, mockup 8):
  * the quiet line (words, the session's time, words added, saved) and the hairline filling
- * towards the word target.
+ * towards the word target; and Midnight blue's count line (slice 15b).
  */
 (function (root) {
   'use strict';
@@ -49,6 +49,21 @@
     };
   }
 
+  function plural(count, one) {
+    return count + ' ' + one + (count === 1 ? '' : 's');
+  }
+
+  /**
+   * Midnight blue's count line: "535 words 3115 chars", or the selection's count with
+   * "selected" after it while there is one.
+   */
+  function countLine(draft, selection) {
+    var picked = selection && wholeCount(selection.chars) > 0;
+    var c = picked ? selection : draft;
+    var line = plural(wholeCount(c.words), 'word') + ' ' + plural(wholeCount(c.chars), 'char');
+    return picked ? line + ' selected' : line;
+  }
+
   /** The hairline: shown only with a target, filled in whole percents, full once past it. */
   function targetLine(words, target) {
     var count = wholeCount(words);
@@ -67,6 +82,7 @@
     added: added,
     savedWord: savedWord,
     focusLine: focusLine,
+    countLine: countLine,
     targetLine: targetLine
   };
 

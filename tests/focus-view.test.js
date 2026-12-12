@@ -48,3 +48,14 @@ test('the hairline fills towards the target, and is only there with one', functi
   assert.deepEqual(Focus.targetLine(500, 400), { shown: true, percent: 100, over: true, label: '500 of 400 words' });
   assert.equal(Focus.targetLine(1, 3).percent, 33, 'whole percents');
 });
+
+// Midnight blue's count line (slice 15b): the draft's words and characters, or the selection's.
+test('the count line reads the draft, or the selection while there is one', function () {
+  assert.equal(Focus.countLine({ words: 535, chars: 3115 }), '535 words 3115 chars');
+  assert.equal(Focus.countLine({ words: 535, chars: 3115 }, { words: 1, chars: 5 }), '1 word 5 chars selected');
+  assert.equal(Focus.countLine({ words: 535, chars: 3115 }, { words: 5, chars: 26 }), '5 words 26 chars selected');
+  assert.equal(Focus.countLine({ words: 1, chars: 1 }), '1 word 1 char');
+  assert.equal(Focus.countLine({ words: 9, chars: 40 }, { words: 0, chars: 0 }), '9 words 40 chars', 'an empty selection is no selection');
+  assert.equal(Focus.countLine({ words: 9, chars: 40 }, { words: 0, chars: 1 }), '0 words 1 char selected', 'a lone space is selected');
+  assert.equal(Focus.countLine({}), '0 words 0 chars');
+});

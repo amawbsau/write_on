@@ -76,7 +76,7 @@ All clean exports automatically resolve active alternatives and omit ghosted tex
 
 Open **Settings** (gear icon) to switch between:
 - **37signals Editorial:** `Warm Paper` / `Dark Paper` with Charter/Georgia Serif or System Sans.
-- **Midnight blue:** a navy page (`#070A1E`) with peach ink (`#ECC8B7`) and a violet accent (`#7F79CF`), set in offline-embedded **IBM Plex Mono** (SIL OFL 1.1) at 20 px in a 65-character column; Overflow, the Lab and a word's takes open as 280 px sidebars over the page.
+- **Midnight blue:** a navy page (`#070A1E`) with peach ink (`#ECC8B7`) and a violet accent (`#7F79CF`), set in offline-embedded **IBM Plex Mono** (SIL OFL 1.1) at 20 px in a 65-character column; Overflow, the Lab and a word's takes open as 280 px sidebars over the page. A word's takes are a plain list of words and Overflow cards plain text; in focus mode the top left counts the words and characters (or the selection's) and a dashed LAB sits at the foot.
 - **`gwilym.blog` (Marginalia Tufte Style):** `Marginalia Ivory` (`#FFFFF8` & `#B22D2A` Red Tile) and `Marginalia Dark` (`#161614` & `#D17F7D`), paired with offline-embedded **Alegreya Sans** + **Alegreya Sans SC** small-caps chrome (SIL OFL 1.1), `Source Sans 3`, or `Inter + Mono Meta`, and quiet **Quiet Dotted Underline** (default), **Paper-Tint Slip**, or **Tufte Superscript Only** alternative indicators.
 
 ---

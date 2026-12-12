@@ -4578,3 +4578,198 @@ html[data-theme="jason-midnight"] .wo-popover input {
   font-family: var(--wo-mid-face);
   font-weight: 400;
 }
+
+/* --------------------------------------------------------------------------
+ * Midnight blue, slice 15b: focus mode as the reference shows its page. The quiet line is
+ * its count line (words and characters, or the selection's); the dock sits on the page with
+ * a dashed LAB at the centre of the foot; a word's takes are a plain list of words; Overflow
+ * cards are plain text. The sidebars' headings sit level with the title.
+ * ------------------------------------------------------------------------*/
+.wo-min-count {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-min-line > :not(.wo-min-count) {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-min-line > .wo-min-count {
+  display: inline;
+}
+
+html[data-theme="jason-midnight"] .wo-min-line {
+  margin: 14px 0 0 8px;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--wo-ink-faint);
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock {
+  position: relative;
+  align-self: stretch;
+  justify-content: flex-start;
+  min-height: 31px;
+  background: transparent;
+  border: none;
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
+  position: absolute;
+  left: 50%;
+  bottom: 3.5px;
+  transform: translateX(-50%);
+  justify-content: center;
+  box-sizing: border-box;
+  width: 45px;
+  height: 25px;
+  padding: 0;
+  border: 1px dashed var(--wo-ink-muted);
+  border-radius: 4px;
+  opacity: 1;
+  font-size: 0;
+  text-transform: uppercase;
+}
+
+/* "LAB" without its count: the word is drawn, the count stays for screen readers. */
+html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn::before {
+  content: 'Lab';
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock #minLabCount {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"] .wo-alt-popover,
+  html[data-theme="jason-midnight"] #overflowDrawer {
+    padding-top: calc(var(--wo-mid-heading) - var(--wo-mid-top));
+  }
+}
+
+html[data-theme="jason-midnight"] {
+  /* The headings' line top: the title's line top (212.5 px) less 10 px. */
+  --wo-mid-heading: 202.5px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+html[data-theme="jason-midnight"] #altPopoverTitle,
+html[data-theme="jason-midnight"] .wo-alt-stepper,
+html[data-theme="jason-midnight"] .wo-alt-context,
+html[data-theme="jason-midnight"] .wo-alt-prov {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
+  margin: 6.5px 0 8.5px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-options {
+  gap: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
+  box-sizing: border-box;
+  height: 31.75px;
+  min-height: 0;
+  padding: 0;
+  align-items: center;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-sentence,
+html[data-theme="jason-midnight"] .wo-alt-option-input,
+html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
+  font-size: 15px;
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row .wo-icon-btn {
+  margin-left: auto;
+  opacity: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row:focus-within .wo-icon-btn {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row:hover .wo-icon-btn {
+    opacity: 1;
+  }
+}
+
+/* Overflow: the cards first, as plain text three blank lines apart; a card's actions show in
+ * the gap under it while the pointer or the keyboard is on it. */
+html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-sub,
+html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-squiggle {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header {
+  position: static;
+  margin-top: 8px;
+}
+
+html[data-theme="jason-midnight"] #closeOverflowBtn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+html[data-theme="jason-midnight"] #overflowList {
+  order: 1;
+  margin-top: 0;
+  gap: 67.5px;
+}
+
+html[data-theme="jason-midnight"] #overflowAddForm,
+html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-scratch-wrap {
+  order: 2;
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card {
+  position: relative;
+  margin: 0;
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22.5px;
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  opacity: 0;
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card:focus-within .wo-card-actions {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] #overflowList .wo-card:hover .wo-card-actions {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
+    opacity: 1;
+  }
+}

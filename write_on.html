@@ -4779,6 +4779,201 @@ html[data-theme="jason-midnight"] .wo-popover input {
   font-weight: 400;
 }
 
+/* --------------------------------------------------------------------------
+ * Midnight blue, slice 15b: focus mode as the reference shows its page. The quiet line is
+ * its count line (words and characters, or the selection's); the dock sits on the page with
+ * a dashed LAB at the centre of the foot; a word's takes are a plain list of words; Overflow
+ * cards are plain text. The sidebars' headings sit level with the title.
+ * ------------------------------------------------------------------------*/
+.wo-min-count {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-min-line > :not(.wo-min-count) {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-min-line > .wo-min-count {
+  display: inline;
+}
+
+html[data-theme="jason-midnight"] .wo-min-line {
+  margin: 14px 0 0 8px;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--wo-ink-faint);
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock {
+  position: relative;
+  align-self: stretch;
+  justify-content: flex-start;
+  min-height: 31px;
+  background: transparent;
+  border: none;
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
+  position: absolute;
+  left: 50%;
+  bottom: 3.5px;
+  transform: translateX(-50%);
+  justify-content: center;
+  box-sizing: border-box;
+  width: 45px;
+  height: 25px;
+  padding: 0;
+  border: 1px dashed var(--wo-ink-muted);
+  border-radius: 4px;
+  opacity: 1;
+  font-size: 0;
+  text-transform: uppercase;
+}
+
+/* "LAB" without its count: the word is drawn, the count stays for screen readers. */
+html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn::before {
+  content: 'Lab';
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock #minLabCount {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"] .wo-alt-popover,
+  html[data-theme="jason-midnight"] #overflowDrawer {
+    padding-top: calc(var(--wo-mid-heading) - var(--wo-mid-top));
+  }
+}
+
+html[data-theme="jason-midnight"] {
+  /* The headings' line top: the title's line top (212.5 px) less 10 px. */
+  --wo-mid-heading: 202.5px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+html[data-theme="jason-midnight"] #altPopoverTitle,
+html[data-theme="jason-midnight"] .wo-alt-stepper,
+html[data-theme="jason-midnight"] .wo-alt-context,
+html[data-theme="jason-midnight"] .wo-alt-prov {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
+  margin: 6.5px 0 8.5px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-options {
+  gap: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
+  box-sizing: border-box;
+  height: 31.75px;
+  min-height: 0;
+  padding: 0;
+  align-items: center;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-sentence,
+html[data-theme="jason-midnight"] .wo-alt-option-input,
+html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
+  font-size: 15px;
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row .wo-icon-btn {
+  margin-left: auto;
+  opacity: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row:focus-within .wo-icon-btn {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row:hover .wo-icon-btn {
+    opacity: 1;
+  }
+}
+
+/* Overflow: the cards first, as plain text three blank lines apart; a card's actions show in
+ * the gap under it while the pointer or the keyboard is on it. */
+html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-sub,
+html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-squiggle {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header {
+  position: static;
+  margin-top: 8px;
+}
+
+html[data-theme="jason-midnight"] #closeOverflowBtn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+html[data-theme="jason-midnight"] #overflowList {
+  order: 1;
+  margin-top: 0;
+  gap: 67.5px;
+}
+
+html[data-theme="jason-midnight"] #overflowAddForm,
+html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-scratch-wrap {
+  order: 2;
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card {
+  position: relative;
+  margin: 0;
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22.5px;
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  opacity: 0;
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card:focus-within .wo-card-actions {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] #overflowList .wo-card:hover .wo-card-actions {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
+    opacity: 1;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -4946,7 +5141,7 @@ html[data-theme="jason-midnight"] .wo-popover input {
       </div>
       <div class="wo-min-top">
         <p id="minFocusLine" class="wo-min-line">
-          <span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
+          <span id="minCountText" class="wo-min-count">0 words 0 chars</span><span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
         </p>
         <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
@@ -13246,7 +13441,7 @@ html[data-theme="jason-midnight"] .wo-popover input {
  * Write_On Focus View
  * Pure decisions behind focus mode (docs/reviews/2026-12-11-ui-slices.md, slice 10, mockup 8):
  * the quiet line (words, the session's time, words added, saved) and the hairline filling
- * towards the word target.
+ * towards the word target; and Midnight blue's count line (slice 15b).
  */
 (function (root) {
   'use strict';
@@ -13293,6 +13488,21 @@ html[data-theme="jason-midnight"] .wo-popover input {
     };
   }
 
+  function plural(count, one) {
+    return count + ' ' + one + (count === 1 ? '' : 's');
+  }
+
+  /**
+   * Midnight blue's count line: "535 words 3115 chars", or the selection's count with
+   * "selected" after it while there is one.
+   */
+  function countLine(draft, selection) {
+    var picked = selection && wholeCount(selection.chars) > 0;
+    var c = picked ? selection : draft;
+    var line = plural(wholeCount(c.words), 'word') + ' ' + plural(wholeCount(c.chars), 'char');
+    return picked ? line + ' selected' : line;
+  }
+
   /** The hairline: shown only with a target, filled in whole percents, full once past it. */
   function targetLine(words, target) {
     var count = wholeCount(words);
@@ -13311,6 +13521,7 @@ html[data-theme="jason-midnight"] .wo-popover input {
     added: added,
     savedWord: savedWord,
     focusLine: focusLine,
+    countLine: countLine,
     targetLine: targetLine
   };
 
@@ -14683,7 +14894,7 @@ html[data-theme="jason-midnight"] .wo-popover input {
     el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
-    renderFocusLine(doc, stats.activeWords, cap);
+    renderFocusLine(doc, stats.activeWords, cap, stats.activeChars);
     if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
       el('targetWordsInput').value = cap > 0 ? String(cap) : '';
     }
@@ -14722,8 +14933,10 @@ html[data-theme="jason-midnight"] .wo-popover input {
    * Focus mode's quiet line (words, session time, words added, saved) and its hairline towards
    * the target. A draft's words are counted from when it is first shown in this session.
    */
-  function renderFocusLine(doc, words, target) {
+  function renderFocusLine(doc, words, target, chars) {
     var session = state.focusSession;
+    state.focusCount = { words: words, chars: chars };
+    syncFocusCount();
     if (!(doc.id in session.startWords)) session.startWords[doc.id] = words;
     state.focusWords = words;
     var line = FocusView.focusLine({ words: words, startWords: session.startWords[doc.id], elapsedMs: Date.now() - session.startedAt });
@@ -14737,6 +14950,14 @@ html[data-theme="jason-midnight"] .wo-popover input {
     el('minTargetLine').setAttribute('aria-valuenow', String(hair.percent));
     el('minTargetLine').setAttribute('aria-valuetext', hair.label);
     el('minTargetFill').style.width = hair.percent + '%';
+  }
+
+  /** Midnight blue's count line: the draft's words and characters, or the selection's. */
+  function syncFocusCount() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
+    var picked = text ? { words: Core.countWords(text), chars: text.length } : null;
+    el('minCountText').textContent = FocusView.countLine(state.focusCount || {}, picked);
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -23554,6 +23775,7 @@ html[data-theme="jason-midnight"] .wo-popover input {
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
+    document.addEventListener('selectionchange', syncFocusCount);
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
