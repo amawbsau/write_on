@@ -4,7 +4,13 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var path = require('node:path');
+var crypto = require('node:crypto');
 var loadConfig = require('../lib/config.js').loadConfig;
+
+/** A drafts key made when the test runs (never a fixture). */
+function draftKey(id) {
+  return id + ':' + crypto.randomBytes(32).toString('base64');
+}
 
 test('with nothing set it runs locally on port 8080, serving the committed build', function () {
   var config = loadConfig({});
@@ -17,10 +23,13 @@ test('with nothing set it runs locally on port 8080, serving the committed build
   assert.equal(config.rpId, 'localhost');
   assert.equal(config.authProvider, 'passkey');
   assert.equal(config.trustProxy, false);
+  assert.equal(config.draftKeys, null, 'locally, keys beside the database (encryption.localKeys)');
 });
 
 test('reads each setting from its variable', function () {
+  var keys = draftKey('k2') + ',' + draftKey('k1');
   var config = loadConfig({
+    WRITE_ON_DRAFT_KEYS: keys,
     PORT: '3000',
     HOST: '0.0.0.0',
     WRITE_ON_ORIGIN: 'https://keepwriti.ng',
@@ -39,7 +48,8 @@ test('reads each setting from its variable', function () {
     authProvider: 'passkey',
     oidc: { issuer: '', clientId: '' },
     trustProxy: true,
-    production: true
+    production: true,
+    draftKeys: require('../lib/encryption.js').parseKeys(keys)
   });
 });
 
@@ -72,9 +82,20 @@ test('passkeys need HTTPS: plain http is allowed only for localhost', function (
   assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'http://127.0.0.1:8080' }).origin, 'http://127.0.0.1:8080');
 });
 
-test('in production the origin and the data directory must be set, not assumed', function () {
+test('in production the origin, the data directory and the drafts keys must be set, not assumed', function () {
   assert.throws(function () { loadConfig({ NODE_ENV: 'production' }); }, /WRITE_ON_ORIGIN must be set in production/);
   assert.throws(function () { loadConfig({ NODE_ENV: 'production', WRITE_ON_ORIGIN: 'https://keepwriti.ng' }); }, /WRITE_ON_DATA_DIR must be set in production/);
+  assert.throws(function () { loadConfig({ NODE_ENV: 'production' }); }, /WRITE_ON_DRAFT_KEYS must be set in production/);
+});
+
+test('bad drafts keys are reported with the other problems, without the key itself', function () {
+  var short = crypto.randomBytes(8).toString('base64');
+  assert.throws(function () { loadConfig({ PORT: 'x', WRITE_ON_DRAFT_KEYS: 'k1:' + short }); }, function (err) {
+    assert.match(err.message, /PORT/);
+    assert.match(err.message, /WRITE_ON_DRAFT_KEYS key "k1" must be 32 bytes/);
+    assert.equal(err.message.indexOf(short), -1);
+    return true;
+  });
 });
 
 test('passkeys are bound to the origin\'s host name', function () {

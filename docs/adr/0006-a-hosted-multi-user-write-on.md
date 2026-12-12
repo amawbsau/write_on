@@ -43,7 +43,7 @@ Recovery codes are shown once and stored hashed. Sign-in attempts are rate-limit
 
 ### 5. Encryption: in transit and at rest on the server
 
-- **HTTPS in transit** (Caddy), **and at rest on the server**: drafts' text, every version's text and stored AI keys are encrypted in the database with AES-256-GCM (`node:crypto`), under keys kept outside the database (in the environment, from a file the runbook says how to create and back up). Each ciphertext carries a key id and a scheme name, so keys can be rotated and old rows re-encrypted (W3 documents rotation). AI keys use a different key from drafts. **Backups are encrypted** too (W7).
+- **HTTPS in transit** (Caddy), **and at rest on the server**: drafts' text, every version's text and stored AI keys are encrypted in the database with AES-256-GCM (`node:crypto`), under keys kept outside the database (in the environment, from a file the runbook says how to create and back up). Each ciphertext carries a key id and a scheme name, so keys can be rotated and old rows re-encrypted (W3 documents rotation: `server/README.md`, "Rotating the drafts key"; the setting is `WRITE_ON_DRAFT_KEYS`). AI keys use a different key from drafts. **Backups are encrypted** too (W7).
 - **The server can read drafts**, so history, recovery, comparison and export are simple, and a lost passkey loses nothing that a recovery code or the admin can't restore.
 - **Encryption on the device stays possible later**: the scheme name on each ciphertext leaves room for rows the server can't decrypt, encrypted in the browser.
 

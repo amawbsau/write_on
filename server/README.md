@@ -2,7 +2,8 @@
 
 The hosted, multi-user Write_On ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md)). It serves the built
 `write_on.html` at `/`, answers `/api/health`, and since slice W2 has accounts: invitations,
-passkey sign-in, recovery codes and sessions. Drafts and history come in W3 onwards. It has its
+passkey sign-in, recovery codes and sessions; since W3, drafts with every version kept, encrypted
+at rest. The page uses them from W4 onwards. It has its
 own `package.json` and lockfile: the page and the desktop app ship nothing of it.
 
 ```bash
@@ -29,7 +30,8 @@ and exits 1.
 | `WRITE_ON_AUTH_PROVIDER` | `passkey` | The sign-in provider: `passkey`, or `oidc` (a stub until Authentik comes in; it answers 501) |
 | `WRITE_ON_OIDC_ISSUER`, `WRITE_ON_OIDC_CLIENT_ID` | | Authentik's issuer URL (https) and client id, needed for `oidc` (`lib/provider-oidc.js` says how to set Authentik up) |
 | `WRITE_ON_TRUST_PROXY` | | `1` behind Caddy: rate limits key on the last `X-Forwarded-For` address instead of the socket's |
-| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN` and `WRITE_ON_DATA_DIR` required |
+| `WRITE_ON_DRAFT_KEYS` | local keys | The keys drafts are sealed with: `<id>:<32 bytes, base64>`, comma-separated, the first sealing new text ("Encryption at rest"). Required in production; locally, unset, the server makes `local-draft-keys` in the data directory |
+| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR` and `WRITE_ON_DRAFT_KEYS` required |
 
 Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
 
@@ -74,6 +76,66 @@ The rules, each held by a test named `security: ...`:
 The provider sits behind one interface (`lib/provider-passkey.js` describes it): `passkey` now,
 `oidc` later. Users are keyed by the app's own id; `identities` maps (provider, subject) to it.
 
+## Drafts and history
+
+Every route needs a session and reaches only the signed-in person's own drafts. Ids are the
+server's own random tokens and go in the query string, which is never logged.
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/drafts` | | `{ drafts: [{ id, title, head, createdAt, updatedAt }] }`, newest first, no text |
+| `POST /api/drafts` | `{ title, text }` | 201 `{ draft }`: a new draft, its first version `head` |
+| `POST /api/drafts` | `{ id, base, title, text }` | `{ draft }` with a new `head`; or 409 `{ error: 'conflict', draft }` when `base` isn't the current version, and nothing changes |
+| `GET /api/drafts/draft?id=` | | `{ draft: { id, title, text, head, createdAt, updatedAt } }` |
+| `DELETE /api/drafts/draft?id=` | | `{ deleted: true }`: the draft and every version of it |
+| `GET /api/drafts/versions?id=` | | `{ versions: [{ id, parent, createdAt, chars }] }`, newest first, no text |
+| `DELETE /api/drafts/versions?id=` | | `{ deleted: n }`: every version but the current one |
+| `GET /api/drafts/version?id=&version=` | | `{ version: { id, draftId, parent, createdAt, title, text } }` |
+| `DELETE /api/drafts/version?id=&version=` | | `{ deleted: 1 }`; 409 `current_version` for the current one |
+| `GET /api/settings/history` | | `{ retentionDays }`: `null` keeps everything (the default) |
+| `PUT /api/settings/history` | `{ retentionDays }` | `null`, or 1 to 36500 days; older versions go at once and on each save, never a draft's current one |
+
+A save body may be up to 8 MiB; a title up to 1,000 characters. Every save is a version, so to
+wind back the page saves an old version's text as a new one (W5). The rules, each held by a test
+named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
+
+- **Scoped by user**: every query matches the signed-in person's id on the row itself
+  (`lib/drafts-db.js`). Another person's draft or version, by its real id or a guess, is 404, the
+  same as one that doesn't exist (an update to it is 404 too, never a conflict).
+- **No plain text on disk**: a version's title and text are sealed together; the database file,
+  its write-ahead log and the logs never hold them.
+
+## Encryption at rest
+
+Each version's title and text are sealed with AES-256-GCM (`lib/encryption.js`) under a key from
+`WRITE_ON_DRAFT_KEYS`, never from the database. Each row records the scheme (`aes-256-gcm`) and
+the key id; the sealed bytes are the 12-byte IV, the 16-byte tag and the ciphertext. The owner,
+draft and version ids are bound in as associated data, so a ciphertext copied into another row
+won't open.
+
+Make a key, and keep a copy off the server with the backups' (W7's runbook): losing every copy of
+a key loses the drafts sealed with it.
+
+```bash
+echo "WRITE_ON_DRAFT_KEYS=k$(date +%Y%m):$(openssl rand -base64 32)"
+```
+
+Run locally without the setting, the server makes a key once in `<data dir>/local-draft-keys`
+(mode 600) and says so in its `listening` log line; production refuses to start without it.
+
+### Rotating the drafts key
+
+1. Make a new key and put it **first**, keeping the old one after it:
+   `WRITE_ON_DRAFT_KEYS=k202701:<new>,k202612:<old>`. Restart the server. New versions are sealed
+   under the new key; old ones still open under theirs, by the key id on each row.
+2. Reseal the old rows: `node server/rekey.js` with the same settings. It works in batches of 500,
+   each its own transaction, so it can be stopped and run again; it prints how many it resealed.
+3. Once it reports none left under an older key, drop the old key from the setting and restart.
+   Keep the old key with the backups made before the rotation, which still need it.
+
+A row whose key is missing can't be opened: the request fails with 500 and the log names the key
+id it needs (never a key).
+
 ## Layout
 
 | Path | Holds |
@@ -84,14 +146,17 @@ The provider sits behind one interface (`lib/provider-passkey.js` describes it):
 | `lib/headers.js` | The security headers on every response |
 | `lib/log.js` | JSON logging with secrets redacted |
 | `lib/http.js` | Errors with an HTTP status, the JSON body reader (64 KiB), the client's address |
-| `lib/db.js` | The SQLite database (`node:sqlite`): users, identities, passkeys, recovery codes, invitations, sessions |
+| `lib/db.js` | The SQLite database (`node:sqlite`) and its migrations (`PRAGMA user_version`): users, identities, passkeys, recovery codes, invitations, sessions; drafts, versions and history settings |
 | `lib/tokens.js` | Random tokens, recovery codes, and their hashes |
 | `lib/sessions.js` | The session cookie |
 | `lib/rate-limit.js` | Per-client rate limits |
 | `lib/accounts.js` | Invitations, registration, sign-in, recovery, adding a passkey |
 | `lib/auth-routes.js` | The sign-in API |
 | `lib/providers.js`, `lib/provider-passkey.js`, `lib/provider-oidc.js` | The provider seam, passkeys (SimpleWebAuthn), the OIDC stub |
+| `lib/encryption.js` | The drafts keys, sealing and opening text (AES-256-GCM) |
+| `lib/drafts-db.js`, `lib/drafts.js`, `lib/drafts-routes.js` | The drafts' queries (each by user id), drafts and history, the drafts API |
 | `invite.js` | Makes an invitation from the command line |
+| `rekey.js` | Reseals every version under the current key, after a rotation |
 | `test/` | Its tests (`node:test`); `architecture.test.js` keeps the server standalone |
 
 Every module is on `tools/gated-js.txt` (`docs/QUALITY.md`).

@@ -3,6 +3,7 @@
 // The server's settings, from the environment, checked once at start (docs/adr/0006). Every
 // problem is reported together, so a deploy is fixed in one go.
 var path = require('node:path');
+var parseKeys = require('./encryption.js').parseKeys;
 
 var DEFAULT_PAGE = path.resolve(__dirname, '..', '..', 'write_on.html');
 var DEFAULT_DATA = path.resolve(__dirname, '..', 'data');
@@ -49,6 +50,23 @@ function parseDataDir(raw, production, problems) {
   return DEFAULT_DATA;
 }
 
+/**
+ * The keys drafts are sealed with (encryption.js): required in production; locally, null, and
+ * main.js keeps keys beside the database instead. A problem never repeats a key.
+ */
+function parseDraftKeys(raw, production, problems) {
+  if (raw === undefined || raw === '') {
+    if (production) problems.push('WRITE_ON_DRAFT_KEYS must be set in production (server/README.md, "Encryption at rest")');
+    return null;
+  }
+  try {
+    return parseKeys(raw);
+  } catch (err) {
+    problems.push(err.message);
+    return null;
+  }
+}
+
 /** The sign-in provider (docs/adr/0006, decision 4) and, for OIDC, Authentik's settings. */
 function parseProvider(env, problems) {
   var name = env.WRITE_ON_AUTH_PROVIDER || 'passkey';
@@ -77,7 +95,8 @@ function loadConfig(env) {
     authProvider: provider.name,
     oidc: provider.oidc,
     trustProxy: env.WRITE_ON_TRUST_PROXY === '1',
-    production: production
+    production: production,
+    draftKeys: parseDraftKeys(env.WRITE_ON_DRAFT_KEYS, production, problems)
   };
   if (problems.length) throw new Error('The server\'s settings need fixing:\n- ' + problems.join('\n- '));
   return config;

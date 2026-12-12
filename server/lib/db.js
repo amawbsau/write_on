@@ -7,7 +7,8 @@ var fs = require('node:fs');
 var path = require('node:path');
 var DatabaseSync = require('node:sqlite').DatabaseSync;
 
-var SCHEMA = [
+// Each migration brings the database from its index to the next user_version.
+var V1_ACCOUNTS = [
   'CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, admin INTEGER NOT NULL, created_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS identities (provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (provider, subject))',
   'CREATE INDEX IF NOT EXISTS identities_user ON identities (user_id)',
@@ -18,6 +19,19 @@ var SCHEMA = [
   'CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)'
 ];
+
+// Drafts and their versions (decisions 5 and 6, drafts-db.js). Every row carries its user's id,
+// so every query is scoped by it; a version's text is sealed (encryption.js), never plain.
+var V2_DRAFTS = [
+  'CREATE TABLE drafts (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, head TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
+  'CREATE INDEX drafts_user ON drafts (user_id, updated_at)',
+  'CREATE TABLE versions (id TEXT PRIMARY KEY, draft_id TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, seq INTEGER NOT NULL, parent TEXT, created_at INTEGER NOT NULL, chars INTEGER NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL, UNIQUE (draft_id, seq))',
+  'CREATE INDEX versions_user ON versions (user_id, created_at)',
+  'CREATE INDEX versions_key ON versions (key_id)',
+  'CREATE TABLE history_settings (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, retention_days INTEGER)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
@@ -36,14 +50,24 @@ function databaseFile(config) {
   return path.join(config.dataDir, 'write_on.sqlite');
 }
 
+/** Brings the database to the latest user_version, one migration (and transaction) at a time. */
+function migrate(db, migrations) {
+  var at = db.prepare('PRAGMA user_version').get().user_version;
+  migrations.slice(at).forEach(function (statements, i) {
+    db.exec('BEGIN IMMEDIATE');
+    statements.forEach(function (sql) { db.exec(sql); });
+    db.exec('PRAGMA user_version = ' + (at + i + 1));
+    db.exec('COMMIT');
+  });
+}
+
 /** Opens (and if need be creates) the database at `file`, or ':memory:' for tests. */
-function openDatabase(file) {
+function openDatabase(file, migrations) {
   prepareFile(file);
   var db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('PRAGMA journal_mode = WAL');
-  SCHEMA.forEach(function (sql) { db.exec(sql); });
-  db.exec('PRAGMA user_version = 1');
+  migrate(db, migrations || MIGRATIONS);
   var q = function (sql) { return db.prepare(sql); };
 
   var stmts = {
@@ -88,6 +112,8 @@ function openDatabase(file) {
 
   return {
     transaction: transaction,
+    /** A prepared statement, for the modules that keep their own queries (drafts-db.js). */
+    prepare: q,
     close: function () { db.close(); },
     createUser: function (u) { stmts.createUser.run(u.id, u.name, u.admin ? 1 : 0, u.now); },
     user: function (id) { return toUser(stmts.user.get(id)); },
@@ -127,4 +153,4 @@ function openDatabase(file) {
   };
 }
 
-module.exports = { openDatabase: openDatabase, databaseFile: databaseFile };
+module.exports = { openDatabase: openDatabase, databaseFile: databaseFile, MIGRATIONS: MIGRATIONS };

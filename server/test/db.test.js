@@ -123,3 +123,30 @@ test('rows that point at a user need that user', function () {
   var db = openDatabase(':memory:');
   assert.throws(function () { db.createSession({ idHash: 's', userId: 'ghost', now: 1, expiresAt: 2 }); }, /FOREIGN KEY/);
 });
+
+test('migrations: a version 1 database (accounts only) gains drafts and keeps its users', function () {
+  var DatabaseSync = require('node:sqlite').DatabaseSync;
+  var MIGRATIONS = require('../lib/db.js').MIGRATIONS;
+  var file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-migrate-')), 'write_on.sqlite');
+  var v1 = withUser(openDatabase(file, MIGRATIONS.slice(0, 1)));
+  v1.close();
+  function inspect() {
+    var raw = new DatabaseSync(file);
+    var out = {
+      version: raw.prepare('PRAGMA user_version').get().user_version,
+      tables: raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(function (r) { return r.name; })
+    };
+    raw.close();
+    return out;
+  }
+  assert.equal(inspect().version, 1);
+  assert.equal(inspect().tables.indexOf('drafts'), -1);
+  var v2 = openDatabase(file);
+  assert.equal(v2.user('u1').name, 'Ada');
+  v2.close();
+  var after = inspect();
+  assert.equal(after.version, 2);
+  ['drafts', 'versions', 'history_settings'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
+  openDatabase(file).close();
+  assert.equal(inspect().version, 2, 'opening again changes nothing');
+});

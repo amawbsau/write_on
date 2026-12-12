@@ -39,7 +39,11 @@ var UNIT = [
   'server/test/providers.test.js',
   'server/test/accounts.test.js',
   'server/test/auth-routes.test.js',
-  'server/test/invite.test.js'
+  'server/test/invite.test.js',
+  'server/test/encryption.test.js',
+  'server/test/drafts.test.js',
+  'server/test/drafts-routes.test.js',
+  'server/test/rekey.test.js'
 ];
 
 // The app in jsdom: the built write_on.html by default, the source files under coverage.
