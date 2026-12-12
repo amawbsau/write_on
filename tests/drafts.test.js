@@ -56,6 +56,32 @@ test('a row has the title, first line, words, when edited, and marks for alterna
   assert.equal(Drafts.summarize({ id: 'd', title: 'One' }, { activeWords: 1 }, 'x', NOW).words, '1 word');
 });
 
+test('a row says when the text was last edited, not when the draft was last saved', function () {
+  var doc = { id: 'doc_1', title: 'Harbour', updatedAt: NOW, editedAt: NOW - 3 * HOUR };
+  assert.equal(Drafts.summarize(doc, {}, '', NOW).edited, '3 h ago');
+  assert.equal(Drafts.summarize({ id: 'doc_2', title: 'Old', updatedAt: NOW - 5 * MIN }, {}, '', NOW).edited, '5 min ago',
+    'a draft stored before editedAt falls back to updatedAt');
+});
+
+test('when a draft was last edited is its editedAt, or for one stored before, its updatedAt', function () {
+  assert.equal(Drafts.editedTime({ editedAt: 200, updatedAt: 900 }), 200);
+  assert.equal(Drafts.editedTime({ updatedAt: 900 }), 900);
+  assert.equal(Drafts.editedTime({ editedAt: 'soon', updatedAt: 900 }), 900);
+  assert.equal(Drafts.editedTime({}), 0);
+  assert.equal(Drafts.editedTime(null), 0);
+});
+
+test('a save moves "last edited" only when the text differs from the text last seen', function () {
+  var doc = { id: 'd', editedAt: 100, updatedAt: 500 };
+  assert.equal(Drafts.editedAfterSave(doc, 'same', { text: 'same', at: 100 }, NOW), 100, 'unchanged text keeps the time');
+  assert.equal(Drafts.editedAfterSave(doc, 'changed', { text: 'same', at: 100 }, NOW), NOW, 'changed text moves it to now');
+  assert.equal(Drafts.editedAfterSave({ id: 'd', updatedAt: NOW }, 'same', { text: 'same', at: 100 }, NOW), 100,
+    'the time seen holds even when the draft object was replaced (a Source round trip)');
+  assert.equal(Drafts.editedAfterSave(doc, 'any', undefined, NOW), 100, 'not seen before: the draft keeps its own time');
+  assert.equal(Drafts.editedAfterSave({ id: 'd', updatedAt: 500 }, 'any', null, NOW), 500, 'or its updatedAt, stored before editedAt');
+  assert.equal(Drafts.editedAfterSave({ id: 'd' }, 'any', null, NOW), NOW, 'or, with neither, now');
+});
+
 test('search keeps the drafts whose title or text holds every word, ignoring case', function () {
   var rows = [
     { id: 'a', title: 'Harbour notes', text: 'The boats came in late.' },

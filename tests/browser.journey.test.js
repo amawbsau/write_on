@@ -520,6 +520,72 @@ test('on a desktop, the drafts sidebar sits at the left beside the page and high
   }
 });
 
+// Slice 16b: "last edited" moves only when the text changes, and the time survives a reload.
+var THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
+
+async function waitForSave(page) {
+  await page.waitForFunction(function () {
+    var s = document.getElementById('saveStatus').textContent;
+    return s && s.indexOf('Saving') === -1;
+  });
+}
+
+function storedEditedAt(page, title) {
+  return page.evaluate(function (t) {
+    var docs = JSON.parse(localStorage.getItem('writeon_docs_v1')).docs;
+    return docs.filter(function (d) { return d.title === t; })[0].editedAt;
+  }, title);
+}
+
+async function draftMeta(page, title) {
+  if (!(await visible(page, 'draftsSidebar'))) await page.click('#draftsMenuBtn');
+  return page.locator('#draftsList .wo-draft-row', { hasText: title }).locator('.wo-draft-select-meta').textContent();
+}
+
+test('"last edited" holds across reloads, a mode switch and a draft switch, and moves when the text is typed', async function () {
+  var s = await openApp();
+  try {
+    var edited = await s.page.evaluate(function (ago) {
+      var at = Date.now() - ago;
+      var state = window.WriteOnApp.getState();
+      state.docs = ['Harbour', 'Recipes'].map(function (title) {
+        var d = window.WriteOnCore.parseWorkingMarkdown('# ' + title + '\n\nThe first line of ' + title + '.', { title: title });
+        d.editedAt = at;
+        d.updatedAt = at;
+        return d;
+      });
+      window.WriteOnApp.switchDraft(state.docs[0].id);
+      return at;
+    }, THREE_DAYS);
+    await waitForSave(s.page);
+
+    await reload(s.page);
+    assert.equal(await storedEditedAt(s.page, 'Harbour'), edited, 'opening keeps the time');
+    assert.match(await draftMeta(s.page, 'Harbour'), /· 3 days ago$/);
+
+    await s.page.locator('#draftsList .wo-draft-row', { hasText: 'Recipes' }).locator('.wo-draft-select').click();
+    await s.page.locator('#draftsList .wo-draft-row', { hasText: 'Harbour' }).locator('.wo-draft-select').click();
+    await s.page.click('#viewModeSwitch [data-mode="write"]');
+    await waitForSave(s.page);
+    await reload(s.page);
+    assert.equal(await storedEditedAt(s.page, 'Harbour'), edited, 'switching drafts and modes keeps it');
+    assert.equal(await storedEditedAt(s.page, 'Recipes'), edited);
+
+    await s.page.click('.wo-block:nth-child(2) .wo-editable');
+    await s.page.keyboard.press('End');
+    await s.page.keyboard.type(' Typed today.');
+    await waitForSave(s.page);
+    await reload(s.page);
+    assert.ok(await storedEditedAt(s.page, 'Harbour') > edited, 'typing moves it, and the new time is stored');
+    assert.equal(await storedEditedAt(s.page, 'Recipes'), edited, 'the other draft keeps its time');
+    assert.match(await draftMeta(s.page, 'Harbour'), /· just now$/);
+    assert.match(await draftMeta(s.page, 'Recipes'), /· 3 days ago$/);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 test('on a phone, the drafts sidebar fits the screen and choosing a draft closes it', async function () {
   var s = await openApp(PHONE);
   try {

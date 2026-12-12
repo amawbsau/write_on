@@ -105,6 +105,7 @@
     bypassNextContextMenu: false,
     undoStack: [],
     redoStack: [],
+    seenDrafts: {}, // { [docId]: { text, at } }: each draft's text as last seen, for "last edited" (slice 16b)
     lastTypingUndoAt: 0,
     internalClipboard: '',
     fetchedModels: {}, // { [provider]: Array<{ id, label }> }
@@ -246,10 +247,26 @@
     }
   }
 
+  /** Remember each draft's text as it is now, so a later save can tell whether it changed. */
+  function rememberDraftTexts() {
+    state.seenDrafts = {};
+    state.docs.forEach(noteDraftEdit);
+  }
+
+  /** "Last edited" moves only when the draft's text (its working Markdown) differs from the text last seen. */
+  function noteDraftEdit(doc) {
+    var text = Core.serializeWorkingMarkdown(doc);
+    doc.editedAt = Drafts.editedAfterSave(doc, text, state.seenDrafts[doc.id], Date.now());
+    state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
+  }
+
   async function saveToStorage() {
     var statusEl = el('saveStatus');
     var doc = activeDoc();
-    if (doc) doc.updatedAt = Date.now();
+    if (doc) {
+      noteDraftEdit(doc);
+      doc.updatedAt = Date.now();
+    }
     var payload;
     try {
       payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
@@ -391,6 +408,7 @@
       if (choice.source === 'recovery' && state.undoStack.length === 0) {
         state.docs = choice.payload.docs;
         state.activeDocId = choice.payload.activeDocId;
+        rememberDraftTexts();
         bootNeedsFirstSave = false;
         try {
           localStorage.setItem(STORAGE_DOCS_KEY, choice.raw);
@@ -10213,6 +10231,7 @@
     bindSettingsSections();
     buildAppearanceChoices();
     loadFromStorage();
+    rememberDraftTexts();
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, sanitizedBootSettings);

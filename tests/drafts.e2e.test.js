@@ -186,3 +186,112 @@ test('"Back up all drafts" writes one working .md per draft into a .zip, and sto
   assert.equal(content(), stored, 'the drafts are unchanged');
   await appDom.closeApp(ctx.dom);
 });
+
+// "Last edited" (slice 16b, owner's decision of 12 December): the time moves only when the text
+// itself changes. Each draft is stored as if last edited three days ago; "Legacy" was stored
+// before there was an editedAt, so its updatedAt stands in for it.
+var DAY = 24 * 60 * 60 * 1000;
+var EDITED = Date.now() - 3 * DAY;
+var CoreNode = require('../src/core.js');
+
+function storedDraft(md, id, title, times) {
+  var d = CoreNode.parseWorkingMarkdown(md, { id: id, title: title });
+  d.updatedAt = times.updatedAt;
+  if (times.editedAt) d.editedAt = times.editedAt;
+  return d;
+}
+
+function editedStorage() {
+  var docs = [
+    storedDraft('# Harbour\n\nThe boats came in late.', 'doc_harbour', 'Harbour', { editedAt: EDITED, updatedAt: EDITED + 60000 }),
+    storedDraft('# Legacy\n\nWritten before editedAt.', 'doc_legacy', 'Legacy', { updatedAt: EDITED }),
+    storedDraft('# Takes\n\nThe boats came {in late || home} tonight.', 'doc_takes', 'Takes', { editedAt: EDITED, updatedAt: EDITED }),
+    storedDraft('# Ghosts\n\nGulls followed them.', 'doc_ghosts', 'Ghosts', { editedAt: EDITED, updatedAt: EDITED }),
+    storedDraft('# Source\n\nA line in Markdown.', 'doc_source', 'Source', { editedAt: EDITED, updatedAt: EDITED })
+  ];
+  return { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc_harbour', docs: docs }) };
+}
+
+async function openEdited() {
+  var dom = appDom.openApp({ storage: editedStorage(), beforeParse: appDom.stubBrowserServices });
+  var win = dom.window;
+  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  await ctx.App.getState().recoveryReady;
+  return ctx;
+}
+
+function settle() {
+  return new Promise(function (r) { setTimeout(r, 300); });
+}
+
+function storedDoc(ctx, id) {
+  var payload = JSON.parse(ctx.win.localStorage.getItem('writeon_docs_v1'));
+  return payload.docs.filter(function (d) { return d.id === id; })[0];
+}
+
+function paragraph(ctx) {
+  return ctx.doc.querySelectorAll('.wo-block .wo-editable')[1];
+}
+
+function typeInto(ctx, editable, text, inputType) {
+  editable.textContent = text;
+  editable.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: inputType }));
+}
+
+test('opening, switching drafts and modes, a Source round trip and a save of the same text keep "last edited"', async function () {
+  var ctx = await openEdited();
+  ctx.App.switchDraft('doc_legacy');
+  ctx.App.switchDraft('doc_harbour');
+  ['write', 'edits', 'review'].forEach(function (mode) { ctx.App.setViewMode(mode); });
+  ctx.App.toggleSourceMode();
+  ctx.App.toggleSourceMode();
+  typeInto(ctx, paragraph(ctx), 'The boats came in late.', 'insertText');
+  await settle();
+
+  var harbour = storedDoc(ctx, 'doc_harbour');
+  assert.ok(harbour.updatedAt > EDITED + 60000, 'the draft was saved again');
+  assert.equal(harbour.editedAt, EDITED, 'but its text did not change, so neither did its time');
+  assert.equal(storedDoc(ctx, 'doc_legacy').editedAt, EDITED, 'a draft stored before editedAt keeps its updatedAt as its time');
+
+  ctx.doc.getElementById('draftsMenuBtn').click();
+  rows(ctx.doc).forEach(function (row) {
+    assert.match(row.querySelector('.wo-draft-select-meta').textContent, /· 3 days ago$/, 'every row still says three days');
+  });
+  await appDom.closeApp(ctx.dom);
+});
+
+test('typing, a paste, a take chosen, ghosting and a Source edit that changes the text move "last edited"', async function () {
+  var ctx = await openEdited();
+  var start = Date.now();
+  function movedNow(id, what) {
+    assert.ok(storedDoc(ctx, id).editedAt >= start, what + ' moves the time to now');
+  }
+
+  typeInto(ctx, paragraph(ctx), 'The boats came in very late.', 'insertText');
+  await settle();
+  movedNow('doc_harbour', 'typing');
+
+  ctx.App.switchDraft('doc_legacy');
+  typeInto(ctx, paragraph(ctx), 'Written before editedAt. Pasted words.', 'insertFromPaste');
+  await settle();
+  movedNow('doc_legacy', 'a paste');
+
+  ctx.App.switchDraft('doc_takes');
+  var alt = ctx.doc.querySelector('.wo-alt');
+  ctx.App.cycleInlineAlt(alt.closest('.wo-editable').getAttribute('data-block-id'), alt.getAttribute('data-alt-id'), 1);
+  await settle();
+  movedNow('doc_takes', 'choosing another take');
+
+  ctx.App.switchDraft('doc_ghosts');
+  ctx.App.toggleGhostBlock(ctx.App.getDoc().blocks[1].id);
+  await settle();
+  movedNow('doc_ghosts', 'ghosting');
+
+  ctx.App.switchDraft('doc_source');
+  ctx.App.toggleSourceMode();
+  ctx.doc.getElementById('sourceTextarea').value = '# Source\n\nA line in Markdown, changed.';
+  ctx.App.toggleSourceMode();
+  await settle();
+  movedNow('doc_source', 'a Source edit');
+  await appDom.closeApp(ctx.dom);
+});
