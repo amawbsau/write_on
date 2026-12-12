@@ -27,7 +27,8 @@
     "baseline": "node tools/quality-baseline.mjs",
     "baseline:table": "node tools/quality-baseline.mjs --table",
     "check": "npm run lint && npm run coverage && npm run gates && npm run baseline && npm run test:dom",
-    "prove": "node scripts/prove.js"
+    "prove": "node scripts/prove.js",
+    "postinstall": "node scripts/server-deps.js --force"
   },
   "keywords": [
     "writing",

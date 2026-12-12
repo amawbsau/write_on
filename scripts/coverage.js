@@ -10,6 +10,9 @@ var spawnSync = require('child_process').spawnSync;
 var ROOT = path.resolve(__dirname, '..');
 var TESTS = require('./test-lists.js').COVERED;
 
+// The server's tests need its dependencies (docs/adr/0006).
+if (require('./server-deps.js').ensureServerDeps() !== 0) process.exit(1);
+
 fs.rmSync(path.join(ROOT, 'coverage'), { recursive: true, force: true });
 var c8 = require.resolve('c8/bin/c8.js');
 var args = [

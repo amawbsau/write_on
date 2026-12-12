@@ -119,7 +119,8 @@ Run the checks that touch what changed before pushing, and push only what has pa
 often as you like; push in batches (a milestone, the end of a block of work).
 
 ```bash
-npm ci                          # once (the cloud session's start hook does it)
+npm ci                          # once (the cloud session's start hook does it); also installs server/'s
+                                # dependencies from its own lockfile (scripts/server-deps.js, ADR 0006)
 npm run check                   # lint, coverage, gates, legacy floors, jsdom journeys
 npm run test:browser            # after changing storage, layout, focus or menus
 npm run test:electron           # after changing electron/

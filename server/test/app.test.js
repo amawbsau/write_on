@@ -170,9 +170,82 @@ function fakeResponse() {
     headers: {},
     body: '',
     setHeader: function (k, v) { res.headers[k.toLowerCase()] = v; },
-    writeHead: function (status, headers) { res.statusCode = status; Object.assign(res.headers, headers || {}); },
+    writeHead: function (status, headers) {
+      res.statusCode = status;
+      Object.keys(headers || {}).forEach(function (k) { res.headers[k.toLowerCase()] = headers[k]; });
+    },
     end: function (body) { res.body = body ? String(body) : ''; res.headersSent = true; },
     destroy: function () { res.destroyed = true; }
   };
   return res;
 }
+
+// Routes with their own methods, the CSRF check and async handlers (W2).
+function appWith(routes, log) {
+  return createApp({
+    config: { origin: 'https://keepwriti.ng' },
+    page: PAGE,
+    version: '0.1.0',
+    log: log || { info: function () {}, error: function () {} },
+    routes: routes
+  });
+}
+
+var FROM_APP = { origin: 'https://keepwriti.ng', 'x-write-on': '1' };
+
+test('a route that takes only POST says so on any other method', function () {
+  var app = appWith({ '/api/thing': { POST: function () { return { json: {} }; } } });
+  var res = fakeResponse();
+  app({ method: 'GET', url: '/api/thing', headers: {} }, res);
+  assert.equal(res.statusCode, 405);
+  assert.equal(res.headers.allow, 'POST');
+});
+
+test('security: a POST from another origin, or without X-Write-On, never reaches its handler', function () {
+  var reached = 0;
+  var app = appWith({ '/api/thing': { POST: function () { reached += 1; return { json: { ok: true } }; } }, '/form': { POST: function () { reached += 1; } } });
+  [{}, { origin: 'https://keepwriti.ng' }, { 'x-write-on': '1' }, { origin: 'https://evil.example', 'x-write-on': '1' }].forEach(function (headers) {
+    var res = fakeResponse();
+    app({ method: 'POST', url: '/api/thing', headers: headers }, res);
+    assert.equal(res.statusCode, 403);
+    assert.deepEqual(JSON.parse(res.body), { error: 'cross_site' });
+  });
+  var page = fakeResponse();
+  app({ method: 'POST', url: '/form', headers: {} }, page);
+  assert.equal(page.body, 'Forbidden');
+  assert.equal(reached, 0);
+  var ok = fakeResponse();
+  app({ method: 'POST', url: '/api/thing', headers: FROM_APP }, ok);
+  assert.equal(ok.statusCode, 200);
+  assert.equal(ok.headers['cache-control'], 'no-store');
+  assert.equal(reached, 1);
+});
+
+test('an async route\'s result is sent as JSON, with its status and cookie', async function () {
+  var app = appWith({ '/api/thing': { POST: async function () { return { status: 201, json: { made: 1 }, cookie: 'c=1' }; } } });
+  var res = fakeResponse();
+  await app({ method: 'POST', url: '/api/thing', headers: FROM_APP }, res);
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.headers['set-cookie'], 'c=1');
+  assert.deepEqual(JSON.parse(res.body), { made: 1 });
+});
+
+test('an async route that fails is 500 JSON under /api/, its details only in the log', async function () {
+  var log = [];
+  var app = appWith({ '/api/thing': { POST: async function () { throw new Error('database locked'); } } }, { info: function () {}, error: function (msg, fields) { log.push(fields); } });
+  var res = fakeResponse();
+  await app({ method: 'POST', url: '/api/thing', headers: FROM_APP }, res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(JSON.parse(res.body), { error: 'server_error' });
+  assert.equal(log[0].error.message, 'database locked');
+});
+
+test('an error with a wait says when to come back; one with no text of its own shows its code', function () {
+  var HttpError = require('../lib/http.js').HttpError;
+  var app = appWith({ '/slow': { GET: function () { throw new HttpError(429, 'too_many_requests', 7); } } });
+  var res = fakeResponse();
+  app({ method: 'GET', url: '/slow', headers: {} }, res);
+  assert.equal(res.statusCode, 429);
+  assert.equal(res.headers['retry-after'], '7');
+  assert.equal(res.body, 'too_many_requests');
+});

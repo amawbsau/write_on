@@ -4,3 +4,6 @@ test-results/
 coverage/
 *.log
 .DS_Store
+
+# The hosted server's database when run locally (WRITE_ON_DATA_DIR, docs/adr/0006)
+server/data/

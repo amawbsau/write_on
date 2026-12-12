@@ -1,0 +1,130 @@
+'use strict';
+
+// The accounts database (docs/adr/0006, decision 4), in one SQLite file through node:sqlite.
+// Every query that reaches a person's data is by the app's own user id; providers only map
+// (provider, subject) to that id. Tokens and recovery codes arrive here already hashed.
+var fs = require('node:fs');
+var path = require('node:path');
+var DatabaseSync = require('node:sqlite').DatabaseSync;
+
+var SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, admin INTEGER NOT NULL, created_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS identities (provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (provider, subject))',
+  'CREATE INDEX IF NOT EXISTS identities_user ON identities (user_id)',
+  'CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, subject TEXT NOT NULL, public_key BLOB NOT NULL, counter INTEGER NOT NULL, transports TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS passkeys_subject ON passkeys (subject)',
+  'CREATE TABLE IF NOT EXISTS recovery_codes (code_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, used_at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS invitations (token_hash TEXT PRIMARY KEY, admin INTEGER NOT NULL, created_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, used_by TEXT REFERENCES users(id) ON DELETE SET NULL)',
+  'CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)'
+];
+
+function toUser(row) {
+  return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
+}
+
+function toPasskey(row) {
+  return row ? { id: row.id, subject: row.subject, publicKey: row.public_key, counter: row.counter, transports: JSON.parse(row.transports) } : null;
+}
+
+function prepareFile(file) {
+  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+}
+
+/** The database file in the configured data directory. */
+function databaseFile(config) {
+  return path.join(config.dataDir, 'write_on.sqlite');
+}
+
+/** Opens (and if need be creates) the database at `file`, or ':memory:' for tests. */
+function openDatabase(file) {
+  prepareFile(file);
+  var db = new DatabaseSync(file);
+  db.exec('PRAGMA foreign_keys = ON');
+  db.exec('PRAGMA journal_mode = WAL');
+  SCHEMA.forEach(function (sql) { db.exec(sql); });
+  db.exec('PRAGMA user_version = 1');
+  var q = function (sql) { return db.prepare(sql); };
+
+  var stmts = {
+    createUser: q('INSERT INTO users (id, name, admin, created_at) VALUES (?, ?, ?, ?)'),
+    user: q('SELECT * FROM users WHERE id = ?'),
+    addIdentity: q('INSERT INTO identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?)'),
+    identityUser: q('SELECT user_id FROM identities WHERE provider = ? AND subject = ?'),
+    identityOf: q('SELECT subject FROM identities WHERE user_id = ? AND provider = ? ORDER BY created_at LIMIT 1'),
+    addPasskey: q('INSERT INTO passkeys (id, subject, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
+    passkey: q('SELECT * FROM passkeys WHERE id = ?'),
+    passkeysOf: q("SELECT p.* FROM passkeys p JOIN identities i ON i.provider = 'passkey' AND i.subject = p.subject WHERE i.user_id = ? ORDER BY p.created_at"),
+    touchPasskey: q('UPDATE passkeys SET counter = ?, used_at = ? WHERE id = ?'),
+    dropCodes: q('DELETE FROM recovery_codes WHERE user_id = ?'),
+    addCode: q('INSERT INTO recovery_codes (code_hash, user_id, created_at) VALUES (?, ?, ?)'),
+    useCode: q('UPDATE recovery_codes SET used_at = ? WHERE code_hash = ? AND used_at IS NULL RETURNING user_id'),
+    codesLeft: q('SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ? AND used_at IS NULL'),
+    createInvitation: q('INSERT INTO invitations (token_hash, admin, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'),
+    invitation: q('SELECT * FROM invitations WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?'),
+    useInvitation: q('UPDATE invitations SET used_at = ?, used_by = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?'),
+    createSession: q('INSERT INTO sessions (id_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
+    sessionUser: q('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?'),
+    endSession: q('DELETE FROM sessions WHERE id_hash = ?')
+  };
+
+  // One transaction at a time; one started inside another joins it.
+  var depth = 0;
+  function transaction(fn) {
+    if (depth > 0) return fn();
+    db.exec('BEGIN IMMEDIATE');
+    depth += 1;
+    try {
+      var result = fn();
+      db.exec('COMMIT');
+      return result;
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    } finally {
+      depth -= 1;
+    }
+  }
+
+  return {
+    transaction: transaction,
+    close: function () { db.close(); },
+    createUser: function (u) { stmts.createUser.run(u.id, u.name, u.admin ? 1 : 0, u.now); },
+    user: function (id) { return toUser(stmts.user.get(id)); },
+    addIdentity: function (i) { stmts.addIdentity.run(i.provider, i.subject, i.userId, i.now); },
+    identityUser: function (provider, subject) {
+      var row = stmts.identityUser.get(provider, subject);
+      return row ? row.user_id : null;
+    },
+    identityOf: function (userId, provider) {
+      var row = stmts.identityOf.get(userId, provider);
+      return row ? row.subject : null;
+    },
+    addPasskey: function (p) { stmts.addPasskey.run(p.id, p.subject, p.publicKey, p.counter, JSON.stringify(p.transports), p.now); },
+    passkey: function (id) { return toPasskey(stmts.passkey.get(id)); },
+    passkeysOf: function (userId) { return stmts.passkeysOf.all(userId).map(toPasskey); },
+    touchPasskey: function (id, counter, now) { stmts.touchPasskey.run(counter, now, id); },
+    replaceRecoveryCodes: function (userId, hashes, now) {
+      transaction(function () {
+        stmts.dropCodes.run(userId);
+        hashes.forEach(function (hash) { stmts.addCode.run(hash, userId, now); });
+      });
+    },
+    useRecoveryCode: function (hash, now) {
+      var row = stmts.useCode.get(now, hash);
+      return row ? row.user_id : null;
+    },
+    recoveryCodesLeft: function (userId) { return stmts.codesLeft.get(userId).n; },
+    createInvitation: function (i) { stmts.createInvitation.run(i.tokenHash, i.admin ? 1 : 0, i.createdBy, i.now, i.expiresAt); },
+    invitation: function (tokenHash, now) {
+      var row = stmts.invitation.get(tokenHash, now);
+      return row ? { admin: row.admin === 1, createdBy: row.created_by, expiresAt: row.expires_at } : null;
+    },
+    useInvitation: function (tokenHash, userId, now) { return stmts.useInvitation.run(now, userId, tokenHash, now).changes === 1; },
+    createSession: function (s) { stmts.createSession.run(s.idHash, s.userId, s.now, s.expiresAt); },
+    sessionUser: function (idHash, now) { return toUser(stmts.sessionUser.get(idHash, now)); },
+    endSession: function (idHash) { stmts.endSession.run(idHash); }
+  };
+}
+
+module.exports = { openDatabase: openDatabase, databaseFile: databaseFile };

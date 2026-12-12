@@ -72,7 +72,7 @@ No shared code, accounts, servers or domain. `server/` requires only Node's buil
 | What | Version | Licence | For | When |
 |---|---|---|---|---|
 | Node.js (`http`, `crypto`, `node:test`, `node:sqlite`) | 22 LTS (≥ 22.13) | MIT | the server, its tests, the database | W1 (no npm dependency at all) |
-| `@simplewebauthn/server` | 14.x (14.2.0 today), pinned in `server/package-lock.json` | MIT; its dependencies MIT (`@peculiar/*`, `@hexagon/base64`, `@levischuck/tiny-cbor`) and Apache-2.0 (`reflect-metadata`) | passkey registration and sign-in | W2 |
+| `@simplewebauthn/server` | 14.2.0, pinned exactly in `server/package.json` and `server/package-lock.json` | MIT; its dependencies (as installed in W2) MIT (`@peculiar/*`, `@hexagon/base64`, `@levischuck/tiny-cbor`, `pvtsutils`, `pvutils`, `tsyringe`), Apache-2.0 (`reflect-metadata`), BSD-3-Clause (`asn1js`) and 0BSD (`tslib`) | passkey registration and sign-in | W2 |
 | `better-sqlite3` | 13.x | MIT | only if `node:sqlite` falls short in W3 (it is still marked experimental in Node 22) | W3, if needed |
 | `openid-client` | 6.x | MIT | the OIDC provider for Authentik | later, when Authentik comes in; named here, not added |
 | Caddy | 2.x, the official image | Apache-2.0 | HTTPS in front of the server | W7 (deploy only) |

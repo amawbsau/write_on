@@ -29,7 +29,17 @@ var UNIT = [
   'server/test/log.test.js',
   'server/test/headers.test.js',
   'server/test/app.test.js',
-  'server/test/main.test.js'
+  'server/test/main.test.js',
+  'server/test/tokens.test.js',
+  'server/test/rate-limit.test.js',
+  'server/test/http.test.js',
+  'server/test/db.test.js',
+  'server/test/sessions.test.js',
+  'server/test/provider-passkey.test.js',
+  'server/test/providers.test.js',
+  'server/test/accounts.test.js',
+  'server/test/auth-routes.test.js',
+  'server/test/invite.test.js'
 ];
 
 // The app in jsdom: the built write_on.html by default, the source files under coverage.
@@ -53,7 +63,7 @@ module.exports = {
   UNIT: UNIT,
   DOM: DOM,
   COVERED: UNIT.concat(DOM),
-  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/server.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']

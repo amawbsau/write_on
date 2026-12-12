@@ -7,6 +7,8 @@
 // requests nothing beyond itself. The hosted app's slices (W4 on) must keep both passing.
 var test = require('node:test');
 var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var os = require('node:os');
 var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var chromium = require('playwright').chromium;
@@ -16,7 +18,7 @@ var running;
 var browser;
 
 test.before(async function () {
-  running = await start({ PORT: '0', WRITE_ON_ORIGIN: 'http://localhost' }, { log: { info: function () {}, error: function () {} } });
+  running = await start({ PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-journey-')) }, { log: { info: function () {}, error: function () {} } });
   browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
 });
 

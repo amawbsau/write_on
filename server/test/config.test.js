@@ -13,6 +13,10 @@ test('with nothing set it runs locally on port 8080, serving the committed build
   assert.equal(config.origin, 'http://localhost:8080');
   assert.equal(config.page, path.resolve(__dirname, '..', '..', 'write_on.html'));
   assert.equal(config.production, false);
+  assert.equal(config.dataDir, path.resolve(__dirname, '..', 'data'));
+  assert.equal(config.rpId, 'localhost');
+  assert.equal(config.authProvider, 'passkey');
+  assert.equal(config.trustProxy, false);
 });
 
 test('reads each setting from its variable', function () {
@@ -21,13 +25,20 @@ test('reads each setting from its variable', function () {
     HOST: '0.0.0.0',
     WRITE_ON_ORIGIN: 'https://keepwriti.ng',
     WRITE_ON_PAGE: '/srv/write_on.html',
+    WRITE_ON_DATA_DIR: '/var/lib/write_on',
+    WRITE_ON_TRUST_PROXY: '1',
     NODE_ENV: 'production'
   });
   assert.deepEqual(config, {
     port: 3000,
     host: '0.0.0.0',
     origin: 'https://keepwriti.ng',
+    rpId: 'keepwriti.ng',
     page: '/srv/write_on.html',
+    dataDir: '/var/lib/write_on',
+    authProvider: 'passkey',
+    oidc: { issuer: '', clientId: '' },
+    trustProxy: true,
     production: true
   });
 });
@@ -61,8 +72,27 @@ test('passkeys need HTTPS: plain http is allowed only for localhost', function (
   assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'http://127.0.0.1:8080' }).origin, 'http://127.0.0.1:8080');
 });
 
-test('in production the origin must be set, not assumed', function () {
+test('in production the origin and the data directory must be set, not assumed', function () {
   assert.throws(function () { loadConfig({ NODE_ENV: 'production' }); }, /WRITE_ON_ORIGIN must be set in production/);
+  assert.throws(function () { loadConfig({ NODE_ENV: 'production', WRITE_ON_ORIGIN: 'https://keepwriti.ng' }); }, /WRITE_ON_DATA_DIR must be set in production/);
+});
+
+test('passkeys are bound to the origin\'s host name', function () {
+  assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'https://keepwriti.ng' }).rpId, 'keepwriti.ng');
+  assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'http://localhost:9000' }).rpId, 'localhost');
+});
+
+test('a relative data directory is taken from where the server starts', function () {
+  assert.equal(loadConfig({ WRITE_ON_DATA_DIR: 'data' }).dataDir, path.resolve('data'));
+});
+
+test('the sign-in provider is passkey or oidc; oidc needs Authentik\'s issuer and client id', function () {
+  assert.throws(function () { loadConfig({ WRITE_ON_AUTH_PROVIDER: 'password' }); }, /WRITE_ON_AUTH_PROVIDER must be passkey or oidc/);
+  assert.throws(function () { loadConfig({ WRITE_ON_AUTH_PROVIDER: 'oidc' }); }, /needs WRITE_ON_OIDC_ISSUER/);
+  assert.throws(function () { loadConfig({ WRITE_ON_AUTH_PROVIDER: 'oidc', WRITE_ON_OIDC_ISSUER: 'http://auth.example/', WRITE_ON_OIDC_CLIENT_ID: 'w' }); }, /needs WRITE_ON_OIDC_ISSUER/);
+  var config = loadConfig({ WRITE_ON_AUTH_PROVIDER: 'oidc', WRITE_ON_OIDC_ISSUER: 'https://auth.example/application/o/write-on/', WRITE_ON_OIDC_CLIENT_ID: 'write-on' });
+  assert.equal(config.authProvider, 'oidc');
+  assert.deepEqual(config.oidc, { issuer: 'https://auth.example/application/o/write-on/', clientId: 'write-on' });
 });
 
 test('every problem is reported at once', function () {
