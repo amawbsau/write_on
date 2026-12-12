@@ -608,6 +608,22 @@ body {
   outline-offset: 1px;
 }
 
+/* The same switch as a row of the More sheet (slice 15f), for the widths and the touch screens
+ * where the top bar's is hidden: the row spans the sheet, its three buttons share it. */
+.wo-mobile-mode-switch {
+  grid-column: 1 / -1;
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+}
+
+.wo-mobile-mode-switch .wo-mode-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  font-size: 13px;
+}
+
 /* Under 1280 px the title needs the room: the shortcut, the palette and Midnight's dots remain. */
 @media (max-width: 1279px) {
   .wo-mode-switch { display: none; }
@@ -4805,6 +4821,12 @@ html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-scratch-wrap {
   order: 2;
 }
 
+/* The stash box and margin notes wait until "notes" or the palette brings them up (slice 15f). */
+html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) #overflowAddForm,
+html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) .wo-overflow-scratch-wrap {
+  display: none;
+}
+
 html[data-theme="jason-midnight"] #overflowList .wo-card {
   position: relative;
   margin: 0;
@@ -4899,6 +4921,40 @@ html[data-theme="jason-midnight"] .wo-mid-hint {
 
 html[data-theme="jason-midnight"] #overflowDrawer .wo-mid-hint {
   left: 22px;
+}
+
+/* "· notes" after the hint: the hint's own face and ink, the accent while the two are up. */
+.wo-mid-hint-btn {
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wo-mid-hint-btn[aria-expanded="true"] {
+  color: var(--wo-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-mid-hint-btn:not([aria-expanded="true"]):hover {
+    color: var(--wo-ink);
+  }
+}
+
+/* By touch, a 44 px target round the small word, without moving the hint. */
+@media (pointer: coarse) {
+  .wo-mid-hint-btn {
+    position: relative;
+  }
+
+  .wo-mid-hint-btn::after {
+    content: '';
+    position: absolute;
+    inset: -15px -6px;
+  }
 }
 
 html[data-theme="jason-midnight"] #altKeys {
@@ -5275,4 +5331,10 @@ html[data-theme="jason-midnight"] .wo-alt-foot {
  * take (a list scrolled a pixel or two left them apart). */
 html[data-theme="jason-midnight"] .wo-alt-options {
   overflow: visible;
+}
+
+/* A paragraph's take typed in the takes list previews in a copy laid over the paragraph, which
+ * waits underneath, unchanged (slice 15f). */
+.wo-editable.is-previewed {
+  display: none;
 }

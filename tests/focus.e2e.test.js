@@ -312,3 +312,60 @@ test('other themes: LAB in focus mode still opens the Lab sidebar', function () 
   assert.ok(!ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'));
   assert.ok(ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
 });
+
+// Slice 15f: Midnight blue's Overflow shows only the cards, as the reference's does. The stash box
+// and margin notes wait behind "notes" on the sidebar's hint line and a palette command; in other
+// themes they stay where they were, and the command takes you to them.
+function paletteRun(ctx, id) {
+  var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === id; })[0];
+  assert.ok(cmd, id + ' is registered');
+  assert.ok(ctx.win.WriteOnCommands.inPalette(cmd), 'and in the palette');
+  ctx.App.runCommand(cmd);
+}
+
+test('Midnight blue: Overflow hides the stash box and margin notes until "notes" brings them up', function () {
+  var ctx = open();
+  midnight(ctx);
+  var drawer = ctx.doc.getElementById('overflowDrawer');
+  var notes = ctx.doc.getElementById('overflowExtrasBtn');
+  ctx.doc.getElementById('overflowToggleBtn').click();
+  assert.ok(!drawer.classList.contains('wo-hidden'));
+  assert.ok(!drawer.classList.contains('is-extras-open'), 'only the cards at first');
+  assert.equal(notes.getAttribute('aria-expanded'), 'false');
+  assert.equal(notes.getAttribute('aria-controls'), 'overflowAddForm overflowScratchpad');
+
+  notes.click();
+  assert.ok(drawer.classList.contains('is-extras-open'));
+  assert.equal(notes.getAttribute('aria-expanded'), 'true');
+  assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('overflowInput'), 'ready to type a card');
+  ctx.doc.getElementById('overflowInput').value = 'A card typed in Midnight.';
+  ctx.doc.getElementById('overflowAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(ctx.App.getDoc().overflow[0].text, 'A card typed in Midnight.', 'the stash box still stashes');
+
+  notes.click();
+  assert.ok(!drawer.classList.contains('is-extras-open'), '"notes" again puts them away');
+  notes.click();
+  ctx.doc.getElementById('closeOverflowBtn').click();
+  ctx.doc.getElementById('overflowToggleBtn').click();
+  assert.ok(!drawer.classList.contains('is-extras-open'), 'Overflow opens with the cards only again');
+});
+
+test('the palette\'s "Overflow: new card and margin notes" opens them, in Midnight blue and in the other themes', function () {
+  var ctx = open();
+  var drawer = ctx.doc.getElementById('overflowDrawer');
+  paletteRun(ctx, 'overflow.extras');
+  assert.ok(!drawer.classList.contains('wo-hidden'), 'Overflow opens');
+  assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('overflowInput'));
+
+  ctx.doc.getElementById('closeOverflowBtn').click();
+  midnight(ctx);
+  paletteRun(ctx, 'overflow.extras');
+  assert.ok(!drawer.classList.contains('wo-hidden'));
+  assert.ok(drawer.classList.contains('is-extras-open'));
+  assert.equal(ctx.doc.getElementById('overflowExtrasBtn').getAttribute('aria-expanded'), 'true');
+  assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('overflowInput'));
+  var scratch = ctx.doc.getElementById('overflowScratchpad');
+  scratch.value = 'An outline, roughly.';
+  scratch.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.equal(ctx.App.getDoc().meta.overflowNotes, 'An outline, roughly.', 'the margin notes still keep');
+});

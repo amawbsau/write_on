@@ -442,6 +442,42 @@ test('Midnight blue: Overflow cards are plain text, three blank lines apart, the
   }
 });
 
+test('Midnight blue: Overflow is the cards only; "notes" on the hint line brings up the stash box and margin notes', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await s.page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.overflow = [{ id: 'o1', text: 'A frost date is a guess with a long memory behind it.' }];
+      window.WriteOnApp.switchDraft(doc.id);
+      document.getElementById('minOverflowBtn').click();
+    });
+    await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
+    var parts = function () { return box(s.page, '#overflowAddForm, #overflowDrawer .wo-overflow-scratch-wrap'); };
+    assert.deepEqual((await parts()).map(function (p) { return p.shown; }), [false, false], 'neither shows at first');
+    var hint = await textBox(s.page, '#overflowDrawer .wo-mid-hint');
+    near(hint.left, M.overflowHintLeft, 1, 'the hint stays where it was measured');
+    var btn = (await box(s.page, '#overflowExtrasBtn'))[0];
+    assert.ok(btn.shown);
+    assert.equal(btn.size, M.hintSize, 'in the hint\'s size');
+    assert.equal(btn.color, M.muted, 'and its ink');
+
+    await s.page.click('#overflowExtrasBtn');
+    var shown = await parts();
+    assert.deepEqual(shown.map(function (p) { return p.shown; }), [true, true], '"notes" brings both up');
+    var card = (await box(s.page, '#overflowList .wo-card'))[0];
+    assert.ok(shown[0].top >= card.bottom, 'under the cards');
+    assert.equal((await box(s.page, '#overflowExtrasBtn'))[0].color, M.accent, 'lit while they are up');
+    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'overflowInput');
+    await s.page.keyboard.type('Beans after the last frost.');
+    await s.page.click('#overflowAddForm button[type="submit"]');
+    assert.equal(await s.page.evaluate(function () { return window.WriteOnApp.getDoc().overflow[0].text; }), 'Beans after the last frost.');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 /** A text node's glyph box (its range), for the element matched by selector. */
 function rangeBox(page, selector) {
   return page.evaluate(function (sel) {
@@ -520,7 +556,7 @@ test('Midnight blue: the sidebars end with short hints, and the count line shows
     await s.page.evaluate(function () { document.getElementById('minOverflowBtn').click(); });
     await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
     hint = await rangeBox(s.page, '#overflowDrawer .wo-mid-hint');
-    assert.equal(hint.text, 'drag into the page to use');
+    assert.equal(hint.text, 'drag into the page to use · notes', 'the hint, then "notes" (slice 15f)');
     assert.equal(hint.size, M.hintSize);
     assert.equal(hint.color, M.muted);
     near(hint.left, M.overflowHintLeft, 1.5, 'Overflow hint left');
@@ -855,6 +891,71 @@ test('Midnight blue: a take is typed in the list\'s last row; Keep, Blind A/B an
     });
     assert.equal(after[after.length - 1], 'thriftiest:you:showing', 'Return adds the author\'s take, showing on the page');
     assert.match(await s.page.evaluate(function () { return document.querySelectorAll('.wo-block .wo-editable')[1].textContent; }), /the thriftiest/);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue: a take shows on the page as it is typed, and is added only on Return', async function () {
+  var s = await openSample('jason-midnight', 'edits');
+  try {
+    await focusMode(s.page);
+    await openTakes(s.page);
+    var before = await s.page.evaluate(function () { return window.WriteOnCore.serializeWorkingMarkdown(window.WriteOnApp.getDoc()); });
+    var word = (await box(s.page, '.wo-block .wo-alt .wo-alt-label'))[0];
+    await s.page.click('#altNewInput');
+    await s.page.keyboard.type('thrifti');
+    var typed = await s.page.evaluate(function () {
+      return {
+        page: document.querySelector('.wo-block .wo-alt .wo-alt-label').textContent,
+        rows: document.querySelectorAll('#altOptionsList .wo-alt-option-row').length,
+        md: window.WriteOnCore.serializeWorkingMarkdown(window.WriteOnApp.getDoc())
+      };
+    });
+    assert.equal(typed.page, 'thrifti', 'the page shows the take being typed');
+    assert.equal(typed.rows, 4, 'no take yet');
+    assert.equal(typed.md, before, 'the draft is unchanged');
+    var shown = (await box(s.page, '.wo-block .wo-alt .wo-alt-label'))[0];
+    near(shown.textLeft, word.textLeft, 0.5, 'the typed take sits where the word was');
+    near(shown.top, word.top, 0.5, 'on its line');
+    assert.equal(shown.color, word.color, 'in the word\'s ink');
+
+    await s.page.keyboard.press('Escape');
+    assert.equal(await s.page.evaluate(function () { return document.querySelector('.wo-block .wo-alt .wo-alt-label').textContent; }), 'cheapest', 'Esc puts the showing take back');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue: a paragraph\'s take typed in the list shows in the paragraph\'s place', async function () {
+  var s = await openSample('jason-midnight', 'edits');
+  try {
+    await focusMode(s.page);
+    await s.page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.blocks[2].variants.push('Write the facts first.');
+      window.WriteOnApp.switchDraft(doc.id);
+    });
+    var para = (await box(s.page, '.wo-block .wo-editable'))[2];
+    await s.page.evaluate(function () { document.querySelectorAll('.wo-gutter-btn.has-alts')[0].click(); });
+    await s.page.waitForSelector('#altPopover:not(.wo-hidden)');
+    await s.page.click('#altNewInput');
+    await s.page.keyboard.type('Facts first, feelings later.');
+    var preview = (await box(s.page, '.wo-take-preview'))[0];
+    assert.ok(preview && preview.shown, 'the preview shows');
+    near(preview.left, para.left, 0.5, 'in the paragraph\'s column');
+    near(preview.top, para.top, 0.5, 'at the paragraph\'s top');
+    assert.equal(preview.size, para.size);
+    assert.equal(preview.color, para.color);
+    assert.equal(preview.family, para.family);
+    assert.equal(await s.page.evaluate(function () { return document.querySelector('.wo-take-preview').textContent; }), 'Facts first, feelings later.');
+    await s.page.keyboard.press('Enter');
+    var after = await s.page.evaluate(function () {
+      return { preview: document.querySelectorAll('.wo-take-preview').length, text: document.querySelectorAll('.wo-block .wo-editable')[2].textContent };
+    });
+    assert.deepEqual(after, { preview: 0, text: 'Facts first, feelings later.' }, 'Return adds it, showing');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();

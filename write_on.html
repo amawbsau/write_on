@@ -822,6 +822,22 @@ body {
   outline-offset: 1px;
 }
 
+/* The same switch as a row of the More sheet (slice 15f), for the widths and the touch screens
+ * where the top bar's is hidden: the row spans the sheet, its three buttons share it. */
+.wo-mobile-mode-switch {
+  grid-column: 1 / -1;
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+}
+
+.wo-mobile-mode-switch .wo-mode-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  font-size: 13px;
+}
+
 /* Under 1280 px the title needs the room: the shortcut, the palette and Midnight's dots remain. */
 @media (max-width: 1279px) {
   .wo-mode-switch { display: none; }
@@ -5019,6 +5035,12 @@ html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-scratch-wrap {
   order: 2;
 }
 
+/* The stash box and margin notes wait until "notes" or the palette brings them up (slice 15f). */
+html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) #overflowAddForm,
+html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) .wo-overflow-scratch-wrap {
+  display: none;
+}
+
 html[data-theme="jason-midnight"] #overflowList .wo-card {
   position: relative;
   margin: 0;
@@ -5113,6 +5135,40 @@ html[data-theme="jason-midnight"] .wo-mid-hint {
 
 html[data-theme="jason-midnight"] #overflowDrawer .wo-mid-hint {
   left: 22px;
+}
+
+/* "· notes" after the hint: the hint's own face and ink, the accent while the two are up. */
+.wo-mid-hint-btn {
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wo-mid-hint-btn[aria-expanded="true"] {
+  color: var(--wo-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-mid-hint-btn:not([aria-expanded="true"]):hover {
+    color: var(--wo-ink);
+  }
+}
+
+/* By touch, a 44 px target round the small word, without moving the hint. */
+@media (pointer: coarse) {
+  .wo-mid-hint-btn {
+    position: relative;
+  }
+
+  .wo-mid-hint-btn::after {
+    content: '';
+    position: absolute;
+    inset: -15px -6px;
+  }
 }
 
 html[data-theme="jason-midnight"] #altKeys {
@@ -5491,6 +5547,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   overflow: visible;
 }
 
+/* A paragraph's take typed in the takes list previews in a copy laid over the paragraph, which
+ * waits underneath, unchanged (slice 15f). */
+.wo-editable.is-previewed {
+  display: none;
+}
+
   </style>
 </head>
 <body>
@@ -5641,6 +5703,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     </nav>
 
     <nav id="mobileActions" class="wo-mobile-actions wo-hidden" aria-label="More writing tools">
+      <div class="wo-mobile-group-label">View</div>
+      <!-- The view modes' switch (slice 15f): the top bar's shows only from 1280 px and never by touch -->
+      <div id="mobileViewModeSwitch" class="wo-mobile-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+      </div>
       <div class="wo-mobile-group-label">Read &amp; review</div>
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
       <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
@@ -5862,7 +5931,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <label for="overflowScratchpad" class="wo-lab-section-title">Open Margin Notes &amp; Outline</label>
           <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Type freeform notes, word ideas, or rough outlines here (saved with your draft)…"></textarea>
         </div>
-        <p class="wo-mid-hint">drag into the page to use</p>
+        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the margin notes">· notes</button></p>
       </aside>
 
       <!-- Place 3: The Lab & Editorial Desk Drawer -->
@@ -13141,6 +13210,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
     command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
     command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
+    command('overflow.extras', 'Actions', 'Overflow: new card and margin notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes' }),
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
     command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { hint: 'Spine', keys: 'Mod+Shift+X' }),
     command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { hint: 'Spoken Ear', keys: 'Mod+Shift+P' }),
@@ -13778,6 +13848,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return scope.charAt(0).toUpperCase() + scope.slice(1) + ' · ' + count + (count === 1 ? ' take' : ' takes');
   }
 
+  /**
+   * What the page previews while a take is typed in the takes list's last row (slice 15f): the
+   * words with their spaces folded, or nothing for a blank row or "??", which asks for suggestions
+   * as the row's Return does.
+   */
+  function typedPreview(typed) {
+    var text = String(typed == null ? '' : typed).replace(/\s+/g, ' ').trim();
+    if (text === '??' || text.indexOf('?? ') === 0) return '';
+    return text;
+  }
+
   var WriteOnAlternatives = {
     GAP: GAP,
     MARGIN: MARGIN,
@@ -13789,7 +13870,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     takeLabel: takeLabel,
     takeTitle: takeTitle,
     keepLabel: keepLabel,
-    scopeTitle: scopeTitle
+    scopeTitle: scopeTitle,
+    typedPreview: typedPreview
   };
 
   root.WriteOnAlternatives = WriteOnAlternatives;
@@ -16090,17 +16172,19 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         gutterBtn.textContent = '⋮';
       }
 
-      (function (bId) {
-        gutterBtn.addEventListener('click', function (ev) {
+      // The button is passed in: `gutterBtn` is reassigned for each block, so the click would
+      // otherwise anchor to the last block's gutter (found in slice 15f).
+      (function (bId, btn) {
+        btn.addEventListener('click', function (ev) {
           ev.stopPropagation();
           var blk = findBlock(activeDoc(), bId);
           if (blk && blk.variants.length > 1 && !ev.shiftKey) {
-            openBlockAltPopover(bId, gutterBtn);
+            openBlockAltPopover(bId, btn);
           } else {
-            openBlockMenu(bId, gutterBtn);
+            openBlockMenu(bId, btn);
           }
         });
-      })(block.id);
+      })(block.id, gutterBtn);
 
       gutter.appendChild(gutterBtn);
       renderBlockGutterDecorations(gutter, block);
@@ -18803,6 +18887,76 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * Add takes to the open alternative. `isBotSource` is who suggested them ('ai' or 'offline'; true
    * reads as 'ai'), recorded in the draft so each take keeps its source; falsy for the author's own.
    */
+  /*
+   * A take typed in the takes list's last row (slice 15f). In Midnight blue the page shows it as
+   * it's typed, as the reference does; only the page's look changes, and the take is added on
+   * Return as before. A word's take fills the word's label; a paragraph's take shows in a copy
+   * of the paragraph laid over it, so nothing the editor reads from the page is touched.
+   */
+  var takePreview = null; // { span, label, html } or { editable, node }
+
+  function previewShowsWhileTyping() {
+    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+  }
+
+  function clearTakePreview() {
+    var p = takePreview;
+    takePreview = null;
+    if (!p) return;
+    if (p.span) {
+      p.span.classList.remove('is-previewing');
+      p.label.innerHTML = p.html;
+      return;
+    }
+    p.editable.classList.remove('is-previewed');
+    if (p.node.parentNode) p.node.parentNode.removeChild(p.node);
+  }
+
+  function startWordPreview(blockEl, altId) {
+    var span = blockEl.querySelector('.wo-alt[data-alt-id="' + altId + '"]');
+    var label = span ? span.querySelector('.wo-alt-label') : null;
+    if (!label) return null;
+    span.classList.add('is-previewing');
+    return { span: span, label: label, html: label.innerHTML };
+  }
+
+  function startParagraphPreview(blockEl) {
+    var editable = blockEl.querySelector('.wo-editable');
+    if (!editable) return null;
+    var node = editable.cloneNode(false);
+    ['contenteditable', 'id', 'data-block-id', 'spellcheck', 'role', 'tabindex', 'aria-label', 'aria-multiline'].forEach(function (name) {
+      node.removeAttribute(name);
+    });
+    node.classList.add('wo-take-preview');
+    node.setAttribute('aria-hidden', 'true');
+    editable.classList.add('is-previewed');
+    editable.parentNode.insertBefore(node, editable.nextSibling);
+    return { editable: editable, node: node };
+  }
+
+  function startTakePreview(target) {
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
+    if (!blockEl) return null;
+    return target.mode === 'inline' ? startWordPreview(blockEl, target.altId) : startParagraphPreview(blockEl);
+  }
+
+  /** The preview on the page, started afresh if a render has replaced the one there was. */
+  function livePreview() {
+    if (takePreview && !(takePreview.span || takePreview.editable).isConnected) clearTakePreview();
+    if (!takePreview) takePreview = startTakePreview(state.altTarget);
+    return takePreview;
+  }
+
+  function showTakePreview(typed) {
+    var text = previewShowsWhileTyping() && state.altTarget ? Alternatives.typedPreview(typed) : '';
+    if (!text) {
+      clearTakePreview();
+      return;
+    }
+    var preview = livePreview();
+    if (preview) (preview.label || preview.node).textContent = text;
+  }
+
   function appendAltOptions(newItems, activateFirstNew, isBotSource) {
     var target = state.altTarget;
     if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
@@ -20698,12 +20852,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return ViewMode.resolve(state.settings.viewMode, state.settings.theme);
   }
 
-  /** One mode class on the page's root; the top bar's switch, the three dots and the count line follow. */
+  /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
+  var VIEW_MODE_RADIOS = '#viewModeSwitch [data-mode], #mobileViewModeSwitch [data-mode]';
+
+  /** One mode class on the page's root; both switches, the three dots and the count line follow. */
   function renderViewMode(mode) {
     var html = document.documentElement;
     ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
     html.classList.add(ViewMode.rootClass(mode));
-    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
     var title = ViewMode.switchTitle(mode);
@@ -21423,7 +21580,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     viewModeWrite: function () { setViewMode('write'); },
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
-    labGuide: function () { openLabGuideOverlay(true); }
+    labGuide: function () { openLabGuideOverlay(true); },
+    overflowExtras: function () { openOverflowExtras(true); }
   };
 
   /**
@@ -21461,7 +21619,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
     // step through the view modes. It keeps its own text.
     el('minCountText').addEventListener('click', commandActions.viewModeNext);
-    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
@@ -22843,10 +23001,27 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       el('labToggleBtn').setAttribute('aria-pressed', 'false');
     }
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
+    if (!state.overflowOpen) setOverflowExtras(false);
     el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
     el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
+  }
+
+  /*
+   * Overflow's stash box and margin notes (slice 15f). Midnight blue's Overflow shows only the
+   * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
+   * until Overflow closes. Other themes always show them; the command takes you there.
+   */
+  function setOverflowExtras(open) {
+    el('overflowDrawer').classList.toggle('is-extras-open', open);
+    el('overflowExtrasBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function openOverflowExtras(open) {
+    if (!state.overflowOpen) toggleOverflowDrawer(true);
+    setOverflowExtras(open);
+    if (open) el('overflowInput').focus();
   }
 
   function toggleLabDrawer(force) {
@@ -24253,6 +24428,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
 
     // Overflow form & scratchpad
+    el('overflowExtrasBtn').addEventListener('click', function () {
+      openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
+    });
     el('overflowAddForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var txt = el('overflowInput').value.trim();
@@ -24473,8 +24651,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('altTabSentence')) el('altTabSentence').addEventListener('click', function () { switchAltGranularityTab('sentence'); });
     if (el('altTabParagraph')) el('altTabParagraph').addEventListener('click', function () { switchAltGranularityTab('paragraph'); });
 
+    el('altNewInput').addEventListener('input', function (ev) { showTakePreview(ev.target.value); });
+    el('altNewInput').addEventListener('blur', clearTakePreview);
+    el('altNewInput').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' || ev.key === 'Enter') clearTakePreview();
+    });
     el('altAddForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
+      clearTakePreview();
       var val = el('altNewInput').value.trim();
       if (!val) return;
       el('altNewInput').value = '';

@@ -118,3 +118,16 @@ test('the heading names the scope and counts the takes', function () {
   assert.equal(Alt.scopeTitle('sentence', 2), 'Sentence · 2 takes');
   assert.equal(Alt.scopeTitle('paragraph', 1), 'Paragraph · 1 take');
 });
+
+// Slice 15f: a take typed in the takes list's last row previews on the page as it's typed.
+test('the preview of a take being typed: the words, spaces folded; nothing for "??" or a blank row', function () {
+  assert.equal(Alt.typedPreview('thrifty'), 'thrifty');
+  assert.equal(Alt.typedPreview('  most   patient '), 'most patient');
+  assert.equal(Alt.typedPreview(''), '');
+  assert.equal(Alt.typedPreview('   '), '');
+  assert.equal(Alt.typedPreview(null), '');
+  assert.equal(Alt.typedPreview('??'), '', 'asking for suggestions previews nothing');
+  assert.equal(Alt.typedPreview('?? warmer'), '');
+  assert.equal(Alt.typedPreview(' ?? warmer'), '');
+  assert.equal(Alt.typedPreview('what?'), 'what?');
+});

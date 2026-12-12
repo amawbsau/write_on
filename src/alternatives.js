@@ -121,6 +121,17 @@
     return scope.charAt(0).toUpperCase() + scope.slice(1) + ' · ' + count + (count === 1 ? ' take' : ' takes');
   }
 
+  /**
+   * What the page previews while a take is typed in the takes list's last row (slice 15f): the
+   * words with their spaces folded, or nothing for a blank row or "??", which asks for suggestions
+   * as the row's Return does.
+   */
+  function typedPreview(typed) {
+    var text = String(typed == null ? '' : typed).replace(/\s+/g, ' ').trim();
+    if (text === '??' || text.indexOf('?? ') === 0) return '';
+    return text;
+  }
+
   var WriteOnAlternatives = {
     GAP: GAP,
     MARGIN: MARGIN,
@@ -132,7 +143,8 @@
     takeLabel: takeLabel,
     takeTitle: takeTitle,
     keepLabel: keepLabel,
-    scopeTitle: scopeTitle
+    scopeTitle: scopeTitle,
+    typedPreview: typedPreview
   };
 
   root.WriteOnAlternatives = WriteOnAlternatives;

@@ -188,3 +188,42 @@ test('Midnight\'s three dots and the count line cycle the modes, the dot of the 
   var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
   assert.equal(count.textContent.trim(), stats.activeWords + ' words ' + stats.activeChars + ' chars', 'it still reads as the count');
 });
+
+// Slice 15f: under 1280 px and on touch the top bar's switch is hidden, so the More sheet has
+// the same switch as a row, in every theme: a radiogroup that sets the one stored mode.
+function moreChecked(ctx) {
+  return Array.prototype.filter.call(ctx.doc.querySelectorAll('#mobileViewModeSwitch [role="radio"]'), function (b) {
+    return b.getAttribute('aria-checked') === 'true';
+  }).map(function (b) { return b.getAttribute('data-mode'); });
+}
+
+test('the More sheet has the view modes\' switch as a row, kept in step with the top bar', function () {
+  var ctx = open();
+  var group = ctx.doc.getElementById('mobileViewModeSwitch');
+  assert.ok(group, 'the More sheet has the switch');
+  assert.ok(ctx.doc.getElementById('mobileActions').contains(group), 'inside the More sheet');
+  assert.equal(group.getAttribute('role'), 'radiogroup');
+  assert.ok(group.getAttribute('aria-label'), 'the group is named');
+  var buttons = group.querySelectorAll('[role="radio"]');
+  assert.deepEqual(Array.prototype.map.call(buttons, function (b) { return b.textContent.trim(); }), ['Write', 'Edits', 'Review']);
+  assert.deepEqual(moreChecked(ctx), ['review']);
+
+  ctx.doc.getElementById('mobileMoreBtn').click();
+  group.querySelector('[data-mode="write"]').click();
+  assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
+  assert.equal(stored(ctx), 'write');
+  assert.deepEqual(moreChecked(ctx), ['write']);
+  assert.deepEqual(checked(ctx), ['write'], 'the top bar\'s switch follows');
+  assert.ok(!ctx.doc.getElementById('mobileActions').classList.contains('wo-hidden'), 'the sheet stays open to try another mode');
+
+  ctx.doc.querySelector('#viewModeSwitch [data-mode="edits"]').click();
+  assert.deepEqual(moreChecked(ctx), ['edits'], 'and it follows the top bar');
+});
+
+test('the More sheet\'s switch is there in Midnight blue, starting on Write', function () {
+  var ctx = open({ theme: 'jason-midnight' });
+  assert.deepEqual(moreChecked(ctx), ['write']);
+  ctx.doc.querySelector('#mobileViewModeSwitch [data-mode="review"]').click();
+  assert.equal(stored(ctx), 'review');
+  assert.equal(ctx.doc.getElementById('minMarksBtn').getAttribute('data-mode'), 'review', 'the three dots follow');
+});
