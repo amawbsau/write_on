@@ -539,16 +539,18 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   assert.equal(doc.documentElement.getAttribute('data-font'), 'mono');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
 
-  // 2. Focus mode (minimal chrome); plain view from the registry
+  // 2. Focus mode (minimal chrome); the view modes from the registry
   doc.getElementById('chromeToggleBtn').click();
   assert.equal(doc.documentElement.getAttribute('data-chrome'), 'minimal');
   assert.ok(!doc.getElementById('minimalHud').classList.contains('wo-hidden'));
 
-  var plainView = win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'view.plain'; })[0];
-  App.runCommand(plainView);
-  assert.equal(doc.documentElement.getAttribute('data-writeon'), 'off');
-  App.runCommand(plainView);
-  assert.equal(doc.documentElement.getAttribute('data-writeon'), 'on');
+  var cycleView = win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'view.mode'; })[0];
+  var modeBefore = App.getViewMode();
+  App.runCommand(cycleView);
+  assert.notEqual(App.getViewMode(), modeBefore);
+  App.runCommand(cycleView);
+  App.runCommand(cycleView);
+  assert.equal(App.getViewMode(), modeBefore, 'three presses come back round');
 
   doc.getElementById('minExpandChromeBtn').click();
   assert.equal(doc.documentElement.getAttribute('data-chrome'), 'full');

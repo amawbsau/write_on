@@ -671,6 +671,11 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     assert.ok(save >= 30, 'Expected the save icon in the accent at the foot left, got ' + save + ' pixels');
     var marks = count(740, 24, 766, 42, accent);
     assert.ok(marks >= 30, 'Expected the marks toggle in the accent at the top centre, got ' + marks + ' pixels');
+    // Slice 16: the dots are the view modes and Midnight starts plain, in Write: the left dot
+    // (centre 744.5, 29.5) is filled, the middle one (753, 29.5) hollow at its centre.
+    var dotFilled = function (cx) { return count(cx - 1, 28.5, cx + 1, 30.5, accent) >= 10; };
+    assert.equal(dotFilled(744.5), true, 'the Write dot is filled');
+    assert.equal(dotFilled(753), false, 'the Edits dot is hollow');
   } finally {
     await context.close();
     fs.rmSync(userDataDir, { recursive: true, force: true });

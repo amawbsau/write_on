@@ -117,7 +117,7 @@ test('Esc leaves focus mode; with the palette open, Esc closes only the palette'
   assert.equal(ctx.App.getState().settings.chrome, 'full');
 });
 
-test('the leave button names Esc; plain view and the Lab guide stay in the palette', function () {
+test('the leave button names Esc; the view modes and the Lab guide stay in the palette', function () {
   var ctx = open();
   enterFocus(ctx);
   var leave = ctx.doc.getElementById('minExpandChromeBtn');
@@ -127,11 +127,12 @@ test('the leave button names Esc; plain view and the Lab guide stay in the palet
   assert.equal(ctx.doc.documentElement.getAttribute('data-chrome'), 'full');
 
   var Commands = ctx.win.WriteOnCommands;
-  var plain = Commands.COMMANDS.filter(function (c) { return c.id === 'view.plain'; })[0];
-  ctx.App.runCommand(plain);
-  assert.equal(ctx.doc.documentElement.getAttribute('data-writeon'), 'off');
-  ctx.App.runCommand(plain);
-  assert.equal(ctx.doc.documentElement.getAttribute('data-writeon'), 'on');
+  var write = Commands.COMMANDS.filter(function (c) { return c.id === 'view.modeWrite'; })[0];
+  ctx.App.runCommand(write);
+  assert.ok(ctx.doc.documentElement.classList.contains('wo-mode-write'));
+  var review = Commands.COMMANDS.filter(function (c) { return c.id === 'view.modeReview'; })[0];
+  ctx.App.runCommand(review);
+  assert.ok(ctx.doc.documentElement.classList.contains('wo-mode-review'));
 
   var guide = Commands.COMMANDS.filter(function (c) { return c.id === 'view.labGuide'; })[0];
   ctx.App.runCommand(guide);
@@ -186,21 +187,21 @@ test('the count line holds the draft\'s words and characters, or the selection\'
 });
 
 // Slice 15c: Midnight blue's icons in focus mode run commands from the registry: the three
-// dots turn Write_On's marks on or off, M↓ shows the Markdown, and the foot row saves, opens
+// dots step through the view modes (slice 16), M↓ shows the Markdown, and the foot row saves, opens
 // and posts to LinkedIn.
 test('the focus icons run their commands from the registry', function () {
   var ctx = open();
   enterFocus(ctx);
   var html = ctx.doc.documentElement;
-  var plain = ctx.doc.getElementById('minMarksBtn');
-  assert.equal(plain.getAttribute('data-command'), 'view.plain');
-  assert.equal(plain.getAttribute('aria-pressed'), 'true', 'the marks are on');
-  plain.click();
-  assert.equal(html.getAttribute('data-writeon'), 'off');
-  assert.equal(plain.getAttribute('aria-pressed'), 'false');
-  plain.click();
-  assert.equal(html.getAttribute('data-writeon'), 'on');
-  assert.equal(plain.getAttribute('aria-pressed'), 'true');
+  var dots = ctx.doc.getElementById('minMarksBtn');
+  assert.equal(dots.getAttribute('data-command'), 'view.mode');
+  assert.equal(dots.getAttribute('data-mode'), 'review', 'everything shows');
+  dots.click();
+  assert.ok(html.classList.contains('wo-mode-write'));
+  assert.equal(dots.getAttribute('data-mode'), 'write');
+  dots.click();
+  assert.ok(html.classList.contains('wo-mode-edits'));
+  assert.equal(dots.getAttribute('data-mode'), 'edits');
 
   ctx.doc.getElementById('minSourceBtn').click();
   assert.ok(ctx.doc.getElementById('sourceToggleBtn').classList.contains('is-active'), 'M↓ shows the Markdown');
@@ -230,22 +231,20 @@ test('the focus icons run their commands from the registry', function () {
   assert.match(ctx.doc.getElementById('minSaveBtn').title, /^Save \((Ctrl\+S|⌘S)\)$/, 'the tooltip names the key');
 });
 
-// Slice 15d, his narration: clicking the word count turns Write_On's marks on, as the three dots do.
-test('clicking the count line turns Write_On\'s marks on or off', function () {
+// Slice 15d, his narration: clicking the word count turns Write_On's marks on, as the three dots
+// do; since slice 16 both step through the view modes.
+test('clicking the count line steps through the view modes', function () {
   var ctx = open();
   enterFocus(ctx);
   var count = ctx.doc.getElementById('minCountText');
   var html = ctx.doc.documentElement;
   assert.equal(count.tagName, 'BUTTON', 'the count line can be reached from the keyboard');
-  assert.equal(count.getAttribute('aria-pressed'), 'true');
-  assert.match(count.title, /marks/i);
+  assert.match(count.title, /View: Review/);
   count.click();
-  assert.equal(html.getAttribute('data-writeon'), 'off');
-  assert.equal(count.getAttribute('aria-pressed'), 'false');
-  assert.equal(ctx.doc.getElementById('minMarksBtn').getAttribute('aria-pressed'), 'false', 'the three dots follow');
+  assert.ok(html.classList.contains('wo-mode-write'));
+  assert.equal(ctx.doc.getElementById('minMarksBtn').getAttribute('data-mode'), 'write', 'the three dots follow');
   count.click();
-  assert.equal(html.getAttribute('data-writeon'), 'on');
-  assert.equal(count.getAttribute('aria-pressed'), 'true');
+  assert.ok(html.classList.contains('wo-mode-edits'));
   var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
   assert.equal(count.textContent.trim(), stats.activeWords + ' words ' + stats.activeChars + ' chars', 'it still reads as the count');
 });

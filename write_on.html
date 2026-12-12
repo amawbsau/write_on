@@ -789,6 +789,44 @@ body {
   gap: 6px;
 }
 
+/* The view modes' switch (slice 16): Write, Edits, Review, the one on filled. */
+.wo-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+}
+
+.wo-mode-btn {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--wo-ink-muted);
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wo-mode-btn[aria-checked="true"] {
+  background: var(--wo-chrome-hover);
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+.wo-mode-btn:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+/* Under 1280 px the title needs the room: the shortcut, the palette and Midnight's dots remain. */
+@media (max-width: 1279px) {
+  .wo-mode-switch { display: none; }
+}
+
 /* The meter in the word pill, filling towards the target word count. */
 .wo-word-meter {
   display: inline-block;
@@ -3221,23 +3259,42 @@ html.wo-mica .wo-topbar {
   background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
 }
 
-/* Word-Count Plain Text Mode Toggle (data-writeon="off") */
-html[data-writeon="off"] .wo-alt {
+/* The view modes (slice 16): one class on the root. Hiding never removes anything.
+ * Write: the text only, no alternative markers, ghosts, takes, findings or gutter. */
+html.wo-mode-write .wo-alt {
   background: none !important;
   border: none !important;
   padding: 0 !important;
+  text-decoration: none !important;
 }
 
-html[data-writeon="off"] .wo-alt-dots,
-html[data-writeon="off"] .wo-alt-badge,
-html[data-writeon="off"] .wo-block-gutter,
-html[data-writeon="off"] .wo-cadence-rail,
-html[data-writeon="off"] .wo-spine-controls {
+html.wo-mode-write .wo-alt-dots,
+html.wo-mode-write .wo-alt-badge,
+html.wo-mode-write .wo-block-gutter,
+html.wo-mode-write .wo-spine-controls {
   display: none !important;
 }
 
-html[data-writeon="off"] .wo-ghost,
-html[data-writeon="off"] .wo-block.is-ghosted {
+html.wo-mode-write .wo-ghost,
+html.wo-mode-write .wo-block.is-ghosted {
+  display: none !important;
+}
+
+/* Write and Edits: no check results, the Lab's and the lenses' marks and the craft rails. */
+html:is(.wo-mode-write, .wo-mode-edits) .wo-lens-mark,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-style-mark {
+  border-bottom: 0;
+  background: none;
+}
+
+html:is(.wo-mode-write, .wo-mode-edits) .wo-block.is-lab-warn,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-block.is-lab-high {
+  box-shadow: none;
+  padding-left: 0;
+}
+
+html:is(.wo-mode-write, .wo-mode-edits) .wo-cadence-rail,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: none !important;
 }
 
@@ -4334,6 +4391,7 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
   .wo-block-gutter button { min-width: 44px; min-height: 44px; }
   .wo-places-group,
+  .wo-mode-switch,
   .wo-tools-wrap,
   #statsPillBtn,
   #wordMeter,
@@ -4369,6 +4427,7 @@ html[data-high-contrast="on"] select:focus-visible {
  * leaves out its own copies of File and Settings here. */
 @media (min-width: 641px) and (max-width: 1099px) {
   .wo-places-group,
+  .wo-mode-switch,
   .wo-tools-wrap,
   #publishModalBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
@@ -4487,6 +4546,7 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-btn,
   .wo-icon-btn,
   .wo-stats-pill,
+  .wo-mode-btn,
   .wo-title-input,
   .wo-mobile-more-btn,
   .wo-gutter-btn,
@@ -4615,6 +4675,7 @@ html[data-theme="jason-midnight"] .wo-topbar {
 
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
 html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
+html[data-theme="jason-midnight"] .wo-mode-btn,
 html[data-theme="jason-midnight"] .wo-title-input,
 html[data-theme="jason-midnight"] .wo-brand,
 html[data-theme="jason-midnight"] .wo-menu-item,
@@ -5125,12 +5186,16 @@ html[data-theme="jason-midnight"] .wo-mid-xyz-icon { width: 25px; height: 17.5px
 
 html[data-theme="jason-midnight"] #minSaveBtn,
 html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn.is-active,
-html[data-theme="jason-midnight"][data-writeon="on"] #minMarksBtn {
+html[data-theme="jason-midnight"] #minMarksBtn {
   color: var(--wo-accent);
 }
 
-html[data-theme="jason-midnight"][data-writeon="off"] #minMarksBtn .wo-mid-on {
-  display: none;
+/* The three dots are the view modes (slice 16): Write, Edits, Review, the dot of the mode filled. */
+#minMarksBtn .wo-mid-dot { fill: none; }
+#minMarksBtn[data-mode="write"] [data-dot="write"],
+#minMarksBtn[data-mode="edits"] [data-dot="edits"],
+#minMarksBtn[data-mode="review"] [data-dot="review"] {
+  fill: currentColor;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -5454,6 +5519,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       </div>
 
       <div class="wo-topbar-right">
+        <div id="viewModeSwitch" class="wo-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+        </div>
+
         <div class="wo-dropdown-wrap">
           <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Words, not counting ghosted text or Overflow; set a target here" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
             <span id="statsSummaryText">0 words</span>
@@ -5597,7 +5668,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         </p>
         <!-- Midnight blue's view icons (slice 15c): Write_On's marks on or off, and the Markdown -->
         <nav id="minMidViews" class="wo-mid-views" aria-label="View">
-          <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.plain" aria-label="Write_On marks" aria-pressed="true"><svg viewBox="0 0 26 17" aria-hidden="true"><circle cx="4.5" cy="5.5" r="3.3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="13" cy="5.5" r="4.1" fill="currentColor"/><circle cx="21.5" cy="5.5" r="3.3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
+          <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.mode" data-mode="review" aria-label="View"><svg viewBox="0 0 26 17" aria-hidden="true"><circle class="wo-mid-dot" data-dot="write" cx="4.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="edits" cx="13" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="review" cx="21.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
           <button id="minSourceBtn" class="wo-mid-icon" type="button" data-command="view.source"><svg viewBox="0 0 25.5 18" aria-hidden="true"><rect x="0.8" y="0.8" width="23.9" height="16.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 13V5l3.2 4 3.2-4v8M17.8 5v7.6M15 10l2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </nav>
         <div class="wo-frameless-drag" aria-hidden="true"></div>
@@ -13055,7 +13126,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
     command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide' }),
-    command('view.plain', 'Actions', 'Plain view on or off', [], { run: 'plainView', words: 'clean reading marks hide alternatives' }),
+    command('view.mode', 'Actions', 'View: next mode', [], { run: 'viewModeNext', words: 'write edits review marks plain cycle', keys: 'Mod+.' }),
+    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks' }),
+    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes' }),
+    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab' }),
     command('view.labGuide', 'Actions', 'Lab guide: lenses and word budget', [], { run: 'labGuide', words: 'target cap trim' }),
     command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),
     command('file.save', 'Actions', 'Save', ['menuSaveMd'], { words: 'file', keys: 'Mod+S' }),
@@ -14241,6 +14315,95 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On View Mode
+ * The three view modes (docs/reviews/2026-12-11-ui-slices.md, slice 16): one setting, for the
+ * whole app, for how much markup the page shows. Write is the text only; Edits the author's own
+ * changes (alternatives, ghosts, takes); Review everything, the Lab's and the checks' findings
+ * included. Hiding never removes anything: the page's root carries one class the stylesheet reads.
+ */
+(function (root) {
+  'use strict';
+
+  var MODES = ['write', 'edits', 'review'];
+  var LABELS = { write: 'Write', edits: 'Edits', review: 'Review' };
+  var MEANS = { write: 'text only', edits: 'your changes', review: 'everything' };
+
+  // What each mode shows. Edits is the author's own changes; Review adds what the app found.
+  var OWN = ['alternatives', 'ghosts', 'takes'];
+  var FOUND = ['findings', 'spelling', 'lab'];
+  var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND) };
+
+  // Midnight blue starts plain, as its reference does; the other themes show everything, as the
+  // page did before the modes.
+  var FIRST_RUN = { 'jason-midnight': 'write' };
+
+  /** A known mode, or null. */
+  function normalize(mode) {
+    return MODES.indexOf(mode) === -1 ? null : mode;
+  }
+
+  /** The mode in use: the stored one, else the theme's first-run mode, else Review. */
+  function resolve(stored, theme) {
+    return normalize(stored) || FIRST_RUN[theme] || 'review';
+  }
+
+  /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, Write. */
+  function next(mode) {
+    var at = MODES.indexOf(mode);
+    return MODES[(at + 1) % MODES.length];
+  }
+
+  function label(mode) {
+    return LABELS[mode];
+  }
+
+  /** The class on the page's root for a mode. */
+  function rootClass(mode) {
+    return 'wo-mode-' + mode;
+  }
+
+  /** Whether a mode shows a kind of mark. */
+  function shows(mode, mark) {
+    return (SHOWN[mode] || []).indexOf(mark) !== -1;
+  }
+
+  /** Whether moving between two modes recomputes the findings: only on entering Review. */
+  function recomputes(from, to) {
+    return to === 'review' && from !== 'review';
+  }
+
+  /** The mode the Lab opens in: its findings show only in Review. */
+  function forLab(mode) {
+    return shows(mode, 'lab') ? mode : 'review';
+  }
+
+  /** The switch's title: the mode on, what it shows, and the next press. */
+  function switchTitle(mode) {
+    return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode)];
+  }
+
+  var WriteOnViewMode = {
+    MODES: MODES,
+    ROOT_CLASSES: MODES.map(rootClass),
+    normalize: normalize,
+    resolve: resolve,
+    next: next,
+    label: label,
+    rootClass: rootClass,
+    shows: shows,
+    recomputes: recomputes,
+    forLab: forLab,
+    switchTitle: switchTitle
+  };
+
+  root.WriteOnViewMode = WriteOnViewMode;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnViewMode;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -14395,6 +14558,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var LabView = globalThis.WriteOnLabView;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
+  var ViewMode = globalThis.WriteOnViewMode;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -14434,7 +14598,6 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       },
       linkedinContacts: []
     },
-    writeOnMode: true,
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
@@ -14920,7 +15083,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       state.settings.highlight = hl;
     }
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
-    var spellEnabled = state.settings.spellcheck !== false;
+    var mode = currentViewMode();
+    // Spelling underlines are a check's findings: they show only in Review (slice 16).
+    var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', font);
@@ -14930,9 +15095,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
-    html.setAttribute('data-writeon', state.writeOnMode ? 'on' : 'off');
-    el('minMarksBtn').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
-    el('minCountText').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
+    renderViewMode(mode);
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
@@ -20182,6 +20345,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (!overlay) return false;
     var willOpen = typeof force === 'boolean' ? force : overlay.classList.contains('wo-hidden');
     if (willOpen) {
+      viewModeForLab();
       updateLabGuideLensBadges();
       updateBudgetAndSessionUi(activeDoc(), Core.computeDocumentStats(activeDoc()));
     }
@@ -20488,11 +20652,54 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return state.settings.frameless;
   }
 
-  function toggleWriteOnMode(force) {
-    state.writeOnMode = typeof force === 'boolean' ? force : !state.writeOnMode;
-    applySettingsToDom();
-    showToast(state.writeOnMode ? 'Write_On affordances ON' : 'Plain Text Mode (clean reading view)');
-    return state.writeOnMode;
+  /** The view mode in use (slice 16): the stored one, else the theme's first-run mode. */
+  function currentViewMode() {
+    return ViewMode.resolve(state.settings.viewMode, state.settings.theme);
+  }
+
+  /** One mode class on the page's root; the top bar's switch, the three dots and the count line follow. */
+  function renderViewMode(mode) {
+    var html = document.documentElement;
+    ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
+    html.classList.add(ViewMode.rootClass(mode));
+    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+      btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
+    });
+    var title = ViewMode.switchTitle(mode);
+    var dots = el('minMarksBtn');
+    dots.setAttribute('data-mode', mode);
+    dots.setAttribute('aria-label', title);
+    dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
+    el('minCountText').title = title;
+  }
+
+  /**
+   * Switch the view mode for the whole app and store it. Write and Edits close the Lab, its menu
+   * included; entering Review recomputes the findings. Hiding never removes anything.
+   */
+  function setViewMode(mode) {
+    var next = ViewMode.normalize(mode);
+    if (!next) return currentViewMode();
+    var prev = currentViewMode();
+    state.settings.viewMode = next;
+    if (!ViewMode.shows(next, 'lab')) {
+      openLabGuideOverlay(false);
+      if (state.labOpen) toggleLabDrawer(false);
+    }
+    saveSettings();
+    if (ViewMode.recomputes(prev, next)) {
+      state.styleReport = null;
+      renderPageBlocks();
+      refreshStatsAndLabIndicators();
+    }
+    if (prev !== next) showToast('View: ' + ViewMode.label(next));
+    return next;
+  }
+
+  /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
+  function viewModeForLab() {
+    var mode = currentViewMode();
+    if (ViewMode.forLab(mode) !== mode) setViewMode(ViewMode.forLab(mode));
   }
 
   function toggleSpineView(force) {
@@ -21171,7 +21378,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    plainView: function () { toggleWriteOnMode(); },
+    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode())); },
+    viewModeWrite: function () { setViewMode('write'); },
+    viewModeEdits: function () { setViewMode('edits'); },
+    viewModeReview: function () { setViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); }
   };
 
@@ -21207,14 +21417,19 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * from the registry, and take their label and tooltip from it.
    */
   function bindCommandButtons() {
-    // His count line turns the marks on, as the three dots do (slice 15d); it keeps its own text.
-    el('minCountText').addEventListener('click', function () { toggleWriteOnMode(); });
+    // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
+    // step through the view modes. It keeps its own text.
+    el('minCountText').addEventListener('click', commandActions.viewModeNext);
+    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+      btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
       var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
       if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
       btn.title = cmd.keys ? cmd.label + ' (' + shortcutLabel(cmd.keys) + ')' : cmd.label;
       btn.addEventListener('click', function () { runCommand(cmd); });
     });
+    renderViewMode(currentViewMode());
   }
 
   /** A shortcut's label on this platform: Ctrl+… or the macOS symbols. */
@@ -22595,6 +22810,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   function toggleLabDrawer(force) {
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
+    if (state.labOpen) viewModeForLab();
     if (state.labOpen && window.innerWidth <= 960 && state.overflowOpen) {
       state.overflowOpen = false;
       el('overflowDrawer').classList.add('wo-hidden');
@@ -24602,6 +24818,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     },
     getDoc: activeDoc,
     runCommand: runCommand,
+    setViewMode: setViewMode,
+    getViewMode: currentViewMode,
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());
     },
@@ -24646,7 +24864,6 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
     toggleFramelessWindow: toggleFramelessWindow,
-    toggleWriteOnMode: toggleWriteOnMode,
     toggleSpineView: toggleSpineView,
     toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,

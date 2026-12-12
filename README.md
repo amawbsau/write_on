@@ -44,6 +44,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 | **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards |
 | **The Lab Drawer** | `Ctrl+Shift+L` | Spot winding sentences, filler, passive voice & test 10–50% trims (a trim dims its cuts on the page to walk through, never rewrites) |
 | **Raw Source View** | `Ctrl+U` | Edit the single-file working `.md` format directly |
+| **View: Write / Edits / Review** | `Ctrl+.` | Cycle how much markup shows: the text only; your alternatives, ghosts and takes; everything, the Lab's and checks' findings included. Also the top bar's switch, the palette and Midnight blue's three dots. Hiding never removes anything |
 | **Context Menu** | `Right-Click` | Write_On options + standard Undo/Redo/Cut/Copy/Paste + expandable Browser & System Menu (`Shift+Right-Click` for direct native menu) |
 | **Open / Save Working .md** | `Ctrl+O` / `Ctrl+S` | Preserves all alternatives, ghosts, and Overflow in one `.md` file |
 | **Export Clean Markdown** | `Ctrl+Shift+E` | Exports settled active prose only |
