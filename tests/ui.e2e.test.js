@@ -679,7 +679,7 @@ test('Style Guides Desk, Floating Lab Guide lenses, Walkthrough, Budget, Craft L
   fillerCheck.dispatchEvent(new win.Event('change'));
   assert.ok(doc.querySelectorAll('.wo-lens-mark').length >= 1, 'Active Lab Guide lens marks issues in-page');
 
-  doc.querySelector('.js-guide-trim[data-pct="35"]').click();
+  doc.querySelector('.js-guide-trim[data-pct="30"]').click();
   await new Promise(function (r) { setTimeout(r, 15); });
   if (!doc.getElementById('trimWalkthroughBar').classList.contains('wo-hidden')) {
     doc.getElementById('trimWalkGhostBtn').click();

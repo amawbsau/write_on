@@ -578,7 +578,8 @@ test('Midnight blue in focus mode: his icons, where his are, in his inks', async
       .catch(function () { assert.fail('XYZ lit while Overflow is open'); });
     assert.equal(await closeHit('closeOverflowBtn'), true, 'Overflow\'s × can be clicked');
     await s.page.click('#closeOverflowBtn');
-    await s.page.click('#minLabBtn');
+    await s.page.click('#minLabBtn'); // LAB opens the Lab menu (slice 15e); its head opens the sidebar
+    await s.page.click('#labGuideFullBtn');
     await s.page.waitForSelector('#labDrawer:not(.wo-hidden)');
     assert.equal(await closeHit('closeLabBtn'), true, 'the Lab\'s × can be clicked');
     await s.page.click('#closeLabBtn');
@@ -701,5 +702,171 @@ test('Midnight blue: ghosted text and a trim\'s cuts fall to about a tenth of th
     near(o, 0.58, 0.01, 'Dark paper keeps the ghost visibility setting as it was');
   } finally {
     await d.context.close();
+  }
+});
+
+// Slice 15e, from the frames at 300 and 318 s (the Lab menu) and 83 to 87 s (a take typed in the
+// list). Edges are the panel's rules and the rows' hover bands; text edges are glyph extents.
+var LAB_MENU = {
+  left: 464, right: 1084, top: 636, bottom: 963, // the panel, its 1 px rule included
+  rule: 'rgb(33, 34, 53)',
+  bandLeft: 472, bandRight: 1076, // rows are 32.5 px bands, 7 px in
+  row: 32.5,
+  headTop: 647, // "The Lab guide…", its band
+  firstLensTop: 692.5, // six lenses, 32.5 px apart
+  textLeft: 481, textSize: 14,
+  hintRight: 1066, hintSize: 12,
+  trimTop: 902.5, trimHeight: 45, trimsLeft: 479, trimsRight: 1067,
+  trimNameSize: 13, trimPctSize: 11
+};
+
+function box(page, selector) {
+  return page.evaluate(function (sel) {
+    return Array.prototype.map.call(document.querySelectorAll(sel), function (node) {
+      var r = node.getBoundingClientRect();
+      var range = document.createRange();
+      range.selectNodeContents(node);
+      var t = range.getBoundingClientRect();
+      var cs = getComputedStyle(node);
+      return {
+        left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height,
+        textLeft: t.left, textRight: t.right, size: parseFloat(cs.fontSize), color: cs.color, bg: cs.backgroundColor,
+        border: cs.borderTopColor, family: cs.fontFamily, shown: node.getClientRects().length > 0
+      };
+    });
+  }, selector);
+}
+
+test('Midnight blue in focus mode: LAB opens the Lab as his menu, the trims a row of takes', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await s.page.click('#minLabBtn');
+    await s.page.waitForSelector('#labGuideOverlay:not(.wo-hidden)');
+    assert.equal((await box(s.page, '#labDrawer'))[0].shown, false, 'not the Lab sidebar');
+
+    var panel = (await box(s.page, '#labGuideOverlay'))[0];
+    near(panel.left, LAB_MENU.left, 1, 'menu left');
+    near(panel.right, LAB_MENU.right, 1, 'menu right');
+    near(panel.top, LAB_MENU.top, 1.5, 'menu top');
+    near(panel.bottom, LAB_MENU.bottom, 1, 'menu bottom');
+    assert.equal(panel.bg, M.menu, 'the menus\' slab');
+    assert.equal(panel.border, LAB_MENU.rule, 'the menus\' rule');
+
+    var head = (await box(s.page, '#labGuideFullBtn'))[0];
+    near(head.top, LAB_MENU.headTop, 1, 'head row top');
+    near(head.height, LAB_MENU.row, 0.5, 'head row height');
+    near(head.left, LAB_MENU.bandLeft, 1, 'head band left');
+    near(head.right, LAB_MENU.bandRight, 1, 'head band right');
+    assert.match(head.family, /^"IBM Plex Mono"/);
+    var headText = await textBox(s.page, '#labGuideFullBtn');
+    near(headText.left, LAB_MENU.textLeft, 1.5, 'head text left');
+    assert.equal(headText.size, LAB_MENU.textSize);
+    assert.equal(headText.color, M.body);
+    var hint = (await box(s.page, '#labGuideFullBtn small'))[0];
+    near(hint.textRight, LAB_MENU.hintRight, 2, 'hint right edge');
+    assert.equal(hint.size, LAB_MENU.hintSize);
+    assert.equal(hint.color, M.muted);
+    var hidden = await box(s.page, '#labGuideOverlay .wo-lab-guide-head > :not(#labGuideFullBtn)');
+    assert.deepEqual(hidden.map(function (h) { return h.shown; }), [false, false, false], 'Write_On\'s title, line and × give way');
+
+    var lenses = await box(s.page, '#labGuideOverlay .wo-guide-check');
+    assert.equal(lenses.length, 6);
+    lenses.forEach(function (l, i) {
+      near(l.top, LAB_MENU.firstLensTop + i * LAB_MENU.row, 1, 'lens ' + i + ' top');
+      near(l.height, LAB_MENU.row, 0.5, 'lens ' + i + ' height');
+      near(l.left, LAB_MENU.bandLeft, 1, 'lens ' + i + ' band left');
+      assert.equal(l.size, LAB_MENU.textSize);
+      assert.equal(l.color, M.body);
+    });
+    near((await textBox(s.page, '#labGuideOverlay .wo-guide-check span')).left, LAB_MENU.textLeft, 1.5, 'lens text left');
+
+    var trims = await box(s.page, '#labGuideOverlay .js-guide-trim');
+    assert.equal(trims.length, 5);
+    trims.forEach(function (t, i) {
+      near(t.top, LAB_MENU.trimTop, 1, 'trim ' + i + ' top');
+      near(t.height, LAB_MENU.trimHeight, 1, 'trim ' + i + ' height');
+    });
+    near(trims[0].left, LAB_MENU.trimsLeft, 1.5, 'first trim left');
+    near(trims[4].right, LAB_MENU.trimsRight, 1.5, 'last trim right');
+    assert.equal(trims[0].border, M.accent, 'the original, on the page, outlined in the accent');
+    assert.equal(trims[1].border, LAB_MENU.rule);
+    var names = await box(s.page, '#labGuideOverlay .wo-guide-trim-name');
+    var pcts = await box(s.page, '#labGuideOverlay .wo-guide-trim-pct');
+    assert.equal(names[0].color, M.accent);
+    assert.equal(names[1].color, M.body);
+    assert.equal(names[1].size, LAB_MENU.trimNameSize);
+    assert.equal(pcts[0].size, LAB_MENU.trimPctSize);
+    assert.equal(pcts[0].color, M.muted);
+    assert.ok(pcts[0].top > names[1].bottom - 1, 'the cut under the name');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue: a take is typed in the list\'s last row; Keep, Blind A/B and More leave the sidebar', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await openTakes(s.page);
+    var rows = await box(s.page, '#altOptionsList .wo-alt-option-row');
+    var add = (await box(s.page, '#altAddForm'))[0];
+    near(add.top, rows[rows.length - 1].bottom, 0.5, 'the typing row follows the last take');
+    near(add.height, M.takeRow, 0.25, 'on the takes\' pitch');
+    var row = await s.page.evaluate(function () {
+      var input = document.getElementById('altNewInput');
+      var cs = getComputedStyle(input);
+      var mark = getComputedStyle(document.getElementById('altAddForm'), '::before');
+      return {
+        wordLeft: input.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth),
+        size: parseFloat(cs.fontSize), color: cs.color, border: cs.borderTopStyle, bg: cs.backgroundColor,
+        markW: parseFloat(mark.width), markH: parseFloat(mark.height), mark: mark.backgroundColor
+      };
+    });
+    near(row.wordLeft, TAKES.wordLeft, 1, 'typed word left');
+    assert.equal(row.size, M.takeSize);
+    assert.equal(row.color, M.body);
+    assert.equal(row.border, 'none', 'no box');
+    assert.equal(row.bg, 'rgba(0, 0, 0, 0)');
+    assert.equal(row.markW, TAKES.author.w, 'the author\'s bullet');
+    assert.equal(row.markH, TAKES.author.h);
+    assert.equal(row.mark, M.iconInk);
+
+    var gone = await box(s.page, '#altAddForm button, #altSettleBtn, #altBlindSettleBtn, #altMoreBtn');
+    assert.deepEqual(gone.map(function (g) { return g.shown; }), [false, false, false, false, false], 'Add, ?? Suggest, Keep, Blind A/B and More leave');
+
+    await s.page.click('#altNewInput');
+    assert.equal(await s.page.evaluate(function () { return getComputedStyle(document.getElementById('altAddForm'), '::before').backgroundColor; }), M.accent, 'typing, the bullet is lit');
+    await s.page.keyboard.type('thriftiest');
+    await s.page.keyboard.press('Enter');
+    var after = await s.page.evaluate(function () {
+      return Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-row'), function (r) {
+        return r.querySelector('.wo-alt-option-input').value + ':' + r.getAttribute('data-source') + (r.classList.contains('is-active') ? ':showing' : '');
+      });
+    });
+    assert.equal(after[after.length - 1], 'thriftiest:you:showing', 'Return adds the author\'s take, showing on the page');
+    assert.match(await s.page.evaluate(function () { return document.querySelectorAll('.wo-block .wo-editable')[1].textContent; }), /the thriftiest/);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('The other themes keep the Lab guide and the takes\' buttons as they were', async function () {
+  var s = await openSample('dark');
+  try {
+    await openTakes(s.page);
+    var kept = await box(s.page, '#altAddForm button, #altSettleBtn, #altBlindSettleBtn, #altMoreBtn');
+    assert.deepEqual(kept.map(function (g) { return g.shown; }), [true, true, true, true, true]);
+    await s.page.keyboard.press('Escape');
+    await focusMode(s.page);
+    await s.page.click('#minLabBtn');
+    await s.page.waitForSelector('#labDrawer:not(.wo-hidden)');
+    await s.page.evaluate(function () { window.WriteOnApp.openLabGuideOverlay(true); });
+    assert.equal((await box(s.page, '#labGuideFullBtn'))[0].shown, false, 'no Midnight head row');
+    assert.equal((await box(s.page, '#closeLabGuideBtn'))[0].shown, true);
+  } finally {
+    await s.context.close();
   }
 });

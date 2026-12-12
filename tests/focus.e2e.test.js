@@ -249,3 +249,67 @@ test('clicking the count line turns Write_On\'s marks on or off', function () {
   var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
   assert.equal(count.textContent.trim(), stats.activeWords + ' words ' + stats.activeChars + ' chars', 'it still reads as the count');
 });
+
+// Slice 15e: in Midnight blue's focus mode, LAB opens the Lab as a menu above it, as his does:
+// the lenses, then the trims as a row of takes, the one on the page marked. The Lab sidebar is a
+// row away, at the menu's head.
+function midnight(ctx) {
+  ctx.doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
+  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
+}
+
+function pressedTrims(ctx) {
+  return Array.prototype.filter.call(ctx.doc.querySelectorAll('.js-guide-trim'), function (b) {
+    return b.getAttribute('aria-pressed') === 'true';
+  }).map(function (b) { return b.getAttribute('data-pct'); });
+}
+
+test('Midnight blue: LAB opens the Lab as a menu, its trims a row of takes', async function () {
+  var ctx = open();
+  addParagraph(ctx, 'It is very basically quite important that we actually do this in order to land.');
+  midnight(ctx);
+  enterFocus(ctx);
+  var lab = ctx.doc.getElementById('minLabBtn');
+  var menu = ctx.doc.getElementById('labGuideOverlay');
+  lab.click();
+  assert.ok(!menu.classList.contains('wo-hidden'), 'the menu opens');
+  assert.ok(ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'), 'not the sidebar');
+  assert.equal(lab.getAttribute('aria-expanded'), 'true');
+
+  var trims = Array.prototype.map.call(ctx.doc.querySelectorAll('.js-guide-trim'), function (b) {
+    return [b.getAttribute('data-pct'), b.querySelector('.wo-guide-trim-name').textContent, (b.querySelector('.wo-guide-trim-pct') || { textContent: '' }).textContent];
+  });
+  assert.deepEqual(trims, [['0', 'Original', ''], ['10', 'Slight trim', '−10%'], ['20', 'Tighten more', '−20%'], ['30', 'Even sharper', '−30%'], ['50', 'Cut in half', '−50%']]);
+  assert.deepEqual(pressedTrims(ctx), ['0'], 'the original is the take on the page');
+
+  ctx.doc.querySelector('.js-guide-trim[data-pct="20"]').click();
+  await new Promise(function (r) { setTimeout(r, 50); });
+  assert.ok(ctx.App.getState().walkthroughActive, 'a trim opens the walk-through');
+  assert.ok(ctx.doc.querySelectorAll('#editorContainer .wo-trim-dim').length > 0, 'and dims its cuts');
+  assert.deepEqual(pressedTrims(ctx), ['20'], 'the trim is marked as the take showing');
+  ctx.doc.getElementById('trimWalkDoneBtn').click();
+  assert.deepEqual(pressedTrims(ctx), ['0'], 'done, the original is showing again');
+
+  assert.ok(menu.classList.contains('wo-hidden'), 'the walk-through took the menu\'s place');
+  lab.click();
+  assert.ok(!menu.classList.contains('wo-hidden'));
+  lab.click();
+  assert.ok(menu.classList.contains('wo-hidden'), 'LAB closes its menu');
+  assert.equal(lab.getAttribute('aria-expanded'), 'false');
+
+  lab.click();
+  var full = ctx.doc.getElementById('labGuideFullBtn');
+  assert.equal(full.textContent.replace(/\s+/g, ' ').trim(), 'The Lab guide… every finding');
+  full.click();
+  assert.ok(menu.classList.contains('wo-hidden'), 'the menu closes');
+  assert.ok(!ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'), 'and the Lab sidebar opens');
+});
+
+test('other themes: LAB in focus mode still opens the Lab sidebar', function () {
+  var ctx = open();
+  ctx.doc.querySelector('#settingTheme input[value="dark"]').click();
+  enterFocus(ctx);
+  ctx.doc.getElementById('minLabBtn').click();
+  assert.ok(!ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'));
+  assert.ok(ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
+});

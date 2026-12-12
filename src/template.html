@@ -265,6 +265,7 @@
         <!-- In-Manuscript Floating Lab Guide (matching Jason's video) -->
         <div id="labGuideOverlay" class="wo-lab-guide wo-hidden" role="dialog" aria-label="The Lab guide">
           <div class="wo-lab-guide-head">
+            <button id="labGuideFullBtn" class="wo-lab-guide-full" type="button">The Lab guide… <small>every finding</small></button>
             <strong>The Lab guide.</strong>
             <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
             <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide" aria-label="Close Lab guide">×</button>
@@ -278,11 +279,11 @@
             <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="filler" /><span>Mark hedges and filler</span><span id="lensBadge-filler" class="wo-lens-count">0</span></label>
           </div>
           <div class="wo-lab-guide-trims">
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="0" type="button">Original</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="10" type="button">Slight trim ~10%</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="20" type="button">Tighten more ~20%</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="35" type="button">Even sharper ~35%</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="50" type="button">Cut in half ~50%</button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="0" type="button" aria-pressed="true"><span class="wo-guide-trim-name">Original</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="10" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Slight trim</span> <span class="wo-guide-trim-pct">−10%</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="20" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Tighten more</span> <span class="wo-guide-trim-pct">−20%</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="30" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Even sharper</span> <span class="wo-guide-trim-pct">−30%</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="50" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Cut in half</span> <span class="wo-guide-trim-pct">−50%</span></button>
             <button id="guideBudgetTrimBtn" class="wo-guide-trim-btn wo-hidden" type="button">Cut to Budget</button>
           </div>
         </div>
@@ -569,6 +570,8 @@
       <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
       <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd>Alt+]</kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
+      <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
+      <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash Unused Takes</span></button>
       <div class="wo-menu-divider"></div>
       <button id="blkGhostToggleBtn" class="wo-menu-item" type="button"><span>Ghost / Restore Paragraph</span></button>
       <button id="blkSweepOverflowBtn" class="wo-menu-item" type="button"><span>Sweep to Overflow</span></button>
@@ -601,6 +604,10 @@
         <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
         <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd>Alt+]</kbd></button>
         <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd>Ctrl+Enter</kbd></button>
+        <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
+        <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash Unused Takes</span></button>
+        <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Link Chord</span></button>
+        <button id="ctxClearBotBtn" class="wo-menu-item wo-hidden" type="button"><span>Clear Suggestions</span></button>
         <button id="ctxRestoreGhostBtn" class="wo-menu-item wo-hidden" type="button"><span>Restore Ghosted Text</span></button>
         <button id="ctxGhostToOverflowBtn" class="wo-menu-item wo-hidden" type="button"><span>Move Ghosted to Overflow</span></button>
         <button id="ctxDeleteGhostBtn" class="wo-menu-item wo-menu-danger wo-hidden" type="button"><span>Delete Ghosted Text</span></button>

@@ -3571,6 +3571,11 @@ html[data-writeon="off"] .wo-block.is-ghosted {
   margin-right: auto;
 }
 
+/* The head's way to the Lab sidebar: Midnight blue's menu only (slice 15e). */
+.wo-lab-guide-full {
+  display: none;
+}
+
 .wo-lab-guide-checks {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3614,7 +3619,8 @@ html[data-writeon="off"] .wo-block.is-ghosted {
   cursor: pointer;
 }
 
-.wo-guide-trim-btn.is-active {
+.wo-guide-trim-btn.is-active,
+.wo-guide-trim-btn[aria-pressed="true"] {
   border-color: var(--wo-accent);
   color: var(--wo-accent);
   background: var(--wo-accent-wash);
@@ -5247,6 +5253,173 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
   color: var(--wo-ink-muted);
 }
 
+/* --------------------------------------------------------------------------
+ * Slice 15e — the Lab as a menu above LAB, and his takes typed in the list (issue #21)
+ * ------------------------------------------------------------------------*/
+
+/* The Lab menu: his panel is 620 × 327 px, centred, 13 px off the foot, on the menus' slab.
+ * Rows are 32.5 px bands 7 px in, the words 9 px into the band; rules between the parts. */
+html[data-theme="jason-midnight"] .wo-lab-guide {
+  bottom: 13px;
+  box-sizing: border-box;
+  width: 620px;
+  padding: 10px 7px 14.5px;
+  gap: 0;
+  background: var(--wo-popover-bg);
+  border: 1px solid #212235;
+  border-radius: 6px;
+  box-shadow: none;
+  font-family: var(--wo-mid-face);
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] .wo-lab-guide-head > :not(.wo-lab-guide-full) {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-lab-guide-full,
+html[data-theme="jason-midnight"] .wo-guide-check {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32.5px;
+  padding: 0 10px 0 9px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--wo-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+html[data-theme="jason-midnight"] .wo-lab-guide-full small,
+html[data-theme="jason-midnight"] .wo-lens-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-lab-guide-full:hover,
+  html[data-theme="jason-midnight"] .wo-guide-check:hover {
+    background: var(--wo-chrome-hover);
+  }
+}
+
+html[data-theme="jason-midnight"] .wo-lab-guide-full:focus-visible,
+html[data-theme="jason-midnight"] .wo-guide-check:focus-within {
+  background: var(--wo-chrome-hover);
+}
+
+/* A lens is a plain row; one that's on is in the accent. The box stays for the keyboard. */
+html[data-theme="jason-midnight"] .wo-guide-check input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-theme="jason-midnight"] .wo-guide-check:has(input:checked) {
+  color: var(--wo-accent);
+}
+
+html[data-theme="jason-midnight"] .wo-lab-guide-checks {
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin-top: 6px;
+  padding: 6px 0;
+  border-top: 1px solid #212235;
+  border-bottom: 1px solid #212235;
+}
+
+/* The trims are a row of takes: five boxes, the take on the page outlined in the accent. */
+html[data-theme="jason-midnight"] .wo-lab-guide-trims {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 8px 9px 0 7px;
+  border-top: none;
+}
+
+html[data-theme="jason-midnight"] .wo-guide-trim-btn {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 45px;
+  padding: 0;
+  border: 1px solid #212235;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] .wo-guide-trim-pct {
+  font-size: 11px;
+  color: var(--wo-ink-muted);
+}
+
+html[data-theme="jason-midnight"] .wo-guide-trim-btn[aria-pressed="true"] {
+  border-color: var(--wo-accent);
+  color: var(--wo-accent);
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-guide-trim-btn:hover {
+    border-color: var(--wo-accent);
+    background: transparent;
+  }
+}
+
+/* His take is typed in the list: the add box is the list's last row, with the author's bullet
+ * (in the accent while typing, as the take on the page is). Add, ?? Suggest, Keep, Blind A/B and
+ * More leave the sidebar: Return adds, Ctrl+Enter keeps, "??" asks, and the rest are on the
+ * right-click and paragraph menus. */
+html[data-theme="jason-midnight"] .wo-alt-add-form {
+  align-items: center;
+  height: 31.75px;
+  margin: 0;
+  gap: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-add-form::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 3px;
+  height: 3px;
+  margin: 0 10.75px 0 2.25px;
+  background: var(--wo-mid-icon);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-add-form:focus-within::before {
+  background: var(--wo-accent);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-add-form input {
+  padding: 0 0 0 3px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--wo-mid-face);
+  font-size: 15px;
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-add-form input::placeholder {
+  color: transparent;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-add-form button,
+html[data-theme="jason-midnight"] .wo-alt-foot {
+  display: none;
+}
+
   </style>
 </head>
 <body>
@@ -5500,6 +5673,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
         <!-- In-Manuscript Floating Lab Guide (matching Jason's video) -->
         <div id="labGuideOverlay" class="wo-lab-guide wo-hidden" role="dialog" aria-label="The Lab guide">
           <div class="wo-lab-guide-head">
+            <button id="labGuideFullBtn" class="wo-lab-guide-full" type="button">The Lab guide… <small>every finding</small></button>
             <strong>The Lab guide.</strong>
             <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
             <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide" aria-label="Close Lab guide">×</button>
@@ -5513,11 +5687,11 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
             <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="filler" /><span>Mark hedges and filler</span><span id="lensBadge-filler" class="wo-lens-count">0</span></label>
           </div>
           <div class="wo-lab-guide-trims">
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="0" type="button">Original</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="10" type="button">Slight trim ~10%</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="20" type="button">Tighten more ~20%</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="35" type="button">Even sharper ~35%</button>
-            <button class="wo-guide-trim-btn js-guide-trim" data-pct="50" type="button">Cut in half ~50%</button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="0" type="button" aria-pressed="true"><span class="wo-guide-trim-name">Original</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="10" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Slight trim</span> <span class="wo-guide-trim-pct">−10%</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="20" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Tighten more</span> <span class="wo-guide-trim-pct">−20%</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="30" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Even sharper</span> <span class="wo-guide-trim-pct">−30%</span></button>
+            <button class="wo-guide-trim-btn js-guide-trim" data-pct="50" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Cut in half</span> <span class="wo-guide-trim-pct">−50%</span></button>
             <button id="guideBudgetTrimBtn" class="wo-guide-trim-btn wo-hidden" type="button">Cut to Budget</button>
           </div>
         </div>
@@ -5804,6 +5978,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
       <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
       <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd>Alt+]</kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
+      <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
+      <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash Unused Takes</span></button>
       <div class="wo-menu-divider"></div>
       <button id="blkGhostToggleBtn" class="wo-menu-item" type="button"><span>Ghost / Restore Paragraph</span></button>
       <button id="blkSweepOverflowBtn" class="wo-menu-item" type="button"><span>Sweep to Overflow</span></button>
@@ -5836,6 +6012,10 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
         <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
         <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd>Alt+]</kbd></button>
         <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd>Ctrl+Enter</kbd></button>
+        <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
+        <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash Unused Takes</span></button>
+        <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Link Chord</span></button>
+        <button id="ctxClearBotBtn" class="wo-menu-item wo-hidden" type="button"><span>Clear Suggestions</span></button>
         <button id="ctxRestoreGhostBtn" class="wo-menu-item wo-hidden" type="button"><span>Restore Ghosted Text</span></button>
         <button id="ctxGhostToOverflowBtn" class="wo-menu-item wo-hidden" type="button"><span>Move Ghosted to Overflow</span></button>
         <button id="ctxDeleteGhostBtn" class="wo-menu-item wo-menu-danger wo-hidden" type="button"><span>Delete Ghosted Text</span></button>
@@ -18513,6 +18693,15 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
     return accepted;
   }
 
+  /** Run one of a take's actions from a menu: on that take, with the popovers closed. */
+  function runOnTakes(target, action) {
+    closeAllPopoversExcept(null);
+    if (!target) return;
+    state.altTarget = target;
+    action();
+    if (el('altPopover').classList.contains('wo-hidden')) state.altTarget = null;
+  }
+
   function clearBotAlternatives() {
     var target = state.altTarget;
     if (!target) return false;
@@ -19159,6 +19348,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
     var menu = el('blockMenu');
     el('blkFlipAltBtn').disabled = blk.variants.length < 2;
     el('blkSettleAltBtn').disabled = blk.variants.length < 2;
+    el('blkBlindAltBtn').disabled = blk.variants.length < 2;
+    el('blkStashUnusedBtn').disabled = blk.variants.length < 2;
     el('blkGhostToggleBtn').querySelector('span').textContent = blk.ghosted
       ? 'Restore Paragraph'
       : 'Ghost Paragraph';
@@ -19912,15 +20103,15 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
         showToast('No trim candidates found for ' + pct + '% target');
       } else {
         showToast('Prepared ' + state.trimProposals.length + ' trim cuts (' + res.source + ')');
-        if (openWalkthrough) startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%');
+        if (openWalkthrough && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) markGuideTrim(pct);
       }
       return state.trimProposals;
     } catch (err) {
       state.trimProposals = Core.proposeOfflineTrims(doc, pct);
       renderTrimProposals();
       showToast('Using offline trim rules (' + (err.message || 'error') + ')');
-      if (openWalkthrough && state.trimProposals.length > 0) {
-        startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%');
+      if (openWalkthrough && state.trimProposals.length > 0 && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) {
+        markGuideTrim(pct);
       }
       return state.trimProposals;
     }
@@ -19987,7 +20178,20 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
       updateBudgetAndSessionUi(activeDoc(), Core.computeDocumentStats(activeDoc()));
     }
     overlay.classList.toggle('wo-hidden', !willOpen);
+    el('minLabBtn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     return willOpen;
+  }
+
+  /** In Midnight blue, LAB opens the Lab as a menu above it, as the reference does (slice 15e). */
+  function labOpensAsMenu() {
+    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+  }
+
+  /** Mark the trim whose cuts are on the page as the take showing; 0 is the original. */
+  function markGuideTrim(pct) {
+    Array.prototype.forEach.call(document.querySelectorAll('.js-guide-trim'), function (btn) {
+      btn.setAttribute('aria-pressed', Number(btn.getAttribute('data-pct')) === pct ? 'true' : 'false');
+    });
   }
 
   function toggleLabLens(lensId, checked) {
@@ -20104,6 +20308,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
 
   function stopTrimWalkthrough() {
     state.walkthroughActive = false;
+    markGuideTrim(0);
     if (el('trimWalkthroughBar')) el('trimWalkthroughBar').classList.add('wo-hidden');
     renderPageBlocks();
   }
@@ -20142,7 +20347,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
 
   var reparentedMenus = {};
   // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
-  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
+  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn', labGuideOverlay: 'minLabBtn' };
   // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
   var TOPBAR_MENUS = { fileMenu: true, toolsMenu: true };
 
@@ -21897,6 +22102,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
     el('ctxEditAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxFlipAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxSettleAltBtn').classList.toggle('wo-hidden', !altSpan);
+    ['ctxBlindAltBtn', 'ctxStashUnusedBtn', 'ctxChordAltBtn', 'ctxClearBotBtn'].forEach(function (id) {
+      el(id).classList.toggle('wo-hidden', !altSpan);
+    });
     el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
@@ -22022,6 +22230,14 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
         state.altTarget = { mode: 'inline', blockId: t.blockId, altId: t.altId };
         settleActiveAlt(false);
       }
+    });
+    // A take's rarer actions (slice 15e: Midnight blue's takes list keeps only the takes).
+    [['ctxBlindAltBtn', startBlindSettle], ['ctxStashUnusedBtn', function () { settleActiveAlt(true); }],
+      ['ctxChordAltBtn', function () { linkInlineChords(); }], ['ctxClearBotBtn', clearBotAlternatives]].forEach(function (pair) {
+      el(pair[0]).addEventListener('click', function () {
+        var t = state.contextTarget;
+        runOnTakes(t && t.altId ? { mode: 'inline', blockId: t.blockId, altId: t.altId } : null, pair[1]);
+      });
     });
     el('ctxRestoreGhostBtn').addEventListener('click', function () {
       var t = state.contextTarget;
@@ -23427,7 +23643,10 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
     }
 
     // Focus mode: the dock (Drafts, Lab, Overflow, palette) and the way out
-    el('minLabBtn').addEventListener('click', function () { el('labToggleBtn').click(); });
+    el('minLabBtn').addEventListener('click', function () {
+      if (labOpensAsMenu()) openLabGuideOverlay();
+      else el('labToggleBtn').click();
+    });
     el('minOverflowBtn').addEventListener('click', function () {
       toggleOverflowDrawer();
     });
@@ -23807,6 +24026,10 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
         openLabGuideOverlay(false);
       });
     }
+    el('labGuideFullBtn').addEventListener('click', function () {
+      openLabGuideOverlay(false);
+      toggleLabDrawer(true);
+    });
 
     var guideLensChecks = document.querySelectorAll('.js-lab-lens');
     for (var lc = 0; lc < guideLensChecks.length; lc += 1) {
@@ -24102,6 +24325,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-opt
         state.altTarget = { mode: 'block', blockId: bid };
         settleActiveAlt(false);
       }
+    });
+    [['blkBlindAltBtn', startBlindSettle], ['blkStashUnusedBtn', function () { settleActiveAlt(true); }]].forEach(function (pair) {
+      el(pair[0]).addEventListener('click', function () {
+        var bid = state.blockMenuId;
+        runOnTakes(bid ? { mode: 'block', blockId: bid } : null, pair[1]);
+      });
     });
     el('blkGhostToggleBtn').addEventListener('click', function () {
       var bid = state.blockMenuId;

@@ -4323,6 +4323,15 @@
     return accepted;
   }
 
+  /** Run one of a take's actions from a menu: on that take, with the popovers closed. */
+  function runOnTakes(target, action) {
+    closeAllPopoversExcept(null);
+    if (!target) return;
+    state.altTarget = target;
+    action();
+    if (el('altPopover').classList.contains('wo-hidden')) state.altTarget = null;
+  }
+
   function clearBotAlternatives() {
     var target = state.altTarget;
     if (!target) return false;
@@ -4969,6 +4978,8 @@
     var menu = el('blockMenu');
     el('blkFlipAltBtn').disabled = blk.variants.length < 2;
     el('blkSettleAltBtn').disabled = blk.variants.length < 2;
+    el('blkBlindAltBtn').disabled = blk.variants.length < 2;
+    el('blkStashUnusedBtn').disabled = blk.variants.length < 2;
     el('blkGhostToggleBtn').querySelector('span').textContent = blk.ghosted
       ? 'Restore Paragraph'
       : 'Ghost Paragraph';
@@ -5722,15 +5733,15 @@
         showToast('No trim candidates found for ' + pct + '% target');
       } else {
         showToast('Prepared ' + state.trimProposals.length + ' trim cuts (' + res.source + ')');
-        if (openWalkthrough) startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%');
+        if (openWalkthrough && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) markGuideTrim(pct);
       }
       return state.trimProposals;
     } catch (err) {
       state.trimProposals = Core.proposeOfflineTrims(doc, pct);
       renderTrimProposals();
       showToast('Using offline trim rules (' + (err.message || 'error') + ')');
-      if (openWalkthrough && state.trimProposals.length > 0) {
-        startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%');
+      if (openWalkthrough && state.trimProposals.length > 0 && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) {
+        markGuideTrim(pct);
       }
       return state.trimProposals;
     }
@@ -5797,7 +5808,20 @@
       updateBudgetAndSessionUi(activeDoc(), Core.computeDocumentStats(activeDoc()));
     }
     overlay.classList.toggle('wo-hidden', !willOpen);
+    el('minLabBtn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     return willOpen;
+  }
+
+  /** In Midnight blue, LAB opens the Lab as a menu above it, as the reference does (slice 15e). */
+  function labOpensAsMenu() {
+    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+  }
+
+  /** Mark the trim whose cuts are on the page as the take showing; 0 is the original. */
+  function markGuideTrim(pct) {
+    Array.prototype.forEach.call(document.querySelectorAll('.js-guide-trim'), function (btn) {
+      btn.setAttribute('aria-pressed', Number(btn.getAttribute('data-pct')) === pct ? 'true' : 'false');
+    });
   }
 
   function toggleLabLens(lensId, checked) {
@@ -5914,6 +5938,7 @@
 
   function stopTrimWalkthrough() {
     state.walkthroughActive = false;
+    markGuideTrim(0);
     if (el('trimWalkthroughBar')) el('trimWalkthroughBar').classList.add('wo-hidden');
     renderPageBlocks();
   }
@@ -5952,7 +5977,7 @@
 
   var reparentedMenus = {};
   // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
-  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
+  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn', labGuideOverlay: 'minLabBtn' };
   // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
   var TOPBAR_MENUS = { fileMenu: true, toolsMenu: true };
 
@@ -7707,6 +7732,9 @@
     el('ctxEditAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxFlipAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxSettleAltBtn').classList.toggle('wo-hidden', !altSpan);
+    ['ctxBlindAltBtn', 'ctxStashUnusedBtn', 'ctxChordAltBtn', 'ctxClearBotBtn'].forEach(function (id) {
+      el(id).classList.toggle('wo-hidden', !altSpan);
+    });
     el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
@@ -7832,6 +7860,14 @@
         state.altTarget = { mode: 'inline', blockId: t.blockId, altId: t.altId };
         settleActiveAlt(false);
       }
+    });
+    // A take's rarer actions (slice 15e: Midnight blue's takes list keeps only the takes).
+    [['ctxBlindAltBtn', startBlindSettle], ['ctxStashUnusedBtn', function () { settleActiveAlt(true); }],
+      ['ctxChordAltBtn', function () { linkInlineChords(); }], ['ctxClearBotBtn', clearBotAlternatives]].forEach(function (pair) {
+      el(pair[0]).addEventListener('click', function () {
+        var t = state.contextTarget;
+        runOnTakes(t && t.altId ? { mode: 'inline', blockId: t.blockId, altId: t.altId } : null, pair[1]);
+      });
     });
     el('ctxRestoreGhostBtn').addEventListener('click', function () {
       var t = state.contextTarget;
@@ -9237,7 +9273,10 @@
     }
 
     // Focus mode: the dock (Drafts, Lab, Overflow, palette) and the way out
-    el('minLabBtn').addEventListener('click', function () { el('labToggleBtn').click(); });
+    el('minLabBtn').addEventListener('click', function () {
+      if (labOpensAsMenu()) openLabGuideOverlay();
+      else el('labToggleBtn').click();
+    });
     el('minOverflowBtn').addEventListener('click', function () {
       toggleOverflowDrawer();
     });
@@ -9617,6 +9656,10 @@
         openLabGuideOverlay(false);
       });
     }
+    el('labGuideFullBtn').addEventListener('click', function () {
+      openLabGuideOverlay(false);
+      toggleLabDrawer(true);
+    });
 
     var guideLensChecks = document.querySelectorAll('.js-lab-lens');
     for (var lc = 0; lc < guideLensChecks.length; lc += 1) {
@@ -9912,6 +9955,12 @@
         state.altTarget = { mode: 'block', blockId: bid };
         settleActiveAlt(false);
       }
+    });
+    [['blkBlindAltBtn', startBlindSettle], ['blkStashUnusedBtn', function () { settleActiveAlt(true); }]].forEach(function (pair) {
+      el(pair[0]).addEventListener('click', function () {
+        var bid = state.blockMenuId;
+        runOnTakes(bid ? { mode: 'block', blockId: bid } : null, pair[1]);
+      });
     });
     el('blkGhostToggleBtn').addEventListener('click', function () {
       var bid = state.blockMenuId;
