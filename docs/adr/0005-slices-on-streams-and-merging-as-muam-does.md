@@ -38,5 +38,6 @@ How each is done is in `docs/WORKFLOW.md`; the short form is in `CLAUDE.md`.
 
 - Each slice session reads its stream's issue first and writes the hand-off there when it merges; the orchestrating session starts the next one from it.
 - A design slice, or a change to CI, the builds or Electron's security, takes up to an hour longer to merge.
+- Codex is connected to Write_On but can't yet review it: it fails on the repository's SHA-256 commit ids (#24). Until the owner fixes that with OpenAI or by other means, sessions ask once, note the failure and carry on (`docs/WORKFLOW.md`, "Outside review").
 - Changes to the Electron main process and preload, CI, the gates and `.claude/` wait for the owner even when proved.
 - **Signs it needs changing:** a stream's issue that falls behind what merged; questions to the owner that wait more than a day unseen; two sessions changing the same files despite the check.

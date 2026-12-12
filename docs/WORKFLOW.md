@@ -184,9 +184,12 @@ ADR 0070). It follows the brief in [`AGENTS.md`](../AGENTS.md) ("Review guidelin
   branch.
 - **How long:** wait on pull request events for up to an hour. If nothing has come, you may
   merge (or, for a protected area, hand over to the owner), and a review that arrives later is
-  answered in a follow-up slice written into the stream's issue. If Codex never answers on
-  Write_On, the owner has to turn code review on for the repository in Codex's settings; say so
-  on the stream's issue once.
+  answered in a follow-up slice written into the stream's issue.
+- **Not working yet (12 December 2026):** Codex is connected to Write_On, but its review fails
+  with "Provided git ref … does not exist", because the repository's commits have SHA-256 ids
+  (`git rev-parse --show-object-format` prints `sha256`) and Codex looks them up as SHA-1 (#24,
+  tried twice). Until the owner has it working, still ask once; if it fails this way, say so in
+  the pull request and carry on as if no review came.
 - **Answering:** every finding gets a reply on its own thread, "fixed in `<commit>`" or "not
   changed, because `<reason>`", and the thread is resolved. A fix is pushed and proved again
   like any other commit. List threads with
