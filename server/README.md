@@ -1,14 +1,18 @@
 # Write_On's server
 
-The hosted, multi-user Write_On ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md)). Today (slice W1) it serves the
-built `write_on.html` at `/` and answers `/api/health`; accounts, drafts and history come in
-slices W2 to W8. It has its own `package.json` and lockfile: the page and the desktop app ship
-nothing of it.
+The hosted, multi-user Write_On ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md)). It serves the built
+`write_on.html` at `/`, answers `/api/health`, and since slice W2 has accounts: invitations,
+passkey sign-in, recovery codes and sessions. Drafts and history come in W3 onwards. It has its
+own `package.json` and lockfile: the page and the desktop app ship nothing of it.
 
 ```bash
 node server/main.js                     # http://localhost:8080, the repository's write_on.html
+node server/invite.js --admin           # the first admin's invitation link (same settings)
 cd server && npm test                   # its tests alone (the root's npm run check runs them too)
 ```
+
+The root's `npm ci` installs the server's dependencies too (`scripts/server-deps.js`), and the
+test runners install them when `server/node_modules` is missing or stale.
 
 ## Settings
 
@@ -21,10 +25,54 @@ and exits 1.
 | `HOST` | `127.0.0.1` | Address to listen on; `0.0.0.0` inside a container |
 | `WRITE_ON_ORIGIN` | `http://localhost:<PORT>` | The origin people use, e.g. `https://keepwriti.ng`. Passkeys and cookies are bound to it. `https` except for `localhost`; required when `NODE_ENV=production` |
 | `WRITE_ON_PAGE` | `../write_on.html` | The built page to serve, read once at start |
-| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN` required |
+| `WRITE_ON_DATA_DIR` | `server/data` | Where the SQLite database lives (`write_on.sqlite`), created mode 700; required in production |
+| `WRITE_ON_AUTH_PROVIDER` | `passkey` | The sign-in provider: `passkey`, or `oidc` (a stub until Authentik comes in; it answers 501) |
+| `WRITE_ON_OIDC_ISSUER`, `WRITE_ON_OIDC_CLIENT_ID` | | Authentik's issuer URL (https) and client id, needed for `oidc` (`lib/provider-oidc.js` says how to set Authentik up) |
+| `WRITE_ON_TRUST_PROXY` | | `1` behind Caddy: rate limits key on the last `X-Forwarded-For` address instead of the socket's |
+| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN` and `WRITE_ON_DATA_DIR` required |
+
+Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
 
 Logs are JSON lines on stdout. Fields named like secrets are redacted, and requests are logged
-by path without their query string.
+by path without their query string. Request bodies are never logged.
+
+## Signing in
+
+Sign-up is by invitation only. The first admin's invitation comes from `server/invite.js` on the
+server's machine; after that a signed-in admin makes them (`POST /api/invitations`). An
+invitation is a link, `<origin>/#invite=<token>`, valid for seven days and once; its token is in
+the fragment, so it never reaches a server log.
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/me` | | `{ user }`, or 401 |
+| `POST /api/auth/register/begin` | `{ invitation, name }` | `{ ceremony, options }` for `navigator.credentials.create` |
+| `POST /api/auth/register/finish` | `{ ceremony, response }` | `{ user, recoveryCodes }` (shown once) and a session |
+| `POST /api/auth/signin/begin` | | `{ ceremony, options }` for `navigator.credentials.get` |
+| `POST /api/auth/signin/finish` | `{ ceremony, response }` | `{ user }` and a session |
+| `POST /api/auth/recover` | `{ code }` | `{ user, codesLeft }` and a session; the code is spent |
+| `POST /api/auth/signout` | | the session ended |
+| `POST /api/auth/passkeys/begin`, `.../finish` | as registration | another passkey for the signed-in user |
+| `POST /api/invitations` | `{ admin }` | `{ url, admin, expiresAt }` (admins only) |
+
+`options` and `response` are WebAuthn's JSON forms (`PublicKeyCredential.parseCreationOptionsFromJSON`,
+`credential.toJSON()`). A ceremony lasts five minutes and is used once.
+
+The rules, each held by a test named `security: ...`:
+
+- **Sessions** are 256 random bits in a `__Host-write_on` cookie: `Secure`, `HttpOnly`,
+  `SameSite=Lax`, `Path=/`, no `Domain`, thirty days. A new session ends the one the browser had.
+- **CSRF**: every request other than GET and HEAD must carry `Origin: <WRITE_ON_ORIGIN>` and
+  `X-Write-On: 1`, or it is refused with 403 before its handler runs.
+- **Hashed**: session ids, invitation tokens and recovery codes are stored only as SHA-256 hashes
+  (each has at least 80 random bits, so a slow hash would add nothing).
+- **Rate limits** per client: ten sign-in or registration attempts a minute, five recovery codes
+  a quarter hour; past them, 429 with `Retry-After`.
+- **Nothing secret is logged** or kept in a test fixture: the tests make their passkeys
+  (`test/helpers/authenticator.js`) and tokens when they run.
+
+The provider sits behind one interface (`lib/provider-passkey.js` describes it): `passkey` now,
+`oidc` later. Users are keyed by the app's own id; `identities` maps (provider, subject) to it.
 
 ## Layout
 
@@ -35,6 +83,15 @@ by path without their query string.
 | `lib/app.js` | The request handler: the routes, the error responses, the request log |
 | `lib/headers.js` | The security headers on every response |
 | `lib/log.js` | JSON logging with secrets redacted |
+| `lib/http.js` | Errors with an HTTP status, the JSON body reader (64 KiB), the client's address |
+| `lib/db.js` | The SQLite database (`node:sqlite`): users, identities, passkeys, recovery codes, invitations, sessions |
+| `lib/tokens.js` | Random tokens, recovery codes, and their hashes |
+| `lib/sessions.js` | The session cookie |
+| `lib/rate-limit.js` | Per-client rate limits |
+| `lib/accounts.js` | Invitations, registration, sign-in, recovery, adding a passkey |
+| `lib/auth-routes.js` | The sign-in API |
+| `lib/providers.js`, `lib/provider-passkey.js`, `lib/provider-oidc.js` | The provider seam, passkeys (SimpleWebAuthn), the OIDC stub |
+| `invite.js` | Makes an invitation from the command line |
 | `test/` | Its tests (`node:test`); `architecture.test.js` keeps the server standalone |
 
 Every module is on `tools/gated-js.txt` (`docs/QUALITY.md`).

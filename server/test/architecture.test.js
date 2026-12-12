@@ -6,7 +6,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
-var builtinModules = require('node:module').builtinModules;
+var isBuiltin = require('node:module').isBuiltin;
 
 var SERVER = path.resolve(__dirname, '..');
 var ROOT = path.resolve(SERVER, '..');
@@ -38,8 +38,8 @@ test('server code requires only Node built-ins, its own files and its declared d
         if (target.indexOf(SERVER + path.sep) !== 0) problems.push(path.relative(ROOT, file) + ' reaches outside server/: ' + spec);
         return;
       }
-      var name = spec.replace(/^node:/, '');
-      if (builtinModules.indexOf(name) !== -1 || builtinModules.indexOf(spec) !== -1) return;
+      // isBuiltin, not builtinModules: node:sqlite exists only with its prefix.
+      if (isBuiltin(spec)) return;
       var pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
       if (declared.indexOf(pkg) === -1) problems.push(path.relative(ROOT, file) + ' requires undeclared ' + spec);
     });
@@ -66,4 +66,19 @@ test('the server ships no dependency without a lockfile entry', function () {
     assert.ok(lock.packages['node_modules/' + name], name + ' is in server/package-lock.json');
   });
   assert.equal(lock.name, 'write-on-server');
+});
+
+test('no fixture holds a key, certificate or token: tests make theirs when they run', function () {
+  var problems = [];
+  [path.join(SERVER, 'test'), path.join(ROOT, 'tests')].forEach(function (dir) {
+    fs.readdirSync(dir, { recursive: true }).forEach(function (name) {
+      var file = path.join(dir, name);
+      if (name.indexOf('node_modules') !== -1 || !fs.statSync(file).isFile() || fs.statSync(file).size > 2000000) return;
+      var text = fs.readFileSync(file, 'latin1');
+      if (/-----BEGIN [A-Z ]*(PRIVATE KEY|CERTIFICATE)-----/.test(text)) problems.push(path.relative(ROOT, file) + ' holds a PEM key or certificate');
+      if (/__Host-write_on=[A-Za-z0-9_-]{43}/.test(text)) problems.push(path.relative(ROOT, file) + ' holds a session id');
+      if (/#invite=[A-Za-z0-9_-]{43}/.test(text)) problems.push(path.relative(ROOT, file) + ' holds an invitation token');
+    });
+  });
+  assert.deepEqual(problems, []);
 });

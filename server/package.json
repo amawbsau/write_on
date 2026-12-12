@@ -12,5 +12,7 @@
     "start": "node main.js",
     "test": "node --test"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@simplewebauthn/server": "14.2.0"
+  }
 }

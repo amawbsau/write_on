@@ -11,6 +11,10 @@ var start = require('../main.js').start;
 
 var MAIN = path.resolve(__dirname, '..', 'main.js');
 
+function tempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-data-'));
+}
+
 function tempPage(text) {
   var file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-server-')), 'write_on.html');
   fs.writeFileSync(file, text);
@@ -20,7 +24,7 @@ function tempPage(text) {
 test('start serves the page it was given and reports where it listens', async function () {
   var lines = [];
   var running = await start(
-    { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: tempPage('<p>the page</p>') },
+    { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: tempPage('<p>the page</p>'), WRITE_ON_DATA_DIR: tempDir() },
     { log: { info: function (msg, f) { lines.push(Object.assign({ msg: msg }, f)); }, error: function () {} } }
   );
   try {
@@ -31,6 +35,7 @@ test('start serves the page it was given and reports where it listens', async fu
     assert.equal(health.version, require('../package.json').version);
     assert.equal(lines[0].msg, 'listening');
     assert.equal(lines[0].origin, 'http://localhost');
+    assert.equal(lines[0].provider, 'passkey');
   } finally {
     await running.close();
   }
@@ -49,7 +54,7 @@ test('start refuses a page that is not there, naming it', async function () {
 
 test('run as a program it logs JSON to stdout and stops cleanly on SIGTERM', async function () {
   var child = spawn(process.execPath, [MAIN], {
-    env: Object.assign({}, process.env, { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: tempPage('x') }),
+    env: Object.assign({}, process.env, { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: tempPage('x'), WRITE_ON_DATA_DIR: tempDir() }),
     stdio: ['ignore', 'pipe', 'pipe']
   });
   var out = '';

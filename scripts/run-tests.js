@@ -16,6 +16,8 @@ kinds.forEach(function (kind) {
   }
   files = files.concat(list);
 });
+// The server's tests and the journeys against it need its dependencies (docs/adr/0006).
+if (require('./server-deps.js').ensureServerDeps() !== 0) process.exit(1);
 var result = spawnSync(process.execPath, ['--test'].concat(files), {
   cwd: path.resolve(__dirname, '..'),
   stdio: 'inherit'

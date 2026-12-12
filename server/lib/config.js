@@ -5,6 +5,8 @@
 var path = require('node:path');
 
 var DEFAULT_PAGE = path.resolve(__dirname, '..', '..', 'write_on.html');
+var DEFAULT_DATA = path.resolve(__dirname, '..', 'data');
+var PROVIDERS = ['passkey', 'oidc'];
 var LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
 function parsePort(raw, problems) {
@@ -40,16 +42,41 @@ function parseOrigin(raw, port, production, problems) {
   return url.origin;
 }
 
+/** Where the database lives: required in production, so data never lands in the image. */
+function parseDataDir(raw, production, problems) {
+  if (raw) return path.resolve(raw);
+  if (production) problems.push('WRITE_ON_DATA_DIR must be set in production, e.g. /var/lib/write_on');
+  return DEFAULT_DATA;
+}
+
+/** The sign-in provider (docs/adr/0006, decision 4) and, for OIDC, Authentik's settings. */
+function parseProvider(env, problems) {
+  var name = env.WRITE_ON_AUTH_PROVIDER || 'passkey';
+  if (PROVIDERS.indexOf(name) === -1) problems.push('WRITE_ON_AUTH_PROVIDER must be passkey or oidc, not "' + name + '"');
+  var oidc = { issuer: env.WRITE_ON_OIDC_ISSUER || '', clientId: env.WRITE_ON_OIDC_CLIENT_ID || '' };
+  if (name === 'oidc' && !(/^https:\/\//.test(oidc.issuer) && oidc.clientId)) {
+    problems.push('WRITE_ON_AUTH_PROVIDER=oidc needs WRITE_ON_OIDC_ISSUER (https) and WRITE_ON_OIDC_CLIENT_ID');
+  }
+  return { name: name, oidc: oidc };
+}
+
 /** The settings from an environment (process.env, or a plain object in tests). */
 function loadConfig(env) {
   var problems = [];
   var production = env.NODE_ENV === 'production';
   var port = parsePort(env.PORT, problems);
+  var origin = parseOrigin(env.WRITE_ON_ORIGIN, port, production, problems);
+  var provider = parseProvider(env, problems);
   var config = {
     port: port,
     host: env.HOST || '127.0.0.1',
-    origin: parseOrigin(env.WRITE_ON_ORIGIN, port, production, problems),
+    origin: origin,
+    rpId: URL.canParse(origin) ? new URL(origin).hostname : '',
     page: env.WRITE_ON_PAGE || DEFAULT_PAGE,
+    dataDir: parseDataDir(env.WRITE_ON_DATA_DIR, production, problems),
+    authProvider: provider.name,
+    oidc: provider.oidc,
+    trustProxy: env.WRITE_ON_TRUST_PROXY === '1',
     production: production
   };
   if (problems.length) throw new Error('The server\'s settings need fixing:\n- ' + problems.join('\n- '));
