@@ -40,8 +40,8 @@
   }
 
   /** When a draft was last edited, as a person would say it; a week or more back, its date. */
-  function editedAgo(updatedAt, now) {
-    var at = Number(updatedAt);
+  function editedAgo(time, now) {
+    var at = Number(time);
     if (!(at > 0)) return '';
     var gap = now - at;
     if (gap < MINUTE) return 'just now';
@@ -50,6 +50,27 @@
     if (gap < 2 * DAY) return 'yesterday';
     if (gap < 7 * DAY) return Math.floor(gap / DAY) + ' days ago';
     return isoDay(at);
+  }
+
+  /**
+   * When the draft's text was last edited: its editedAt, or for a draft stored before there was one,
+   * its updatedAt (which every save of the open draft moves, so it stays the boot rule's, ADR 0002).
+   */
+  function editedTime(doc) {
+    var d = doc || {};
+    var edited = Number(d.editedAt);
+    if (edited > 0) return edited;
+    var saved = Number(d.updatedAt);
+    return saved > 0 ? saved : 0;
+  }
+
+  /**
+   * The draft's editedAt after a save: kept while its text is the text last seen ({ text, at }),
+   * moved to now once it differs. A draft not seen before keeps its own time.
+   */
+  function editedAfterSave(doc, text, seen, now) {
+    if (!seen) return editedTime(doc) || now;
+    return seen.text === text ? seen.at : now;
   }
 
   /** One row of the sidebar, from a draft, its stats (Core.computeDocumentStats) and its settled text. */
@@ -62,7 +83,7 @@
       title: title,
       firstLine: firstLine(text, title),
       words: words + (words === 1 ? ' word' : ' words'),
-      edited: editedAgo(doc.updatedAt, now),
+      edited: editedAgo(editedTime(doc), now),
       alternatives: Number(s.alternativeCount) || 0,
       ghosts: Number(s.ghostedWords) > 0,
       text: String(text || '')
@@ -102,6 +123,8 @@
   var WriteOnDrafts = {
     firstLine: firstLine,
     editedAgo: editedAgo,
+    editedTime: editedTime,
+    editedAfterSave: editedAfterSave,
     summarize: summarize,
     filter: filter,
     backupFiles: backupFiles,
