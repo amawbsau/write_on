@@ -5205,3 +5205,9 @@ html[data-theme="jason-midnight"] .wo-alt-add-form button,
 html[data-theme="jason-midnight"] .wo-alt-foot {
   display: none;
 }
+
+/* One scroller: the sidebar scrolls, not the list in it, so the typing row stays under the last
+ * take (a list scrolled a pixel or two left them apart). */
+html[data-theme="jason-midnight"] .wo-alt-options {
+  overflow: visible;
+}
