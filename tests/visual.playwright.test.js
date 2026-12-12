@@ -464,7 +464,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspel
       return pngBuf;
     }
 
-    var midnightPng = await captureAndVerifyTheme('jason-midnight', [8, 12, 26]);
+    var midnightPng = await captureAndVerifyTheme('jason-midnight', [7, 10, 30]);
     var warmPng = await captureAndVerifyTheme('light', [255, 255, 255]);
     var gwilymPng = await captureAndVerifyTheme('gwilym-light', [255, 255, 248]);
 
@@ -475,7 +475,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspel
       '<!doctype html><html><body style="margin:0;padding:20px;background:#101218;font-family:sans-serif;color:#e5e7eb;">' +
       '<div style="font-size:13px;font-weight:700;letter-spacing:0.04em;margin-bottom:12px;color:#cbd5e1;">RESTYLED NATIVE SPELLCHECK UNDERLINES (REAL BLINK HUNSPELL RENDERING)</div>' +
       '<div style="display:flex;flex-direction:column;gap:12px;">' +
-      '<div style="background:#080c1a;border:1px solid #2f3e68;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#8a95b5;margin-bottom:6px;">Jason Midnight (#080c1a)</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + midnightPng.toString('base64') + '"/></div>' +
+      '<div style="background:#070a1e;border:1px solid #2a2c42;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#8a95b5;margin-bottom:6px;">Jason Midnight (#070a1e)</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + midnightPng.toString('base64') + '"/></div>' +
       '<div style="background:#ffffff;border:1px solid #cfc8bc;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#6e6a63;margin-bottom:6px;">Warm Paper (Light)</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + warmPng.toString('base64') + '"/></div>' +
       '<div style="background:#fffff8;border:1px solid #c8c5b4;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#5e5d55;margin-bottom:6px;">gwilym.blog Marginalia Ivory</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + gwilymPng.toString('base64') + '"/></div>' +
       '</div></body></html>'

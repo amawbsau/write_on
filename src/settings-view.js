@@ -27,7 +27,7 @@
   var THEMES = [
     { id: 'light', name: 'Warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
     { id: 'dark', name: 'Dark paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
-    { id: 'jason-midnight', name: 'Midnight blue', paper: '#080c1a', ink: '#e2c5af', accent: '#8ea1dc' },
+    { id: 'jason-midnight', name: 'Midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf' },
     { id: 'gwilym-light', name: 'Ivory', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
     { id: 'gwilym-dark', name: 'Charcoal', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
   ];

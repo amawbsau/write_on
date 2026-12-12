@@ -481,7 +481,7 @@
   var THEME_COLORS = {
     light: '#faf8f5',
     dark: '#161513',
-    'jason-midnight': '#080c1a',
+    'jason-midnight': '#070a1e',
     'gwilym-light': '#fffff8',
     'gwilym-dark': '#161614'
   };
@@ -3795,11 +3795,19 @@
     return state.altAnchor && state.altAnchor.isConnected ? state.altAnchor : blockEl;
   }
 
+  /** The block the popover is for carries `is-alt-target`, so a theme can set it apart (slice 15). */
+  function markAltTargetBlock(anchor) {
+    var marked = el('editorContainer').querySelectorAll('.wo-block.is-alt-target');
+    for (var i = 0; i < marked.length; i += 1) marked[i].classList.remove('is-alt-target');
+    anchor.closest('.wo-block').classList.add('is-alt-target');
+  }
+
   /** Under the word with a pointer at it, or above it near the foot; always in the viewport. */
   function positionAltPopover() {
     var pop = el('altPopover');
     var anchor = altAnchorEl();
     if (!anchor || pop.classList.contains('wo-hidden')) return;
+    markAltTargetBlock(anchor);
     var place = Alternatives.placeBeside(
       anchor.getBoundingClientRect(),
       { width: pop.offsetWidth || 390, height: pop.offsetHeight || 300 },
@@ -9315,7 +9323,7 @@
         syncSettingsModalFields();
       } else if (!wasMidnight && isMidnight) {
         state.settings.font = 'mono';
-        state.settings.fontSize = 19;
+        state.settings.fontSize = 20;
         state.settings.highlight = 'squiggle';
         syncSettingsModalFields();
       } else if ((wasGwilym && !isGwilym && !isMidnight) || (wasMidnight && !isMidnight && !isGwilym)) {

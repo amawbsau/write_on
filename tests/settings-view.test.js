@@ -37,6 +37,12 @@ test('the themes are five swatches, each named by its look and with its paper, i
   assert.equal(new Set(papers).size, 5, 'five different papers');
 });
 
+// Slice 15: Midnight blue's swatch is the measured page, body ink and accent.
+test('Midnight blue\'s swatch is its measured paper, ink and accent', function () {
+  var midnight = View.THEMES.filter(function (t) { return t.id === 'jason-midnight'; })[0];
+  assert.deepEqual([midnight.paper, midnight.ink, midnight.accent], ['#070a1e', '#ecc8b7', '#7f79cf']);
+});
+
 test('the markers are seven examples, named plainly', function () {
   assert.deepEqual(View.MARKERS.map(function (m) { return m.id; }), ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline']);
   assert.deepEqual(View.MARKERS.map(function (m) { return m.name; }), [
