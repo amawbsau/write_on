@@ -19,6 +19,7 @@
   var LabView = globalThis.WriteOnLabView;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
+  var ViewMode = globalThis.WriteOnViewMode;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -58,7 +59,6 @@
       },
       linkedinContacts: []
     },
-    writeOnMode: true,
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
@@ -544,7 +544,9 @@
       state.settings.highlight = hl;
     }
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
-    var spellEnabled = state.settings.spellcheck !== false;
+    var mode = currentViewMode();
+    // Spelling underlines are a check's findings: they show only in Review (slice 16).
+    var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', font);
@@ -554,9 +556,7 @@
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
-    html.setAttribute('data-writeon', state.writeOnMode ? 'on' : 'off');
-    el('minMarksBtn').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
-    el('minCountText').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
+    renderViewMode(mode);
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
@@ -5806,6 +5806,7 @@
     if (!overlay) return false;
     var willOpen = typeof force === 'boolean' ? force : overlay.classList.contains('wo-hidden');
     if (willOpen) {
+      viewModeForLab();
       updateLabGuideLensBadges();
       updateBudgetAndSessionUi(activeDoc(), Core.computeDocumentStats(activeDoc()));
     }
@@ -6112,11 +6113,54 @@
     return state.settings.frameless;
   }
 
-  function toggleWriteOnMode(force) {
-    state.writeOnMode = typeof force === 'boolean' ? force : !state.writeOnMode;
-    applySettingsToDom();
-    showToast(state.writeOnMode ? 'Write_On affordances ON' : 'Plain Text Mode (clean reading view)');
-    return state.writeOnMode;
+  /** The view mode in use (slice 16): the stored one, else the theme's first-run mode. */
+  function currentViewMode() {
+    return ViewMode.resolve(state.settings.viewMode, state.settings.theme);
+  }
+
+  /** One mode class on the page's root; the top bar's switch, the three dots and the count line follow. */
+  function renderViewMode(mode) {
+    var html = document.documentElement;
+    ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
+    html.classList.add(ViewMode.rootClass(mode));
+    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+      btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
+    });
+    var title = ViewMode.switchTitle(mode);
+    var dots = el('minMarksBtn');
+    dots.setAttribute('data-mode', mode);
+    dots.setAttribute('aria-label', title);
+    dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
+    el('minCountText').title = title;
+  }
+
+  /**
+   * Switch the view mode for the whole app and store it. Write and Edits close the Lab, its menu
+   * included; entering Review recomputes the findings. Hiding never removes anything.
+   */
+  function setViewMode(mode) {
+    var next = ViewMode.normalize(mode);
+    if (!next) return currentViewMode();
+    var prev = currentViewMode();
+    state.settings.viewMode = next;
+    if (!ViewMode.shows(next, 'lab')) {
+      openLabGuideOverlay(false);
+      if (state.labOpen) toggleLabDrawer(false);
+    }
+    saveSettings();
+    if (ViewMode.recomputes(prev, next)) {
+      state.styleReport = null;
+      renderPageBlocks();
+      refreshStatsAndLabIndicators();
+    }
+    if (prev !== next) showToast('View: ' + ViewMode.label(next));
+    return next;
+  }
+
+  /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
+  function viewModeForLab() {
+    var mode = currentViewMode();
+    if (ViewMode.forLab(mode) !== mode) setViewMode(ViewMode.forLab(mode));
   }
 
   function toggleSpineView(force) {
@@ -6795,7 +6839,10 @@
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    plainView: function () { toggleWriteOnMode(); },
+    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode())); },
+    viewModeWrite: function () { setViewMode('write'); },
+    viewModeEdits: function () { setViewMode('edits'); },
+    viewModeReview: function () { setViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); }
   };
 
@@ -6831,14 +6878,19 @@
    * from the registry, and take their label and tooltip from it.
    */
   function bindCommandButtons() {
-    // His count line turns the marks on, as the three dots do (slice 15d); it keeps its own text.
-    el('minCountText').addEventListener('click', function () { toggleWriteOnMode(); });
+    // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
+    // step through the view modes. It keeps its own text.
+    el('minCountText').addEventListener('click', commandActions.viewModeNext);
+    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+      btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
       var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
       if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
       btn.title = cmd.keys ? cmd.label + ' (' + shortcutLabel(cmd.keys) + ')' : cmd.label;
       btn.addEventListener('click', function () { runCommand(cmd); });
     });
+    renderViewMode(currentViewMode());
   }
 
   /** A shortcut's label on this platform: Ctrl+… or the macOS symbols. */
@@ -8219,6 +8271,7 @@
 
   function toggleLabDrawer(force) {
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
+    if (state.labOpen) viewModeForLab();
     if (state.labOpen && window.innerWidth <= 960 && state.overflowOpen) {
       state.overflowOpen = false;
       el('overflowDrawer').classList.add('wo-hidden');
@@ -10226,6 +10279,8 @@
     },
     getDoc: activeDoc,
     runCommand: runCommand,
+    setViewMode: setViewMode,
+    getViewMode: currentViewMode,
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());
     },
@@ -10270,7 +10325,6 @@
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
     toggleFramelessWindow: toggleFramelessWindow,
-    toggleWriteOnMode: toggleWriteOnMode,
     toggleSpineView: toggleSpineView,
     toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,

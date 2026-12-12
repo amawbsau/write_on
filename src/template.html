@@ -40,6 +40,12 @@
       </div>
 
       <div class="wo-topbar-right">
+        <div id="viewModeSwitch" class="wo-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+        </div>
+
         <div class="wo-dropdown-wrap">
           <button id="statsPillBtn" class="wo-stats-pill" type="button" title="Words, not counting ghosted text or Overflow; set a target here" aria-haspopup="dialog" aria-controls="statsPopover" aria-expanded="false">
             <span id="statsSummaryText">0 words</span>
@@ -183,7 +189,7 @@
         </p>
         <!-- Midnight blue's view icons (slice 15c): Write_On's marks on or off, and the Markdown -->
         <nav id="minMidViews" class="wo-mid-views" aria-label="View">
-          <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.plain" aria-label="Write_On marks" aria-pressed="true"><svg viewBox="0 0 26 17" aria-hidden="true"><circle cx="4.5" cy="5.5" r="3.3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="13" cy="5.5" r="4.1" fill="currentColor"/><circle cx="21.5" cy="5.5" r="3.3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
+          <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.mode" data-mode="review" aria-label="View"><svg viewBox="0 0 26 17" aria-hidden="true"><circle class="wo-mid-dot" data-dot="write" cx="4.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="edits" cx="13" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="review" cx="21.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
           <button id="minSourceBtn" class="wo-mid-icon" type="button" data-command="view.source"><svg viewBox="0 0 25.5 18" aria-hidden="true"><rect x="0.8" y="0.8" width="23.9" height="16.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 13V5l3.2 4 3.2-4v8M17.8 5v7.6M15 10l2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </nav>
         <div class="wo-frameless-drag" aria-hidden="true"></div>

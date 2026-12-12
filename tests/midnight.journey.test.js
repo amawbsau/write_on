@@ -103,7 +103,7 @@ test.after(async function () {
 });
 
 /** The sample in a theme chosen as a person chooses it, from Settings > Appearance. */
-async function openSample(theme) {
+async function openSample(theme, mode) {
   var context = await browser.newContext({ viewport: VIEWPORT });
   var page = await context.newPage();
   var errors = [];
@@ -118,7 +118,8 @@ async function openSample(theme) {
     doc.blocks = [C.createBlock('h1', [a.s.title])].concat(a.s.paras.map(function (p) { return C.createBlock('p', [p]); }));
     window.WriteOnApp.switchDraft(doc.id);
     document.querySelector('#settingTheme input[value="' + a.theme + '"]').click();
-  }, { s: SAMPLE, theme: theme });
+    if (a.mode) window.WriteOnApp.setViewMode(a.mode);
+  }, { s: SAMPLE, theme: theme, mode: mode || null });
   await page.evaluate(function () {
     return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; });
   });
@@ -193,7 +194,7 @@ test('Midnight blue sets the page, the type and the column as measured', async f
 });
 
 test('Midnight blue: the sidebars are 280 px over the page, and the column stays put', async function () {
-  var s = await openSample('jason-midnight');
+  var s = await openSample('jason-midnight', 'edits');
   try {
     await s.page.evaluate(function () { document.getElementById('overflowToggleBtn').click(); });
     await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
@@ -554,15 +555,22 @@ test('Midnight blue in focus mode: his icons, where his are, in his inks', async
       assert.equal(b.hit, true, id + ' can be clicked');
     });
     assert.equal(boxes.minSaveBtn.color, M.accent, 'save in the accent');
-    assert.equal(boxes.minMarksBtn.color, M.accent, 'the marks toggle lit while on');
+    assert.equal(boxes.minMarksBtn.color, M.accent, 'the view modes\' dots in the accent');
     ['minSourceBtn', 'minPaletteBtn', 'minOpenBtn', 'minLinkedinBtn', 'minOverflowBtn'].forEach(function (id) {
       assert.equal(boxes[id].color, M.iconInk, id + ' in the icon ink');
     });
+    // Slice 16: the dots are the view modes, Write, Edits, Review; the mode's dot is filled.
+    var fills = function () {
+      return s.page.evaluate(function () {
+        return Array.prototype.map.call(document.querySelectorAll('#minMarksBtn .wo-mid-dot'), function (c) { return getComputedStyle(c).fill !== 'none'; });
+      });
+    };
+    assert.deepEqual(await fills(), [true, false, false], 'Midnight starts plain, in Write');
     await s.page.click('#minMarksBtn');
+    assert.deepEqual(await fills(), [false, true, false], 'Edits');
+    await s.page.click('#minMarksBtn');
+    assert.deepEqual(await fills(), [false, false, true], 'Review');
     await s.page.mouse.move(774, 600);
-    await s.page.waitForTimeout(300); // the colour's transition
-    var off = await s.page.evaluate(function () { return getComputedStyle(document.getElementById('minMarksBtn')).color; });
-    assert.equal(off, M.iconInk, 'the marks toggle unlit while off');
     // XYZ opens Overflow and is lit while it's open; the sidebars' × stay clear of the icons.
     var closeHit = function (id) {
       return s.page.evaluate(function (i) {

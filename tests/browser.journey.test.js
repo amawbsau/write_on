@@ -1379,3 +1379,56 @@ test('Shift+Down extends to the start of the next line, and from the last line i
     await s.context.close();
   }
 });
+
+// Slice 16: the three view modes, each one's look in two themes. Write is the text only, Edits
+// the author's own changes, Review everything; the top bar's switch shows the mode on.
+['light', 'dark'].forEach(function (theme) {
+  test('the view modes in ' + theme + ': Write the text only, Edits your changes, Review everything', async function () {
+    var s = await openApp();
+    try {
+      await s.page.evaluate(function (t) {
+        var App = window.WriteOnApp;
+        var C = window.WriteOnCore;
+        document.querySelector('#settingTheme input[value="' + t + '"]').click();
+        var doc = App.getDoc();
+        doc.blocks = [
+          C.createBlock('p', ['The boats came {home || back} at dusk {~~and the gulls followed~~}.']),
+          C.createBlock('p', ['It was very really quite late, and it was basically over.'])
+        ];
+        App.switchDraft(doc.id);
+        App.toggleLabLens('filler', true);
+      }, theme);
+      var look = function () {
+        return s.page.evaluate(function () {
+          var marked = function (n) {
+            var cs = getComputedStyle(n);
+            return cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || cs.borderBottomStyle !== 'none' || cs.textDecorationLine !== 'none';
+          };
+          var alt = document.querySelector('.wo-alt');
+          var ghost = document.querySelector('.wo-ghost');
+          var lens = document.querySelector('.wo-lens-mark');
+          var checkedBtn = document.querySelector('#viewModeSwitch [aria-checked="true"]');
+          return {
+            altMarked: marked(alt),
+            ghostShown: getComputedStyle(ghost).display !== 'none',
+            lensMarked: marked(lens),
+            spelling: document.querySelector('.wo-editable').spellcheck,
+            switchOn: checkedBtn.textContent.trim(),
+            switchLit: getComputedStyle(checkedBtn).backgroundColor !== 'rgba(0, 0, 0, 0)'
+          };
+        });
+      };
+      var review = await look();
+      assert.deepEqual(review, { altMarked: true, ghostShown: true, lensMarked: true, spelling: true, switchOn: 'Review', switchLit: true });
+      await s.page.click('#viewModeSwitch [data-mode="edits"]');
+      assert.deepEqual(await look(), { altMarked: true, ghostShown: true, lensMarked: false, spelling: false, switchOn: 'Edits', switchLit: true });
+      await s.page.click('#viewModeSwitch [data-mode="write"]');
+      assert.deepEqual(await look(), { altMarked: false, ghostShown: false, lensMarked: false, spelling: false, switchOn: 'Write', switchLit: true });
+      await reload(s.page);
+      assert.equal(await s.page.evaluate(function () { return document.documentElement.className.match(/wo-mode-\w+/)[0]; }), 'wo-mode-write', 'the mode is stored');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});

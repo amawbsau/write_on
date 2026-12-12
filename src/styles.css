@@ -575,6 +575,44 @@ body {
   gap: 6px;
 }
 
+/* The view modes' switch (slice 16): Write, Edits, Review, the one on filled. */
+.wo-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+}
+
+.wo-mode-btn {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--wo-ink-muted);
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wo-mode-btn[aria-checked="true"] {
+  background: var(--wo-chrome-hover);
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+.wo-mode-btn:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+/* Under 1280 px the title needs the room: the shortcut, the palette and Midnight's dots remain. */
+@media (max-width: 1279px) {
+  .wo-mode-switch { display: none; }
+}
+
 /* The meter in the word pill, filling towards the target word count. */
 .wo-word-meter {
   display: inline-block;
@@ -3007,23 +3045,42 @@ html.wo-mica .wo-topbar {
   background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
 }
 
-/* Word-Count Plain Text Mode Toggle (data-writeon="off") */
-html[data-writeon="off"] .wo-alt {
+/* The view modes (slice 16): one class on the root. Hiding never removes anything.
+ * Write: the text only, no alternative markers, ghosts, takes, findings or gutter. */
+html.wo-mode-write .wo-alt {
   background: none !important;
   border: none !important;
   padding: 0 !important;
+  text-decoration: none !important;
 }
 
-html[data-writeon="off"] .wo-alt-dots,
-html[data-writeon="off"] .wo-alt-badge,
-html[data-writeon="off"] .wo-block-gutter,
-html[data-writeon="off"] .wo-cadence-rail,
-html[data-writeon="off"] .wo-spine-controls {
+html.wo-mode-write .wo-alt-dots,
+html.wo-mode-write .wo-alt-badge,
+html.wo-mode-write .wo-block-gutter,
+html.wo-mode-write .wo-spine-controls {
   display: none !important;
 }
 
-html[data-writeon="off"] .wo-ghost,
-html[data-writeon="off"] .wo-block.is-ghosted {
+html.wo-mode-write .wo-ghost,
+html.wo-mode-write .wo-block.is-ghosted {
+  display: none !important;
+}
+
+/* Write and Edits: no check results, the Lab's and the lenses' marks and the craft rails. */
+html:is(.wo-mode-write, .wo-mode-edits) .wo-lens-mark,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-style-mark {
+  border-bottom: 0;
+  background: none;
+}
+
+html:is(.wo-mode-write, .wo-mode-edits) .wo-block.is-lab-warn,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-block.is-lab-high {
+  box-shadow: none;
+  padding-left: 0;
+}
+
+html:is(.wo-mode-write, .wo-mode-edits) .wo-cadence-rail,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: none !important;
 }
 
@@ -4120,6 +4177,7 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
   .wo-block-gutter button { min-width: 44px; min-height: 44px; }
   .wo-places-group,
+  .wo-mode-switch,
   .wo-tools-wrap,
   #statsPillBtn,
   #wordMeter,
@@ -4155,6 +4213,7 @@ html[data-high-contrast="on"] select:focus-visible {
  * leaves out its own copies of File and Settings here. */
 @media (min-width: 641px) and (max-width: 1099px) {
   .wo-places-group,
+  .wo-mode-switch,
   .wo-tools-wrap,
   #publishModalBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
@@ -4273,6 +4332,7 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-btn,
   .wo-icon-btn,
   .wo-stats-pill,
+  .wo-mode-btn,
   .wo-title-input,
   .wo-mobile-more-btn,
   .wo-gutter-btn,
@@ -4401,6 +4461,7 @@ html[data-theme="jason-midnight"] .wo-topbar {
 
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
 html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
+html[data-theme="jason-midnight"] .wo-mode-btn,
 html[data-theme="jason-midnight"] .wo-title-input,
 html[data-theme="jason-midnight"] .wo-brand,
 html[data-theme="jason-midnight"] .wo-menu-item,
@@ -4911,12 +4972,16 @@ html[data-theme="jason-midnight"] .wo-mid-xyz-icon { width: 25px; height: 17.5px
 
 html[data-theme="jason-midnight"] #minSaveBtn,
 html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn.is-active,
-html[data-theme="jason-midnight"][data-writeon="on"] #minMarksBtn {
+html[data-theme="jason-midnight"] #minMarksBtn {
   color: var(--wo-accent);
 }
 
-html[data-theme="jason-midnight"][data-writeon="off"] #minMarksBtn .wo-mid-on {
-  display: none;
+/* The three dots are the view modes (slice 16): Write, Edits, Review, the dot of the mode filled. */
+#minMarksBtn .wo-mid-dot { fill: none; }
+#minMarksBtn[data-mode="write"] [data-dot="write"],
+#minMarksBtn[data-mode="edits"] [data-dot="edits"],
+#minMarksBtn[data-mode="review"] [data-dot="review"] {
+  fill: currentColor;
 }
 
 @media (hover: hover) and (pointer: fine) {
