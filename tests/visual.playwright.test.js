@@ -171,7 +171,7 @@ async function resetAppPage(page) {
   await page.waitForSelector('.wo-editable');
 }
 
-test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspell + Pixel Checks)', async function (t) {
+test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspell + Pixel Checks)', async function (t) {
   // Scenario 3's underline check needs Chromium's en-US Hunspell dictionary (npm run setup:visual
   // fetches it). Without it there is no underline to measure, so only that assertion waits for it.
   var hunspellReady = fs.existsSync(USER_DEPS_DICT);
@@ -622,6 +622,46 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-6 + Native Hunspel
     assert.ok(retainedState.blockDisplayText.includes('of an utterly'), 'Expected phonetic article sync: ' + retainedState.blockDisplayText);
 
     await page.screenshot({ path: outShot('visual_check_6_blind_settle_retained.png') });
+
+    // ------------------------------------------------------------------------
+    // Scenario 7: Midnight blue in focus mode, a snapshot at the reference's 1548 x 976 (2x)
+    // (slice 15b): the page colour, the count line at the top left, the column's edge, LAB.
+    // ------------------------------------------------------------------------
+    await page.setViewportSize({ width: 1548, height: 976 });
+    await resetAppPage(page);
+    await page.evaluate(function () {
+      var Core = window.WriteOnCore;
+      var App = window.WriteOnApp;
+      var d = Core.createDocument({
+        title: 'Notes on Keeping a Garden Log',
+        blocks: [
+          Core.createBlock('h1', ['Notes on Keeping a Garden Log']),
+          Core.createBlock('p', ['Write down the plain facts first: the date, the weather, what went into the ground and where.'])
+        ]
+      });
+      App.getState().docs = [d];
+      App.switchDraft(d.id);
+      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
+      document.getElementById('chromeToggleBtn').click();
+    });
+    await page.evaluate(function () { return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; }); });
+    await page.waitForFunction(function () { return !document.querySelector('.wo-toast:not(.wo-hidden)'); }, null, { timeout: 6000 }).catch(function () {});
+    var midnightShot = await page.screenshot({ path: outShot('visual_check_7_midnight_focus.png') });
+    var mid = decodePngRgba(midnightShot);
+    var near = function (px, rgb, tol) { return Math.abs(px[0] - rgb[0]) <= tol && Math.abs(px[1] - rgb[1]) <= tol && Math.abs(px[2] - rgb[2]) <= tol; };
+    var count = function (x0, y0, x1, y1, test) {
+      var n = 0;
+      for (var y = y0 * 2; y < y1 * 2; y += 1) for (var x = x0 * 2; x < x1 * 2; x += 1) if (test(getPixel(mid, x, y))) n += 1;
+      return n;
+    };
+    assert.deepEqual(getPixel(mid, 20, 300).slice(0, 3), [7, 10, 30], 'Midnight page colour');
+    var faint = count(20, 24, 170, 40, function (px) { return near(px, [38, 41, 59], 4); });
+    assert.ok(faint >= 40, 'Expected the count line in #26293b at the top left, got ' + faint + ' pixels');
+    var ink = function (px) { return px[0] > 120; };
+    assert.equal(count(370, 280, 383, 330, ink), 0, 'Nothing inked left of the column');
+    assert.ok(count(384, 280, 398, 330, ink) > 0, 'The column starts at 384 px');
+    var dashed = count(750, 936, 798, 964, function (px) { return near(px, [121, 112, 122], 30); });
+    assert.ok(dashed >= 60, 'Expected the dashed LAB at the foot, got ' + dashed + ' pixels');
   } finally {
     await context.close();
     fs.rmSync(userDataDir, { recursive: true, force: true });

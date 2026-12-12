@@ -158,3 +158,29 @@ test('Settings says what ghost visibility does', function () {
   assert.match(note.textContent, /word count/);
   assert.match(note.textContent, /export/);
 });
+
+// Midnight blue's count line (slice 15b): it reads the draft, or the selection while there is one
+// in the page; a selection outside the page is not counted.
+test('the count line holds the draft\'s words and characters, or the selection\'s', function () {
+  var ctx = open();
+  enterFocus(ctx);
+  var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
+  assert.equal(text(ctx, 'minCountText'), stats.activeWords + ' words ' + stats.activeChars + ' chars');
+
+  var para = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
+  var range = ctx.doc.createRange();
+  range.setStart(para.firstChild, 4);
+  range.setEnd(para.firstChild, 15);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  assert.equal(text(ctx, 'minCountText'), '2 words 11 chars selected');
+
+  var outside = ctx.doc.createRange();
+  outside.selectNodeContents(ctx.doc.getElementById('minWordsText'));
+  sel.removeAllRanges();
+  sel.addRange(outside);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  assert.equal(text(ctx, 'minCountText'), stats.activeWords + ' words ' + stats.activeChars + ' chars');
+});

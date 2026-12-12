@@ -43,7 +43,22 @@ var M = {
   sidebarWidth: 280,
   bar: 52, // Write_On's toolbar, which the reference doesn't have: the sidebars start under it
   menuItemFont: 13,
-  menuRow: 31
+  menuRow: 31,
+  // Slice 15b, from the same frames. Positions in the sidebars are from the title's line top,
+  // since the reference scrolls: its title glyphs start 9.5 px below the line top, as ours do.
+  countInk: 'rgb(38, 41, 59)',
+  countSize: 12,
+  countLeft: 24,
+  countMid: 31.25,
+  headingMid: 8, // the sidebar headings (Word Sentence Paragraph, Overflow), centre from title line top
+  takeSize: 15,
+  takeRow: 31.75,
+  firstTakeMid: 50,
+  cardSize: 15,
+  cardLine: 22.5,
+  firstCardTop: 31.5,
+  cardGap: 67.5, // three blank lines between Overflow cards
+  lab: { width: 45, height: 25, centreX: 774, centreY: 950 }
 };
 
 var server;
@@ -230,6 +245,175 @@ test('Midnight blue: the right-click menu is dark, in the writing face, 31 px a 
     assert.equal(m.size, M.menuItemFont, 'menu item size');
     assert.match(m.family, /^"IBM Plex Mono"/, 'menu items in the writing face');
     near(m.height, M.menuRow, 0.5, 'menu row height');
+  } finally {
+    await s.context.close();
+  }
+});
+
+/** Into focus mode, where the page is the reference's: no toolbar, the count line at the top left. */
+async function focusMode(page) {
+  await page.click('#chromeToggleBtn');
+  await page.waitForSelector('#minimalHud:not(.wo-hidden)');
+}
+
+function textBox(page, selector) {
+  return page.evaluate(function (sel) {
+    var node = document.querySelector(sel);
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    var r = range.getBoundingClientRect();
+    var cs = getComputedStyle(node);
+    return { left: r.left, top: r.top, mid: (r.top + r.bottom) / 2, width: r.width, height: r.height, size: parseFloat(cs.fontSize), color: cs.color, text: node.textContent };
+  }, selector);
+}
+
+function titleLineTop(page) {
+  return page.evaluate(function () { return document.querySelector('.wo-block[data-type="h1"] .wo-editable').getBoundingClientRect().top; });
+}
+
+test('Midnight blue in focus mode: the count line at the top left, the draft\'s or the selection\'s', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    var stats = await s.page.evaluate(function () { return window.WriteOnCore.computeDocumentStats(window.WriteOnApp.getDoc()); });
+    var line = await textBox(s.page, '#minCountText');
+    assert.equal(line.text, stats.activeWords + ' words ' + stats.activeChars + ' chars');
+    assert.equal(line.color, M.countInk, 'count line ink');
+    assert.equal(line.size, M.countSize, 'count line size');
+    near(line.left, M.countLeft, 1, 'count line left');
+    near(line.mid, M.countMid, 1.5, 'count line height on the page');
+    var others = await s.page.evaluate(function () {
+      return ['minWordsText', 'minSessionTime', 'minWordsAdded', 'minSavedText'].filter(function (id) { return document.getElementById(id).getClientRects().length; });
+    });
+    assert.deepEqual(others, [], 'only the count line shows at the top');
+
+    await s.page.evaluate(function () {
+      var text = document.querySelector('.wo-block[data-type="p"] .wo-editable').firstChild;
+      var range = document.createRange();
+      range.setStart(text, 2);
+      range.setEnd(text, 8);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await s.page.waitForFunction(function () { return /selected$/.test(document.getElementById('minCountText').textContent); });
+    assert.equal((await textBox(s.page, '#minCountText')).text, '1 word 6 chars selected');
+    await s.page.evaluate(function () { window.getSelection().removeAllRanges(); });
+    await s.page.waitForFunction(function () { return !/selected$/.test(document.getElementById('minCountText').textContent); });
+
+    var lab = await s.page.evaluate(function () {
+      var b = document.getElementById('minLabBtn');
+      var r = b.getBoundingClientRect();
+      var cs = getComputedStyle(b);
+      return { width: r.width, height: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, border: cs.borderTopStyle, transform: cs.textTransform, dock: getComputedStyle(document.getElementById('minDock')).backgroundColor };
+    });
+    near(lab.width, M.lab.width, 1, 'LAB width');
+    near(lab.height, M.lab.height, 1, 'LAB height');
+    near(lab.cx, M.lab.centreX, 1, 'LAB centred under the page');
+    near(lab.cy, M.lab.centreY, 1.5, 'LAB at the foot');
+    assert.equal(lab.border, 'dashed', 'LAB is a dashed box');
+    assert.equal(lab.transform, 'uppercase', 'LAB in capitals');
+    assert.equal(lab.dock, 'rgba(0, 0, 0, 0)', 'the foot has no bar behind it');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue: a word\'s takes are a plain list of words, level with the title', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await s.page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.blocks[1].variants = ['A garden log is the {cheapest || humblest || plainest || most patient} tool a grower owns.'];
+      window.WriteOnApp.switchDraft(doc.id);
+    });
+    await s.page.click('.wo-alt');
+    await s.page.waitForSelector('#altPopover:not(.wo-hidden)');
+    var top = await titleLineTop(s.page);
+    var t = await s.page.evaluate(function () {
+      var rows = Array.prototype.slice.call(document.querySelectorAll('#altOptionsList .wo-alt-option-row'));
+      var tab = document.getElementById('altTabWord');
+      var range = document.createRange();
+      range.selectNodeContents(tab);
+      var tr = range.getBoundingClientRect();
+      var shown = function (sel) { return Array.prototype.filter.call(document.querySelectorAll(sel), function (n) { return n.getClientRects().length; }).length; };
+      return {
+        mids: rows.map(function (r) { var b = r.getBoundingClientRect(); return (b.top + b.bottom) / 2; }),
+        sizes: rows.map(function (r) { return parseFloat(getComputedStyle(r.querySelector('.wo-alt-option-input')).fontSize); }),
+        words: rows.map(function (r) { return r.querySelector('.wo-alt-option-input').value; }),
+        context: shown('#altOptionsList .wo-alt-context'),
+        labels: shown('#altOptionsList .wo-alt-prov'),
+        tabMid: (tr.top + tr.bottom) / 2,
+        title: shown('#altPopoverTitle')
+      };
+    });
+    assert.deepEqual(t.words, ['cheapest', 'humblest', 'plainest', 'most patient']);
+    assert.equal(t.context, 0, 'the words around the take are not shown');
+    assert.equal(t.labels, 0, 'no source labels');
+    assert.equal(t.title, 0, 'no count heading above the list');
+    t.sizes.forEach(function (size) { assert.equal(size, M.takeSize, 'take size'); });
+    for (var i = 1; i < t.mids.length; i += 1) near(t.mids[i] - t.mids[i - 1], M.takeRow, 0.5, 'take row pitch');
+    near(t.mids[0] - top, M.firstTakeMid, 2, 'the first take beside the first line');
+    near(t.tabMid - top, M.headingMid, 2, 'the tabs level with the title');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue: Overflow cards are plain text, three blank lines apart, their actions on hover', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await s.page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.overflow = [
+        { id: 'o1', text: 'Seed packets keep better in a tin than a drawer, and the dates on them are worth copying into the log.' },
+        { id: 'o2', text: 'A frost date is a guess with a long memory behind it.' }
+      ];
+      window.WriteOnApp.switchDraft(doc.id);
+      document.getElementById('minOverflowBtn').click();
+    });
+    await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
+    var top = await titleLineTop(s.page);
+    var o = await s.page.evaluate(function () {
+      var cards = document.querySelectorAll('#overflowList .wo-card');
+      var text = cards[0].querySelector('.wo-card-text');
+      var cs = getComputedStyle(text);
+      var h = document.querySelector('#overflowDrawer .wo-overflow-title');
+      var range = document.createRange();
+      range.selectNodeContents(h);
+      var hr = range.getBoundingClientRect();
+      var visible = function (n) { return n.getClientRects().length > 0 && getComputedStyle(n).opacity !== '0'; };
+      return {
+        size: parseFloat(cs.fontSize), line: parseFloat(cs.lineHeight), color: cs.color, cardTop: text.getBoundingClientRect().top,
+        gap: cards[1].querySelector('.wo-card-text').getBoundingClientRect().top - text.getBoundingClientRect().bottom,
+        headingMid: (hr.top + hr.bottom) / 2,
+        actions: visible(cards[0].querySelector('.wo-card-actions')),
+        sub: visible(document.querySelector('#overflowDrawer .wo-drawer-sub')),
+        squiggle: visible(document.querySelector('#overflowDrawer .wo-overflow-squiggle'))
+      };
+    });
+    assert.equal(o.size, M.cardSize, 'card text size');
+    near(o.line, M.cardLine, 0.1, 'card line');
+    assert.equal(o.color, M.body, 'cards in the body ink');
+    near(o.cardTop - top, M.firstCardTop, 2, 'the first card just under the heading');
+    near(o.gap, M.cardGap, 1, 'three blank lines between cards');
+    near(o.headingMid - top, M.headingMid, 2, 'the heading level with the title');
+    assert.equal(o.actions, false, 'a card\'s actions wait for the pointer');
+    assert.equal(o.sub, false, 'no description under the heading');
+    assert.equal(o.squiggle, false, 'no squiggle under the heading');
+
+    await s.page.hover('#overflowList .wo-card .wo-card-text');
+    var shown = await s.page.evaluate(function () { return getComputedStyle(document.querySelector('#overflowList .wo-card-actions')).opacity; });
+    assert.equal(shown, '1', 'hovering a card shows its actions');
+    await s.page.mouse.move(774, 600);
+    await s.page.focus('#overflowList .wo-card .wo-card-actions .wo-btn');
+    shown = await s.page.evaluate(function () { return getComputedStyle(document.querySelector('#overflowList .wo-card-actions')).opacity; });
+    assert.equal(shown, '1', 'the keyboard reaches a card\'s actions too');
+    assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
   }
