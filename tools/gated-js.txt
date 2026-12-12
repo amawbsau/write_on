@@ -11,6 +11,10 @@ server/lib/app.js
 server/lib/auth-routes.js
 server/lib/config.js
 server/lib/db.js
+server/lib/drafts-db.js
+server/lib/drafts-routes.js
+server/lib/drafts.js
+server/lib/encryption.js
 server/lib/headers.js
 server/lib/http.js
 server/lib/log.js
@@ -21,6 +25,7 @@ server/lib/rate-limit.js
 server/lib/sessions.js
 server/lib/tokens.js
 server/main.js
+server/rekey.js
 src/alternatives.js
 src/commands.js
 src/drafts.js

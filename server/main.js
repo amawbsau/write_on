@@ -2,7 +2,7 @@
 
 // Runs the hosted Write_On (docs/adr/0006): `node server/main.js`, settings from the
 // environment (server/README.md). The page is the committed build, read once at start; the
-// accounts database is opened in the data directory.
+// database (accounts and drafts) is opened in the data directory.
 var fs = require('node:fs');
 var http = require('node:http');
 var loadConfig = require('./lib/config.js').loadConfig;
@@ -14,18 +14,23 @@ var createAccounts = require('./lib/accounts.js').createAccounts;
 var createSessions = require('./lib/sessions.js').createSessions;
 var createRateLimiter = require('./lib/rate-limit.js').createRateLimiter;
 var authRoutes = require('./lib/auth-routes.js').authRoutes;
+var draftsRoutes = require('./lib/drafts-routes.js').draftsRoutes;
+var createDrafts = require('./lib/drafts.js').createDrafts;
+var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
 // Per client: ten sign-in or registration attempts a minute; five recovery codes a quarter hour.
 var LIMITS = { signin: { max: 10, windowMs: 60000 }, recover: { max: 5, windowMs: 15 * 60000 } };
 
 function routesFor(config, store, log, limits) {
-  return authRoutes({
+  var sessions = createSessions({ db: store });
+  var drafts = createDrafts({ db: store, keys: encryption.keysFor(config) });
+  return Object.assign(authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
-    sessions: createSessions({ db: store }),
+    sessions: sessions,
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover) },
     trustProxy: config.trustProxy
-  });
+  }), draftsRoutes({ drafts: drafts, sessions: sessions }));
 }
 
 /** Starts the server; resolves to { server, url, close } once it listens. */
@@ -39,7 +44,7 @@ async function start(env, options) {
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
   await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
   var port = server.address().port;
-  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, version: version });
+  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: config.draftKeys ? 'sealed' : 'sealed with local keys (not for production)', version: version });
   return {
     server: server,
     url: 'http://' + config.host + ':' + port,
