@@ -40,6 +40,8 @@ function call(s, method, route, body, extra) {
   var headers = Object.assign({ 'Content-Type': 'application/json' }, opts.crossSite ? {} : { Origin: ORIGIN, 'X-Write-On': '1' }, opts.headers);
   if (opts.cookie) headers.Cookie = opts.cookie;
   var payload = body === undefined ? '' : JSON.stringify(body);
+  // Node frames a DELETE's body only when told its length; a browser's fetch always does.
+  headers['Content-Length'] = Buffer.byteLength(payload);
   return new Promise(function (resolve, reject) {
     var req = http.request(s.running.url + route, { method: method, headers: headers }, function (res) {
       var chunks = [];

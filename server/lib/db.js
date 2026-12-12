@@ -67,6 +67,8 @@ function openDatabase(file, migrations) {
   var db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('PRAGMA journal_mode = WAL');
+  // Deleted rows are overwritten, not left in free pages: a deleted account leaves nothing behind.
+  db.exec('PRAGMA secure_delete = ON');
   migrate(db, migrations || MIGRATIONS);
   var q = function (sql) { return db.prepare(sql); };
 

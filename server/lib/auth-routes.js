@@ -109,4 +109,4 @@ function authRoutes(options) {
   };
 }
 
-module.exports = { authRoutes: authRoutes };
+module.exports = { authRoutes: authRoutes, publicUser: publicUser };
