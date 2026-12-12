@@ -5167,6 +5167,86 @@ html[data-theme="jason-midnight"] #minPaletteKey {
   display: none;
 }
 
+/* --------------------------------------------------------------------------
+ * Slice 15d — who wrote each take, and his narrated behaviours (issue #21)
+ * ------------------------------------------------------------------------*/
+
+/* The count line is a button (clicking it turns the marks on or off) that still reads as text. */
+.wo-min-line > .wo-min-count {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* A trim's cuts are dimmed as a ghost would be, not rewritten; the one being walked is underlined. */
+.wo-trim-dim {
+  color: var(--wo-ink-soft);
+  opacity: var(--wo-ghost-opacity);
+}
+
+.wo-trim-dim.wo-walk-spotlight {
+  text-decoration: underline dotted var(--wo-accent);
+  text-underline-offset: 4px;
+}
+
+/* Midnight blue: ghosted text goes back to about a tenth (his "about 10 %": measured rgb(38, 41, 59)
+ * on the page, which is `--wo-ink-faint`), at the default ghost visibility; a lower setting dims
+ * it further. Hovering it brings it up to the dimmed ink, so it can still be read. */
+html[data-theme="jason-midnight"] .wo-block.is-ghosted .wo-editable,
+html[data-theme="jason-midnight"] .wo-ghost,
+html[data-theme="jason-midnight"] .wo-trim-dim {
+  color: var(--wo-ink-faint);
+  opacity: min(1, calc(var(--wo-ghost-opacity) / 0.58));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-block.is-ghosted:hover .wo-editable,
+  html[data-theme="jason-midnight"] .wo-ghost:hover {
+    color: var(--wo-ink-dimmed);
+  }
+}
+
+/* Midnight blue: each take's mark says who wrote it. The author's is a 3 px square; a suggestion's
+ * is his small robot ("bot point"), 9 × 9.5 px. Both in the icon ink, the showing take's in the
+ * accent; the word starts 41 px in. */
+html[data-theme="jason-midnight"] .wo-alt-option-row,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
+  gap: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-radio,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
+  flex: 0 0 auto;
+  width: 3px;
+  height: 3px;
+  margin: 0 10.75px 0 2.25px;
+  border-radius: 0;
+  background: var(--wo-mid-icon);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row:not([data-source="you"]) .wo-alt-radio {
+  width: 9px;
+  height: 9.5px;
+  margin: 0 7.75px 0 -0.75px;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 19'%3E%3Cpath d='M9 1v4' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='1.5' y='6' width='15' height='11.5' rx='3.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Crect x='5.5' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3Crect x='10' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 19'%3E%3Cpath d='M9 1v4' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='1.5' y='6' width='15' height='11.5' rx='3.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Crect x='5.5' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3Crect x='10' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
+  background: var(--wo-accent);
+}
+
+/* The takes not on the page in the muted ink, the showing one in the body ink (his rgb(119, 112, 122)
+ * and rgb(212–232, 193–215, 195–218)). */
+html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-option-input {
+  color: var(--wo-ink-muted);
+}
+
   </style>
 </head>
 <body>
@@ -5334,7 +5414,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
       </div>
       <div class="wo-min-top">
         <p id="minFocusLine" class="wo-min-line">
-          <span id="minCountText" class="wo-min-count">0 words 0 chars</span><span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
+          <button id="minCountText" class="wo-min-count" type="button" title="Write_On marks on or off" aria-pressed="true">0 words 0 chars</button><span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
         </p>
         <!-- Midnight blue's view icons (slice 15c): Write_On's marks on or off, and the Markdown -->
         <nav id="minMidViews" class="wo-mid-views" aria-label="View">
@@ -13296,7 +13376,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
  * Write_On Alternatives
  * Pure decisions behind the alternatives popover (docs/reviews/2026-12-11-ui-slices.md, slice 7):
  * where it sits beside the word (under it, with a pointer, inside the viewport), each take read
- * in its sentence, and the labels it shows.
+ * in its sentence, the labels it shows, and who wrote each take (slice 15d).
  */
 (function (root) {
   'use strict';
@@ -13370,9 +13450,32 @@ html[data-theme="jason-midnight"] #minPaletteKey {
     return { before: clipBefore(before), after: clipAfter(after) };
   }
 
-  /** Who wrote a take ("you" or "suggested"), and "showing" for the take on the page. */
-  function takeLabel(isSuggested, isShowing) {
-    return (isSuggested ? 'suggested' : 'you') + (isShowing ? ' · showing' : '');
+  var LABELS = { you: 'you', ai: 'suggested by AI', offline: 'suggested offline' };
+  var TITLES = { you: 'Written by you', ai: 'Suggested by AI', offline: 'Suggested by the offline generator' };
+
+  /**
+   * Who wrote a take, from what the draft recorded when it was added (its `meta.botOptions`):
+   * nothing for the author, 'ai' or 'offline' for a suggestion. Drafts from before sources were
+   * recorded marked suggestions `true`; they came from AI.
+   */
+  function takeSource(record) {
+    if (!record) return 'you';
+    return record === 'offline' ? 'offline' : 'ai';
+  }
+
+  /** The source to record for suggestions, from the answer that brought them. */
+  function suggestionSource(result) {
+    return result && result.source === 'offline' ? 'offline' : 'ai';
+  }
+
+  /** Who wrote a take ("you", "suggested by AI", "suggested offline"), and "showing" for the take on the page. */
+  function takeLabel(source, isShowing) {
+    return LABELS[source] + (isShowing ? ' · showing' : '');
+  }
+
+  /** A take's mark's tooltip: who wrote it. */
+  function takeTitle(source) {
+    return TITLES[source];
   }
 
   /** The main action, named for what it keeps: Keep “earlier”. */
@@ -13398,7 +13501,10 @@ html[data-theme="jason-midnight"] #minPaletteKey {
     ARROW_INSET: ARROW_INSET,
     placeBeside: placeBeside,
     sentenceAround: sentenceAround,
+    takeSource: takeSource,
+    suggestionSource: suggestionSource,
     takeLabel: takeLabel,
+    takeTitle: takeTitle,
     keepLabel: keepLabel,
     scopeTitle: scopeTitle
   };
@@ -14179,6 +14285,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
+    hoveredPara: null, // the block id under the pointer: the arrows try its takes (slice 15d)
     lineGoalX: null, // Up and Down's goal column over a run of presses (line-nav.js)
     altTarget: null, // { mode: 'inline'|'block', blockId, altId }
     ghostTarget: null, // { blockId, ghostId }
@@ -14639,6 +14746,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
     html.setAttribute('data-writeon', state.writeOnMode ? 'on' : 'off');
     el('minMarksBtn').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
+    el('minCountText').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
@@ -14918,7 +15026,8 @@ html[data-theme="jason-midnight"] #minPaletteKey {
           node.classList.contains('wo-ghost') ||
           node.classList.contains('wo-math') ||
           node.classList.contains('wo-inline-image') ||
-          node.classList.contains('wo-lens-mark'))
+          node.classList.contains('wo-lens-mark') ||
+          node.classList.contains('wo-trim-dim'))
       ) {
         return;
       }
@@ -14949,6 +15058,15 @@ html[data-theme="jason-midnight"] #minPaletteKey {
         return;
       }
     }
+  }
+
+  /** Dim each proposed cut in this block, as a ghost would be; the current one is also picked out. */
+  function dimTrimCutsInBlock(editable, blockId) {
+    state.trimProposals.forEach(function (cut, idx) {
+      if (cut.blockId !== blockId) return;
+      var current = idx === state.walkthroughIndex;
+      wrapPhraseMatchesInEditable(editable, cut.phrase, 'wo-trim-dim' + (current ? ' wo-walk-spotlight' : ''), cut.reason || '');
+    });
   }
 
   function applyDecorativeOverlaysToBlock(editable, block) {
@@ -15006,13 +15124,8 @@ html[data-theme="jason-midnight"] #minPaletteKey {
       });
     }
 
-    // 3. Walkthrough current cut spotlight
-    if (state.walkthroughActive && state.trimProposals[state.walkthroughIndex]) {
-      var curCut = state.trimProposals[state.walkthroughIndex];
-      if (curCut.blockId === block.id) {
-        wrapPhraseMatchesInEditable(editable, curCut.phrase, 'wo-walk-spotlight');
-      }
-    }
+    // 3. A trim's cuts, dimmed rather than rewritten, the one being walked through picked out
+    if (state.walkthroughActive) dimTrimCutsInBlock(editable, block.id);
 
     // 4. Spoken-Ear Pass active sentence tracker
     if (state.earState && state.earState.active && state.earState.cues[state.earState.currentIndex]) {
@@ -15570,6 +15683,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
           insertOverflowCard(ovId);
         });
       })(block.id, blockEl);
+      bindParagraphHover(block.id, blockEl);
 
       // Left Margin Gutter
       var gutter = document.createElement('div');
@@ -17836,6 +17950,37 @@ html[data-theme="jason-midnight"] #minPaletteKey {
     return false;
   }
 
+  /** Remember the paragraph under the pointer, so the arrows can try its takes in place. */
+  function bindParagraphHover(blockId, node) {
+    node.addEventListener('mouseover', function () {
+      state.hoveredPara = blockId;
+    });
+    node.addEventListener('mouseout', function (ev) {
+      if (!ev.relatedTarget || !node.contains(ev.relatedTarget)) state.hoveredPara = null;
+    });
+  }
+
+  /** Up or Down alone, as the step through a paragraph's takes; 0 for any other key. */
+  function paragraphHoverStep(ev) {
+    var step = { ArrowDown: 1, ArrowUp: -1 }[ev.key] || 0;
+    return ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey ? 0 : step;
+  }
+
+  /**
+   * With the pointer on a paragraph that has takes and the caret not in the page or a field, Up
+   * and Down try its takes in place, as they do for a hovered word (his "same thing at the
+   * paragraph level"). While someone is typing, the arrows stay the caret's.
+   */
+  function handleParagraphHoverArrows(ev) {
+    var step = paragraphHoverStep(ev);
+    if (!step || !state.hoveredPara) return false;
+    var active = document.activeElement;
+    if (active && active.closest && active.closest('.wo-editable, input, textarea, select')) return false;
+    if (!cycleBlockAlt(state.hoveredPara, step)) return false;
+    ev.preventDefault();
+    return true;
+  }
+
   function cycleBlockAlt(blockId, delta) {
     var doc = activeDoc();
     var blk = findBlock(doc, blockId);
@@ -18025,7 +18170,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
       rows[r].classList.toggle('is-active', showing);
       rows[r].querySelector('.wo-alt-radio').setAttribute('aria-checked', showing ? 'true' : 'false');
       var prov = rows[r].querySelector('.wo-alt-prov');
-      prov.textContent = Alternatives.takeLabel(prov.classList.contains('is-bot'), showing);
+      prov.textContent = Alternatives.takeLabel(rows[r].getAttribute('data-source'), showing);
       if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
     }
   }
@@ -18080,18 +18225,21 @@ html[data-theme="jason-midnight"] #minPaletteKey {
       var row = document.createElement('div');
       row.className = 'wo-alt-option-row' + (idx === active ? ' is-active' : '') + (target.mode === 'block' ? ' is-multiline' : '');
 
-      var isBot = Boolean(botMap[String(optText || '').trim()]);
+      var source = Alternatives.takeSource(botMap[String(optText || '').trim()]);
+      var isBot = source !== 'you';
       if (isBot) hasBotOpt = true;
+      row.setAttribute('data-source', source);
 
       var prov = document.createElement('span');
       prov.className = 'wo-alt-prov' + (isBot ? ' is-bot' : '');
-      prov.title = isBot ? 'Suggested by ?? / AI' : 'Written by you';
+      prov.title = Alternatives.takeTitle(source);
 
       var radio = document.createElement('button');
       radio.type = 'button';
       radio.className = 'wo-alt-radio';
       radio.setAttribute('role', 'radio');
       radio.setAttribute('aria-label', 'Show take ' + (idx + 1));
+      radio.title = prov.title;
       radio.addEventListener('click', function (ev) {
         ev.stopPropagation();
         activateAltIndex(idx);
@@ -18261,6 +18409,10 @@ html[data-theme="jason-midnight"] #minPaletteKey {
     }
   }
 
+  /**
+   * Add takes to the open alternative. `isBotSource` is who suggested them ('ai' or 'offline'; true
+   * reads as 'ai'), recorded in the draft so each take keeps its source; falsy for the author's own.
+   */
   function appendAltOptions(newItems, activateFirstNew, isBotSource) {
     var target = state.altTarget;
     if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
@@ -18315,7 +18467,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
 
     if (isBotSource) {
       accepted.forEach(function (item) {
-        if (item) meta.botOptions[String(item).trim()] = true;
+        if (item) meta.botOptions[String(item).trim()] = isBotSource === true ? 'ai' : isBotSource;
       });
     }
 
@@ -18871,7 +19023,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
           });
         }
       }
-      var added = appendAltOptions(alts, true, true) || [];
+      var added = appendAltOptions(alts, true, Alternatives.suggestionSource(res)) || [];
       if (added.length === 0) {
         collapseUntouchedPlaceholderIfNeeded();
         if (res && res.source === 'offline') {
@@ -20842,6 +20994,8 @@ html[data-theme="jason-midnight"] #minPaletteKey {
    * from the registry, and take their label and tooltip from it.
    */
   function bindCommandButtons() {
+    // His count line turns the marks on, as the three dots do (slice 15d); it keeps its own text.
+    el('minCountText').addEventListener('click', function () { toggleWriteOnMode(); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
       var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
       if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
@@ -23638,7 +23792,7 @@ html[data-theme="jason-midnight"] #minPaletteKey {
     var trimBtns = document.querySelectorAll('.js-trim-btn');
     for (var tb = 0; tb < trimBtns.length; tb += 1) {
       trimBtns[tb].addEventListener('click', function () {
-        runLabTrim(Number(this.getAttribute('data-pct')), false);
+        runLabTrim(Number(this.getAttribute('data-pct')), true);
       });
     }
 
@@ -24110,7 +24264,9 @@ html[data-theme="jason-midnight"] #minPaletteKey {
       if (state.hoveredAlt && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
         ev.preventDefault();
         cycleInlineAlt(state.hoveredAlt.blockId, state.hoveredAlt.altId, ev.key === 'ArrowDown' ? 1 : -1);
+        return;
       }
+      handleParagraphHoverArrows(ev);
     });
 
     if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {

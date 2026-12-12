@@ -74,10 +74,34 @@ test('formatting marks are taken out by the function the app passes', function (
 });
 
 test('each take says who wrote it and whether it is showing', function () {
-  assert.equal(Alt.takeLabel(false, false), 'you');
-  assert.equal(Alt.takeLabel(false, true), 'you · showing');
-  assert.equal(Alt.takeLabel(true, false), 'suggested');
-  assert.equal(Alt.takeLabel(true, true), 'suggested · showing');
+  assert.equal(Alt.takeLabel('you', false), 'you');
+  assert.equal(Alt.takeLabel('you', true), 'you · showing');
+  assert.equal(Alt.takeLabel('ai', false), 'suggested by AI');
+  assert.equal(Alt.takeLabel('ai', true), 'suggested by AI · showing');
+  assert.equal(Alt.takeLabel('offline', false), 'suggested offline');
+  assert.equal(Alt.takeLabel('offline', true), 'suggested offline · showing');
+});
+
+test('a take\'s source is read from what the draft recorded when it was added', function () {
+  assert.equal(Alt.takeSource(undefined), 'you', 'takes stored before sources were recorded are the author\'s');
+  assert.equal(Alt.takeSource(null), 'you');
+  assert.equal(Alt.takeSource(false), 'you');
+  assert.equal(Alt.takeSource('ai'), 'ai');
+  assert.equal(Alt.takeSource('offline'), 'offline');
+  assert.equal(Alt.takeSource(true), 'ai', 'drafts that only marked a take as suggested had it from AI');
+  assert.equal(Alt.takeSource('something else'), 'ai');
+});
+
+test('a suggestion is recorded as AI unless the offline generator made it', function () {
+  assert.equal(Alt.suggestionSource({ source: 'offline' }), 'offline');
+  assert.equal(Alt.suggestionSource({ source: 'anthropic' }), 'ai');
+  assert.equal(Alt.suggestionSource(null), 'ai');
+});
+
+test('each source has a tooltip that says who wrote the take', function () {
+  assert.equal(Alt.takeTitle('you'), 'Written by you');
+  assert.equal(Alt.takeTitle('ai'), 'Suggested by AI');
+  assert.equal(Alt.takeTitle('offline'), 'Suggested by the offline generator');
 });
 
 test('the main action is named for the take it keeps', function () {

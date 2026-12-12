@@ -2,7 +2,7 @@
  * Write_On Alternatives
  * Pure decisions behind the alternatives popover (docs/reviews/2026-12-11-ui-slices.md, slice 7):
  * where it sits beside the word (under it, with a pointer, inside the viewport), each take read
- * in its sentence, and the labels it shows.
+ * in its sentence, the labels it shows, and who wrote each take (slice 15d).
  */
 (function (root) {
   'use strict';
@@ -76,9 +76,32 @@
     return { before: clipBefore(before), after: clipAfter(after) };
   }
 
-  /** Who wrote a take ("you" or "suggested"), and "showing" for the take on the page. */
-  function takeLabel(isSuggested, isShowing) {
-    return (isSuggested ? 'suggested' : 'you') + (isShowing ? ' · showing' : '');
+  var LABELS = { you: 'you', ai: 'suggested by AI', offline: 'suggested offline' };
+  var TITLES = { you: 'Written by you', ai: 'Suggested by AI', offline: 'Suggested by the offline generator' };
+
+  /**
+   * Who wrote a take, from what the draft recorded when it was added (its `meta.botOptions`):
+   * nothing for the author, 'ai' or 'offline' for a suggestion. Drafts from before sources were
+   * recorded marked suggestions `true`; they came from AI.
+   */
+  function takeSource(record) {
+    if (!record) return 'you';
+    return record === 'offline' ? 'offline' : 'ai';
+  }
+
+  /** The source to record for suggestions, from the answer that brought them. */
+  function suggestionSource(result) {
+    return result && result.source === 'offline' ? 'offline' : 'ai';
+  }
+
+  /** Who wrote a take ("you", "suggested by AI", "suggested offline"), and "showing" for the take on the page. */
+  function takeLabel(source, isShowing) {
+    return LABELS[source] + (isShowing ? ' · showing' : '');
+  }
+
+  /** A take's mark's tooltip: who wrote it. */
+  function takeTitle(source) {
+    return TITLES[source];
   }
 
   /** The main action, named for what it keeps: Keep “earlier”. */
@@ -104,7 +127,10 @@
     ARROW_INSET: ARROW_INSET,
     placeBeside: placeBeside,
     sentenceAround: sentenceAround,
+    takeSource: takeSource,
+    suggestionSource: suggestionSource,
     takeLabel: takeLabel,
+    takeTitle: takeTitle,
     keepLabel: keepLabel,
     scopeTitle: scopeTitle
   };

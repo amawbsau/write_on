@@ -134,3 +134,40 @@ test('Trim, the style guides and the craft lenses fold away below; the bars have
   assert.ok(page.querySelector('.wo-block.is-lab-high'), 'the very long sentence has its bar');
   await appDom.closeApp(ctx.dom);
 });
+
+// His trims (slice 15d, from Jason Fried's narration): a trim doesn't rewrite anything; it dims
+// what it would cut, and each cut can be walked through, made or declined.
+test('a trim dims every cut it proposes without changing the text, and each can be walked, made or declined', async function () {
+  var ctx = open();
+  var doc = ctx.doc;
+  var state = ctx.App.getState();
+  state.docs.unshift(ctx.Core.parseWorkingMarkdown('# Harbour\n\nWe just really wanted to finish.\n\nIt is very basically quite important that we actually do this in order to land.\n', { title: 'Trim' }));
+  ctx.App.switchDraft(state.docs[0].id);
+  var before = ctx.App.getDoc().blocks.map(function (b) { return b.variants[0]; });
+  doc.querySelector('.js-trim-btn[data-pct="50"]').click();
+  await new Promise(function (r) { setTimeout(r, 50); });
+  var proposals = ctx.App.getState().trimProposals;
+  assert.ok(proposals.length >= 2, 'the trim proposes cuts: ' + proposals.length);
+  assert.equal(JSON.stringify(ctx.App.getDoc().blocks.map(function (b) { return b.variants[0]; })), JSON.stringify(before), 'nothing is rewritten');
+
+  var dims = doc.querySelectorAll('#editorContainer .wo-trim-dim');
+  assert.equal(dims.length, proposals.length, 'every proposed cut is dimmed on the page');
+  assert.deepEqual(Array.prototype.map.call(dims, function (d) { return d.textContent.toLowerCase(); }).sort(),
+    JSON.parse(JSON.stringify(proposals.map(function (p) { return p.phrase.toLowerCase(); }).sort())));
+  var lit = doc.querySelectorAll('#editorContainer .wo-trim-dim.wo-walk-spotlight');
+  assert.equal(lit.length, 1, 'the cut being looked at is picked out');
+  assert.equal(lit[0].textContent.toLowerCase(), proposals[0].phrase.toLowerCase());
+
+  doc.getElementById('trimWalkNextBtn').click();
+  assert.equal(doc.querySelector('#editorContainer .wo-walk-spotlight').textContent.toLowerCase(), proposals[1].phrase.toLowerCase());
+
+  var count = proposals.length;
+  var declined = ctx.App.getState().trimProposals[1].phrase;
+  doc.getElementById('trimWalkKeepBtn').click();
+  assert.equal(doc.querySelectorAll('#editorContainer .wo-trim-dim').length, count - 1, 'a declined cut is no longer dimmed');
+  assert.ok(ctx.App.getDoc().blocks.some(function (b) { return b.variants[0].indexOf(declined) !== -1; }), 'and its words stay');
+
+  var made = ctx.App.getState().trimProposals[ctx.App.getState().walkthroughIndex].phrase;
+  doc.getElementById('trimWalkGhostBtn').click();
+  assert.ok(ctx.App.getDoc().blocks.some(function (b) { return b.variants[0].indexOf('{~~' + made) !== -1; }), 'a cut made is ghosted, not deleted');
+});

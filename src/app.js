@@ -95,6 +95,7 @@
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
+    hoveredPara: null, // the block id under the pointer: the arrows try its takes (slice 15d)
     lineGoalX: null, // Up and Down's goal column over a run of presses (line-nav.js)
     altTarget: null, // { mode: 'inline'|'block', blockId, altId }
     ghostTarget: null, // { blockId, ghostId }
@@ -555,6 +556,7 @@
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
     html.setAttribute('data-writeon', state.writeOnMode ? 'on' : 'off');
     el('minMarksBtn').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
+    el('minCountText').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
@@ -834,7 +836,8 @@
           node.classList.contains('wo-ghost') ||
           node.classList.contains('wo-math') ||
           node.classList.contains('wo-inline-image') ||
-          node.classList.contains('wo-lens-mark'))
+          node.classList.contains('wo-lens-mark') ||
+          node.classList.contains('wo-trim-dim'))
       ) {
         return;
       }
@@ -865,6 +868,15 @@
         return;
       }
     }
+  }
+
+  /** Dim each proposed cut in this block, as a ghost would be; the current one is also picked out. */
+  function dimTrimCutsInBlock(editable, blockId) {
+    state.trimProposals.forEach(function (cut, idx) {
+      if (cut.blockId !== blockId) return;
+      var current = idx === state.walkthroughIndex;
+      wrapPhraseMatchesInEditable(editable, cut.phrase, 'wo-trim-dim' + (current ? ' wo-walk-spotlight' : ''), cut.reason || '');
+    });
   }
 
   function applyDecorativeOverlaysToBlock(editable, block) {
@@ -922,13 +934,8 @@
       });
     }
 
-    // 3. Walkthrough current cut spotlight
-    if (state.walkthroughActive && state.trimProposals[state.walkthroughIndex]) {
-      var curCut = state.trimProposals[state.walkthroughIndex];
-      if (curCut.blockId === block.id) {
-        wrapPhraseMatchesInEditable(editable, curCut.phrase, 'wo-walk-spotlight');
-      }
-    }
+    // 3. A trim's cuts, dimmed rather than rewritten, the one being walked through picked out
+    if (state.walkthroughActive) dimTrimCutsInBlock(editable, block.id);
 
     // 4. Spoken-Ear Pass active sentence tracker
     if (state.earState && state.earState.active && state.earState.cues[state.earState.currentIndex]) {
@@ -1486,6 +1493,7 @@
           insertOverflowCard(ovId);
         });
       })(block.id, blockEl);
+      bindParagraphHover(block.id, blockEl);
 
       // Left Margin Gutter
       var gutter = document.createElement('div');
@@ -3752,6 +3760,37 @@
     return false;
   }
 
+  /** Remember the paragraph under the pointer, so the arrows can try its takes in place. */
+  function bindParagraphHover(blockId, node) {
+    node.addEventListener('mouseover', function () {
+      state.hoveredPara = blockId;
+    });
+    node.addEventListener('mouseout', function (ev) {
+      if (!ev.relatedTarget || !node.contains(ev.relatedTarget)) state.hoveredPara = null;
+    });
+  }
+
+  /** Up or Down alone, as the step through a paragraph's takes; 0 for any other key. */
+  function paragraphHoverStep(ev) {
+    var step = { ArrowDown: 1, ArrowUp: -1 }[ev.key] || 0;
+    return ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey ? 0 : step;
+  }
+
+  /**
+   * With the pointer on a paragraph that has takes and the caret not in the page or a field, Up
+   * and Down try its takes in place, as they do for a hovered word (his "same thing at the
+   * paragraph level"). While someone is typing, the arrows stay the caret's.
+   */
+  function handleParagraphHoverArrows(ev) {
+    var step = paragraphHoverStep(ev);
+    if (!step || !state.hoveredPara) return false;
+    var active = document.activeElement;
+    if (active && active.closest && active.closest('.wo-editable, input, textarea, select')) return false;
+    if (!cycleBlockAlt(state.hoveredPara, step)) return false;
+    ev.preventDefault();
+    return true;
+  }
+
   function cycleBlockAlt(blockId, delta) {
     var doc = activeDoc();
     var blk = findBlock(doc, blockId);
@@ -3941,7 +3980,7 @@
       rows[r].classList.toggle('is-active', showing);
       rows[r].querySelector('.wo-alt-radio').setAttribute('aria-checked', showing ? 'true' : 'false');
       var prov = rows[r].querySelector('.wo-alt-prov');
-      prov.textContent = Alternatives.takeLabel(prov.classList.contains('is-bot'), showing);
+      prov.textContent = Alternatives.takeLabel(rows[r].getAttribute('data-source'), showing);
       if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
     }
   }
@@ -3996,18 +4035,21 @@
       var row = document.createElement('div');
       row.className = 'wo-alt-option-row' + (idx === active ? ' is-active' : '') + (target.mode === 'block' ? ' is-multiline' : '');
 
-      var isBot = Boolean(botMap[String(optText || '').trim()]);
+      var source = Alternatives.takeSource(botMap[String(optText || '').trim()]);
+      var isBot = source !== 'you';
       if (isBot) hasBotOpt = true;
+      row.setAttribute('data-source', source);
 
       var prov = document.createElement('span');
       prov.className = 'wo-alt-prov' + (isBot ? ' is-bot' : '');
-      prov.title = isBot ? 'Suggested by ?? / AI' : 'Written by you';
+      prov.title = Alternatives.takeTitle(source);
 
       var radio = document.createElement('button');
       radio.type = 'button';
       radio.className = 'wo-alt-radio';
       radio.setAttribute('role', 'radio');
       radio.setAttribute('aria-label', 'Show take ' + (idx + 1));
+      radio.title = prov.title;
       radio.addEventListener('click', function (ev) {
         ev.stopPropagation();
         activateAltIndex(idx);
@@ -4177,6 +4219,10 @@
     }
   }
 
+  /**
+   * Add takes to the open alternative. `isBotSource` is who suggested them ('ai' or 'offline'; true
+   * reads as 'ai'), recorded in the draft so each take keeps its source; falsy for the author's own.
+   */
   function appendAltOptions(newItems, activateFirstNew, isBotSource) {
     var target = state.altTarget;
     if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
@@ -4231,7 +4277,7 @@
 
     if (isBotSource) {
       accepted.forEach(function (item) {
-        if (item) meta.botOptions[String(item).trim()] = true;
+        if (item) meta.botOptions[String(item).trim()] = isBotSource === true ? 'ai' : isBotSource;
       });
     }
 
@@ -4787,7 +4833,7 @@
           });
         }
       }
-      var added = appendAltOptions(alts, true, true) || [];
+      var added = appendAltOptions(alts, true, Alternatives.suggestionSource(res)) || [];
       if (added.length === 0) {
         collapseUntouchedPlaceholderIfNeeded();
         if (res && res.source === 'offline') {
@@ -6758,6 +6804,8 @@
    * from the registry, and take their label and tooltip from it.
    */
   function bindCommandButtons() {
+    // His count line turns the marks on, as the three dots do (slice 15d); it keeps its own text.
+    el('minCountText').addEventListener('click', function () { toggleWriteOnMode(); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
       var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
       if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
@@ -9554,7 +9602,7 @@
     var trimBtns = document.querySelectorAll('.js-trim-btn');
     for (var tb = 0; tb < trimBtns.length; tb += 1) {
       trimBtns[tb].addEventListener('click', function () {
-        runLabTrim(Number(this.getAttribute('data-pct')), false);
+        runLabTrim(Number(this.getAttribute('data-pct')), true);
       });
     }
 
@@ -10026,7 +10074,9 @@
       if (state.hoveredAlt && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
         ev.preventDefault();
         cycleInlineAlt(state.hoveredAlt.blockId, state.hoveredAlt.altId, ev.key === 'ArrowDown' ? 1 : -1);
+        return;
       }
+      handleParagraphHoverArrows(ev);
     });
 
     if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {

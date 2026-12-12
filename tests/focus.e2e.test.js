@@ -229,3 +229,23 @@ test('the focus icons run their commands from the registry', function () {
   assert.deepEqual(clicked, ['menuSaveMd', 'menuOpenMd', 'publishModalBtn', 'pubTabLinkedin']);
   assert.match(ctx.doc.getElementById('minSaveBtn').title, /^Save \((Ctrl\+S|⌘S)\)$/, 'the tooltip names the key');
 });
+
+// Slice 15d, his narration: clicking the word count turns Write_On's marks on, as the three dots do.
+test('clicking the count line turns Write_On\'s marks on or off', function () {
+  var ctx = open();
+  enterFocus(ctx);
+  var count = ctx.doc.getElementById('minCountText');
+  var html = ctx.doc.documentElement;
+  assert.equal(count.tagName, 'BUTTON', 'the count line can be reached from the keyboard');
+  assert.equal(count.getAttribute('aria-pressed'), 'true');
+  assert.match(count.title, /marks/i);
+  count.click();
+  assert.equal(html.getAttribute('data-writeon'), 'off');
+  assert.equal(count.getAttribute('aria-pressed'), 'false');
+  assert.equal(ctx.doc.getElementById('minMarksBtn').getAttribute('aria-pressed'), 'false', 'the three dots follow');
+  count.click();
+  assert.equal(html.getAttribute('data-writeon'), 'on');
+  assert.equal(count.getAttribute('aria-pressed'), 'true');
+  var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
+  assert.equal(count.textContent.trim(), stats.activeWords + ' words ' + stats.activeChars + ' chars', 'it still reads as the count');
+});

@@ -38,11 +38,11 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 | **Paragraph Alternative** | `Ctrl+Shift+/` | Stack full paragraph takes (`:::alt`) |
 | **Flip Options Live** | `Alt+[` / `Alt+]` | Cycle alternatives in context (or hover + `↑`/`↓`) with tactile tick |
 | **Settle Phrasing** | `Ctrl+Enter` | Flatten an open alternative stack to the chosen option |
-| **?? Suggestions** | Type `??` in alt popover | Pulls 3 variations offline (built-in rules) or via BYOK AI |
+| **?? Suggestions** | Type `??` in alt popover | Pulls 3 variations offline (built-in rules) or via BYOK AI; each take remembers whether you, AI or the offline rules wrote it |
 | **Ghost / Restore** | `Ctrl+Shift+G` | Dim selection or paragraph (`{~~...~~}` / `:::ghost`), excluded from counts & exports |
 | **Sweep to Overflow** | `Ctrl+Shift+O` | Move selection or block to the Overflow stash |
 | **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards |
-| **The Lab Drawer** | `Ctrl+Shift+L` | Spot winding sentences, filler, passive voice & test 10–50% trims |
+| **The Lab Drawer** | `Ctrl+Shift+L` | Spot winding sentences, filler, passive voice & test 10–50% trims (a trim dims its cuts on the page to walk through, never rewrites) |
 | **Raw Source View** | `Ctrl+U` | Edit the single-file working `.md` format directly |
 | **Context Menu** | `Right-Click` | Write_On options + standard Undo/Redo/Cut/Copy/Paste + expandable Browser & System Menu (`Shift+Right-Click` for direct native menu) |
 | **Open / Save Working .md** | `Ctrl+O` / `Ctrl+S` | Preserves all alternatives, ghosts, and Overflow in one `.md` file |
@@ -76,7 +76,7 @@ All clean exports automatically resolve active alternatives and omit ghosted tex
 
 Open **Settings** (gear icon) to switch between:
 - **37signals Editorial:** `Warm Paper` / `Dark Paper` with Charter/Georgia Serif or System Sans.
-- **Midnight blue:** a navy page (`#070A1E`) with peach ink (`#ECC8B7`) and a violet accent (`#7F79CF`), set in offline-embedded **IBM Plex Mono** (SIL OFL 1.1) at 20 px in a 65-character column; Overflow, the Lab and a word's takes open as 280 px sidebars over the page. A word's takes are a plain list of words and Overflow cards plain text; in focus mode the top left counts the words and characters (or the selection's), a dashed LAB sits at the foot, and small icons turn Write_On's marks on or off, show the Markdown, open the palette and Overflow, and save, open or post to LinkedIn. The sidebar headings are handwritten, in embedded **Caveat** (SIL OFL 1.1).
+- **Midnight blue:** a navy page (`#070A1E`) with peach ink (`#ECC8B7`) and a violet accent (`#7F79CF`), set in offline-embedded **IBM Plex Mono** (SIL OFL 1.1) at 20 px in a 65-character column; Overflow, the Lab and a word's takes open as 280 px sidebars over the page. A word's takes are a plain list of words and Overflow cards plain text; in focus mode the top left counts the words and characters (or the selection's), a dashed LAB sits at the foot, and small icons turn Write_On's marks on or off, show the Markdown, open the palette and Overflow, and save, open or post to LinkedIn. The sidebar headings are handwritten, in embedded **Caveat** (SIL OFL 1.1). In the takes list the author's takes have a square bullet and suggestions a small robot; clicking the count line also turns the marks on or off.
 - **`gwilym.blog` (Marginalia Tufte Style):** `Marginalia Ivory` (`#FFFFF8` & `#B22D2A` Red Tile) and `Marginalia Dark` (`#161614` & `#D17F7D`), paired with offline-embedded **Alegreya Sans** + **Alegreya Sans SC** small-caps chrome (SIL OFL 1.1), `Source Sans 3`, or `Inter + Mono Meta`, and quiet **Quiet Dotted Underline** (default), **Paper-Tint Slip**, or **Tufte Superscript Only** alternative indicators.
 
 ---
