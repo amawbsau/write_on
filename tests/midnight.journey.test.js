@@ -58,7 +58,29 @@ var M = {
   cardLine: 22.5,
   firstCardTop: 31.5,
   cardGap: 67.5, // three blank lines between Overflow cards
-  lab: { width: 45, height: 25, centreX: 774, centreY: 950 }
+  lab: { width: 45, height: 25, centreX: 774, centreY: 950 },
+  // Slice 15c, from the frames at 10, 80 and 236 s.
+  accent: 'rgb(127, 121, 207)',
+  muted: 'rgb(121, 112, 122)',
+  iconInk: 'rgb(92, 86, 93)',
+  headingFace: 'Caveat', // Word 37, Sentence 60, Paragraph 71 px wide: Caveat at 20 px
+  headingSize: 20,
+  tabLefts: [24.5, 75, 148.5], // Word, Sentence, Paragraph: the glyphs' left edges
+  overflowHeadingLeft: 1293,
+  hintSize: 11,
+  hintMid: 897.5, // glyphs 893.5 to 901.5 (no descenders): the line's middle
+  takesHintLeft: 20.5,
+  overflowHintLeft: 1291.5,
+  // Icon boxes (glyph extents), centre and size.
+  icons: {
+    minMarksBtn: { cx: 753, cy: 32.5, w: 26, h: 17 },
+    minSourceBtn: { cx: 795.25, cy: 32.5, w: 25.5, h: 18 },
+    minPaletteBtn: { cx: 1513, cy: 32.25, w: 25, h: 17.5 },
+    minSaveBtn: { cx: 31.25, cy: 944.25, w: 17.5, h: 17.5 },
+    minOpenBtn: { cx: 65.5, cy: 944.25, w: 17.5, h: 17.5 },
+    minLinkedinBtn: { cx: 100.75, cy: 944.25, w: 17.5, h: 17.5 }, // his third slot is X, which Write_On doesn't post to
+    minOverflowBtn: { cx: 1513, cy: 944.25, w: 25, h: 17.5 } // his XYZ box, lit while Overflow is open
+  }
 };
 
 var server;
@@ -419,6 +441,155 @@ test('Midnight blue: Overflow cards are plain text, three blank lines apart, the
   }
 });
 
+/** A text node's glyph box (its range), for the element matched by selector. */
+function rangeBox(page, selector) {
+  return page.evaluate(function (sel) {
+    var node = document.querySelector(sel);
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    var r = range.getBoundingClientRect();
+    var cs = getComputedStyle(node);
+    return { left: r.left, mid: (r.top + r.bottom) / 2, family: cs.fontFamily, size: parseFloat(cs.fontSize), color: cs.color, text: node.textContent.trim(), shown: node.getClientRects().length > 0 };
+  }, selector);
+}
+
+async function openTakes(page) {
+  await page.evaluate(function () {
+    var doc = window.WriteOnApp.getDoc();
+    doc.blocks[1].variants = ['A garden log is the {cheapest || humblest || plainest || most patient} tool a grower owns.'];
+    window.WriteOnApp.switchDraft(doc.id);
+  });
+  await page.click('.wo-alt');
+  await page.waitForSelector('#altPopover:not(.wo-hidden)');
+}
+
+test('Midnight blue: the sidebar headings are handwritten, Caveat at 20 px, embedded', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await openTakes(s.page);
+    var loaded = await s.page.evaluate(function () {
+      return document.fonts.load('20px Caveat').then(function (faces) { return faces.length > 0 && document.fonts.check('20px Caveat'); });
+    });
+    assert.equal(loaded, true, 'Caveat is embedded and loads without the network');
+    var tabs = [];
+    for (var id of ['#altTabWord', '#altTabSentence', '#altTabParagraph']) tabs.push(await rangeBox(s.page, id));
+    tabs.forEach(function (t, i) {
+      assert.match(t.family, /^Caveat\b/, t.text + ' in Caveat');
+      assert.equal(t.size, M.headingSize, t.text + ' size');
+      near(t.left, M.tabLefts[i], 2, t.text + ' left');
+    });
+    assert.equal(tabs[0].color, M.accent, 'the open tab in the accent');
+    assert.equal(tabs[1].color, M.muted, 'the others muted');
+
+    await s.page.evaluate(function () { document.getElementById('minOverflowBtn').click(); });
+    await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
+    var h = await rangeBox(s.page, '#overflowDrawer .wo-overflow-title');
+    assert.match(h.family, /^Caveat\b/, 'Overflow in Caveat');
+    assert.equal(h.size, M.headingSize, 'Overflow heading size');
+    assert.equal(h.color, M.accent, 'Overflow heading in the accent');
+    near(h.left, M.overflowHeadingLeft, 2, 'Overflow heading left');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue: the sidebars end with short hints, and the count line shows over the takes', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await openTakes(s.page);
+    var hint = await rangeBox(s.page, '#altPopover .wo-mid-hint');
+    assert.equal(hint.text, 'return adds · esc closes');
+    assert.equal(hint.size, M.hintSize, 'hint size');
+    assert.equal(hint.color, M.muted, 'hint ink');
+    near(hint.left, M.takesHintLeft, 1.5, 'takes hint left');
+    near(hint.mid, M.hintMid, 1.5, 'takes hint height');
+    assert.equal((await rangeBox(s.page, '#altKeys')).shown, false, 'Write_On\'s key list gives way to the hint');
+
+    var over = await s.page.evaluate(function (m) {
+      var r = document.getElementById('minCountText').getBoundingClientRect();
+      var hit = document.elementFromPoint(r.left + 10, m);
+      return Boolean(hit && hit.closest('#minCountText'));
+    }, M.countMid);
+    assert.equal(over, true, 'the count line is over the open takes sidebar');
+
+    await s.page.keyboard.press('Escape');
+    await s.page.evaluate(function () { document.getElementById('minOverflowBtn').click(); });
+    await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
+    hint = await rangeBox(s.page, '#overflowDrawer .wo-mid-hint');
+    assert.equal(hint.text, 'drag into the page to use');
+    assert.equal(hint.size, M.hintSize);
+    assert.equal(hint.color, M.muted);
+    near(hint.left, M.overflowHintLeft, 1.5, 'Overflow hint left');
+    near(hint.mid, M.hintMid, 1.5, 'Overflow hint height');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue in focus mode: his icons, where his are, in his inks', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    var boxes = await s.page.evaluate(function (ids) {
+      var out = {};
+      ids.forEach(function (id) {
+        var b = document.getElementById(id);
+        var svg = b.querySelector('svg');
+        var r = svg.getBoundingClientRect();
+        out[id] = { cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, w: r.width, h: r.height, color: getComputedStyle(b).color, hit: Boolean(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2).closest('#' + id)) };
+      });
+      return out;
+    }, Object.keys(M.icons));
+    Object.keys(M.icons).forEach(function (id) {
+      var m = M.icons[id];
+      var b = boxes[id];
+      near(b.cx, m.cx, 1.5, id + ' centre x');
+      near(b.cy, m.cy, 1.5, id + ' centre y');
+      near(b.w, m.w, 1, id + ' width');
+      near(b.h, m.h, 1, id + ' height');
+      assert.equal(b.hit, true, id + ' can be clicked');
+    });
+    assert.equal(boxes.minSaveBtn.color, M.accent, 'save in the accent');
+    assert.equal(boxes.minMarksBtn.color, M.accent, 'the marks toggle lit while on');
+    ['minSourceBtn', 'minPaletteBtn', 'minOpenBtn', 'minLinkedinBtn', 'minOverflowBtn'].forEach(function (id) {
+      assert.equal(boxes[id].color, M.iconInk, id + ' in the icon ink');
+    });
+    await s.page.click('#minMarksBtn');
+    await s.page.mouse.move(774, 600);
+    await s.page.waitForTimeout(300); // the colour's transition
+    var off = await s.page.evaluate(function () { return getComputedStyle(document.getElementById('minMarksBtn')).color; });
+    assert.equal(off, M.iconInk, 'the marks toggle unlit while off');
+    // XYZ opens Overflow and is lit while it's open; the sidebars' × stay clear of the icons.
+    var closeHit = function (id) {
+      return s.page.evaluate(function (i) {
+        var r = document.getElementById(i).getBoundingClientRect();
+        var hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        return Boolean(hit && hit.closest('#' + i));
+      }, id);
+    };
+    await s.page.click('#minOverflowBtn');
+    await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
+    await s.page.mouse.move(774, 600);
+    await s.page.waitForFunction(function (c) { return getComputedStyle(document.getElementById('minOverflowBtn')).color === c; }, M.accent, { timeout: 2000 })
+      .catch(function () { assert.fail('XYZ lit while Overflow is open'); });
+    assert.equal(await closeHit('closeOverflowBtn'), true, 'Overflow\'s × can be clicked');
+    await s.page.click('#closeOverflowBtn');
+    await s.page.click('#minLabBtn');
+    await s.page.waitForSelector('#labDrawer:not(.wo-hidden)');
+    assert.equal(await closeHit('closeLabBtn'), true, 'the Lab\'s × can be clicked');
+    await s.page.click('#closeLabBtn');
+    await s.page.click('#minPaletteBtn');
+    await s.page.waitForSelector('#commandPalette:not(.wo-hidden)');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 test('The other themes keep their own look', async function () {
   var s = await openSample('dark');
   try {
@@ -426,6 +597,15 @@ test('The other themes keep their own look', async function () {
     assert.equal(c.bg, 'rgb(22, 21, 19)', 'Dark paper background');
     assert.doesNotMatch(c.family, /IBM Plex Mono/, 'Dark paper keeps its face');
     assert.notEqual(c.selection, M.selection, 'Dark paper keeps its selection');
+    await focusMode(s.page);
+    var other = await s.page.evaluate(function () {
+      var shown = function (sel) { return Array.prototype.filter.call(document.querySelectorAll(sel), function (n) { return n.getClientRects().length; }).length; };
+      return { icons: shown('#minMidViews svg, #minMidFoot svg, #minPaletteBtn svg, #minOverflowBtn svg'), hints: shown('.wo-mid-hint'), tab: getComputedStyle(document.getElementById('altTabWord')).fontFamily, palette: shown('#minPaletteKey') };
+    });
+    assert.equal(other.icons, 0, 'Dark paper has no Midnight icons');
+    assert.equal(other.hints, 0, 'Dark paper has no Midnight hints');
+    assert.doesNotMatch(other.tab, /Caveat/, 'Dark paper\'s headings keep their face');
+    assert.equal(other.palette, 1, 'Dark paper\'s dock keeps its palette key');
   } finally {
     await s.context.close();
   }

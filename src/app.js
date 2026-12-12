@@ -554,6 +554,7 @@
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
     html.setAttribute('data-writeon', state.writeOnMode ? 'on' : 'off');
+    el('minMarksBtn').setAttribute('aria-pressed', state.writeOnMode ? 'true' : 'false');
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
@@ -6752,6 +6753,19 @@
     });
   }
 
+  /**
+   * Buttons that name a command (`data-command`, Midnight blue's focus icons, slice 15c) run it
+   * from the registry, and take their label and tooltip from it.
+   */
+  function bindCommandButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
+      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
+      if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
+      btn.title = cmd.keys ? cmd.label + ' (' + shortcutLabel(cmd.keys) + ')' : cmd.label;
+      btn.addEventListener('click', function () { runCommand(cmd); });
+    });
+  }
+
   /** A shortcut's label on this platform: Ctrl+… or the macOS symbols. */
   function shortcutLabel(keys) {
     return Commands.keyLabel(keys, Commands.isMac(navigator.platform));
@@ -9180,6 +9194,7 @@
       toggleOverflowDrawer();
     });
     el('minPaletteBtn').addEventListener('click', togglePalette);
+    bindCommandButtons();
     el('minPaletteKey').textContent = shortcutLabel('Mod+K');
     if (el('minExpandChromeBtn')) {
       el('minExpandChromeBtn').addEventListener('click', function () {

@@ -4773,3 +4773,182 @@ html[data-theme="jason-midnight"] #overflowList .wo-card:focus-within .wo-card-a
     opacity: 1;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * Midnight blue, slice 15c: the sidebar headings in a handwritten script (Caveat, SIL OFL 1.1,
+ * in fonts.css), short hints at the sidebars' feet, and in focus mode the reference's icons:
+ * the marks and M↓ at the top centre, the keyboard (the palette) at the top right, save, open
+ * and LinkedIn at the foot's left. The count line and the icons sit over open sidebars.
+ * ------------------------------------------------------------------------*/
+.wo-mid-views,
+.wo-mid-foot,
+.wo-mid-hint,
+.wo-mid-key-icon,
+.wo-mid-xyz-icon {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] {
+  --wo-mid-script: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  --wo-mid-icon: #5c565d;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tab,
+html[data-theme="jason-midnight"] .wo-alt-tab.is-active,
+html[data-theme="jason-midnight"] .wo-drawer-header h2 {
+  font-family: var(--wo-mid-script);
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tab {
+  padding: 0;
+  margin-right: 13.5px;
+}
+
+/* Caveat's line is taller than the mono's: keep the Overflow cards where they were measured. */
+html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header h2 {
+  line-height: 17.5px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
+  gap: 0;
+  padding-left: 2.5px;
+}
+
+html[data-theme="jason-midnight"] .wo-mid-hint {
+  display: block;
+  position: absolute;
+  bottom: 71px;
+  left: 20px;
+  margin: 0;
+  font-family: var(--wo-mid-face);
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--wo-ink-muted);
+  pointer-events: none;
+}
+
+html[data-theme="jason-midnight"] #overflowDrawer .wo-mid-hint {
+  left: 22px;
+}
+
+html[data-theme="jason-midnight"] #altKeys {
+  display: none;
+}
+
+/* Focus mode: the count line and the icons over the sidebars; the sidebars' × below the icons. */
+html[data-theme="jason-midnight"] .wo-min-hud {
+  z-index: 56;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head,
+html[data-theme="jason-midnight"] #closeOverflowBtn,
+html[data-theme="jason-midnight"] #closeLabBtn {
+  top: 56px;
+}
+
+html[data-theme="jason-midnight"] #closeLabBtn {
+  position: absolute;
+  right: 12px;
+}
+
+html[data-theme="jason-midnight"] .wo-min-top-right {
+  margin-right: 46px;
+}
+
+html[data-theme="jason-midnight"] .wo-mid-views,
+html[data-theme="jason-midnight"] .wo-mid-foot {
+  display: flex;
+  position: fixed;
+  pointer-events: auto;
+}
+
+html[data-theme="jason-midnight"] .wo-mid-views {
+  top: 24px;
+  left: 740px;
+  gap: 16.5px;
+}
+
+html[data-theme="jason-midnight"] .wo-mid-foot {
+  bottom: 23px;
+  left: 22.5px;
+  gap: 17.25px;
+}
+
+html[data-theme="jason-midnight"] .wo-mid-icon,
+html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn,
+html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn {
+  display: block;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--wo-mid-icon);
+  cursor: pointer;
+  line-height: 0;
+  opacity: 1;
+}
+
+html[data-theme="jason-midnight"] .wo-mid-icon svg,
+html[data-theme="jason-midnight"] .wo-mid-key-icon,
+html[data-theme="jason-midnight"] .wo-mid-xyz-icon {
+  display: block;
+  overflow: visible;
+}
+
+html[data-theme="jason-midnight"] #minMarksBtn svg { width: 26px; height: 17px; }
+html[data-theme="jason-midnight"] #minSourceBtn svg { width: 25.5px; height: 18px; margin-top: -0.5px; }
+html[data-theme="jason-midnight"] .wo-mid-foot svg { width: 17.5px; height: 17.5px; }
+html[data-theme="jason-midnight"] .wo-mid-key-icon,
+html[data-theme="jason-midnight"] .wo-mid-xyz-icon { width: 25px; height: 17.5px; }
+
+html[data-theme="jason-midnight"] #minSaveBtn,
+html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn.is-active,
+html[data-theme="jason-midnight"][data-writeon="on"] #minMarksBtn {
+  color: var(--wo-accent);
+}
+
+html[data-theme="jason-midnight"][data-writeon="off"] #minMarksBtn .wo-mid-on {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-mid-icon:hover,
+  html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn:hover,
+  html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn:hover {
+    color: var(--wo-ink-soft);
+  }
+}
+
+/* The palette's key becomes the keyboard icon at the top right and Overflow the XYZ box at the
+ * bottom right; Drafts moves to the foot's right, so the foot's left is the icons'. */
+html[data-theme="jason-midnight"] .wo-min-dock {
+  justify-content: flex-end;
+  padding-right: 46px;
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn {
+  position: fixed;
+  right: 22.5px;
+  bottom: 22.5px;
+  font-size: 0;
+}
+
+html[data-theme="jason-midnight"] #minOverflowCount {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
+  position: fixed;
+  top: 23.5px;
+  right: 22.5px;
+}
+
+html[data-theme="jason-midnight"] #minPaletteKey {
+  display: none;
+}

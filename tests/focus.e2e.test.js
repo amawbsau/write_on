@@ -184,3 +184,48 @@ test('the count line holds the draft\'s words and characters, or the selection\'
   ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
   assert.equal(text(ctx, 'minCountText'), stats.activeWords + ' words ' + stats.activeChars + ' chars');
 });
+
+// Slice 15c: Midnight blue's icons in focus mode run commands from the registry: the three
+// dots turn Write_On's marks on or off, M↓ shows the Markdown, and the foot row saves, opens
+// and posts to LinkedIn.
+test('the focus icons run their commands from the registry', function () {
+  var ctx = open();
+  enterFocus(ctx);
+  var html = ctx.doc.documentElement;
+  var plain = ctx.doc.getElementById('minMarksBtn');
+  assert.equal(plain.getAttribute('data-command'), 'view.plain');
+  assert.equal(plain.getAttribute('aria-pressed'), 'true', 'the marks are on');
+  plain.click();
+  assert.equal(html.getAttribute('data-writeon'), 'off');
+  assert.equal(plain.getAttribute('aria-pressed'), 'false');
+  plain.click();
+  assert.equal(html.getAttribute('data-writeon'), 'on');
+  assert.equal(plain.getAttribute('aria-pressed'), 'true');
+
+  ctx.doc.getElementById('minSourceBtn').click();
+  assert.ok(ctx.doc.getElementById('sourceToggleBtn').classList.contains('is-active'), 'M↓ shows the Markdown');
+  ctx.doc.getElementById('minSourceBtn').click();
+  assert.ok(!ctx.doc.getElementById('sourceToggleBtn').classList.contains('is-active'));
+
+  // The file and publish controls are only counted here, not run: they open pickers and dialogs.
+  var clicked = [];
+  ctx.doc.addEventListener('click', function (ev) {
+    if (['menuSaveMd', 'menuOpenMd', 'publishModalBtn', 'pubTabLinkedin'].indexOf(ev.target.id) !== -1) {
+      clicked.push(ev.target.id);
+      ev.stopPropagation();
+    }
+  }, true);
+  var foot = Array.prototype.map.call(ctx.doc.querySelectorAll('#minMidFoot button'), function (b) {
+    return [b.id, b.getAttribute('data-command'), b.getAttribute('aria-label')];
+  });
+  assert.deepEqual(foot, [
+    ['minSaveBtn', 'file.save', 'Save'],
+    ['minOpenBtn', 'file.open', 'Open .md…'],
+    ['minLinkedinBtn', 'publish.linkedin', 'Post to LinkedIn']
+  ]);
+  ctx.doc.getElementById('minSaveBtn').click();
+  ctx.doc.getElementById('minOpenBtn').click();
+  ctx.doc.getElementById('minLinkedinBtn').click();
+  assert.deepEqual(clicked, ['menuSaveMd', 'menuOpenMd', 'publishModalBtn', 'pubTabLinkedin']);
+  assert.match(ctx.doc.getElementById('minSaveBtn').title, /^Save \((Ctrl\+S|⌘S)\)$/, 'the tooltip names the key');
+});

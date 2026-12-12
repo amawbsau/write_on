@@ -625,7 +625,8 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
 
     // ------------------------------------------------------------------------
     // Scenario 7: Midnight blue in focus mode, a snapshot at the reference's 1548 x 976 (2x)
-    // (slice 15b): the page colour, the count line at the top left, the column's edge, LAB.
+    // (slice 15b): the page colour, the count line at the top left, the column's edge, LAB;
+    // (slice 15c) the icons.
     // ------------------------------------------------------------------------
     await page.setViewportSize({ width: 1548, height: 976 });
     await resetAppPage(page);
@@ -662,6 +663,12 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     assert.ok(count(384, 280, 398, 330, ink) > 0, 'The column starts at 384 px');
     var dashed = count(750, 936, 798, 964, function (px) { return near(px, [121, 112, 122], 30); });
     assert.ok(dashed >= 60, 'Expected the dashed LAB at the foot, got ' + dashed + ' pixels');
+    // Slice 15c: save at the foot's left and the marks toggle at the top centre, in the accent.
+    var accent = function (px) { return near(px, [127, 121, 207], 30); };
+    var save = count(22, 935, 41, 954, accent);
+    assert.ok(save >= 30, 'Expected the save icon in the accent at the foot left, got ' + save + ' pixels');
+    var marks = count(740, 24, 766, 42, accent);
+    assert.ok(marks >= 30, 'Expected the marks toggle in the accent at the top centre, got ' + marks + ' pixels');
   } finally {
     await context.close();
     fs.rmSync(userDataDir, { recursive: true, force: true });
