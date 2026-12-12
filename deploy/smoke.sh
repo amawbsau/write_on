@@ -12,7 +12,9 @@ export WRITE_ON_DOMAIN=localhost
 export WRITE_ON_SECRETS="$work/secrets.env"
 export WRITE_ON_BACKUPS="$work/backups"
 compose() { docker compose -p write_on_smoke --project-directory "$here" -f "$here/compose.yaml" "$@"; }
-cleanup() { compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$work"; }
+# The backups folder belongs to the container's user (uid 1000), as on the server: only root
+# (or that user) can list or remove it, so this script asks the container, or sudo.
+cleanup() { compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$work" 2>/dev/null || sudo rm -rf "$work"; }
 trap cleanup EXIT
 
 sh "$here/make-secrets.sh" "$WRITE_ON_SECRETS" >/dev/null
@@ -45,7 +47,7 @@ compose exec -T server node invite.js --admin | grep -q '^https://localhost/#inv
 echo "smoke: made the first admin invitation"
 
 compose exec -T server node backup.js
-backup=$(ls "$WRITE_ON_BACKUPS")
+backup=$(compose exec -T server ls /backups)
 compose exec -T server node invite.js >/dev/null
 [ "$(invitations)" = 2 ]
 
