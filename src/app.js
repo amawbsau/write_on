@@ -4536,6 +4536,8 @@
       }
       closeAccessibleModal('blindSettleModal');
       state.blindState = null;
+      // Started from a menu (slice 15e), no takes list is open: leave no take as the open one.
+      if (el('altPopover').classList.contains('wo-hidden')) state.altTarget = null;
       return;
     }
 

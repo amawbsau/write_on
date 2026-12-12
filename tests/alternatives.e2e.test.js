@@ -348,10 +348,15 @@ test('Blind A/B and Stash unused are on the paragraph menu of a paragraph with t
   assert.equal(doc.getElementById('blkBlindAltBtn').disabled, false);
   doc.getElementById('blkBlindAltBtn').click();
   assert.ok(!doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'Blind A/B opens');
-  doc.getElementById('closeBlindSettleBtn').click();
+  doc.getElementById('blindChooseRightBtn').click();
+  assert.ok(doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'one round picks the winner');
+  assert.equal(draft.blocks[1].variants.length, 2, 'both takes are kept');
+  assert.equal(ctx.App.getState().altTarget, null, 'no closed take is left as the one open');
 
   gutter().dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
+  var showing = draft.blocks[1].variants[draft.blocks[1].activeVariant];
+  var other = draft.blocks[1].variants.filter(function (v) { return v !== showing; })[0];
   doc.getElementById('blkStashUnusedBtn').click();
-  assert.equal(JSON.stringify(draft.blocks[1].variants), JSON.stringify(['The first way.']));
-  assert.match(JSON.stringify(draft.overflow || draft.meta), /The second way\./);
+  assert.equal(JSON.stringify(draft.blocks[1].variants), JSON.stringify([showing]), 'the take showing is kept');
+  assert.ok(JSON.stringify(draft.overflow || draft.meta).indexOf(other) !== -1, 'and the other goes to Overflow');
 });
