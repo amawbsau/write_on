@@ -170,6 +170,9 @@ test('Theme is a group of five swatches named by look; choosing one applies and 
   assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
   assert.equal(stored(ctx.win).theme, 'jason-midnight');
   assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'jason-midnight');
+  // Slice 15: Midnight blue writes in its own face at the measured 20 px.
+  assert.equal(stored(ctx.win).font, 'mono');
+  assert.equal(stored(ctx.win).fontSize, 20);
   await appDom.closeApp(ctx.dom);
 });
 

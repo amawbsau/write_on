@@ -142,62 +142,43 @@ html[data-theme="gwilym-dark"] {
   --wo-pencil-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='6' viewBox='0 0 64 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.6 Q 32 1.8 64 3.6' fill='none' stroke='%23a9a79b' stroke-opacity='0.68' stroke-width='1.4' stroke-dasharray='2.5 2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 
-/* Jason Midnight (Original Video Midnight Navy + Peach Ink Palette) */
+/* Midnight blue (slice 15): measured from a reference writing tool's demo at 1548 x 976 CSS px.
+ * The colours here; the layout, the type and the chrome in "Midnight blue" at the end. */
 html[data-theme="jason-midnight"] {
   color-scheme: dark;
-  --wo-bg: #080c1a;
-  --wo-sheet: #080c1a;
-  --wo-popover-bg: #0d1328;
-  --wo-chrome: #0d1328;
-  --wo-chrome-hover: #151e3d;
-  --wo-border: #1e2948;
-  --wo-border-strong: #2f3e68;
-  --wo-ink: #e2c5af;
-  --wo-heading-ink: #f2c5a0;
-  --wo-ink-muted: #8a95b5;
-  --wo-ink-soft: #7a86a8;
-  --wo-ghost-ink: rgba(226, 197, 175, 0.14);
-  --wo-accent: #8ea1dc;
-  --wo-accent-hover: #a7b8f0;
-  --wo-accent-dotted: #6272a4;
-  --wo-accent-wash: rgba(98, 114, 164, 0.22);
-  --wo-accent-wash-strong: rgba(142, 161, 220, 0.30);
-  --wo-hl: rgba(127, 164, 232, 0.22);
-  --wo-warn-wash: rgba(242, 197, 160, 0.14);
+  --wo-bg: #070a1e;
+  --wo-sheet: #070a1e;
+  --wo-popover-bg: #121424;
+  --wo-chrome: #0b0e20;
+  --wo-chrome-hover: #262430;
+  --wo-border: #1c1f31;
+  --wo-border-strong: #2a2c42;
+  --wo-ink: #ecc8b7;
+  --wo-heading-ink: #f3ccbd;
+  --wo-ink-muted: #79707a;
+  --wo-ink-soft: #79707a;
+  --wo-ink-faint: #26293b;
+  --wo-ink-dimmed: #534c57;
+  --wo-ghost-ink: rgba(236, 200, 183, 0.32);
+  --wo-accent: #7f79cf;
+  --wo-accent-hover: #9a95e0;
+  --wo-accent-dotted: #4b4a8a;
+  --wo-accent-wash: rgba(127, 121, 207, 0.14);
+  --wo-accent-wash-strong: rgba(127, 121, 207, 0.24);
+  --wo-selection: #262b54;
+  --wo-hl: rgba(127, 121, 207, 0.22);
+  --wo-warn-wash: rgba(243, 204, 189, 0.12);
   --wo-danger: #e47b78;
   --wo-danger-wash: rgba(228, 123, 120, 0.18);
   --wo-spell-line: rgba(228, 123, 120, 0.60);
   --wo-spell-bg: rgba(228, 123, 120, 0.075);
-  --wo-grammar-line: rgba(142, 161, 220, 0.55);
+  --wo-grammar-line: rgba(127, 121, 207, 0.55);
   --wo-success: #7ce0b0;
-  --wo-shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.45);
-  --wo-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.65);
-  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 6.0 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%236272a4' stroke-opacity='0.95' stroke-width='1.35' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-  --wo-sketch-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='7' viewBox='0 0 96 7' preserveAspectRatio='none'%3E%3Cpath d='M0 3.9 Q 28 2.1 56 3.7 T 96 3.4' fill='none' stroke='%237fa4e8' stroke-opacity='0.9' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M3 5.1 Q 44 5.7 88 4.4' fill='none' stroke='%237fa4e8' stroke-opacity='0.45' stroke-width='0.75' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-  --wo-pencil-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='6' viewBox='0 0 64 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.6 Q 32 1.8 64 3.6' fill='none' stroke='%238a95b5' stroke-opacity='0.82' stroke-width='1.4' stroke-dasharray='2.5 2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-}
-
-html[data-theme="jason-midnight"] .wo-block[data-type="h1"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h2"] .wo-editable {
-  color: var(--wo-heading-ink);
-}
-
-html[data-theme="jason-midnight"] .wo-page-sheet {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-html[data-theme="jason-midnight"] .wo-float-toolbar {
-  background: #131b38;
-  color: #f2c5a0;
-  border: 1px solid var(--wo-border-strong);
-}
-
-html[data-theme="jason-midnight"] .wo-toast {
-  background: #151e3d;
-  color: #f2c5a0;
-  border: 1px solid var(--wo-border-strong);
+  --wo-shadow-sm: none;
+  --wo-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 3.5 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%234b4a8a' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-sketch-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='7' viewBox='0 0 96 7' preserveAspectRatio='none'%3E%3Cpath d='M0 3.9 Q 28 2.1 56 3.7 T 96 3.4' fill='none' stroke='%237f79cf' stroke-opacity='0.9' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M3 5.1 Q 44 5.7 88 4.4' fill='none' stroke='%237f79cf' stroke-opacity='0.45' stroke-width='0.75' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-pencil-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='6' viewBox='0 0 64 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.6 Q 32 1.8 64 3.6' fill='none' stroke='%2379707a' stroke-opacity='0.82' stroke-width='1.4' stroke-dasharray='2.5 2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 
 html[data-theme="gwilym-light"] .wo-topbar,
@@ -4302,4 +4283,298 @@ html[data-high-contrast="on"] select:focus-visible {
 }
 @media (max-width: 640px) {
   .wo-drawer { padding-bottom: 16px; }
+}
+
+/* ==========================================================================
+ * Midnight blue (slice 15): the layout, type and chrome measured from a reference writing
+ * tool's demo (a 2x capture at 1548 x 976 CSS px). One face for the writing and the chrome
+ * (IBM Plex Mono, SIL OFL 1.1, in fonts.css); a 65-character column with its left edge at
+ * 384 px; one blank line between paragraphs; sidebars of 280 px over the page.
+ * ========================================================================*/
+html[data-theme="jason-midnight"] {
+  --wo-mid-face: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --wo-font-mono: var(--wo-mid-face);
+  --wo-mid-sidebar: 280px;
+  --wo-mid-top: calc(52px + env(safe-area-inset-top, 0px));
+}
+
+html[data-theme="jason-midnight"][data-font="mono"] {
+  --wo-editor-font: var(--wo-mid-face);
+  --wo-meta-font: var(--wo-mid-face);
+  --wo-editor-lh: 1.815;
+}
+
+html[data-theme="jason-midnight"][data-chrome="minimal"] {
+  --wo-mid-top: 0px;
+}
+
+html[data-theme="jason-midnight"] ::selection {
+  background-color: var(--wo-selection);
+}
+
+/* The page: no sheet, the column 780 px (65 characters at 20 px), centred, the title's line
+ * 212.5 px from the top of the window. */
+html[data-theme="jason-midnight"] .wo-page-scroll {
+  scrollbar-gutter: stable both-edges;
+}
+
+html[data-theme="jason-midnight"][data-chrome="minimal"] .wo-page-scroll {
+  padding-top: 92px;
+}
+
+html[data-theme="jason-midnight"] .wo-page-sheet {
+  max-width: calc(65ch + 2px);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding: 119.5px 0 48px;
+  font-family: var(--wo-editor-font);
+  font-size: var(--wo-editor-size);
+}
+
+html[data-theme="jason-midnight"] .wo-block,
+html[data-theme="jason-midnight"] .wo-block[data-type="h1"] {
+  margin: 0 0 calc(var(--wo-editor-lh) * 1em);
+}
+
+html[data-theme="jason-midnight"] .wo-block[data-type="h1"] .wo-editable,
+html[data-theme="jason-midnight"] .wo-block[data-type="h2"] .wo-editable,
+html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable {
+  color: var(--wo-heading-ink);
+  font-size: 1em;
+  font-weight: 700;
+  line-height: inherit;
+  letter-spacing: 0;
+}
+
+/* While a word's takes are open, the rest of the page steps back. */
+html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-block:not(.is-alt-target) .wo-editable {
+  color: var(--wo-ink-dimmed);
+}
+
+/* A word with takes: a hairline under it and a dot for each take beneath, the showing one filled. */
+html[data-theme="jason-midnight"][data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) {
+  position: relative;
+  padding: 0 0 6px;
+  background-size: 22px 6px;
+  background-position: 0 100%;
+}
+
+html[data-theme="jason-midnight"][data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  margin: 0;
+  line-height: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-dot,
+html[data-theme="jason-midnight"] .wo-alt-dot.is-active {
+  width: 3px;
+  height: 3px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--wo-accent-dotted);
+  opacity: 1;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-dot + .wo-alt-dot {
+  margin-left: 2px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-dot.is-active {
+  background: var(--wo-accent);
+  box-shadow: none;
+}
+
+/* The chrome: the bar quiet on the page's own colour, in the writing face. */
+html[data-theme="jason-midnight"] .wo-topbar {
+  background: var(--wo-bg);
+  border-bottom-color: transparent;
+}
+
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
+html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
+html[data-theme="jason-midnight"] .wo-title-input,
+html[data-theme="jason-midnight"] .wo-brand,
+html[data-theme="jason-midnight"] .wo-menu-item,
+html[data-theme="jason-midnight"] .wo-menu-item kbd,
+html[data-theme="jason-midnight"] .wo-drawer,
+html[data-theme="jason-midnight"] .wo-popover {
+  font-family: var(--wo-mid-face);
+}
+
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
+html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
+html[data-theme="jason-midnight"] .wo-title-input {
+  color: var(--wo-ink-muted);
+  font-weight: 400;
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="jason-midnight"] .wo-brand {
+  color: var(--wo-ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
+  color: var(--wo-accent);
+  border: 1px dashed var(--wo-border-strong);
+}
+
+/* Menus: a dark slab, 13 px items on 31 px rows, the shortcut in muted ink. */
+html[data-theme="jason-midnight"] .wo-menu {
+  background: var(--wo-popover-bg);
+  border-color: #212235;
+  border-radius: 6px;
+}
+
+html[data-theme="jason-midnight"] .wo-menu-item {
+  min-height: 31px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--wo-ink);
+  border-radius: 4px;
+}
+
+html[data-theme="jason-midnight"] .wo-menu-item kbd {
+  font-size: 13px;
+  color: var(--wo-ink-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-menu-item:hover {
+    background: var(--wo-chrome-hover);
+  }
+}
+
+html[data-theme="jason-midnight"] .wo-float-toolbar,
+html[data-theme="jason-midnight"] .wo-toast {
+  background: var(--wo-popover-bg);
+  color: var(--wo-ink);
+  border: 1px solid #212235;
+}
+
+/* Sidebars: Overflow and the Lab on the right, a word's takes on the left, each 280 px and over
+ * the page, so the column never moves. Below the bar, or from the top in focus mode. */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"] .wo-drawer,
+  html[data-theme="jason-midnight"] .wo-alt-popover {
+    position: fixed;
+    top: var(--wo-mid-top) !important;
+    bottom: 0;
+    width: var(--wo-mid-sidebar);
+    max-width: none;
+    max-height: none;
+    background: var(--wo-chrome);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 24px 22px;
+    z-index: 55;
+  }
+
+  html[data-theme="jason-midnight"] .wo-drawer {
+    right: 0;
+    border-left: 1px solid var(--wo-border);
+  }
+
+  html[data-theme="jason-midnight"] .wo-drafts-sidebar,
+  html[data-theme="jason-midnight"] .wo-alt-popover {
+    left: 0 !important;
+    right: auto;
+    border-left: none;
+    border-right: 1px solid var(--wo-border);
+  }
+
+  html[data-theme="jason-midnight"] .wo-alt-popover {
+    overflow-y: auto;
+  }
+
+  html[data-theme="jason-midnight"] .wo-alt-pointer {
+    display: none;
+  }
+
+  html[data-theme="jason-midnight"] .wo-alt-options {
+    max-height: none;
+  }
+}
+
+html[data-theme="jason-midnight"] .wo-drawer-header h2,
+html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
+  color: var(--wo-accent);
+  font-style: italic;
+  font-weight: 400;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
+  border-bottom: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tab {
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 400;
+  background: transparent;
+  color: var(--wo-ink-muted);
+}
+
+html[data-theme="jason-midnight"] .wo-card {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-card-text,
+html[data-theme="jason-midnight"] .wo-alt-sentence {
+  font-family: var(--wo-mid-face);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* The takes in the left sidebar: a plain list, a dot before each, the showing one lit. */
+html[data-theme="jason-midnight"] .wo-popover-head {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+  gap: 10px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-radio,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
+  width: 6px;
+  height: 6px;
+  border: none;
+  background: var(--wo-ink-muted);
+  box-shadow: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
+  background: var(--wo-accent);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-sentence {
+  font-size: 13px;
+  color: var(--wo-ink-muted);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
+  font-weight: 400;
+  background: transparent;
+}
+
+html[data-theme="jason-midnight"] .wo-drawer .wo-btn,
+html[data-theme="jason-midnight"] .wo-popover .wo-btn,
+html[data-theme="jason-midnight"] .wo-popover input {
+  font-family: var(--wo-mid-face);
+  font-weight: 400;
 }

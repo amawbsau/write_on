@@ -754,7 +754,7 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
   assert.equal(App.isTouchDevice(), true);
   assert.equal(doc.documentElement.getAttribute('data-touch'), 'true');
   doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#080c1a');
+  assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#070a1e');
 
   // 2. Selection toolbar places BELOW selection on touch, touchstart preserves selection, and More button opens context menu
   var firstPara = doc.querySelectorAll('.wo-block[data-type="p"] .wo-editable')[0];
