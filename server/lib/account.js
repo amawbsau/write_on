@@ -1,0 +1,142 @@
+'use strict';
+
+// Account settings and admin (docs/adr/0006, slice W8): a person's passkeys and recovery codes,
+// signing out everywhere, exporting every draft, and deleting the account with all its data; for
+// admins, the invitations, listed without their tokens (only hashes are stored) and revoked.
+// Every query that reaches a person's data is by their own user id; another person's passkey or
+// an unknown invitation is simply not found.
+var HttpError = require('./http.js').HttpError;
+var newRecoveryCodes = require('./accounts.js').newRecoveryCodes;
+var tokens = require('./tokens.js');
+
+var PASSKEY_ID = /^[A-Za-z0-9_-]{1,1400}$/;
+var INVITATION_ID = /^[0-9a-f]{64}$/;
+var OWN_SUBJECTS = "SELECT subject FROM identities WHERE provider = 'passkey' AND user_id = ?";
+
+var SQL = {
+  passkeys: 'SELECT id, created_at, used_at FROM passkeys WHERE subject IN (' + OWN_SUBJECTS + ') ORDER BY created_at, id',
+  removePasskey: 'DELETE FROM passkeys WHERE id = ? AND subject IN (' + OWN_SUBJECTS + ')',
+  removePasskeys: 'DELETE FROM passkeys WHERE subject IN (' + OWN_SUBJECTS + ')',
+  endSessions: 'DELETE FROM sessions WHERE user_id = ?',
+  otherAdmins: 'SELECT COUNT(*) AS n FROM users WHERE admin = 1 AND id != ?',
+  deleteUser: 'DELETE FROM users WHERE id = ?',
+  checkpoint: 'PRAGMA wal_checkpoint(TRUNCATE)',
+  invitations: 'SELECT i.token_hash, i.admin, i.created_at, i.expires_at, i.used_at, c.name AS created_by, u.name AS used_by FROM invitations i ' +
+    'LEFT JOIN users c ON c.id = i.created_by LEFT JOIN users u ON u.id = i.used_by ORDER BY i.created_at DESC, i.rowid DESC',
+  invitation: 'SELECT used_at FROM invitations WHERE token_hash = ?',
+  revoke: 'DELETE FROM invitations WHERE token_hash = ? AND used_at IS NULL'
+};
+
+function iso(ms) {
+  return ms === null ? null : new Date(ms).toISOString();
+}
+
+function stateOf(row, now) {
+  if (row.used_at !== null) return 'used';
+  return row.expires_at > now ? 'pending' : 'expired';
+}
+
+/** An id from the query string, or a 404 when it can't be one. */
+function checked(id, pattern) {
+  if (typeof id !== 'string' || !pattern.test(id)) throw new HttpError(404, 'not_found');
+  return id;
+}
+
+/** A draft and every version of it, newest first, as export text: one version at a time. */
+function* draftChunks(drafts, userId, summary) {
+  var draft = drafts.read(userId, summary.id);
+  var head = JSON.stringify({ id: draft.id, title: draft.title, text: draft.text, head: draft.head, createdAt: draft.createdAt, updatedAt: draft.updatedAt });
+  yield head.slice(0, -1) + ',"versions":[';
+  var versions = drafts.versions(userId, draft.id);
+  for (var i = 0; i < versions.length; i += 1) {
+    var v = drafts.version(userId, draft.id, versions[i].id);
+    yield (i ? ',' : '') + JSON.stringify({ id: v.id, parent: v.parent, createdAt: v.createdAt, title: v.title, text: v.text });
+  }
+  yield ']}';
+}
+
+function createAccount(options) {
+  var db = options.db;
+  var drafts = options.drafts;
+  var log = options.log;
+  var clock = options.clock || Date.now;
+  var q = {};
+  Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
+
+  function passkeys(userId) {
+    return q.passkeys.all(userId).map(function (p) { return { id: p.id, createdAt: p.created_at, usedAt: p.used_at }; });
+  }
+
+  return {
+    /** The account page's facts: its passkeys and how many recovery codes are left. */
+    summary: function (user) {
+      return { passkeys: passkeys(user.id), recoveryCodesLeft: db.recoveryCodesLeft(user.id) };
+    },
+    /** Removes one of the person's passkeys; never the last, so nobody locks themselves out. */
+    removePasskey: function (user, id) {
+      var own = passkeys(user.id);
+      var key = checked(id, PASSKEY_ID);
+      if (!own.some(function (p) { return p.id === key; })) throw new HttpError(404, 'not_found');
+      if (own.length === 1) throw new HttpError(409, 'last_passkey');
+      q.removePasskey.run(key, user.id);
+      log.info('passkey removed', { userId: user.id });
+      return { passkeys: own.length - 1 };
+    },
+    /** Ten new recovery codes, shown once; the old ones stop working. */
+    newRecoveryCodes: function (user) {
+      var codes = newRecoveryCodes();
+      db.replaceRecoveryCodes(user.id, codes.map(tokens.hashCode), clock());
+      log.info('recovery codes replaced', { userId: user.id });
+      return { recoveryCodes: codes };
+    },
+    /** Ends every session of the person, the one asking included. */
+    signOutEverywhere: function (user) {
+      var ended = Number(q.endSessions.run(user.id).changes);
+      log.info('signed out everywhere', { userId: user.id, sessions: ended });
+      return { signedOut: ended };
+    },
+    /** Deletes the account and everything of it; the last admin is refused. */
+    deleteAccount: function (user, body) {
+      if (body.confirm !== user.name) throw new HttpError(400, 'confirm_required');
+      if (user.admin && q.otherAdmins.get(user.id).n === 0) throw new HttpError(409, 'last_admin');
+      db.transaction(function () {
+        // Passkeys hang off the identity's subject, not the user, so they don't cascade.
+        q.removePasskeys.run(user.id);
+        q.deleteUser.run(user.id);
+      });
+      q.checkpoint.get();
+      log.info('account deleted', { userId: user.id });
+      return { deleted: true };
+    },
+    /** The export's text, a piece at a time: every draft with every version, newest first. */
+    exportChunks: function* (user) {
+      var list = drafts.list(user.id);
+      yield '{"format":"write_on-export","version":1,"exportedAt":' + JSON.stringify(iso(clock())) + ',"user":' + JSON.stringify({ name: user.name }) + ',"drafts":[';
+      for (var i = 0; i < list.length; i += 1) {
+        if (i) yield ',';
+        yield* draftChunks(drafts, user.id, list[i]);
+      }
+      yield ']}';
+      log.info('drafts exported', { userId: user.id, drafts: list.length });
+    },
+    /** Every invitation, newest first: its state and who made and used it, never a token. */
+    invitations: function () {
+      var now = clock();
+      return q.invitations.all().map(function (row) {
+        return { id: row.token_hash, admin: row.admin === 1, state: stateOf(row, now), createdAt: iso(row.created_at), expiresAt: iso(row.expires_at),
+          usedAt: iso(row.used_at), createdBy: row.created_by, usedBy: row.used_by };
+      });
+    },
+    /** Revokes an invitation nobody has used; a used one stays, as the record of who joined. */
+    revokeInvitation: function (user, id) {
+      var row = q.invitation.get(checked(id, INVITATION_ID));
+      if (!row) throw new HttpError(404, 'not_found');
+      if (row.used_at !== null) throw new HttpError(409, 'invitation_used');
+      q.revoke.run(id);
+      log.info('invitation revoked', { userId: user.id });
+      return { revoked: true };
+    }
+  };
+}
+
+module.exports = { createAccount: createAccount };

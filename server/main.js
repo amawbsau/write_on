@@ -15,6 +15,8 @@ var createSessions = require('./lib/sessions.js').createSessions;
 var createRateLimiter = require('./lib/rate-limit.js').createRateLimiter;
 var authRoutes = require('./lib/auth-routes.js').authRoutes;
 var draftsRoutes = require('./lib/drafts-routes.js').draftsRoutes;
+var accountRoutes = require('./lib/account-routes.js').accountRoutes;
+var createAccount = require('./lib/account.js').createAccount;
 var createDrafts = require('./lib/drafts.js').createDrafts;
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
@@ -22,15 +24,24 @@ var version = require('./package.json').version;
 // Per client: ten sign-in or registration attempts a minute; five recovery codes a quarter hour.
 var LIMITS = { signin: { max: 10, windowMs: 60000 }, recover: { max: 5, windowMs: 15 * 60000 } };
 
+/** Route tables combined; a path in more than one gets the methods of each. */
+function combine(tables) {
+  return tables.reduce(function (all, table) {
+    Object.keys(table).forEach(function (path) { all[path] = Object.assign({}, all[path], table[path]); });
+    return all;
+  }, {});
+}
+
 function routesFor(config, store, log, limits) {
   var sessions = createSessions({ db: store });
   var drafts = createDrafts({ db: store, keys: encryption.keysFor(config) });
-  return Object.assign(authRoutes({
+  return combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover) },
     trustProxy: config.trustProxy
-  }), draftsRoutes({ drafts: drafts, sessions: sessions }));
+  }), draftsRoutes({ drafts: drafts, sessions: sessions }),
+  accountRoutes({ account: createAccount({ db: store, drafts: drafts, log: log }), sessions: sessions })]);
 }
 
 /** Starts the server; resolves to { server, url, close } once it listens. */
