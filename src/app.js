@@ -1016,7 +1016,7 @@
     el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
-    renderFocusLine(doc, stats.activeWords, cap);
+    renderFocusLine(doc, stats.activeWords, cap, stats.activeChars);
     if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
       el('targetWordsInput').value = cap > 0 ? String(cap) : '';
     }
@@ -1055,8 +1055,10 @@
    * Focus mode's quiet line (words, session time, words added, saved) and its hairline towards
    * the target. A draft's words are counted from when it is first shown in this session.
    */
-  function renderFocusLine(doc, words, target) {
+  function renderFocusLine(doc, words, target, chars) {
     var session = state.focusSession;
+    state.focusCount = { words: words, chars: chars };
+    syncFocusCount();
     if (!(doc.id in session.startWords)) session.startWords[doc.id] = words;
     state.focusWords = words;
     var line = FocusView.focusLine({ words: words, startWords: session.startWords[doc.id], elapsedMs: Date.now() - session.startedAt });
@@ -1070,6 +1072,14 @@
     el('minTargetLine').setAttribute('aria-valuenow', String(hair.percent));
     el('minTargetLine').setAttribute('aria-valuetext', hair.label);
     el('minTargetFill').style.width = hair.percent + '%';
+  }
+
+  /** Midnight blue's count line: the draft's words and characters, or the selection's. */
+  function syncFocusCount() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
+    var picked = text ? { words: Core.countWords(text), chars: text.length } : null;
+    el('minCountText').textContent = FocusView.countLine(state.focusCount || {}, picked);
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -9887,6 +9897,7 @@
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
+    document.addEventListener('selectionchange', syncFocusCount);
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
