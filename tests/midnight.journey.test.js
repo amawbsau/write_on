@@ -610,3 +610,96 @@ test('The other themes keep their own look', async function () {
     await s.context.close();
   }
 });
+
+// Slice 15d, from the frames at 101 and 195 s: who wrote each take, and ghosted text.
+var TAKES = {
+  markCentreX: 25.75, // both marks, x 49–54 and 43–60 device px
+  author: { w: 3, h: 3 }, // a square bullet
+  bot: { w: 9, h: 9.5 }, // his robot ("bot point")
+  wordLeft: 41, // the word's glyphs start at 82 device px
+  ghostInk: [38, 41, 59] // ghosted text's brightest ink: about 13 % of the body ink on the page
+};
+
+test('Midnight blue: the takes list marks the author\'s takes with a bullet and suggestions with a robot', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    await focusMode(s.page);
+    await s.page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.blocks[1].variants = ['A garden log is the {cheapest || >humblest || plainest} tool a grower owns.'];
+      doc.meta.botOptions = { humblest: 'ai', plainest: 'offline' };
+      window.WriteOnApp.switchDraft(doc.id);
+    });
+    await s.page.click('.wo-alt');
+    await s.page.waitForSelector('#altPopover:not(.wo-hidden)');
+    var rows = await s.page.evaluate(function () {
+      return Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-row'), function (row) {
+        var mark = row.querySelector('.wo-alt-radio');
+        var input = row.querySelector('.wo-alt-option-input');
+        var m = mark.getBoundingClientRect();
+        var i = input.getBoundingClientRect();
+        var r = row.getBoundingClientRect();
+        var cs = getComputedStyle(mark);
+        return {
+          source: row.getAttribute('data-source'), w: m.width, h: m.height, cx: m.left + m.width / 2,
+          midOff: (m.top + m.bottom) / 2 - (r.top + r.bottom) / 2,
+          ink: cs.backgroundColor, masked: (cs.maskImage || cs.webkitMaskImage || 'none') !== 'none',
+          wordLeft: i.left + parseFloat(getComputedStyle(input).paddingLeft) + parseFloat(getComputedStyle(input).borderLeftWidth),
+          title: mark.title,
+          wordInk: getComputedStyle(input).color
+        };
+      });
+    });
+    assert.deepEqual(rows.map(function (r) { return r.source; }), ['you', 'ai', 'offline']);
+    rows.forEach(function (r) {
+      var size = r.source === 'you' ? TAKES.author : TAKES.bot;
+      near(r.w, size.w, 0.25, r.source + ' mark width');
+      near(r.h, size.h, 0.25, r.source + ' mark height');
+      near(r.cx, TAKES.markCentreX, 0.75, r.source + ' mark centre');
+      near(r.midOff, 0, 1, r.source + ' mark beside the word');
+      near(r.wordLeft, TAKES.wordLeft, 1, r.source + ' word left');
+      assert.equal(r.masked, r.source !== 'you', r.source + ': the robot is drawn only for suggestions');
+    });
+    assert.equal(rows[0].ink, M.iconInk, 'the author\'s bullet in the icon ink');
+    assert.equal(rows[1].ink, M.accent, 'the showing take\'s mark in the accent');
+    assert.equal(rows[2].ink, M.iconInk);
+    assert.deepEqual(rows.map(function (r) { return r.wordInk; }), [M.muted, M.body, M.muted], 'the showing take in the body ink, the rest muted');
+    assert.deepEqual(rows.map(function (r) { return r.title; }), ['Written by you', 'Suggested by AI', 'Suggested by the offline generator']);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Midnight blue: ghosted text and a trim\'s cuts fall to about a tenth of the ink; other themes keep theirs', async function () {
+  var s = await openSample('jason-midnight');
+  try {
+    var ink = await s.page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.blocks[1].variants = ['A garden log is the cheapest tool a grower owns. {~~It costs a notebook.~~}'];
+      window.WriteOnApp.switchDraft(doc.id);
+      var ghost = document.querySelector('.wo-ghost');
+      var cs = getComputedStyle(ghost);
+      return { color: cs.color, opacity: parseFloat(cs.opacity) };
+    });
+    var rgb = ink.color.match(/\d+/g).map(Number);
+    var page = [7, 10, 30];
+    var seen = rgb.map(function (c, i) { return page[i] + (c - page[i]) * ink.opacity; });
+    seen.forEach(function (c, i) { near(c, TAKES.ghostInk[i], 4, 'ghost ink channel ' + i); });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+  var d = await openSample('dark');
+  try {
+    var o = await d.page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.blocks[1].variants = ['A garden log. {~~It costs a notebook.~~}'];
+      window.WriteOnApp.switchDraft(doc.id);
+      return parseFloat(getComputedStyle(document.querySelector('.wo-ghost')).opacity);
+    });
+    near(o, 0.58, 0.01, 'Dark paper keeps the ghost visibility setting as it was');
+  } finally {
+    await d.context.close();
+  }
+});

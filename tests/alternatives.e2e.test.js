@@ -144,3 +144,159 @@ test('a paragraph\'s takes: the heading counts them and Keep names the start of 
   assert.deepEqual(texts(doc, '#altOptionsList .wo-alt-prov'), ['you · showing', 'you']);
   assert.match(doc.getElementById('altSettleBtn').textContent, /^Keep “.+…”$/);
 });
+
+// Who wrote each take, and his narrated behaviours (slice 15d, issue #21). Measured from Jason
+// Fried's demo video; only the behaviours, in our words, are here.
+
+function selectWord(ctx, editable, word) {
+  var walker = ctx.doc.createTreeWalker(editable, ctx.win.NodeFilter.SHOW_TEXT);
+  var node = walker.nextNode();
+  while (node && node.nodeValue.indexOf(word) === -1) node = walker.nextNode();
+  var at = node.nodeValue.indexOf(word);
+  var range = ctx.doc.createRange();
+  range.setStart(node, at);
+  range.setEnd(node, at + word.length);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+}
+
+function rightClick(ctx, target) {
+  target.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+}
+
+function openDraft(ctx, markdown) {
+  var Core = ctx.win.WriteOnCore;
+  var draft = Core.parseWorkingMarkdown(markdown, { title: 'Takes' });
+  ctx.App.getState().docs.unshift(draft);
+  ctx.App.switchDraft(draft.id);
+  return draft;
+}
+
+function sources(doc) {
+  return Array.prototype.map.call(doc.querySelectorAll('#altOptionsList .wo-alt-option-row'), function (r) {
+    return r.querySelector('.wo-alt-option-input').value + ':' + r.getAttribute('data-source');
+  });
+}
+
+test('AI alternatives for a selection, from the right-click menu, open in the takes list marked as suggested', async function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\nThe real problem is the scope.\n');
+  var editable = doc.querySelectorAll('.wo-block .wo-editable')[1];
+  selectWord(ctx, editable, 'problem');
+  rightClick(ctx, editable);
+  doc.getElementById('ctxSuggestBtn').click();
+  await new Promise(function (r) { setTimeout(r, 10); });
+
+  assert.ok(shown(doc, 'altPopover'), 'the takes list opens');
+  var rows = sources(doc);
+  assert.equal(rows[0], 'problem:you', 'the word written is the author\'s');
+  assert.ok(rows.length > 1, rows.join(', '));
+  rows.slice(1).forEach(function (r) { assert.match(r, /:offline$/); });
+  assert.match(texts(doc, '#altOptionsList .wo-alt-prov')[1], /^suggested offline/);
+  var take = rows[1].split(':')[0];
+  assert.equal(draft.meta.botOptions[take], 'offline', 'the source is kept in the draft');
+  assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].title, 'Suggested by the offline generator');
+  assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-radio')[0].title, 'Written by you');
+});
+
+test('a take the author types is theirs; takes marked as suggested before sources were kept read as AI', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\nThe {bright || >gleaming} lamp.\n');
+  draft.meta.botOptions = { gleaming: true };
+  ctx.App.switchDraft(draft.id);
+  doc.querySelector('.wo-alt').click();
+  doc.getElementById('altNewInput').value = 'glowing';
+  doc.getElementById('altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+  assert.deepEqual(sources(doc), ['bright:you', 'gleaming:ai', 'glowing:you']);
+  assert.equal(draft.meta.botOptions.glowing, undefined, 'nothing is recorded for the author');
+  assert.deepEqual(texts(doc, '#altOptionsList .wo-alt-prov'), ['you', 'suggested by AI', 'you · showing']);
+});
+
+test('Blind A/B keeps who wrote each take hidden', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\nThe {bright || >gleaming} lamp.\n');
+  draft.meta.botOptions = { gleaming: 'ai' };
+  doc.querySelector('.wo-alt').click();
+  doc.getElementById('altBlindSettleBtn').click();
+  var modal = doc.getElementById('blindSettleModal');
+  assert.ok(!modal.classList.contains('wo-hidden'));
+  assert.equal(modal.querySelectorAll('[data-source], .wo-alt-prov').length, 0);
+  assert.doesNotMatch(modal.textContent, /suggested|Written by you/);
+});
+
+test('the showing take\'s dot is lit, so a dot past the first says the page shows a variation', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  openDraft(ctx, '# Notes\n\nMuch of the {>tension || pressure || struggle} comes from trying.\n');
+  function lit() {
+    return Array.prototype.map.call(doc.querySelectorAll('#editorContainer .wo-alt .wo-alt-dot'), function (d) { return d.classList.contains('is-active'); });
+  }
+  assert.deepEqual(lit(), [true, false, false], 'the original showing: the first dot');
+  var alt = doc.querySelector('#editorContainer .wo-alt');
+  alt.dispatchEvent(new ctx.win.MouseEvent('mouseover', { bubbles: true }));
+  press(ctx, doc.body, 'ArrowDown');
+  assert.equal(doc.querySelector('#editorContainer .wo-alt .wo-alt-label').textContent, 'pressure', 'hovering and an arrow try the next take in place');
+  assert.deepEqual(lit(), [false, true, false], 'a variation: the middle dot');
+});
+
+test('hovering a paragraph with takes and pressing the arrows tries its takes in place', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\n:::alt [1]\nThe first way to say it.\n---\nA second way to say it.\n---\nA third.\n:::\n\nAnother paragraph.\n');
+  var block = doc.querySelectorAll('.wo-block')[1];
+  block.dispatchEvent(new ctx.win.MouseEvent('mouseover', { bubbles: true }));
+  press(ctx, doc.body, 'ArrowDown');
+  assert.equal(draft.blocks[1].activeVariant, 1);
+  press(ctx, doc.body, 'ArrowUp');
+  press(ctx, doc.body, 'ArrowUp');
+  assert.equal(draft.blocks[1].activeVariant, 2, 'it wraps round');
+
+  // Typing in the page, the arrows stay the caret's.
+  var editable = doc.querySelectorAll('.wo-block')[2].querySelector('.wo-editable');
+  editable.focus();
+  doc.querySelectorAll('.wo-block')[1].dispatchEvent(new ctx.win.MouseEvent('mouseover', { bubbles: true }));
+  press(ctx, editable, 'ArrowDown');
+  assert.equal(draft.blocks[1].activeVariant, 2);
+
+  // Off the paragraph, the arrows are the page's again.
+  doc.querySelectorAll('.wo-block')[1].dispatchEvent(new ctx.win.MouseEvent('mouseout', { bubbles: true, relatedTarget: doc.body }));
+  doc.body.focus();
+  press(ctx, doc.body, 'ArrowDown');
+  assert.equal(draft.blocks[1].activeVariant, 2);
+});
+
+test('selected text is stashed in Overflow from the right-click menu', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\nKeep this. Stash this aside for later.\n');
+  var editable = doc.querySelectorAll('.wo-block .wo-editable')[1];
+  selectWord(ctx, editable, 'Stash this aside for later.');
+  rightClick(ctx, editable);
+  doc.getElementById('ctxOverflowBtn').click();
+  assert.match(draft.blocks[1].variants[0], /^Keep this\.\s*$/);
+  var stashed = JSON.stringify(ctx.App.getState().overflowItems || draft.overflow || draft.meta);
+  assert.match(stashed, /Stash this aside for later\./);
+});
+
+test('Ghost from the right-click menu dims a selection, and Revive brings it back', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\nKeep this. Maybe lose this.\n');
+  var editable = doc.querySelectorAll('.wo-block .wo-editable')[1];
+  selectWord(ctx, editable, 'Maybe lose this.');
+  rightClick(ctx, editable);
+  doc.getElementById('ctxGhostBtn').click();
+  var ghost = doc.querySelector('.wo-block .wo-ghost');
+  assert.ok(ghost, 'the selection is ghosted');
+  assert.equal(ghost.textContent.trim(), 'Maybe lose this.');
+  rightClick(ctx, ghost);
+  assert.ok(shown(doc, 'ctxRestoreGhostBtn'));
+  doc.getElementById('ctxRestoreGhostBtn').click();
+  assert.equal(doc.querySelector('.wo-block .wo-ghost'), null);
+  assert.equal(draft.blocks[1].variants[0], 'Keep this. Maybe lose this.');
+});

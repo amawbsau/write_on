@@ -4952,3 +4952,83 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
 html[data-theme="jason-midnight"] #minPaletteKey {
   display: none;
 }
+
+/* --------------------------------------------------------------------------
+ * Slice 15d — who wrote each take, and his narrated behaviours (issue #21)
+ * ------------------------------------------------------------------------*/
+
+/* The count line is a button (clicking it turns the marks on or off) that still reads as text. */
+.wo-min-line > .wo-min-count {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* A trim's cuts are dimmed as a ghost would be, not rewritten; the one being walked is underlined. */
+.wo-trim-dim {
+  color: var(--wo-ink-soft);
+  opacity: var(--wo-ghost-opacity);
+}
+
+.wo-trim-dim.wo-walk-spotlight {
+  text-decoration: underline dotted var(--wo-accent);
+  text-underline-offset: 4px;
+}
+
+/* Midnight blue: ghosted text goes back to about a tenth (his "about 10 %": measured rgb(38, 41, 59)
+ * on the page, which is `--wo-ink-faint`), at the default ghost visibility; a lower setting dims
+ * it further. Hovering it brings it up to the dimmed ink, so it can still be read. */
+html[data-theme="jason-midnight"] .wo-block.is-ghosted .wo-editable,
+html[data-theme="jason-midnight"] .wo-ghost,
+html[data-theme="jason-midnight"] .wo-trim-dim {
+  color: var(--wo-ink-faint);
+  opacity: min(1, calc(var(--wo-ghost-opacity) / 0.58));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-block.is-ghosted:hover .wo-editable,
+  html[data-theme="jason-midnight"] .wo-ghost:hover {
+    color: var(--wo-ink-dimmed);
+  }
+}
+
+/* Midnight blue: each take's mark says who wrote it. The author's is a 3 px square; a suggestion's
+ * is his small robot ("bot point"), 9 × 9.5 px. Both in the icon ink, the showing take's in the
+ * accent; the word starts 41 px in. */
+html[data-theme="jason-midnight"] .wo-alt-option-row,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
+  gap: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-radio,
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
+  flex: 0 0 auto;
+  width: 3px;
+  height: 3px;
+  margin: 0 10.75px 0 2.25px;
+  border-radius: 0;
+  background: var(--wo-mid-icon);
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row:not([data-source="you"]) .wo-alt-radio {
+  width: 9px;
+  height: 9.5px;
+  margin: 0 7.75px 0 -0.75px;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 19'%3E%3Cpath d='M9 1v4' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='1.5' y='6' width='15' height='11.5' rx='3.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Crect x='5.5' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3Crect x='10' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 19'%3E%3Cpath d='M9 1v4' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='1.5' y='6' width='15' height='11.5' rx='3.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Crect x='5.5' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3Crect x='10' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
+  background: var(--wo-accent);
+}
+
+/* The takes not on the page in the muted ink, the showing one in the body ink (his rgb(119, 112, 122)
+ * and rgb(212–232, 193–215, 195–218)). */
+html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-option-input {
+  color: var(--wo-ink-muted);
+}
