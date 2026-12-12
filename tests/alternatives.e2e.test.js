@@ -300,3 +300,63 @@ test('Ghost from the right-click menu dims a selection, and Revive brings it bac
   assert.equal(doc.querySelector('.wo-block .wo-ghost'), null);
   assert.equal(draft.blocks[1].variants[0], 'Keep this. Maybe lose this.');
 });
+
+// Slice 15e: Midnight blue's takes list keeps only the takes and the row they're typed in, so the
+// rarer actions on a take are on the right-click menu (a word's) and the paragraph menu (a
+// paragraph's), in every theme.
+test('Blind A/B, Stash unused, Link chord and Clear suggestions are on the right-click menu of a take', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\nThe {bright || >gleaming} lamp and the {old || worn} rope.\n');
+  draft.meta.botOptions = { gleaming: 'ai' };
+  var ids = ['ctxBlindAltBtn', 'ctxStashUnusedBtn', 'ctxChordAltBtn', 'ctxClearBotBtn'];
+  var editable = doc.querySelectorAll('.wo-block .wo-editable')[1];
+  rightClick(ctx, editable);
+  ids.forEach(function (id) { assert.ok(!shown(doc, id), id + ' only on a take'); });
+
+  rightClick(ctx, doc.querySelector('.wo-alt'));
+  ids.forEach(function (id) { assert.ok(shown(doc, id), id + ' on a take'); });
+  assert.deepEqual(ids.map(function (id) { return doc.getElementById(id).textContent.trim(); }),
+    ['Blind A/B…', 'Stash Unused Takes', 'Link Chord', 'Clear Suggestions']);
+  doc.getElementById('ctxBlindAltBtn').click();
+  assert.ok(!doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'Blind A/B opens');
+  doc.getElementById('closeBlindSettleBtn').click();
+
+  rightClick(ctx, doc.querySelectorAll('.wo-alt')[1]);
+  doc.getElementById('ctxStashUnusedBtn').click();
+  assert.match(draft.blocks[1].variants[0], /the old rope\.$/, 'the take showing is kept');
+  assert.match(JSON.stringify(draft.overflow || draft.meta), /worn/, 'and the other goes to Overflow');
+
+  rightClick(ctx, doc.querySelector('.wo-alt'));
+  doc.getElementById('ctxChordAltBtn').click();
+  assert.match(draft.blocks[1].variants[0], /\{#\d+:/, 'the take is linked into a chord');
+
+  rightClick(ctx, doc.querySelector('.wo-alt'));
+  doc.getElementById('ctxClearBotBtn').click();
+  assert.doesNotMatch(draft.blocks[1].variants[0], /gleaming/, 'the suggestion goes');
+});
+
+test('Blind A/B and Stash unused are on the paragraph menu of a paragraph with takes', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var draft = openDraft(ctx, '# Notes\n\nThe first way.\n');
+  draft.blocks[1].variants = ['The first way.', 'The second way.'];
+  ctx.App.switchDraft(draft.id);
+  var gutter = function () { return doc.querySelectorAll('.wo-gutter-btn')[1]; };
+  gutter().dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
+  assert.ok(shown(doc, 'blockMenu'));
+  assert.equal(doc.getElementById('blkBlindAltBtn').disabled, false);
+  doc.getElementById('blkBlindAltBtn').click();
+  assert.ok(!doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'Blind A/B opens');
+  doc.getElementById('blindChooseRightBtn').click();
+  assert.ok(doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'one round picks the winner');
+  assert.equal(draft.blocks[1].variants.length, 2, 'both takes are kept');
+  assert.equal(ctx.App.getState().altTarget, null, 'no closed take is left as the one open');
+
+  gutter().dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
+  var showing = draft.blocks[1].variants[draft.blocks[1].activeVariant];
+  var other = draft.blocks[1].variants.filter(function (v) { return v !== showing; })[0];
+  doc.getElementById('blkStashUnusedBtn').click();
+  assert.equal(JSON.stringify(draft.blocks[1].variants), JSON.stringify([showing]), 'the take showing is kept');
+  assert.ok(JSON.stringify(draft.overflow || draft.meta).indexOf(other) !== -1, 'and the other goes to Overflow');
+});

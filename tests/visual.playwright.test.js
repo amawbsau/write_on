@@ -565,8 +565,9 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       App.switchDraft(d.id);
     });
 
-    await page.click('.wo-block:nth-child(2) .wo-alt');
-    await page.click('#altBlindSettleBtn');
+    // Midnight's takes sidebar has no Blind A/B (slice 15e): it's on the take's right-click menu.
+    await page.click('.wo-block:nth-child(2) .wo-alt', { button: 'right' });
+    await page.click('#ctxBlindAltBtn');
     await page.waitForSelector('#blindSettleModal:not(.wo-hidden)');
 
     var blindMetrics = await page.evaluate(function () {
@@ -587,10 +588,10 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
 
     // Close modal & popover, then run Blind A/B on Paragraph 2 preferring 'utterly'
     await page.click('#closeBlindSettleBtn');
-    await page.click('#altCloseBtn');
 
-    await page.click('.wo-block:nth-child(3) .wo-alt');
-    await page.click('#altBlindSettleBtn');
+    // Midnight's takes sidebar has no Blind A/B (slice 15e): it's on the take's right-click menu.
+    await page.click('.wo-block:nth-child(3) .wo-alt', { button: 'right' });
+    await page.click('#ctxBlindAltBtn');
     await page.waitForSelector('#blindSettleModal:not(.wo-hidden)');
 
     assert.equal(await page.isChecked('#blindStashLosersCheck'), false);
@@ -615,7 +616,8 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
         optionsCount: altSpan ? JSON.parse(decodeURIComponent(altSpan.getAttribute('data-options'))).length : 0
       };
     });
-    assert.equal(retainedState.popHidden, false, 'Alt popover should remain open cleanly');
+    // Started from the take's right-click menu (slice 15e), Blind A/B opens no takes list.
+    assert.equal(retainedState.popHidden, true, 'no takes list is opened by the right-click route');
     assert.equal(retainedState.winnerLabel, 'utterly');
     assert.equal(retainedState.optionsCount, 3, 'All 3 alternatives must be retained');
     assert.equal(retainedState.indexLabel, '2 / 3');
