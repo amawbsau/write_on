@@ -1,0 +1,155 @@
+# A hosted, multi-user Write_On: its own server, passkeys, drafts encrypted at rest, every save kept
+
+**Status: accepted, 12 December 2026.** The owner's decisions are recorded in issue #23 ("Web app": "Owner decisions" and "Decided (owner, 12 December 2026): the rest"); this ADR records them, with the options considered and the choices Claude made inside them. Slice W1 (this ADR and the server's skeleton) brings it.
+
+Write_On is an offline page, a desktop app and iPad builds; nothing it does today touches a server, and the built page loads nothing from the network (`CLAUDE.md`, "Boundaries"). The owner wants a hosted Write_On as well: a few people, invited, sign in with a passkey on the app's own domain and write in the browser, with every draft's history kept and their writing encrypted. It is independent of MUAM, so it can be split off on its own. The offline page, the desktop app and the iPad builds carry on exactly as they are.
+
+## Decisions
+
+### 1. What runs where
+
+- **One small VPS of its own** (no shared hosting with MUAM): Docker Compose runs **Caddy** (HTTPS with Let's Encrypt, HTTP/2, compression) in front of **the Node server**, which keeps its data in **one SQLite file** on a volume. Nightly backups of that file, encrypted, go off the machine (W7).
+- **The domain is `keepwriti.ng`**, which the owner registers (at Dynadot). It is configuration, never code: one setting, `WRITE_ON_ORIGIN`, names the origin that passkeys and cookies are bound to. The server refuses plain `http` for anything but `localhost`, and refuses to start in production without the setting (`server/lib/config.js`).
+- **Nothing is deployed until the owner has the domain and the server.** Until then everything runs and is proved locally and in CI; W7 writes the runbook (buy the domain, point DNS, create the VPS, invite the first admin).
+
+### 2. The server: `server/`, plain JavaScript on Node, no framework
+
+- **`server/` has its own `package.json` and lockfile.** Its dependencies are its own, so the page and the Electron app ship nothing new. It is plain CommonJS JavaScript, like the rest of the repository, linted by the same ESLint config and tested with `node:test`.
+- **Node's own `http` module**, no web framework: a handful of routes doesn't need one, and each dependency is something to vet, pin and audit. A route table (`server/lib/app.js`) keeps every function small enough for the gates.
+- **Node 22** (`engines: >=22.13`, the version in `.node-version`, where `node:sqlite` needs no flag). The server moves to the next LTS with the rest of the repository, not on its own. The Docker image (W7) uses the same major version.
+- **Settings come from the environment, checked together at start**: `PORT`, `HOST`, `WRITE_ON_ORIGIN`, `WRITE_ON_PAGE`, `NODE_ENV`; later the data directory and the encryption keys (`server/README.md` lists them).
+- **Logs are one JSON line per event on stdout**, and never carry a secret: any field named like a key, token, secret, password, cookie, authorisation, credential or session is redacted wherever it sits, an error logs only its name and message, and requests are logged by path, never with their query string (`server/lib/log.js`).
+
+### 3. What the page fetches, and how the hosted app shares `src/`
+
+- **The server serves the committed `write_on.html`**: there is no second build. It reads the file once at start (`WRITE_ON_PAGE`, by default the repository's copy; the Docker image copies it in), serves it at `/` with an ETag and `Cache-Control: no-cache`, and answers `/api/health`. Anything else is a 404.
+- **The page talks only to its own origin.** Every response carries a Content-Security-Policy with `connect-src 'self'`, `default-src 'self'`, `object-src 'none'`, `base-uri 'none'` and `frame-ancestors 'none'`, plus `nosniff`, `no-referrer`, a closed `Permissions-Policy` and, over HTTPS, HSTS (`server/lib/headers.js`). Scripts and styles may be inline (`'unsafe-inline'`), because the page is one built file and its template has inline event handlers; moving those handlers to listeners would let the policy use hashes instead, which a later slice may do.
+- **One build, behaviour chosen at run time.** From W4 the page offers sign-in and sync only when it is served from an `http(s)` origin whose `/api/health` answers as Write_On's; opened as a file, or from the iPad and desktop builds, it does exactly what it does today and fetches nothing. A jsdom test and a Chromium journey hold that (W4). The page's own storage stays the first copy, so the hosted page keeps working offline.
+- **The page uses WebAuthn directly** (`navigator.credentials`, with base64url helpers in a logic module), not a browser library, so the page ships no new dependency.
+- **AI and publishing calls from the hosted page go through the server** (W6), since the page may reach only its own origin. The offline page and the desktop app keep calling providers directly, as today.
+
+### 4. Sign-in, as the owner decided
+
+Sign-in is built into the server. **Passkeys first, with recovery codes; sign-up by invitation only**, invitations made by an admin account (the owner). The identity provider sits behind one seam, so Authentik can come in later through OpenID Connect:
+
+- `users` are keyed by the app's own id (random, never a provider's subject or an email address);
+- `identities` maps (provider, subject) to a user, unique per pair, so an OIDC identity can later be linked to an existing account;
+- the app issues its **own sessions** whichever provider signed the user in: a random 256-bit id, stored only as a hash, in a `__Host-` cookie that is `Secure`, `HttpOnly` and `SameSite=Lax`; requests that change anything must also carry the right `Origin` and a custom header (CSRF);
+- providers implement one interface (begin, finish, giving a provider name and subject), chosen by configuration: `passkey` now, `oidc` later;
+- authorisation and data never depend on the provider: every query is by the app's user id.
+
+Recovery codes are shown once and stored hashed. Sign-in attempts are rate-limited. W2 builds all of this.
+
+### 5. Encryption: in transit and at rest on the server
+
+- **HTTPS in transit** (Caddy), **and at rest on the server**: drafts' text, every version's text and stored AI keys are encrypted in the database with AES-256-GCM (`node:crypto`), under keys kept outside the database (in the environment, from a file the runbook says how to create and back up). Each ciphertext carries a key id and a scheme name, so keys can be rotated and old rows re-encrypted (W3 documents rotation). AI keys use a different key from drafts. **Backups are encrypted** too (W7).
+- **The server can read drafts**, so history, recovery, comparison and export are simple, and a lost passkey loses nothing that a recovery code or the admin can't restore.
+- **Encryption on the device stays possible later**: the scheme name on each ciphertext leaves room for rows the server can't decrypt, encrypted in the browser.
+
+### 6. History
+
+**Every save is a version. Everything is kept by default.** A person may set a shorter retention in their settings, and may delete a version or a whole draft's history; deleting a draft deletes its versions. They can wind back to any version (a restore is a new version, so nothing is lost by restoring) or copy text from it. The page shows versions in Time-Lapse, the same rule as the offline page's session snapshots (W5). Saves carry the version they were based on, so a save from a stale copy is detected and kept as a second draft or a take, never lost (W3, W4).
+
+### 7. Stored AI keys, for the hosted app only
+
+Signed-in users **may** save their AI provider keys on the server: encrypted under their own key (5), tied to their account, deletable, never logged, never in fixtures, and never sent to the page (the server makes the call, 3). This changes the project's rule that credentials are session-only **for the hosted app only**; the offline page and the desktop app keep keys session-only. `CLAUDE.md`'s Boundaries say so; W6 builds it.
+
+### 8. Independence from MUAM
+
+No shared code, accounts, servers or domain. `server/` requires only Node's built-ins, its own files and the dependencies in its own `package.json`, and nothing in `src/`, `electron/` or `scripts/` requires `server/` (`server/test/architecture.test.js`). The server's only link to the rest of the repository is the built page it serves, named by a setting, so `git subtree split --prefix server` could move it to a repository of its own.
+
+### 9. The gates hold the server as they hold the page
+
+- Every server module starts on `tools/gated-js.txt`: complexity ≤ 10 and CRAP ≤ 15 per function, ≥ 90 % line and branch coverage per module.
+- `server` and `server/lib` are in the baseline's scope (`tools/quality-baseline.mjs`), so a new server module that isn't on the gated list fails the checks.
+- The server's tests (`server/test/`) are on the unit list (`scripts/test-lists.js`), so they run under coverage in `npm run check`, in the proof and in CI. `server/main.js` is measured too: its test runs it as a program, in a child process, and c8 follows it.
+- `tests/server.journey.test.js` opens the page from the server in Chromium: it boots, keeps a draft across a reload, and makes no request to another origin and no Content-Security-Policy violation.
+- CI installs the server's dependencies from its lockfile and runs `npm audit` on them.
+
+## Dependencies
+
+| What | Version | Licence | For | When |
+|---|---|---|---|---|
+| Node.js (`http`, `crypto`, `node:test`, `node:sqlite`) | 22 LTS (≥ 22.13) | MIT | the server, its tests, the database | W1 (no npm dependency at all) |
+| `@simplewebauthn/server` | 14.x (14.2.0 today), pinned in `server/package-lock.json` | MIT; its dependencies MIT (`@peculiar/*`, `@hexagon/base64`, `@levischuck/tiny-cbor`) and Apache-2.0 (`reflect-metadata`) | passkey registration and sign-in | W2 |
+| `better-sqlite3` | 13.x | MIT | only if `node:sqlite` falls short in W3 (it is still marked experimental in Node 22) | W3, if needed |
+| `openid-client` | 6.x | MIT | the OIDC provider for Authentik | later, when Authentik comes in; named here, not added |
+| Caddy | 2.x, the official image | Apache-2.0 | HTTPS in front of the server | W7 (deploy only) |
+| `node` Docker image | 22-slim | MIT (Node), Debian's packages | the server's container | W7 (deploy only) |
+
+Anything not on this list is avoided rather than added. The page and the Electron app ship nothing new.
+
+## Considered options
+
+**Where it runs.**
+- *Its own small VPS* (chosen by the owner): cheapest for a few users, fully separate from MUAM, and the server holds the database file itself.
+- *A platform (Fly.io, Render, Railway)*: less to look after, but costs more once a volume and backups are added, and ties deploys to a vendor.
+- *Serverless and a hosted database (Cloudflare Workers and D1, Supabase)*: free at this size, but the code would be shaped by the platform, and the server's data and keys would sit with a third party.
+- *On MUAM's server*: refused by the owner's requirement that the two stay independent.
+
+**The database.**
+- *SQLite in a file* (chosen): one file to back up and restore, no second service, plenty for a few users; `node:sqlite` needs no native build.
+- *PostgreSQL*: a second service to run, secure and back up, for no gain at this size.
+- *Files per draft*: simple to start, but versions, users, sessions and invitations want transactions and indexes.
+
+**The server's language and shape.**
+- *Plain JavaScript on Node's `http`* (chosen): the repository's language, its lint and its gates apply unchanged, and the logic modules' style (small pure functions, tested in Node) carries over.
+- *Express or Fastify*: convenient routing and middleware, at the price of a dependency tree to audit; a few routes don't need it.
+- *TypeScript*: the rest of the repository is plain JavaScript (ADR 0001 deferred TypeScript); one language keeps the gates' tools the same.
+- *Go or Rust*: a single binary, but a second toolchain, other gates, and no sharing of the page's logic modules if that is ever wanted.
+
+**Where the server's code lives.**
+- *`server/` in this repository, with its own `package.json`* (chosen): one pull request can change the page and the server together (W4), and the architecture test keeps it separable.
+- *A separate repository from the start*: cleaner split, but the page's sync (W4) and the server's API would change in two places at once.
+- *In the root `package.json`*: the Electron app's packaging would have to keep the server's dependencies out by hand.
+
+**Serving the page.**
+- *The committed `write_on.html`, read at start* (chosen): what is tested is what is served; no second build to drift.
+- *A separate hosted build of `src/`*: two builds of one page, and a way for the offline page to differ unnoticed.
+- *Splitting the page into cached files*: faster repeat loads, but a different build from the offline page; the ETag already avoids re-sending an unchanged page.
+
+**Sign-in.** Decided by the owner (4). *Passwords*: rejected for passkeys. *Authentik from the start*: a second service to run for a few users; the seam lets it come later. *Email magic links*: would need a mail service and makes the inbox the key.
+
+**Encryption.**
+- *At rest on the server* (chosen by the owner): history, recovery and comparison stay simple; the server, and so whoever controls it, can read drafts.
+- *On the device, end to end*: the server could never read drafts, but a lost set of passkeys and recovery codes would lose them, and history, comparison and AI calls would all have to run in the browser.
+- *Disk encryption only*: protects a stolen disk, not a leaked database file or backup.
+
+**History.**
+- *Every save a version, kept unless the person chooses otherwise* (chosen by the owner): nothing is lost, and text is small; a few users' every save for years fits easily.
+- *Versions per session, or named snapshots only*: less to store, but loses the in-between states the offline page's Time-Lapse already shows.
+
+## Cost to run
+
+Estimates for December 2026, to confirm at purchase:
+
+| Item | Roughly |
+|---|---|
+| A small VPS (2 vCPU, 4 GB, 40 GB disk; Hetzner's CX22 class) | €4–8 a month |
+| Off-machine backups (the provider's backups, or a small object-storage bucket) | €1–3 a month |
+| The domain `keepwriti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check the price before buying |
+| Let's Encrypt certificates, Caddy, Node, SQLite | free |
+
+So about **€5–11 a month plus the domain**. Nothing is spent until the owner buys the domain and the server (W7's runbook).
+
+## The slices
+
+| # | Slice | Contents |
+|---|---|---|
+| W1 | This ADR and the server skeleton | `server/` with its own `package.json` and lockfile; a Node HTTP server serving the built page and `/api/health`; settings checked at start; logging without secrets; security headers; gated modules; tests in `npm run check`, the proof and CI; a Chromium journey on the served page |
+| W2 | Accounts and passkey sign-in | Users, identities (provider, subject), sessions (secure, HttpOnly, SameSite cookies; CSRF protection); passkey registration and sign-in with SimpleWebAuthn; recovery codes (hashed); invitations made by the admin; the provider interface with passkeys behind it and an OIDC stub documented for Authentik; rate limits on sign-in |
+| W3 | Drafts, encryption at rest, history | Drafts and versions per user (every save a version), encrypted at rest with a key from the environment, rotation documented; list, read, save with conflict detection, versions list and read; retention setting and deletion; tests that one user can never reach another's data |
+| W4 | The page signed in: sync | Served from the app's origin, the page offers sign-in and syncs drafts (its own copy first, so offline still works; conflicts kept, never lost). As a file, nothing changes and nothing is fetched (a test holds it). Chromium journeys against a local server |
+| W5 | History in the page | The versions in Time-Lapse for the hosted app; compare and restore as a new version |
+| W6 | Stored AI keys | Encrypted per-user keys (their own encryption key), save, use through the server, delete; the page uses a stored key only when signed in |
+| W7 | Deploy, backups and runbook | `deploy/`: Compose (server, Caddy), volumes, nightly encrypted backups with a restore tested in CI, health check, upgrade steps, the owner's runbook; nothing deployed |
+| W8 | Account settings and admin | Passkeys and recovery codes, invitations list and revoke, sign out everywhere, delete the account and all its data, export all drafts |
+
+W1 to W3 touch only `server/`, `deploy/`, `docs/`, the test lists and CI, so they may run beside the page's slices; W4 onwards touch `src/` and take their turn with the other streams.
+
+## Consequences
+
+- The repository holds a second program. Its checks run with the page's: `npm run check`, the proof and CI fail if the server breaks or leaves the gates.
+- `CLAUDE.md`'s Boundaries change in two ways, for the hosted app only: a signed-in user's AI keys may be stored on its server, encrypted; served from the app's domain, the page talks to its own origin.
+- What the hosted app stores (accounts, passkeys' public keys, hashed recovery codes and sessions, encrypted drafts, versions and AI keys) is new, and lives only on the owner's server. The offline page, the desktop app and the iPad builds store and send what they did before.
+- **Signs it needs changing:** more users than one small machine serves comfortably (then PostgreSQL and a second instance); the owner wanting drafts the server can't read (then encryption on the device, 5); Authentik arriving (then the OIDC provider, 4).

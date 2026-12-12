@@ -22,7 +22,14 @@ var UNIT = [
   'tests/import-build.test.js',
   'tools/crap.test.mjs',
   'tools/gated.test.mjs',
-  'tools/quality-baseline.test.mjs'
+  'tools/quality-baseline.test.mjs',
+  // The hosted app's server (docs/adr/0006): its own package, its tests beside it.
+  'server/test/architecture.test.js',
+  'server/test/config.test.js',
+  'server/test/log.test.js',
+  'server/test/headers.test.js',
+  'server/test/app.test.js',
+  'server/test/main.test.js'
 ];
 
 // The app in jsdom: the built write_on.html by default, the source files under coverage.
@@ -46,7 +53,7 @@ module.exports = {
   UNIT: UNIT,
   DOM: DOM,
   COVERED: UNIT.concat(DOM),
-  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/server.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']

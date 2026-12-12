@@ -2,7 +2,7 @@
 
 // `npm run coverage`: the unit, tool and jsdom tests under c8, with the jsdom tests running each
 // source file under its own path (tests/helpers/app-dom.js), so coverage/coverage-final.json maps
-// to src/, electron/ and tools/. The gates read it (docs/QUALITY.md).
+// to src/, electron/, server/ and tools/. The gates read it (docs/QUALITY.md).
 var path = require('path');
 var fs = require('fs');
 var spawnSync = require('child_process').spawnSync;
@@ -19,6 +19,8 @@ var args = [
   '--report-dir=coverage',
   '--include=src/*.js',
   '--include=electron/*.js',
+  '--include=server/*.js',
+  '--include=server/lib/*.js',
   '--include=tools/*.mjs',
   '--exclude=tools/*.test.mjs',
   '--all',

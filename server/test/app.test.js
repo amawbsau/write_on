@@ -1,0 +1,178 @@
+'use strict';
+
+// The request handler: the built page at /, /api/health, and nothing else (docs/adr/0006, W1).
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var http = require('node:http');
+var createApp = require('../lib/app.js').createApp;
+
+var PAGE = Buffer.from('<!doctype html><title>Write_On</title>');
+var server;
+var base;
+var logged = [];
+
+function quietLog() {
+  return {
+    info: function (msg, fields) { logged.push(Object.assign({ level: 'info', msg: msg }, fields)); },
+    error: function (msg, fields) { logged.push(Object.assign({ level: 'error', msg: msg }, fields)); }
+  };
+}
+
+var handler = createApp({
+  config: { origin: 'https://keepwriti.ng' },
+  page: PAGE,
+  version: '0.1.0',
+  log: quietLog(),
+  clock: function () { return 1000; }
+});
+
+test.before(async function () {
+  server = http.createServer(handler);
+  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
+  base = 'http://127.0.0.1:' + server.address().port;
+});
+
+test.after(function () { server.close(); });
+test.beforeEach(function () { logged.length = 0; });
+
+/** A raw request, so paths like // reach the server unchanged. */
+function request(method, path, headers) {
+  return new Promise(function (resolve, reject) {
+    var req = http.request(base + '/', { method: method, path: path, headers: headers || {} }, function (res) {
+      var chunks = [];
+      res.on('data', function (c) { chunks.push(c); });
+      res.on('end', function () { resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }); });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('/ serves the built page as HTML, revalidated on each visit', async function () {
+  var res = await request('GET', '/');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers['content-type'], 'text/html; charset=utf-8');
+  assert.equal(res.headers['cache-control'], 'no-cache');
+  assert.match(res.headers.etag, /^"[A-Za-z0-9+/=]+"$/);
+  assert.equal(res.body, PAGE.toString('utf8'));
+});
+
+test('an unchanged page is answered with 304 and no body', async function () {
+  var first = await request('GET', '/');
+  var again = await request('GET', '/', { 'If-None-Match': first.headers.etag });
+  assert.equal(again.status, 304);
+  assert.equal(again.body, '');
+  var other = await request('GET', '/', { 'If-None-Match': '"something-else"' });
+  assert.equal(other.status, 200);
+});
+
+test('HEAD / gives the headers without the page', async function () {
+  var res = await request('HEAD', '/');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers['content-length'], String(PAGE.length));
+  assert.equal(res.body, '');
+});
+
+test('/api/health answers with the status and version, never cached', async function () {
+  var res = await request('GET', '/api/health');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers['content-type'], 'application/json; charset=utf-8');
+  assert.equal(res.headers['cache-control'], 'no-store');
+  assert.deepEqual(JSON.parse(res.body), { status: 'ok', version: '0.1.0' });
+});
+
+test('HEAD /api/health gives the headers without the body', async function () {
+  var res = await request('HEAD', '/api/health');
+  assert.equal(res.status, 200);
+  assert.equal(res.body, '');
+});
+
+test('every response carries the security headers', async function () {
+  var paths = ['/', '/api/health', '/missing', '/api/missing'];
+  for (var i = 0; i < paths.length; i += 1) {
+    var res = await request('GET', paths[i]);
+    assert.match(res.headers['content-security-policy'], /connect-src 'self'/, paths[i]);
+    assert.equal(res.headers['x-content-type-options'], 'nosniff', paths[i]);
+    assert.equal(res.headers['strict-transport-security'], 'max-age=63072000; includeSubDomains', paths[i]);
+  }
+});
+
+test('an unknown path is 404: JSON under /api/, text elsewhere', async function () {
+  var api = await request('GET', '/api/missing');
+  assert.equal(api.status, 404);
+  assert.deepEqual(JSON.parse(api.body), { error: 'not_found' });
+  var page = await request('GET', '/write_on.html');
+  assert.equal(page.status, 404);
+  assert.equal(page.headers['content-type'], 'text/plain; charset=utf-8');
+  assert.equal(page.body, 'Not found');
+});
+
+test('a method a route does not take is 405, with the methods it does', async function () {
+  var res = await request('POST', '/api/health');
+  assert.equal(res.status, 405);
+  assert.equal(res.headers.allow, 'GET, HEAD');
+  assert.deepEqual(JSON.parse(res.body), { error: 'method_not_allowed' });
+  var page = await request('DELETE', '/');
+  assert.equal(page.status, 405);
+  assert.equal(page.body, 'Method not allowed');
+});
+
+test('a path that is not a URL is 400', async function () {
+  var res = await request('GET', '//');
+  assert.equal(res.status, 400);
+  assert.equal(res.body, 'Bad request');
+});
+
+test('each request is logged once, by path only: a query string may hold a secret', async function () {
+  await request('GET', '/api/health?token=abc');
+  assert.equal(logged.length, 1);
+  assert.deepEqual(logged[0], { level: 'info', msg: 'request', method: 'GET', path: '/api/health', status: 200, ms: 0 });
+  assert.doesNotMatch(JSON.stringify(logged), /abc/);
+});
+
+test('a request that fails inside the server is 500, logged without its details reaching the client', function () {
+  var log = [];
+  var app = createApp({
+    config: { origin: 'http://localhost:8080' },
+    page: PAGE,
+    version: '0.1.0',
+    log: { info: function () {}, error: function (msg, fields) { log.push({ msg: msg, fields: fields }); } }
+  });
+  var req = { method: 'GET', url: '/' };
+  Object.defineProperty(req, 'headers', { get: function () { throw new Error('broken request'); } });
+  var res = fakeResponse();
+  app(req, res);
+  assert.equal(res.statusCode, 500);
+  assert.equal(res.body, 'Server error');
+  assert.equal(log[0].msg, 'request failed');
+  assert.equal(log[0].fields.error.message, 'broken request');
+  assert.equal(log[0].fields.path, '/');
+});
+
+test('a failure after the response has started ends the connection instead', function () {
+  var app = createApp({
+    config: { origin: 'http://localhost:8080' },
+    page: PAGE,
+    version: '0.1.0',
+    log: { info: function () {}, error: function () {} }
+  });
+  var res = fakeResponse();
+  res.end = function () { res.headersSent = true; throw new Error('socket gone'); };
+  app({ method: 'GET', url: '/api/health', headers: {} }, res);
+  assert.equal(res.destroyed, true);
+});
+
+function fakeResponse() {
+  var res = {
+    statusCode: 200,
+    headersSent: false,
+    destroyed: false,
+    headers: {},
+    body: '',
+    setHeader: function (k, v) { res.headers[k.toLowerCase()] = v; },
+    writeHead: function (status, headers) { res.statusCode = status; Object.assign(res.headers, headers || {}); },
+    end: function (body) { res.body = body ? String(body) : ''; res.headersSent = true; },
+    destroy: function () { res.destroyed = true; }
+  };
+  return res;
+}

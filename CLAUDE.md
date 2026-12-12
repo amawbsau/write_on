@@ -10,6 +10,7 @@ The quality regime is MUAM's, adapted to plain JavaScript (`docs/adr/0001-adopt-
 |---|---|
 | `src/` | The app. `app.js` is the UI; `core.js`, `style-guides.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`, `toolbar.js`, `drafts.js`, `commands.js`, `find.js`, `alternatives.js`, `settings-view.js` and `line-nav.js` are logic, run and tested in Node; `audio.js` is Web Audio; `template.html`, `styles.css` and `fonts.css` are the page |
 | `write_on.html` | **Build output** of `src/` (`npm run build:html`). Committed so it can be opened directly. Never edit it: edit `src/` and rebuild. A hand-edited copy is brought back with `scripts/import-build.js` (ADR 0004) |
+| `server/` | The hosted Write_On (ADR 0006): its own `package.json` and lockfile, plain JavaScript on Node, tests in `server/test/`. It serves the committed `write_on.html`; nothing outside `server/` requires it |
 | `electron/` | `main.js` and `preload.js` wire the page to Electron; `navigation.js` decides where the window may go (ADR 0003) |
 | `scripts/` | Builds (`build-*.js`), the test runners, coverage, the proof (`prove.js`), `import-build.js` |
 | `tools/` | The quality gates: `crap.mjs`, `quality-baseline.mjs`, the gated list `gated-js.txt`, the legacy floors `quality-baseline.json` |
@@ -52,7 +53,7 @@ npm run prove -- --body pr.md   # everything, the Windows package included; writ
 
 ## Boundaries
 
-- Credentials (AI keys, Ghost admin key, LinkedIn tokens) are session-only: never persist them, log them or put them in test fixtures.
+- Credentials (AI keys, Ghost admin key, LinkedIn tokens) are session-only: never persist them, log them or put them in test fixtures. The one exception is the hosted app (ADR 0006): a signed-in user may store their AI keys on its server, encrypted, deletable, never logged and never sent back to the page. The offline page and the desktop app keep them session-only.
 - The Electron window shows only the app's page; links open in the default browser (`electron/navigation.js`). Keep `contextIsolation` on and `nodeIntegration` off.
-- The built page loads nothing from the network: no external scripts, styles or fonts.
+- The built page loads nothing from the network: no external scripts, styles or fonts. Served by the hosted app, it talks only to its own origin (`connect-src 'self'`, ADR 0006).
 - Fonts are embedded under their licences (SIL OFL 1.1); add only fonts whose licence allows it.
