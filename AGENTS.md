@@ -35,7 +35,8 @@ A review is advice. You do not approve, merge, push to another agent's branch or
 
 Only when the owner asks you to.
 
-- One draft pull request from `main`, labelled `slice:routine` or `slice:design`.
+- One draft pull request from `main`, in one stream (a GitHub issue labelled `stream`: read it
+  first), labelled `slice:routine` or `slice:design`.
 - List the open pull requests first. If one changes files yours will change, stop and say which.
 - Run the checks in `CLAUDE.md` that your environment can run, and say in the description which
   you ran and which you could not.
