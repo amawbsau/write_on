@@ -1,6 +1,6 @@
 # A hosted, multi-user Write_On: its own server, passkeys, drafts encrypted at rest, every save kept
 
-**Status: accepted, 12 December 2026.** The owner's decisions are recorded in issue #23 ("Web app": "Owner decisions" and "Decided (owner, 12 December 2026): the rest"); this ADR records them, with the options considered and the choices Claude made inside them. Slice W1 (this ADR and the server's skeleton) brings it.
+**Status: accepted, 12 December 2026.** The owner's decisions are recorded in issue #23 ("Web app", "Owner decisions": sign-in, the standalone page stays whole, and the rest); this ADR records them, with the options considered and the choices Claude made inside them. Slice W1 (this ADR and the server's skeleton) brings it.
 
 Write_On is an offline page, a desktop app and iPad builds; nothing it does today touches a server, and the built page loads nothing from the network (`CLAUDE.md`, "Boundaries"). The owner wants a hosted Write_On as well: a few people, invited, sign in with a passkey on the app's own domain and write in the browser, with every draft's history kept and their writing encrypted. It is independent of MUAM, so it can be split off on its own. The offline page, the desktop app and the iPad builds carry on exactly as they are.
 
@@ -20,11 +20,12 @@ Write_On is an offline page, a desktop app and iPad builds; nothing it does toda
 - **Settings come from the environment, checked together at start**: `PORT`, `HOST`, `WRITE_ON_ORIGIN`, `WRITE_ON_PAGE`, `NODE_ENV`; later the data directory and the encryption keys (`server/README.md` lists them).
 - **Logs are one JSON line per event on stdout**, and never carry a secret: any field named like a key, token, secret, password, cookie, authorisation, credential or session is redacted wherever it sits, an error logs only its name and message, and requests are logged by path, never with their query string (`server/lib/log.js`).
 
-### 3. What the page fetches, and how the hosted app shares `src/`
+### 3. The standalone page stays whole; what the hosted page fetches
 
+- **The owner's rule: `write_on.html` keeps working on its own, offline, with everything except what needs a server**: writing, alternatives, the Lab and every rule-based writing check, exports (Markdown, Word, LaTeX), Ghost publishing, and history on one device. The server only adds sign-in, sync across devices, history kept on the server, stored keys and, later, sharing. The Windows and iPad builds come from the same page, so they stay offline-capable too. `tests/server.journey.test.js` holds it: opened as a file, with no server, the page boots, keeps a draft across a reload and requests nothing beyond itself; every hosted-app slice keeps that test passing.
 - **The server serves the committed `write_on.html`**: there is no second build. It reads the file once at start (`WRITE_ON_PAGE`, by default the repository's copy; the Docker image copies it in), serves it at `/` with an ETag and `Cache-Control: no-cache`, and answers `/api/health`. Anything else is a 404.
 - **The page talks only to its own origin.** Every response carries a Content-Security-Policy with `connect-src 'self'`, `default-src 'self'`, `object-src 'none'`, `base-uri 'none'` and `frame-ancestors 'none'`, plus `nosniff`, `no-referrer`, a closed `Permissions-Policy` and, over HTTPS, HSTS (`server/lib/headers.js`). Scripts and styles may be inline (`'unsafe-inline'`), because the page is one built file and its template has inline event handlers; moving those handlers to listeners would let the policy use hashes instead, which a later slice may do.
-- **One build, behaviour chosen at run time.** From W4 the page offers sign-in and sync only when it is served from an `http(s)` origin whose `/api/health` answers as Write_On's; opened as a file, or from the iPad and desktop builds, it does exactly what it does today and fetches nothing. A jsdom test and a Chromium journey hold that (W4). The page's own storage stays the first copy, so the hosted page keeps working offline.
+- **One build, behaviour chosen at run time.** From W4 the page offers sign-in and sync only when it is served from an `http(s)` origin whose `/api/health` answers as Write_On's; opened as a file, or from the iPad and desktop builds, it does exactly what it does today and fetches nothing (the journey above, and W4's own tests). The page's own storage stays the first copy, so the hosted page keeps working offline.
 - **The page uses WebAuthn directly** (`navigator.credentials`, with base64url helpers in a logic module), not a browser library, so the page ships no new dependency.
 - **AI and publishing calls from the hosted page go through the server** (W6), since the page may reach only its own origin. The offline page and the desktop app keep calling providers directly, as today.
 
@@ -52,7 +53,7 @@ Recovery codes are shown once and stored hashed. Sign-in attempts are rate-limit
 
 ### 7. Stored AI keys, for the hosted app only
 
-Signed-in users **may** save their AI provider keys on the server: encrypted under their own key (5), tied to their account, deletable, never logged, never in fixtures, and never sent to the page (the server makes the call, 3). This changes the project's rule that credentials are session-only **for the hosted app only**; the offline page and the desktop app keep keys session-only. `CLAUDE.md`'s Boundaries say so; W6 builds it.
+Signed-in users **may** save their AI provider keys on the server: encrypted under their own key (5), tied to their account, deletable, never logged and never in fixtures. The owner allows a stored key to go to its user's own signed-in session; the design doesn't need to, because the hosted page's AI calls go through the server (3), so W6 keeps keys on the server unless that proves impractical. This changes the project's rule that credentials are session-only **for the hosted app only**; the offline page and the desktop app keep keys session-only. `CLAUDE.md`'s Boundaries say so; W6 builds it.
 
 ### 8. Independence from MUAM
 
@@ -63,7 +64,7 @@ No shared code, accounts, servers or domain. `server/` requires only Node's buil
 - Every server module starts on `tools/gated-js.txt`: complexity ≤ 10 and CRAP ≤ 15 per function, ≥ 90 % line and branch coverage per module.
 - `server` and `server/lib` are in the baseline's scope (`tools/quality-baseline.mjs`), so a new server module that isn't on the gated list fails the checks.
 - The server's tests (`server/test/`) are on the unit list (`scripts/test-lists.js`), so they run under coverage in `npm run check`, in the proof and in CI. `server/main.js` is measured too: its test runs it as a program, in a child process, and c8 follows it.
-- `tests/server.journey.test.js` opens the page from the server in Chromium: it boots, keeps a draft across a reload, and makes no request to another origin and no Content-Security-Policy violation.
+- `tests/server.journey.test.js` opens the page in Chromium twice, from the server and as a file with no server: each time it boots, keeps a draft across a reload, and makes no request beyond its own origin (or file) and no Content-Security-Policy violation.
 - CI installs the server's dependencies from its lockfile and runs `npm audit` on them.
 
 ## Dependencies
@@ -152,4 +153,5 @@ W1 to W3 touch only `server/`, `deploy/`, `docs/`, the test lists and CI, so the
 - The repository holds a second program. Its checks run with the page's: `npm run check`, the proof and CI fail if the server breaks or leaves the gates.
 - `CLAUDE.md`'s Boundaries change in two ways, for the hosted app only: a signed-in user's AI keys may be stored on its server, encrypted; served from the app's domain, the page talks to its own origin.
 - What the hosted app stores (accounts, passkeys' public keys, hashed recovery codes and sessions, encrypted drafts, versions and AI keys) is new, and lives only on the owner's server. The offline page, the desktop app and the iPad builds store and send what they did before.
+- The offline page's features are the floor for the hosted one: a hosted-app slice that needs the page to reach a server for something it already does offline is outside this decision.
 - **Signs it needs changing:** more users than one small machine serves comfortably (then PostgreSQL and a second instance); the owner wanting drafts the server can't read (then encryption on the device, 5); Authentik arriving (then the OIDC provider, 4).

@@ -45,7 +45,7 @@ New modules start on the gated list; the baseline refuses any module it has not 
 
 ## Boundaries
 
-- Credentials (AI keys, Ghost admin key, LinkedIn tokens) are session-only: never persist them, log them or put them in test fixtures. The one exception is the hosted app (ADR 0006): a signed-in user may store their AI keys on its server, encrypted, deletable, never logged and never sent back to the page. The offline page and the desktop app keep them session-only.
+- Credentials (AI keys, Ghost admin key, LinkedIn tokens) are session-only: never persist them, log them or put them in test fixtures. The one exception is the hosted app (ADR 0006): a signed-in user may store their AI keys on its server, encrypted, deletable, never logged. The offline page and the desktop app keep them session-only.
 - The Electron window shows only the app's page; links open in the default browser (`electron/navigation.js`). Keep `contextIsolation` on and `nodeIntegration` off.
 - The built page loads nothing from the network: no external scripts, styles or fonts. Served by the hosted app, it talks only to its own origin (`connect-src 'self'`, ADR 0006).
 - Fonts are embedded under their licences (SIL OFL 1.1); add only fonts whose licence allows it.
