@@ -13,7 +13,7 @@
 //     node tools/quality-baseline.mjs --table    # Markdown table: floor and now, per module
 //     node tools/quality-baseline.mjs --update   # record improvements (never loosens a floor)
 //     node tools/quality-baseline.mjs --update --adopt  # once only: record every module (ADR 0001)
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -21,13 +21,14 @@ import { COVERAGE_REPORT, MAX_COMPLEXITY, MAX_CRAP, measure, pct, readCoverage }
 import { gatedPaths } from "./gated.mjs";
 
 export const BASELINE = new URL("./quality-baseline.json", import.meta.url);
-export const SCOPE = ["src", "electron"];
+export const SCOPE = ["src", "electron", "server", "server/lib"];
 export const WIRING = ["electron/main.js", "electron/preload.js"];
 
-/** Every JavaScript module in scope, relative to root, sorted. */
+/** Every JavaScript module in scope, relative to root, sorted. A folder the checkout lacks is skipped. */
 export function modulesInScope(root, scope = SCOPE) {
   const out = [];
   for (const dir of scope) {
+    if (!existsSync(path.join(root, dir))) continue;
     for (const name of readdirSync(path.join(root, dir))) {
       if (name.endsWith(".js")) out.push(`${dir}/${name}`);
     }

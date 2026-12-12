@@ -27,6 +27,8 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - name: The server's dependencies, from its own lockfile, audited (ADR 0006)
+        run: npm ci --prefix server && npm audit --prefix server --audit-level=moderate
       - name: Lint
         run: npm run lint
       - name: Unit, tool and jsdom tests with coverage (source files)

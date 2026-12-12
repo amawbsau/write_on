@@ -1,0 +1,83 @@
+'use strict';
+
+// The entry point: settings from the environment, the page read once, a clean stop on SIGTERM.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var os = require('node:os');
+var path = require('node:path');
+var spawn = require('node:child_process').spawn;
+var start = require('../main.js').start;
+
+var MAIN = path.resolve(__dirname, '..', 'main.js');
+
+function tempPage(text) {
+  var file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-server-')), 'write_on.html');
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+test('start serves the page it was given and reports where it listens', async function () {
+  var lines = [];
+  var running = await start(
+    { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: tempPage('<p>the page</p>') },
+    { log: { info: function (msg, f) { lines.push(Object.assign({ msg: msg }, f)); }, error: function () {} } }
+  );
+  try {
+    assert.match(running.url, /^http:\/\/127\.0\.0\.1:\d+$/);
+    var page = await fetch(running.url + '/');
+    assert.equal(await page.text(), '<p>the page</p>');
+    var health = await (await fetch(running.url + '/api/health')).json();
+    assert.equal(health.version, require('../package.json').version);
+    assert.equal(lines[0].msg, 'listening');
+    assert.equal(lines[0].origin, 'http://localhost');
+  } finally {
+    await running.close();
+  }
+});
+
+test('start refuses bad settings before it listens', async function () {
+  await assert.rejects(start({ PORT: 'x' }, { log: { info: function () {}, error: function () {} } }), /PORT must be/);
+});
+
+test('start refuses a page that is not there, naming it', async function () {
+  await assert.rejects(
+    start({ PORT: '0', WRITE_ON_PAGE: '/nonexistent/write_on.html' }, { log: { info: function () {}, error: function () {} } }),
+    /\/nonexistent\/write_on\.html/
+  );
+});
+
+test('run as a program it logs JSON to stdout and stops cleanly on SIGTERM', async function () {
+  var child = spawn(process.execPath, [MAIN], {
+    env: Object.assign({}, process.env, { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: tempPage('x') }),
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  var out = '';
+  var listening = await new Promise(function (resolve, reject) {
+    child.stdout.on('data', function (chunk) {
+      out += chunk;
+      var first = out.split('\n')[0];
+      if (out.indexOf('\n') !== -1) resolve(JSON.parse(first));
+    });
+    child.on('exit', function (code) { reject(new Error('exited early: ' + code)); });
+  });
+  assert.equal(listening.msg, 'listening');
+  var health = await fetch('http://127.0.0.1:' + listening.port + '/api/health');
+  assert.equal(health.status, 200);
+  var exit = new Promise(function (resolve) { child.on('exit', function (code) { resolve(code); }); });
+  child.kill('SIGTERM');
+  assert.equal(await exit, 0);
+  assert.match(out, /"msg":"stopped"/);
+});
+
+test('run as a program with bad settings it says why and exits 1', async function () {
+  var child = spawn(process.execPath, [MAIN], {
+    env: Object.assign({}, process.env, { PORT: 'x' }),
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  var err = '';
+  child.stderr.on('data', function (chunk) { err += chunk; });
+  var code = await new Promise(function (resolve) { child.on('exit', resolve); });
+  assert.equal(code, 1);
+  assert.match(err, /PORT must be a whole number/);
+});

@@ -20,7 +20,7 @@ Per module: at least 90 % line coverage and 90 % branch coverage.
 **Gated modules** are listed in `tools/gated-js.txt`, sorted, one per line
 (`tools/gated.test.mjs` keeps it so). Every function and the module as a whole must be within
 the gates. New modules start here. Today: `electron/navigation.js`, `src/storage-policy.js`,
-`src/toolbar.js`, `src/drafts.js`, `src/commands.js`, `src/find.js`, `src/alternatives.js`, `src/settings-view.js`, `src/lab-view.js`, `src/focus-view.js`, `src/line-nav.js` and the gate tools themselves.
+`src/toolbar.js`, `src/drafts.js`, `src/commands.js`, `src/find.js`, `src/alternatives.js`, `src/settings-view.js`, `src/lab-view.js`, `src/focus-view.js`, `src/line-nav.js`, every module of the hosted app's server (`server/main.js`, `server/lib/*.js`, [ADR 0006](adr/0006-a-hosted-multi-user-write-on.md)) and the gate tools themselves. The baseline's scope covers `src/`, `electron/`, `server/` and `server/lib/`, so a module in any of them that is neither gated nor recorded fails.
 
 **Legacy modules** are the modules that existed when the gates were adopted. They are far from
 the gates (`src/app.js` alone has 92 functions over complexity 10), so they are held to a
@@ -60,6 +60,8 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
   transports listed with their reason, and every module is classed as logic, UI or wiring;
 - every `src/*.js` is in the build, and `app.js` loads last;
 - the committed `write_on.html` is a fresh build of `src/`, and loads nothing from the network;
+- the server stands alone (`server/test/architecture.test.js`): it requires only Node's built-ins, its own
+  files and its own dependencies, and nothing outside `server/` requires it;
 - the Electron window keeps `contextIsolation` on, `nodeIntegration` off, no sandbox or web
   security switched off, and its navigation limited (ADR 0003).
 
@@ -72,7 +74,7 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 | `npm run gates` | `tools/crap.mjs` on the gated list | CI, proof |
 | `npm run baseline` | `tools/quality-baseline.mjs` on every module | CI, proof |
 | `npm run test:dom` | the jsdom journeys on the built `write_on.html` | CI, proof |
-| `npm run test:browser` | Chromium journeys: recovery store, phone and iPad layout, focus, menus | CI, proof |
+| `npm run test:browser` | Chromium journeys: recovery store, phone and iPad layout, focus, menus, the page served by the server | CI, proof |
 | `npm run test:electron` | Electron journeys: boot, frameless switch, navigation | CI, proof |
 | `npm run test:package` | builds every distribution; checks them; Electron journeys on the packaged `app.asar` | proof |
 | `npm run test:visual` | pixel checks in Chromium (needs `npm run setup:visual` for the spelling dictionary) | proof, optional |

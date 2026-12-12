@@ -1,0 +1,16 @@
+{
+  "name": "write-on-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The hosted Write_On: serves the built page and, from W2, accounts, drafts and history (docs/adr/0006).",
+  "main": "main.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node main.js",
+    "test": "node --test"
+  },
+  "dependencies": {}
+}

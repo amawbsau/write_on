@@ -90,7 +90,21 @@ test("modulesInScope lists .js files under the scope's folders, sorted", () => {
   writeFileSync(path.join(root, "src", "a.js"), "");
   writeFileSync(path.join(root, "src", "styles.css"), "");
   writeFileSync(path.join(root, "electron", "main.js"), "");
-  assert.deepEqual(modulesInScope(root), ["electron/main.js", "src/a.js", "src/b.js"]);
+  assert.deepEqual(modulesInScope(root, ["src", "electron"]), ["electron/main.js", "src/a.js", "src/b.js"]);
+});
+
+test("modulesInScope skips a folder in scope that the checkout doesn't have", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "scope-"));
+  mkdirSync(path.join(root, "src"));
+  writeFileSync(path.join(root, "src", "a.js"), "");
+  assert.deepEqual(modulesInScope(root, ["src", "server"]), ["src/a.js"]);
+});
+
+test("the hosted app's server is in scope, so a new server module must be gated (ADR 0006)", () => {
+  const root = new URL("..", import.meta.url).pathname;
+  const modules = modulesInScope(root);
+  assert.ok(modules.includes("server/main.js"));
+  assert.ok(modules.includes("server/lib/config.js"));
 });
 
 test("main needs a coverage report", () => {
