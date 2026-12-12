@@ -101,3 +101,33 @@ test('the runbook covers each step the owner takes, with the commands the server
     assert.ok(fs.existsSync(path.join(ROOT, f)), f);
   });
 });
+
+// The owner's hosting (issue #23, slice W7b): a Hostinger KVM 1 of its own, not MUAM's KVM 4,
+// whose Traefik holds ports 80 and 443; off-site copies on a sub-account of MUAM's existing
+// Hetzner Storage Box, reached through a Host entry in root's SSH config.
+test('the runbook creates the server the owner chose: a Hostinger KVM 1 with a deploy user and no root or password log-in', function () {
+  var runbook = read('RUNBOOK.md');
+  ['Hostinger', 'KVM 1', 'hPanel', 'Ubuntu 24.04', '`write-on`', 'TCP 22', 'TCP 80', 'TCP 443', 'UDP 443', 'KVM 4', 'Traefik',
+    'adduser deploy', 'usermod -aG sudo deploy', 'ssh deploy@', '/etc/ssh/sshd_config.d/00-write-on.conf',
+    'PermitRootLogin no', 'PasswordAuthentication no', 'sshd -t'].forEach(function (s) {
+    assert.ok(runbook.indexOf(s) !== -1, 'the runbook says ' + s);
+  });
+  assert.ok(runbook.indexOf('ssh deploy@') < runbook.indexOf('PermitRootLogin no'), 'it checks deploy can log in before turning root log-in off');
+  assert.doesNotMatch(runbook, /CX22|Hetzner Cloud/, 'the old server choice is gone');
+});
+
+test('the runbook copies backups off-site to a sub-account of the existing Storage Box, keyed in root\'s SSH config', function () {
+  var runbook = read('RUNBOOK.md');
+  ['sub-account', 'base directory', 'External reachability', 'SSH support',
+    "ssh-keygen -t ed25519 -N '' -C write_on-backups -f /root/.ssh/write_on_storagebox", '/root/.ssh/config',
+    'Host <main>.your-storagebox.de', 'User <sub>', 'Port 23', 'IdentityFile /root/.ssh/write_on_storagebox', 'IdentitiesOnly yes',
+    'ssh-copy-id -s', 'ED25519', 'fingerprint', 'OFFSITE="rsync:<sub>@<main>.your-storagebox.de:backups/"',
+    'OFFSITE="rclone:'].forEach(function (s) {
+    assert.ok(runbook.indexOf(s) !== -1, 'the runbook says ' + s);
+  });
+  assert.doesNotMatch(runbook, /order a \*\*Storage Box\*\*|BX11|\/root\/\.ssh\/id_ed25519/, 'no new box and no general-purpose key');
+  // backup.sh reaches the box with `ssh -p`, leaving the key to the Host entry.
+  var backup = read('backup.sh');
+  assert.match(backup, /^OFFSITE_SSH_PORT=23$/m);
+  assert.match(backup, /rsync -a -e "ssh -p \$OFFSITE_SSH_PORT" "\$backups\/" "\$\{OFFSITE#rsync:\}"/);
+});

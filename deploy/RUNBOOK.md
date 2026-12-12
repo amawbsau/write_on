@@ -6,8 +6,9 @@ small server of its own, Docker Compose running **Caddy** (HTTPS) in front of **
 server**, which keeps everything in one SQLite file. Nothing here has been bought or deployed
 yet; each step says what it costs.
 
-You will need: a computer with a terminal and SSH, a password manager, a card for two small
-monthly bills (the server and an off-site backup) and the domain's yearly fee. About an hour.
+You will need: a computer with a terminal and SSH, a password manager, a card for the server's
+bill and the domain's yearly fee, and access to MUAM's Hetzner Storage Box (for the off-site
+copies). About an hour.
 
 In the commands, `<…>` is something you fill in. Lines starting with `sudo` run on the server.
 
@@ -24,8 +25,9 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 
 | Item | About |
 |---|---|
-| A small VPS (2 vCPU, 4 GB, 40 GB; e.g. Hetzner CX22) | €4–8 a month |
-| An off-site backup (a storage box, or an S3-compatible bucket) | €1–4 a month |
+| The server: a Hostinger **KVM 1** (1 vCPU, 4 GB, 50 GB NVMe) | about €5–10 a month, less on a longer term; **check the renewal price**, which is higher than the first term's |
+| Off-site copies: a sub-account on MUAM's existing Hetzner Storage Box | nothing extra; the backups count against that box's space (a few MB) |
+| (or, instead, an S3-compatible bucket) | a few cents a month; some have a monthly minimum |
 | `keepwriti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check first |
 | Let's Encrypt, Caddy, Node, SQLite | free |
 
@@ -38,16 +40,20 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 
 ## 2. Create the server
 
-Any provider with a small Ubuntu VPS will do; these steps use Hetzner Cloud's names.
+Write_On gets a small server of its own, a Hostinger **KVM 1** named `write-on`. Not MUAM's
+KVM 4: its Traefik already holds ports 80 and 443, which Caddy needs here, and keeping the two
+apart means either can move or go without touching the other.
 
 1. Make an SSH key on your own computer if you have none: `ssh-keygen -t ed25519`.
-2. In Hetzner Cloud, make a project, then **Add server**: a location near you, **Ubuntu 24.04**,
-   type **CX22** (or the smallest with 2 vCPU and 4 GB), your SSH key, and **IPv4 and IPv6**.
-   Leave out password log-in.
-3. **Firewalls → Create firewall**, inbound rules: TCP 22 (SSH), TCP 80, TCP 443 and UDP 443.
-   Apply it to the server. (Use the provider's firewall rather than `ufw`: Docker's ports pass
-   around `ufw`.)
-4. Note the server's IPv4 and IPv6 addresses. Log in: `ssh root@<IPv4>`.
+2. In Hostinger's **hPanel**, buy a **KVM 1** VPS (1 vCPU, 4 GB): a data centre near you, the
+   operating system **Ubuntu 24.04** (the plain one, no control panel), the hostname
+   **`write-on`**. Add your SSH public key (`~/.ssh/id_ed25519.pub`) and set a long root
+   password; keep it in your password manager.
+3. In hPanel, **VPS → Security → Firewall**: make a firewall for `write-on` that accepts
+   inbound TCP 22 (SSH), TCP 80, TCP 443 and UDP 443 (HTTP/3), and drops the rest. Activate it
+   for the server. (Use hPanel's firewall rather than `ufw`: Docker's ports pass around `ufw`.)
+4. Note the server's IPv4 address, and its IPv6 address if the VPS overview shows one. Log in
+   once as root: `ssh root@<IPv4>`.
 5. Keep it patched, and restart it when an update needs it:
 
    ```bash
@@ -56,6 +62,33 @@ Any provider with a small Ubuntu VPS will do; these steps use Hetzner Cloud's na
    dpkg-reconfigure -plow unattended-upgrades     # answer Yes
    ```
 
+6. Make the `deploy` user, who can use `sudo`, and give it your SSH key:
+
+   ```bash
+   adduser deploy                                 # choose a password; sudo asks for it
+   usermod -aG sudo deploy
+   install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+   install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+   ```
+
+7. **Keep the root session open**, and in a second terminal check `deploy` can log in and use
+   `sudo`: `ssh deploy@<IPv4>`, then `sudo true` (it asks for deploy's password). Go on only
+   when that works.
+8. Turn off root log-in and password log-in. The file's name starts `00-` so it is read before
+   any other in that folder (sshd keeps the first value it reads, and Ubuntu's images can bring
+   a later file that turns passwords back on):
+
+   ```bash
+   printf 'PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /etc/ssh/sshd_config.d/00-write-on.conf
+   sshd -t && systemctl reload ssh
+   sshd -T | grep -E '^(permitrootlogin|passwordauthentication) '   # "no" and "no"
+   ```
+
+   Check once more from the second terminal that `ssh deploy@<IPv4>` still works, and that
+   `ssh root@<IPv4>` is refused. Then close the root session. From here on, log in as
+   `deploy`; lines starting with `sudo` run as root. (If you ever shut yourself out, hPanel's
+   **Browser terminal** still lets you in.)
+
 ## 3. Point the domain at the server
 
 In Dynadot: **My Domains → keepwriti.ng → DNS Settings**, choose **Dynadot DNS**, and add:
@@ -63,14 +96,14 @@ In Dynadot: **My Domains → keepwriti.ng → DNS Settings**, choose **Dynadot D
 | Type | Host | Value |
 |---|---|---|
 | A | (blank, the domain itself) | the server's IPv4 |
-| AAAA | (blank) | the server's IPv6 |
+| AAAA | (blank) | the server's IPv6, if it has one |
 
 Remove any parking records Dynadot added. Wait until both answer with your addresses (minutes,
 sometimes an hour) before step 7, or Caddy can't get the certificate:
 
 ```bash
 dig +short A keepwriti.ng
-dig +short AAAA keepwriti.ng
+dig +short AAAA keepwriti.ng                   # only if you added an AAAA record
 ```
 
 ## 4. Install Docker
@@ -176,18 +209,47 @@ A backup only on the server is lost with the server. Pick one of these (it's you
 either is cheap), then put the matching line in `/etc/write_on/backup.conf`. The backups are
 encrypted, so the off-site provider can't read them; the keys stay in your password manager.
 
-**A Hetzner Storage Box** (from about €4 a month for 1 TB), copied with `rsync` over SSH:
+**A sub-account on MUAM's Hetzner Storage Box** (the owner's choice; nothing new to buy),
+copied with `rsync` over SSH. The sub-account sees only its own folder, so Write_On's backups
+and MUAM's stay apart:
 
-1. In Hetzner's console, order a **Storage Box** (BX11). Under its settings, turn on **SSH
-   support**, and note its user (`u123456`) and host (`u123456.your-storagebox.de`).
-2. On the server, give root an SSH key and install it on the box (it asks for the box's
-   password once):
+1. In Hetzner's console, open MUAM's existing Storage Box and note its user and host
+   (`<main>`, as in `u123456` and `u123456.your-storagebox.de`). Under **Sub-accounts**, make
+   one: base directory **`write_on`**, **SSH support** on, **External reachability** on, and
+   **not** read-only (rsync writes). Note its user (`<sub>`, as in `u123456-sub1`) and put
+   the password Hetzner gives it in your password manager; you need it once, in step 3.
+2. On the server, give root a key used only for this, and tell SSH when to use it:
 
    ```bash
-   sudo ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519
-   sudo ssh-copy-id -p 23 -s u123456@u123456.your-storagebox.de
-   echo 'OFFSITE="rsync:u123456@u123456.your-storagebox.de:write_on/"' | sudo tee /etc/write_on/backup.conf
+   sudo ssh-keygen -t ed25519 -N '' -C write_on-backups -f /root/.ssh/write_on_storagebox
+   sudo tee -a /root/.ssh/config > /dev/null <<'EOF'
+   Host <main>.your-storagebox.de
+     User <sub>
+     Port 23
+     IdentityFile /root/.ssh/write_on_storagebox
+     IdentitiesOnly yes
+   EOF
+   sudo chmod 600 /root/.ssh/config
    ```
+
+3. Check the box is the box before trusting it: this prints its host key's fingerprint,
+
+   ```bash
+   ssh-keyscan -p 23 -t ed25519 <main>.your-storagebox.de 2>/dev/null | ssh-keygen -lf -
+   ```
+
+   which must equal the **ED25519** fingerprint Hetzner publishes in its Storage Box docs
+   ("Access with SSH/rsync/BorgBackup"). If it doesn't, stop. If it does, install the key
+   (answer `yes` to the same fingerprint, then give the sub-account's password once):
+
+   ```bash
+   sudo ssh-copy-id -s -i /root/.ssh/write_on_storagebox.pub <main>.your-storagebox.de
+   sudo ssh <main>.your-storagebox.de ls          # no password asked now
+   echo 'OFFSITE="rsync:<sub>@<main>.your-storagebox.de:backups/"' | sudo tee /etc/write_on/backup.conf
+   ```
+
+   The copies land in `write_on/backups/` on the box. `backup.sh` connects with
+   `ssh -p 23`; the `Host` entry supplies the key.
 
 **An S3-compatible bucket** (Backblaze B2, Hetzner Object Storage, Scaleway and others; a few
 cents a month at this size, though some have a monthly minimum), copied with `rclone`:
@@ -237,11 +299,12 @@ sudo docker compose start server
 a restore can itself be undone. Without `--replace` it refuses to overwrite.
 
 **From an off-site copy**, first bring the file back into `/var/backups/write_on`
-(`sudo rsync -a -e 'ssh -p 23' u123456@u123456.your-storagebox.de:write_on/<file> /var/backups/write_on/`
+(`sudo rsync -a -e 'ssh -p 23' <sub>@<main>.your-storagebox.de:backups/<file> /var/backups/write_on/`
 or `sudo rclone copy writeon-s3:write-on-backups/write_on/<file> /var/backups/write_on/`), then
 `sudo chown 1000:1000 /var/backups/write_on/*.wob`, then restore as above.
 
-**On a new server** (the old one is gone): do steps 2 to 5, then, instead of `make-secrets.sh`,
+**On a new server** (the old one is gone): do steps 2 to 5, and the off-site set-up in step 10
+(a new key on the new server, installed the same way), then, instead of `make-secrets.sh`,
 recreate `/etc/write_on/secrets.env` from your password manager
 (`sudo install -d -m 700 /etc/write_on`, then `sudo nano /etc/write_on/secrets.env` and
 `sudo chmod 600 /etc/write_on/secrets.env`), make the backups folder as in step 6, bring the
@@ -306,13 +369,16 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 
 | What you see | What to do |
 |---|---|
-| The site doesn't load, or a certificate warning | `dig +short A keepwriti.ng` must give the server's address (step 3); the provider's firewall must allow 80 and 443 (step 2); `sudo docker compose logs caddy` says why a certificate failed. Let's Encrypt limits retries, so fix DNS before restarting again and again |
+| The site doesn't load, or a certificate warning | `dig +short A keepwriti.ng` must give the server's address (step 3); hPanel's firewall must accept TCP 80 and 443 and UDP 443 (step 2); `sudo docker compose logs caddy` says why a certificate failed. Let's Encrypt limits retries, so fix DNS before restarting again and again |
 | The server keeps restarting | `sudo docker compose logs server`: "The server's settings need fixing" lists every problem (a missing or malformed key in `secrets.env`, the domain in `.env`) |
 | `docker compose` says the secrets file is missing | Step 6, or recreate it from your password manager (step 11, "On a new server") |
 | The `listening` line doesn't say `"drafts":"sealed"` | Stop the server and check `secrets.env` (step 8) |
 | A draft won't open; the log says a draft "needs key …" | A drafts key was removed too soon: put it back (after the current one) from your password manager and recreate the server |
 | Passkey sign-in fails for everyone | The domain in `deploy/.env` must be exactly the one in the browser, with no `www.` |
 | You lost your passkey | Sign in with one of your recovery codes, add a new passkey, then remove the lost one in your account settings. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
+| You can't log in over SSH | Log in as `deploy`, not root (step 2). If that fails too, use hPanel's **Browser terminal**, fix `/etc/ssh/sshd_config.d/00-write-on.conf` or `/home/deploy/.ssh/authorized_keys`, then `sshd -t && systemctl reload ssh` |
+| The off-site copy fails: "Permission denied" or a password prompt | `sudo ssh <main>.your-storagebox.de ls` shows why. Check the `Host` entry in `/root/.ssh/config`, that the sub-account has SSH support and External reachability on, and install the key again with `ssh-copy-id -s` (step 10) |
+| The off-site copy fails: "Host key verification failed" or "REMOTE HOST IDENTIFICATION HAS CHANGED" | Don't accept it blindly: compare the fingerprint with Hetzner's published ED25519 one (step 10). Only if they match, `sudo ssh-keygen -R '[<main>.your-storagebox.de]:23'` and connect again |
 | The nightly backup failed | `tail -50 /var/log/write_on-backup.log`; run `sudo sh /opt/write_on/deploy/backup.sh` by hand to see the error |
 | A restore says the backup was "made by a newer server" | Upgrade first (step 12), then restore |
 | A restore says it "could not be opened" | The backup key that sealed it is not in `WRITE_ON_BACKUP_KEYS`: add the old one from your password manager after the current one |

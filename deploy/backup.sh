@@ -4,7 +4,7 @@
 # Makes an encrypted backup inside the running server (server/backup.js), which keeps the
 # newest 14 in /var/backups/write_on, then copies them off the machine if OFFSITE is set in
 # /etc/write_on/backup.conf:
-#   OFFSITE="rsync:<user>@<user>.your-storagebox.de:write_on/"   a storage box, over SSH
+#   OFFSITE="rsync:<sub>@<main>.your-storagebox.de:backups/"     a Storage Box sub-account, over SSH
 #   OFFSITE="rclone:<remote>:<bucket>/write_on"                   an S3-compatible bucket
 # The copies are encrypted; the keys that open them are never copied with them.
 set -eu
