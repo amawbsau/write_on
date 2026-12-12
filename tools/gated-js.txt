@@ -5,10 +5,12 @@
 # Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
 electron/navigation.js
 electron/window-options.js
+server/backup.js
 server/invite.js
 server/lib/accounts.js
 server/lib/app.js
 server/lib/auth-routes.js
+server/lib/backup.js
 server/lib/config.js
 server/lib/db.js
 server/lib/drafts-db.js
@@ -26,6 +28,7 @@ server/lib/sessions.js
 server/lib/tokens.js
 server/main.js
 server/rekey.js
+server/restore.js
 src/alternatives.js
 src/commands.js
 src/drafts.js

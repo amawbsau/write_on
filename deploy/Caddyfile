@@ -1,0 +1,7 @@
+# HTTPS in front of the server (docs/adr/0006, decision 1). Caddy gets and renews the
+# certificate from Let's Encrypt for WRITE_ON_DOMAIN (deploy/.env). No access log: the server
+# logs requests itself, by path and never with their query string.
+{$WRITE_ON_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy server:8080
+}

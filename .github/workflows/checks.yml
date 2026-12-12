@@ -47,3 +47,15 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Electron journeys
         run: npm run test:electron
+
+  # The hosted app's deploy (ADR 0006, slice W7), run on the runner as the owner will run it:
+  # builds the image, starts Compose with Caddy (its own certificate for localhost), checks
+  # health over HTTPS, makes the first admin invitation, backs up and restores. Nothing is
+  # deployed; keys are made in the job and removed with it.
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: The deploy, built and run locally (deploy/smoke.sh)
+        run: sh deploy/smoke.sh

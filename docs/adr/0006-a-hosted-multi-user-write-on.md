@@ -8,7 +8,7 @@ Write_On is an offline page, a desktop app and iPad builds; nothing it does toda
 
 ### 1. What runs where
 
-- **One small VPS of its own** (no shared hosting with MUAM): Docker Compose runs **Caddy** (HTTPS with Let's Encrypt, HTTP/2, compression) in front of **the Node server**, which keeps its data in **one SQLite file** on a volume. Nightly backups of that file, encrypted, go off the machine (W7).
+- **One small VPS of its own** (no shared hosting with MUAM): Docker Compose runs **Caddy** (HTTPS with Let's Encrypt, HTTP/2, compression) in front of **the Node server**, which keeps its data in **one SQLite file** on a volume. Nightly backups of that file, encrypted under a backup key of their own (never a drafts key), go off the machine to a storage box or an S3-compatible bucket, the owner's choice (W7, `deploy/RUNBOOK.md`).
 - **The domain is `keepwriti.ng`**, which the owner registers (at Dynadot). It is configuration, never code: one setting, `WRITE_ON_ORIGIN`, names the origin that passkeys and cookies are bound to. The server refuses plain `http` for anything but `localhost`, and refuses to start in production without the setting (`server/lib/config.js`).
 - **Nothing is deployed until the owner has the domain and the server.** Until then everything runs and is proved locally and in CI; W7 writes the runbook (buy the domain, point DNS, create the VPS, invite the first admin).
 
@@ -75,8 +75,8 @@ No shared code, accounts, servers or domain. `server/` requires only Node's buil
 | `@simplewebauthn/server` | 14.2.0, pinned exactly in `server/package.json` and `server/package-lock.json` | MIT; its dependencies (as installed in W2) MIT (`@peculiar/*`, `@hexagon/base64`, `@levischuck/tiny-cbor`, `pvtsutils`, `pvutils`, `tsyringe`), Apache-2.0 (`reflect-metadata`), BSD-3-Clause (`asn1js`) and 0BSD (`tslib`) | passkey registration and sign-in | W2 |
 | `better-sqlite3` | 13.x | MIT | only if `node:sqlite` falls short in W3 (it is still marked experimental in Node 22) | W3, if needed |
 | `openid-client` | 6.x | MIT | the OIDC provider for Authentik | later, when Authentik comes in; named here, not added |
-| Caddy | 2.x, the official image | Apache-2.0 | HTTPS in front of the server | W7 (deploy only) |
-| `node` Docker image | 22-slim | MIT (Node), Debian's packages | the server's container | W7 (deploy only) |
+| Caddy | 2.x, the official image (W7 pins `caddy:2.11.9-alpine` by digest in `deploy/compose.yaml`) | Apache-2.0 | HTTPS in front of the server | W7 (deploy only) |
+| `node` Docker image | 22-slim (W7 pins `node:22.24.0-bookworm-slim` by digest in `deploy/Dockerfile`) | MIT (Node), Debian's packages | the server's container | W7 (deploy only) |
 
 Anything not on this list is avoided rather than added. The page and the Electron app ship nothing new.
 

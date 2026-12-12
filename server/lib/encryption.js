@@ -17,24 +17,29 @@ var TAG_BYTES = 16;
 var KEY_ID = /^[A-Za-z0-9_-]{1,32}$/;
 var LOCAL_KEYS_FILE = 'local-draft-keys';
 
-/** One "id:key" pair, checked; the message never repeats the key. */
-function parsePair(pair, index) {
+/** One "id:key" pair of the setting `name`, checked; the message never repeats the key. */
+function parsePair(name, pair, index) {
   var at = pair.indexOf(':');
-  if (at === -1) throw new Error('WRITE_ON_DRAFT_KEYS entry ' + (index + 1) + ' must be id:key');
+  if (at === -1) throw new Error(name + ' entry ' + (index + 1) + ' must be id:key');
   var id = pair.slice(0, at);
-  if (!KEY_ID.test(id)) throw new Error('WRITE_ON_DRAFT_KEYS entry ' + (index + 1) + ' has a bad key id (letters, digits, - and _, up to 32)');
+  if (!KEY_ID.test(id)) throw new Error(name + ' entry ' + (index + 1) + ' has a bad key id (letters, digits, - and _, up to 32)');
   var key = Buffer.from(pair.slice(at + 1), 'base64');
-  if (key.length !== 32) throw new Error('WRITE_ON_DRAFT_KEYS key "' + id + '" must be 32 bytes, base64 (openssl rand -base64 32)');
+  if (key.length !== 32) throw new Error(name + ' key "' + id + '" must be 32 bytes, base64 (openssl rand -base64 32)');
   return { id: id, key: key };
 }
 
-/** The keys in a WRITE_ON_DRAFT_KEYS value: { current, byId }. */
-function parseKeys(text) {
+/**
+ * The keys in a WRITE_ON_DRAFT_KEYS value, or in another setting of the same form named by
+ * `setting` (WRITE_ON_BACKUP_KEYS, lib/backup.js): { current, byId }.
+ */
+function parseKeys(text, setting) {
+  var name = setting || 'WRITE_ON_DRAFT_KEYS';
   var pairs = String(text).split(',').map(function (p) { return p.trim(); }).filter(Boolean);
-  if (pairs.length === 0) throw new Error('WRITE_ON_DRAFT_KEYS needs at least one id:key');
+  if (pairs.length === 0) throw new Error(name + ' needs at least one id:key');
   var byId = {};
-  pairs.map(parsePair).forEach(function (p) {
-    if (byId[p.id]) throw new Error('WRITE_ON_DRAFT_KEYS names key "' + p.id + '" twice');
+  pairs.forEach(function (pair, i) {
+    var p = parsePair(name, pair, i);
+    if (byId[p.id]) throw new Error(name + ' names key "' + p.id + '" twice');
     byId[p.id] = p.key;
   });
   return { current: pairs[0].split(':')[0], byId: byId };

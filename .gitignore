@@ -7,3 +7,7 @@ coverage/
 
 # The hosted server's database when run locally (WRITE_ON_DATA_DIR, docs/adr/0006)
 server/data/
+
+# The hosted app: its domain setting (deploy/env.example) and local backups (server/backup.js)
+deploy/.env
+server/backups/
