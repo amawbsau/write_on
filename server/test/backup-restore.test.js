@@ -1,0 +1,115 @@
+'use strict';
+
+// Backing up and restoring a running server, as the owner does it (deploy/RUNBOOK.md): a writer
+// saves a draft, a backup is made while the server runs, the backup is restored into a fresh
+// data directory, a server started there with the same drafts keys gives the draft back, and
+// the backup file holds no plain draft text, name or key. The programs (server/backup.js,
+// server/restore.js) run as they do on the server. Keys are made when the test runs.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var os = require('node:os');
+var path = require('node:path');
+var spawn = require('node:child_process').spawn;
+var h = require('./helpers/server.js');
+var backupProgram = require('../backup.js');
+var restoreProgram = require('../restore.js');
+
+var BACKUP = path.resolve(__dirname, '..', 'backup.js');
+var RESTORE = path.resolve(__dirname, '..', 'restore.js');
+
+function tempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-restore-'));
+}
+
+function exec(program, args, env) {
+  var child = spawn(process.execPath, [program].concat(args), { env: Object.assign({}, process.env, env), stdio: ['ignore', 'pipe', 'pipe'] });
+  var out = '';
+  var err = '';
+  child.stdout.on('data', function (c) { out += c; });
+  child.stderr.on('data', function (c) { err += c; });
+  return new Promise(function (resolve) { child.on('exit', function (code) { resolve({ code: code, out: out, err: err }); }); });
+}
+
+test('a backup made while the server runs restores into a fresh server that gives the draft back', async function () {
+  var s = await h.server();
+  var backups = tempDir();
+  var backupKeys = h.newKey('b1');
+  var text = 'Quince-' + Date.now() + ' is the draft that must come back.';
+  var title = 'Medlar-' + Date.now();
+  var cookie;
+  var draft;
+  var made;
+  try {
+    cookie = (await h.twoPeople(s)).bo;
+    draft = (await h.call(s, 'POST', '/api/drafts', { title: title, text: text }, { cookie: cookie })).json.draft;
+    made = await exec(BACKUP, [], { WRITE_ON_DATA_DIR: s.dir, WRITE_ON_DRAFT_KEYS: s.keys, WRITE_ON_BACKUP_KEYS: backupKeys, WRITE_ON_BACKUP_DIR: backups });
+  } finally { await s.running.close(); }
+  assert.equal(made.code, 0, made.err);
+  var files = fs.readdirSync(backups);
+  assert.equal(files.length, 1);
+  assert.match(made.out, new RegExp('^Backed up to ' + path.join(backups, files[0]).replace(/[.\\]/g, '\\$&') + ' \\(\\d+ bytes, key "b1"\\)\\.\\n$'));
+
+  var bytes = fs.readFileSync(path.join(backups, files[0]));
+  [text, title, 'Writer', 'Owner', 'SQLite format', s.keys.split(':')[1], backupKeys.split(':')[1]].forEach(function (plain) {
+    assert.equal(bytes.indexOf(plain), -1, 'the backup holds no plain ' + plain.slice(0, 12));
+  });
+  assert.equal(bytes.indexOf(Buffer.from(text, 'utf16le')), -1);
+
+  var fresh = path.join(tempDir(), 'data');
+  var restored = await exec(RESTORE, [path.join(backups, files[0])], { WRITE_ON_DATA_DIR: fresh, WRITE_ON_DRAFT_KEYS: s.keys, WRITE_ON_BACKUP_KEYS: backupKeys });
+  assert.equal(restored.code, 0, restored.err);
+  assert.equal(restored.out, 'Restored ' + path.join(fresh, 'write_on.sqlite') + ' from ' + files[0] + '. Start the server with the same drafts keys.\n');
+
+  var again = await h.server({ dir: fresh, keys: s.keys });
+  try {
+    var read = await h.call(again, 'GET', '/api/drafts/draft?id=' + encodeURIComponent(draft.id), undefined, { cookie: cookie });
+    assert.equal(read.status, 200);
+    assert.equal(read.json.draft.text, text);
+    assert.equal(read.json.draft.title, title);
+  } finally { await again.running.close(); }
+});
+
+test('the programs say what is wrong and exit 1, and never print a key', async function () {
+  var dir = tempDir();
+  var drafts = h.newKey('d1');
+  var missing = await exec(BACKUP, [], { WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: drafts, WRITE_ON_BACKUP_KEYS: '', WRITE_ON_BACKUP_DIR: dir });
+  assert.equal(missing.code, 1);
+  assert.match(missing.err, /WRITE_ON_BACKUP_KEYS must be set/);
+  var same = 'b1:' + drafts.split(':')[1];
+  var reused = await exec(BACKUP, [], { WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: drafts, WRITE_ON_BACKUP_KEYS: same, WRITE_ON_BACKUP_DIR: dir });
+  assert.equal(reused.code, 1);
+  assert.match(reused.err, /is also a drafts key/);
+  assert.equal(reused.err.indexOf(drafts.split(':')[1]), -1);
+  var noFile = await exec(RESTORE, [], { WRITE_ON_DATA_DIR: dir, WRITE_ON_BACKUP_KEYS: h.newKey('b1') });
+  assert.equal(noFile.code, 1);
+  assert.match(noFile.err, /^Usage: node restore\.js <backup file> \[--replace\]/);
+});
+
+test('backup.run keeps the newest backups (WRITE_ON_BACKUP_KEEP) and defaults its folder beside the data', function () {
+  var root = tempDir();
+  var dir = path.join(root, 'data');
+  var s = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
+  s.close();
+  var env = { WRITE_ON_DATA_DIR: dir, WRITE_ON_BACKUP_KEYS: h.newKey('b1'), WRITE_ON_BACKUP_KEEP: '2' };
+  var out = [];
+  var write = function (t) { out.push(t); };
+  ['2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z', '2026-12-03T00:00:00Z'].forEach(function (when) {
+    backupProgram.run(env, write, new Date(when));
+  });
+  assert.deepEqual(fs.readdirSync(path.join(root, 'backups')), ['write_on-20261202T000000Z.wob', 'write_on-20261203T000000Z.wob']);
+  assert.match(out[2], /Removed 1 older backup\.\n$/);
+  assert.throws(function () { backupProgram.run(Object.assign({}, env, { WRITE_ON_BACKUP_KEEP: 'lots' }), write, new Date()); }, /WRITE_ON_BACKUP_KEEP must be a whole number/);
+});
+
+test('restore.run with --replace keeps the database it replaced', function () {
+  var root = tempDir();
+  var dir = path.join(root, 'data');
+  var s = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
+  s.close();
+  var env = { WRITE_ON_DATA_DIR: dir, WRITE_ON_BACKUP_KEYS: h.newKey('b1'), WRITE_ON_BACKUP_DIR: path.join(root, 'b') };
+  var made = backupProgram.run(env, function () {}, new Date());
+  var out = [];
+  restoreProgram.run(env, [made.file, '--replace'], function (t) { out.push(t); });
+  assert.match(out.join(''), /^Restored .*write_on\.sqlite from write_on-\d{8}T\d{6}Z\.wob; the database it replaced is kept as write_on\.sqlite\.replaced-\d{8}T\d{6}Z\. Start the server with the same drafts keys\.\n$/);
+});

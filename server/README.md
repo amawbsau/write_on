@@ -9,6 +9,8 @@ own `package.json` and lockfile: the page and the desktop app ship nothing of it
 ```bash
 node server/main.js                     # http://localhost:8080, the repository's write_on.html
 node server/invite.js --admin           # the first admin's invitation link (same settings)
+node server/backup.js                   # an encrypted backup (WRITE_ON_BACKUP_KEYS)
+node server/restore.js <file> --replace # restore one, with the server stopped
 cd server && npm test                   # its tests alone (the root's npm run check runs them too)
 ```
 
@@ -31,6 +33,9 @@ and exits 1.
 | `WRITE_ON_OIDC_ISSUER`, `WRITE_ON_OIDC_CLIENT_ID` | | Authentik's issuer URL (https) and client id, needed for `oidc` (`lib/provider-oidc.js` says how to set Authentik up) |
 | `WRITE_ON_TRUST_PROXY` | | `1` behind Caddy: rate limits key on the last `X-Forwarded-For` address instead of the socket's |
 | `WRITE_ON_DRAFT_KEYS` | local keys | The keys drafts are sealed with: `<id>:<32 bytes, base64>`, comma-separated, the first sealing new text ("Encryption at rest"). Required in production; locally, unset, the server makes `local-draft-keys` in the data directory |
+| `WRITE_ON_BACKUP_KEYS` | | Only for `backup.js` and `restore.js`: the keys backups are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` (the first seals, the rest open older backups). Never a drafts key |
+| `WRITE_ON_BACKUP_DIR` | `backups` beside the data directory | Where `backup.js` writes (`/backups` in the container) |
+| `WRITE_ON_BACKUP_KEEP` | `14` | How many backups `backup.js` keeps there; `0` keeps every one |
 | `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR` and `WRITE_ON_DRAFT_KEYS` required |
 
 Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
@@ -113,7 +118,7 @@ the key id; the sealed bytes are the 12-byte IV, the 16-byte tag and the ciphert
 draft and version ids are bound in as associated data, so a ciphertext copied into another row
 won't open.
 
-Make a key, and keep a copy off the server with the backups' (W7's runbook): losing every copy of
+Make a key, and keep a copy off the server, in a password manager ([`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md), step 6): losing every copy of
 a key loses the drafts sealed with it.
 
 ```bash
@@ -122,6 +127,21 @@ echo "WRITE_ON_DRAFT_KEYS=k$(date +%Y%m):$(openssl rand -base64 32)"
 
 Run locally without the setting, the server makes a key once in `<data dir>/local-draft-keys`
 (mode 600) and says so in its `listening` log line; production refuses to start without it.
+
+## Backups
+
+`backup.js` makes a consistent copy of the database with SQLite's `VACUUM INTO` (safe while the
+server runs; the write-ahead log is included), seals the whole file with AES-256-GCM under
+`WRITE_ON_BACKUP_KEYS` (`lib/backup.js`), writes it as `write_on-<UTC time>.wob` (mode 600) and
+keeps the newest `WRITE_ON_BACKUP_KEEP`. The plain copy exists only in the data directory, only
+until it is sealed. Draft text inside was already sealed under the drafts keys, so opening a
+backup's drafts needs both: the backup key, and the drafts keys in use when it was made.
+
+`restore.js <file>` opens a backup, checks it is a sound database no newer than this server's
+migrations, and moves it into place. It refuses to overwrite a database unless given
+`--replace`, and then keeps the old one as `write_on.sqlite.replaced-<time>`. Stop the server
+first. Deploying, the nightly schedule and off-site copies are in
+[`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md).
 
 ### Rotating the drafts key
 
@@ -157,6 +177,7 @@ id it needs (never a key).
 | `lib/drafts-db.js`, `lib/drafts.js`, `lib/drafts-routes.js` | The drafts' queries (each by user id), drafts and history, the drafts API |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version under the current key, after a rotation |
+| `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |
 | `test/` | Its tests (`node:test`); `architecture.test.js` keeps the server standalone |
 
 Every module is on `tools/gated-js.txt` (`docs/QUALITY.md`).

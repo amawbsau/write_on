@@ -43,7 +43,11 @@ var UNIT = [
   'server/test/encryption.test.js',
   'server/test/drafts.test.js',
   'server/test/drafts-routes.test.js',
-  'server/test/rekey.test.js'
+  'server/test/rekey.test.js',
+  'server/test/backup.test.js',
+  'server/test/backup-restore.test.js',
+  // The deploy files (deploy/): pinned images, no secret, the runbook's commands.
+  'tests/deploy.test.js'
 ];
 
 // The app in jsdom: the built write_on.html by default, the source files under coverage.
