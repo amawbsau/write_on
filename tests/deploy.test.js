@@ -94,7 +94,7 @@ test('the runbook covers each step the owner takes, with the commands the server
   var runbook = read('RUNBOOK.md');
   ['Dynadot', 'DNS', 'Install Docker', 'make-secrets.sh', 'docker compose up -d --build', '"listening"', '"drafts":"sealed"',
     'node invite.js --admin', 'node backup.js', 'node restore.js', 'node rekey.js', 'backup.sh', 'Storage Box', 'S3-compatible',
-    'rclone', 'rsync', 'password manager', 'Upgrading', 'Rotating', 'If something breaks'].forEach(function (s) {
+    'rclone', 'rsync', 'password manager', 'Upgrading', 'Rotating', 'Deleted accounts and backups', 'If something breaks'].forEach(function (s) {
     assert.ok(runbook.indexOf(s) !== -1, 'the runbook says ' + s);
   });
   ['server/backup.js', 'server/restore.js', 'server/invite.js', 'server/rekey.js'].forEach(function (f) {

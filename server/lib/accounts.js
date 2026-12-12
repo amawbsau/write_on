@@ -28,6 +28,13 @@ function cleanName(raw) {
   return name.length <= NAME_MAX && !/[\u0000-\u001f\u007f]/.test(name) ? name : '';
 }
 
+/** Ten new recovery codes, to be shown once and stored only as hashes. */
+function newRecoveryCodes() {
+  var codes = [];
+  for (var i = 0; i < RECOVERY_CODES; i += 1) codes.push(tokens.recoveryCode());
+  return codes;
+}
+
 function createCeremonies(clock) {
   var pending = new Map();
   return {
@@ -54,12 +61,6 @@ function createAccounts(options) {
   var log = options.log;
   var ceremonies = createCeremonies(clock);
 
-  function newCodes() {
-    var codes = [];
-    for (var i = 0; i < RECOVERY_CODES; i += 1) codes.push(tokens.recoveryCode());
-    return codes;
-  }
-
   async function beginRegistration(body) {
     var token = typeof body.invitation === 'string' ? body.invitation : '';
     var invitation = token ? db.invitation(tokens.hashToken(token), clock()) : null;
@@ -75,7 +76,7 @@ function createAccounts(options) {
     var ceremony = ceremonies.take(body.ceremony, 'register');
     var done = await provider.finishRegistration(ceremony.state, body.response);
     var userId = tokens.randomToken(16);
-    var codes = newCodes();
+    var codes = newRecoveryCodes();
     var now = clock();
     db.transaction(function () {
       db.createUser({ id: userId, name: ceremony.extra.name, admin: ceremony.extra.admin, now: now });
@@ -144,4 +145,4 @@ function createAccounts(options) {
   };
 }
 
-module.exports = { createAccounts: createAccounts, invite: invite, cleanName: cleanName };
+module.exports = { createAccounts: createAccounts, invite: invite, cleanName: cleanName, newRecoveryCodes: newRecoveryCodes };

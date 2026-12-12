@@ -208,6 +208,15 @@ oldest by hand.
 
 **Check now and then** that last night's backup is there: `tail /var/log/write_on-backup.log`.
 
+### Deleted accounts and backups
+
+When someone deletes their account in the app, everything of it goes from the live database at
+once: drafts, every version, passkeys, recovery codes and sessions. **It is still in the backups
+made before**: the newest 14 on the server age out within two weeks, but the off-site copies keep
+it until you delete them. If someone asks for their data to be gone everywhere, delete the
+off-site backups older than their deletion (or wait until you prune them), and don't restore a
+backup made before it without telling them: a restore brings their account back.
+
 ## 11. Restoring
 
 A restore replaces the database with a backup's. Drafts inside stay sealed: the server needs
@@ -303,7 +312,7 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 | The `listening` line doesn't say `"drafts":"sealed"` | Stop the server and check `secrets.env` (step 8) |
 | A draft won't open; the log says a draft "needs key …" | A drafts key was removed too soon: put it back (after the current one) from your password manager and recreate the server |
 | Passkey sign-in fails for everyone | The domain in `deploy/.env` must be exactly the one in the browser, with no `www.` |
-| You lost your passkey | Sign in with one of your recovery codes, then add a new passkey. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
+| You lost your passkey | Sign in with one of your recovery codes, add a new passkey, then remove the lost one in your account settings. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
 | The nightly backup failed | `tail -50 /var/log/write_on-backup.log`; run `sudo sh /opt/write_on/deploy/backup.sh` by hand to see the error |
 | A restore says the backup was "made by a newer server" | Upgrade first (step 12), then restore |
 | A restore says it "could not be opened" | The backup key that sealed it is not in `WRITE_ON_BACKUP_KEYS`: add the old one from your password manager after the current one |

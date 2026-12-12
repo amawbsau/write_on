@@ -3,7 +3,9 @@
 The hosted, multi-user Write_On ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md)). It serves the built
 `write_on.html` at `/`, answers `/api/health`, and since slice W2 has accounts: invitations,
 passkey sign-in, recovery codes and sessions; since W3, drafts with every version kept, encrypted
-at rest. The page uses them from W4 onwards. It has its
+at rest; since W8, account settings (passkeys, recovery codes, signing out everywhere, export,
+deleting the account) and, for admins, invitations listed and revoked. The page uses them from W4
+onwards. It has its
 own `package.json` and lockfile: the page and the desktop app ship nothing of it.
 
 ```bash
@@ -110,6 +112,44 @@ named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
 - **No plain text on disk**: a version's title and text are sealed together; the database file,
   its write-ahead log and the logs never hold them.
 
+## Account and admin
+
+Every route needs a session and reaches only the signed-in person's own account; the invitation
+routes are admins' only (403 `admin_only` for anyone else). Ids go in the query string.
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/account` | | `{ user, passkeys: [{ id, createdAt, usedAt }], recoveryCodesLeft }` |
+| `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
+| `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
+| `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text }] }] }`, newest first |
+| `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
+| `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
+| `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
+
+What they do, and why:
+
+- **A passkey id** is the credential's own id (the browser has it too). The last passkey can't be
+  removed, so nobody locks themselves out; add another first. Recovery codes stay a way back in.
+- **An invitation's id** is the hash the database keeps, never its token: a link can't be shown
+  again, only revoked. Revoking deletes the row.
+- **The export** is written a version at a time, never held whole (a draft may be 8 MiB, with
+  every version), and is never cached. It holds the text in plain form: it is the person's copy.
+- **Deleting an account** deletes the user, and with them (`ON DELETE CASCADE`) their identities,
+  recovery codes, sessions, drafts, versions and history settings; their passkeys are deleted in
+  the same transaction (they hang off the identity's subject). Invitations they made or used are
+  kept, without the name. The database overwrites deleted rows (`PRAGMA secure_delete`) and its
+  write-ahead log is truncated at once, so nothing of the account is left in the live database
+  files. **It lives on in backups** until they age out: the newest 14 on the server, and off-site
+  copies until the owner deletes them ([`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md), "Deleted
+  accounts and backups"). The only admin can't delete their account: invite another admin first.
+- **An admin can't delete another person's account** through the API. People delete their own.
+- Each change is logged by name (`passkey removed`, `recovery codes replaced`, `signed out
+  everywhere`, `drafts exported`, `account deleted`, `invitation revoked`) with the user's id,
+  never a code, a passkey id, a session or any text. Tests named `security: ...` in
+  `test/account-routes.test.js` hold these rules.
+
 ## Encryption at rest
 
 Each version's title and text are sealed with AES-256-GCM (`lib/encryption.js`) under a key from
@@ -175,6 +215,7 @@ id it needs (never a key).
 | `lib/providers.js`, `lib/provider-passkey.js`, `lib/provider-oidc.js` | The provider seam, passkeys (SimpleWebAuthn), the OIDC stub |
 | `lib/encryption.js` | The drafts keys, sealing and opening text (AES-256-GCM) |
 | `lib/drafts-db.js`, `lib/drafts.js`, `lib/drafts-routes.js` | The drafts' queries (each by user id), drafts and history, the drafts API |
+| `lib/account.js`, `lib/account-routes.js` | Account settings, export and deletion; listing and revoking invitations; their API |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version under the current key, after a rotation |
 | `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |
