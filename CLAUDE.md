@@ -2,7 +2,7 @@
 
 Write_On is one offline writing app, shipped three ways from one source: the standalone page `write_on.html`, the Electron desktop app, and the iPad builds. Read `README.md` for what it does. Decisions that are hard to reverse are in `docs/adr/`: check them before changing architecture, and record a new one when you make such a decision.
 
-The quality regime is MUAM's, adapted to plain JavaScript (`docs/adr/0001-adopt-muam-quality-gates.md`). The rules are here; the detail is in `docs/QUALITY.md` (the gates) and `docs/WORKFLOW.md` (slices, checks, the proof, CI).
+The quality regime is MUAM's, adapted to plain JavaScript (`docs/adr/0001-adopt-muam-quality-gates.md`). The rules are here; the detail is in `docs/QUALITY.md` (the gates) and `docs/WORKFLOW.md` (streams, slices, the owner's questions, checks, the proof, merging).
 
 ## Where things live
 
@@ -15,6 +15,20 @@ The quality regime is MUAM's, adapted to plain JavaScript (`docs/adr/0001-adopt-
 | `scripts/` | Builds (`build-*.js`), the test runners, coverage, the proof (`prove.js`), `import-build.js` |
 | `tools/` | The quality gates: `crap.mjs`, `quality-baseline.mjs`, the gated list `gated-js.txt`, the legacy floors `quality-baseline.json` |
 | `tests/` | Unit tests, jsdom journeys, Chromium journeys, Electron journeys, package and visual suites (`scripts/test-lists.js` says which is which) |
+
+## Workflow
+
+Work runs as slices on streams (`docs/WORKFLOW.md`, ADR 0005). A stream is a GitHub issue labelled `stream`; it holds the goal, its paths, what's done, the next slice and the owner's open questions.
+
+> **Two-week rate (to 24 Dec 2026, ADR 0005).** Slices up to about 1,200 changed lines outside tests. Nothing else changes. On 24 December it returns to about 400 unless the owner extends it.
+
+- **A slice** is one pull request that one session finishes and proves: one stream, about 400 changed lines outside tests (about 1,200 at the two-week rate). If it grows, land a working part and write the rest into the stream's issue as the next slice.
+- **Before writing code**, read the stream's issue and list the open pull requests. If one changes files your slice will change, stop and say which.
+- **Slice sessions don't start other sessions.** The owner's orchestrating session may start slice sessions, each from its stream's issue.
+- **Label the pull request** `slice:routine` (tests, gates and proof fully define "done") or `slice:design` (an ADR, a new place or behaviour, a change to what is stored or sent). A routine slice that fails its checks twice stops and asks for a design session.
+- **Decide what is easy to undo**: take your recommendation, record it in the pull request, carry on. Wait for the owner only for anything hard to reverse, a change to what the app stores or sends, a new dependency the app ships, a looser gate or floor, or spending money.
+- **Ask the owner** as a comment on your pull request in the form in `docs/WORKFLOW.md` ("Asking the owner"), add `needs-owner` and end your turn. A decision already recorded under "Owner decisions" in a stream's issue is answered: follow it without asking again.
+- **When your pull request merges**, update the stream's issue: what's done, the next slice (written so a fresh session can start from it alone, with what you learnt) and open questions. Then stop watching the pull request and say the session can be archived.
 
 ## Standards
 
@@ -29,16 +43,16 @@ Clean Code, written test-first: a failing test before the fix or feature, then t
 
 New modules start on the gated list; the baseline refuses any module it has not recorded. Bring a legacy module within the gates, then move it to the list in the same pull request. Once listed, a module stays within the gates.
 
-## Workflow
+## Boundaries
 
-- **A slice** is one pull request one session finishes and proves: about 400 changed lines outside tests. If it grows, land a working part and write the rest down as the next slice (`docs/WORKFLOW.md`).
-- **Before writing code**, list the open pull requests. If one changes files your slice will change, stop and say which.
-- **Decide what is easy to undo** yourself: take your recommendation, record it in the pull request, carry on. **Ask the owner** for anything hard to reverse, a change to what the app stores or sends, a new dependency the app ships, or spending money (`docs/WORKFLOW.md`, "Asking the owner").
-- Open pull requests as drafts. One pull request per session; a slice starts from `main`, never stacked.
+- Credentials (AI keys, Ghost admin key, LinkedIn tokens) are session-only: never persist them, log them or put them in test fixtures. The one exception is the hosted app (ADR 0006): a signed-in user may store their AI keys on its server, encrypted, deletable, never logged and never sent back to the page. The offline page and the desktop app keep them session-only.
+- The Electron window shows only the app's page; links open in the default browser (`electron/navigation.js`). Keep `contextIsolation` on and `nodeIntegration` off.
+- The built page loads nothing from the network: no external scripts, styles or fonts. Served by the hosted app, it talks only to its own origin (`connect-src 'self'`, ADR 0006).
+- Fonts are embedded under their licences (SIL OFL 1.1); add only fonts whose licence allows it.
 
 ## Checks and pushing
 
-CI should confirm, not discover. Run the checks before pushing; push only what has passed.
+CI should confirm, not discover. Run the checks before pushing; push only what has passed, in batches (a milestone, the end of a block of work).
 
 ```bash
 npm run check                   # lint, coverage, gates, legacy floors, jsdom journeys on the build
@@ -50,10 +64,9 @@ npm run prove -- --body pr.md   # everything, the Windows package included; writ
 - **The proof** is the merge gate: before marking a pull request ready, commit, run `npm run prove -- --body <file>` and put the block it writes into the pull request's body. The Proof check fails while it is missing, failing or of another tree; a new commit makes it stale.
 - Never skip, disable or delete a test to get a green check. Never loosen a floor in `quality-baseline.json` or a gate in `tools/crap.mjs` without the owner's yes.
 - After changing anything under `src/`, run `npm run build:html` and commit `write_on.html` with it (`tests/architecture.test.js` fails a stale build).
+- Open pull requests as drafts; one pull request per session; a slice starts from `main`, never stacked.
+- Wait on pull request events (`subscribe_pr_activity`), never on a timed check-in. If CI fails, reproduce it locally, fix it, push once; re-run a job only after an infrastructure failure before any test ran, once.
 
-## Boundaries
+## Merging
 
-- Credentials (AI keys, Ghost admin key, LinkedIn tokens) are session-only: never persist them, log them or put them in test fixtures. The one exception is the hosted app (ADR 0006): a signed-in user may store their AI keys on its server, encrypted, deletable, never logged and never sent back to the page. The offline page and the desktop app keep them session-only.
-- The Electron window shows only the app's page; links open in the default browser (`electron/navigation.js`). Keep `contextIsolation` on and `nodeIntegration` off.
-- The built page loads nothing from the network: no external scripts, styles or fonts. Served by the hosted app, it talks only to its own origin (`connect-src 'self'`, ADR 0006).
-- Fonts are embedded under their licences (SIL OFL 1.1); add only fonts whose licence allows it.
+When Checks and the Proof check pass on its head and its description says what it contains and what was tested, mark your pull request ready and send the owner's orchestrating session "<slice> ready: <url>". That session reviews the diff and merges it (ADR 0005); slice sessions don't merge, and the owner doesn't approve pull requests. The merging session reads these protected areas line by line before merging: `electron/main.js`, `electron/preload.js` and `electron/navigation.js` (ADR 0003), `.github/workflows/`, `tools/crap.mjs` and `tools/quality-baseline.json` (the gates and the floors), and `.claude/`. Never push directly to `main`. One feature per pull request.
