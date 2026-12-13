@@ -12,6 +12,8 @@ server/lib/account.js
 server/lib/accounts.js
 server/lib/ai-keys-routes.js
 server/lib/ai-keys.js
+server/lib/ai-relay-routes.js
+server/lib/ai-relay.js
 server/lib/app.js
 server/lib/auth-routes.js
 server/lib/backup.js
