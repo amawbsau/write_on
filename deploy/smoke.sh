@@ -84,16 +84,21 @@ echo "smoke: the listening line says sealed"
 compose logs server | grep '"msg":"listening"' | grep -q '"pdf":"on"'
 
 # A second build that changes nothing, as `deploy.sh upgrade` makes when only the scripts changed:
-# Docker may give it new image ids, and Compose recreates nothing, so deploy.sh compares the
-# running images' content (layers and configuration) with the images just built (slice W10c).
-image_content() { docker image inspect -f '{{json .RootFS.Layers}} {{json .Config}}' "$1"; }
+# Docker's containerd image store gives it a new id and Compose recreates nothing, so deploy.sh
+# looks for the platform image each container runs in the image just built (slice W10c). The
+# same check here, on real Docker.
 compose build --quiet
 for service in server pdf; do
-  running=$(docker inspect -f '{{.Image}}' "$(compose ps -q "$service")")
-  [ "$(image_content "$running")" = "$(image_content "write_on-$service:local")" ] ||
-    { echo "smoke: after a rebuild that changed nothing, $service's image has other content than write_on-$service:local" >&2; exit 1; }
-  if [ "$running" = "$(docker image inspect -f '{{.Id}}' "write_on-$service:local")" ]; then same="the same id"; else same="a new id"; fi
-  echo "smoke: a rebuild that changed nothing gave write_on-$service:local $same and the running $service's content"
+  cid=$(compose ps -q "$service")
+  running=$(docker inspect -f '{{.Image}}' "$cid")
+  if [ "$running" = "$(docker image inspect -f '{{.Id}}' "write_on-$service:local")" ]; then
+    echo "smoke: a rebuild that changed nothing kept write_on-$service:local's id"
+    continue
+  fi
+  manifest=$(docker inspect -f '{{with .ImageManifestDescriptor}}{{.Digest}}{{end}}' "$cid")
+  [ -n "$manifest" ] && curl -s --unix-socket /var/run/docker.sock "http://docker/images/write_on-$service:local/json?manifests=1" | grep -qF "\"ID\":\"$manifest\"" ||
+    { echo "smoke: after a rebuild that changed nothing, write_on-$service:local doesn't hold the platform image $service runs (${manifest:-none recorded})" >&2; exit 1; }
+  echo "smoke: a rebuild that changed nothing gave write_on-$service:local a new id holding the platform image $service runs"
 done
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep '^write_on-' | sed 's/^/smoke: image /'
 for image in write_on-server:local write_on-pdf:local; do

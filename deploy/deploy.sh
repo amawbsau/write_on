@@ -147,12 +147,17 @@ probe_session() {
   ok "https://$domain/api/session answers 200"
 }
 
-# An image's content: its layers and its configuration. A rebuild that changed nothing has the same
-# content, though Docker may give it a new id (its containerd image store does, slice W10c).
-image_content() { docker image inspect -f '{{json .RootFS.Layers}} {{json .Config}}' "$1" 2>/dev/null; }
+# The platform images (manifests) the image tagged $1 holds, as Docker's API lists them (curl, as
+# Docker's own CLI doesn't): {"ID":"sha256:…","Kind":"image",…}. Empty from a Docker without them.
+image_manifests() {
+  curl -s --max-time 10 --unix-socket "${DOCKER_SOCKET:-/var/run/docker.sock}" "http://docker/images/$1/json?manifests=1" 2>/dev/null || true
+}
 
 # Whether service $1 runs the image Compose has just built: prints ✓ and returns 0 if it runs that
-# image, or one with the same content (Compose recreated nothing); else returns 1.
+# image, or the same platform image under a new id, else returns 1. Docker's containerd image store
+# gives a rebuild that changed nothing a new id (its provenance attestation is new each time), and
+# Compose rightly recreates nothing; the old id can't then be inspected, but the container records
+# the platform image it runs, which the new image still holds (slice W10c).
 runs_built_image() {
   cid=$(compose ps -q "$1")
   [ -n "$cid" ] || return 1
@@ -162,8 +167,8 @@ runs_built_image() {
     ok "$1 is running the image just built ($(printf '%s' "$3" | cut -c8-19))"
     return
   fi
-  built=$(image_content "$4")
-  [ -n "$built" ] && [ "$(image_content "$3")" = "$built" ] || return 1
+  manifest=$(docker inspect -f '{{with .ImageManifestDescriptor}}{{.Digest}}{{end}}' "$cid" 2>/dev/null || true)
+  [ -n "$manifest" ] && image_manifests "$4" | grep -qF "\"ID\":\"$manifest\"" || return 1
   ok "$1 is running the current build (unchanged since the last start)"
 }
 

@@ -242,6 +242,7 @@ test('a cached rebuild with new image ids and the same content, recreating nothi
   assert.match(run.out, /Upgrade complete\.\n$/);
   assert.doesNotMatch(run.out, /✗/);
   assert.doesNotMatch(run.calls, /--force-recreate/);
+  assert.match(run.calls, /^curl -s --max-time 10 --unix-socket \/var\/run\/docker\.sock http:\/\/docker\/images\/write_on-pdf:local\/json\?manifests=1$/m, 'the platform images, from Docker\'s API');
   var forced = upgrade(fx, ['--force'], { STUB_IMAGES: 'rebuilt' });
   assert.equal(forced.code, 0, forced.out);
   assert.match(forced.out, /✓ The server didn't need restarting/);

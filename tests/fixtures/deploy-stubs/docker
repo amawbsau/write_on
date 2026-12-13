@@ -3,7 +3,7 @@
 # deploy/backup.sh make, as STUB_* says, and logs each call to $STUB_LOG.
 # STUB_IMAGES says what `compose up -d --build` does to the containers (slice W10c):
 #   recreated (the default)  recreates both on the image just built: the same id
-#   rebuilt                  a cached rebuild with new ids and the same content; nothing recreated
+#   rebuilt                  a cached rebuild with new ids and the same platform image; nothing recreated
 #   stale                    nothing recreated though the content differs; --force-recreate fixes it
 #   stuck                    as stale, and still the older image after --force-recreate
 # What has been recreated is kept in $STUB_LOG.d, which the tests empty before each run.
@@ -61,22 +61,21 @@ if [ "$1" = compose ]; then
 fi
 case "$1 $2" in
   "inspect -f")
-    # A container: running, its image's id, the image it was made from.
+    # A container: running, its image's id and the image it was made from; or the platform image
+    # (manifest) it runs, as Docker's containerd image store records it.
     service=${4#cid-}; service=${service%-new}
     case "$4" in
       *-new) [ "$images" = stuck ] && id=old || id=new ;;
       *) id=old ;;
     esac
-    echo "true sha256:$id$service write_on-$service:local" ;;
-  "image inspect")
-    # An image's id ({{.Id}}) or its content (its layers and configuration); a tag is the image
-    # just built. A rebuild that changed nothing has the same layers as before.
-    case "$5" in write_on-*:local) service=${5#write_on-}; service=${service%:local}; id=new ;; sha256:new*) service=${5#sha256:new}; id=new ;; sha256:old*) service=${5#sha256:old}; id=old ;; *) echo "Error: No such image: $5" >&2; exit 1 ;; esac
-    case "$4" in
-      '{{.Id}}') echo "sha256:$id$service" ;;
-      *) if [ "$id" = old ] && [ "$images" != rebuilt ]; then layer=l0; else layer=l1; fi
-        echo "[\"sha256:$layer$service\"] {\"Cmd\":[\"node\",\"$service.js\"]}" ;;
+    case "$3" in
+      *ImageManifestDescriptor*) if [ "$id" = old ] && [ "$images" != rebuilt ]; then echo "sha256:m0$service"; else echo "sha256:m1$service"; fi ;;
+      *) echo "true sha256:$id$service write_on-$service:local" ;;
     esac ;;
+  "image inspect")
+    # The id of the image just built (a tag). A rebuild that changed nothing holds the same
+    # platform image, m1 (the curl stub lists it), under a new id.
+    case "$5" in write_on-*:local) service=${5#write_on-}; echo "sha256:new${service%:local}" ;; *) echo "Error: No such image: $5" >&2; exit 1 ;; esac ;;
   "image prune") printf 'Deleted Images:\ndeleted: sha256:cccc\n\nTotal reclaimed space: 1.2GB\n' ;;
   *) echo "stub docker: unexpected: $*" >&2; exit 64 ;;
 esac
