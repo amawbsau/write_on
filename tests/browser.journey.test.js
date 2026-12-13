@@ -2426,3 +2426,65 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
     }
   }
 });
+
+// L1 (issue #21, from #42's CM5 notes): Settings' small notes, statuses, subheads and keys used
+// --wo-ink-muted, which falls short of 4.5:1 in Midnight blue. Every word Settings shows, in
+// every section, is readable on its own background in all five themes. The marker samples are
+// left out: they are aria-hidden and copy the page's own marks.
+test('in all five themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await clickById(page, 'settingsBtn');
+      var tabs = await page.$$eval('#settingsSections [role="tab"]', function (ns) { return ns.map(function (n) { return n.id; }); });
+      assert.ok(tabs.length >= 6, themes[t] + ': every section is visited');
+      var low = [];
+      var measured = 0;
+      for (var i = 0; i < tabs.length; i += 1) {
+        await page.click('#' + tabs[i]);
+        var seen = await page.evaluate(function () {
+          function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+          function lum(c) {
+            return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+              .reduce(function (sum, v, k) { return sum + v * [0.2126, 0.7152, 0.0722][k]; }, 0);
+          }
+          function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+          function background(node) {
+            for (var n = node; n; n = n.parentElement) {
+              var bg = getComputedStyle(n).backgroundColor;
+              if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+            }
+            return 'rgb(255, 255, 255)';
+          }
+          var texts = Array.prototype.filter.call(document.querySelectorAll('#settingsModal *'), function (n) {
+            var own = Array.prototype.some.call(n.childNodes, function (c) { return c.nodeType === 3 && c.nodeValue.trim(); });
+            return own && n.checkVisibility() && !n.closest('[aria-hidden="true"]');
+          });
+          return {
+            count: texts.length,
+            low: texts.map(function (n) {
+              return { text: n.textContent.trim().slice(0, 40), ratio: contrast(getComputedStyle(n).color, background(n)) };
+            }).filter(function (c) { return c.ratio < 4.5; })
+          };
+        });
+        measured += seen.count;
+        low = low.concat(seen.low.map(function (c) { return tabs[i] + ': "' + c.text + '" ' + c.ratio.toFixed(2); }));
+      }
+      assert.ok(measured > 60, themes[t] + ': the notes were measured (' + measured + ')');
+      assert.deepEqual(low, [], themes[t] + ': below 4.5:1');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});

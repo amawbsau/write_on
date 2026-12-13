@@ -2792,6 +2792,16 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   line-height: 1.45;
 }
 
+/*
+ * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
+ * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
+ * a hovered section. The rest of the page keeps Midnight blue's own.
+ */
+html[data-theme="jason-midnight"] .wo-settings-modal {
+  --wo-ink-muted: #958c96;
+  --wo-ink-soft: #958c96;
+}
+
 /* The glossary's note (issue #42, CM4): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
 .wo-setting-note.wo-glossary-note {
   color: var(--wo-ink);
