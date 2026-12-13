@@ -112,6 +112,12 @@
         return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
       }
     },
+    opener: {
+      rank: 4,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     phrase: {
       rank: 3,
       remedy: REMEDIES.show,
@@ -185,6 +191,7 @@
     { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
     { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
+    { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -272,6 +279,10 @@
     });
   }
 
+  function fromOpener(o) {
+    return { lens: 'rhythm', kind: 'opener', blockId: o.blockId, match: o.words, severity: 'info', question: o.question };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -288,7 +299,8 @@
    * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph) and the jargon (WriteOnJargon.find,
    * CM4: one card a paragraph) and the figures with nothing to compare them with
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
-   * about, whose question gains "compared with what?"). A lens left out adds nothing.
+   * about, whose question gains "compared with what?") and the rhythm view's repeated openers
+   * (WriteOnRhythm.measure, writing help item 3: one card a paragraph). A lens left out adds nothing.
    */
   /** A lens's findings, each made by from; none for a lens left out. */
   function each(lenses, id, from) {
@@ -308,7 +320,8 @@
     });
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
-      each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims));
+      each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
+      each(lenses, 'rhythm', fromOpener));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];

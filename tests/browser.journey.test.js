@@ -1127,6 +1127,103 @@ test('on a phone, the benefit card and the you-vs-we meter fit and read well in 
   }
 });
 
+// Writing help, item 3 (issue #22): on a phone, the rhythm view's bars sit beside each paragraph
+// inside the screen, the text beside them keeps its room, and the Lab's rhythm line, its key and a
+// repeated-opener card fit and read well in every theme.
+test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm line and opener card read well in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'I woke early. I made tea. I read the paper. Then the long post came through the door at last, ' +
+        'with a parcel that had been sent from very far away and had taken weeks and weeks and weeks to arrive here at all.');
+      await clickById(page, 'labToggleBtn');
+      await page.evaluate(function () {
+        document.getElementById('craftCadenceToggle').closest('details').open = true;
+      });
+      await page.check('#craftCadenceToggle');
+      await page.waitForSelector('#rhythmView:not(.wo-hidden)');
+      await page.waitForSelector('#labFindingsList [data-lens="rhythm"]');
+      var lab = await page.evaluate(function () {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var texts = [
+          document.getElementById('rhythmSummary'),
+          document.querySelector('.wo-rhythm-key li'),
+          document.querySelector('#labFindingsList [data-lens="rhythm"] .wo-card-text')
+        ];
+        var parts = texts.concat([document.getElementById('rhythmView'), document.getElementById('rhythmLongestBtn')]);
+        return {
+          outside: parts.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
+          contrasts: texts.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
+          summary: texts[0].textContent
+        };
+      });
+      assert.deepEqual(lab.outside, [], themes[t] + ': the rhythm line, its key and the card are inside the screen');
+      lab.contrasts.forEach(function (c) {
+        assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+      });
+      assert.match(lab.summary, /sentences, [\d.]+ words on average; the longest is \d+ words, in ¶ \d+\.$/);
+      await clickById(page, 'labToggleBtn');
+      var rails = await page.evaluate(function () {
+        var out = [];
+        document.querySelectorAll('.wo-block').forEach(function (block) {
+          var rail = block.querySelector('.wo-cadence-rail');
+          var text = block.querySelector('.wo-editable');
+          if (!rail || !text) return;
+          var r = rail.getBoundingClientRect();
+          var e = text.getBoundingClientRect();
+          var rows = Array.prototype.map.call(rail.querySelectorAll('.wo-cadence-bar-row'), function (row) { return row.getBoundingClientRect(); });
+          out.push({
+            inside: r.left >= 0 && r.right <= window.innerWidth,
+            barsInside: rows.every(function (b) { return b.left >= r.left && b.right <= r.right + 0.5; }),
+            bars: rows.length,
+            textBeside: e.left >= r.right && e.right <= window.innerWidth,
+            textWidth: e.width
+          });
+        });
+        return { rails: out, pageFits: document.documentElement.scrollWidth <= window.innerWidth };
+      });
+      assert.ok(rails.rails.length >= 1, themes[t] + ': a rail beside each paragraph');
+      assert.ok(rails.rails.some(function (r) { return r.bars === 4; }), themes[t] + ': a bar per sentence');
+      rails.rails.forEach(function (r, i) {
+        assert.ok(r.inside, themes[t] + ': rail ' + i + ' is inside the screen');
+        assert.ok(r.barsInside, themes[t] + ': rail ' + i + '’s bars and lengths stay in the rail');
+        assert.ok(r.textBeside, themes[t] + ': paragraph ' + i + '’s text sits beside its rail, inside the screen');
+        assert.ok(r.textWidth >= 205, themes[t] + ': paragraph ' + i + ' keeps room for its text: ' + r.textWidth);
+      });
+      assert.ok(rails.pageFits, themes[t] + ': nothing is wider than the screen');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 // Clear writing and marketing, CM4 (issue #42): with the checks on, a jargon card and a "compared
 // with what?" card fit a phone and read well in every theme, and "Edit the gloss" opens the
 // glossary in Settings, focused, where its label, field and note fit and read well too.

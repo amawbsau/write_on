@@ -3580,7 +3580,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   gap: 3px;
   margin-right: 10px;
   padding-top: 6px;
-  width: 54px;
+  width: 58px;
   flex-shrink: 0;
   user-select: none;
 }
@@ -3598,9 +3598,70 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   opacity: 0.72;
 }
 
-.wo-cadence-bar.is-mono {
+/* The rhythm view's marks (writing help, item 3): a run of short sentences, a run of much the
+   same length, a repeated opener and the longest. The Lab's key under its switch shows each. */
+.wo-cadence-bar.is-short-run {
+  background: var(--wo-lens-rhythm);
+  opacity: 1;
+}
+
+.wo-cadence-bar.is-even {
   background: var(--wo-accent);
   opacity: 0.95;
+}
+
+.wo-cadence-bar.is-opener {
+  outline: 1px solid var(--wo-ink);
+  outline-offset: 1px;
+}
+
+.wo-cadence-bar.is-longest {
+  height: 6px;
+  opacity: 1;
+}
+
+/* On a phone the rail is narrower and its bars shorter, so the text keeps most of its room. */
+@media (max-width: 600px) {
+  .wo-cadence-rail {
+    width: 44px;
+    margin-right: 6px;
+  }
+
+  .wo-cadence-rail .wo-cadence-bar {
+    max-width: 24px;
+  }
+}
+
+.wo-rhythm-view {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-rhythm-summary {
+  margin: 0 0 6px;
+  line-height: 1.4;
+}
+
+.wo-rhythm-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: var(--wo-ink);
+}
+
+.wo-rhythm-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-rhythm-key .wo-cadence-bar {
+  display: inline-block;
+  width: 18px;
 }
 
 .wo-cadence-len {
@@ -3687,6 +3748,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-benefits: #4a4ad0;
   --wo-lens-jargon: #9a3f8c;
   --wo-lens-compare: #3f6f8f;
+  --wo-lens-rhythm: #56677a;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3707,6 +3769,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-benefits: #a0a0ff;
   --wo-lens-jargon: #e08ad0;
   --wo-lens-compare: #7fb4d8;
+  --wo-lens-rhythm: #a9bccf;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3726,6 +3789,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
 .wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
+.wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }

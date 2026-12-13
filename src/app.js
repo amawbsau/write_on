@@ -25,6 +25,7 @@
   var Claims = globalThis.WriteOnClaims;
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
+  var Rhythm = globalThis.WriteOnRhythm;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -102,7 +103,6 @@
     styleReport: null,
     echoReport: [],
     abstractReport: [],
-    cadenceReport: null,
     walkthroughActive: false,
     walkthroughIndex: 0,
     walkthroughLabel: '',
@@ -1425,11 +1425,6 @@
       state.labLensReport = null;
     }
 
-    if (state.craftCadence && Core.analyzeCadence) {
-      state.cadenceReport = Core.analyzeCadence(doc);
-    } else {
-      state.cadenceReport = null;
-    }
     if (state.craftAbstract && Core.analyzeAbstraction) {
       state.abstractReport = Core.analyzeAbstraction(doc);
     } else {
@@ -1652,46 +1647,57 @@
     }
   }
 
+  /** What each mark on a rhythm bar means: its flag in src/rhythm.js, its class and its words. */
+  var RHYTHM_MARKS = [
+    { flag: 'shortRun', className: 'is-short-run', text: 'one of a run of short sentences' },
+    { flag: 'evenRun', className: 'is-even', text: 'one of a run of sentences much the same length' },
+    { flag: 'opener', className: 'is-opener', text: 'opens like the sentence next to it' },
+    { flag: 'longest', className: 'is-longest', text: 'the longest in the draft' }
+  ];
+
+  /** One sentence's bar on the rhythm rail: a pixel a word, its marks as classes and in its title. */
+  function rhythmBar(s, idx) {
+    var marks = RHYTHM_MARKS.filter(function (m) { return s[m.flag]; });
+    var row = document.createElement('div');
+    row.className = 'wo-cadence-bar-row';
+    row.title = ['Sentence ' + (idx + 1) + ': ' + s.words + (s.words === 1 ? ' word' : ' words')].concat(
+      marks.map(function (m) { return m.text; })).join(', ');
+    var bar = document.createElement('div');
+    bar.className = ['wo-cadence-bar'].concat(marks.map(function (m) { return m.className; })).join(' ');
+    bar.style.width = Rhythm.barWidth(s.words) + 'px';
+    var len = document.createElement('span');
+    len.className = 'wo-cadence-len';
+    len.textContent = s.words + 'w';
+    row.appendChild(bar);
+    row.appendChild(len);
+    return row;
+  }
+
+  /**
+   * The rail beside a paragraph: the rhythm view's bar per sentence (writing help item 3, built on
+   * the Cadence & Breath Map's rail, which it replaces) and the Abstraction Thermometer's pill.
+   * While the rhythm view is on every paragraph but a rule has a rail, a heading's empty, so the
+   * text lines up.
+   */
   function renderBlockCadenceRail(blockEl, block) {
     var old = blockEl.querySelector('.wo-cadence-rail');
     if (old && old.parentNode) old.parentNode.removeChild(old);
-    if (!state.craftCadence && !state.craftAbstract) return;
-
-    var cadRow = null;
-    if (state.cadenceReport && Array.isArray(state.cadenceReport.blocks)) {
-      cadRow = state.cadenceReport.blocks.find(function (r) {
-        return r.blockId === block.id;
-      });
-    }
+    if (block.type === 'hr') return;
+    var rhythmOn = Boolean(state.craftCadence);
     var absRow = null;
-    if (Array.isArray(state.abstractReport)) {
+    if (state.craftAbstract && Array.isArray(state.abstractReport)) {
       absRow = state.abstractReport.find(function (a) {
         return a.blockId === block.id;
       });
     }
-    if (!cadRow && !absRow) return;
+    if (!rhythmOn && !absRow) return;
 
     var rail = document.createElement('div');
     rail.className = 'wo-cadence-rail';
-
-    if (cadRow && Array.isArray(cadRow.sentences)) {
-      cadRow.sentences.forEach(function (s, idx) {
-        var row = document.createElement('div');
-        row.className = 'wo-cadence-bar-row';
-        var bar = document.createElement('div');
-        bar.className =
-          'wo-cadence-bar' +
-          (cadRow.isMonotonous && cadRow.monoRange && idx >= cadRow.monoRange[0] && idx <= cadRow.monoRange[1]
-            ? ' is-mono'
-            : '');
-        bar.style.width = Math.max(6, Math.min(34, s.words)) + 'px';
-        var len = document.createElement('span');
-        len.className = 'wo-cadence-len';
-        len.textContent = s.words + 'w';
-        row.appendChild(bar);
-        row.appendChild(len);
-        rail.appendChild(row);
-      });
+    var row = rhythmOn ? Rhythm.forBlock(rhythmReport(activeDoc()), block.id) : null;
+    if (row) {
+      rail.setAttribute('aria-label', 'Sentence lengths');
+      row.sentences.forEach(function (s, idx) { rail.appendChild(rhythmBar(s, idx)); });
     }
 
     if (absRow) {
@@ -1725,8 +1731,6 @@
     var doc = activeDoc();
     if (!doc) return;
 
-    if (state.craftCadence && Core.analyzeCadence) state.cadenceReport = Core.analyzeCadence(doc);
-    else state.cadenceReport = null;
     if (state.craftAbstract && Core.analyzeAbstraction) state.abstractReport = Core.analyzeAbstraction(doc);
     else state.abstractReport = [];
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
@@ -1872,7 +1876,6 @@
       return;
     }
 
-    if (state.craftCadence && Core.analyzeCadence) state.cadenceReport = Core.analyzeCadence(doc);
     if (state.craftAbstract && Core.analyzeAbstraction) state.abstractReport = Core.analyzeAbstraction(doc);
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
       state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
@@ -5860,6 +5863,37 @@
     return Marketing.comparisons(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
   }
 
+  /** The headings' ids, part of the name of a lens report that leaves headings out. */
+  function headingKey(doc) {
+    return doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
+  }
+
+  /**
+   * The rhythm view (src/rhythm.js, writing help item 3) of the paragraphs less the headings, while
+   * it is on: each sentence's length, the runs, the repeated openers, the longest and the average.
+   */
+  function rhythmReport(doc) {
+    if (!state.craftCadence || !doc) return null;
+    return craftLensReport('rhythm ' + headingKey(doc), doc, function () {
+      return Rhythm.measure(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+    });
+  }
+
+  /** The rhythm view's line in the Lab: the sentences, their average and the longest, while it is on. */
+  function renderRhythmSummary() {
+    var doc = activeDoc();
+    var report = rhythmReport(doc);
+    el('rhythmView').classList.toggle('wo-hidden', !report);
+    if (!report) return;
+    el('rhythmSummary').textContent = Rhythm.summary(report, doc.blocks.map(function (b) { return b.id; }));
+    el('rhythmLongestBtn').classList.toggle('wo-hidden', !report.longest);
+  }
+
+  function showLongestSentence() {
+    var report = rhythmReport(activeDoc());
+    if (report && report.longest) focusAndPulseBlock(report.longest.blockId);
+  }
+
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
   function plainParagraphs(doc) {
     return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
@@ -5888,14 +5922,16 @@
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
     }
+    var rhythm = rhythmReport(doc);
+    if (rhythm) lenses.rhythm = rhythm.openers;
     if (Brief.checksOn(doc.meta)) {
       var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
-      var headingKey = doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
-      lenses.benefits = craftLensReport('benefits ' + headingKey, doc, function () { return benefitsFound(doc); });
+      var headings = headingKey(doc);
+      lenses.benefits = craftLensReport('benefits ' + headings, doc, function () { return benefitsFound(doc); });
       var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
-      lenses.jargon = craftLensReport('jargon ' + headingKey + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
-      lenses.compare = craftLensReport('compare ' + headingKey, doc, function () { return comparisonsFound(doc); });
+      lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
+      lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
     }
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
@@ -6327,6 +6363,7 @@
     renderTrimProposals();
     renderStyleGuidesSection();
     renderEchoRadarList();
+    renderRhythmSummary();
   }
 
   function renderTrimProposals() {
@@ -10517,6 +10554,7 @@
         renderPageBlocks();
       });
     }
+    el('rhythmLongestBtn').addEventListener('click', showLongestSentence);
     if (el('craftAbstractToggle')) {
       el('craftAbstractToggle').addEventListener('change', function (e) {
         state.craftAbstract = Boolean(e.target.checked);
