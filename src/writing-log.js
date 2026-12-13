@@ -4,7 +4,8 @@
  * stream, issue #26). It stays on the device and is never sent. "Words written" is the words added
  * in an edit, not the draft's length: a paste counts, and cutting text never takes words back off
  * the day. The daily goal, its bar and its once-a-day confetti read from it. Each day also keeps its
- * sprints (slice K3): { minutes, words, endedAt }.
+ * sprints (slice K3): { minutes, words, endedAt }. `recapShown` is the day the weekly recap was last
+ * shown (slice K4), present once it has been.
  */
 (function (root) {
   'use strict';
@@ -55,6 +56,16 @@
     return { days: {}, celebrated: '' };
   }
 
+  /** A new log with these days, keeping when the goal was celebrated and the recap shown. */
+  function withDays(log, days) {
+    return carryRecap({ days: days, celebrated: log.celebrated }, log);
+  }
+
+  function carryRecap(next, log) {
+    if (log.recapShown) next.recapShown = log.recapShown;
+    return next;
+  }
+
   function count(n) {
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   }
@@ -73,7 +84,7 @@
     drafts[docId] = (drafts[docId] || 0) + add;
     var days = Object.assign({}, log.days);
     days[key] = withGoal(withSprints({ words: day.words + add, drafts: drafts }, day.sprints), goal === undefined ? day.goal : goal);
-    return { days: days, celebrated: log.celebrated };
+    return withDays(log, days);
   }
 
   /** A day with its sprints (slice K3), when it has any. */
@@ -93,7 +104,7 @@
     day.sprints = (day.sprints || []).concat([sprint]);
     var days = Object.assign({}, log.days);
     days[key] = day;
-    return { days: days, celebrated: log.celebrated };
+    return withDays(log, days);
   }
 
   /** A day with its goal, normalised, when it has one (0 meaning no goal that day). */
@@ -119,7 +130,7 @@
     missing.forEach(function (key) {
       days[key] = withGoal(Object.assign({}, days[key]), goal);
     });
-    return { days: days, celebrated: log.celebrated };
+    return withDays(log, days);
   }
 
   function wordsOn(log, date) {
@@ -169,6 +180,10 @@
     return typeof value === 'number' ? normalizeGoal(value) : undefined;
   }
 
+  function isDay(value) {
+    return typeof value === 'string' && DAY.test(value);
+  }
+
   function readJson(raw) {
     try {
       return JSON.parse(raw);
@@ -186,7 +201,8 @@
     Object.keys(days).forEach(function (key) {
       if (DAY.test(key) && isObject(days[key])) log.days[key] = readDay(days[key]);
     });
-    if (typeof parsed.celebrated === 'string' && DAY.test(parsed.celebrated)) log.celebrated = parsed.celebrated;
+    if (isDay(parsed.celebrated)) log.celebrated = parsed.celebrated;
+    if (isDay(parsed.recapShown)) log.recapShown = parsed.recapShown;
     return log;
   }
 
@@ -213,7 +229,12 @@
   }
 
   function celebrate(log, date) {
-    return { days: log.days, celebrated: dayKey(date) };
+    return carryRecap({ days: log.days, celebrated: dayKey(date) }, log);
+  }
+
+  /** A new log marking the weekly recap (slice K4) shown on the day of `date`. */
+  function recapShown(log, date) {
+    return { days: log.days, celebrated: log.celebrated, recapShown: dayKey(date) };
   }
 
   /**
@@ -256,6 +277,7 @@
     reached: reached,
     dueCelebration: dueCelebration,
     celebrate: celebrate,
+    recapShown: recapShown,
     confettiPieces: confettiPieces
   };
 

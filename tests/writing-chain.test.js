@@ -202,3 +202,23 @@ test('the chain in words', function () {
   assert.equal(Chain.summary({ current: 1, longest: 9, unit: 'day' }), 'Current chain: 1 day · Longest: 9 days');
   assert.equal(Chain.summary({ current: 3, longest: 1, unit: 'week' }), 'Current chain: 3 weeks · Longest: 1 week');
 });
+
+// Slice K4: each day that adds to the chain keeps the chain's length that day, for milestones.
+
+test('by day: a day that keeps the chain has the chain\'s length that day; others have none', function () {
+  var log = logOf([[1, 500, 500], [2, 500, 500], [3, 10, 500], [4, 500, 500]]);
+  var h = Chain.history(log, opts(), at(12, 4));
+  assert.equal(h.days[key(12, 1)].chain, 1);
+  assert.equal(h.days[key(12, 2)].chain, 2);
+  assert.equal(h.days[key(12, 3)].chain, 0, 'a broken day has none');
+  assert.equal(h.days[key(12, 4)].chain, 1, 'the chain starts again');
+});
+
+test('by week: the day a week reaches its N days has the chain\'s length in weeks', function () {
+  var log = logOf([[1, 500, 500], [2, 500, 500], [3, 500, 500], [7, 500, 500], [8, 500, 500]]);
+  var h = Chain.history(log, opts({ by: 'week', weekDays: 2 }), at(12, 9));
+  assert.equal(h.days[key(12, 1)].chain, 0);
+  assert.equal(h.days[key(12, 2)].chain, 1, 'the first week counts on its second day');
+  assert.equal(h.days[key(12, 3)].chain, 0, 'a day after the week counted adds nothing');
+  assert.equal(h.days[key(12, 8)].chain, 2);
+});

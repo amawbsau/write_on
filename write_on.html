@@ -4814,6 +4814,73 @@ html[data-high-contrast="on"] select:focus-visible {
   color: var(--wo-ink-muted);
 }
 
+/* Milestones (slice K4): a quiet dot at the corner of a day in the chain calendar. */
+.wo-chain-milestone {
+  position: relative;
+}
+
+.wo-chain-milestone::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wo-ink);
+  box-shadow: 0 0 0 1.5px var(--wo-bg);
+}
+
+/* The weekly recap (slice K4): one card at the bottom corner, over the page and under dialogs; it fades
+   in, and with reduced motion the rule below takes the fade away. */
+.wo-recap-card {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 95;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--wo-border);
+  border-radius: 10px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  animation: wo-recap-in 0.4s ease-out;
+}
+
+@keyframes wo-recap-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.wo-recap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wo-recap-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wo-recap-week {
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-recap-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
 /* Sprints (slice K3): a slim bar along the bottom of the page, in the theme's accent, while one runs. */
 .wo-sprint-bar {
   position: fixed;
@@ -6582,6 +6649,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
+  <section id="recapCard" class="wo-recap-card wo-hidden" aria-labelledby="recapHeading">
+    <div class="wo-recap-head">
+      <h2 id="recapHeading">Last week</h2>
+      <button id="recapDismissBtn" class="wo-icon-btn" type="button" aria-label="Dismiss the weekly recap">×</button>
+    </div>
+    <p id="recapWeek" class="wo-recap-week"></p>
+    <ul id="recapLines" class="wo-recap-lines"></ul>
+  </section>
   <div id="appRoot" class="wo-app">
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
@@ -7395,6 +7470,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <li><span class="wo-chain-swatch wo-chain-wrote" aria-hidden="true"></span>Some writing</li>
             <li><span class="wo-chain-swatch wo-chain-rest" aria-hidden="true"></span>Rest day</li>
             <li><span class="wo-chain-swatch wo-chain-frozen" aria-hidden="true"></span>Freeze day</li>
+            <li id="chainMilestoneLegend" class="wo-hidden"><span class="wo-chain-swatch wo-chain-milestone" aria-hidden="true"></span>Milestone</li>
           </ul>
         </div>
       </div>
@@ -7880,6 +7956,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
                 <option value="120">2 minutes</option>
               </select>
             </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingMilestones" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingMilestonesNote" />
+              <label for="settingMilestones">Milestones in the chain calendar</label>
+            </div>
+            <p id="settingMilestonesNote" class="wo-setting-note">A quiet mark on the day a draft first reaches 1,000 words written, and on the days a chain reaches 7, 30 and 100.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingWeeklyRecap" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingWeeklyRecapNote" />
+              <label for="settingWeeklyRecap">Weekly recap on the first open of the week</label>
+            </div>
+            <p id="settingWeeklyRecapNote" class="wo-setting-note">One card with last week's words, days, longest sprint and most-worked draft; dismiss it and it stays away until next week.</p>
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
               <legend>Ask about</legend>
@@ -19758,7 +19844,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * stream, issue #26). It stays on the device and is never sent. "Words written" is the words added
  * in an edit, not the draft's length: a paste counts, and cutting text never takes words back off
  * the day. The daily goal, its bar and its once-a-day confetti read from it. Each day also keeps its
- * sprints (slice K3): { minutes, words, endedAt }.
+ * sprints (slice K3): { minutes, words, endedAt }. `recapShown` is the day the weekly recap was last
+ * shown (slice K4), present once it has been.
  */
 (function (root) {
   'use strict';
@@ -19809,6 +19896,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return { days: {}, celebrated: '' };
   }
 
+  /** A new log with these days, keeping when the goal was celebrated and the recap shown. */
+  function withDays(log, days) {
+    return carryRecap({ days: days, celebrated: log.celebrated }, log);
+  }
+
+  function carryRecap(next, log) {
+    if (log.recapShown) next.recapShown = log.recapShown;
+    return next;
+  }
+
   function count(n) {
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   }
@@ -19827,7 +19924,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     drafts[docId] = (drafts[docId] || 0) + add;
     var days = Object.assign({}, log.days);
     days[key] = withGoal(withSprints({ words: day.words + add, drafts: drafts }, day.sprints), goal === undefined ? day.goal : goal);
-    return { days: days, celebrated: log.celebrated };
+    return withDays(log, days);
   }
 
   /** A day with its sprints (slice K3), when it has any. */
@@ -19847,7 +19944,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     day.sprints = (day.sprints || []).concat([sprint]);
     var days = Object.assign({}, log.days);
     days[key] = day;
-    return { days: days, celebrated: log.celebrated };
+    return withDays(log, days);
   }
 
   /** A day with its goal, normalised, when it has one (0 meaning no goal that day). */
@@ -19873,7 +19970,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     missing.forEach(function (key) {
       days[key] = withGoal(Object.assign({}, days[key]), goal);
     });
-    return { days: days, celebrated: log.celebrated };
+    return withDays(log, days);
   }
 
   function wordsOn(log, date) {
@@ -19923,6 +20020,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return typeof value === 'number' ? normalizeGoal(value) : undefined;
   }
 
+  function isDay(value) {
+    return typeof value === 'string' && DAY.test(value);
+  }
+
   function readJson(raw) {
     try {
       return JSON.parse(raw);
@@ -19940,7 +20041,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     Object.keys(days).forEach(function (key) {
       if (DAY.test(key) && isObject(days[key])) log.days[key] = readDay(days[key]);
     });
-    if (typeof parsed.celebrated === 'string' && DAY.test(parsed.celebrated)) log.celebrated = parsed.celebrated;
+    if (isDay(parsed.celebrated)) log.celebrated = parsed.celebrated;
+    if (isDay(parsed.recapShown)) log.recapShown = parsed.recapShown;
     return log;
   }
 
@@ -19967,7 +20069,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   function celebrate(log, date) {
-    return { days: log.days, celebrated: dayKey(date) };
+    return carryRecap({ days: log.days, celebrated: dayKey(date) }, log);
+  }
+
+  /** A new log marking the weekly recap (slice K4) shown on the day of `date`. */
+  function recapShown(log, date) {
+    return { days: log.days, celebrated: log.celebrated, recapShown: dayKey(date) };
   }
 
   /**
@@ -20010,6 +20117,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     reached: reached,
     dueCelebration: dueCelebration,
     celebrate: celebrate,
+    recapShown: recapShown,
     confettiPieces: confettiPieces
   };
 
@@ -20131,7 +20239,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       var info = h.days[key];
       var canFreeze = chain > 0 && (spent[month] || 0) < opts.freezes;
       var outcome = dayOutcome(entry, info.rest, isToday, canFreeze);
-      if (outcome === 'kept') chain += 1;
+      if (outcome === 'kept') info.chain = chain += 1;
       if (outcome === 'break') chain = 0;
       if (outcome === 'freeze') {
         spent[month] = (spent[month] || 0) + 1;
@@ -20142,16 +20250,25 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     h.current = chain;
   }
 
-  function byWeek(log, opts, today, h) {
+  /** Each week from Monday: its days that met their goal, and the day it reached N of them. */
+  function weeksOf(log, opts, today) {
     var weeks = {};
     eachDay(log, today, function (date, key, entry) {
       var week = keyOf(monday(date));
-      weeks[week] = (weeks[week] || 0) + (met(entry) ? 1 : 0);
+      var w = weeks[week] || (weeks[week] = { met: 0, reachedOn: '' });
+      if (!met(entry)) return;
+      w.met += 1;
+      if (w.met === opts.weekDays) w.reachedOn = key;
     });
+    return weeks;
+  }
+
+  function byWeek(log, opts, today, h) {
+    var weeks = weeksOf(log, opts, today);
     var thisWeek = keyOf(monday(today));
     var chain = 0;
     Object.keys(weeks).sort().forEach(function (week) {
-      if (weeks[week] >= opts.weekDays) chain += 1;
+      if (weeks[week].reachedOn) h.days[weeks[week].reachedOn].chain = chain += 1;
       else if (week !== thisWeek) chain = 0;
       h.longest = Math.max(h.longest, chain);
     });
@@ -20160,12 +20277,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   /**
    * The chain as of today: each day from the first logged to today, with its mark, whether it is a
-   * rest day and whether it was frozen; the current and longest chain, in days or weeks.
+   * rest day and whether it was frozen, and the chain's length on a day that added to it (slice K4's
+   * milestones; 0 on other days); the current and longest chain, in days or weeks.
    */
   function history(log, opts, today) {
     var h = { days: {}, current: 0, longest: 0, unit: opts.by };
     eachDay(log, today, function (date, key, entry) {
-      h.days[key] = { mark: mark(entry), rest: opts.restDays.indexOf(date.getDay()) !== -1, frozen: false };
+      h.days[key] = { mark: mark(entry), rest: opts.restDays.indexOf(date.getDay()) !== -1, frozen: false, chain: 0 };
     });
     if (opts.by === 'week') byWeek(log, opts, today, h);
     else byDay(log, opts, today, h);
@@ -20356,6 +20474,194 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   root.WriteOnSprints = WriteOnSprints;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnSprints;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Milestones and the weekly recap
+ * Slice K4 of the Keep writing stream (issue #26), from the writing log (src/writing-log.js) and the
+ * chain (src/writing-chain.js). Milestones are quiet marks in the chain calendar: the day a draft's
+ * words written first reach 1,000, and the days a chain reaches 7, 30 and 100 (in its own unit, days
+ * or weeks). The recap is the week before this one, Monday to Sunday: words written, days written
+ * on, the longest sprint and the draft most worked on; it is due on the first open of a week. Pure:
+ * dates come as arguments, and drafts' titles through a function.
+ */
+(function (root) {
+  'use strict';
+
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DRAFT_WORDS = 1000;
+  var CHAINS = [7, 30, 100];
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function keyOf(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  function dateOf(key) {
+    var p = key.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2], 12);
+  }
+
+  function addDays(date, n) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
+  }
+
+  function monday(date) {
+    return addDays(date, -((date.getDay() + 6) % 7));
+  }
+
+  function plural(n, unit) {
+    return grouped(n) + ' ' + unit + (n === 1 ? '' : 's');
+  }
+
+  /** A whole number with its thousands grouped: 1,234. */
+  function grouped(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function addMark(marks, key, mark) {
+    (marks[key] = marks[key] || []).push(mark);
+  }
+
+  /** The day each draft's words written, added up from its first day, first reach 1,000. */
+  function draftMarks(log, marks) {
+    var totals = {};
+    Object.keys(log.days).sort().forEach(function (key) {
+      var drafts = log.days[key].drafts;
+      Object.keys(drafts).forEach(function (id) {
+        var before = totals[id] || 0;
+        totals[id] = before + drafts[id];
+        if (before < DRAFT_WORDS && totals[id] >= DRAFT_WORDS) addMark(marks, key, { kind: 'draft', docId: id });
+      });
+    });
+  }
+
+  /**
+   * The milestones, by day: { 'YYYY-MM-DD': [{ kind: 'chain', length, unit } | { kind: 'draft', docId }] },
+   * from the log and the chain's history (WriteOnWritingChain.history). Chains come first.
+   */
+  function marks(log, history) {
+    var result = {};
+    Object.keys(history.days).sort().forEach(function (key) {
+      var length = history.days[key].chain;
+      if (CHAINS.indexOf(length) !== -1) addMark(result, key, { kind: 'chain', length: length, unit: history.unit });
+    });
+    draftMarks(log, result);
+    return result;
+  }
+
+  function describeMark(mark, titleOf) {
+    if (mark.kind === 'chain') return 'Milestone: a ' + mark.length + '-' + mark.unit + ' chain.';
+    var title = titleOf(mark.docId);
+    return 'Milestone: the first 1,000 words in ' + (title ? '“' + title + '”' : 'a draft') + '.';
+  }
+
+  /** A day's milestones in words, for a screen reader and a tooltip; '' for none. */
+  function describeMarks(list, titleOf) {
+    return (list || []).map(function (mark) { return describeMark(mark, titleOf); }).join(' ');
+  }
+
+  /** The week before the week of `today`: its Monday and Sunday. */
+  function lastWeek(today) {
+    var start = addDays(monday(today), -7);
+    return { from: keyOf(start), to: keyOf(addDays(start, 6)) };
+  }
+
+  /** Whether the recap is due: not yet shown since this week's Monday. */
+  function recapDue(log, today) {
+    return !log.recapShown || log.recapShown < keyOf(monday(today));
+  }
+
+  /** The longer of two sprints: more minutes, then more words; the first on a tie. */
+  function longer(a, b) {
+    if (!a) return b;
+    if (b.minutes !== a.minutes) return b.minutes > a.minutes ? b : a;
+    return b.words > a.words ? b : a;
+  }
+
+  function weekDays(log, week) {
+    return Object.keys(log.days).sort().filter(function (key) {
+      return key >= week.from && key <= week.to;
+    }).map(function (key) { return log.days[key]; });
+  }
+
+  function mostWorked(drafts) {
+    var best = null;
+    Object.keys(drafts).forEach(function (id) {
+      if (!best || drafts[id] > best.words) best = { docId: id, words: drafts[id] };
+    });
+    return best;
+  }
+
+  /**
+   * The recap of last week (lastWeek): words written, days written on, the longest sprint
+   * ({ minutes, words } or null) and the draft most worked on ({ docId, words } or null); null for a
+   * week with no writing and no sprints.
+   */
+  function recap(log, today) {
+    var week = lastWeek(today);
+    var r = { from: week.from, to: week.to, words: 0, days: 0, sprint: null, draft: null };
+    var drafts = {};
+    var sprints = 0;
+    weekDays(log, week).forEach(function (entry) {
+      r.words += entry.words;
+      if (entry.words > 0) r.days += 1;
+      Object.keys(entry.drafts).forEach(function (id) { drafts[id] = (drafts[id] || 0) + entry.drafts[id]; });
+      (entry.sprints || []).forEach(function (s) {
+        sprints += 1;
+        r.sprint = longer(r.sprint, { minutes: s.minutes, words: s.words });
+      });
+    });
+    r.draft = mostWorked(drafts);
+    return r.words > 0 || sprints > 0 ? r : null;
+  }
+
+  function dayAndMonth(key) {
+    var date = dateOf(key);
+    return { day: date.getDate(), month: MONTHS[date.getMonth()] };
+  }
+
+  /** The recap's week in words: "7 to 13 December", or "30 November to 6 December". */
+  function weekTitle(r) {
+    var from = dayAndMonth(r.from);
+    var to = dayAndMonth(r.to);
+    var start = from.month === to.month ? String(from.day) : from.day + ' ' + from.month;
+    return start + ' to ' + to.day + ' ' + to.month;
+  }
+
+  /** The recap in lines: words, days, then the longest sprint and the most-worked draft when it has them. */
+  function recapLines(r, titleOf) {
+    var lines = [plural(r.words, 'word') + ' written', 'Wrote on ' + plural(r.days, 'day')];
+    if (r.sprint) lines.push('Longest sprint: ' + plural(r.sprint.minutes, 'minute') + ', ' + plural(r.sprint.words, 'word'));
+    if (r.draft) {
+      var title = titleOf(r.draft.docId);
+      lines.push('Most worked on: ' + (title ? '“' + title + '”' : 'a draft no longer here') + ', ' + plural(r.draft.words, 'word'));
+    }
+    return lines;
+  }
+
+  var WriteOnMilestones = {
+    DRAFT_WORDS: DRAFT_WORDS,
+    CHAINS: CHAINS,
+    keyOf: keyOf,
+    grouped: grouped,
+    marks: marks,
+    describeMarks: describeMarks,
+    lastWeek: lastWeek,
+    recapDue: recapDue,
+    recap: recap,
+    weekTitle: weekTitle,
+    recapLines: recapLines
+  };
+
+  root.WriteOnMilestones = WriteOnMilestones;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMilestones;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -21150,6 +21456,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
+  var Milestones = globalThis.WriteOnMilestones;
   var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
@@ -21205,6 +21512,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       sprints: false,
       nudge: false,
       nudgeAfter: 60,
+      // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
+      milestones: false,
+      weeklyRecap: false,
       // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
       phraseWatchList: [],
       phraseNeverCheck: [],
@@ -21522,6 +21832,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     state.settings.sprints = state.settings.sprints === true;
     state.settings.nudge = state.settings.nudge === true;
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
+    state.settings.milestones = state.settings.milestones === true;
+    state.settings.weeklyRecap = state.settings.weeklyRecap === true;
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
@@ -21735,8 +22047,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return row;
   }
 
-  /** One day of the grid: its number, its mark, and whether it rested, was frozen or is today. */
-  function chainDayCell(day, h, todayKey) {
+  /** One day of the grid: its number, its mark, whether it rested, was frozen or is today, and its milestones. */
+  function chainDayCell(day, h, todayKey, marks) {
     var td = document.createElement('td');
     var info = h.days[day.key] || { mark: '', rest: false, frozen: false };
     var dayOfWeek = new Date(day.key + 'T12:00:00').getDay();
@@ -21751,7 +22063,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     span.classList.toggle('wo-chain-frozen', info.frozen);
     span.classList.toggle('wo-chain-today', day.key === todayKey);
     if (day.key === todayKey) span.setAttribute('aria-current', 'date');
-    span.setAttribute('aria-label', WritingChain.describe(day.key, state.writingLog.days[day.key], { rest: rest, frozen: info.frozen }));
+    var label = WritingChain.describe(day.key, state.writingLog.days[day.key], { rest: rest, frozen: info.frozen });
+    var milestones = Milestones.describeMarks(marks[day.key], draftTitle);
+    span.classList.toggle('wo-chain-milestone', Boolean(milestones));
+    span.setAttribute('aria-label', milestones ? label + ' ' + milestones : label);
     span.title = span.getAttribute('aria-label');
     td.appendChild(span);
     return td;
@@ -21767,9 +22082,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var body = grid.tBodies[0];
     body.replaceChildren();
     var todayKey = WritingLog.dayKey(now);
+    var marks = state.settings.milestones ? Milestones.marks(state.writingLog, h) : {};
+    el('chainMilestoneLegend').classList.toggle('wo-hidden', !state.settings.milestones);
     WritingChain.monthGrid(chainMonth.year, chainMonth.month).forEach(function (week) {
       var row = document.createElement('tr');
-      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey)); });
+      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey, marks)); });
       body.appendChild(row);
     });
   }
@@ -21948,10 +22265,65 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
+  // Milestones and the weekly recap (slice K4).
+
+  /** A draft's title, for a milestone or the recap; '' for a draft no longer here. */
+  function draftTitle(docId) {
+    for (var i = 0; i < state.docs.length; i += 1) {
+      if (state.docs[i].id === docId) return state.docs[i].title || 'Untitled';
+    }
+    return '';
+  }
+
+  /** On the first open of a week, one recap card of last week, with the recap on and a week to show. */
+  function maybeShowRecap() {
+    if (!state.settings.weeklyRecap) return;
+    var now = new Date();
+    loadWritingLog(); // another window may have shown it since
+    if (!Milestones.recapDue(state.writingLog, now)) return;
+    var recap = Milestones.recap(state.writingLog, now);
+    if (!recap) return;
+    state.writingLog = WritingLog.recapShown(state.writingLog, now);
+    saveWritingLog();
+    el('recapWeek').textContent = Milestones.weekTitle(recap);
+    el('recapLines').replaceChildren.apply(el('recapLines'), Milestones.recapLines(recap, draftTitle).map(function (line) {
+      var li = document.createElement('li');
+      li.textContent = line;
+      return li;
+    }));
+    el('recapCard').classList.remove('wo-hidden');
+  }
+
+  function dismissRecap() {
+    var card = el('recapCard');
+    var hadFocus = card.contains(document.activeElement);
+    card.classList.add('wo-hidden');
+    if (hadFocus && el('pageView')) el('pageView').focus();
+  }
+
+  function bindMilestones() {
+    el('settingMilestones').addEventListener('change', function (e) {
+      state.settings.milestones = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('settingWeeklyRecap').addEventListener('change', function (e) {
+      state.settings.weeklyRecap = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('recapDismissBtn').addEventListener('click', dismissRecap);
+    el('recapCard').addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      dismissRecap();
+    });
+  }
+
   function syncSprintSettingsFields() {
     el('settingSprints').checked = state.settings.sprints;
     el('settingNudge').checked = state.settings.nudge;
     el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
+    el('settingMilestones').checked = state.settings.milestones;
+    el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
   }
 
   function saveSettings() {
@@ -32046,6 +32418,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     bindChainCalendar();
     bindSprints();
     bindNudge();
+    bindMilestones();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -33101,6 +33474,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     // After midnight the bar starts again: check the day whenever the page comes back.
     document.addEventListener('visibilitychange', renderGoalBar);
     window.addEventListener('focus', renderGoalBar);
+    // The first open of a week (or the page coming back in a new week) shows the recap.
+    maybeShowRecap();
+    document.addEventListener('visibilitychange', maybeShowRecap);
     labelShortcuts();
     renderShortcutsList();
     syncFaviconForColorScheme();

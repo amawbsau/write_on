@@ -109,7 +109,7 @@
       var info = h.days[key];
       var canFreeze = chain > 0 && (spent[month] || 0) < opts.freezes;
       var outcome = dayOutcome(entry, info.rest, isToday, canFreeze);
-      if (outcome === 'kept') chain += 1;
+      if (outcome === 'kept') info.chain = chain += 1;
       if (outcome === 'break') chain = 0;
       if (outcome === 'freeze') {
         spent[month] = (spent[month] || 0) + 1;
@@ -120,16 +120,25 @@
     h.current = chain;
   }
 
-  function byWeek(log, opts, today, h) {
+  /** Each week from Monday: its days that met their goal, and the day it reached N of them. */
+  function weeksOf(log, opts, today) {
     var weeks = {};
     eachDay(log, today, function (date, key, entry) {
       var week = keyOf(monday(date));
-      weeks[week] = (weeks[week] || 0) + (met(entry) ? 1 : 0);
+      var w = weeks[week] || (weeks[week] = { met: 0, reachedOn: '' });
+      if (!met(entry)) return;
+      w.met += 1;
+      if (w.met === opts.weekDays) w.reachedOn = key;
     });
+    return weeks;
+  }
+
+  function byWeek(log, opts, today, h) {
+    var weeks = weeksOf(log, opts, today);
     var thisWeek = keyOf(monday(today));
     var chain = 0;
     Object.keys(weeks).sort().forEach(function (week) {
-      if (weeks[week] >= opts.weekDays) chain += 1;
+      if (weeks[week].reachedOn) h.days[weeks[week].reachedOn].chain = chain += 1;
       else if (week !== thisWeek) chain = 0;
       h.longest = Math.max(h.longest, chain);
     });
@@ -138,12 +147,13 @@
 
   /**
    * The chain as of today: each day from the first logged to today, with its mark, whether it is a
-   * rest day and whether it was frozen; the current and longest chain, in days or weeks.
+   * rest day and whether it was frozen, and the chain's length on a day that added to it (slice K4's
+   * milestones; 0 on other days); the current and longest chain, in days or weeks.
    */
   function history(log, opts, today) {
     var h = { days: {}, current: 0, longest: 0, unit: opts.by };
     eachDay(log, today, function (date, key, entry) {
-      h.days[key] = { mark: mark(entry), rest: opts.restDays.indexOf(date.getDay()) !== -1, frozen: false };
+      h.days[key] = { mark: mark(entry), rest: opts.restDays.indexOf(date.getDay()) !== -1, frozen: false, chain: 0 };
     });
     if (opts.by === 'week') byWeek(log, opts, today, h);
     else byDay(log, opts, today, h);
