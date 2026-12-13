@@ -73,3 +73,20 @@ test('local keys: made once in the data directory, private, and read back after'
   assert.equal(again.current, first.current);
   assert.deepEqual(again.byId[again.current], first.byId[first.current]);
 });
+
+test('local keys for another use live in a file of their own, with an id of their own', function () {
+  var dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-keys-')), 'data');
+  var drafts = encryption.localKeys(dir);
+  var ai = encryption.localKeys(dir, encryption.LOCAL_AI_KEYS_FILE, 'local-ai');
+  assert.equal(ai.current, 'local-ai');
+  assert.equal((fs.statSync(path.join(dir, encryption.LOCAL_AI_KEYS_FILE)).mode & 0o777).toString(8), '600');
+  assert.notDeepEqual(ai.byId[ai.current], drafts.byId[drafts.current]);
+  assert.equal(encryption.localKeys(dir, encryption.LOCAL_AI_KEYS_FILE, 'local-ai').byId['local-ai'].equals(ai.byId['local-ai']), true);
+});
+
+test('aiKeysFor: the configured AI keys, or locally their own beside the database', function () {
+  var dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-keys-')), 'data');
+  var configured = encryption.parseKeys('a1:' + newKey(), 'WRITE_ON_AI_KEYS');
+  assert.equal(encryption.aiKeysFor({ aiKeys: configured, dataDir: dir }), configured);
+  assert.equal(encryption.aiKeysFor({ aiKeys: null, dataDir: dir }).current, 'local-ai');
+});

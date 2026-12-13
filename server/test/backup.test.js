@@ -41,6 +41,15 @@ test('backup keys are required, checked, and never one of the drafts keys', func
   assert.equal(backup.backupKeys(newKey('b3'), null).current, 'b3', 'locally, without drafts keys, nothing to compare');
 });
 
+test('backup keys are never one of the AI keys either', function () {
+  var drafts = parseKeys(newKey('d1'));
+  var ai = parseKeys(newKey('a1'), 'WRITE_ON_AI_KEYS');
+  var same = 'b1:' + ai.byId.a1.toString('base64');
+  assert.throws(function () { backup.backupKeys(same, drafts, ai); }, /WRITE_ON_BACKUP_KEYS key "b1" is also an AI keys key: give backups a key of their own/);
+  assert.equal(backup.backupKeys(newKey('b2'), drafts, ai).current, 'b2');
+  assert.equal(backup.backupKeys(newKey('b2'), drafts, null).current, 'b2');
+});
+
 test('a sealed backup opens with its key, and with a list that still holds it', function () {
   var keys = parseKeys(newKey('b1'));
   var later = parseKeys(newKey('b2') + ',b1:' + keys.byId.b1.toString('base64'));

@@ -4,8 +4,8 @@ The hosted, multi-user Write_On ([ADR 0006](../docs/adr/0006-a-hosted-multi-user
 `write_on.html` at `/`, answers `/api/health`, and since slice W2 has accounts: invitations,
 passkey sign-in, recovery codes and sessions; since W3, drafts with every version kept, encrypted
 at rest; since W8, account settings (passkeys, recovery codes, signing out everywhere, export,
-deleting the account) and, for admins, invitations listed and revoked. The page uses them from W4
-onwards. It has its
+deleting the account) and, for admins, invitations listed and revoked; since W6s, stored AI keys,
+encrypted under a key of their own. The page uses them from W4 onwards. It has its
 own `package.json` and lockfile: the page and the desktop app ship nothing of it.
 
 ```bash
@@ -35,10 +35,11 @@ and exits 1.
 | `WRITE_ON_OIDC_ISSUER`, `WRITE_ON_OIDC_CLIENT_ID` | | Authentik's issuer URL (https) and client id, needed for `oidc` (`lib/provider-oidc.js` says how to set Authentik up) |
 | `WRITE_ON_TRUST_PROXY` | | `1` behind Caddy: rate limits key on the last `X-Forwarded-For` address instead of the socket's |
 | `WRITE_ON_DRAFT_KEYS` | local keys | The keys drafts are sealed with: `<id>:<32 bytes, base64>`, comma-separated, the first sealing new text ("Encryption at rest"). Required in production; locally, unset, the server makes `local-draft-keys` in the data directory |
-| `WRITE_ON_BACKUP_KEYS` | | Only for `backup.js` and `restore.js`: the keys backups are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` (the first seals, the rest open older backups). Never a drafts key |
+| `WRITE_ON_AI_KEYS` | local keys | The keys stored AI keys are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` ("Stored AI keys"). Never a drafts key. Required in production; locally, unset, the server makes `local-ai-keys` in the data directory |
+| `WRITE_ON_BACKUP_KEYS` | | Only for `backup.js` and `restore.js`: the keys backups are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` (the first seals, the rest open older backups). Never a drafts key or an AI keys key |
 | `WRITE_ON_BACKUP_DIR` | `backups` beside the data directory | Where `backup.js` writes (`/backups` in the container) |
 | `WRITE_ON_BACKUP_KEEP` | `14` | How many backups `backup.js` keeps there; `0` keeps every one |
-| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR` and `WRITE_ON_DRAFT_KEYS` required |
+| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR`, `WRITE_ON_DRAFT_KEYS` and `WRITE_ON_AI_KEYS` required |
 
 Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
 
@@ -162,6 +163,83 @@ What they do, and why:
   never a code, a passkey id, a session or any text. Tests named `security: ...` in
   `test/account-routes.test.js` hold these rules.
 
+## Stored AI keys
+
+A signed-in person may keep their AI provider keys on the server ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md),
+section 7), one per provider: `anthropic`, `gemini` or `openai`, the providers the page asks a key
+for (Ollama runs on the person's own machine and needs none). The offline page and the desktop app
+keep keys for the session only, as before. All JSON, every route signed in (401 `not_signed_in`
+otherwise), and changes need this origin and `X-Write-On: 1` like every other.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/ai-keys` | | `{ keys: [{ provider, savedAt }] }`, by provider; never a key |
+| `PUT /api/ai-keys` | `{ provider, key }` | `{ key: { provider, savedAt } }`: saved, replacing any key for that provider; 400 `bad_provider`, or `bad_key` unless 8 to 1,000 printable characters without spaces |
+| `DELETE /api/ai-keys/key?provider=` | | `{ deleted: true }`; 404 when none is saved |
+
+What they do, and why:
+
+- **No response ever carries a key**, not even to its owner: the hosted page's AI calls go
+  through the server ("The AI relay", below), which opens the key there (`lib/ai-keys.js`, `key`).
+- **Sealed at rest** with AES-256-GCM under `WRITE_ON_AI_KEYS`, a key of its own: never a drafts
+  key (the server refuses to start with one) nor a backup key. The owner's id and the provider
+  are bound in as associated data, so a sealed key copied into another row won't open.
+- **Saving and deleting are rate-limited** per client like sign-in: ten a minute (429 with
+  `Retry-After`). Listing isn't.
+- **Deleted with the account** (`ON DELETE CASCADE`, then overwritten by `secure_delete`), and
+  **left out of the export**, which holds only drafts.
+- **Never logged:** `ai key saved` and `ai key deleted` name the user's id and the provider,
+  nothing more. Tests named `security: ...` in `test/ai-keys-routes.test.js` hold these rules,
+  among them that a key never appears in the database file, the log or any response.
+
+Make the key like the drafts key, and keep a copy in the password manager with the others
+([`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md), step 6); losing it loses only the stored AI keys,
+which people can save again.
+
+```bash
+echo "WRITE_ON_AI_KEYS=a$(date +%Y%m):$(openssl rand -base64 32)"
+```
+
+## The AI relay
+
+Served from the app's origin, the page may talk only to that origin (`connect-src 'self'`), so its
+AI calls come here and the server makes them with the person's stored key ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md),
+sections 3 and 7; `lib/ai-relay.js`). The key never leaves the server. Signed in only, and, like
+every change, with this origin and `X-Write-On: 1`.
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/ai/relay` | `{ provider, call, model?, body? }` | `{ ok, status, text }`: the provider's own status and reply text |
+
+- **`call`** is `generate` (the page's prompt: `body` is the JSON object the page sends the
+  provider today, `src/core.js`'s `buildProviderHttpCall`) or `models` (the provider's model list:
+  no `body`). **`model`** is needed only for Gemini's `generate`, where it goes in the path: letters,
+  digits, `.`, `_` and `-`, at most 100 characters. Anthropic and OpenAI take the model in `body`.
+- **Fixed hosts and paths, nothing chosen by the request**: the server builds every URL itself.
+
+  | Provider | Host | `generate` | `models` | Key sent as |
+  |---|---|---|---|---|
+  | `anthropic` | `api.anthropic.com` | `POST /v1/messages` | `GET /v1/models` | `x-api-key`, with `anthropic-version: 2023-06-01` |
+  | `gemini` | `generativelanguage.googleapis.com` | `POST /v1beta/models/<model>:generateContent` | `GET /v1beta/models` | `x-goog-api-key` (never in the URL) |
+  | `openai` | `api.openai.com` | `POST /v1/chat/completions` | `GET /v1/models` | `Authorization: Bearer` |
+
+  Redirects are refused. **Ollama is not relayed**: it runs on the writer's own machine at a URL
+  they give, which the server can't reach and mustn't be told to fetch. What the hosted page does
+  about Ollama (`connect-src 'self'` refuses a direct call) is for W6's page slice and the owner.
+- **A provider's refusal is not the relay's**: a wrong key, an unknown model or a provider's rate
+  limit comes back as `200 { ok: false, status, text }`, so the page reads it as it reads a reply it
+  fetched itself. The relay's own answers are errors as elsewhere: 400 `bad_provider`, `bad_call`,
+  `bad_model` or `bad_body`; 409 `no_key` (no key saved for that provider); 413 `too_large` (a
+  body over 2 MiB); 429 with `Retry-After`; 502 `provider_unreachable` or `reply_too_large` (a reply
+  over 2 MiB); 504 `provider_timeout` (no whole reply within a minute).
+- **Rate-limited per person**: thirty calls a minute.
+- **Never logged**: `ai relayed` names the user's id, the provider, the call and the provider's
+  status; `ai relay failed` the same with the error. Never the key, the body or the reply. Tests
+  named `security: ...` in `test/ai-relay-routes.test.js` and `test/ai-relay.test.js` hold these
+  rules; the tests never reach a provider (the server's tests hand it a stub, and the test
+  helper refuses every outbound request otherwise).
+- **The server needs outbound HTTPS** to those three hosts, and nothing else does.
+
 ## Encryption at rest
 
 Each version's title and text are sealed with AES-256-GCM (`lib/encryption.js`) under a key from
@@ -205,6 +283,9 @@ first. Deploying, the nightly schedule and off-site copies are in
 3. Once it reports none left under an older key, drop the old key from the setting and restart.
    Keep the old key with the backups made before the rotation, which still need it.
 
+`WRITE_ON_AI_KEYS` rotates the same way: new key first, restart, `node server/rekey.js` (it
+reseals the stored AI keys after the drafts, and says how many), then drop the old key.
+
 A row whose key is missing can't be opened: the request fails with 500 and the log names the key
 id it needs (never a key).
 
@@ -218,18 +299,20 @@ id it needs (never a key).
 | `lib/headers.js` | The security headers on every response |
 | `lib/log.js` | JSON logging with secrets redacted |
 | `lib/http.js` | Errors with an HTTP status, the JSON body reader (64 KiB), the client's address |
-| `lib/db.js` | The SQLite database (`node:sqlite`) and its migrations (`PRAGMA user_version`): users, identities, passkeys, recovery codes, invitations, sessions; drafts, versions and history settings |
+| `lib/db.js` | The SQLite database (`node:sqlite`) and its migrations (`PRAGMA user_version`): users, identities, passkeys, recovery codes, invitations, sessions; drafts, versions and history settings; stored AI keys |
 | `lib/tokens.js` | Random tokens, recovery codes, and their hashes |
 | `lib/sessions.js` | The session cookie |
 | `lib/rate-limit.js` | Per-client rate limits |
 | `lib/accounts.js` | Invitations, registration, sign-in, recovery, adding a passkey |
 | `lib/auth-routes.js` | The sign-in API |
 | `lib/providers.js`, `lib/provider-passkey.js`, `lib/provider-oidc.js` | The provider seam, passkeys (SimpleWebAuthn), the OIDC stub |
-| `lib/encryption.js` | The drafts keys, sealing and opening text (AES-256-GCM) |
+| `lib/encryption.js` | The drafts and AI keys keys, sealing and opening text (AES-256-GCM) |
 | `lib/drafts-db.js`, `lib/drafts.js`, `lib/drafts-routes.js` | The drafts' queries (each by user id), drafts and history, the drafts API |
 | `lib/account.js`, `lib/account-routes.js` | Account settings, export and deletion; listing and revoking invitations; their API |
+| `lib/ai-keys.js`, `lib/ai-keys-routes.js` | Stored AI keys, sealed under their own key; their API |
+| `lib/ai-relay.js`, `lib/ai-relay-routes.js` | The AI relay: a person's call to their provider's fixed host with their stored key; its API |
 | `invite.js` | Makes an invitation from the command line |
-| `rekey.js` | Reseals every version under the current key, after a rotation |
+| `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |
 | `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |
 | `test/` | Its tests (`node:test`); `architecture.test.js` keeps the server standalone |
 

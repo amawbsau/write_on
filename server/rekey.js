@@ -1,33 +1,48 @@
 'use strict';
 
-// Reseals every draft version under the current drafts key, after a rotation (server/README.md,
-// "Rotating the drafts key"):
+// Reseals every draft version under the current drafts key, and every stored AI key under the
+// current AI keys key, after a rotation (server/README.md, "Rotating the drafts key"):
 //   WRITE_ON_DRAFT_KEYS="<new id>:<new key>,<old id>:<old key>" node server/rekey.js
 // It reads the same settings as the server, works in batches (each its own transaction, so it
 // can be stopped and run again), and prints how many versions it resealed; never a key or text.
-// Once it reports none left, the old key can be dropped from WRITE_ON_DRAFT_KEYS.
+// Once it reports none left, the old key can be dropped from WRITE_ON_DRAFT_KEYS (or
+// WRITE_ON_AI_KEYS, rotated the same way).
 var loadConfig = require('./lib/config.js').loadConfig;
 var db = require('./lib/db.js');
 var encryption = require('./lib/encryption.js');
 var createDrafts = require('./lib/drafts.js').createDrafts;
+var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
+
+/** Reseals in batches until nothing is left under an older key: the number resealed. */
+function resealAll(sealable) {
+  var total = 0;
+  var step;
+  do {
+    step = sealable.reseal();
+    total += step.resealed;
+  } while (step.remaining > 0 && step.resealed > 0);
+  return total;
+}
+
+function plural(n, one, many) {
+  return n + ' ' + (n === 1 ? one : many);
+}
 
 function run(env, write) {
   var config = loadConfig(env);
   var keys = encryption.keysFor(config);
+  var aiKeys = encryption.aiKeysFor(config);
   var store = db.openDatabase(db.databaseFile(config));
-  var total = 0;
+  var total, aiTotal;
   try {
-    var drafts = createDrafts({ db: store, keys: keys });
-    var step;
-    do {
-      step = drafts.reseal();
-      total += step.resealed;
-    } while (step.remaining > 0 && step.resealed > 0);
+    total = resealAll(createDrafts({ db: store, keys: keys }));
+    aiTotal = resealAll(createAiKeys({ db: store, keys: aiKeys }));
   } finally {
     store.close();
   }
-  write('Resealed ' + total + ' version' + (total === 1 ? '' : 's') + ' under key "' + keys.current + '"; none is left under an older key.\n');
-  return { resealed: total, keyId: keys.current };
+  write('Resealed ' + plural(total, 'version', 'versions') + ' under key "' + keys.current + '"; none is left under an older key.\n');
+  write('Resealed ' + plural(aiTotal, 'AI key', 'AI keys') + ' under key "' + aiKeys.current + '"; none is left under an older key.\n');
+  return { resealed: total, keyId: keys.current, aiKeys: { resealed: aiTotal, keyId: aiKeys.current } };
 }
 
 if (require.main === module) {
@@ -39,4 +54,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { run: run };
+module.exports = { run: run, resealAll: resealAll };

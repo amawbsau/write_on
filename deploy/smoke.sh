@@ -56,7 +56,7 @@ wait_healthy
 curl -fsk https://localhost/api/health | grep -q '"status":"ok"'
 echo "smoke: healthy over HTTPS"
 
-compose logs server | grep '"msg":"listening"' | grep -q '"drafts":"sealed"'
+compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep -q '"ai":"sealed"'
 echo "smoke: the listening line says sealed"
 
 compose exec -T server node invite.js --admin | grep -q '^https://localhost/#invite='
