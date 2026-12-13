@@ -4,37 +4,47 @@
  * whole app, for how much markup the page shows. Write is the text only; Edits the author's own
  * changes (alternatives, ghosts, takes); Review everything, the Lab's and the checks' findings
  * included. Hiding never removes anything: the page's root carries one class the stylesheet reads.
+ * Skim (issue #42, slice CM5) is a fourth mode, offered only while Settings turns Skim view on: the
+ * page gives way to what a skimmer sees (src/skim.js), and no marks.
  */
 (function (root) {
   'use strict';
 
   var MODES = ['write', 'edits', 'review'];
-  var LABELS = { write: 'Write', edits: 'Edits', review: 'Review' };
-  var MEANS = { write: 'text only', edits: 'your changes', review: 'everything' };
+  var SKIM = 'skim';
+  var WITH_SKIM = MODES.concat(SKIM);
+  var LABELS = { write: 'Write', edits: 'Edits', review: 'Review', skim: 'Skim' };
+  var MEANS = { write: 'text only', edits: 'your changes', review: 'everything', skim: 'what a skimmer sees' };
 
   // What each mode shows. Edits is the author's own changes; Review adds what the app found.
   var OWN = ['alternatives', 'ghosts', 'takes'];
   var FOUND = ['findings', 'spelling', 'lab'];
-  var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND) };
+  var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND), skim: [] };
 
   // Midnight blue starts plain, as its reference does; the other themes show everything, as the
   // page did before the modes.
   var FIRST_RUN = { 'jason-midnight': 'write' };
 
-  /** A known mode, or null. */
-  function normalize(mode) {
-    return MODES.indexOf(mode) === -1 ? null : mode;
+  /** The modes offered: Skim joins the three while Skim view is on in Settings. */
+  function modes(skimOn) {
+    return skimOn ? WITH_SKIM : MODES;
+  }
+
+  /** A known mode, or null; Skim only while it is on. */
+  function normalize(mode, skimOn) {
+    return modes(skimOn).indexOf(mode) === -1 ? null : mode;
   }
 
   /** The mode in use: the stored one, else the theme's first-run mode, else Review. */
-  function resolve(stored, theme) {
-    return normalize(stored) || FIRST_RUN[theme] || 'review';
+  function resolve(stored, theme, skimOn) {
+    return normalize(stored, skimOn) || FIRST_RUN[theme] || 'review';
   }
 
-  /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, Write. */
-  function next(mode) {
-    var at = MODES.indexOf(mode);
-    return MODES[(at + 1) % MODES.length];
+  /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, (Skim,) Write. */
+  function next(mode, skimOn) {
+    var list = modes(skimOn);
+    var at = list.indexOf(mode);
+    return list[(at + 1) % list.length];
   }
 
   function label(mode) {
@@ -62,13 +72,15 @@
   }
 
   /** The switch's title: the mode on, what it shows, and the next press. */
-  function switchTitle(mode) {
-    return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode)];
+  function switchTitle(mode, skimOn) {
+    return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
   }
 
   var WriteOnViewMode = {
     MODES: MODES,
-    ROOT_CLASSES: MODES.map(rootClass),
+    SKIM: SKIM,
+    ROOT_CLASSES: WITH_SKIM.map(rootClass),
+    modes: modes,
     normalize: normalize,
     resolve: resolve,
     next: next,

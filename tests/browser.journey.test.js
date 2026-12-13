@@ -3047,3 +3047,117 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
     }
   });
 });
+
+// Clear writing and marketing, CM5 (issue #42): Skim view, turned on in Settings, fits a phone and
+// reads well in every theme, its questions included; its lines take the keyboard with a focus
+// ring; and Settings' switch and note for it fit and read well too.
+test('on a phone, Skim view and its Settings switch fit and read well in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await clickById(page, 'settingsBtn');
+      await page.waitForSelector('#settingsModal:not(.wo-hidden) #settingSkimView');
+      var measure = function (ids) {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var nodes = ids.map(function (sel) { return document.querySelector(sel); });
+        return {
+          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
+          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+          contrasts: nodes.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
+        };
+      };
+      var settingsLook = await page.evaluate(measure, ['label[for="settingSkimView"]', '#settingSkimViewNote']);
+      await page.click('label[for="settingSkimView"]');
+      await page.keyboard.press('Escape');
+      await page.evaluate(function () {
+        var App = window.WriteOnApp;
+        var draft = window.WriteOnCore.parseWorkingMarkdown(
+          'The Joneses bought their 1930s semi in 2015. Ten years on, it is warm for a fraction of the **bills**.\n\n' +
+          '## The team\n\nOur directors met at university in 1998, and have built forty-two low-energy homes across the north of England since then. They like cycling.\n',
+          { title: 'A Passivhaus retrofit in Leeds, ten years on' });
+        draft.meta = { clearWriting: true, brief: { oneThing: 'A Passivhaus retrofit keeps the house warm for a fraction of the heating bills.' } };
+        App.getState().docs.unshift(draft);
+        App.switchDraft(draft.id);
+        App.setViewMode('skim');
+      });
+      await page.waitForSelector('#skimView .wo-skim-ask');
+      assert.equal(await page.isVisible('#editorContainer'), false, themes[t] + ': the page gives way to the skim');
+      var skimLook = await page.evaluate(measure, [
+        '#skimView .wo-skim-title', '#skimView .wo-skim-one', '#skimView .wo-skim-first .wo-skim-go',
+        '#skimView .wo-skim-label', '#skimView .wo-skim-ask', '#skimView .wo-skim-heading .wo-skim-go'
+      ]);
+      [settingsLook, skimLook].forEach(function (look) {
+        assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
+        assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+        look.contrasts.forEach(function (c) {
+          assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+        });
+      });
+      await page.focus('#skimView .wo-skim-first .wo-skim-go');
+      await page.keyboard.press('Tab');
+      var ring = await page.evaluate(function () {
+        var a = document.activeElement;
+        return { inSkim: Boolean(a.closest('#skimView')), outline: getComputedStyle(a).outlineStyle };
+      });
+      assert.ok(ring.inSkim, themes[t] + ': Tab moves along the skim');
+      assert.notEqual(ring.outline, 'none', themes[t] + ': with a focus ring');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('#editorContainer .wo-block.is-pulse');
+      var from = themes[t] === 'jason-midnight' ? 'write' : 'review';
+      assert.equal(await page.evaluate(function () { return window.WriteOnApp.getViewMode(); }), from, themes[t] + ': back on the page, in the mode it came from');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+// The owner's decision (issue #42): at 1100 to 1279 px Skim is in the More sheet's View row, as
+// the top bar is full there; from 1280 px it sits in the top bar's switch beside the others.
+test('Skim is in the More sheet’s View row from 1100 to 1279 px and in the top bar from 1280 px', async function () {
+  var opened = await openApp({ width: 1200, height: 800 });
+  try {
+    var page = opened.page;
+    await page.evaluate(function () {
+      var box = document.getElementById('settingSkimView');
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    assert.equal(await page.isVisible('#viewModeSwitch [data-mode="skim"]'), false, 'not in the full top bar');
+    await clickById(page, 'mobileMoreBtn');
+    await page.waitForSelector('#mobileViewModeSwitch [data-mode="skim"]', { state: 'visible' });
+    await page.click('#mobileViewModeSwitch [data-mode="skim"]');
+    assert.equal(await page.evaluate(function () { return window.WriteOnApp.getViewMode(); }), 'skim');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForSelector('#viewModeSwitch [data-mode="skim"][aria-checked="true"]', { state: 'visible' });
+    assert.deepEqual(opened.errors, []);
+  } finally {
+    await opened.context.close();
+  }
+});
