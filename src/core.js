@@ -2601,7 +2601,7 @@
           },
           body: JSON.stringify({
             model: model,
-            max_tokens: 512,
+            max_tokens: (cfg && cfg.maxTokens) || 512,
             system: systemPrompt,
             messages: [{ role: 'user', content: userPrompt }]
           })

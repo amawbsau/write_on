@@ -1261,3 +1261,10 @@ test('requestAiText asks the provider with the given prompts and gives back its 
   assert.equal(await Core.requestAiText({ provider: 'mystery', apiKey: 'k' }, 'S', 'U', transport), '', 'an unknown provider has no call');
   assert.deepEqual(sent, []);
 });
+
+test('an Anthropic call asks for 512 tokens unless the caller asks for more (the reader’s report)', function () {
+  var cfg = { provider: 'anthropic', apiKey: 'k', model: 'claude-x' };
+  assert.equal(JSON.parse(Core.buildProviderHttpCall(cfg, 's', 'u').options.body).max_tokens, 512);
+  var more = Object.assign({ maxTokens: 1500 }, cfg);
+  assert.equal(JSON.parse(Core.buildProviderHttpCall(more, 's', 'u').options.body).max_tokens, 1500);
+});

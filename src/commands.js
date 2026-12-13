@@ -30,6 +30,7 @@
     command('overflow.extras', 'Actions', 'Overflow: new card and margin notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes' }),
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
     command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { hint: 'Spine', keys: 'Mod+Shift+X' }),
+    command('tools.readersReport', 'Actions', 'Reader’s report from your AI', [], { run: 'readersReport', words: 'ai comments' }),
     command('tools.outlinePanel', 'Actions', 'Outline panel: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'spine paragraph job notes flags' }),
     command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { hint: 'Spoken Ear', keys: 'Mod+Shift+P' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { hint: 'Spoken Ear', words: 'read aloud listen speak caret' }),

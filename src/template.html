@@ -555,6 +555,20 @@
           </div>
         </details>
 
+        <details id="labReader" class="wo-lab-fold">
+          <summary>Reader’s report</summary>
+          <div class="wo-lab-section">
+            <p class="wo-reader-intro">Sends this draft to your AI provider (Settings, AI), which says what it takes the piece to be saying and comments on up to five phrases it quotes. Feedback only: no wording is shown, whatever it sends back.</p>
+            <button id="readerReportBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Ask for a reader’s report</button>
+            <p id="readerReportStatus" class="wo-reader-status" aria-live="polite"></p>
+            <div id="readerReportBody" class="wo-reader-body wo-hidden">
+              <div class="wo-lab-section-title">What this piece is saying</div>
+              <p id="readerReportSaying" class="wo-reader-saying"></p>
+              <ol id="readerReportList" class="wo-reader-list" aria-label="The reader’s comments"></ol>
+            </div>
+          </div>
+        </details>
+
         <details class="wo-lab-fold">
           <summary>Trim</summary>
           <div class="wo-lab-section">

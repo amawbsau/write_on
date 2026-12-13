@@ -84,3 +84,25 @@ test('answers missing their lists, or a phrase, are read as empty', function () 
   assert.deepEqual(FeedbackOnly.styleReview({ source: 'openai' }, ON).findings, []);
   assert.equal(FeedbackOnly.trims({ source: 'openai', proposals: [{ replacement: 'x' }] }, ON).proposals[0].wordsSaved, 0);
 });
+
+test('a reader report never carries wording, whatever the setting: only the quote and the comment stay', function () {
+  var res = {
+    saying: 'Timber outlasts brick.',
+    comments: [
+      { quote: 'Here is why', comment: 'Why?', suggestion: 'Here is the reason' },
+      { quote: 'damp', comment: 'Damp?', replacement: 'wet', rewrite: 'Wet rots walls' },
+      { quote: 'walls', comment: 'Which?', blockId: 'b3' },
+      'not an object',
+      null
+    ]
+  };
+  var out = FeedbackOnly.report(res);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.comments)), [
+    { quote: 'Here is why', comment: 'Why?' },
+    { quote: 'damp', comment: 'Damp?' },
+    { quote: 'walls', comment: 'Which?' }
+  ]);
+  assert.equal(out.dropped, 2);
+  assert.equal(out.saying, 'Timber outlasts brick.');
+  assert.deepEqual(JSON.parse(JSON.stringify(FeedbackOnly.report(null))), { saying: '', comments: [], dropped: 0 });
+});
