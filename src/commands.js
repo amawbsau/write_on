@@ -63,7 +63,7 @@
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
-    command('publish.ghost', 'Publish', 'Publish to gwilym.blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
+    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),

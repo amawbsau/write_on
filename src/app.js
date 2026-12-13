@@ -72,7 +72,7 @@
       model: '',
       baseUrl: 'http://localhost:11434',
       ghost: {
-        siteUrl: 'https://gwilym.blog',
+        siteUrl: '',
         adminApiKey: '',
         proxyUrl: ''
       },
@@ -10243,7 +10243,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Publish Studio (gwilym.blog Ghost & LinkedIn), Popovers & Edge Multi-Select
+   * Publish Studio (Ghost & LinkedIn), Popovers & Edge Multi-Select
    * ------------------------------------------------------------------------*/
 
   function openExternalUrl(url) {
@@ -10386,9 +10386,25 @@
     if (el('pubPanelLinkedin')) el('pubPanelLinkedin').classList.toggle('wo-hidden', !isLinkedin);
   }
 
+  /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
+  function blogName() {
+    return Core.ghostBlogName(el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value : '');
+  }
+
+  /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
+  function refreshBlogLabels() {
+    var name = blogName();
+    var tab = el('pubTabGhost');
+    if (tab) tab.textContent = (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)';
+    var send = el('sendGhostBtn');
+    if (send && !send.disabled) send.textContent = 'Send to ' + name;
+    var draft = el('ghostStatusSelect') ? el('ghostStatusSelect').querySelector('option[value="draft"]') : null;
+    if (draft) draft.textContent = 'Save as Draft on ' + name + ' (Default)';
+  }
+
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
-      siteUrl: el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value.trim() || 'https://gwilym.blog' : 'https://gwilym.blog',
+      siteUrl: el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value.trim() : '',
       adminApiKey: el('ghostApiKeyInput') ? el('ghostApiKeyInput').value.trim() : '',
       proxyUrl: el('ghostProxyUrlInput') ? el('ghostProxyUrlInput').value.trim() : '',
       defaultStatus: el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'
@@ -10411,7 +10427,8 @@
 
     var gCfg = state.settings.ghost || {};
     var gp = doc.meta.ghostPost || {};
-    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').value = gCfg.siteUrl || 'https://gwilym.blog';
+    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').value = gCfg.siteUrl || '';
+    refreshBlogLabels();
     if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = gCfg.adminApiKey || '';
     if (el('ghostProxyUrlInput')) el('ghostProxyUrlInput').value = gCfg.proxyUrl || '';
     if (el('ghostTitleInput')) el('ghostTitleInput').value = doc.title || 'Untitled';
@@ -10467,6 +10484,7 @@
     ensureDocMeta(doc);
     readPublishFieldsToSettings();
     var o = overrides || {};
+    if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('ghostSiteUrlInput')) el('ghostSiteUrlInput').focus();
     var gp = doc.meta.ghostPost || {};
     var useExisting =
       o.updateExisting !== undefined
@@ -10775,6 +10793,7 @@
     if (el('pubTabLinkedin')) {
       el('pubTabLinkedin').addEventListener('click', function () { switchPublishTab('linkedin'); });
     }
+    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').addEventListener('input', refreshBlogLabels);
     ['ghostSiteUrlInput', 'ghostApiKeyInput', 'ghostProxyUrlInput', 'ghostStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
       var node = el(id);
       if (node) {
@@ -10811,7 +10830,7 @@
     if (el('sendGhostBtn')) {
       el('sendGhostBtn').addEventListener('click', async function () {
         var btn = el('sendGhostBtn');
-        var prev = btn.textContent;
+        var name = blogName();
         btn.disabled = true;
         btn.textContent = 'Sending…';
         try {
@@ -10819,13 +10838,13 @@
           var resBox = el('ghostPublishResult');
           renderPublishResultLink(
             resBox,
-            res.status === 'published' ? 'Published to gwilym.blog!' : 'Saved Draft on gwilym.blog!',
+            res.status === 'published' ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
             res.editorUrl,
             'Open in Ghost Editor',
             res.status === 'published' ? res.url : '',
             res.status === 'published' ? 'View Live Post' : ''
           );
-          showToast(res.status === 'published' ? 'Published to gwilym.blog' : 'Saved Ghost draft');
+          showToast(res.status === 'published' ? 'Published to ' + name : 'Saved Ghost draft');
         } catch (err) {
           var errBox = el('ghostPublishResult');
           if (errBox) {
@@ -10835,7 +10854,7 @@
           showToast(err && err.message ? err.message : 'Ghost publish failed');
         } finally {
           btn.disabled = false;
-          btn.textContent = prev || 'Send to gwilym.blog';
+          refreshBlogLabels();
         }
       });
     }

@@ -3137,6 +3137,9 @@
     getGhostCorsConfigSnippet: function (origin) {
       return Publish ? Publish.getGhostCorsConfigSnippet(origin) : '';
     },
+    ghostBlogName: function (siteUrl) {
+      return Publish ? Publish.ghostBlogName(siteUrl) : 'your blog';
+    },
     escapeLinkedinCommentary: function (text) {
       return Publish ? Publish.escapeLinkedinCommentary(text) : String(text == null ? '' : text);
     },

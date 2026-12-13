@@ -182,7 +182,7 @@
           </div>
         </div>
 
-        <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to gwilym.blog or LinkedIn">Publish…</button>
+        <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
       </div>
     </header>
 
@@ -857,7 +857,7 @@
       </div>
     </div>
 
-    <!-- Publish Studio Modal (gwilym.blog Ghost & LinkedIn) -->
+    <!-- Publish Studio Modal (Ghost & LinkedIn) -->
     <div id="chainModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="chainHeading">
       <div class="wo-modal wo-chain-modal">
         <div class="wo-modal-head">
@@ -1105,7 +1105,7 @@
         </section>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
-          <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">gwilym.blog (Ghost)</button>
+          <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
           <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn Post</button>
         </div>
 
@@ -1114,7 +1114,7 @@
             <h3>Ghost Admin Connection</h3>
             <div class="wo-setting-row">
               <label for="ghostSiteUrlInput">Blog URL</label>
-              <input id="ghostSiteUrlInput" type="text" placeholder="https://gwilym.blog" />
+              <input id="ghostSiteUrlInput" type="text" placeholder="https://your-blog.example" />
             </div>
             <div class="wo-setting-row">
               <label for="ghostApiKeyInput">Admin API Key</label>
@@ -1135,7 +1135,7 @@
             <div class="wo-setting-row">
               <label for="ghostStatusSelect">Publish Mode</label>
               <select id="ghostStatusSelect">
-                <option value="draft" selected>Save as Draft on gwilym.blog (Default)</option>
+                <option value="draft" selected>Save as Draft on your blog (Default)</option>
                 <option value="published">Publish Immediately</option>
               </select>
             </div>
@@ -1166,7 +1166,7 @@
           <details id="ghostCorsDetails" class="wo-cors-details">
             <summary>Browser Publishing / CORS Help (for direct browser writes from write_on.html)</summary>
             <p class="wo-setting-note">
-              <strong>gwilym.blog already allows <code>http://localhost</code> out of the box!</strong>
+              <strong>Your Ghost blog may already allow <code>http://localhost</code> out of the box.</strong>
               Double-clicking <code>write_on.html</code> as a local <code>file://</code> file sends <code>Origin: null</code>, which Ghost blocks.
               For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
               Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
@@ -1182,7 +1182,7 @@
           <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
           <div class="wo-modal-foot">
             <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
-            <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to gwilym.blog</button>
+            <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
           </div>
         </div>
 
@@ -1301,10 +1301,10 @@
               <select id="settingFont">
                 <option value="serif">Editorial Serif (Charter / Georgia)</option>
                 <option value="sans">Clean Sans (System UI)</option>
-                <option value="mono">Typewriter Mono (Video Style)</option>
-                <option value="alegreya">Alegreya Sans + Small Caps (gwilym.blog)</option>
-                <option value="source-sans">Source Sans 3 (gwilym.blog)</option>
-                <option value="inter-mono">Inter + Mono Meta (gwilym.blog)</option>
+                <option value="mono">Typewriter Mono</option>
+                <option value="alegreya">Alegreya Sans + Small Caps (humanist sans)</option>
+                <option value="source-sans">Source Sans 3 (plain sans)</option>
+                <option value="inter-mono">Inter + Mono Meta (sans, mono details)</option>
               </select>
             </div>
             <div class="wo-setting-row wo-setting-choices">

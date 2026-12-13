@@ -28,10 +28,11 @@ var SOURCES = /37signals|jason|gwilym|tufte|marginalia|video|blog|default/i;
 
 test('the themes are five swatches, each named by its look and with its paper, ink and accent', function () {
   assert.deepEqual(View.THEMES.map(function (t) { return t.id; }), ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark']);
-  assert.deepEqual(View.THEMES.map(function (t) { return t.name; }), ['Warm paper', 'Dark paper', 'Midnight blue', 'Ivory', 'Charcoal']);
+  assert.deepEqual(View.THEMES.map(function (t) { return t.name; }), ['Light, warm paper', 'Dark, warm paper', 'Dark, midnight blue', 'Light, ivory with red', 'Dark, charcoal with rose']);
   View.THEMES.forEach(function (t) {
     ['paper', 'ink', 'accent'].forEach(function (k) { assert.match(t[k], /^#[0-9a-f]{6}$/, t.id + ' ' + k); });
     assert.doesNotMatch(t.name, SOURCES);
+    assert.match(t.name, /^(Light|Dark), /, t.id + ' says whether it is light or dark');
   });
   var papers = View.THEMES.map(function (t) { return t.paper; });
   assert.equal(new Set(papers).size, 5, 'five different papers');
@@ -54,7 +55,7 @@ test('the markers are seven examples, named plainly', function () {
 // Slice 13: in the desktop app, "System" follows the system's light or dark.
 test('"System" is Warm paper in light and Dark paper in dark; every other theme is itself', function () {
   assert.equal(View.SYSTEM_THEME.id, 'system');
-  assert.equal(View.SYSTEM_THEME.name, 'System');
+  assert.equal(View.SYSTEM_THEME.name, 'Match the system');
   ['paper', 'ink', 'accent'].forEach(function (k) { assert.match(View.SYSTEM_THEME[k], /^#[0-9a-f]{6}$/); });
   assert.equal(View.resolveTheme('system', false), 'light');
   assert.equal(View.resolveTheme('system', true), 'dark');
