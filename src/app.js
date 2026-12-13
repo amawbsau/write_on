@@ -7992,21 +7992,19 @@
   }
 
   /**
-   * Write each shortcut beside the controls that run it, from the registry: into a menu item's
-   * <kbd>, or at the end of a toolbar button's tooltip.
+   * Write each shortcut beside the controls that run or show it, from the registry (the browser's
+   * own keys included): into a menu item's <kbd>, or at the end of a button's tooltip.
    */
   function labelShortcuts() {
-    Commands.COMMANDS.forEach(function (cmd) {
-      if (!cmd.keys) return;
-      cmd.controls.forEach(function (id) {
-        var node = el(id);
-        if (!node) return;
-        var kbd = node.querySelector('kbd');
-        if (kbd) kbd.textContent = shortcutLabel(cmd.keys);
-        else if (node.title && node.title.indexOf('(' + shortcutLabel(cmd.keys) + ')') === -1) {
-          node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
-        }
-      });
+    Commands.keyLabels(Commands.COMMANDS).forEach(function (entry) {
+      var node = el(entry.control);
+      if (!node) return;
+      var label = shortcutLabel(entry.keys);
+      var kbd = node.querySelector('kbd');
+      if (kbd) kbd.textContent = label;
+      else if (node.title && node.title.indexOf('(' + label + ')') === -1) {
+        node.title = node.title + ' (' + label + ')';
+      }
     });
   }
 
