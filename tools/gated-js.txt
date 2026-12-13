@@ -45,6 +45,7 @@ src/account.js
 src/ai-keys.js
 src/alternatives.js
 src/brief.js
+src/channel-preview.js
 src/claims.js
 src/commands.js
 src/consistency.js
