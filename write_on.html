@@ -7590,8 +7590,10 @@ html.wo-mode-skim .wo-page-footer-actions {
   cursor: pointer;
 }
 
-.wo-skim-go:hover {
-  background: var(--wo-chrome-hover);
+@media (hover: hover) and (pointer: fine) {
+  .wo-skim-go:hover {
+    background: var(--wo-chrome-hover);
+  }
 }
 
 .wo-skim-go:focus-visible {
