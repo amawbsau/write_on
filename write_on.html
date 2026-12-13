@@ -3893,6 +3893,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-slips: #a83a6a;
   --wo-lens-phrases: #5a6e1f;
   --wo-lens-claims: #2e7d4f;
+  --wo-lens-benefits: #4a4ad0;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3910,6 +3911,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-slips: #e07aa6;
   --wo-lens-phrases: #a8c060;
   --wo-lens-claims: #6cc28f;
+  --wo-lens-benefits: #a0a0ff;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3926,6 +3928,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
 .wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
 .wo-lens-claims { --wo-lens: var(--wo-lens-claims); }
+.wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -5973,6 +5976,53 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   overflow-wrap: anywhere;
 }
 
+/* The Marketing meter (issue #42, CM3): "you" against "we". Small text uses --wo-ink (CM2: muted ink fell short of 4.5:1). */
+.wo-lab-marketing {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-lab-marketing-title {
+  font-weight: 600;
+}
+
+.wo-you-we {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wo-you-we-label,
+.wo-you-we-counts {
+  flex: none;
+  white-space: nowrap;
+}
+
+.wo-you-we-bar {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--wo-border-strong);
+}
+
+.wo-you-we-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+}
+
+.wo-you-we-text {
+  margin: 0;
+  line-height: 1.4;
+}
+
 .wo-modal-head-actions {
   display: flex;
   align-items: center;
@@ -6395,6 +6445,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
             <span class="wo-backed-claims-label">Backed in this draft</span>
             <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
+          </div>
+          <div id="labMarketing" class="wo-lab-marketing wo-hidden" role="group" aria-labelledby="labMarketingTitle">
+            <div id="labMarketingTitle" class="wo-lab-marketing-title">Marketing</div>
+            <div class="wo-you-we">
+              <span class="wo-you-we-label" id="labYouWeLabel">You vs we</span>
+              <div id="labYouWe" class="wo-you-we-bar" role="meter" aria-labelledby="labYouWeLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="labYouWeFill" class="wo-you-we-fill"></span></div>
+              <span id="labYouWeCounts" class="wo-you-we-counts"></span>
+            </div>
+            <p id="labYouWeText" class="wo-you-we-text"></p>
           </div>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
@@ -15897,6 +15956,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return out;
   }
 
+  /** Every figure in text, sourced or not: { index, words }. Also read by src/marketing-checks.js (CM3). */
+  function figures(text) {
+    var out = [];
+    var m;
+    FIGURE.lastIndex = 0;
+    while ((m = FIGURE.exec(String(text))) !== null) out.push({ index: m.index, words: m[0] });
+    return out;
+  }
+
   var BY_ID = {};
   LISTS.forEach(function (l) { BY_ID[l.id] = l; });
 
@@ -15950,6 +16018,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     MAX_LENGTH: MAX_LENGTH,
     MAX_BACKED: MAX_BACKED,
     find: find,
+    figures: figures,
     backed: backed,
     withBacked: withBacked,
     withoutBacked: withoutBacked
@@ -15958,6 +16027,176 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   root.WriteOnClaims = WriteOnClaims;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnClaims;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On marketing checks (clear writing and marketing, slice CM3, issue #42)
+ * Feature or benefit: a sentence that states a spec or a feature (a figure with a unit, "it has",
+ * "it offers", "features", a building-performance term such as MVHR or triple glazing) and says
+ * nothing of what it means for the reader is asked "so what does that let them do or feel?". A
+ * benefit in the sentence itself, or in the sentence before or after it in the same paragraph,
+ * answers it ("0.3 ACH, so there are no draughts"), which keeps false alarms low.
+ *
+ * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
+ *
+ * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
+ * matcher (WriteOnPhraseLists.find), with this module's lists in its shape. Pure: src/app.js reads
+ * the draft and draws the cards and the meter.
+ */
+(function (root) {
+  'use strict';
+
+  var PhraseLists = root.WriteOnPhraseLists || (typeof require === 'function' ? require('./phrase-lists.js') : null);
+  var Claims = root.WriteOnClaims || (typeof require === 'function' ? require('./claims.js') : null);
+
+  function question(words) {
+    return '“' + words + '”: so what does that let them do or feel?';
+  }
+
+  var LISTS = [
+    {
+      id: 'feature', label: 'Features', ask: question,
+      entries: [{
+        source: 'write-on',
+        phrases: 'it has|it offers|it features|it boasts|it includes|it comes with|it provides|comes with|' +
+          'comes complete with|boasts|is fitted with|are fitted with|is equipped with|are equipped with|' +
+          'features|featuring|we offer|we provide|years of experience|years’ experience|years\' experience'
+      }]
+    },
+    {
+      id: 'spec', label: 'Building-performance specs', ask: question,
+      entries: [{
+        source: 'write-on',
+        phrases: 'triple glazing|triple-glazing|triple glazed|triple-glazed|mvhr|heat recovery ventilation|' +
+          'mechanical ventilation|airtightness|air tightness|air-tightness|air source heat pump|' +
+          'ground source heat pump|heat pump|solar pv|solar panels|photovoltaic panels|underfloor heating|' +
+          'u-value|u-values|thermal bridge free|thermal-bridge-free|external wall insulation|' +
+          'cavity wall insulation|battery storage|smart controls'
+      }]
+    }
+  ];
+
+  /** "it has been", "it has to": not a feature. */
+  var NOT_HAS = /^\s+(?:been|become|to|had|taken|made|got|gone|come|shown|proved|proven)\b/i;
+  /** "the key features", "its features": the noun, not the verb. */
+  var NOUN_FEATURES = /\b(?:the|its|their|our|your|key|main|these|those|other|special|many|some|all|of)\s+$/i;
+
+  /** Words that say what a spec means for the reader: what they do, feel, save or are spared. */
+  var BENEFIT = new RegExp('\\b(?:so|which means|that means|this means|meaning|means|lets?|letting|helps?|helping|' +
+    'keeps?|keeping|saves?|saving|without|no more|never|you[\'’]ll|you can|you will|you won[\'’]t|you don[\'’]t|' +
+    'warm|warmer|warmth|cool|cooler|comfort|comfortable|cosy|cozy|quiet|quieter|calm|fresh|healthy|healthier|' +
+    'health|dry|drier|draughts?|draught-free|damp|mould|mold|condensation|cold spots?|sleep|breathe|bills?|' +
+    'cheaper|peace|enjoy|feel|feels|safe|safer|easier|spend|pay)\\b', 'i');
+
+  function isFalseFeature(p, text) {
+    var after = text.slice(p.index + p.words.length);
+    var before = text.slice(0, p.index);
+    if (/has$/i.test(p.words) && NOT_HAS.test(after)) return true;
+    return /^features$/i.test(p.words) && NOUN_FEATURES.test(before);
+  }
+
+  /** The paragraph's sentences, each { start, end, text }. */
+  function sentences(text) {
+    var out = [];
+    var start = 0;
+    var re = /[.!?]+(?:\s+|$)/g;
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      var end = m.index + m[0].length;
+      out.push({ start: start, end: end, text: text.slice(start, end) });
+      start = end;
+    }
+    if (start < text.length) out.push({ start: start, end: text.length, text: text.slice(start) });
+    return out;
+  }
+
+  /** Each spec or feature in text, { index, words }, in order: a figure with a unit counts, a price doesn't. */
+  function specsIn(text) {
+    var phrases = PhraseLists.find([{ id: '', text: text }], { lists: LISTS })
+      .filter(function (p) { return !isFalseFeature(p, text); })
+      .map(function (p) { return { index: p.index, words: p.words }; });
+    var measures = Claims.figures(text).filter(function (f) { return f.words.charAt(0) !== '£'; });
+    return phrases.concat(measures).sort(function (a, b) { return a.index - b.index; });
+  }
+
+  function answered(list, i) {
+    return [list[i - 1], list[i], list[i + 1]].some(function (s) { return s && BENEFIT.test(s.text); });
+  }
+
+  function benefitsIn(para, blank) {
+    var text = blank(String(para.text));
+    var specs = specsIn(text);
+    var list = sentences(text);
+    var out = [];
+    list.forEach(function (s, i) {
+      var first = specs.filter(function (f) { return f.index >= s.start && f.index < s.end; })[0];
+      if (!first || answered(list, i)) return;
+      out.push({ kind: 'benefit', blockId: para.id, index: first.index, words: first.words, question: question(first.words) });
+    });
+    return out;
+  }
+
+  /**
+   * The sentences that state a spec or feature with no "so what", in paragraphs ({ id, text },
+   * plain text, in the page's order). options: unquote, a function that blanks quotations out of
+   * a paragraph's text. Each: { kind: 'benefit', blockId, index, words (the first spec or feature
+   * in the sentence, as written), question }, one a sentence.
+   */
+  function benefits(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(benefitsIn(para, blank));
+    });
+    return out;
+  }
+
+  var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
+  var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
+
+  function count(re, text) {
+    return (text.match(re) || []).filter(function (w) { return w !== 'US'; }).length;
+  }
+
+  /** How often paragraphs ({ id, text }) say "you/your" and "we/our/us" ("US" the country left out). */
+  function youAndWe(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var counts = { you: 0, we: 0 };
+    (paragraphs || []).forEach(function (para) {
+      var text = blank(String(para.text));
+      counts.you += count(YOU, text);
+      counts.we += count(WE, text);
+    });
+    return counts;
+  }
+
+  function verdict(you, we) {
+    if (you + we === 0) return 'No “you” or “we” yet.';
+    if (you > we) return 'Reader first: more “you” than “we”.';
+    if (you === we) return 'Reader first: as much “you” as “we”.';
+    return 'More “we” than “you”: could a “we” sentence turn round to the reader?';
+  }
+
+  /** The meter's reading of youAndWe's counts: each count, the share that is "you" (0 to 1) and a verdict. */
+  function meter(counts) {
+    var you = (counts && counts.you) || 0;
+    var we = (counts && counts.we) || 0;
+    return { you: you, we: we, youShare: you + we ? you / (you + we) : 0, text: verdict(you, we) };
+  }
+
+  var WriteOnMarketingChecks = {
+    LISTS: LISTS,
+    question: question,
+    benefits: benefits,
+    youAndWe: youAndWe,
+    meter: meter
+  };
+
+  root.WriteOnMarketingChecks = WriteOnMarketingChecks;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMarketingChecks;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -16056,6 +16295,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       grouped: true,
       describe: function (f) { return f.questions.join(' '); }
     },
+    benefit: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return quoted(f.matches) + ': so what does that let them do or feel?'; }
+    },
     phrase: {
       rank: 3,
       remedy: REMEDIES.show,
@@ -16126,6 +16371,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
     { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
+    { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -16189,6 +16435,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return f;
   }
 
+  function fromBenefit(b) {
+    return { lens: 'benefits', kind: 'benefit', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -16201,7 +16451,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
    * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
    * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
-   * green claims, which carries their note). A lens left out adds nothing.
+   * green claims, which carries their note) and the specs or features with no "so what"
+   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -16213,11 +16464,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var consistency = (lenses.consistency || []).map(fromConsistency);
     var slips = (lenses.slips || []).map(fromSlip);
     var claims = (lenses.claims || []).map(fromClaim);
+    var benefits = (lenses.benefits || []).map(fromBenefit);
     var said = lab.concat(style, claims);
     var phrases = (lenses.phrases || []).map(fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
-    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims);
+    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims, benefits);
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];
@@ -17361,6 +17613,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
   var Claims = globalThis.WriteOnClaims;
+  var Marketing = globalThis.WriteOnMarketingChecks;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -23159,6 +23412,20 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Claims.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes, backed: doc.meta.backedClaims });
   }
 
+  function isHeading(b) {
+    return b.type === 'h1' || b.type === 'h2' || b.type === 'h3';
+  }
+
+  /**
+   * The specs and features with no "so what" (src/marketing-checks.js, issue #42 CM3), asked of
+   * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
+   */
+  function benefitsFound(doc) {
+    var headings = doc.blocks.filter(isHeading).map(function (b) { return b.id; });
+    var paras = plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
+    return Marketing.benefits(paras, { unquote: Guides.withoutQuotes });
+  }
+
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
   function plainParagraphs(doc) {
     return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
@@ -23190,6 +23457,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (Brief.checksOn(doc.meta)) {
       var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
+      var headingKey = doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
+      lenses.benefits = craftLensReport('benefits ' + headingKey, doc, function () { return benefitsFound(doc); });
     }
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
@@ -23477,6 +23746,22 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
     list.classList.toggle('wo-hidden', rows.length === 0);
     renderBackedClaims(meta, on);
+    renderYouWeMeter(on);
+  }
+
+  /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
+  function renderYouWeMeter(on) {
+    el('labMarketing').classList.toggle('wo-hidden', !on);
+    if (!on) return;
+    var counts = Marketing.youAndWe(plainParagraphs(activeDoc()), { unquote: Guides.withoutQuotes });
+    var reading = Marketing.meter(counts);
+    var meter = el('labYouWe');
+    var percent = Math.round(reading.youShare * 100);
+    meter.setAttribute('aria-valuenow', String(percent));
+    meter.setAttribute('aria-valuetext', reading.you + ' “you”, ' + reading.we + ' “we”');
+    el('labYouWeFill').style.width = percent + '%';
+    el('labYouWeCounts').textContent = 'you ' + reading.you + ' · we ' + reading.we;
+    el('labYouWeText').textContent = reading.text;
   }
 
   function briefFields() {

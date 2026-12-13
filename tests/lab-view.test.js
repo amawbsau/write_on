@@ -361,3 +361,29 @@ test('claims rank before filler and phrases, and a phrase inside a claim is not 
   var said = Lab.worthALook(Lab.collect({ style: style, claims: CLAIMS.slice(0, 1) }), BLOCKS, {});
   assert.deepEqual(said.map(function (f) { return f.lens; }), ['claims', 'style'], 'a claim is asked even where a guide flags the words');
 });
+
+// Clear writing and marketing, slice CM3 (issue #42): a spec or feature with no "so what" is a
+// lens of its own, one card a paragraph naming its words once, asked after the claims and before
+// filler. The same figure may be a claim (where is it from?) and a benefit card (so what?).
+
+var BENEFITS = [
+  { kind: 'benefit', blockId: 'p1', index: 20, words: '0.3 ACH', question: '“0.3 ACH”: so what does that let them do or feel?' },
+  { kind: 'benefit', blockId: 'p1', index: 50, words: 'MVHR', question: '“MVHR”: so what does that let them do or feel?' }
+];
+
+test('a paragraph’s specs with no “so what” are one card that names each once', function () {
+  var list = Lab.worthALook(Lab.collect({ benefits: BENEFITS }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['benefits:benefit']);
+  assert.deepEqual(list[0].matches, ['0.3 ACH', 'MVHR']);
+  assert.equal(list[0].description, '“0.3 ACH”, “MVHR”: so what does that let them do or feel?');
+  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'a question, never a fix');
+  assert.equal(list[0].key, 'benefits:benefit|p1|0.3 ACH,MVHR');
+  assert.equal(Lab.legend(['benefits'])[0].className, 'wo-lens-benefits');
+  assert.match(Lab.legend(['benefits'])[0].text, /^Feature or benefit/);
+});
+
+test('a figure can be a claim and a benefit card, asked in different words; both rank before filler', function () {
+  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], claims: CLAIMS.slice(1, 2), benefits: BENEFITS.slice(0, 1) }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['claims:claim', 'benefits:benefit', 'lab:filler']);
+  assert.notEqual(list[0].description, list[1].description);
+});

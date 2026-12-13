@@ -131,3 +131,9 @@ test('ticking adds a claim and unticking takes it away, each giving a new list',
   assert.deepEqual(Claims.withoutBacked(more, 'The Best'), ['zero carbon']);
   assert.deepEqual(Claims.withoutBacked(undefined, 'x'), []);
 });
+
+test('figures lists every figure in a text, sourced or not, for the feature-or-benefit check (CM3)', function () {
+  assert.deepEqual(Claims.figures('Measured at 0.3 ACH, with bills cut by 90% and £1,200 saved.'),
+    [{ index: 12, words: '0.3 ACH' }, { index: 39, words: '90%' }, { index: 47, words: '£1,200' }]);
+  assert.deepEqual(Claims.figures(''), []);
+});

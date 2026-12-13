@@ -3679,6 +3679,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-slips: #a83a6a;
   --wo-lens-phrases: #5a6e1f;
   --wo-lens-claims: #2e7d4f;
+  --wo-lens-benefits: #4a4ad0;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3696,6 +3697,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-slips: #e07aa6;
   --wo-lens-phrases: #a8c060;
   --wo-lens-claims: #6cc28f;
+  --wo-lens-benefits: #a0a0ff;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3712,6 +3714,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
 .wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
 .wo-lens-claims { --wo-lens: var(--wo-lens-claims); }
+.wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -5757,6 +5760,53 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 .wo-backed-claim {
   overflow-wrap: anywhere;
+}
+
+/* The Marketing meter (issue #42, CM3): "you" against "we". Small text uses --wo-ink (CM2: muted ink fell short of 4.5:1). */
+.wo-lab-marketing {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-lab-marketing-title {
+  font-weight: 600;
+}
+
+.wo-you-we {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wo-you-we-label,
+.wo-you-we-counts {
+  flex: none;
+  white-space: nowrap;
+}
+
+.wo-you-we-bar {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--wo-border-strong);
+}
+
+.wo-you-we-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+}
+
+.wo-you-we-text {
+  margin: 0;
+  line-height: 1.4;
 }
 
 .wo-modal-head-actions {

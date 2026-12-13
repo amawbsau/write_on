@@ -23,6 +23,7 @@
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
   var Claims = globalThis.WriteOnClaims;
+  var Marketing = globalThis.WriteOnMarketingChecks;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -5821,6 +5822,20 @@
     return Claims.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes, backed: doc.meta.backedClaims });
   }
 
+  function isHeading(b) {
+    return b.type === 'h1' || b.type === 'h2' || b.type === 'h3';
+  }
+
+  /**
+   * The specs and features with no "so what" (src/marketing-checks.js, issue #42 CM3), asked of
+   * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
+   */
+  function benefitsFound(doc) {
+    var headings = doc.blocks.filter(isHeading).map(function (b) { return b.id; });
+    var paras = plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
+    return Marketing.benefits(paras, { unquote: Guides.withoutQuotes });
+  }
+
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
   function plainParagraphs(doc) {
     return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
@@ -5852,6 +5867,8 @@
     if (Brief.checksOn(doc.meta)) {
       var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
+      var headingKey = doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
+      lenses.benefits = craftLensReport('benefits ' + headingKey, doc, function () { return benefitsFound(doc); });
     }
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
@@ -6139,6 +6156,22 @@
     });
     list.classList.toggle('wo-hidden', rows.length === 0);
     renderBackedClaims(meta, on);
+    renderYouWeMeter(on);
+  }
+
+  /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
+  function renderYouWeMeter(on) {
+    el('labMarketing').classList.toggle('wo-hidden', !on);
+    if (!on) return;
+    var counts = Marketing.youAndWe(plainParagraphs(activeDoc()), { unquote: Guides.withoutQuotes });
+    var reading = Marketing.meter(counts);
+    var meter = el('labYouWe');
+    var percent = Math.round(reading.youShare * 100);
+    meter.setAttribute('aria-valuenow', String(percent));
+    meter.setAttribute('aria-valuetext', reading.you + ' “you”, ' + reading.we + ' “we”');
+    el('labYouWeFill').style.width = percent + '%';
+    el('labYouWeCounts').textContent = 'you ' + reading.you + ' · we ' + reading.we;
+    el('labYouWeText').textContent = reading.text;
   }
 
   function briefFields() {

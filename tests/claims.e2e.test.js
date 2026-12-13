@@ -103,7 +103,9 @@ test('turning the checks on asks each claim as a question, the green card with i
   assert.equal(green.querySelectorAll('a').length, 0, 'no link out of the page');
   assert.equal(cards[0].querySelector('.wo-card-note'), null, 'only the green card carries the note');
   assert.equal(legendHasClaims(ctx), true);
-  assert.equal(badge(ctx), before + 3, 'the Lab’s count includes them');
+  var benefits = byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="benefits"]').length;
+  assert.equal(benefits, 1, 'CM3 asks the measured 0.4 ACH “so what?”, a question the claim lens does not ask');
+  assert.equal(badge(ctx), before + 3 + benefits, 'the Lab’s count includes them');
 
   ctx.App.switchDraft('doc-b');
   assert.equal(byId(ctx, 'labClearWritingToggle').checked, false, 'the other draft stays off');
