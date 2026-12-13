@@ -245,3 +245,116 @@ test('a kept starter is found by id', function () {
   assert.equal(Starter.find(book, Starter.BUILT_IN[1].id).title, Starter.BUILT_IN[1].title);
   assert.equal(Starter.find(book, 'nope'), null);
 });
+
+// K6b: the starter's other sources. Passages the author set aside in Overflow come back as cards;
+// with a key set, and only when asked, AI deals three more, in the same shape. The prompt and the
+// reading of the reply are pure; the network stays at the edge (WriteOnCore.requestAiText).
+
+var HARBOUR_SET_ASIDE = {
+  id: 'h',
+  title: 'Harbour',
+  updatedAt: 200,
+  overflow: [
+    { id: 'ov1', text: 'The quay smelt of diesel and rope. Nobody waited for the boats that night.' },
+    { id: 'ov2', text: 'Too short.' }
+  ]
+};
+
+test('a passage set aside in Overflow comes back as a card from the author’s writing', function () {
+  var cards = Starter.setAside([HARBOUR_SET_ASIDE]);
+  assert.equal(cards.length, 1, 'a passage of a few words is left out');
+  var c = cards[0];
+  assert.equal(c.id, 'n-h-ov1');
+  assert.equal(c.source, 'set-aside');
+  assert.equal(c.tag, 'Your writing · set aside');
+  assert.ok(Starter.KINDS.indexOf(c.kind) !== -1);
+  assert.equal(c.title, 'The quay smelt of diesel and rope');
+  assert.equal(c.first, 'The quay smelt of diesel and rope.');
+  assert.match(c.topic, /“Harbour”/);
+  assert.match(c.topic, /Nobody waited/);
+  ['why', 'angle', 'shape'].forEach(function (f) { assert.ok(c[f], f); });
+  assert.equal(c.draftId, undefined, 'Use this starts a new piece; it does not open the draft');
+});
+
+test('set-aside passages: latest drafts first, at most three, a long one cut at a word', function () {
+  var long = 'word '.repeat(60).trim() + '.';
+  var drafts = [
+    { id: 'a', title: '', updatedAt: 1, overflow: [{ id: 'x', text: 'An old passage from an old draft here.' }] },
+    { id: 'b', title: 'Newer', updatedAt: 9, overflow: [{ id: 'y', text: long }, { id: 'z', text: 'One more passage, set aside for later.' }, { id: 'w', text: 'And yet another passage set aside here.' }] },
+    { id: 'c', title: 'None' }
+  ];
+  var cards = Starter.setAside(drafts);
+  assert.deepEqual(ids(cards), ['n-b-y', 'n-b-z', 'n-b-w']);
+  assert.ok(cards[0].title.length <= 81 && /…$/.test(cards[0].title), cards[0].title);
+  assert.deepEqual(ids(Starter.setAside([drafts[0]])), ['n-a-x']);
+  assert.match(Starter.setAside([drafts[0]])[0].topic, /“Untitled”/);
+  assert.deepEqual(Starter.setAside(undefined), []);
+});
+
+test('a deal can bring a set-aside passage in on a low draw', function () {
+  var hand = Starter.deal({ today: DEC, drafts: [HARBOUR_SET_ASIDE], activeId: 'h', random: sequence([0.99, 0.1, 0.0, 0.9, 0.0]) });
+  assert.deepEqual(hand.map(function (c) { return c.source; }), ['set-aside', 'built-in', 'built-in']);
+});
+
+test('the AI prompt asks for three starters in the card’s shape, never fiction, and sends none of the author’s writing', function () {
+  var hand = [
+    Starter.BUILT_IN[0],
+    Starter.setAside([HARBOUR_SET_ASIDE])[0],
+    Starter.unfinished([{ id: 'b', title: 'Cold back bedrooms', words: 3 }], 'z')[0],
+    Starter.QUESTIONS[0]
+  ];
+  var p = Starter.aiPrompt(hand, DEC);
+  assert.match(p.system, /JSON array of 3/);
+  assert.match(p.system, /never fiction/i);
+  ['title', 'topic', 'why', 'angle', 'first', 'shape', 'kind'].forEach(function (f) { assert.ok(p.system.indexOf(f) !== -1, f); });
+  Starter.KINDS.forEach(function (k) { assert.ok(p.system.indexOf(k) !== -1, k); });
+  assert.match(p.user, /December/);
+  assert.ok(p.user.indexOf(Starter.BUILT_IN[0].title) !== -1, 'the built-in card is named, so AI suggests something else');
+  assert.ok(p.user.indexOf(Starter.QUESTIONS[0].topic) !== -1);
+  ['Harbour', 'quay', 'Cold back bedrooms'].forEach(function (mine) {
+    assert.equal((p.system + p.user).indexOf(mine), -1, mine + ' is the author’s and is not sent');
+  });
+  assert.doesNotMatch(Starter.aiPrompt([], JUL).user, /already/i);
+});
+
+test('the AI reply becomes up to three cards in the same shape; anything else is left out', function () {
+  var reply = 'Here you go:\n```json\n' + JSON.stringify([
+    { title: 'The site visit', topic: 'What a site visit shows that drawings don’t.', why: 'A scene sells.', angle: 'One visit.', first: 'We walked in and saw it.', shape: 'Arrive → see → learn', kind: 'work' },
+    { title: 'A short story about a dragon', topic: 'A dragon.', kind: 'fiction' },
+    { title: 'Odd kind', topic: 'A thing.', kind: 'essay', first: 42 },
+    { title: '', topic: 'No title' },
+    'not an object',
+    { title: 'The site visit', topic: 'Again.', kind: 'work' },
+    { title: 'Warm', topic: 'Five minutes on your commute.', kind: 'warm-up' },
+    { title: 'Fourth', topic: 'One too many.', kind: 'personal' }
+  ]) + '\n```';
+  var cards = Starter.fromAi(reply);
+  assert.deepEqual(cards.map(function (c) { return c.title; }), ['The site visit', 'Odd kind', 'Warm']);
+  var c = cards[0];
+  assert.equal(c.id, 'ai-the-site-visit');
+  assert.equal(c.source, 'ai');
+  assert.equal(c.tag, 'Asked of AI · work');
+  assert.equal(c.first, 'We walked in and saw it.');
+  assert.equal(cards[1].kind, 'work', 'an unknown kind is work');
+  assert.equal(cards[1].first, '', 'a field that is not text is empty');
+  assert.ok(cards[1].why, 'a missing why says where the card came from');
+  assert.equal(cards[2].tag, 'Asked of AI · warm-up');
+});
+
+test('an AI reply that is not a list of cards gives none; long fields are cut', function () {
+  assert.deepEqual(Starter.fromAi('Sorry, I cannot help.'), []);
+  assert.deepEqual(Starter.fromAi('[not json'), []);
+  assert.deepEqual(Starter.fromAi('{"title":"x"}'), []);
+  assert.deepEqual(Starter.fromAi(null), []);
+  var long = 'a '.repeat(300);
+  var cut = Starter.fromAi(JSON.stringify([{ title: long, topic: long, kind: 'thinking' }]))[0];
+  assert.ok(cut.title.length <= 81, 'title ' + cut.title.length);
+  assert.ok(cut.topic.length <= 241, 'topic ' + cut.topic.length);
+});
+
+test('a deal has at most one card from the author’s writing: an unfinished draft before a passage set aside', function () {
+  var other = { id: 'b', title: 'Cold back bedrooms', words: 340, updatedAt: 0 };
+  var hand = Starter.deal({ today: DEC, drafts: [other, HARBOUR_SET_ASIDE], activeId: 'z', random: sequence([0.99, 0.1, 0.0, 0.1, 0.0]) });
+  var sources = hand.map(function (c) { return c.source; });
+  assert.deepEqual(sources.filter(function (s) { return s === 'yours' || s === 'set-aside'; }), ['yours']);
+});

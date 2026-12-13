@@ -2,7 +2,9 @@
  * Write_On Starter
  * Something to write, only when the author asks (slice K6 of the Keep writing stream, issue #26).
  * A deal is three cards that mix sources: the built-in list, the author's own unfinished drafts,
- * the time of year, and usually one question for the author. Rules, not AI, turn an answer into a
+ * passages they set aside in Overflow (K6b), the time of year, and usually one question for the
+ * author. With a key set, and only when asked, AI deals three more in the same shape (K6b): the
+ * prompt and the reading of the reply are here; the network is at the edge, in WriteOnCore. Rules, not AI, turn an answer into a
  * starter of a fitting kind: a question into a post, a disagreement into a thinking piece, a lesson
  * into a checklist or case study. Kinds: work and marketing, thinking pieces, personal writing and
  * playful warm-ups; never fiction. Starters the author keeps are a short book on the device,
@@ -19,6 +21,9 @@
   var QUESTION_SHARE = 0.85;
   var YOURS_SHARE = 0.5;
   var SEASON_SHARE = 0.4;
+  var SET_ASIDE_SHARE = 0.35;
+  var SET_ASIDE_MIN_WORDS = 5;
+  var AI_FIELD_LIMIT = 240;
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var FIELDS = ['title', 'topic', 'why', 'angle', 'first', 'shape', 'tag', 'becomes', 'keptOn', 'answer', 'question', 'draftId'];
 
@@ -201,6 +206,125 @@
     }).slice(0, 3).map(yours);
   }
 
+  /** The first sentence of `text`, or all of it when it has no full stop. */
+  function firstSentence(text) {
+    var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(text);
+    return (m ? m[0] : text).trim();
+  }
+
+  function cut(text, limit) {
+    if (text.length <= limit) return text;
+    var part = text.slice(0, limit);
+    var space = part.lastIndexOf(' ');
+    return (space > 0 ? part.slice(0, space) : part) + '…';
+  }
+
+  function passageCard(draft, passage) {
+    var text = String(passage.text).trim();
+    var name = String(draft.title || '').trim() || 'Untitled';
+    var opening = firstSentence(text);
+    return card('set-aside', 'Your writing', 'n-' + draft.id + '-' + passage.id, 'personal', {
+      tag: 'Your writing · set aside',
+      title: clip(plain(opening)),
+      topic: 'You set this aside in “' + name + '”: “' + cut(text, 120) + '”',
+      why: 'You kept it for a reason. It may be the start of a piece of its own.',
+      angle: 'Follow the passage on its own, without the draft around it.',
+      first: cut(opening, AI_FIELD_LIMIT),
+      shape: 'The passage → what it was reaching for → where it goes now'
+    });
+  }
+
+  function wordsIn(text) {
+    return String(text || '').split(/\s+/).filter(Boolean).length;
+  }
+
+  /**
+   * Passages the author set aside in Overflow, from `drafts` ([{ id, title, updatedAt, overflow:
+   * [{ id, text }] }], the text plain), latest draft first, at most three, as cards. Passages of a
+   * few words are left out.
+   */
+  function setAside(drafts) {
+    var out = [];
+    (drafts || []).slice().sort(function (a, b) {
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    }).forEach(function (d) {
+      (d.overflow || []).forEach(function (passage) {
+        if (wordsIn(passage.text) >= SET_ASIDE_MIN_WORDS) out.push(passageCard(d, passage));
+      });
+    });
+    return out.slice(0, 3);
+  }
+
+  /*
+   * Asked of AI (K6b): only with a key set and only when the author asks. The prompt names the
+   * cards on the table from the built-in list, the time of year and the questions, so that AI
+   * suggests something else; nothing of the author's own writing is sent.
+   */
+  var AI_SYSTEM =
+    'You suggest things to write for the author using Write_On, a writing app. ' +
+    'Suggest three starters: pieces the author could write next about their own work, thinking or life. ' +
+    'Never fiction: no stories, characters or invented events. ' +
+    'Kinds: work (work and marketing), thinking (a thinking piece), personal (personal writing), ' +
+    'warm-up (a playful five-minute warm-up). Use three different kinds. Plain British English, no hype. ' +
+    'Return ONLY a JSON array of 3 objects with string fields: title (at most eight words), topic (one line), ' +
+    'why (why it is worth writing, one short line), angle (one line), first (a first line the author will rewrite), ' +
+    'shape (the parts in order, joined with →) and kind (one of work, thinking, personal, warm-up).';
+
+  var SHAREABLE = ['built-in', 'season', 'question', 'ai'];
+
+  /** The system and user prompts that ask AI for three more starters, given the cards on the table. */
+  function aiPrompt(hand, today) {
+    var onTable = (hand || []).filter(function (c) {
+      return SHAREABLE.indexOf(c.source) !== -1;
+    }).map(function (c) {
+      return '- ' + (c.asks ? c.topic : c.title);
+    });
+    var user = 'It is ' + MONTHS[today.getMonth()] + '.' +
+      (onTable.length ? '\nAlready on the table, so suggest something different:\n' + onTable.join('\n') : '') +
+      '\nReturn ONLY the JSON array.';
+    return { system: AI_SYSTEM, user: user };
+  }
+
+  function text(value, limit) {
+    return typeof value === 'string' ? cut(value.trim(), limit) : '';
+  }
+
+  function aiCard(item) {
+    var kind = KINDS.indexOf(item.kind) === -1 ? 'work' : item.kind;
+    var title = text(item.title, TITLE_ANSWER_LIMIT);
+    return card('ai', 'Asked of AI', 'ai-' + slug(title), kind, {
+      title: title,
+      topic: text(item.topic, AI_FIELD_LIMIT),
+      why: text(item.why, AI_FIELD_LIMIT) || 'Asked of AI, at your request.',
+      angle: text(item.angle, AI_FIELD_LIMIT),
+      first: text(item.first, AI_FIELD_LIMIT),
+      shape: text(item.shape, AI_FIELD_LIMIT)
+    });
+  }
+
+  function aiItems(reply) {
+    var s = String(reply || '');
+    var parsed = readJson(s.slice(s.indexOf('['), s.lastIndexOf(']') + 1));
+    return Array.isArray(parsed) ? parsed : [];
+  }
+
+  function wholeItem(item) {
+    return Boolean(item) && typeof item === 'object' &&
+      typeof item.title === 'string' && item.title.trim() !== '' &&
+      typeof item.topic === 'string' && item.topic.trim() !== '' &&
+      !/fiction|story/i.test(String(item.kind));
+  }
+
+  /** AI's reply read as up to three cards in the deal's shape; anything not a whole, non-fiction card is left out. */
+  function fromAi(reply) {
+    var seen = [];
+    return aiItems(reply).filter(wholeItem).map(aiCard).filter(function (c) {
+      if (seen.indexOf(c.id) !== -1) return false;
+      seen.push(c.id);
+      return true;
+    }).slice(0, 3);
+  }
+
   function kindsOf(hand) {
     return hand.map(function (c) { return c.kind; });
   }
@@ -226,24 +350,32 @@
   }
 
   /**
-   * Three cards for `opts`: { today, drafts: [{ id, title, words, updatedAt }], activeId, random,
-   * previous: the ids just shown }. Usually one is a question, dealt last; the others come from the
-   * author's drafts, the time of year and the built-in list, of different kinds where they can be.
+   * At most one card from the author's own writing, put into `held`: an unfinished draft on a draw
+   * under its share, else a passage set aside, on a draw under its own. The card, in a list.
+   */
+  function yourWriting(opts, held, previous, random) {
+    var before = held.length;
+    maybe(unfinished(opts.drafts, opts.activeId), YOURS_SHARE, held, previous, random);
+    if (held.length === before) maybe(setAside(opts.drafts), SET_ASIDE_SHARE, held, previous, random);
+    return held.slice(before);
+  }
+
+  /**
+   * Three cards for `opts`: { today, drafts: [{ id, title, words, updatedAt, overflow }], activeId,
+   * random, previous: the ids just shown }. Usually one is a question, dealt last; the others come
+   * from the author's writing (at most one), the time of year and the built-in list, of different
+   * kinds where they can be.
    */
   function deal(opts) {
     var random = opts.random;
     var previous = opts.previous || [];
     var asked = random() < QUESTION_SHARE ? [pickFrom(QUESTIONS, [], previous, random)] : [];
     var held = asked.slice();
-    var others = [];
-    var room = function () { return held.length < 3; };
-    [[unfinished(opts.drafts, opts.activeId), YOURS_SHARE], [seasonal(opts.today), SEASON_SHARE]].forEach(function (source) {
-      if (!room()) return;
-      var before = held.length;
-      maybe(source[0], source[1], held, previous, random);
-      if (held.length > before) others.push(held[held.length - 1]);
-    });
-    while (room()) {
+    var others = yourWriting(opts, held, previous, random);
+    var before = held.length;
+    maybe(seasonal(opts.today), SEASON_SHARE, held, previous, random);
+    others = others.concat(held.slice(before));
+    while (held.length < 3) {
       var next = pickFrom(BUILT_IN, held, previous, random);
       held.push(next);
       others.push(next);
@@ -325,6 +457,9 @@
     fromAnswer: fromAnswer,
     seasonal: seasonal,
     unfinished: unfinished,
+    setAside: setAside,
+    aiPrompt: aiPrompt,
+    fromAi: fromAi,
     deal: deal,
     isBlank: isBlank,
     parse: parse,

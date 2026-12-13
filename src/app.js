@@ -1027,7 +1027,7 @@
 
 
   // The starter (slice K6): three cards dealt on the page, only when the author asks.
-  var starter = { hand: [], picked: null, made: null };
+  var starter = { hand: [], picked: null, made: null, asking: null };
 
   /** The starter's two ways in on the page, the Starter button and the Tools menu, shown only with it turned on. */
   function renderStarterEntryPoints() {
@@ -1058,10 +1058,20 @@
     return b.variants[b.activeVariant] || '';
   }
 
+  /** The drafts as the starter reads them: words, and the passages set aside in Overflow as plain text (K6b). */
   function draftsForStarter() {
     return state.docs.map(function (d) {
-      return { id: d.id, title: d.title, words: Core.computeDocumentStats(d).activeWords, updatedAt: d.updatedAt };
+      var overflow = (d.overflow || []).map(function (c) {
+        return { id: c.id, text: Core.stripMarkdownFormatting(c.text || '') };
+      });
+      return { id: d.id, title: d.title, words: Core.computeDocumentStats(d).activeWords, updatedAt: d.updatedAt, overflow: overflow };
     });
+  }
+
+  /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
+  function aiReady() {
+    var s = state.settings;
+    return Boolean(s.provider && s.provider !== 'none' && (s.apiKey || s.provider === 'ollama'));
   }
 
   /** Three new cards on the page, none of the last three where it can be helped. */
@@ -1108,20 +1118,81 @@
     b.className = 'wo-starter-card' + (card.asks ? ' is-question' : '');
     b.setAttribute('data-starter-id', card.id);
     b.setAttribute('aria-pressed', starter.picked && starter.picked.id === card.id ? 'true' : 'false');
+    starterCardFace(b, card);
+    b.addEventListener('click', function () { pickStarter(card); });
+    return b;
+  }
+
+  function starterCardFace(b, card) {
     [['wo-starter-tag', card.tag], ['wo-starter-topic', card.topic], ['wo-starter-why', card.why]].forEach(function (part) {
       var span = document.createElement('span');
       span.className = part[0];
       span.textContent = part[1];
       b.appendChild(span);
     });
-    b.addEventListener('click', function () { pickStarter(card); });
-    return b;
   }
 
   function renderStarterCards() {
     var box = el('starterCards');
     box.textContent = '';
     starter.hand.forEach(function (card) { box.appendChild(starterCardButton(card)); });
+    if (aiReady()) box.appendChild(starterAskButton());
+  }
+
+  /** The fourth card, with an AI key set (K6b): it asks AI for three more, only when clicked. */
+  function starterAskButton() {
+    var asking = starter.asking === starter.hand;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'starterAskAi';
+    b.className = 'wo-starter-card is-ask';
+    b.disabled = asking;
+    starterCardFace(b, {
+      tag: 'Asked of AI · only when you ask',
+      topic: asking ? 'Asking AI…' : 'Ask AI for three more',
+      why: 'Uses your AI key. Nothing you have written is sent.'
+    });
+    b.addEventListener('click', askAiForStarters);
+    return b;
+  }
+
+  function aiCards() {
+    return el('starterCards').querySelectorAll('[data-starter-id^="ai-"]');
+  }
+
+  /**
+   * Three more cards from AI, in place of any it dealt before. The prompt names only the cards on
+   * the table from the built-in list, the time of year and the questions; none of the author's
+   * writing is sent. Cards put away or dealt again meanwhile are left as they are.
+   */
+  async function askAiForStarters() {
+    var hand = starter.hand;
+    var prompt = Starter.aiPrompt(hand, new Date());
+    starter.asking = hand;
+    renderStarterCards();
+    var more = null;
+    try {
+      more = Starter.fromAi(await Core.requestAiText({
+        provider: state.settings.provider,
+        apiKey: state.settings.apiKey,
+        model: state.settings.model,
+        baseUrl: state.settings.baseUrl
+      }, prompt.system, prompt.user));
+    } catch (_) {
+      more = null;
+    }
+    if (starter.asking === hand) starter.asking = null;
+    if (starter.hand !== hand || el('starterDeal').classList.contains('wo-hidden')) return;
+    var got = Boolean(more && more.length);
+    if (got) starter.hand = hand.filter(function (c) { return c.source !== 'ai'; }).concat(more);
+    renderStarterCards();
+    (got ? aiCards()[0] : el('starterAskAi')).focus();
+    showToast(aiStartersNote(more));
+  }
+
+  function aiStartersNote(more) {
+    if (!more) return 'AI didn’t answer: nothing changed';
+    return more.length ? 'Three more from AI' : 'AI sent nothing to use: try again';
   }
 
   function pickStarter(card) {

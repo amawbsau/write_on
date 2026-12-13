@@ -2940,6 +2940,17 @@
     return { alternatives: items, source: p.provider, model: execRes.usedModel };
   }
 
+  /**
+   * The provider's text for a system and a user prompt, for callers that build and read their own
+   * (the starter's "Ask AI for three more", K6b). With no provider or key, nothing is sent: ''.
+   */
+  async function requestAiText(params, systemPrompt, userPrompt, transportFn) {
+    var p = params || {};
+    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) return '';
+    var execRes = await executeProviderCall(p, systemPrompt, userPrompt, transportFn);
+    return execRes ? String(execRes.contentText || '') : '';
+  }
+
   async function requestAiTrims(params, transportFn) {
     var p = params || {};
     // Privacy invariant: strictly build from active resolved blocks, never overflow or ghosted blocks
@@ -3066,6 +3077,7 @@
     buildProviderHttpCall: buildProviderHttpCall,
     requestAiAlternatives: requestAiAlternatives,
     requestAiTrims: requestAiTrims,
+    requestAiText: requestAiText,
     LAB_GUIDE_LENSES: Guides ? Guides.LAB_GUIDE_LENSES : [],
     STYLE_GUIDES: Guides ? Guides.STYLE_GUIDES : [],
     needsIndefiniteAn: function (phrase) {

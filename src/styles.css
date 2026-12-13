@@ -4787,6 +4787,16 @@ html[data-high-contrast="on"] select:focus-visible {
   box-shadow: none;
 }
 
+.wo-starter-card.is-ask {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wo-starter-card.is-ask:disabled {
+  cursor: progress;
+}
+
 .wo-starter-card[aria-pressed="true"] {
   border: 2px solid var(--wo-accent);
   padding: 13px 15px 15px;

@@ -712,6 +712,61 @@ test('on a phone, the starter\'s cards stand one above another and fit the scree
   await app.context.close();
 });
 
+// K6b: with an AI key set, a fourth card asks AI for three more. It takes the theme's ink, fits a
+// phone, and its answer's first card takes the focus. The provider is stubbed by a route: nothing
+// leaves the machine.
+
+var AI_STARTERS = JSON.stringify({
+  choices: [{ message: { content: JSON.stringify([
+    { title: 'The site visit', topic: 'What a site visit shows that drawings don’t.', first: 'We walked in.', shape: 'Arrive → see', kind: 'work' },
+    { title: 'Slow tools', topic: 'Why slower tools make better work.', first: 'Fast is overrated.', shape: 'Claim → case', kind: 'thinking' },
+    { title: 'Morning walk', topic: 'Your walk to work, in ten lines.', first: 'It was dark.', shape: 'Ten lines', kind: 'warm-up' }
+  ]) } }]
+});
+
+async function withAiKey(page) {
+  await page.route('https://api.openai.com/**', function (route) {
+    route.fulfill({ status: 200, contentType: 'application/json', body: AI_STARTERS });
+  });
+  await page.evaluate(function () {
+    var s = window.WriteOnApp.getState().settings;
+    s.provider = 'openai';
+    s.apiKey = 'test-key';
+  });
+}
+
+['light', 'jason-midnight'].forEach(function (theme) {
+  test('in ' + theme + ', with a key set, a fourth card asks AI in the ink colour; its three come in with the first focused', async function () {
+    var app = await openWith({ theme: theme, starter: true });
+    await withAiKey(app.page);
+    await dealStarter(app.page);
+    var box = await starterBox(app.page);
+    assert.equal(box.cards.length, 4);
+    assert.equal(box.cards[3].color, box.ink);
+    await app.page.click('#starterAskAi');
+    await app.page.waitForSelector('[data-starter-id^="ai-"]');
+    var more = await starterBox(app.page);
+    assert.equal(more.cards.length, 7, 'three dealt, three from AI and the card that asks');
+    assert.equal(more.focusOnCard, true);
+    assert.equal(await app.page.evaluate(function () { return document.activeElement.getAttribute('data-starter-id'); }), 'ai-the-site-visit');
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  });
+});
+
+test('on a phone, the card that asks AI fits the screen below the others', async function () {
+  var app = await openWith({ starter: true }, { viewport: PHONE });
+  await withAiKey(app.page);
+  await app.page.evaluate(function () { document.getElementById('starterBtn').click(); });
+  await app.page.waitForSelector('#starterAskAi');
+  var box = await starterBox(app.page);
+  assert.equal(box.cards.length, 4);
+  assert.ok(box.cards[2].bottom <= box.cards[3].top, 'stacked below');
+  assert.ok(box.cards[3].left >= 0 && box.cards[3].right <= box.innerWidth, 'inside the screen');
+  assert.ok(box.scrollWidth <= box.innerWidth, 'no sideways scroll');
+  await app.context.close();
+});
+
 test('the starter\'s cards ease their outline, and with reduced motion asked for they do not', async function () {
   var moving = await openWith({ starter: true });
   await dealStarter(moving.page);
