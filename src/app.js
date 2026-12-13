@@ -7551,7 +7551,9 @@
     note.textContent = text;
     note.style.left = (span.left - 30) + 'px';
     note.style.top = (span.top - 4) + 'px';
-    note.style.maxWidth = Math.max(60, room - 34) + 'px';
+    // No wider than the room left of where it ends, which the Rhythm view's rail can make less
+    // than the room to the text (slice U9: at 1280 px with the Lab open it ran 2 px off screen).
+    note.style.maxWidth = Math.max(60, Math.min(room - 34, box.getBoundingClientRect().left + span.left - 34)) + 'px';
     box.appendChild(note);
   }
 
@@ -9420,6 +9422,14 @@
       .filter(function (r) { return r.right > pageRight - origin.left; });
   }
 
+  /** The room beside the page, up to the window's edge or an open panel's (slice U9). */
+  function inkRoom(page) {
+    var panels = Array.prototype.map.call(document.querySelectorAll('.wo-drawer:not(.wo-hidden)'), function (d) {
+      return d.getBoundingClientRect();
+    });
+    return MarginNotes.room(page.right, document.documentElement.clientWidth, panels);
+  }
+
   /**
    * Measure the page and draw: the marks on the words, then, where there is room beside the page,
    * the notes stacked down the margin with arrows to their marked lines, ending in the gutter so
@@ -9429,7 +9439,7 @@
   function drawHandInk(box, list, notes) {
     var origin = box.getBoundingClientRect();
     var page = el('pageView').getBoundingClientRect();
-    var room = document.documentElement.clientWidth - page.right;
+    var room = inkRoom(page);
     var inMargin = MarginNotes.placement(room) === 'margin';
     box.classList.toggle('is-margin', inMargin);
     var svg = document.createElementNS(SVG_NS, 'svg');
@@ -12118,6 +12128,7 @@
     el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
+    renderHandInk();
   }
 
   /*
@@ -12155,6 +12166,8 @@
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
+    // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
+    renderHandInk();
   }
 
   /*
@@ -12177,6 +12190,7 @@
     el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
     syncOpenDrawersLayout();
     if (state.outlineOpen) renderOutlinePanel();
+    renderHandInk();
     return state.outlineOpen;
   }
 

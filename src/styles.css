@@ -2812,10 +2812,12 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
  * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
  * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
  * a hovered section. The rest of the page keeps Midnight blue's own. The More sheet's group titles
- * take the same (slice U6): Midnight blue's own soft ink is 4.12:1 on the sheet.
+ * take the same (slice U6): Midnight blue's own soft ink is 4.12:1 on the sheet. So do focus
+ * mode's "Leave focus" words (slice U9).
  */
 html[data-theme="jason-midnight"] .wo-settings-modal,
-html[data-theme="jason-midnight"] .wo-mobile-group-label {
+html[data-theme="jason-midnight"] .wo-mobile-group-label,
+html[data-theme="jason-midnight"] .wo-min-leave {
   --wo-ink-muted: #958c96;
   --wo-ink-soft: #958c96;
 }
@@ -7847,4 +7849,64 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 
 .wo-ideas-small {
   font-size: 12px;
+}
+
+/* ==========================================================================
+ * Slice U9 (issue #21; the owner's decision of 13 December): the Lab never covers the page.
+ * ========================================================================*/
+
+/* Midnight blue's Lab lies over the window's right (280 px, fixed) rather than beside the page, as
+ * the other themes' does: while it is open the page centres in the room left of it, so no line
+ * runs under the panel. The margin notes measure up to the panel too (MarginNotes.room) and go to
+ * the page's foot when the margin beside it is too narrow. */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-page-scroll {
+    padding-right: calc(var(--wo-mid-sidebar) + 28px);
+  }
+}
+
+/* The Source view's header: the syntax hint on the whole width, each piece kept whole, and the
+ * button under it, wrapping its words inside itself rather than spilling out of its sides
+ * (the owner's iPad, Safari). */
+.wo-source-header > div {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.wo-source-legend-item {
+  white-space: nowrap;
+}
+
+#applySourceBtn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.wo-source-textarea {
+  font-family: var(--wo-font-mono);
+}
+
+/* Focus mode's way out says what it closes: "Leave focus ×", a 44 px target by touch. */
+.wo-min-leave .wo-min-leave-x {
+  font-size: 13px;
+  line-height: 1;
+}
+
+@media (pointer: coarse) {
+  .wo-min-leave {
+    min-height: 44px;
+  }
+}
+
+/* In Midnight blue it sits level with the keyboard icon (its middle 32.25 px down), left of it,
+ * unless the desktop app's window controls take the corner. */
+html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+  position: fixed;
+  top: 32.25px;
+  right: 60px;
+  transform: translateY(-50%);
 }

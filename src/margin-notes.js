@@ -182,6 +182,18 @@
     return { start: start, end: nodeAt(texts, at + phrase.length) };
   }
 
+  /**
+   * The room beside the page for the notes (slice U9): up to the window's right edge, or to the
+   * left of an open panel along it (the Lab, Overflow), so no note is drawn under a panel. A panel
+   * elsewhere (the drafts, on the left) or hidden (no width) takes nothing.
+   */
+  function room(pageRight, windowRight, panels) {
+    var edge = (panels || []).reduce(function (at, p) {
+      return p.width > 0 && p.right >= windowRight - 1 ? Math.min(at, p.left) : at;
+    }, windowRight);
+    return edge - pageRight;
+  }
+
   function placement(room) {
     return room >= MARGIN_ROOM ? 'margin' : 'foot';
   }
@@ -276,6 +288,7 @@
     notes: notes,
     tally: tally,
     locate: locate,
+    room: room,
     placement: placement,
     stack: stack,
     circle: circle,
