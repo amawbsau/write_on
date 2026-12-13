@@ -3,7 +3,8 @@
  * Pure decisions behind the toolbar (docs/reviews/2026-12-11-ui-slices.md, slice 3): what the
  * word pill says and how full its meter is towards the target, and whether the File menu offers
  * the system share sheet; and (slice T2, issue #63) where a floating toolbar goes and how far the
- * on-screen keyboard lifts the phone's bottom bar.
+ * on-screen keyboard lifts the phone's bottom bar; and (slice U1, issue #21) whether the save status
+ * stays calm or comes forward, and how far to scroll to keep the caret in view above the keyboard.
  */
 (function (root) {
   'use strict';
@@ -70,11 +71,72 @@
     return Math.max(0, Math.round((Number(innerHeight) || 0) - bottom));
   }
 
+  var SYNC_NEEDS = {
+    signedOut: {
+      text: 'Signed out: not syncing',
+      title: 'The server signed you out, so your drafts stay on this device. Click to sign in again.',
+      act: 'account'
+    },
+    offline: {
+      text: 'Offline: changes waiting',
+      title: 'Your changes are saved on this device and will sync when the server can be reached.',
+      act: 'account'
+    }
+  };
+
+  function needs(text, title, act) {
+    return { tone: 'needs', text: text, title: title || '', act: act || null };
+  }
+
+  /** What the sync asks of the writer, or null: signed out, a draft kept twice, offline with changes waiting. */
+  function syncNeeds(sync) {
+    if (!sync) return null;
+    var kept = sync.kept || [];
+    var known = SYNC_NEEDS[sync.status];
+    if (sync.status === 'signedOut') return needs(known.text, known.title, known.act);
+    if (kept.length) {
+      var text = kept.length === 1 ? 'Kept twice: ' + kept[0] : kept.length + ' drafts kept twice';
+      return needs(text, 'Changed here and on another device, so both versions are kept as drafts. Click to see your drafts.', 'drafts');
+    }
+    if (sync.status === 'offline' && sync.waiting) return needs(known.text, known.title, known.act);
+    return null;
+  }
+
+  /**
+   * The save status beside the title (slice U1). `save` is { state: 'saving' | 'saved' |
+   * 'recovery' | 'failed', text, title }; `sync` is the last pass, { status, waiting, kept }, or
+   * null. While all is well it is calm, one muted state with its words; a failed save, a full store
+   * (saved only to the recovery store) or what the sync asks of the writer comes forward. Gives
+   * { tone: 'calm' | 'needs', text, title, act: 'retry' | 'account' | 'drafts' | null }.
+   */
+  function saveStatus(save, sync) {
+    var s = save || {};
+    if (s.state === 'failed') return needs(s.text, s.title, 'retry');
+    if (s.state === 'recovery') return needs(s.text, s.title, null);
+    return syncNeeds(sync) || { tone: 'calm', text: s.text || '', title: s.title || '', act: null };
+  }
+
+  /**
+   * How far to scroll (px, down when positive) so the caret's `rect` sits inside `view`
+   * ({ top, bottom }: below the top bar, above the keyboard and the bar over it) with `margin` to
+   * spare; 0 when it already does or the caret wasn't measured. A caret too tall to fit keeps its foot.
+   */
+  function caretScroll(rect, view, margin) {
+    if (!rect || !(rect.bottom > 0)) return 0;
+    var low = view.bottom - margin;
+    if (rect.bottom > low) return Math.ceil(rect.bottom - low);
+    var high = view.top + margin;
+    if (rect.top < high) return Math.floor(rect.top - high);
+    return 0;
+  }
+
   var WriteOnToolbar = {
     wordPill: wordPill,
     canShare: canShare,
     floatingPosition: floatingPosition,
-    keyboardOffset: keyboardOffset
+    keyboardOffset: keyboardOffset,
+    saveStatus: saveStatus,
+    caretScroll: caretScroll
   };
 
   root.WriteOnToolbar = WriteOnToolbar;

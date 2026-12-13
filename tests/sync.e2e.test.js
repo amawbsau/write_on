@@ -169,3 +169,68 @@ test('the server unreachable mid-way: the status says so and the drafts stay her
   assert.match(server.texts().join(), /Written offline\./, 'and they go when it\'s back');
   await appDom.closeApp(ctx.dom);
 });
+
+// Slice U1 (issue #21): the save status beside the title comes forward only when the sync needs
+// the writer: signed out by the server, a draft kept twice, offline with changes waiting.
+function status(ctx) {
+  var node = ctx.doc.getElementById('saveStatus');
+  return { text: node.textContent, needs: node.classList.contains('is-needs'), act: node.getAttribute('data-act') };
+}
+
+test('synced, the save status is calm; offline with changes waiting it comes forward, and calms once they are sent', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  write(ctx, 'Synced line.');
+  await ctx.App.syncNow();
+  assert.equal(status(ctx).needs, false);
+  server.down = true;
+  await ctx.App.syncNow();
+  assert.equal(status(ctx).needs, false, 'offline with nothing waiting asks nothing');
+  ctx.App.getDoc().blocks[1].variants[0] = 'Written on the train, offline.';
+  await ctx.App.syncNow();
+  assert.deepEqual(status(ctx), { text: 'Offline: changes waiting', needs: true, act: 'account' });
+  ctx.doc.getElementById('saveStatus').click();
+  assert.equal(ctx.doc.getElementById('accountModal').classList.contains('wo-hidden'), false, 'it opens the account, which says more');
+  assert.match(ctx.doc.getElementById('accountSyncStatus').textContent, /^Offline/);
+  server.down = false;
+  await ctx.App.syncNow();
+  assert.equal(status(ctx).needs, false);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a draft kept twice comes forward until the writer looks at the drafts; signed out by the server comes forward until signed in', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  var doc = write(ctx, 'Here first.');
+  await ctx.App.syncNow();
+  ctx.App.getDoc().blocks[1].variants[0] = 'Rewritten here.';
+  var id = Object.keys(server.drafts)[0];
+  server.save({ id: id, base: server.drafts[id].head, title: doc.title, text: '# ' + doc.title + '\n\nRewritten on the phone.', meta: {} });
+  await ctx.App.syncNow();
+  assert.deepEqual(status(ctx), { text: 'Kept twice: ' + doc.title, needs: true, act: 'drafts' });
+  await ctx.App.syncNow();
+  assert.equal(status(ctx).needs, true, 'the next pass doesn\'t hide it');
+  ctx.doc.getElementById('saveStatus').click();
+  assert.equal(ctx.doc.getElementById('draftsSidebar').classList.contains('wo-hidden'), false, 'it opens the drafts');
+  assert.equal(status(ctx).needs, false, 'and is calm once seen');
+
+  server.user = null;
+  await ctx.App.syncNow();
+  assert.deepEqual(status(ctx), { text: 'Signed out: not syncing', needs: true, act: 'account' });
+  ctx.doc.getElementById('saveStatus').click();
+  assert.equal(ctx.doc.querySelector('[data-account-view="signedOut"]').classList.contains('wo-hidden'), false, 'it opens sign-in');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('signing out by hand is not a signed-out warning', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  ctx.doc.getElementById('accountBtn').click();
+  ctx.doc.getElementById('accountSignOutBtn').click();
+  await settle();
+  assert.equal(status(ctx).needs, false);
+  await appDom.closeApp(ctx.dom);
+});

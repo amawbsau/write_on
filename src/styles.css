@@ -420,12 +420,8 @@ body {
   flex-shrink: 0;
 }
 
-.wo-save-status.is-saved::before {
-  content: "\2713";
-  color: var(--wo-success);
-  font-weight: 700;
-  margin-right: 4px;
-}
+/* Slice U1: while all is well (saving, saved, synced) the status is one muted state, the same
+ * colour and no mark coming and going as you type; its words are still read out. */
 
 .wo-places-group {
   display: flex;
@@ -1259,6 +1255,18 @@ html .wo-editable .wo-ghost::spelling-error {
   content: attr(data-placeholder);
   color: var(--wo-ink-soft);
   pointer-events: none;
+}
+
+/* Slice U1: "Write something…" only in the empty paragraph that holds the caret (is-caret, set
+ * from app.js as the caret moves); the page's other empty paragraphs are blank. */
+.wo-block[data-type="p"]:not(.is-caret) .wo-editable:not(:focus):empty::before {
+  content: none;
+}
+
+/* Signed in, the account button is a quiet person icon; the name is in its label (slice U1). */
+#accountBtn .wo-account-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .wo-block[data-type="h1"] .wo-editable {
@@ -5025,16 +5033,14 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-page-footer-actions .wo-hint-inline { display: none; }
 }
 
-.wo-save-status.is-error {
+/* Only a state the writer should act on comes forward (Toolbar.saveStatus): a failed save, a full
+ * store, signed out by the server, a draft kept twice, offline with changes waiting. */
+.wo-save-status.is-needs {
   color: var(--wo-danger);
   font-weight: 700;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-.wo-save-status.is-recovery {
-  color: var(--wo-success);
-  font-weight: 650;
 }
 /* Tablet widths (641–1099 px): the places, Tools and Publish don't fit beside the title, so they
  * move into More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More
@@ -5120,8 +5126,8 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
   #publishModalBtn { min-height: 44px; flex-shrink: 0; }
-  .wo-save-status,
-  .wo-save-status.is-error {
+  /* Calm, a quiet dot that keeps its colour; needing the writer, words in a clear colour (slice U1). */
+  .wo-save-status {
     flex: 0 0 10px;
     width: 10px;
     height: 10px;
@@ -5132,10 +5138,19 @@ html[data-high-contrast="on"] select:focus-visible {
     text-decoration: none;
     background: var(--wo-ink-soft);
   }
-  .wo-save-status.is-saved,
-  .wo-save-status.is-recovery { background: var(--wo-success); }
-  .wo-save-status.is-error { background: var(--wo-danger); }
-  .wo-save-status.is-saved::before { content: none; }
+  .wo-save-status.is-needs {
+    flex: 0 1 auto;
+    width: auto;
+    height: auto;
+    max-width: 104px;
+    border-radius: 0;
+    font-size: 11px;
+    line-height: 44px;
+    color: var(--wo-danger);
+    text-decoration: underline;
+    background: none;
+  }
+  #accountBtn { min-width: 44px; min-height: 44px; }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -5638,6 +5653,11 @@ html[data-theme="jason-midnight"] #closeOverflowBtn {
   position: absolute;
   top: 12px;
   right: 12px;
+}
+
+/* The × sits over the panel's top right, so the empty state leaves it room (slice U1). */
+html[data-theme="jason-midnight"] #overflowList .wo-empty-state {
+  padding-inline: 44px;
 }
 
 html[data-theme="jason-midnight"] #overflowList {

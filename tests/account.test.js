@@ -218,9 +218,7 @@ test('every failure has words: the server\'s codes, an unknown code, and an answ
   assert.match(Account.failure({ status: 0, json: null }), /reach/i);
 });
 
-test('what the button says, the codes as text to copy, and the invitations as rows', function () {
-  assert.equal(Account.buttonLabel(null), 'Sign in');
-  assert.equal(Account.buttonLabel({ name: 'Owner' }), 'Owner');
+test('the codes as text to copy, and the invitations as rows', function () {
   assert.equal(Account.codesText(['A', 'B']), 'Write_On recovery codes (each works once)\n\nA\nB\n');
   var at = new Date(2026, 11, 20, 12).getTime();
   var rows = Account.invitationRows([
@@ -311,4 +309,9 @@ test('passkeys(): the browser\'s credentials with the options parsed and the ans
   await assert.rejects(none.get({}), { name: 'NotSupportedError' });
   var result = await Account.signIn(Account.client(fakeFetch({ 'POST /api/auth/signin/begin': { status: 200, json: { ceremony: 'c', options: {} } } })), none);
   assert.match(result.message, /can.t use passkeys/i);
+});
+
+test('the account button names no one in the top bar: signed in it is an icon with the name in its accessible name and title (slice U1)', function () {
+  assert.deepEqual(Account.button(null), { text: 'Sign in', icon: false, name: '', title: 'Your Write_On account: sign in, sign out, invitations' });
+  assert.deepEqual(Account.button({ name: 'Owner' }), { text: '', icon: true, name: 'Account: Owner', title: 'Account: Owner' });
 });
