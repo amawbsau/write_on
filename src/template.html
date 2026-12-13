@@ -427,7 +427,23 @@
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore This State</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Return Live</button>
             <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
+            <button id="timelapseCompareBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-pressed="false" aria-controls="timelapseCompare" title="Compare this snapshot with the draft now, word by word">Compare with now</button>
+            <button id="timelapseNameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Start a revision pass: keep a named snapshot of the draft as it is now">Name a snapshot…</button>
           </div>
+          <form id="timelapseNameForm" class="wo-timelapse-name wo-hidden" aria-label="Name a snapshot of the draft as it is now">
+            <label for="timelapseNameInput">Revision pass</label>
+            <input id="timelapseNameInput" class="wo-input" type="text" maxlength="80" placeholder="Second pass: cut the middle" autocomplete="off" />
+            <button class="wo-btn wo-btn-accent wo-btn-xs" type="submit">Keep snapshot</button>
+            <button id="timelapseNameCancel" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+          </form>
+          <section id="timelapseCompare" class="wo-timelapse-compare wo-hidden" aria-labelledby="timelapseCompareSummary">
+            <h3 id="timelapseCompareSummary" class="wo-timelapse-compare-summary">No change since this snapshot</h3>
+            <table class="wo-compare-table">
+              <thead><tr><th scope="col">Measure</th><th scope="col">Then</th><th scope="col">Now</th><th scope="col">Change</th></tr></thead>
+              <tbody id="timelapseCompareTable"></tbody>
+            </table>
+            <div id="timelapseCompareText" class="wo-compare-text" tabindex="0" aria-label="Changed paragraphs: words taken out since are struck through, words put in are marked"></div>
+          </section>
         </div>
 
         <!-- Raw Working Markdown Source View -->
@@ -1435,6 +1451,17 @@
               <select id="settingReadAloudVoice" aria-describedby="settingReadAloudVoiceNote"></select>
             </div>
             <p id="settingReadAloudVoiceNote" class="wo-setting-note">Only the voices on this device are offered, so reading aloud sends nothing over the network. Mark a stumble while listening and it stays in the Lab until you rewrite the sentence.</p>
+            <div class="wo-setting-row">
+              <label for="settingSnapshotKeep">Keep Time-Lapse snapshots</label>
+              <select id="settingSnapshotKeep" aria-describedby="settingSnapshotKeepNote">
+                <option value="0">Keep every snapshot</option>
+                <option value="7">For a week</option>
+                <option value="30">For a month</option>
+                <option value="90">For three months</option>
+                <option value="365">For a year</option>
+              </select>
+            </div>
+            <p id="settingSnapshotKeepNote" class="wo-setting-note">Every snapshot is kept on this device unless you choose a limit; each draft always keeps its newest. You are warned before storage is full.</p>
             <div class="wo-setting-row">
               <label for="settingDailyGoal">Daily word goal</label>
               <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
