@@ -29,6 +29,7 @@
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
   var ChannelPreview = globalThis.WriteOnChannelPreview;
+  var PromptCards = globalThis.WriteOnPromptCards;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -8063,6 +8064,7 @@
     list.classList.toggle('wo-hidden', rows.length === 0);
     renderBackedClaims(meta, on);
     renderYouWeMeter(on);
+    el('labIdeasBtn').classList.toggle('wo-hidden', !on);
   }
 
   /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
@@ -8142,6 +8144,257 @@
     });
     ['ghostTitleInput', 'ghostExcerptInput'].forEach(function (id) {
       el(id).addEventListener('input', renderChannelPreviews);
+    });
+    wireIdeas();
+  }
+
+  /* --------------------------------------------------------------------------
+   * Idea tools (issue #42, CM9; src/prompt-cards.js): prompt cards, scaffolds, the headline
+   * workshop and the shrink ladder. They open only when the author asks, and only while the
+   * draft has the checks on. Nothing new is stored: takes are the heading's own, a card or a rung
+   * goes to Overflow when the author keeps it, and the rungs otherwise last while the app is open.
+   * ------------------------------------------------------------------------*/
+
+  var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
+
+  function openIdeas(trigger) {
+    if (!Brief.checksOn(ensureDocMeta(activeDoc()))) return;
+    renderIdeas();
+    openAccessibleModal('ideasModal', trigger);
+  }
+
+  function renderIdeas() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ideas-tab]'), function (btn) {
+      var on = btn.getAttribute('data-ideas-tab') === ideas.tab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ideas-panel]'), function (panel) {
+      panel.classList.toggle('wo-hidden', panel.getAttribute('data-ideas-panel') !== ideas.tab);
+    });
+    var render = { cards: renderIdeaCard, scaffolds: function () {}, headlines: renderWorkshop, ladder: renderLadder };
+    render[ideas.tab]();
+  }
+
+  function renderIdeaCard() {
+    Array.prototype.forEach.call(el('ideasDecks').children, function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-deck') === ideas.deck));
+    });
+    var c = PromptCards.card(ideas.deck, ideas.index);
+    el('ideasCardText').textContent = c.text;
+    el('ideasCardLine').textContent = c.line;
+  }
+
+  function stepIdeaCard(delta) {
+    ideas.index = PromptCards.card(ideas.deck, ideas.index + delta).index;
+    renderIdeaCard();
+  }
+
+  function keepInOverflow(text, message) {
+    activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
+    refreshStatsAndLabIndicators();
+    saveToStorage();
+    showToast(message);
+  }
+
+  function ideaButton(label, cls, onClick) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-btn ' + cls;
+    btn.textContent = label;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function frameworkNode(f) {
+    var box = document.createElement('div');
+    box.className = 'wo-ideas-framework';
+    box.setAttribute('data-framework', f.id);
+    var heading = document.createElement('h3');
+    heading.textContent = f.label;
+    var list = document.createElement('ul');
+    f.parts.forEach(function (p) {
+      var li = document.createElement('li');
+      var b = document.createElement('strong');
+      b.textContent = p.heading + ': ';
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(p.prompt));
+      list.appendChild(li);
+    });
+    var insert = ideaButton('Insert', 'wo-btn-outline wo-btn-sm', function () { insertScaffold(f.id); });
+    insert.setAttribute('aria-label', 'Insert ' + f.label);
+    [heading, list, insert].forEach(function (n) { box.appendChild(n); });
+    return box;
+  }
+
+  /** The framework's headed blocks after the caret's paragraph (else at the end), as one undo step. */
+  function insertScaffold(id) {
+    var doc = activeDoc();
+    var at = state.activeBlockId ? findBlockIndex(doc, state.activeBlockId) : -1;
+    var pos = at === -1 ? doc.blocks.length : at + 1;
+    var before = doc.blocks[pos - 1];
+    var made = PromptCards.scaffold(id, PromptCards.headingAbove(doc.blocks, before ? before.id : null))
+      .map(function (b) { return Core.createBlock(b.type, [b.text]); });
+    pushUndoSnapshot();
+    Array.prototype.splice.apply(doc.blocks, [pos, 0].concat(made));
+    recordHistorySnapshot('Inserted a scaffold');
+    closeAccessibleModal('ideasModal');
+    renderPageBlocks();
+    focusBlock(made[1].id, true);
+    saveToStorage();
+    showToast('Scaffold inserted: write under each heading');
+  }
+
+  function workshopBlock() {
+    var doc = activeDoc();
+    var id = PromptCards.workshopTarget(doc.blocks, state.activeBlockId);
+    return id ? findBlock(doc, id) : null;
+  }
+
+  function takeHasClaim(text) {
+    return Claims.find([{ id: 'take', text: text }]).some(function (c) { return c.kind !== 'figure'; });
+  }
+
+  function ideaCell(tr, text, rating) {
+    var td = document.createElement('td');
+    td.textContent = text;
+    if (rating) td.setAttribute('data-rating', rating);
+    tr.appendChild(td);
+    return td;
+  }
+
+  function takeRow(r, i) {
+    var tr = document.createElement('tr');
+    tr.classList.toggle('is-showing', r.showing);
+    ideaCell(tr, r.text);
+    ideaCell(tr, String(r.chars), r.long ? 'long' : '').title = r.long ? 'Over 60: a search result cuts it' : '';
+    ideaCell(tr, PromptCards.ratingLabel(r.benefit), r.benefit);
+    ideaCell(tr, PromptCards.ratingLabel(r.specific), r.specific);
+    var use = ideaCell(tr, r.showing ? 'Showing' : '');
+    if (!r.showing) {
+      var btn = ideaButton('Use', 'wo-btn-ghost wo-btn-xs', function () { useTake(i); });
+      btn.setAttribute('aria-label', 'Use take ' + (i + 1) + ' as the heading');
+      use.appendChild(btn);
+    }
+    return tr;
+  }
+
+  function renderWorkshop() {
+    var blk = workshopBlock();
+    var body = el('ideasTakesBody');
+    body.innerHTML = '';
+    el('ideasTakesWrap').classList.toggle('wo-hidden', !blk);
+    el('ideasTakeForm').classList.toggle('wo-hidden', !blk);
+    if (!blk) {
+      el('ideasWorkshopNote').textContent = 'Add a heading to the draft first: the workshop works on its takes.';
+      return;
+    }
+    var clean = blk.variants.map(function (v) { return Core.resolveInlineClean(v); });
+    var rows = PromptCards.takes(clean, blk.activeVariant, { claims: takeHasClaim });
+    el('ideasWorkshopNote').textContent = PromptCards.workshopNote(rows.length);
+    rows.forEach(function (r, i) { body.appendChild(takeRow(r, i)); });
+  }
+
+  function headingChanged(blk) {
+    renderSingleBlock(blk.id);
+    scheduleSave();
+    renderWorkshop();
+  }
+
+  function useTake(i) {
+    var blk = workshopBlock();
+    if (!blk) return;
+    pushUndoSnapshot();
+    blk.activeVariant = i;
+    headingChanged(blk);
+  }
+
+  /** A take of the author's on the heading, kept as one of its takes; false when empty or already there. */
+  function addTake(text) {
+    var blk = workshopBlock();
+    var t = String(text).trim();
+    var key = t.toLowerCase();
+    var there = blk.variants.some(function (v) { return Core.resolveInlineClean(v).trim().toLowerCase() === key; });
+    if (!t || there) return false;
+    pushUndoSnapshot();
+    blk.variants.push(t);
+    headingChanged(blk);
+    return true;
+  }
+
+  function ladderTexts() {
+    var id = activeDoc().id;
+    if (!ideas.rungs[id]) ideas.rungs[id] = PromptCards.RUNGS.map(function () { return ''; });
+    return ideas.rungs[id];
+  }
+
+  function rungNode(limit, i, texts) {
+    var wrap = document.createElement('div');
+    wrap.className = 'wo-ideas-rung';
+    wrap.setAttribute('data-rung', String(limit));
+    var label = document.createElement('label');
+    label.setAttribute('for', 'ideasRung' + limit);
+    label.textContent = limit + ' words';
+    var ta = document.createElement('textarea');
+    ta.id = 'ideasRung' + limit;
+    ta.className = 'wo-setting-textarea';
+    ta.rows = limit > 25 ? 3 : 2;
+    ta.value = texts[i];
+    var count = document.createElement('span');
+    count.id = 'ideasRungCount' + limit;
+    count.className = 'wo-ideas-rung-count';
+    function update() {
+      var r = PromptCards.rung(limit, ta.value);
+      count.textContent = r.note;
+      wrap.setAttribute('data-over', String(r.over));
+    }
+    ta.addEventListener('input', function () {
+      texts[i] = ta.value;
+      update();
+    });
+    var keep = ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () {
+      if (ta.value.trim()) keepInOverflow(ta.value.trim(), 'Kept the ' + limit + '-word version in Overflow');
+    });
+    update();
+    [label, ta, count, keep].forEach(function (n) { wrap.appendChild(n); });
+    return wrap;
+  }
+
+  function renderLadder() {
+    el('ideasLadderNote').textContent = PromptCards.ladderNote(Core.computeDocumentStats(activeDoc()).activeWords);
+    var box = el('ideasRungs');
+    box.innerHTML = '';
+    var texts = ladderTexts();
+    PromptCards.RUNGS.forEach(function (limit, i) { box.appendChild(rungNode(limit, i, texts)); });
+  }
+
+  function wireIdeas() {
+    PromptCards.DECKS.forEach(function (d) {
+      var btn = ideaButton(d.label, 'wo-btn-outline wo-btn-xs wo-ideas-deck', function () {
+        ideas.deck = d.id;
+        ideas.index = 0;
+        renderIdeaCard();
+      });
+      btn.setAttribute('data-deck', d.id);
+      el('ideasDecks').appendChild(btn);
+    });
+    PromptCards.FRAMEWORKS.forEach(function (f) { el('ideasFrameworks').appendChild(frameworkNode(f)); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ideas-tab]'), function (btn) {
+      btn.addEventListener('click', function () {
+        ideas.tab = btn.getAttribute('data-ideas-tab');
+        renderIdeas();
+      });
+    });
+    el('labIdeasBtn').addEventListener('click', function () { openIdeas(el('labIdeasBtn')); });
+    el('closeIdeasBtn').addEventListener('click', function () { closeAccessibleModal('ideasModal'); });
+    el('ideasPrevBtn').addEventListener('click', function () { stepIdeaCard(-1); });
+    el('ideasNextBtn').addEventListener('click', function () { stepIdeaCard(1); });
+    el('ideasCardOverflowBtn').addEventListener('click', function () {
+      keepInOverflow(PromptCards.card(ideas.deck, ideas.index).text, 'Card kept in Overflow: answer it there');
+    });
+    el('ideasTakeForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (addTake(el('ideasTakeInput').value)) el('ideasTakeInput').value = '';
     });
   }
 
@@ -10225,6 +10478,7 @@
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
     viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
+    ideaTools: function () { openIdeas(); },
     viewModeWrite: function () { setViewMode('write'); },
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
@@ -10387,7 +10641,8 @@
   }
 
   function renderPalette() {
-    var listed = Commands.paletteCommands(Commands.COMMANDS, state.settings).concat(Commands.draftCommands(state.docs, state.activeDocId));
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())) });
+    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(state.docs, state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
     var list = el('paletteList');
