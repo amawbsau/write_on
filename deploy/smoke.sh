@@ -83,6 +83,12 @@ echo "smoke: the listening line says sealed"
 
 compose logs server | grep '"msg":"listening"' | grep -q '"pdf":"on"'
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep '^write_on-' | sed 's/^/smoke: image /'
+for image in write_on-server:local write_on-pdf:local; do
+  echo "smoke: image $image is $(docker image inspect -f '{{.Size}}' "$image") bytes"
+done
+for service in server pdf; do
+  echo "smoke: the $service container's own files: $(compose exec -T "$service" sh -c 'du -sxm / 2>/dev/null' | cut -f1) MB"
+done
 
 # PDF from LaTeX through the built images (docs/adr/0006, amendment "PDF from LaTeX").
 answer=$(compile_pdf < "$here/../server/test/fixtures/latex/tufte-handout.tex")
