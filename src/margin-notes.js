@@ -1,0 +1,292 @@
+/*
+ * Write_On margin notes, by hand
+ * A Review setting (issue #42, slice CM7): Tidy, the default, keeps the Lab's findings as cards;
+ * By hand draws them on the page as handwritten questions in the margin, in Caveat, with circles,
+ * wavy underlines, crossings-out, brackets and arrows to the words, in a pen colour the author
+ * picks, each note tagged with its idea's source, and a tally line at the foot. Pure: which mark,
+ * which question, which tag, the tally, where a phrase is among a paragraph's text nodes, how the
+ * notes stack and the hand-drawn paths. src/app.js measures the page and draws.
+ */
+(function (root) {
+  'use strict';
+
+  var STYLES = ['tidy', 'hand'];
+
+  /** The pens, in the order offered: the stored id and the name. Their inks are in styles.css. */
+  var PENS = [
+    { id: 'red', name: 'Red pen' },
+    { id: 'blue', name: 'Blue pen' },
+    { id: 'pencil', name: 'Pencil' }
+  ];
+
+  /** The room beside the page, in px, below which the notes go to its foot instead. */
+  var MARGIN_ROOM = 180;
+
+  /** The longest question a margin holds. */
+  var LONGEST = 90;
+
+  function style(stored) {
+    return STYLES.indexOf(stored) > 0 ? stored : 'tidy';
+  }
+
+  function pen(stored) {
+    return PENS.some(function (p) { return p.id === stored; }) ? stored : 'red';
+  }
+
+  /** The ink shows in Review, set to By hand, with the draft's checks on, until Esc hides it. */
+  function shows(o) {
+    return Boolean(o.review && o.style === 'hand' && o.checksOn && !o.hidden);
+  }
+
+  var MARKS = {
+    claim: 'circle', greenClaim: 'circle', vague: 'circle', slip: 'circle', nearEcho: 'circle',
+    filler: 'cross', cut: 'cross', swap: 'cross',
+    point: 'bracket', ending: 'bracket', longSentence: 'bracket', veryLongSentence: 'bracket',
+    sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket'
+  };
+
+  /** How a finding is marked: a phrase circled, crossed out or underlined; a whole paragraph bracketed. */
+  function mark(f) {
+    return MARKS[f.kind] || 'wavy';
+  }
+
+  function q(words) {
+    return '“' + words + '”';
+  }
+
+  function first(f) {
+    return q(f.matches[0]);
+  }
+
+  var QUESTIONS = {
+    claim: function (f) { return first(f) + '? Says who? Prove it, or cut it.'; },
+    greenClaim: function (f) { return first(f) + ': measured, modelled or hoped for?'; },
+    benefit: function () { return 'So what? What does that let them do?'; },
+    jargon: function (f) { return first(f) + ': will they know this word?'; },
+    compare: function (f) { return first(f) + ': compared with what?'; },
+    vague: function (f) { return first(f) + '? How many, exactly?'; },
+    point: function () { return 'Where’s your point? Lead with it.'; },
+    ending: function () { return 'How does it end? Give them the next step.'; },
+    longSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
+    veryLongSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
+    passive: function (f) { return first(f) + ': who did it?'; },
+    filler: function (f) { return 'Cut ' + f.matches.map(q).join(', ') + '?'; },
+    adverb: function (f) { return first(f) + ': a stronger verb?'; }
+  };
+
+  function clip(text) {
+    return text.length <= LONGEST ? text : text.slice(0, LONGEST - 1).replace(/\s+\S*$/, '') + '…';
+  }
+
+  /** The note's question: short, in the margin's voice; else the finding's own question or description. */
+  function question(f) {
+    var ask = QUESTIONS[f.kind];
+    if (ask) return ask(f);
+    return clip((f.questions && f.questions[0]) || f.description);
+  }
+
+  var SOURCES = {
+    claim: 'Hopkins',
+    greenClaim: 'CMA Green Claims Code',
+    benefit: 'Ogilvy',
+    vague: 'Ogilvy',
+    ending: 'Kahneman, peak-end',
+    compare: 'Kahneman, anchoring',
+    point: 'Minto, point first',
+    jargon: 'Orwell',
+    passive: 'Orwell',
+    filler: 'Orwell',
+    longSentence: 'Orwell',
+    veryLongSentence: 'Orwell'
+  };
+
+  var LENS_NAMES = {
+    slips: 'Likely slips',
+    phrases: 'Phrase lists',
+    consistency: 'Consistency',
+    rhythm: 'Rhythm',
+    repeats: 'Used often',
+    stumbles: 'Read aloud',
+    echo: 'Echo Radar',
+    abstract: 'Abstraction'
+  };
+
+  /** The tag naming where the note's idea comes from: a writer, a code, a style guide or a lens. */
+  function source(f) {
+    if (f.lens === 'style' && f.guideName) return f.guideName;
+    return SOURCES[f.kind] || LENS_NAMES[f.lens] || 'The Lab';
+  }
+
+  /** The notes, one a finding, in the page's order (by paragraph, then as ranked), numbered from 1. */
+  function notes(findings) {
+    var ordered = (findings || []).map(function (f, i) { return { f: f, i: i }; }).sort(function (a, b) {
+      return (a.f.paragraph || 0) - (b.f.paragraph || 0) || a.i - b.i;
+    }).map(function (x) { return x.f; });
+    return ordered.map(function (f, i) {
+      return {
+        n: i + 1, key: f.key, blockId: f.blockId, mark: mark(f), phrases: f.matches,
+        question: question(f), source: source(f), finding: f
+      };
+    });
+  }
+
+  var TALLY = [
+    ['claims', 'claim to prove', 'claims to prove'],
+    ['benefits', 'feature with no “so what”', 'features with no “so what”'],
+    ['jargon', 'term to explain', 'terms to explain'],
+    ['compare', 'figure to compare', 'figures to compare'],
+    ['vague', 'vague word', 'vague words'],
+    ['point', 'point to lead with', 'points to lead with'],
+    ['end', 'weak ending', 'weak endings']
+  ];
+
+  function counted(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many);
+  }
+
+  function youWe(counts) {
+    if (!counts || counts.you + counts.we === 0) return [];
+    return ['you ' + counts.you + ' · we ' + counts.we + (counts.we > counts.you ? '. Flip it.' : '')];
+  }
+
+  /** The tally line: you and we, then what the notes ask, lens by lens, the rest as "more from the Lab". */
+  function tally(findings, counts) {
+    var by = {};
+    var rest = 0;
+    var named = TALLY.map(function (t) { return t[0]; });
+    findings.forEach(function (f) {
+      if (named.indexOf(f.lens) === -1) rest += 1;
+      else by[f.lens] = (by[f.lens] || 0) + f.matches.length;
+    });
+    var parts = TALLY.filter(function (t) { return by[t[0]]; }).map(function (t) { return counted(by[t[0]], t[1], t[2]); });
+    if (rest) parts.push(rest + ' more from the Lab');
+    return youWe(counts).concat(parts);
+  }
+
+  function nodeAt(texts, at) {
+    var i = 0;
+    while (at > texts[i].length && i < texts.length - 1) {
+      at -= texts[i].length;
+      i += 1;
+    }
+    return { node: i, offset: at };
+  }
+
+  /** Where phrase is among a paragraph's text nodes, ignoring case: its start and end, or null. */
+  function locate(texts, phrase) {
+    var all = texts.join('').toLowerCase();
+    var at = phrase ? all.indexOf(String(phrase).toLowerCase()) : -1;
+    if (at === -1) return null;
+    var start = nodeAt(texts, at);
+    if (start.offset === texts[start.node].length && start.node < texts.length - 1) start = { node: start.node + 1, offset: 0 };
+    return { start: start, end: nodeAt(texts, at + phrase.length) };
+  }
+
+  function placement(room) {
+    return room >= MARGIN_ROOM ? 'margin' : 'foot';
+  }
+
+  /** The first top at or below top where a note of height h clears every obstacle. */
+  function clear(top, h, obstacles, gap) {
+    obstacles.forEach(function (o) {
+      if (top < o.bottom + gap && top + h + gap > o.top) top = o.bottom + gap;
+    });
+    return top;
+  }
+
+  /** The notes' tops down the margin: each as near its words as it can be, none over another or an obstacle. */
+  function stack(items, obstacles, gap) {
+    var sorted = obstacles.slice().sort(function (a, b) { return a.top - b.top; });
+    var floor = -Infinity;
+    return items.map(function (it) {
+      var top = clear(Math.max(it.top, floor), it.height, sorted, gap);
+      floor = top + it.height + gap;
+      return top;
+    });
+  }
+
+  function n(v) {
+    return String(Math.round(v * 10) / 10);
+  }
+
+  function pt(x, y) {
+    return n(x) + ' ' + n(y);
+  }
+
+  /** A loop round the words, a little more than once, each a little different by its seed. */
+  function circle(r, seed) {
+    var cx = (r.left + r.right) / 2;
+    var cy = (r.top + r.bottom) / 2;
+    var rx = (r.right - r.left) / 2 + 7;
+    var ry = (r.bottom - r.top) / 2 + 4;
+    var start = 2.6 + (seed % 5) * 0.35;
+    var d = [];
+    for (var k = 0; k <= 26; k += 1) {
+      var a = start + (k / 24) * Math.PI * 2;
+      var wobble = 1 + 0.05 * Math.sin(k * 1.7 + seed);
+      d.push((k ? 'L' : 'M') + pt(cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble));
+    }
+    return d.join(' ');
+  }
+
+  /** A wavy line under the words. */
+  function wavy(r) {
+    var y = r.bottom + 3;
+    var d = 'M' + pt(r.left, y);
+    for (var x = r.left, up = true; x < r.right; x += 6, up = !up) {
+      d += ' Q' + pt(x + 3, y + (up ? -2.5 : 2.5)) + ' ' + pt(Math.min(x + 6, r.right), y);
+    }
+    return d;
+  }
+
+  /** A stroke through the words, a little aslant. */
+  function cross(r, seed) {
+    var mid = (r.top + r.bottom) / 2;
+    var tilt = 1.5 + (seed % 3);
+    return 'M' + pt(r.left - 3, mid + tilt) + ' L' + pt(r.right + 3, mid - tilt);
+  }
+
+  /** A bracket in the margin left of a paragraph. */
+  function bracket(r) {
+    var x = r.left - 16;
+    return 'M' + pt(x + 7, r.top) + ' C' + pt(x, r.top) + ' ' + pt(x, r.top + 2) + ' ' + pt(x, r.top + 10) +
+      ' L' + pt(x, r.bottom - 10) + ' C' + pt(x, r.bottom - 2) + ' ' + pt(x, r.bottom) + ' ' + pt(x + 7, r.bottom);
+  }
+
+  /** A curved arrow from the note to its words, with a head pointing at them. */
+  function arrow(from, to) {
+    var c1 = { x: from.x - (from.x - to.x) * 0.4, y: from.y };
+    var c2 = { x: to.x + (from.x - to.x) * 0.25, y: to.y + (from.y - to.y) * 0.5 };
+    var angle = Math.atan2(to.y - c2.y, to.x - c2.x);
+    var head = function (turn) { return pt(to.x - Math.cos(angle + turn) * 10, to.y - Math.sin(angle + turn) * 10); };
+    return 'M' + pt(from.x, from.y) + ' C' + pt(c1.x, c1.y) + ' ' + pt(c2.x, c2.y) + ' ' + pt(to.x, to.y) +
+      ' M' + head(0.45) + ' L' + pt(to.x, to.y) + ' M' + head(-0.45) + ' L' + pt(to.x, to.y);
+  }
+
+  var WriteOnMarginNotes = {
+    STYLES: STYLES,
+    PENS: PENS,
+    MARGIN_ROOM: MARGIN_ROOM,
+    style: style,
+    pen: pen,
+    shows: shows,
+    mark: mark,
+    question: question,
+    source: source,
+    notes: notes,
+    tally: tally,
+    locate: locate,
+    placement: placement,
+    stack: stack,
+    circle: circle,
+    wavy: wavy,
+    cross: cross,
+    bracket: bracket,
+    arrow: arrow
+  };
+
+  root.WriteOnMarginNotes = WriteOnMarginNotes;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMarginNotes;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

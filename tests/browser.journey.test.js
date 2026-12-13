@@ -3161,3 +3161,133 @@ test('Skim is in the More sheet’s View row from 1100 to 1279 px and in the top
     await opened.context.close();
   }
 });
+
+// Margin notes, by hand (issue #42, CM7): the ink in the margin beside a wide page, at the foot of
+// a phone's, readable on each theme's paper, and a note reached by Tab opens its tidy card.
+var HAND_DRAFT = [
+  'We have built the best heating system in the north, and it is very quiet.',
+  'Many families have moved in since. Learn more.'
+];
+
+async function openHandDraft(page, theme) {
+  await page.evaluate(function (args) {
+    var App = window.WriteOnApp;
+    var draft = window.WriteOnCore.parseWorkingMarkdown(args.text.join('\n\n') + '\n', { title: 'Launch page' });
+    draft.meta = { clearWriting: true };
+    App.getState().docs.unshift(draft);
+    App.switchDraft(draft.id);
+    App.setViewMode('review');
+    var select = document.getElementById('settingReviewNotes');
+    select.value = 'hand';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, { text: HAND_DRAFT, theme: theme });
+  await page.waitForSelector('#handInk .wo-hand-note');
+}
+
+test('beside a wide page, the notes stack down the margin, clear of the text and of each other, with an arrow each', async function () {
+  var opened = await openApp({ width: 1600, height: 900 });
+  try {
+    var page = opened.page;
+    await openHandDraft(page, 'light');
+    var look = await page.evaluate(function () {
+      var text = document.getElementById('editorContainer').getBoundingClientRect();
+      var notes = Array.prototype.map.call(document.querySelectorAll('#handInk .wo-hand-note'), function (n) { return n.getBoundingClientRect(); });
+      var overlaps = notes.some(function (a, i) {
+        return notes.some(function (b, j) { return i < j && a.bottom > b.top && b.bottom > a.top; });
+      });
+      return {
+        inMargin: document.getElementById('handInk').classList.contains('is-margin'),
+        clearOfText: notes.every(function (r) { return r.left > text.right; }),
+        onScreen: notes.every(function (r) { return r.right <= window.innerWidth; }),
+        overlaps: overlaps,
+        arrows: document.querySelectorAll('#handInk .wo-hand-arrow').length,
+        marks: document.querySelectorAll('#handInk .wo-hand-mark').length,
+        count: notes.length,
+        pageFits: document.documentElement.scrollWidth <= window.innerWidth
+      };
+    });
+    assert.ok(look.inMargin, 'in the margin');
+    assert.ok(look.clearOfText, 'clear of the text');
+    assert.ok(look.onScreen, 'on the screen');
+    assert.equal(look.overlaps, false, 'none over another');
+    assert.equal(look.arrows, look.count, 'an arrow a note');
+    assert.ok(look.marks >= look.count, 'a mark a note');
+    assert.ok(look.pageFits);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#handInk .wo-hand-note').count(), 0, 'Esc hides the ink');
+    await page.click('#handInk .wo-hand-show');
+    await page.waitForSelector('#handInk .wo-hand-note');
+    assert.deepEqual(opened.errors, []);
+  } finally {
+    await opened.context.close();
+  }
+});
+
+test('on a phone, the notes sit at the page’s foot, readable in all five themes, and Tab and Enter open a tidy card', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var pens = ['red', 'blue', 'pencil'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await openHandDraft(page, themes[t]);
+      for (var p = 0; p < pens.length; p += 1) {
+        var look = await page.evaluate(function (pen) {
+          var select = document.getElementById('settingReviewPen');
+          select.value = pen;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+          function lum(c) {
+            return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+              .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+          }
+          function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+          function background(node) {
+            for (var n = node; n; n = n.parentElement) {
+              var bg = getComputedStyle(n).backgroundColor;
+              if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+            }
+            return 'rgb(255, 255, 255)';
+          }
+          var nodes = ['#handInk .wo-hand-q', '#handInk .wo-hand-tag', '#handInk .wo-hand-tally span'].map(function (s) { return document.querySelector(s); });
+          return {
+            inMargin: document.getElementById('handInk').classList.contains('is-margin'),
+            outside: nodes.filter(function (n) { var r = n.getBoundingClientRect(); return !(r.width > 0 && r.left >= 0 && r.right <= window.innerWidth); }).length,
+            pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+            numbers: document.querySelectorAll('#handInk .wo-hand-num').length,
+            contrasts: nodes.map(function (n) { return { id: n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
+          };
+        }, pens[p]);
+        var where = themes[t] + ', ' + pens[p];
+        assert.equal(look.inMargin, false, where + ': at the foot');
+        assert.equal(look.outside, 0, where + ': inside the screen');
+        assert.ok(look.pageFits, where + ': nothing wider than the screen');
+        assert.ok(look.numbers > 0, where + ': a number by each mark');
+        look.contrasts.forEach(function (c) {
+          assert.ok(c.ratio >= 4.5, where + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+        });
+      }
+      await page.focus('#handInk .wo-hand-note');
+      await page.keyboard.press('Tab');
+      var ring = await page.evaluate(function () {
+        var a = document.activeElement;
+        return { isNote: a.classList.contains('wo-hand-note'), outline: getComputedStyle(a).outlineStyle };
+      });
+      assert.ok(ring.isNote, themes[t] + ': Tab moves along the notes');
+      assert.notEqual(ring.outline, 'none', themes[t] + ': with a focus ring');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('#handInk .wo-hand-card .wo-finding-card');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});

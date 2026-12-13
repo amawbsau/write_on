@@ -7458,3 +7458,163 @@ html.wo-mode-skim .wo-page-footer-actions {
   line-height: 1.45;
   color: var(--wo-ink);
 }
+
+/* Margin notes, by hand (issue #42, CM7; src/margin-notes.js): the Lab's findings in ink, in
+   Review. Caveat is the font already embedded (one weight, so nothing is bolded). Each pen has an
+   ink for light paper and one for dark, each readable as small text on its paper. */
+:root {
+  --wo-pen-red: #b22d2a;
+  --wo-pen-blue: #1f4fa3;
+  --wo-pen-pencil: #55524c;
+}
+
+html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+  --wo-pen-red: #f08c82;
+  --wo-pen-blue: #8fb6ff;
+  --wo-pen-pencil: #c4beb3;
+}
+
+.wo-pen-red { --wo-pen: var(--wo-pen-red); }
+.wo-pen-blue { --wo-pen: var(--wo-pen-blue); }
+.wo-pen-pencil { --wo-pen: var(--wo-pen-pencil); }
+
+.wo-hand-ink {
+  position: relative;
+  margin-top: 28px;
+  color: var(--wo-pen);
+  font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-hand-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wo-hand-mark,
+.wo-hand-arrow {
+  fill: none;
+  stroke: var(--wo-pen);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wo-hand-arrow {
+  stroke-width: 1.6;
+}
+
+.wo-hand-num {
+  fill: var(--wo-pen);
+  font: 20px 'Caveat', cursive;
+}
+
+.wo-hand-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.wo-hand-ink.is-margin .wo-hand-item {
+  position: absolute;
+  left: var(--wo-hand-left);
+  width: var(--wo-hand-width);
+  z-index: 3;
+}
+
+.wo-hand-note {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 23px;
+  line-height: 1.1;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wo-hand-item:nth-child(odd) .wo-hand-note { transform: rotate(-1.2deg); }
+.wo-hand-item:nth-child(even) .wo-hand-note { transform: rotate(0.8deg); }
+
+.wo-hand-n {
+  display: inline-block;
+  min-width: 1.15em;
+  margin-right: 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.75em;
+  line-height: 1.15em;
+  text-align: center;
+  vertical-align: 2px;
+}
+
+.wo-hand-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font: 600 11px/1.5 var(--wo-font-sans);
+  letter-spacing: 0.02em;
+  vertical-align: 3px;
+}
+
+.wo-hand-note:focus-visible {
+  outline: 2px solid var(--wo-pen);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-hand-note:hover {
+    background: color-mix(in srgb, var(--wo-pen) 8%, transparent);
+  }
+}
+
+.wo-hand-card {
+  position: relative;
+  z-index: 4;
+  margin-top: 6px;
+  font-family: var(--wo-font-sans);
+  color: var(--wo-ink);
+}
+
+.wo-hand-card .wo-finding-card {
+  background: var(--wo-sheet);
+  box-shadow: var(--wo-shadow-sm);
+}
+
+.wo-hand-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--wo-pen);
+  font-size: 23px;
+  line-height: 1.2;
+}
+
+.wo-hand-tally:empty {
+  display: none;
+}
+
+.wo-hand-show {
+  font-family: var(--wo-font-sans);
+}
+
+@media print {
+  .wo-hand-ink {
+    display: none !important;
+  }
+}
