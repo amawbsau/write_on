@@ -7551,9 +7551,7 @@
     note.textContent = text;
     note.style.left = (span.left - 30) + 'px';
     note.style.top = (span.top - 4) + 'px';
-    // No wider than the room left of where it ends, which the Rhythm view's rail can make less
-    // than the room to the text (slice U9: at 1280 px with the Lab open it ran 2 px off screen).
-    note.style.maxWidth = Math.max(60, Math.min(room - 34, box.getBoundingClientRect().left + span.left - 34)) + 'px';
+    note.style.maxWidth = Math.max(60, room - 34) + 'px';
     box.appendChild(note);
   }
 
