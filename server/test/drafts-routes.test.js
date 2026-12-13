@@ -121,6 +121,39 @@ test('security: one person can never read, list, change or delete another\'s dra
   } finally { await s.running.close(); }
 });
 
+test('a draft\'s meta goes in with a save and comes back from read and version read; absent, it is {}', async function () {
+  var s = await h.server();
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var meta = { brief: { audience: 'Board', purpose: 'Decide' }, clearWriting: true, backedClaims: ['all of them'] };
+    var made = (await call(s, 'POST', '/api/drafts', { title: 'Essay', text: 'One.', meta: meta }, { cookie: c })).json.draft;
+    assert.deepEqual((await call(s, 'GET', q('/api/drafts/draft', made.id), undefined, { cookie: c })).json.draft.meta, meta);
+    var next = await call(s, 'POST', '/api/drafts', { id: made.id, base: made.head, title: 'Essay', text: 'One. Two.' }, { cookie: c });
+    assert.equal(next.status, 200);
+    assert.deepEqual((await call(s, 'GET', q('/api/drafts/draft', made.id), undefined, { cookie: c })).json.draft.meta, {});
+    assert.deepEqual((await call(s, 'GET', q('/api/drafts/version', made.id, made.head), undefined, { cookie: c })).json.version.meta, meta);
+    var stale = await call(s, 'POST', '/api/drafts', { id: made.id, base: made.head, text: 'x', meta: { clearWriting: false } }, { cookie: c });
+    assert.equal(stale.status, 409);
+    assert.equal((await call(s, 'POST', '/api/drafts', { text: 'x', meta: [] }, { cookie: c })).status, 400);
+  } finally { await s.running.close(); }
+});
+
+test('security: a save with images in its meta may be larger than the text alone, within the meta\'s own limit', async function () {
+  var s = await h.server();
+  try {
+    var c = (await h.twoPeople(s)).ada;
+    var image = 'data:image/png;base64,' + 'A'.repeat(16 * 1024 * 1024);
+    var ok = await call(s, 'POST', '/api/drafts', { text: 'x'.repeat(4 * 1024 * 1024), meta: { images: { img1: { dataUri: image } } } }, { cookie: c });
+    assert.equal(ok.status, 201);
+    var back = await call(s, 'GET', q('/api/drafts/draft', ok.json.draft.id), undefined, { cookie: c });
+    assert.equal(back.json.draft.meta.images.img1.dataUri, image);
+    var big = await call(s, 'POST', '/api/drafts', { text: 'x', meta: { images: { img1: { dataUri: 'A'.repeat(25 * 1024 * 1024) } } } }, { cookie: c });
+    assert.equal(big.status, 413);
+    var huge = await call(s, 'POST', '/api/drafts', { text: 'x', meta: { a: 'A'.repeat(34 * 1024 * 1024) } }, { cookie: c });
+    assert.equal(huge.status, 413);
+  } finally { await s.running.close(); }
+});
+
 test('security: changes need this app\'s origin and header; bodies have a limit', async function () {
   var s = await h.server();
   try {
@@ -144,19 +177,21 @@ test('security: the database file holds no draft text in plain form, and nothing
   var s = await h.server();
   var title = 'Marmalade-Title-' + Date.now();
   var text = 'Quietly-Unique-Sentence-' + Date.now();
+  var brief = 'Secret-Brief-Audience-' + Date.now();
   var c;
   try {
     c = (await h.twoPeople(s)).ada;
-    var d = (await call(s, 'POST', '/api/drafts', { title: title, text: text }, { cookie: c })).json.draft;
+    var d = (await call(s, 'POST', '/api/drafts', { title: title, text: text, meta: { brief: { audience: brief } } }, { cookie: c })).json.draft;
     await call(s, 'POST', '/api/drafts', { id: d.id, base: d.head, title: title, text: text + ' more' }, { cookie: c });
     assert.equal(databaseBytes(s.dir).indexOf(text), -1, 'not while running');
   } finally { await s.running.close(); }
   var bytes = databaseBytes(s.dir);
   assert.equal(bytes.indexOf(text), -1);
   assert.equal(bytes.indexOf(title), -1);
+  assert.equal(bytes.indexOf(brief), -1);
   assert.equal(bytes.indexOf(Buffer.from(text, 'utf16le')), -1);
   var log = s.lines.join('\n');
-  [text, title, s.keys.split(':')[1], c.split('=')[1]].forEach(function (secret) { assert.equal(log.indexOf(secret), -1); });
+  [text, title, brief, s.keys.split(':')[1], c.split('=')[1]].forEach(function (secret) { assert.equal(log.indexOf(secret), -1); });
 });
 
 test('security: after a key rotation, old rows stay readable under the old key id until resealed', async function () {
