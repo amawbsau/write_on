@@ -6080,9 +6080,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   font-style: italic;
 }
 
-.wo-note:hover .wo-note-body,
 .wo-note:focus-within .wo-note-body {
   outline: 1px dotted var(--wo-border-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-note:hover .wo-note-body {
+    outline: 1px dotted var(--wo-border-strong);
+  }
 }
 
 .wo-newthought {

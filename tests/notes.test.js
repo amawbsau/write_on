@@ -165,7 +165,7 @@ test('the Tufte handout maps headings, notes, new thoughts and full-width blocks
   assert.match(tex, /\\paragraph\{Bit\}\n/);
   assert.match(tex, /\\newthought\{In the beginning\} the margin held\\sidenote\{A side note with \\emph\{emphasis\}.\} the notes\./);
   assert.match(tex, /Some words\.\\marginnote\{A margin note\.\} More words\./);
-  assert.match(tex, /\\begin\{fullwidth\}\nA wide paragraph\\sidenote\{Its note\.\}\.\n\n\\end\{fullwidth\}/);
+  assert.match(tex, /\\begin\{fullwidth\}\nA wide paragraph \{\\footnotesize \(Its note\.\)\}\.\n\n\\end\{fullwidth\}/, 'a wide block has no margin, so its notes sit inline');
   assert.match(tex, /\\begin\{itemize\}\n {2}\\item a\n\\end\{itemize\}/);
   assert.match(tex, /\\begin\{enumerate\}\n {2}\\item b\n\\end\{enumerate\}/);
   assert.match(tex, /\\begin\{quote\}\nq\n\\end\{quote\}/);
@@ -204,7 +204,7 @@ test('HTML export shows side notes, margin notes, new thoughts and full-width bl
   assert.match(html, /<h1>Margins &amp; more<\/h1>/);
   assert.match(html, /<span class="newthought">In the beginning<\/span> the margin held<label for="sn-1" class="margin-toggle sidenote-number"><\/label><input type="checkbox" id="sn-1" class="margin-toggle"\/><span class="sidenote">A side note with <em>emphasis<\/em>.<\/span> the notes\./);
   assert.match(html, /<label for="mn-2" class="margin-toggle">&#8853;<\/label><input type="checkbox" id="mn-2" class="margin-toggle"\/><span class="marginnote">A margin note\.<\/span>/);
-  assert.match(html, /<div class="fullwidth">\n<p>A wide paragraph/);
+  assert.match(html, /<div class="fullwidth">\n<p>A wide paragraph <span class="inline-note">\(Its note\.\)<\/span>\.<\/p>/);
   assert.match(html, /<ul>\n<li>a<\/li>\n<li>b<\/li>\n<\/ul>/);
   assert.match(html, /<ol>\n<li>c<\/li>\n<\/ol>/);
   assert.match(html, /<blockquote><p>q<\/p><\/blockquote>/);

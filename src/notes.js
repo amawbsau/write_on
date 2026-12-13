@@ -129,6 +129,8 @@
 
   var ARTICLE = { side: 'footnote', margin: 'marginpar', newthought: 'textsc', marginPrefix: '\\footnotesize ' };
   var TUFTE = { side: 'sidenote', margin: 'marginnote', newthought: 'newthought', marginPrefix: '' };
+  // A full-width block has no margin, so its notes are set inline, small and in brackets.
+  var WIDE = { inline: true, newthought: 'newthought' };
   var HEADINGS = {
     book: { h1: 'chapter', h2: 'section', h3: 'subsection' },
     handout: { h1: 'section', h2: 'subsection', h3: 'paragraph' }
@@ -140,6 +142,7 @@
     return split(text).map(function (seg) {
       if (seg.kind === 'text') return formatRuns(seg.value);
       if (seg.kind === 'newthought') return '\\' + c.newthought + '{' + formatRuns(seg.text) + '}';
+      if (c.inline) return ' {\\footnotesize (' + formatRuns(seg.text) + ')}';
       var prefix = seg.style === 'margin' ? c.marginPrefix : '';
       return '\\' + c[seg.style] + '{' + prefix + formatRuns(seg.text) + '}';
     }).join('');
@@ -147,6 +150,7 @@
 
   function latexBlock(b, run, headings) {
     if (b.type === 'hr') return ['\\bigskip', ''];
+    if (b.fullwidth && b.type === 'p') return [latex(b.text, run.formatRuns, WIDE), ''];
     if (headings[b.type]) return ['\\' + headings[b.type] + '{' + run(b.text) + '}', ''];
     if (b.type === 'quote') return ['\\begin{quote}', run(b.text), '\\end{quote}', ''];
     return [run(b.text), ''];
@@ -204,6 +208,7 @@
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
     var run = function (t) { return latex(t, Core.formatLatexRuns, TUFTE); };
+    run.formatRuns = Core.formatLatexRuns;
     var headings = HEADINGS[kind] || HEADINGS.handout;
     var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, usesMath(blocks, Core), Core.escapeLatex);
     var i = 0;
@@ -233,6 +238,7 @@
     'h1{font-weight:400;font-size:2.6rem;line-height:1.1}',
     'blockquote{margin-left:1.5rem;font-style:italic}',
     'img{max-width:100%}',
+    '.inline-note{font-size:.85em}',
     '.newthought{font-variant:small-caps;font-size:1.15em;letter-spacing:.03em}',
     '.sidenote,.marginnote{float:right;clear:right;margin-right:-60%;width:50%;margin-top:.3rem;margin-bottom:0;font-size:1rem;line-height:1.3;vertical-align:baseline;position:relative}',
     '.sidenote-number{counter-increment:sidenote}',
@@ -258,10 +264,11 @@
       '" class="margin-toggle"/><span class="sidenote">' + words + '</span>';
   }
 
-  function htmlInline(text, runs, counter) {
+  function htmlInline(text, runs, counter, wide) {
     return split(text).map(function (seg) {
       if (seg.kind === 'text') return runs(seg.value);
       if (seg.kind === 'newthought') return '<span class="newthought">' + runs(seg.text) + '</span>';
+      if (wide) return ' <span class="inline-note">(' + runs(seg.text) + ')</span>';
       counter.n += 1;
       return htmlNote(seg, counter.n, runs(seg.text));
     }).join('');
@@ -271,6 +278,7 @@
 
   function htmlBlock(b, inline) {
     if (b.type === 'hr') return '<hr />';
+    if (b.fullwidth && b.type === 'p') return '<p>' + inline(b.text, true) + '</p>';
     if (b.type === 'quote') return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
     var tag = HTML_TAGS[b.type] || 'p';
     return '<' + tag + '>' + inline(b.text) + '</' + tag + '>';
@@ -309,7 +317,7 @@
     var opts = { imageUrlMap: imageMap(doc), parseInlineRuns: Core.parseInlineRuns };
     var runs = function (t) { return renderRuns(t, opts).html; };
     var counter = { n: 0 };
-    var inline = function (t) { return htmlInline(t, runs, counter); };
+    var inline = function (t, wide) { return htmlInline(t, runs, counter, wide); };
     var body = title.text ? ['<h1>' + escapeHtml(title.text) + '</h1>'] : [];
     var i = 0;
     while (i < blocks.length) {
