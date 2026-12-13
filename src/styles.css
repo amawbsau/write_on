@@ -5960,3 +5960,69 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   font-size: 13.5px;
   padding-bottom: 6px;
 }
+
+/* The check before export or publish (writing help, item 9): what is still open, each line with Show me. */
+.wo-preflight-modal {
+  width: 460px;
+}
+
+.wo-preflight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wo-preflight-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-item:last-child {
+  border-bottom: none;
+}
+
+.wo-preflight-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-item .wo-btn-ghost {
+  flex: 0 0 auto;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-panel h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.wo-preflight-panel p {
+  margin: 0;
+}
+
+.wo-preflight-panel .wo-preflight-list {
+  align-self: stretch;
+}
+
+/* The count of what is open in full ink: the muted status ink is under 4.5:1 in Midnight. */
+.wo-preflight-modal .wo-setting-status,
+.wo-preflight-panel .wo-setting-status {
+  color: var(--wo-ink);
+}

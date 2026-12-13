@@ -86,6 +86,8 @@ test('typing narrows the results, each shows its shortcut, and Enter runs the ch
   assert.equal(optionLabel(selected(ctx.doc)), 'Export Markdown (.md)');
   press(ctx, ctx.doc.getElementById('paletteInput'), 'Enter');
   assert.equal(shown(ctx.doc, 'commandPalette'), false, 'running a command closes the palette');
+  // The Welcome draft has takes still open, so the check before export lists them first (writing help 9).
+  ctx.doc.getElementById('preflightGoBtn').click();
   await new Promise(function (r) { setTimeout(r, 20); });
   assert.equal(ctx.App.getState().lastExport.kind, 'clean-md', 'the export ran');
   await appDom.closeApp(ctx.dom);

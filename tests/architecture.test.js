@@ -40,6 +40,7 @@ var LOGIC_MODULES = {
   'src/rhythm.js': [],
   'src/readability.js': [],
   'src/repeats.js': [],
+  'src/preflight.js': [],
   'src/lab-view.js': [],
   'src/focus-view.js': [],
   'src/line-nav.js': [],

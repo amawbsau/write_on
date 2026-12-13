@@ -546,17 +546,23 @@ test('E2E Workflow 3: Full app user journey (Smart Typography, Ghost without mar
   // 7. Undo/Redo + Clean Exports (.md, .docx, .tex) omit ghosts & overflow
   var beforeExportWords = App.getStats().activeWords;
   assert.ok(beforeExportWords > 0);
+  // The draft has a ghosted paragraph, so each export lists it first; the author goes on (writing help 9).
   user.click('#fileMenuBtn');
   user.click('#menuExportCleanMd');
+  assert.ok(user.isVisible('#preflightModal'));
+  assert.match(doc.getElementById('preflightList').textContent, /a ghosted paragraph, left out/);
+  user.click('#preflightGoBtn');
   assert.ok(!App.getLastExport().data.includes('But this paragraph is ghosted.'));
   user.click('#fileMenuBtn');
   user.click('#menuExportDocx');
+  user.click('#preflightGoBtn');
   assert.equal(App.getLastExport().kind, 'docx');
   assert.ok(App.getLastExport().data.length > 500);
   assert.equal(App.getLastExport().data[0], 0x50);
   assert.equal(App.getLastExport().data[1], 0x4b);
   user.click('#fileMenuBtn');
   user.click('#menuExportLatex');
+  user.click('#preflightGoBtn');
   assert.ok(App.getLastExport().data.includes('\\int_0^1 x^2 dx'));
 
   // 8. Publish Studio preview excludes ghosted paragraph

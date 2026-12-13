@@ -1,0 +1,133 @@
+/*
+ * Write_On check before export or publish (writing help, item 9, issue #22)
+ * What is still open in a draft, each with its paragraph: a paragraph with more than one take,
+ * inline alternatives still open, ghosted paragraphs and passages (they will be left out), TK, TODO
+ * and XXX markers, empty headings and likely slips. It lists and asks; it never changes the draft,
+ * and the author can always go on (the owner's decision of 13 December 2026: it never blocks).
+ * Rules only. Pure: the draft's blocks in, with the app's own inline parser (WriteOnCore's
+ * parseInlineTokens), its clean paragraphs and its likely slips (WriteOnSlips.slips); items out.
+ */
+(function (root) {
+  'use strict';
+
+  var MARKERS = /\b(TK|TODO|XXX)\b/g;
+  var HEADING = /^h[1-6]$/;
+
+  function activeText(block) {
+    var variants = block.variants || [];
+    var at = Math.max(0, Math.min(block.activeVariant || 0, variants.length - 1));
+    return variants[at] || '';
+  }
+
+  function countTokens(tokens, test) {
+    return tokens.filter(test).length;
+  }
+
+  function isOpenAlt(t) {
+    return t.kind === 'alt' && t.options.length > 1;
+  }
+
+  function isGhost(t) {
+    return t.kind === 'ghost';
+  }
+
+  /** Takes, open alternatives and ghosted passages in a shown block. */
+  function editsIn(block, tokens, out) {
+    var takes = (block.variants || []).length;
+    if (takes > 1) out.push({ kind: 'takes', blockId: block.id, count: takes });
+    var parsed = tokens(activeText(block));
+    var alts = countTokens(parsed, isOpenAlt);
+    if (alts) out.push({ kind: 'alts', blockId: block.id, count: alts });
+    var ghosts = countTokens(parsed, isGhost);
+    if (ghosts) out.push({ kind: 'ghosts', blockId: block.id, count: ghosts });
+  }
+
+  function markersIn(blockId, text, out) {
+    var counts = {};
+    var order = [];
+    var m;
+    MARKERS.lastIndex = 0;
+    while ((m = MARKERS.exec(text)) !== null) {
+      if (!counts[m[1]]) order.push(m[1]);
+      counts[m[1]] = (counts[m[1]] || 0) + 1;
+    }
+    order.forEach(function (word) {
+      out.push({ kind: 'marker', blockId: blockId, words: word, count: counts[word] });
+    });
+  }
+
+  function byBlock(list) {
+    var map = {};
+    list.forEach(function (x) {
+      (map[x.blockId || x.id] = map[x.blockId || x.id] || []).push(x);
+    });
+    return map;
+  }
+
+  /** A shown block's items: its edits, an empty heading, its markers and its slips. */
+  function shownItems(block, o, out) {
+    if (o.tokens) editsIn(block, o.tokens, out);
+    var plain = (o.clean[block.id] || [{ text: '' }])[0].text;
+    if (HEADING.test(block.type) && !plain.trim()) out.push({ kind: 'heading', blockId: block.id });
+    markersIn(block.id, plain, out);
+    (o.slips[block.id] || []).forEach(function (s) {
+      out.push({ kind: 'slip', blockId: block.id, words: s.words, question: s.question });
+    });
+  }
+
+  /**
+   * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
+   * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
+   * likely slips in them) }. Each item: { kind, blockId, and count, words or question }, in the
+   * page's order. kind is takes, alts, ghosted, ghosts, heading, marker or slip.
+   */
+  function find(opts) {
+    var o = opts || {};
+    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []) };
+    var out = [];
+    (o.blocks || []).forEach(function (block) {
+      if (block.ghosted) out.push({ kind: 'ghosted', blockId: block.id });
+      else shownItems(block, given, out);
+    });
+    return out;
+  }
+
+  function plural(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many);
+  }
+
+  var DESCRIBE = {
+    takes: function (i) { return i.count + ' takes still open'; },
+    alts: function (i) { return plural(i.count, 'alternative', 'alternatives') + ' still open'; },
+    ghosted: function () { return 'a ghosted paragraph, left out'; },
+    ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
+    heading: function () { return 'an empty heading'; },
+    marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
+    slip: function (i) { return i.question; }
+  };
+
+  /** One line for an item: "¶ 4: 3 takes still open". blockIds, in the page's order, number the paragraph. */
+  function describe(item, blockIds) {
+    var text = DESCRIBE[item.kind](item);
+    var at = (blockIds || []).indexOf(item.blockId);
+    if (at === -1) return text.charAt(0).toUpperCase() + text.slice(1);
+    return '¶ ' + (at + 1) + ': ' + text;
+  }
+
+  function summary(items) {
+    var n = items.length;
+    if (!n) return 'Nothing is still open in this draft.';
+    return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
+  }
+
+  var WriteOnPreflight = {
+    find: find,
+    describe: describe,
+    summary: summary
+  };
+
+  root.WriteOnPreflight = WriteOnPreflight;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPreflight;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

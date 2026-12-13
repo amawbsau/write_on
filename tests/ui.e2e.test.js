@@ -119,17 +119,21 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   assert.equal(doc.getElementById('docTitleInput').value, 'Custom Source Draft');
   assert.equal(doc.querySelector('.wo-alt .wo-alt-label').textContent, 'beta');
 
-  // 8. Export menus (Clean .md, Word .docx, LaTeX .tex)
+  // 8. Export menus (Clean .md, Word .docx, LaTeX .tex); the draft has an alternative still open,
+  // so each export lists it first and goes on with "Export anyway" (writing help 9).
   doc.getElementById('menuExportCleanMd').click();
+  doc.getElementById('preflightGoBtn').click();
   assert.equal(App.getLastExport().kind, 'clean-md');
   assert.match(App.getLastExport().data, /Checking beta parsing\./);
 
   doc.getElementById('menuExportDocx').click();
+  doc.getElementById('preflightGoBtn').click();
   assert.equal(App.getLastExport().kind, 'docx');
   assert.equal(App.getLastExport().data[0], 0x50);
   assert.equal(App.getLastExport().data[1], 0x4b);
 
   doc.getElementById('menuExportLatex').click();
+  doc.getElementById('preflightGoBtn').click();
   assert.equal(App.getLastExport().kind, 'tex');
   assert.match(App.getLastExport().data, /\\documentclass\[11pt\]\{article\}/);
   assert.match(App.getLastExport().data, /Checking beta parsing\./);
@@ -812,9 +816,12 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
   assert.equal(App.getDoc().overflow[0].text, 'Edited on iPad with Apple Pencil.');
 
   // 5. iPad Share Sheet Clean Markdown & Word (.docx) File payloads
+  // The draft has takes still open: the check before export lists them first (writing help 9).
   doc.getElementById('menuShareCleanMd').click();
+  doc.getElementById('preflightGoBtn').click();
   await new Promise(function (res) { setTimeout(res, 15); });
   doc.getElementById('menuShareDocx').click();
+  doc.getElementById('preflightGoBtn').click();
   await new Promise(function (res) { setTimeout(res, 25); });
 
   assert.equal(sharedPayloads.length, 2, 'Expected both Clean .md and .docx Share Sheet calls');

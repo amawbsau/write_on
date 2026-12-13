@@ -1295,6 +1295,79 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
   }
 });
 
+// Writing help, item 9 (issue #22): on a phone, the check before export and the list in Publish
+// Studio fit the screen and read well in every theme, and the author can always go on.
+test('on a phone, the check before export and publish fits and reads well in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  function look(page, rootId) {
+    return page.evaluate(function (id) {
+      function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+      function lum(c) {
+        return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+          .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+      }
+      function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+      function background(node) {
+        for (var n = node; n; n = n.parentElement) {
+          var bg = getComputedStyle(n).backgroundColor;
+          if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+        }
+        return 'rgb(255, 255, 255)';
+      }
+      function fits(node) {
+        var r = node.getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+      }
+      var root = document.getElementById(id);
+      var nodes = Array.prototype.slice.call(root.querySelectorAll('h2, h3, .wo-setting-status, .wo-preflight-text, .wo-preflight-list button, #preflightGoBtn, #publishPreflightGoBtn'));
+      return {
+        outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.textContent; }),
+        contrasts: nodes.map(function (n) { return { id: n.textContent, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
+        lines: Array.prototype.map.call(root.querySelectorAll('.wo-preflight-text'), function (n) { return n.textContent; })
+      };
+    }, rootId);
+  }
+  function check(theme, seen, what) {
+    assert.deepEqual(seen.outside, [], theme + ': ' + what + ' is inside the screen');
+    seen.contrasts.forEach(function (c) {
+      assert.ok(c.ratio >= 4.5, theme + ': ' + what + ': “' + c.id + '” is readable: ' + c.ratio.toFixed(2));
+    });
+    assert.ok(seen.lines.some(function (l) { return /“TK” still in the text$/.test(l); }), theme + ': ' + what + ' lists the TK');
+    assert.ok(seen.lines.some(function (l) { return /“could of”: did you mean “could have”\?$/.test(l); }), theme + ': ' + what + ' lists the slip');
+  }
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'We could of gone on the day. The date is TK.');
+      await clickById(page, 'menuExportCleanMd');
+      assert.equal(await visible(page, 'preflightModal'), true, themes[t] + ': the check is shown before export');
+      check(themes[t], await look(page, 'preflightModal'), 'the check before export');
+      await page.click('#preflightGoBtn');
+      assert.equal(await visible(page, 'preflightModal'), false);
+      assert.equal(await page.evaluate(function () { return window.WriteOnApp.getLastExport().kind; }), 'clean-md', themes[t] + ': Export anyway exports');
+
+      await clickById(page, 'publishModalBtn');
+      assert.equal(await visible(page, 'publishPreflight'), true, themes[t] + ': Publish Studio lists what is open');
+      check(themes[t], await look(page, 'publishPreflight'), 'Publish Studio’s list');
+      await page.click('#publishPreflightGoBtn');
+      assert.equal(await visible(page, 'publishPreflight'), false);
+      assert.equal(await visible(page, 'publishModal'), true, themes[t] + ': Publish anyway leaves the studio open');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 // Writing help, item 5 (issue #22): on a phone, the readability gauge in the word-count popover fits
 // the screen and reads well in every theme, and a hard paragraph's button takes you to it.
 test('on a phone, the readability gauge fits and reads well in all five themes, and goes to a hard paragraph', async function () {
