@@ -25,6 +25,7 @@ test('with nothing set it runs locally on port 8080, serving the committed build
   assert.equal(config.trustProxy, false);
   assert.equal(config.draftKeys, null, 'locally, keys beside the database (encryption.localKeys)');
   assert.equal(config.aiKeys, null, 'locally, AI keys\' own key beside the database too');
+  assert.equal(config.pdfSocket, null, 'no compile worker: PDF is off');
 });
 
 test('reads each setting from its variable', function () {
@@ -39,6 +40,7 @@ test('reads each setting from its variable', function () {
     WRITE_ON_PAGE: '/srv/write_on.html',
     WRITE_ON_DATA_DIR: '/var/lib/write_on',
     WRITE_ON_TRUST_PROXY: '1',
+    WRITE_ON_PDF_SOCKET: '/run/write_on-pdf/pdf.sock',
     NODE_ENV: 'production'
   });
   assert.deepEqual(config, {
@@ -53,7 +55,8 @@ test('reads each setting from its variable', function () {
     trustProxy: true,
     production: true,
     draftKeys: require('../lib/encryption.js').parseKeys(keys),
-    aiKeys: require('../lib/encryption.js').parseKeys(aiKeys, 'WRITE_ON_AI_KEYS')
+    aiKeys: require('../lib/encryption.js').parseKeys(aiKeys, 'WRITE_ON_AI_KEYS'),
+    pdfSocket: '/run/write_on-pdf/pdf.sock'
   });
 });
 

@@ -1,5 +1,6 @@
 # The hosted Write_On on one machine (docs/adr/0006, decision 1; deploy/RUNBOOK.md): Caddy for
-# HTTPS in front of the Node server, which keeps one SQLite file on the `data` volume. Run from
+# HTTPS in front of the Node server, which keeps one SQLite file on the `data` volume, and the
+# compile worker for PDF from LaTeX, walled off in a container of its own. Run from
 # this folder: docker compose up -d --build. Non-secret settings are here; the keys come from
 # an env file outside the repository (mode 600), never from this file or the image.
 name: write_on
@@ -9,6 +10,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      target: server
     image: write_on-server:local
     restart: unless-stopped
     env_file:
@@ -25,6 +27,7 @@ services:
     volumes:
       - data:/data
       - ${WRITE_ON_BACKUPS:-/var/backups/write_on}:/backups
+      - pdf_socket:/run/write_on-pdf
     read_only: true
     tmpfs:
       - /tmp
@@ -34,6 +37,35 @@ services:
       - no-new-privileges:true
     expose:
       - "8080"
+
+  # PDF from LaTeX (docs/adr/0006, amendment "PDF from LaTeX"; server/pdf-worker.js). The server
+  # reaches it only through the socket on the `pdf_socket` volume. It has no network at all, no
+  # data volume and no keys (no env_file); it runs as `node`, read-only, with no capabilities, a
+  # 256 MB /tmp for its compiles' folders, and caps on memory, CPU and processes, so a compile
+  # can't crowd out the server or anything else on the machine. Each compile is walled off
+  # again inside it (server/lib/latex-run.js): one at a time, 30 s, 32 MB per file.
+  pdf:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: pdf
+    image: write_on-pdf:local
+    restart: unless-stopped
+    network_mode: none
+    volumes:
+      - pdf_socket:/run/write_on-pdf
+      - type: tmpfs
+        target: /tmp
+        tmpfs:
+          size: 268435456
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1536m
+    cpus: 1
+    pids_limit: 64
 
   caddy:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
@@ -54,5 +86,6 @@ services:
 
 volumes:
   data:
+  pdf_socket:
   caddy_data:
   caddy_config:

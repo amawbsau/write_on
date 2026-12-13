@@ -5,8 +5,10 @@
 # invitation, backs up, restores, and checks the restore replaced the database. Then the same
 # behind Traefik (compose.traefik.yml), as on MUAM's KVM4: a throwaway Traefik on the host
 # network finds the server by its labels. Both times it checks that a forged X-Forwarded-For
-# gets round no rate limit. Keys are made here, in a temporary folder, and removed with it.
-# Needs Docker, curl and openssl.
+# gets round no rate limit. PDF from LaTeX: the compile worker turns a real Tufte handout into a
+# PDF through the built image, refuses \write18, \input{/etc/passwd} and \openout outside its
+# folder, has no network and isn't root. Keys are made here, in a temporary folder, and removed
+# with it. Needs Docker, curl and openssl.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -25,6 +27,23 @@ trap cleanup EXIT
 sh "$here/make-secrets.sh" "$WRITE_ON_SECRETS" >/dev/null
 mkdir -m 700 "$WRITE_ON_BACKUPS"
 chown 1000:1000 "$WRITE_ON_BACKUPS" 2>/dev/null || sudo chown 1000:1000 "$WRITE_ON_BACKUPS"
+
+# A LaTeX source on stdin, compiled by the worker through its socket, as the server sends it:
+# prints the status and, for a PDF, its first five bytes, else the JSON answer.
+compile_pdf() {
+  compose exec -T server node -e "
+    var chunks = [];
+    process.stdin.on('data', function (d) { chunks.push(d); }).on('end', function () {
+      var req = require('node:http').request({ socketPath: process.env.WRITE_ON_PDF_SOCKET, method: 'POST', path: '/compile' }, function (res) {
+        var body = [];
+        res.on('data', function (d) { body.push(d); }).on('end', function () {
+          var all = Buffer.concat(body);
+          console.log(res.statusCode + ' ' + (res.statusCode === 200 ? all.subarray(0, 5).toString() : all.toString()));
+        });
+      });
+      req.end(Buffer.concat(chunks));
+    });"
+}
 
 invitations() {
   compose exec -T server node -e "var d = new (require('node:sqlite').DatabaseSync)('/data/write_on.sqlite'); console.log(d.prepare('SELECT COUNT(*) AS n FROM invitations').get().n)"
@@ -59,6 +78,27 @@ echo "smoke: healthy over HTTPS"
 compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep -q '"ai":"sealed"'
 echo "smoke: the listening line says sealed"
 
+compose logs server | grep '"msg":"listening"' | grep -q '"pdf":"on"'
+docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep '^write_on-' | sed 's/^/smoke: image /'
+
+# PDF from LaTeX through the built images (docs/adr/0006, amendment "PDF from LaTeX").
+answer=$(compile_pdf < "$here/../server/test/fixtures/latex/tufte-handout.tex")
+[ "$answer" = "200 %PDF-" ] || { echo "smoke: the Tufte handout didn't compile: $answer" >&2; compose logs pdf >&2; exit 1; }
+echo "smoke: a Tufte handout compiled to a PDF in the pdf container"
+answer=$(printf '%s\n' '\documentclass{article}\begin{document}\immediate\write18{touch /tmp/pwned}hi\end{document}' | compile_pdf)
+[ "$answer" = "200 %PDF-" ] && ! compose exec -T pdf test -e /tmp/pwned || { echo "smoke: \\write18 ran: $answer" >&2; exit 1; }
+answer=$(printf '%s\n' '\documentclass{article}\begin{document}\input{/etc/passwd}\end{document}' | compile_pdf)
+case "$answer" in "422 "*latex_failed*) ;; *) echo "smoke: \\input{/etc/passwd} wasn't refused: $answer" >&2; exit 1 ;; esac
+if echo "$answer" | grep -q 'root:'; then echo "smoke: /etc/passwd came back" >&2; exit 1; fi
+answer=$(printf '%s\n' '\documentclass{article}\begin{document}\immediate\openout1=/tmp/escape.txt\immediate\write1{x}\immediate\closeout1 hi\end{document}' | compile_pdf)
+case "$answer" in "422 "*"can't write on file"*) ;; *) echo "smoke: \\openout outside the folder wasn't refused: $answer" >&2; exit 1 ;; esac
+[ -z "$(compose exec -T pdf ls -A /tmp)" ] || { echo "smoke: a compile left something in /tmp" >&2; exit 1; }
+echo "smoke: \\write18 ran nothing, \\input{/etc/passwd} and \\openout outside were refused, nothing was left behind"
+[ "$(compose exec -T pdf node -e "console.log(Object.keys(require('node:os').networkInterfaces()).join(' '))")" = lo ] || { echo "smoke: the pdf container has a network" >&2; exit 1; }
+[ "$(compose exec -T pdf id -u)" != 0 ] || { echo "smoke: the pdf container runs as root" >&2; exit 1; }
+if compose exec -T pdf env | grep -q '^WRITE_ON_\(DRAFT\|AI\|BACKUP\)'; then echo "smoke: the pdf container holds a key" >&2; exit 1; fi
+echo "smoke: the pdf container has no network, no keys, and isn't root"
+
 compose exec -T server node invite.js --admin | grep -q '^https://localhost/#invite='
 echo "smoke: made the first admin invitation"
 
@@ -81,9 +121,9 @@ echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Caddy"
 compose down -v --remove-orphans
 export WRITE_ON_TRAEFIK_NETWORK=write_on_smoke_default WRITE_ON_CERTRESOLVER=smoke
 behind_traefik config --quiet
-[ "$(behind_traefik config --services)" = server ] || { echo "smoke: the Traefik overlay still starts Caddy" >&2; exit 1; }
+[ "$(behind_traefik config --services | sort | tr '\n' ' ')" = "pdf server " ] || { echo "smoke: the Traefik overlay still starts Caddy" >&2; exit 1; }
 if behind_traefik config --format json | grep -q '"published"'; then echo "smoke: the Traefik overlay publishes a port" >&2; exit 1; fi
-echo "smoke: the Traefik overlay runs the server alone and publishes nothing"
+echo "smoke: the Traefik overlay runs the server and the compile worker without Caddy, and publishes nothing"
 
 docker run -d --name write_on_smoke_traefik --network host -v /var/run/docker.sock:/var/run/docker.sock:ro "$traefik_image" \
   --providers.docker=true --providers.docker.exposedbydefault=false --entrypoints.websecure.address=:443 >/dev/null
