@@ -72,6 +72,7 @@
     return {
       get: function (route) { return call('GET', route); },
       post: function (route, body) { return call('POST', route, body); },
+      put: function (route, body) { return call('PUT', route, body); },
       del: function (route, body) { return call('DELETE', route, body); }
     };
   }

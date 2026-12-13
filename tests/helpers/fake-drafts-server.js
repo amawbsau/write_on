@@ -1,0 +1,99 @@
+'use strict';
+
+// A stand-in for the hosted app's drafts API in memory, behind a fetch, for the jsdom journeys
+// (sync.e2e.test.js, history.e2e.test.js). Every save is a version, as on the server
+// (server/README.md, "Drafts and history"); `user` null means signed out.
+
+function reply(status, json) {
+  return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
+}
+
+function param(route, name) {
+  var found = new RegExp('[?&]' + name + '=([^&]*)').exec(route);
+  return found ? decodeURIComponent(found[1]) : null;
+}
+
+function fakeServer(user) {
+  var s = { user: user, drafts: {}, versions: {}, retentionDays: null, calls: [], next: 1, clock: 1700000000000 };
+  s.save = function (body) {
+    var d = s.drafts[body.id];
+    if (body.id && !d) return [404, { error: 'not_found' }];
+    if (d && body.base !== d.head) return [409, { error: 'conflict', draft: { id: d.id, head: d.head } }];
+    var id = body.id || 'S' + s.next;
+    var head = 'v' + s.next;
+    var at = s.clock + s.next * 60000;
+    s.drafts[id] = { id: id, head: head, title: body.title, text: body.text, meta: body.meta, updatedAt: at };
+    s.versions[id] = [{ id: head, draftId: id, parent: d ? d.head : null, createdAt: at, title: body.title, text: body.text, meta: body.meta || {} }].concat(s.versions[id] || []);
+    s.next += 1;
+    return [body.id ? 200 : 201, { draft: { id: id, head: head } }];
+  };
+  function listOf(route) {
+    return s.versions[param(route, 'id')];
+  }
+  var routes = {
+    'GET /api/drafts': function () {
+      return [200, { drafts: Object.keys(s.drafts).map(function (id) { return { id: id, title: s.drafts[id].title, head: s.drafts[id].head }; }) }];
+    },
+    'POST /api/drafts': function (body) { return s.save(body); },
+    'GET /api/drafts/draft': function (body, route) {
+      var d = s.drafts[param(route, 'id')];
+      return d ? [200, { draft: JSON.parse(JSON.stringify(d)) }] : [404, { error: 'not_found' }];
+    },
+    'DELETE /api/drafts/draft': function (body, route) {
+      delete s.drafts[param(route, 'id')];
+      delete s.versions[param(route, 'id')];
+      return [200, { deleted: true }];
+    },
+    'GET /api/drafts/versions': function (body, route) {
+      var list = listOf(route);
+      if (!list) return [404, { error: 'not_found' }];
+      return [200, { versions: list.map(function (v) { return { id: v.id, parent: v.parent, createdAt: v.createdAt, chars: v.text.length }; }) }];
+    },
+    'DELETE /api/drafts/versions': function (body, route) {
+      var list = listOf(route);
+      if (!list) return [404, { error: 'not_found' }];
+      s.versions[param(route, 'id')] = list.slice(0, 1);
+      return [200, { deleted: list.length - 1 }];
+    },
+    'GET /api/drafts/version': function (body, route) {
+      var v = (listOf(route) || []).filter(function (x) { return x.id === param(route, 'version'); })[0];
+      return v ? [200, { version: JSON.parse(JSON.stringify(v)) }] : [404, { error: 'not_found' }];
+    },
+    'DELETE /api/drafts/version': function (body, route) {
+      var list = listOf(route) || [];
+      var at = list.map(function (x) { return x.id; }).indexOf(param(route, 'version'));
+      if (at === -1) return [404, { error: 'not_found' }];
+      if (at === 0) return [409, { error: 'current_version' }];
+      list.splice(at, 1);
+      return [200, { deleted: 1 }];
+    },
+    'GET /api/settings/history': function () { return [200, { retentionDays: s.retentionDays }]; },
+    'PUT /api/settings/history': function (body) {
+      var days = body.retentionDays;
+      if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 36500)) return [400, { error: 'bad_retention' }];
+      s.retentionDays = days;
+      return [200, { retentionDays: days }];
+    }
+  };
+  s.fetch = function (route, init) {
+    var key = init.method + ' ' + route.split('?')[0];
+    var body = init.body ? JSON.parse(init.body) : undefined;
+    s.calls.push({ key: key, route: route, body: body, headers: init.headers });
+    if (s.down) return Promise.reject(new TypeError('Failed to fetch'));
+    if (key === 'GET /api/health') return reply(200, { status: 'ok', version: '1' });
+    if (key === 'GET /api/session') return reply(200, { user: s.user });
+    if (key === 'POST /api/auth/signout') { s.user = null; return reply(200, { ok: true }); }
+    if (!s.user) return reply(401, { error: 'not_signed_in' });
+    var answer = routes[key] ? routes[key](body, route) : [404, { error: 'not_found' }];
+    return reply(answer[0], answer[1]);
+  };
+  s.texts = function () {
+    return Object.keys(s.drafts).map(function (id) { return s.drafts[id].text; });
+  };
+  s.draftCalls = function () {
+    return s.calls.filter(function (c) { return /drafts/.test(c.key); });
+  };
+  return s;
+}
+
+module.exports = { fakeServer: fakeServer };

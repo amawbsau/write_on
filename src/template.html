@@ -370,6 +370,7 @@
             <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore This State</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Return Live</button>
+            <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
           </div>
         </div>
 
@@ -961,6 +962,58 @@
               <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
             </div>
           </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="historyModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="historyHeading">
+      <div class="wo-modal wo-history-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="historyHeading">Versions on the server</h2>
+            <span id="historyDraftTitle" class="wo-setting-status"></span>
+          </div>
+          <button id="closeHistoryBtn" class="wo-icon-btn" type="button" aria-label="Close the versions on the server">×</button>
+        </div>
+        <div class="wo-modal-body wo-history-body">
+          <p class="wo-setting-status">Every sync saves a version of this draft on the server. This device’s own Time-Lapse snapshots stay as they are.</p>
+          <p id="historyStatus" class="wo-account-status" role="status" aria-live="polite"></p>
+          <div id="historyConfirm" class="wo-history-confirm wo-hidden" role="group" aria-labelledby="historyConfirmText">
+            <p id="historyConfirmText"></p>
+            <div class="wo-account-actions">
+              <button id="historyConfirmYesBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Delete</button>
+              <button id="historyConfirmNoBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Cancel</button>
+            </div>
+          </div>
+          <div class="wo-history-layout">
+            <ol id="historyList" class="wo-history-list" aria-label="Versions, newest first"></ol>
+            <section id="historyVersion" class="wo-history-version wo-hidden" aria-labelledby="historyVersionHeading">
+              <h3 id="historyVersionHeading"></h3>
+              <div class="wo-account-actions">
+                <button id="historyTextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-pressed="true">Its text</button>
+                <button id="historyCompareBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-pressed="false">Compare with now</button>
+              </div>
+              <pre id="historyPreview" class="wo-history-preview" tabindex="0" aria-label="The version’s text"></pre>
+              <div id="historyCompare" class="wo-history-compare wo-hidden" tabindex="0" aria-label="The version compared with the draft now: lines taken out since, then lines put in"></div>
+              <div class="wo-account-actions">
+                <button id="historyRestoreBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Restore as a new version</button>
+                <button id="historyCopyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy its text</button>
+                <button id="historyDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete this version</button>
+              </div>
+            </section>
+          </div>
+          <details class="wo-history-settings">
+            <summary>Keeping versions</summary>
+            <p id="historyRetentionText"></p>
+            <div class="wo-setting-stack">
+              <label for="historyRetentionDays">Keep versions for this many days (leave empty to keep everything)</label>
+              <input id="historyRetentionDays" class="wo-setting-textarea" type="text" inputmode="numeric" autocomplete="off" />
+            </div>
+            <div class="wo-account-actions">
+              <button id="historyRetentionSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Save</button>
+              <button id="historyDeleteOlderBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete this draft’s older versions</button>
+            </div>
+          </details>
         </div>
       </div>
     </div>
