@@ -316,11 +316,15 @@ test('the right-click and paragraph menus write no key by hand: each comes from 
   assert.deepEqual(empty.map(function (k) { return k.parentNode.id; }), [], 'every menu <kbd> is filled in');
   assert.equal(d.getElementById('ctxBoldBtn').title, 'Bold (⌘B)');
   assert.equal(d.getElementById('ctxItalicBtn').title, 'Italic (⌘I)');
+  assert.equal(d.getElementById('selBoldBtn').title, 'Bold (⌘B)', 'the selection toolbar too');
+  assert.equal(d.getElementById('selItalicBtn').title, 'Italic (⌘I)');
   await appDom.closeApp(mac.dom);
 
   var pc = open('Win32');
   assert.equal(pc.doc.querySelector('#ctxSettleAltBtn kbd').textContent, 'Ctrl+Enter');
   assert.equal(pc.doc.querySelector('#ctxCutBtn kbd').textContent, 'Ctrl+X');
   assert.equal(pc.doc.getElementById('ctxBoldBtn').title, 'Bold (Ctrl+B)');
+  assert.equal(pc.doc.getElementById('selBoldBtn').title, 'Bold (Ctrl+B)');
+  assert.equal(pc.doc.getElementById('selItalicBtn').title, 'Italic (Ctrl+I)');
   await appDom.closeApp(pc.dom);
 });
