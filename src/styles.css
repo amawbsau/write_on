@@ -1919,6 +1919,35 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   align-items: center;
 }
 
+/* Slice U2: a card's text is edited in place, in the card's own face, by a tap or a click. */
+.wo-card-text {
+  cursor: text;
+}
+
+.wo-card-editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--wo-accent);
+  border-radius: 6px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* By touch, each card action (Use above all, as drag needs a mouse or pen) is a 44 px target. */
+@media (pointer: coarse) {
+  #overflowList .wo-card-actions .wo-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .wo-empty-state {
   font-size: 12.5px;
   color: var(--wo-ink-soft);
@@ -4004,32 +4033,30 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   margin-right: 4px;
 }
 
-/* Continuous Today's Ink Left Margin Bracket (spans adjacent touched paragraphs without shifting text) */
-html[data-todays-ink="on"] .wo-block.is-session-touched::after {
+/* Today's Ink (slice U3): a thin bar in the left margin beside each paragraph changed today,
+   neighbours joined into one bar (--wo-ink-gap spans the space between them). No ticks, no motion. */
+html[data-todays-ink="on"] .wo-block.is-todays-ink::after {
   content: "";
   position: absolute;
-  left: -14px;
-  top: 0;
-  bottom: 0;
-  width: 7px;
-  border-left: 2.5px solid var(--wo-accent);
+  left: -12px;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wo-accent);
   pointer-events: none;
 }
 
-html[data-todays-ink="on"] .wo-block.is-session-touched.is-ink-start::after {
-  top: 2px;
-  border-top: 2.5px solid var(--wo-accent);
-  border-top-left-radius: 3px;
+html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-start)::after {
+  top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
-html[data-todays-ink="on"] .wo-block.is-session-touched.is-ink-end::after {
-  bottom: 2px;
-  border-bottom: 2.5px solid var(--wo-accent);
-  border-bottom-left-radius: 3px;
-}
-
-html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after {
+html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   bottom: calc(-1 * var(--wo-ink-gap, 18px));
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* Multi-Block Selection (Cross-bullet / Cross-paragraph in Edge & Desktop Browsers) */
@@ -5729,13 +5756,17 @@ html[data-theme="jason-midnight"] #overflowList {
   gap: 67.5px;
 }
 
-html[data-theme="jason-midnight"] #overflowAddForm,
 html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-scratch-wrap {
   order: 2;
 }
 
-/* The stash box and margin notes wait until "notes" or the palette brings them up (slice 15f). */
-html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) #overflowAddForm,
+/* "Write a note…" at the top, above the cards, as in the other themes (U2: the owner types into
+ * Overflow on the phone in this theme). */
+html[data-theme="jason-midnight"] #overflowAddForm {
+  order: 0;
+}
+
+/* The margin notes wait until "notes" or the palette brings them up (slice 15f). */
 html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) .wo-overflow-scratch-wrap {
   display: none;
 }
