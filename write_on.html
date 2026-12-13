@@ -4928,6 +4928,50 @@ html[data-high-contrast="on"] select:focus-visible {
   transition: opacity 20s ease-in;
 }
 
+/* Where you left off (slice K5): the last line written, faint, along the bottom of the window until
+   the author writes again. It never takes a click or the focus. */
+.wo-left-off-note {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 90;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  color: var(--wo-ink);
+  font-family: var(--wo-editor-font);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  opacity: 0.55;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  transition: opacity 0.4s ease-out;
+}
+
+.wo-left-off-note.wo-hidden {
+  display: none;
+}
+
+.wo-left-off-label {
+  font-style: normal;
+  font-size: 0.8em;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.wo-left-off-line {
+  font-style: italic;
+}
+
+@starting-style {
+  .wo-left-off-note {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
@@ -6649,6 +6693,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
+  <p id="leftOffNote" class="wo-left-off-note wo-hidden" role="status"><span class="wo-left-off-label">You left off at</span> <span id="leftOffLine" class="wo-left-off-line"></span></p>
   <section id="recapCard" class="wo-recap-card wo-hidden" aria-labelledby="recapHeading">
     <div class="wo-recap-head">
       <h2 id="recapHeading">Last week</h2>
@@ -7966,6 +8011,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <label for="settingWeeklyRecap">Weekly recap on the first open of the week</label>
             </div>
             <p id="settingWeeklyRecapNote" class="wo-setting-note">One card with last week's words, days, longest sprint and most-worked draft; dismiss it and it stays away until next week.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingLeftOff" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLeftOffNote" />
+              <label for="settingLeftOff">Open drafts where you left off</label>
+            </div>
+            <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
               <legend>Ask about</legend>
@@ -20667,6 +20717,166 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On Where You Left Off
+ * The place of the last edit in each draft, so that opening the draft puts the caret back there
+ * and shows the last line written, faintly (slice K5 of the Keep writing stream, issue #26). The
+ * book is { places: { [docId]: { block, offset } } }: a block id and a character offset into that
+ * block's text, nothing of the text itself. The page keeps it under its own key on the device; it
+ * is not part of a draft, so it goes into no export and no sync. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var LINE_LIMIT = 120;
+  // The end of a sentence: its stop, any closing quotes or brackets, then a space.
+  var SENTENCE_END = /[.!?…]["'”’)\]]*\s+/g;
+
+  function emptyBook() {
+    return { places: {} };
+  }
+
+  function isOffset(n) {
+    return typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  }
+
+  function cleanPlace(place) {
+    if (!place || typeof place.block !== 'string' || !place.block || !isOffset(place.offset)) return null;
+    return { block: place.block, offset: Math.floor(place.offset) };
+  }
+
+  function readJson(raw) {
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** The stored book, keeping only well-formed places; anything unreadable is an empty book. */
+  function parse(raw) {
+    var parsed = typeof raw === 'string' && raw ? readJson(raw) : null;
+    var places = parsed && !Array.isArray(parsed) && parsed.places;
+    var book = emptyBook();
+    if (!places || typeof places !== 'object') return book;
+    Object.keys(places).forEach(function (docId) {
+      var place = cleanPlace(places[docId]);
+      if (place) book.places[docId] = place;
+    });
+    return book;
+  }
+
+  function serialize(book) {
+    return JSON.stringify(book);
+  }
+
+  function withPlaces(places) {
+    return { places: places };
+  }
+
+  /** A new book with the draft's place at `offset` in block `blockId`; the same book if nothing changes. */
+  function remember(book, docId, blockId, offset) {
+    var place = cleanPlace({ block: blockId, offset: offset });
+    if (!docId || !place) return book;
+    var old = book.places[docId];
+    if (old && old.block === place.block && old.offset === place.offset) return book;
+    var places = Object.assign({}, book.places);
+    places[docId] = place;
+    return withPlaces(places);
+  }
+
+  /** A new book without the places of drafts that `keep` refuses; the same book if none goes. */
+  function filter(book, keep) {
+    var ids = Object.keys(book.places);
+    var kept = ids.filter(keep);
+    if (kept.length === ids.length) return book;
+    var places = {};
+    kept.forEach(function (id) {
+      places[id] = book.places[id];
+    });
+    return withPlaces(places);
+  }
+
+  function forget(book, docId) {
+    return filter(book, function (id) {
+      return id !== docId;
+    });
+  }
+
+  /** Only the places of the drafts in `docIds`. */
+  function prune(book, docIds) {
+    return filter(book, function (id) {
+      return docIds.indexOf(id) !== -1;
+    });
+  }
+
+  /** The start of the last sentence in `text`: just after the last sentence end that isn't its own end. */
+  function lastSentenceStart(text) {
+    var start = 0;
+    var m;
+    SENTENCE_END.lastIndex = 0;
+    while ((m = SENTENCE_END.exec(text)) !== null) {
+      if (m.index + m[0].length < text.length) start = m.index + m[0].length;
+    }
+    return start;
+  }
+
+  function shorten(line) {
+    if (line.length <= LINE_LIMIT) return line;
+    var tail = line.slice(line.length - LINE_LIMIT);
+    var space = tail.indexOf(' ');
+    return '…' + (space === -1 ? tail : tail.slice(space + 1));
+  }
+
+  /** The last sentence or line written before `offset` in `text`, trimmed, its end kept if long. */
+  function lastLine(text, offset) {
+    var before = String(text || '').slice(0, offset).replace(/\s+$/, '');
+    var line = before.slice(before.lastIndexOf('\n') + 1);
+    return shorten(line.slice(lastSentenceStart(line)).trim());
+  }
+
+  /** The last line before the caret, looking back through earlier blocks while there is none. */
+  function lineBefore(blocks, index, offset) {
+    var line = lastLine(blocks[index].text, offset);
+    for (var i = index - 1; !line && i >= 0; i -= 1) {
+      line = lastLine(blocks[i].text, String(blocks[i].text || '').length);
+    }
+    return line;
+  }
+
+  /**
+   * Where the draft was left off, given its blocks as [{ id, text }]: { blockId, offset, line }
+   * with the offset clamped to the block's text, or null with no place or its block gone.
+   */
+  function placeIn(book, docId, blocks) {
+    var place = book.places[docId];
+    if (!place) return null;
+    var index = blocks.findIndex(function (b) {
+      return b.id === place.block;
+    });
+    if (index === -1) return null;
+    var offset = Math.min(place.offset, String(blocks[index].text || '').length);
+    return { blockId: place.block, offset: offset, line: lineBefore(blocks, index, offset) };
+  }
+
+  var WriteOnLeftOff = {
+    LINE_LIMIT: LINE_LIMIT,
+    parse: parse,
+    serialize: serialize,
+    remember: remember,
+    forget: forget,
+    prune: prune,
+    lastLine: lastLine,
+    placeIn: placeIn
+  };
+
+  root.WriteOnLeftOff = WriteOnLeftOff;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnLeftOff;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Account
  * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
  * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
@@ -21457,12 +21667,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
   var Milestones = globalThis.WriteOnMilestones;
+  var LeftOff = globalThis.WriteOnLeftOff;
   var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
   // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
   var STORAGE_LOG_KEY = 'writeon_log_v1';
+  // Where each draft was left off (slice K5): on this device only, apart from the drafts.
+  var STORAGE_PLACE_KEY = 'writeon_place_v1';
 
   var state = {
     docs: [],
@@ -21515,6 +21728,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
       milestones: false,
       weeklyRecap: false,
+      // Where you left off (slice K5): off until turned on.
+      leftOff: false,
       // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
       phraseWatchList: [],
       phraseNeverCheck: [],
@@ -21834,6 +22049,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
     state.settings.milestones = state.settings.milestones === true;
     state.settings.weeklyRecap = state.settings.weeklyRecap === true;
+    state.settings.leftOff = state.settings.leftOff === true;
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
@@ -21918,6 +22134,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           // the recovery copy stays the only full copy; the next save reports it
         }
         renderPageBlocks();
+        openWhereLeftOff();
         showToast('Restored your latest drafts from the recovery store');
         return 'recovery';
       }
@@ -22318,12 +22535,126 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
+  // Where you left off (slice K5): the caret goes back to the last edit, with the last line written.
+
+  function loadPlaces() {
+    try {
+      return LeftOff.parse(localStorage.getItem(STORAGE_PLACE_KEY));
+    } catch (_) {
+      return LeftOff.parse(null);
+    }
+  }
+
+  /** Writes the book when it changed (`next` is not `book`). */
+  function keepPlaces(book, next) {
+    if (next === book) return;
+    try {
+      localStorage.setItem(STORAGE_PLACE_KEY, LeftOff.serialize(next));
+    } catch (_) {
+      // the place is a convenience: without storage, drafts open as before
+    }
+  }
+
+  /** The caret's offset into `editable`'s text, or -1 when the selection is elsewhere. */
+  function caretOffsetIn(editable) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !editable.contains(sel.focusNode)) return -1;
+    var range = document.createRange();
+    range.selectNodeContents(editable);
+    range.setEnd(sel.focusNode, sel.focusOffset);
+    return range.toString().length;
+  }
+
+  /** An edit in the page: the draft's place is kept, and the last line put away. */
+  function keepEditPlace(e) {
+    var editable = e.target && e.target.closest ? e.target.closest('#editorContainer .wo-editable') : null;
+    if (!editable) return;
+    hideLeftOffNote();
+    if (!state.settings.leftOff) return;
+    var blockEl = editable.closest('.wo-block');
+    var book = loadPlaces(); // another window may have written since
+    keepPlaces(book, LeftOff.remember(book, state.activeDocId, blockEl.getAttribute('data-block-id'), caretOffsetIn(editable)));
+  }
+
+  function forgetPlace(docId) {
+    var book = loadPlaces();
+    keepPlaces(book, LeftOff.forget(book, docId));
+  }
+
+  /** The caret at `offset` characters into `editable`'s text. */
+  function placeCaretAt(editable, offset) {
+    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+    var left = offset;
+    var node = walker.nextNode();
+    while (node && left > node.nodeValue.length) {
+      left -= node.nodeValue.length;
+      node = walker.nextNode();
+    }
+    var range = document.createRange();
+    if (node) range.setStart(node, left);
+    else range.selectNodeContents(editable);
+    range.collapse(Boolean(node));
+    editable.focus();
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function hideLeftOffNote() {
+    el('leftOffNote').classList.add('wo-hidden');
+  }
+
+  function showLeftOffNote(line) {
+    if (!line) return;
+    el('leftOffLine').textContent = '“' + line + '”';
+    el('leftOffNote').classList.remove('wo-hidden');
+  }
+
+  function pageBlocks() {
+    return Array.prototype.map.call(el('editorContainer').querySelectorAll('.wo-block'), function (b) {
+      var editable = b.querySelector('.wo-editable');
+      return { id: b.getAttribute('data-block-id'), text: editable ? editable.textContent : '' };
+    });
+  }
+
+  /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. */
+  function openWhereLeftOff() {
+    hideLeftOffNote();
+    if (!state.settings.leftOff) return;
+    var place = LeftOff.placeIn(loadPlaces(), state.activeDocId, pageBlocks());
+    var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.blockId + '"] .wo-editable');
+    if (!editable) return;
+    placeCaretAt(editable, place.offset);
+    if (typeof editable.scrollIntoView === 'function') editable.scrollIntoView({ block: 'center' });
+    showLeftOffNote(place.line);
+  }
+
+  function bindLeftOff() {
+    document.addEventListener('input', keepEditPlace);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideLeftOffNote();
+    });
+    el('settingLeftOff').addEventListener('change', function (e) {
+      state.settings.leftOff = Boolean(e.target.checked);
+      if (!state.settings.leftOff) {
+        hideLeftOffNote();
+        try {
+          localStorage.removeItem(STORAGE_PLACE_KEY);
+        } catch (_) {
+          // nothing kept to forget
+        }
+      }
+      saveSettings();
+    });
+  }
+
   function syncSprintSettingsFields() {
     el('settingSprints').checked = state.settings.sprints;
     el('settingNudge').checked = state.settings.nudge;
     el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
     el('settingMilestones').checked = state.settings.milestones;
     el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
+    el('settingLeftOff').checked = state.settings.leftOff;
   }
 
   function saveSettings() {
@@ -29035,11 +29366,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     closeAllPopoversExcept(null);
     renderPageBlocks();
     saveToStorage();
+    openWhereLeftOff();
   }
 
   function deleteDraft(docId) {
     if (state.docs.length <= 1) return;
     forgetSyncedDraft(docId);
+    forgetPlace(docId);
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
     });
@@ -32419,6 +32752,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     bindSprints();
     bindNudge();
     bindMilestones();
+    bindLeftOff();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -33498,6 +33832,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
     bindUi();
     renderPageBlocks();
+    openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
 
     if (!bootFromScriptable) {
@@ -33601,6 +33936,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     toggleSourceMode: toggleSourceMode,
     createNewDraft: createNewDraft,
     switchDraft: switchDraft,
+    deleteDraft: deleteDraft,
     exportCleanMarkdown: exportCleanMarkdown,
     exportDocxFile: exportDocxFile,
     exportLatexFile: exportLatexFile,
