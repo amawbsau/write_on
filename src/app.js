@@ -27,6 +27,7 @@
   var Jargon = globalThis.WriteOnJargon;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
+  var Repeats = globalThis.WriteOnRepeats;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -98,6 +99,10 @@
     craftCadence: false,
     craftAbstract: false,
     craftEcho: true,
+    // "Used often" (writing help item 6): off by default, like the rhythm view.
+    craftRepeats: false,
+    // Where each used-often card's Show me last went, by the card's key.
+    usedOftenShown: {},
     activeLabLenses: [],
     labLensReport: null,
     activeStyleGuides: ['orwell', 'economist', 'strunk'],
@@ -5228,11 +5233,7 @@
       if (added.length === 0) {
         collapseUntouchedPlaceholderIfNeeded();
         if (res && res.source === 'offline') {
-          showToast(
-            'No offline synonyms for "' +
-              Core.stripMarkdownFormatting(targetText) +
-              '" — connect AI in Settings or type your own'
-          );
+          showToast('Offline, ?? only tightens a phrase — connect AI in Settings or type your own');
         } else {
           showToast('No new distinct alternatives found');
         }
@@ -5782,6 +5783,7 @@
     if (el('craftCadenceToggle')) el('craftCadenceToggle').checked = Boolean(state.craftCadence);
     if (el('craftAbstractToggle')) el('craftAbstractToggle').checked = Boolean(state.craftAbstract);
     if (el('craftEchoToggle')) el('craftEchoToggle').checked = Boolean(state.craftEcho);
+    el('craftRepeatsToggle').checked = Boolean(state.craftRepeats);
     if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
     if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
 
@@ -5809,26 +5811,17 @@
       msg.className = 'wo-card-text';
       msg.textContent = '"' + ec.word + '" repeats nearby.';
 
+      // It shows the repeat; it never offers other words (writing help item 6).
       var acts = document.createElement('div');
       acts.className = 'wo-card-actions';
-      (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-        var synBtn = document.createElement('button');
-        synBtn.type = 'button';
-        synBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-        synBtn.textContent = '+ Alt: ' + syn;
-        synBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
-        });
-        acts.appendChild(synBtn);
-      });
+      acts.appendChild(labButton('Show me', 'wo-btn-outline', function () { focusAndPulseBlock(ec.secondBlockId); }));
 
       card.addEventListener('click', function () {
         focusAndPulseBlock(ec.secondBlockId);
       });
       card.appendChild(badge);
       card.appendChild(msg);
-      if (acts.childNodes.length) card.appendChild(acts);
+      card.appendChild(acts);
       listEl.appendChild(card);
     });
   }
@@ -5874,6 +5867,27 @@
    */
   function benefitsFound(doc) {
     return Marketing.benefits(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /**
+   * The words and phrases used often across the draft (src/repeats.js, writing help item 6), asked
+   * of the paragraphs less the headings, without the author's "never check" phrases.
+   */
+  function usedOftenFound(doc) {
+    return Repeats.find(bodyParagraphs(doc), {
+      unquote: Guides.withoutQuotes, skip: WatchList.stored(state.settings.phraseNeverCheck)
+    }).items;
+  }
+
+  /** Show me: a finding's paragraph, or for one in several (used often), the next of them each time. */
+  function showLabFinding(f) {
+    if (!f.blockIds) {
+      focusAndPulseBlock(f.blockId);
+      return;
+    }
+    var next = Repeats.nextPlace(f, state.usedOftenShown[f.key]);
+    state.usedOftenShown[f.key] = next;
+    focusAndPulseBlock(next);
   }
 
   /** The plain paragraphs less the headings. */
@@ -5959,6 +5973,11 @@
     }
     var rhythm = rhythmReport(doc);
     if (rhythm) lenses.rhythm = rhythm.openers;
+    if (state.craftRepeats) {
+      lenses.repeats = craftLensReport('repeats ' + headingKey(doc) + ' ' + WatchList.optionsKey(state.settings), doc, function () {
+        return usedOftenFound(doc);
+      });
+    }
     if (Brief.checksOn(doc.meta)) {
       var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
@@ -6036,7 +6055,7 @@
     ghost: ghostLabFinding,
     alternative: alternativeForLabFinding,
     suggestion: function (f) { applyStyleFindingAsAlt(f.blockId, f.matches[0], f.suggestion); },
-    show: function (f) { focusAndPulseBlock(f.blockId); }
+    show: showLabFinding
   };
 
   function lensSwatch(lens) {
@@ -6065,7 +6084,7 @@
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
-    if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
+    if (f.lens === 'phrases' || f.lens === 'repeats') appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
@@ -10602,6 +10621,10 @@
         renderEchoRadarList();
       });
     }
+    el('craftRepeatsToggle').addEventListener('change', function (e) {
+      state.craftRepeats = Boolean(e.target.checked);
+      refreshStatsAndLabIndicators();
+    });
     if (el('craftSpineToggle')) {
       el('craftSpineToggle').addEventListener('change', function (e) {
         toggleSpineView(Boolean(e.target.checked));

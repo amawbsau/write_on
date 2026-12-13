@@ -11,6 +11,8 @@
 (function (root) {
   'use strict';
 
+  var Repeats = root.WriteOnRepeats || (typeof require === 'function' ? require('./repeats.js') : null);
+
   /**
    * The remedies, chosen here and nowhere else: a long sentence gets a shorter take, a passive an
    * active alternative, a cut phrase is ghosted, a better word is stacked as an alternative, and
@@ -166,6 +168,13 @@
       describe: function (f) {
         return 'Few concrete words: ' + f.concreteWords + ' concrete, ' + f.abstractWords + ' abstract. An example may help.';
       }
+    },
+    usedOften: {
+      rank: 8,
+      remedy: REMEDIES.show,
+      describe: function (f, blockIds) {
+        return Repeats.describe({ words: f.matches[0], count: f.count, blockIds: f.blockIds }, blockIds);
+      }
     }
   };
 
@@ -192,6 +201,7 @@
     { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
+    { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -283,6 +293,11 @@
     return { lens: 'rhythm', kind: 'opener', blockId: o.blockId, match: o.words, severity: 'info', question: o.question };
   }
 
+  /** A word or phrase used often, placed at the first paragraph it is in (src/repeats.js, writing help item 6). */
+  function fromRepeat(r) {
+    return { lens: 'repeats', kind: 'usedOften', blockId: r.blockIds[0], match: r.words, severity: 'info', count: r.count, blockIds: r.blockIds };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -300,7 +315,8 @@
    * CM4: one card a paragraph) and the figures with nothing to compare them with
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
    * about, whose question gains "compared with what?") and the rhythm view's repeated openers
-   * (WriteOnRhythm.measure, writing help item 3: one card a paragraph). A lens left out adds nothing.
+   * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
+   * used often (WriteOnRepeats.find, item 6: one card each). A lens left out adds nothing.
    */
   /** A lens's findings, each made by from; none for a lens left out. */
   function each(lenses, id, from) {
@@ -321,10 +337,10 @@
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'rhythm', fromOpener));
+      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat));
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];
 
   function shownItem(f, kind, blockIds) {
     var item = {
@@ -382,7 +398,7 @@
     return gather(findings, blockIds)
       .map(function (f) {
         f.key = keyOf(f);
-        f.description = KINDS[f.kind].describe(f);
+        f.description = KINDS[f.kind].describe(f, blockIds);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })

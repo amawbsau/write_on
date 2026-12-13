@@ -594,7 +594,19 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
   assert.equal(doc.querySelectorAll('.wo-block')[1].querySelectorAll('.wo-alt')[2].querySelector('.wo-alt-label').textContent, 'rings');
 
-  // Bullet vs Bot provenance + Clear Bot + Blind Settle A/B
+  // Bullet vs Bot provenance + Clear Bot + Blind Settle A/B. Offline, a single word gets no
+  // synonyms (writing help item 6), so the suggestions come from a stubbed AI provider.
+  var botSettings = App.getState().settings;
+  botSettings.provider = 'openai';
+  botSettings.apiKey = 'sk-bot-provenance-test';
+  botSettings.model = 'gpt-4o-mini';
+  win.fetch = async function () {
+    return {
+      ok: true,
+      status: 200,
+      text: async function () { return JSON.stringify({ choices: [{ message: { content: JSON.stringify(['sooner', 'beforehand']) } }] }); }
+    };
+  };
   doc.querySelectorAll('.wo-block')[1].querySelectorAll('.wo-alt')[0].click();
   await App.triggerSuggestForCurrentAlt('');
   var botMarkers = doc.querySelectorAll('#altOptionsList .wo-alt-prov.is-bot');
@@ -960,9 +972,14 @@ test('Suggest ?? on Clutter uses surrounding non-ghost context and rejects repli
   assert.equal(rejected.length, 0);
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, beforeCount);
 
-  // Trigger ?? offline suggestion on Clutter -> yields distinct non-replica alternatives without (alt) or Take:
+  // Trigger ?? offline on the single word Clutter -> no synonyms (writing help item 6): nothing is
+  // added, and the toast says offline only tightens a phrase
   var added = await App.triggerSuggestForCurrentAlt('');
-  assert.ok(added.length >= 2, 'Expected distinct synonyms for Clutter');
+  assert.equal(added.length, 0, 'Offline, a single word gets no synonyms');
+  assert.match(doc.getElementById('toastContainer').textContent, /Offline, \?\? only tightens a phrase/);
+  assert.doesNotMatch(doc.getElementById('toastContainer').textContent, /synonym/i);
+  // The writer's own take, already in the stack: the AI's "noise" below must not repeat it
+  assert.deepEqual(Array.from(App.appendAltOptions(['Noise'], false, false)), ['Noise']);
 
   // Verify live AI suggestion path in UI sends surrounding context + existing options and filters replicas
   var state = App.getState();

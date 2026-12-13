@@ -1849,169 +1849,8 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Offline ?? Dictionary + BYOK AI Adapters
+   * Offline ?? tightening + BYOK AI Adapters
    * ------------------------------------------------------------------------*/
-
-  var OFFLINE_ALT_DICT = {
-    good: ['sharp', 'solid', 'clear'],
-    great: ['remarkable', 'vivid', 'decisive'],
-    bad: ['clumsy', 'flat', 'weak'],
-    big: ['sweeping', 'substantial', 'weighty'],
-    small: ['modest', 'lean', 'compact'],
-    fast: ['brisk', 'snappy', 'immediate'],
-    slow: ['unhurried', 'deliberate', 'sluggish'],
-    important: ['vital', 'essential', 'pivotal'],
-    interesting: ['compelling', 'curious', 'telling'],
-    thing: ['detail', 'piece', 'element'],
-    things: ['details', 'pieces', 'parts'],
-    make: ['craft', 'build', 'shape'],
-    makes: ['shapes', 'turns', 'keeps'],
-    use: ['lean on', 'reach for', 'apply'],
-    used: ['relied on', 'chosen', 'applied'],
-    help: ['serve', 'steady', 'unlock'],
-    show: ['reveal', 'surface', 'prove'],
-    shows: ['reveals', 'signals', 'proves'],
-    think: ['reckon', 'sense', 'believe'],
-    feel: ['sense', 'notice', 'suspect'],
-    want: ['aim for', 'crave', 'seek'],
-    need: ['require', 'call for', 'depend on'],
-    work: ['hold up', 'land', 'click'],
-    write: ['draft', 'sketch', 'put down'],
-    writing: ['drafting', 'prose', 'shaping words'],
-    change: ['shift', 'reshape', 'swap'],
-    better: ['cleaner', 'truer', 'sharper'],
-    best: ['truest', 'cleanest', 'sharpest'],
-    hard: ['stubborn', 'knotty', 'demanding'],
-    easy: ['effortless', 'light', 'direct'],
-    simple: ['clean', 'plain', 'uncluttered'],
-    clear: ['crisp', 'plain', 'unmistakable'],
-    right: ['exact', 'fitting', 'true'],
-    wrong: ['off-key', 'forced', 'clumsy'],
-    start: ['open', 'begin', 'kick off'],
-    stop: ['pause', 'drop', 'cut'],
-    keep: ['hold onto', 'preserve', 'save'],
-    remove: ['strip out', 'cut', 'drop'],
-    delete: ['cut', 'sweep away', 'drop'],
-    hide: ['tuck away', 'dim', 'set aside'],
-    idea: ['notion', 'thread', 'angle'],
-    ideas: ['threads', 'hunches', 'angles'],
-    tool: ['instrument', 'workbench', 'system'],
-    tools: ['instruments', 'utilities', 'systems'],
-    feature: ['affordance', 'capability', 'control'],
-    features: ['affordances', 'controls', 'places'],
-    really: ['genuinely', 'truly', 'plainly'],
-    actually: ['in truth', 'quietly', 'honestly'],
-    just: ['merely', 'simply', 'only'],
-    very: ['remarkably', 'deeply', 'keenly'],
-    many: ['dozens of', 'plenty of', 'a handful of'],
-    often: ['routinely', 'regularly', 'time and again'],
-    always: ['invariably', 'consistently', 'at every turn'],
-    never: ['rarely', 'at no point', 'not once'],
-    problem: ['snag', 'friction', 'knot'],
-    solution: ['answer', 'way through', 'fix'],
-    place: ['spot', 'room', 'corner'],
-    places: ['spots', 'corners', 'rooms'],
-    way: ['path', 'manner', 'habit'],
-    process: ['rhythm', 'workflow', 'routine'],
-    moment: ['beat', 'breath', 'instant'],
-    draft: ['sketch', 'pass', 'cut'],
-    version: ['take', 'cut', 'pass'],
-    versions: ['takes', 'cuts', 'variations'],
-    alternative: ['take', 'option', 'angle'],
-    alternatives: ['takes', 'variations', 'options'],
-    sentence: ['line', 'clause', 'phrasing'],
-    paragraph: ['passage', 'block', 'section'],
-    word: ['term', 'phrase', 'note'],
-    words: ['phrasing', 'language', 'lines'],
-    dim: ['fade', 'quiet', 'ghost'],
-    quiet: ['calm', 'muted', 'still'],
-    loud: ['blunt', 'heavy', 'insistent'],
-    focus: ['attention', 'clarity', 'sightline'],
-    try: ['test', 'sample', 'attempt'],
-    play: ['experiment', 'tinker', 'explore'],
-    settle: ['land', 'lock in', 'arrive'],
-    settled: ['chosen', 'locked in', 'final'],
-    rough: ['raw', 'unpolished', 'early'],
-    polish: ['sharpen', 'tighten', 'refine'],
-    cut: ['trim', 'prune', 'pare back'],
-    story: ['arc', 'thread', 'narrative'],
-    reader: ['audience', 'person on the other side', 'listener'],
-    readers: ['audience', 'folks reading', 'subscribers'],
-    people: ['folks', 'writers', 'readers'],
-    time: ['space', 'stretch', 'afternoon'],
-    new: ['fresh', 'untried', 'latest'],
-    old: ['earlier', 'stale', 'worn'],
-    clutter: ['noise', 'distraction', 'excess'],
-    noise: ['static', 'chatter', 'din'],
-    unique: ['distinctive', 'singular', 'original'],
-    honest: ['candid', 'frank', 'forthright'],
-    unusual: ['uncommon', 'unexpected', 'striking'],
-    vintage: ['classic', 'timeworn', 'prior'],
-    earlier: ['prior', 'previous', 'older'],
-    older: ['earlier', 'prior', 'former'],
-    previous: ['prior', 'earlier', 'preceding'],
-    linear: ['straight-line', 'sequential', 'tidy'],
-    beat: ['cadence', 'pulse', 'moment'],
-    note: ['tone', 'chord', 'phrase'],
-    take: ['angle', 'cut', 'pass'],
-    stays: ['lingers', 'holds', 'endures'],
-    rings: ['resonates', 'lands', 'echoes'],
-    calm: ['quiet', 'unhurried', 'steady'],
-    spare: ['extra', 'stray', 'unused'],
-    safe: ['secure', 'quiet', 'protected'],
-    pocket: ['corner', 'drawer', 'alcove'],
-    nearby: ['close at hand', 'within reach', 'beside you'],
-    page: ['canvas', 'sheet', 'draft'],
-    prose: ['writing', 'copy', 'text'],
-    lines: ['sentences', 'phrases', 'passages'],
-    line: ['sentence', 'phrase', 'clause'],
-    system: ['workbench', 'tool', 'setup'],
-    momentum: ['pace', 'rhythm', 'flow'],
-    hesitate: ['pause', 'linger', 'waver'],
-    winding: ['rambling', 'meandering', 'sprawling'],
-    wander: ['drift', 'stray', 'meander'],
-    haste: ['a rush', 'hurry', 'speed'],
-    strong: ['firm', 'solid', 'decisive'],
-    sharp: ['keen', 'crisp', 'pointed'],
-    clean: ['trim', 'lean', 'uncluttered'],
-    brief: ['short', 'tight', 'spare'],
-    short: ['tight', 'terse', 'concise'],
-    long: ['wordy', 'sprawling', 'extended'],
-    deep: ['thorough', 'quiet', 'settled'],
-    true: ['honest', 'exact', 'fitting'],
-    open: ['begin', 'unlock', 'start'],
-    close: ['finish', 'wrap up', 'seal'],
-    move: ['shift', 'push', 'carry'],
-    turn: ['shift', 'bend', 'twist'],
-    build: ['shape', 'craft', 'frame'],
-    find: ['spot', 'uncover', 'catch'],
-    give: ['offer', 'lend', 'hand'],
-    look: ['glimpse', 'view', 'glance'],
-    seem: ['feel', 'sound', 'appear'],
-    point: ['claim', 'thread', 'idea'],
-    part: ['piece', 'section', 'bit'],
-    space: ['room', 'margin', 'stretch'],
-    room: ['space', 'margin', 'breathing room'],
-    voice: ['tone', 'cadence', 'register'],
-    tone: ['register', 'mood', 'edge'],
-    style: ['grain', 'manner', 'voice'],
-    choice: ['pick', 'option', 'selection'],
-    sense: ['feel', 'intuition', 'grasp'],
-    thought: ['hunch', 'notion', 'idea'],
-    chapter: ['part', 'section', 'act'],
-    section: ['part', 'passage', 'beat'],
-    opening: ['lead', 'start', 'entry'],
-    ending: ['close', 'finish', 'sign-off']
-  };
-
-  function matchCase(source, replacement) {
-    if (!source) return replacement;
-    if (source === source.toUpperCase() && source.length > 1) return replacement.toUpperCase();
-    if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
-      return replacement.charAt(0).toUpperCase() + replacement.slice(1);
-    }
-    return replacement;
-  }
 
   function unwrapTrivialAltDecorator(raw) {
     var s = stripMarkdownFormatting(String(raw || '')).trim();
@@ -2126,65 +1965,6 @@
     return out;
   }
 
-  function lookupOfflineWordSynonyms(lowerWord) {
-    if (!lowerWord) return null;
-    if (OFFLINE_ALT_DICT[lowerWord]) return OFFLINE_ALT_DICT[lowerWord];
-
-    if (lowerWord.length > 4 && /ies$/.test(lowerWord)) {
-      var singularY = lowerWord.slice(0, -3) + 'y';
-      if (OFFLINE_ALT_DICT[singularY]) {
-        return OFFLINE_ALT_DICT[singularY].map(function (w) {
-          if (w.indexOf(' ') !== -1) return w;
-          if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ies';
-          if (/(?:s|sh|ch|x|z)$/.test(w)) return w + 'es';
-          return w + 's';
-        });
-      }
-    }
-
-    if (lowerWord.length > 3 && /s$/.test(lowerWord) && !/ss$/.test(lowerWord)) {
-      var baseEs = /es$/.test(lowerWord) ? lowerWord.slice(0, -2) : '';
-      var baseS = lowerWord.slice(0, -1);
-      var matchedPluralBase = OFFLINE_ALT_DICT[baseS] ? baseS : (baseEs && OFFLINE_ALT_DICT[baseEs] ? baseEs : '');
-      if (matchedPluralBase) {
-        return OFFLINE_ALT_DICT[matchedPluralBase].map(function (w) {
-          if (w.indexOf(' ') !== -1) return w;
-          if (/(?:s|sh|ch|x|z)$/.test(w)) return w + 'es';
-          return w + 's';
-        });
-      }
-    }
-
-    if (lowerWord.length > 5 && /ly$/.test(lowerWord)) {
-      var adjBase = lowerWord.slice(0, -2);
-      if (!OFFLINE_ALT_DICT[adjBase] && OFFLINE_ALT_DICT[adjBase + 'e']) adjBase = adjBase + 'e';
-      if (OFFLINE_ALT_DICT[adjBase]) {
-        return OFFLINE_ALT_DICT[adjBase]
-          .filter(function (w) { return w.indexOf(' ') === -1; })
-          .map(function (w) {
-            if (/y$/.test(w)) return w.slice(0, -1) + 'ily';
-            if (/le$/.test(w)) return w.slice(0, -1) + 'y';
-            return w + 'ly';
-          });
-      }
-    }
-
-    if (lowerWord.length > 5 && /ed$/.test(lowerWord)) {
-      var edBase = OFFLINE_ALT_DICT[lowerWord.slice(0, -1)]
-        ? lowerWord.slice(0, -1)
-        : (OFFLINE_ALT_DICT[lowerWord.slice(0, -2)] ? lowerWord.slice(0, -2) : '');
-      if (edBase) {
-        return OFFLINE_ALT_DICT[edBase]
-          .filter(function (w) { return w.indexOf(' ') === -1 && /^[a-z]+$/i.test(w); })
-          .map(function (w) {
-            return /e$/.test(w) ? w + 'd' : w + 'ed';
-          });
-      }
-    }
-
-    return null;
-  }
-
   function suggestOfflineAlternatives(targetText, contextText, steer, existingOptions) {
     var clean = stripMarkdownFormatting(String(targetText || '').trim());
     if (!clean) {
@@ -2192,53 +1972,21 @@
     }
 
     var words = clean.split(/\s+/);
-    var lower = clean.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '');
     var punctTailMatch = clean.match(/([.,!?;:]+)$/);
     var punctTail = punctTailMatch ? punctTailMatch[1] : '';
 
-    // 1. Single-word dictionary lookup (zero replica fallbacks)
+    // A single word offline gets nothing: the app offers no synonyms (writing help item 6)
     if (words.length === 1) {
-      var dictHits = lookupOfflineWordSynonyms(lower);
-      if (!dictHits || !dictHits.length) {
-        return { alternatives: [], source: 'offline' };
-      }
-      var alts = dictHits.map(function (w) {
-        return matchCase(clean, w) + punctTail;
-      });
-      return {
-        alternatives: filterDistinctAlternatives(alts, clean, existingOptions, 3),
-        source: 'offline'
-      };
+      return { alternatives: [], source: 'offline' };
     }
 
-    // 2. Multi-word phrase / sentence tightening variations (strictly genuine edits only)
+    // A phrase or sentence is only tightened: wordy phrases, filler and empty openers go
     var tightened = clean
       .replace(/\b(?:in order to)\b/gi, 'to')
       .replace(/\b(?:due to the fact that)\b/gi, 'because')
       .replace(/\b(?:just|really|very|actually|basically|literally|simply|quite)\b\s*/gi, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
-
-    var swapped = clean.replace(/\b([A-Za-z]+)\b/g, function (w) {
-      var hits = lookupOfflineWordSynonyms(w.toLowerCase());
-      if (hits && hits.length) {
-        return matchCase(w, hits[0]);
-      }
-      return w;
-    });
-
-    var secondaryUsed = false;
-    var swappedSecondary = clean.replace(/\b([A-Za-z]+)\b/g, function (w) {
-      var hits = lookupOfflineWordSynonyms(w.toLowerCase());
-      if (hits && hits.length > 1) {
-        if (!secondaryUsed) {
-          secondaryUsed = true;
-          return matchCase(w, hits[1]);
-        }
-        return matchCase(w, hits[0]);
-      }
-      return w;
-    });
 
     var direct = clean
       .replace(/^It is (?:worth noting|important to note) that\s+/i, '')
@@ -2248,7 +1996,7 @@
       direct = direct.charAt(0).toUpperCase() + direct.slice(1);
     }
 
-    var pool = [tightened, direct, swapped, swappedSecondary];
+    var pool = [tightened, direct];
     if (words.length >= 4 && !steer) {
       var half = Math.ceil(words.length * 0.72);
       var shorter = words.slice(0, half).join(' ').replace(/[,;:\s]+$/, '') + (punctTail || '.');

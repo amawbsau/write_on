@@ -979,18 +979,13 @@
           var pairKey = cur.stem + ':' + prev.globalPos + ':' + cur.globalPos;
           if (!seenPair[pairKey]) {
             seenPair[pairKey] = true;
-            var sugs =
-              Core && typeof Core.suggestOfflineAlternatives === 'function'
-                ? Core.suggestOfflineAlternatives(cur.word, '', '').alternatives
-                : [];
             echoes.push({
               id: nextId('echo'),
               word: cur.word,
               stem: cur.stem,
               firstBlockId: prev.blockId,
               secondBlockId: cur.blockId,
-              distanceWords: dist,
-              suggestions: sugs
+              distanceWords: dist
             });
           }
         }

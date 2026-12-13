@@ -251,9 +251,9 @@ test('LaTeX (.tex) exporter formats structure, escapes all special characters, a
 });
 
 test('Offline ?? suggestions and BYOK AI adapters never transmit overflow or ghosted content', async function () {
-  var offline = Core.suggestOfflineAlternatives('clear', 'Keep the prose clear.', '');
+  var offline = Core.suggestOfflineAlternatives('In order to keep the prose really clear', 'Keep the prose clear.', '');
   assert.equal(offline.source, 'offline');
-  assert.equal(offline.alternatives.length, 3);
+  assert.ok(offline.alternatives.length >= 1);
 
   var capturedPayloads = [];
   async function mockOkTransport(url, opts) {
@@ -682,6 +682,7 @@ test('Craft analyzers: Cadence Map, Ear Script, Echo Radar, Abstraction Thermome
 
   var echoes = Core.analyzeEchoRadar(craftDoc, 60);
   assert.ok(echoes.some(function (e) { return e.stem === 'single'; }), 'Echo radar catches unintentional nearby repeat');
+  assert.ok(echoes.every(function (e) { return !('suggestions' in e); }), 'Echo Radar offers no other words (writing help item 6)');
 
   var abs = Core.analyzeAbstraction(craftDoc);
   var concreteRow = abs.find(function (a) { return a.blockId === craftDoc.blocks[1].id; });
@@ -717,17 +718,17 @@ test('Context-aware AI alternatives include surrounding prose, exclude ghosts/ov
   );
   assert.deepEqual(filtered, ['Noise', 'Distraction']);
 
-  // 2. Offline suggestions for 'Clutter' and 'reader' return distinct synonyms, and unknown rare words return []
+  // 2. Offline, a single word gets no synonyms (writing help item 6: the offline synonym list is
+  // gone; the app doesn't offer other words), and unknown rare words return [] too
   var clutterOffline = Core.suggestOfflineAlternatives('Clutter', 'Places to Think Without Clutter', '');
   assert.equal(clutterOffline.source, 'offline');
-  assert.equal(clutterOffline.alternatives.length, 3);
-  clutterOffline.alternatives.forEach(function (alt) {
-    assert.equal(Core.isReplicaAlternative(alt, ['Clutter']), false, 'Offline suggestion must never echo target: ' + alt);
-  });
+  assert.deepEqual(clutterOffline.alternatives, []);
+  assert.deepEqual(Core.suggestOfflineAlternatives('reader', 'Know the reader.', '').alternatives, []);
+  assert.deepEqual(Core.suggestOfflineAlternatives('quickly', 'Run quickly.', '').alternatives, []);
 
-  var readerOffline = Core.suggestOfflineAlternatives('reader', 'Know the reader.', '');
-  assert.equal(readerOffline.alternatives.length, 3);
-  assert.equal(readerOffline.alternatives.some(function (a) { return a.toLowerCase() === 'reader'; }), false);
+  // A phrase offline is only tightened: filler and wordy phrases go, no word is swapped for a synonym
+  var phraseOffline = Core.suggestOfflineAlternatives('We really need clear prose', '', '');
+  assert.deepEqual(phraseOffline.alternatives, ['We need clear prose', 'We really need clear.']);
 
   var rareOffline = Core.suggestOfflineAlternatives('Zzyzx', 'Visit Zzyzx today.', '');
   assert.deepEqual(rareOffline.alternatives, [], 'Unknown rare words should return empty instead of fake (alt)/Take: templates');

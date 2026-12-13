@@ -1224,6 +1224,77 @@ test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm li
   }
 });
 
+// Writing help, item 6 (issue #22): on a phone, a "Used often" card fits inside the screen and
+// its text and buttons read well in every theme; Show me goes to a paragraph the word is in.
+test('on a phone, a used-often card fits and reads well in all five themes, and Show me goes to the word', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'The garden was quiet. Nobody came to the garden that summer, so I sat in the garden and read.');
+      await clickById(page, 'labToggleBtn');
+      await page.evaluate(function () {
+        document.getElementById('craftRepeatsToggle').closest('details').open = true;
+      });
+      await page.check('#craftRepeatsToggle');
+      await page.waitForSelector('#labFindingsList [data-lens="repeats"]');
+      var lab = await page.evaluate(function () {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var card = document.querySelector('#labFindingsList [data-lens="repeats"]');
+        var label = document.getElementById('craftRepeatsToggle').parentNode.querySelector('span');
+        var texts = [card.querySelector('.wo-card-text'), label]
+          .concat(Array.prototype.slice.call(card.querySelectorAll('button')));
+        return {
+          outside: [card, label].concat(Array.prototype.slice.call(card.querySelectorAll('button')))
+            .filter(function (n) { return !fits(n); }).map(function (n) { return n.textContent; }),
+          contrasts: texts.map(function (n) { return { id: n.textContent, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
+          text: card.querySelector('.wo-card-text').textContent
+        };
+      });
+      assert.deepEqual(lab.outside, [], themes[t] + ': the card, its buttons and the switch are inside the screen');
+      lab.contrasts.forEach(function (c) {
+        assert.ok(c.ratio >= 4.5, themes[t] + ': “' + c.id + '” is readable: ' + c.ratio.toFixed(2));
+      });
+      assert.match(lab.text, /^“garden”: used 3 times, in ¶ \d+\. Is each one needed\?$/);
+      await page.evaluate(function () {
+        var card = document.querySelector('#labFindingsList [data-lens="repeats"]');
+        Array.prototype.filter.call(card.querySelectorAll('button'), function (b) { return b.textContent === 'Show me'; })[0].click();
+      });
+      await page.waitForSelector('.wo-block.is-pulse');
+      var pulsed = await page.evaluate(function () { return document.querySelector('.wo-block.is-pulse').textContent; });
+      assert.match(pulsed, /garden/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 // Writing help, item 5 (issue #22): on a phone, the readability gauge in the word-count popover fits
 // the screen and reads well in every theme, and a hard paragraph's button takes you to it.
 test('on a phone, the readability gauge fits and reads well in all five themes, and goes to a hard paragraph', async function () {
