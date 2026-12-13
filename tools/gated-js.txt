@@ -50,6 +50,7 @@ src/claims.js
 src/commands.js
 src/consistency.js
 src/drafts.js
+src/feedback-only.js
 src/find.js
 src/focus-view.js
 src/history.js
@@ -61,6 +62,7 @@ src/links.js
 src/marketing-checks.js
 src/milestones.js
 src/notes.js
+src/outline.js
 src/phrase-lists.js
 src/preflight.js
 src/read-aloud.js

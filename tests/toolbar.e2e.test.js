@@ -42,6 +42,7 @@ test('Tools lists its tools by plain name first, brand name second', async funct
   var ctx = open();
   assert.deepEqual(itemLabels(ctx.doc.getElementById('toolsMenu')), [
     'Outline & reorder Spine',
+    'Outline panel', // writing help item 10: beside the page; the Spine stays
     'Read aloud Spoken Ear',
     'Read from here', // writing help item 7
     'Time-Lapse', // slice U1: findable beyond the word count's button
