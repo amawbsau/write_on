@@ -15880,11 +15880,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
- * Write_On phrase lists (writing help, item 4a, issue #22)
- * Wordy phrases, clichés, hedges, weasel attributions, redundancies and zombie nouns, each list
- * with a stable id and each entry with its source, and a matcher over plain paragraphs that
- * another lens may reuse with lists of its own (issue #42). Every finding is asked as a question
- * at the words ("“in the event of”: would “if” do?"); nothing is changed for the author.
+ * Write_On phrase lists (writing help, items 4a and 4c, issue #22)
+ * Wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns, GOV.UK's words
+ * to avoid and plainlanguage.gov's phrases, each list with a stable id and each entry with its
+ * source, and a matcher over plain paragraphs that another lens may reuse with lists of its own
+ * (issue #42). Every finding is asked as a question at the words ("“in the event of”: would “if”
+ * do?"); nothing is changed for the author.
  *
  * Licence notes. The lists below are taken, in part and chosen by hand (entries that are usually
  * fine, such as "however" or "keep an eye on", were left out), from these sources, each under its
@@ -15897,9 +15898,19 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  *   redundancies, redundant acronyms and hedges, BSD 3-Clause, Copyright © 2014–2015 Jordan
  *   Suchow, Michael Pacer and Lara A. Ross. Its lists from GNU diction (GPL) and After the
  *   Deadline (LGPL) are not taken;
+ * - GOV.UK's A to Z style guide, its "Words to avoid" (read 13 December 2026), Crown copyright,
+ *   Open Government Licence v3.0, as the page says ("All content is available under the Open
+ *   Government Licence v3.0, except where otherwise stated"), credited with the licence's
+ *   attribution line. Words whose ordinary sense is usually fine, many of them the guide's own
+ *   exceptions ("agenda, unless it's for a meeting", "key, unless it unlocks something"), are
+ *   left out: a phrase list can't tell the senses apart;
+ * - plainlanguage.gov's "say / instead of" phrases, now kept in digital.gov's plain language
+ *   guide (www.plainlanguage.gov redirects there; read 13 December 2026), a work of the U.S.
+ *   Government in the public domain ("Most material on Digital.gov is free of copyright and may be
+ *   copied and distributed without permission", digital.gov/policies). Its full word table is
+ *   only in the archived site's repository; retext-simplify above carries a version of it;
  * - lists written for Write_On (hedges, weasel attributions, zombie nouns, some redundancies).
  * weasel-words 0.1.1 (write-good's) ships no licence file, so nothing is taken from it.
- * GOV.UK's "words to avoid" (OGL v3.0) and plainlanguage.gov's own list wait for their hosts.
  */
 (function (root) {
   'use strict';
@@ -15948,6 +15959,21 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       id: 'proselint', name: 'proselint', version: '0.16.0', licence: 'BSD-3-Clause',
       url: 'https://pypi.org/project/proselint/0.16.0/',
       notice: 'Copyright © 2014–2015, Jordan Suchow, Michael Pacer, and Lara A. Ross\n' + BSD3
+    },
+    {
+      id: 'govuk', name: 'GOV.UK style guide, “Words to avoid”', version: 'read 13 December 2026', licence: 'OGL-UK-3.0',
+      url: 'https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/style-guides/a-to-z-style-guide/',
+      notice: 'Contains public sector information licensed under the Open Government Licence v3.0.\n' +
+        'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\n\n' +
+        '© Crown copyright. Words chosen by hand from the list, with GOV.UK’s plainer words; ' +
+        'GOV.UK does not endorse Write_On.'
+    },
+    {
+      id: 'plainlanguage', name: 'plainlanguage.gov (digital.gov’s plain language guide)', version: 'read 13 December 2026',
+      licence: 'Public domain', url: 'https://digital.gov/guides/plain-language/writing/style',
+      notice: 'A work of the U.S. Government, not subject to copyright in the United States: “Most material on ' +
+        'Digital.gov is free of copyright and may be copied and distributed without permission.” ' +
+        'Its “say / instead of” phrases, carried forward from plainlanguage.gov.'
     },
     {
       id: 'write-on', name: 'Write_On', version: 'this build', licence: 'MIT',
@@ -16244,7 +16270,24 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         'are indicative of=show/suggest|is supportive of=supports|are supportive of=support|' +
         'have a preference for=prefer|has a preference for=prefers|place emphasis on=stress|' +
         'placed emphasis on=stressed|put emphasis on=stress|make use of=use|made use of=used|' +
-        'making use of=using|give rise to=cause|gave rise to=caused'
+        'making use of=using|give rise to=cause|gave rise to=caused',
+    GV: 'collaborate=work with|collaborates=works with|collaborated=worked with|collaborating=working with|' +
+        'disincentivise=discourage/deter|disincentivize=discourage/deter|' +
+        'disincentivises=discourages/deters|disincentivizes=discourages/deters|empower=allow/give permission|' +
+        'empowers=allows/gives permission|empowered=allowed/gave permission|empowering=allowing|' +
+        'facilitate|facilitates|facilitated|facilitating|' +
+        'incentivise=encourage/motivate|incentivize=encourage/motivate|incentivises=encourages/motivates|' +
+        'incentivizes=encourages/motivates|incentivised=encouraged/motivated|incentivized=encouraged/motivated|' +
+        'initiate=start/begin|initiates=starts/begins|initiated=started/began|initiating=starting/beginning|' +
+        'liaise=work with/work alongside|liaises=works with/works alongside|liaised=worked with/worked alongside|' +
+        'liaising=working with/working alongside|overarching|streamline=simplify|streamlines=simplifies|' +
+        'streamlined=simplified|streamlining=simplifying|utilise=use|utilize=use|utilises=uses|utilizes=uses|' +
+        'utilised=used|utilized=used|utilising=using|utilizing=using|going forward=from now on/in the future|' +
+        'moving forward=from now on/in the future|in order to|ring fencing=separate|ring-fencing=separate|' +
+        'ring fenced=separate|ring-fenced=separate|one-stop shop=website/service',
+    PG: 'a number of=several/a few/many|a sufficient number of=enough|at this point in time=now|is able to=can|' +
+        'are able to=can|on a monthly basis=monthly|on the ground that=because|on the grounds that=because|' +
+        'in order to=to|no fewer than=at least|has not yet attained=is under|an amount of'
   };
 
   function quote(words) {
@@ -16281,6 +16324,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       id: 'zombie-nouns', label: 'Zombie nouns',
       ask: function (w) { return quote(w) + ': a verb buried in a noun. Which verb?'; },
       entries: [{ source: 'write-on', phrases: DATA.WZ }]
+    },
+    {
+      id: 'govuk', label: 'GOV.UK words to avoid',
+      ask: function (w) { return quote(w) + ': GOV.UK asks for plain English here. What do you mean, exactly?'; },
+      entries: [{ source: 'govuk', phrases: DATA.GV }]
+    },
+    {
+      id: 'plainlanguage', label: 'plainlanguage.gov phrases',
+      ask: function (w) { return quote(w) + ': could it be said in fewer words?'; },
+      entries: [{ source: 'plainlanguage', phrases: DATA.PG }]
     }
   ];
 
