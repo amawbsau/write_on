@@ -67,6 +67,7 @@ src/notes.js
 src/outline.js
 src/phrase-lists.js
 src/preflight.js
+src/prompt-cards.js
 src/read-aloud.js
 src/readability.js
 src/readers-report.js

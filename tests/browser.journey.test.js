@@ -3291,3 +3291,78 @@ test('on a phone, the notes sit at the page’s foot, readable in all five theme
     }
   }
 });
+
+/* Idea tools (issue #42, CM9): the dialog fits a phone, its small text reads in all five themes,
+   focus goes in to its heading and back to Ideas… on Esc. */
+test('on a phone, the idea tools fit the screen, read in all five themes, and Esc hands focus back to Ideas…', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await page.evaluate(function () {
+        var App = window.WriteOnApp;
+        var draft = window.WriteOnCore.parseWorkingMarkdown('# A warm terrace\n\nThe terrace was cold and damp.\n', { title: 'Terrace' });
+        draft.meta = { clearWriting: true };
+        App.getState().docs.unshift(draft);
+        App.switchDraft(draft.id);
+        App.toggleLabDrawer(true);
+      });
+      await page.click('#labIdeasBtn');
+      await page.waitForSelector('#ideasModal:not(.wo-hidden)');
+      var where = themes[t];
+      assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'ideasHeading', where + ': focus on the heading');
+      var looks = [];
+      var panels = [['cards', ['#ideasCardText', '#ideasCardLine', '#ideasTabCards']],
+        ['scaffolds', ['.wo-ideas-framework li', '.wo-ideas-framework h3']],
+        ['headlines', ['#ideasTakesBody td', '#ideasWorkshopNote', '.wo-ideas-takes th']],
+        ['ladder', ['.wo-ideas-rung-count', '.wo-ideas-small', '.wo-ideas-rung label']]];
+      for (var p = 0; p < panels.length; p += 1) {
+        await page.click('[data-ideas-tab="' + panels[p][0] + '"]');
+        looks.push(await page.evaluate(function (selectors) {
+          function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+          function lum(c) {
+            return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+              .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+          }
+          function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+          function background(node) {
+            for (var n = node; n; n = n.parentElement) {
+              var bg = getComputedStyle(n).backgroundColor;
+              if (bg && bg !== 'transparent' && !/^rgba\(/.test(bg)) return bg; // a wash is see-through: read what is under it
+            }
+            return 'rgb(255, 255, 255)';
+          }
+          var modal = document.querySelector('#ideasModal .wo-modal').getBoundingClientRect();
+          return {
+            fits: modal.left >= 0 && modal.right <= window.innerWidth && document.documentElement.scrollWidth <= window.innerWidth,
+            contrasts: selectors.map(function (s) {
+              var n = document.querySelector(s);
+              return { id: s, ratio: n ? contrast(getComputedStyle(n).color, background(n)) : 0 };
+            })
+          };
+        }, panels[p][1]));
+      }
+      looks.forEach(function (look, i) {
+        assert.ok(look.fits, where + ', ' + panels[i][0] + ': inside the screen');
+        look.contrasts.forEach(function (c) {
+          assert.ok(c.ratio >= 4.5, where + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+        });
+      });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#ideasModal.wo-hidden', { state: 'attached' });
+      assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'labIdeasBtn', where + ': focus back on Ideas…');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
