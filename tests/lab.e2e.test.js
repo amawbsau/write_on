@@ -365,3 +365,46 @@ test('a slip card goes once the slip is mended, and quoted words are left alone'
   assert.equal(ctx.doc.querySelectorAll('#labFindingsList [data-lens="slips"]').length, 0, 'recomputed for the draft as it is now');
   await appDom.closeApp(ctx.dom);
 });
+
+// Writing help, item 4a (issue #22): the phrase lists, asked as questions, one card a paragraph,
+// with their sources and licences in the Lab.
+
+test('a paragraph’s listed phrases are one card of questions, and the draft is left as it was', async function () {
+  var ctx = openDraft('# Notes\n\nWe met in the event of rain; it was a blessing in disguise.\n\nExperts agree it worked.\n');
+  var card = cardFor(ctx.doc, /“in the event of”: would “if” do\?/);
+  assert.ok(card, 'the phrases in the first paragraph');
+  assert.equal(card.getAttribute('data-lens'), 'phrases');
+  assert.match(card.textContent, /“blessing in disguise”: a stock phrase\. Can you say it your own way\?/, 'both asked on one card');
+  assert.ok(button(card, 'Show me'), 'a question, never a fix');
+  assert.ok(cardFor(ctx.doc, /“Experts agree”: who, exactly\?/), 'the next paragraph’s phrase is its own card');
+  var legend = Array.prototype.map.call(ctx.doc.querySelectorAll('#labLensLegend .wo-lens-legend-line'), function (l) { return l.getAttribute('data-lens'); });
+  assert.ok(legend.indexOf('phrases') !== -1, 'the lens has its legend line');
+  button(card, 'Show me').click();
+  button(card, 'Ignore').click();
+  assert.equal(cardFor(ctx.doc, /in the event of/), undefined, 'ignored, it goes');
+  assert.match(JSON.stringify(ctx.App.getState().docs[0].blocks), /We met in the event of rain; it was a blessing in disguise/, 'the author’s words are as they were');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a phrase card goes once the phrase does, quoted words are left alone, and the Lab’s filler is not asked twice', async function () {
+  var ctx = openDraft('# Notes\n\nWe met in the event of rain in order to win.\n\nShe said “we met in the event of rain”.\n');
+  assert.equal(ctx.doc.querySelectorAll('#labFindingsList [data-lens="phrases"]').length, 1, 'the quotation is not asked about');
+  assert.doesNotMatch(cardFor(ctx.doc, /would “if” do/).textContent, /in order to/, 'the Lab already calls “in order to” filler');
+  ctx.App.toggleSourceMode();
+  ctx.doc.getElementById('sourceTextarea').value = '# Notes\n\nWe met if it rained, to win.\n\nShe said “we met in the event of rain”.\n';
+  ctx.App.toggleSourceMode();
+  assert.equal(ctx.doc.querySelectorAll('#labFindingsList [data-lens="phrases"]').length, 0, 'recomputed for the draft as it is now');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the Lab credits each phrase list’s source with its version, licence and notice', async function () {
+  var ctx = openDraft('# Notes\n\nPlain words.\n');
+  var notes = ctx.doc.getElementById('labPhraseSources');
+  assert.ok(notes, 'the licence notes are in the Lab');
+  var items = notes.querySelectorAll('[data-source]');
+  assert.deepEqual(Array.prototype.map.call(items, function (i) { return i.getAttribute('data-source'); }),
+    ['too-wordy', 'no-cliches', 'retext-simplify', 'proselint', 'write-on']);
+  assert.match(items[0].textContent, /too-wordy[\s\S]*0\.3\.6[\s\S]*MIT[\s\S]*Copyright \(c\) 2014 Matt Blair/);
+  assert.match(items[3].textContent, /proselint[\s\S]*0\.16\.0[\s\S]*BSD-3-Clause[\s\S]*Redistribution and use/);
+  await appDom.closeApp(ctx.dom);
+});

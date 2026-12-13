@@ -19,6 +19,7 @@
   var LabView = globalThis.WriteOnLabView;
   var Consistency = globalThis.WriteOnConsistency;
   var Slips = globalThis.WriteOnSlips;
+  var PhraseLists = globalThis.WriteOnPhraseLists;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -5788,6 +5789,11 @@
     return Slips.slips(plainParagraphs(doc), Guides.withoutQuotes);
   }
 
+  /** The phrase lists' findings (src/phrase-lists.js, writing help item 4a), asked of the same plain paragraphs. */
+  function listedPhrases(doc) {
+    return PhraseLists.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
   function plainParagraphs(doc) {
     return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
@@ -5797,7 +5803,7 @@
 
   /**
    * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
-   * the consistency check's clashes and the likely slips (both always on: they only ask), and
+   * the consistency check's clashes, the likely slips and the phrase lists (always on: they only ask), and
    * those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
    * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
    * writing help item 6 ("Used often") revisits repeats.
@@ -5810,7 +5816,8 @@
       lab: state.labReport.findings,
       style: style ? style.findings : [],
       consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); }),
-      slips: craftLensReport('slips', doc, function () { return likelySlips(doc); })
+      slips: craftLensReport('slips', doc, function () { return likelySlips(doc); }),
+      phrases: craftLensReport('phrases', doc, function () { return listedPhrases(doc); })
     };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
@@ -5935,7 +5942,27 @@
     });
   }
 
+  /** The phrase lists' licence notes: each source with its version, licence and notice, drawn once. */
+  function renderPhraseSources() {
+    var listEl = el('labPhraseSourcesList');
+    if (!listEl || listEl.childNodes.length) return;
+    PhraseLists.SOURCES.forEach(function (source) {
+      var item = document.createElement('li');
+      item.setAttribute('data-source', source.id);
+      var head = document.createElement('div');
+      head.className = 'wo-lab-source-name';
+      head.textContent = source.name + ' ' + source.version + ' · ' + source.licence + ' · ' + source.url;
+      var notice = document.createElement('pre');
+      notice.className = 'wo-lab-source-notice';
+      notice.textContent = source.notice;
+      item.appendChild(head);
+      item.appendChild(notice);
+      listEl.appendChild(item);
+    });
+  }
+
   function renderLabDrawer() {
+    renderPhraseSources();
     if (!state.labReport) state.labReport = Core.analyzeLab(activeDoc());
     var scoresEl = el('labScores');
     var listEl = el('labFindingsList');

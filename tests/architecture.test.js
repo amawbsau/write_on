@@ -31,6 +31,7 @@ var LOGIC_MODULES = {
   'src/settings-view.js': [],
   'src/consistency.js': [],
   'src/slips.js': [],
+  'src/phrase-lists.js': [],
   'src/lab-view.js': [],
   'src/focus-view.js': [],
   'src/line-nav.js': [],
