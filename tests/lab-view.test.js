@@ -482,3 +482,33 @@ test('used often ranks below every other question in the list', function () {
   }), BLOCKS, {});
   assert.deepEqual(list.map(function (f) { return f.lens; }), ['echo', 'lab', 'repeats']);
 });
+
+// Writing help, item 7 (issue #22): the stumbles the author marks while the draft is read aloud
+// are kept as Lab findings in their own lens: one card a paragraph, the sentences quoted, Show me
+// to go there, and never other words.
+test('the stumbles marked while listening are one card a paragraph in their own lens, with Show me', function () {
+  var stumbles = [
+    { blockId: 'p2', sentenceIndex: 0, text: 'The thing which was the thing.' },
+    { blockId: 'p2', sentenceIndex: 2, text: 'Clunky, it was.' },
+    { blockId: 'p3', sentenceIndex: 0, text: 'Again.' }
+  ];
+  var list = Lab.worthALook(Lab.collect({ stumbles: stumbles }), BLOCKS, {});
+  assert.equal(list.length, 2);
+  assert.equal(list[0].lens, 'stumbles');
+  assert.equal(list[0].kind, 'stumble');
+  assert.equal(list[0].paragraph, 3);
+  assert.deepEqual(list[0].matches, ['The thing which was the thing.', 'Clunky, it was.']);
+  assert.equal(list[0].description, 'You stumbled here when it was read aloud: “The thing which was the thing.”, “Clunky, it was.”. Read it again.');
+  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'a stumble is shown: never other words');
+  assert.match(Lab.legend(['stumbles'])[0].text, /^Read aloud: /);
+  assert.equal(Lab.legend(['stumbles'])[0].className, 'wo-lens-stumbles');
+});
+
+test('a stumble ranks with a long sentence, above the questions the rules ask', function () {
+  var list = Lab.worthALook(Lab.collect({
+    stumbles: [{ blockId: 'p3', sentenceIndex: 0, text: 'Again.' }],
+    echo: [{ secondBlockId: 'p1', word: 'quiet' }],
+    lab: [{ kind: 'passive', blockId: 'p1', match: 'was written', severity: 'info' }]
+  }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens; }), ['stumbles', 'lab', 'echo']);
+});

@@ -3939,6 +3939,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-compare: #3f6f8f;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
+  --wo-lens-stumbles: #9c4a1c;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3961,6 +3962,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-compare: #7fb4d8;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
+  --wo-lens-stumbles: #e8956a;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3982,6 +3984,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
+.wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -6930,6 +6933,18 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 @media (max-width: 640px) {
   .wo-history-layout { grid-template-columns: 1fr; }
   .wo-history-list { max-height: 30vh; }
+}
+
+/* Read aloud's voice picker in the Ear Pass bar (writing help item 7): a long voice name stays
+   short, and on a narrow screen the bar's controls wrap rather than run off it. */
+.wo-ear-voice {
+  min-width: 0;
+  max-width: 12rem;
+}
+
+#earPassBar .wo-walk-actions {
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 /* Channel previews (issue #42, CM8) in Publish Studio: each place's cut-off, with counts. Text in

@@ -62,6 +62,7 @@ src/milestones.js
 src/notes.js
 src/phrase-lists.js
 src/preflight.js
+src/read-aloud.js
 src/readability.js
 src/repeats.js
 src/rhythm.js
