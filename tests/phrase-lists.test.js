@@ -21,7 +21,7 @@ function words(text, options) {
 }
 
 test('the lists have stable ids, labels and entries, each entry from a credited source', function () {
-  assert.deepEqual(Phrases.LISTS.map(function (l) { return l.id; }), ['wordy', 'cliches', 'hedges', 'weasel', 'redundancies', 'zombie-nouns']);
+  assert.deepEqual(Phrases.LISTS.map(function (l) { return l.id; }), ['wordy', 'cliches', 'hedges', 'weasel', 'redundancies', 'zombie-nouns', 'govuk', 'plainlanguage']);
   var sources = Phrases.SOURCES.map(function (s) { return s.id; });
   Phrases.LISTS.forEach(function (list) {
     assert.ok(list.label, list.id + ' has a label');
@@ -130,6 +130,67 @@ test('common words that are usually fine are not on the lists', function () {
   assert.deepEqual(words('However, we provide the additional help they require, as there is time.'), []);
   assert.deepEqual(words('Keep an eye on the red herring; it is very good.'), []);
   assert.deepEqual(words('Paths are relative to the root, drawn in a way that fits.'), [], 'near misses found in real prose');
+});
+
+// Writing help, item 4c (issue #22): GOV.UK's "words to avoid" (Open Government Licence v3.0)
+// and plainlanguage.gov's own lists (public domain), each its own list, credited in the notes.
+
+test('GOV.UK’s words to avoid ask whether its plainer words would do', function () {
+  var govuk = { lists: ['govuk'] };
+  assert.deepEqual(asked('We will collaborate to streamline it.', govuk), [
+    '“collaborate”: would “work with” do?',
+    '“streamline”: would “simplify” do?'
+  ]);
+  assert.deepEqual(asked('Liaising with them empowered us, going forward.', govuk), [
+    '“Liaising”: would “working with” or “working alongside” do?',
+    '“empowered”: would “allowed” or “gave permission” do?',
+    '“going forward”: would “from now on” or “in the future” do?'
+  ]);
+  assert.deepEqual(asked('It is an overarching aim.', govuk), ['“overarching”: GOV.UK asks for plain English here. What do you mean, exactly?']);
+  assert.deepEqual(words('We utilise, utilize and incentivise the ring-fenced, ring fencing one-stop shop.', govuk),
+    ['utilise', 'utilize', 'incentivise', 'ring-fenced', 'ring fencing', 'one-stop shop']);
+  assert.equal(Phrases.find(paras(['We collaborate.']), govuk)[0].source, 'govuk');
+});
+
+test('GOV.UK’s words whose ordinary sense is usually fine are left out', function () {
+  // The guide's own exceptions ("unless it's for a meeting", "unless military") are what the
+  // words mean in most prose, and a phrase list can't tell the senses apart.
+  assert.deepEqual(words('The key to the agenda: focus, tackle the impact, land the plane, deliver the post, drive.', { lists: ['govuk'] }), []);
+});
+
+test('plainlanguage.gov’s phrases ask whether the shorter words would do', function () {
+  var plain = { lists: ['plainlanguage'] };
+  assert.deepEqual(asked('At this point in time we are able to pay on a monthly basis.', plain), [
+    '“At this point in time”: would “now” do?',
+    '“are able to”: would “can” do?',
+    '“on a monthly basis”: would “monthly” do?'
+  ]);
+  assert.deepEqual(asked('A sufficient number of them, no fewer than ten, on the grounds that it rained.', plain), [
+    '“A sufficient number of”: would “enough” do?',
+    '“no fewer than”: would “at least” do?',
+    '“on the grounds that”: would “because” do?'
+  ]);
+  assert.deepEqual(asked('An amount of money.', plain), ['“An amount of”: could it be said in fewer words?']);
+  assert.equal(Phrases.find(paras(['It is able to.']), plain)[0].source, 'plainlanguage');
+});
+
+test('a phrase on two lists is asked about once, from the first list', function () {
+  var found = Phrases.find(paras(['We did it in order to win.']));
+  assert.deepEqual(found.map(function (f) { return [f.list, f.words]; }), [['wordy', 'in order to']]);
+  var off = Phrases.find(paras(['We did it in order to win.']), { lists: ['govuk', 'plainlanguage'] });
+  assert.deepEqual(off.map(function (f) { return [f.list, f.words]; }), [['govuk', 'in order to']]);
+});
+
+test('GOV.UK is credited with the OGL v3.0 attribution line, plainlanguage.gov as public domain', function () {
+  var byId = {};
+  Phrases.SOURCES.forEach(function (s) { byId[s.id] = s; });
+  assert.equal(byId.govuk.licence, 'OGL-UK-3.0');
+  assert.match(byId.govuk.url, /^https:\/\/guidance\.publishing\.service\.gov\.uk\//);
+  assert.match(byId.govuk.notice, /Contains public sector information licensed under the Open Government Licence v3\.0\./);
+  assert.match(byId.govuk.notice, /https:\/\/www\.nationalarchives\.gov\.uk\/doc\/open-government-licence\/version\/3\//);
+  assert.equal(byId.plainlanguage.licence, 'Public domain');
+  assert.match(byId.plainlanguage.url, /^https:\/\/digital\.gov\/guides\/plain-language\//);
+  assert.match(byId.plainlanguage.notice, /U\.S\. Government/);
 });
 
 test('no paragraphs, no findings', function () {
