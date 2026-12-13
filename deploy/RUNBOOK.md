@@ -230,6 +230,13 @@ backup (`node backup.js`): a consistent copy of the database, sealed with the ba
 `/var/backups/write_on`, keeping the newest 14. It runs while people write. Then it copies the
 backups off the machine, once you have set that up.
 
+If you upgraded from a version before the scripts worked from any folder (slice W10b, December
+2026), the nightly backup may have been failing since you added `COMPOSE_FILE` to `deploy/.env`
+(step 5): cron runs it from root's home, where Compose couldn't find `compose.yaml`. After
+upgrading, check `tail -50 /var/log/write_on-backup.log` for "is invalid" errors, then run
+`sudo sh /opt/write_on/deploy/backup.sh` once by hand and confirm a new file in
+`/var/backups/write_on`.
+
 ### Off-site copies
 
 A backup only on the server is lost with the server. Pick one of these (it's your choice, and
@@ -482,6 +489,7 @@ and whether off-site copies are set up. It ends with "All well." or the number o
 | The off-site copy fails: "Permission denied" or a password prompt | `sudo ssh <main>.your-storagebox.de ls` shows why. Check the `Host` entry in `/root/.ssh/config`, that the sub-account has SSH support and External reachability on, and install the key again with `ssh-copy-id -s` (step 10) |
 | The off-site copy fails: "Host key verification failed" or "REMOTE HOST IDENTIFICATION HAS CHANGED" | Don't accept it blindly: compare the fingerprint with Hetzner's published ED25519 one (step 10). Only if they match, `sudo ssh-keygen -R '[<main>.your-storagebox.de]:23'` and connect again |
 | The nightly backup failed | `tail -50 /var/log/write_on-backup.log`; run `sudo sh /opt/write_on/deploy/backup.sh` by hand to see the error |
+| `deploy.sh` or `backup.sh` says: compose file "compose.yaml" set by COMPOSE_FILE environment variable is invalid: stat /opt/write_on/compose.yaml (or /root/compose.yaml) | A version of the scripts from before they worked from any folder: Compose looked for `COMPOSE_FILE`'s files in the folder you ran it from. Upgrade, from `deploy/` until then: `cd /opt/write_on/deploy && sudo sh deploy.sh upgrade`. Then check the nightly backups (step 10, "Nightly") |
 | A restore says the backup was "made by a newer server" | Upgrade first (step 12), then restore |
 | A restore says it "could not be opened" | The backup key that sealed it is not in `WRITE_ON_BACKUP_KEYS`: add the old one from your password manager after the current one |
 | The disk is full | `df -h`; `sudo docker image prune -f` and `sudo docker builder prune -f` free space; the database and backups are small |

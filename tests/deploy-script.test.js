@@ -35,6 +35,7 @@ function fixture() {
   childProcess.execFileSync('git', ['clone', '-q', fx.origin, fx.seed], { stdio: 'ignore' });
   fs.mkdirSync(path.join(fx.seed, 'deploy'));
   ['deploy.sh', 'backup.sh'].forEach(function (name) { fs.copyFileSync(path.join(ROOT, 'deploy', name), path.join(fx.seed, 'deploy', name)); });
+  ['compose.yaml', 'compose.traefik.yml'].forEach(function (name) { fs.writeFileSync(path.join(fx.seed, 'deploy', name), 'services: {}\n'); });
   fs.writeFileSync(path.join(fx.seed, '.gitignore'), 'deploy/.env\n');
   fs.writeFileSync(path.join(fx.seed, 'write_on.html'), '<!doctype html><title>Write_On</title>first\n');
   git(fx.seed, ['add', '-A']);
@@ -44,13 +45,14 @@ function fixture() {
   childProcess.execFileSync('git', ['clone', '-q', fx.origin, fx.repo], { stdio: 'ignore' });
   fs.writeFileSync(path.join(fx.repo, 'deploy', '.env'), 'WRITE_ON_DOMAIN=write.example\nCOMPOSE_FILE=compose.yaml:compose.traefik.yml\n');
   fs.mkdirSync(fx.backups);
+  fx.cwd = path.join(root, 'root-home');
+  fs.mkdirSync(fx.cwd);
   fx.first = git(fx.repo, ['rev-parse', 'HEAD']);
   return fx;
 }
 
-/** Runs the script as `sudo sh /opt/write_on/deploy/deploy.sh <args>`: { code, out, calls }. */
-function deploy(fx, args, stubs) {
-  fs.writeFileSync(fx.log, '');
+/** The environment the scripts run in: the stubs first on PATH, told what to answer. */
+function stubEnv(fx, stubs) {
   var env = Object.assign({}, process.env, {
     PATH: STUBS + path.delimiter + process.env.PATH,
     STUB_LOG: fx.log,
@@ -59,8 +61,20 @@ function deploy(fx, args, stubs) {
     WRITE_ON_BACKUP_CONF: fx.conf || path.join(fx.root, 'no-backup.conf')
   }, stubs || {});
   delete env.WRITE_ON_DOMAIN;
-  var run = childProcess.spawnSync('sh', ['-c', 'sh "$0" "$@" 2>&1 </dev/null', path.join(fx.repo, 'deploy', 'deploy.sh')].concat(args), { env: env, encoding: 'utf8' });
+  delete env.COMPOSE_FILE;
+  return env;
+}
+
+/** Runs `sh <script> <args>` from fx.cwd (root's home, as cron does, unless set): { code, out, calls }. */
+function runScript(fx, script, args, stubs) {
+  fs.writeFileSync(fx.log, '');
+  var run = childProcess.spawnSync('sh', ['-c', 'sh "$0" "$@" 2>&1 </dev/null', path.join(fx.repo, 'deploy', script)].concat(args), { env: stubEnv(fx, stubs), cwd: fx.cwd, encoding: 'utf8' });
   return { code: run.status, out: run.stdout, calls: fs.readFileSync(fx.log, 'utf8') };
+}
+
+/** Runs the script as `sudo sh /opt/write_on/deploy/deploy.sh <args>`, from another folder. */
+function deploy(fx, args, stubs) {
+  return runScript(fx, 'deploy.sh', args, stubs);
 }
 
 function upgrade(fx, args, stubs) {
@@ -331,4 +345,34 @@ test('logs shows the last lines of the server\'s log, 100 unless given', functio
   var all = deploy(fx, ['logs']);
   assert.equal(all.out.split('\n').filter(Boolean).length, 100);
   assert.match(all.calls, /logs --no-color --tail 100 server$/m);
+});
+
+test('the stub docker fails, as Compose does, on a relative COMPOSE_FILE from the wrong folder', function () {
+  var fx = fixture();
+  fs.writeFileSync(fx.log, '');
+  var run = childProcess.spawnSync('docker', ['compose', '--project-directory', path.join(fx.repo, 'deploy'), 'config', '--services'], { env: stubEnv(fx), cwd: fx.cwd, encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /compose file "compose\.yaml" set by COMPOSE_FILE environment variable is invalid: stat \S+\/root-home\/compose\.yaml: no such file or directory/);
+});
+
+test('status, upgrade, backup and the nightly backup.sh work from any folder, with COMPOSE_FILE in deploy/.env', function () {
+  // The owner ran `sudo sh /opt/write_on/deploy/deploy.sh upgrade --force` from /opt/write_on, and
+  // cron runs backup.sh from root's home: Compose read COMPOSE_FILE from deploy/.env but looked
+  // for compose.yaml in the folder it was run from (slice W10b).
+  var fx = fixture();
+  fs.writeFileSync(path.join(fx.root, 'backup-old.wob'), '');
+  [fx.repo, fx.cwd].forEach(function (cwd) {
+    fx.cwd = cwd;
+    var status = deploy(fx, ['status']);
+    assert.doesNotMatch(status.out, /is invalid/, status.out);
+    assert.match(status.out, /✓ server is running and healthy/);
+    var upgraded = upgrade(fx, ['--force']);
+    assert.equal(upgraded.code, 0, upgraded.out);
+    assert.match(upgraded.out, /✓ The server is running and healthy/);
+    var backedUp = deploy(fx, ['backup']);
+    assert.equal(backedUp.code, 0, backedUp.out);
+    var nightly = runScript(fx, 'backup.sh', []);
+    assert.equal(nightly.code, 0, nightly.out);
+    assert.match(nightly.out, /Backed up to \/backups\/write_on-\S+\.wob/);
+  });
 });
