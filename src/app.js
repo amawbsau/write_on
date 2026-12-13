@@ -2099,9 +2099,7 @@
         var md = walk(child);
         var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] || '' : '';
         var mark = tag === 'b' ? '**' : '*';
-        var joins = tag && tag === prevTag && out.slice(-mark.length) === mark && md.slice(0, mark.length) === mark &&
-          out.slice(-3) !== '***' && md.slice(0, 3) !== '***';
-        out = joins ? out.slice(0, -mark.length) + md.slice(mark.length) : out + md;
+        out = tag && tag === prevTag && runsJoin(out, md, mark) ? out.slice(0, -mark.length) + md.slice(mark.length) : out + md;
         prevTag = tag;
       }
       return out;
@@ -2111,6 +2109,11 @@
   }
 
   var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
+
+  /** Whether a run ending `out` and the next, `md`, both marked `mark` (and neither bold italic), join into one. */
+  function runsJoin(out, md, mark) {
+    return out.slice(-mark.length) === mark && md.slice(0, mark.length) === mark && out.slice(-3) !== '***' && md.slice(0, 3) !== '***';
+  }
 
   /** A link's Markdown from the page: [words](address), brackets in the words escaped; its words alone when it has no address. */
   function linkMarkdown(node, inner) {
@@ -3327,9 +3330,13 @@
       if (imgFiles.length > 0) {
         ev.preventDefault();
         insertImageFiles(imgFiles, blockId);
-        return;
       }
-      if (typeof ev.clipboardData.getData === 'function') pasteText(ev, blockId, editable, ev.clipboardData.getData('text/plain'));
+    });
+
+    // Text, when no image took the paste (slice M1).
+    editable.addEventListener('paste', function (ev) {
+      if (ev.defaultPrevented || !ev.clipboardData || typeof ev.clipboardData.getData !== 'function') return;
+      pasteText(ev, blockId, editable, ev.clipboardData.getData('text/plain'));
     });
 
     editable.addEventListener('drop', function (ev) {
@@ -4192,10 +4199,16 @@
    * Link (slice M1): the selected words, else the word at the caret, else the caret's place, get
    * an address from the link box; on a link's words the box edits that link.
    */
-  function startLink(explicit) {
+  /** What Link acts on: the selection given, else the toolbar's, else the word at the caret, else the caret. */
+  function linkPlace(explicit) {
     var picked = state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null;
     var info = explicit || picked || expandCaretToWordIfCollapsed() || caretInfo();
-    if (!info || !info.range || !info.editable) {
+    return info && info.range && info.editable ? info : null;
+  }
+
+  function startLink(explicit) {
+    var info = linkPlace(explicit);
+    if (!info) {
       showToast('Put the caret in a paragraph to add a link');
       return;
     }

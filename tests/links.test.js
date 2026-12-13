@@ -110,3 +110,17 @@ test('nth finds which link in the raw text is the kth on the page with those wor
   assert.equal(Links.nth(raw, 'a', 'https://x.example', 2), -1);
   assert.equal(Links.nth(raw, 'c', 'https://x.example', 0), -1);
 });
+
+test('nothing given is nothing: empty text, no words, a broken or nested bracket', function () {
+  assert.equal(Links.looksLikeUrl(null), false);
+  assert.equal(Links.markdown(null, 'https://x.example'), '[https://x.example](https://x.example)');
+  assert.deepEqual(Links.find(null), []);
+  assert.deepEqual(Links.split(null), []);
+  assert.equal(Links.replace(null, 0, 'https://x.example'), '');
+  assert.equal(Links.pasteKind(null, true), 'none');
+  assert.deepEqual(Links.find('[a\nb](https://x.example)'), [], 'a link stays on one line');
+  assert.deepEqual(Links.find('[a [b](https://x.example)').map(function (l) { return l.label; }), ['b'], 'an unclosed [ before a link');
+  assert.deepEqual(Links.find('[a](https://x.example'), [], 'no closing bracket on the address');
+  assert.deepEqual(Links.find('[a](no address here)'), [], 'an address has no spaces');
+  assert.deepEqual(Links.find('`unclosed [a](https://x.example)').length, 1, 'an unclosed backtick is just a backtick');
+});

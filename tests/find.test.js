@@ -175,3 +175,16 @@ test('after the page changes, the current match is kept: the nearest in its para
   assert.equal(Find.keep([], current), -1, 'none left');
   assert.equal(Find.keep(after, null), 0, 'no current match: the first');
 });
+
+// Slice M1: a link's words are searched and shown; its address is never searched or replaced.
+test('a link\'s words are found and replaced, its address never', function () {
+  var text = 'See [the harbour](https://harbour.example/harbour) by the harbour.';
+  var found = Find.findInText(text, 'harbour', {});
+  assert.equal(found.length, 2);
+  assert.equal(found[0].start, text.indexOf('harbour'));
+  var blocks = [block('a', [text])];
+  var out = Find.replace(blocks, Find.find(blocks, 'harbour', {}), 'quay');
+  assert.equal(out[0].variants[0], 'See [the quay](https://harbour.example/harbour) by the quay.');
+  assert.deepEqual(Find.pagePlace(text, found[1]), { markup: 0, inMarkup: false, start: 23, end: 30 }, 'shown words leave out the [ and the address');
+  assert.deepEqual(Find.findInText('[a margin]{.marginnote} margin', 'margin', {}).length, 1, 'a margin note is still not searched');
+});

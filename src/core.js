@@ -9,8 +9,13 @@
 
   var Guides = root.WriteOnGuides || (typeof require === 'function' ? require('./style-guides.js') : null);
   var Publish = root.WriteOnPublish || (typeof require === 'function' ? require('./publishing.js') : null);
-  var Notes = root.WriteOnNotes || require('./notes.js');
-  var Links = root.WriteOnLinks || require('./links.js');
+  var Notes = sibling('WriteOnNotes', './notes.js');
+  var Links = sibling('WriteOnLinks', './links.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
 
   var ID_SEQ = 0;
   function nextId(prefix) {
@@ -1438,14 +1443,18 @@
           return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
         }
         if (r.link) return latexLink(r);
-        var esc = escapeLatex(r.text);
-        if (r.code) return '\\texttt{' + esc + '}';
-        if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
-        if (r.bold) return '\\textbf{' + esc + '}';
-        if (r.italic) return '\\emph{' + esc + '}';
-        return esc;
+        return latexStyled(r, escapeLatex(r.text));
       })
       .join('');
+  }
+
+  /** A run's escaped words in its style: code, bold, italic or both. */
+  function latexStyled(r, esc) {
+    if (r.code) return '\\texttt{' + esc + '}';
+    if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
+    if (r.bold) return '\\textbf{' + esc + '}';
+    if (r.italic) return '\\emph{' + esc + '}';
+    return esc;
   }
 
   /** A link run in LaTeX: \\href to a safe address (its \\, %, # and braces escaped), else its words. */
