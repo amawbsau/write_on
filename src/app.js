@@ -18,6 +18,7 @@
   var SettingsView = globalThis.WriteOnSettingsView;
   var LabView = globalThis.WriteOnLabView;
   var Consistency = globalThis.WriteOnConsistency;
+  var Slips = globalThis.WriteOnSlips;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -5779,15 +5780,24 @@
    * unghosted paragraphs as plain text, quotations left out of the words it counts.
    */
   function consistencyClashes(doc) {
-    var paragraphs = Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+    return Consistency.clashes(plainParagraphs(doc), Guides.withoutQuotes);
+  }
+
+  /** The likely slips (src/slips.js, writing help item 2b), asked of the same plain paragraphs. */
+  function likelySlips(doc) {
+    return Slips.slips(plainParagraphs(doc), Guides.withoutQuotes);
+  }
+
+  /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
+  function plainParagraphs(doc) {
+    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
       return { id: b.id, text: Core.stripMarkdownFormatting(b.text) };
     });
-    return Consistency.clashes(paragraphs, Guides.withoutQuotes);
   }
 
   /**
    * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
-   * the consistency check's clashes (always on: they only report the draft against itself), and
+   * the consistency check's clashes and the likely slips (both always on: they only ask), and
    * those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
    * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
    * writing help item 6 ("Used often") revisits repeats.
@@ -5799,7 +5809,8 @@
     var lenses = {
       lab: state.labReport.findings,
       style: style ? style.findings : [],
-      consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); })
+      consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); }),
+      slips: craftLensReport('slips', doc, function () { return likelySlips(doc); })
     };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });

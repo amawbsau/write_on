@@ -53,6 +53,12 @@
         return f.guideName ? fromGuide(f, f.message) : 'A long sentence: ' + f.wordCount + ' words.';
       }
     },
+    slip: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     sentence: {
       rank: 1,
       remedy: REMEDIES.another,
@@ -135,6 +141,7 @@
     { id: 'echo', legend: 'Echo Radar: a word used again within 60 words' },
     { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
+    { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -181,11 +188,16 @@
     return { lens: 'consistency', kind: 'consistency', blockId: c.blockId, match: c.id, severity: 'info', message: c.question, sides: c.sides };
   }
 
+  function fromSlip(s) {
+    return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
+  }
+
   /**
    * Every lens's findings in one shape, ready to rank: the Lab's own (analyzeLab), the style
    * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's,
    * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
-   * clashes (WriteOnConsistency.clashes, one card each). A lens left out adds nothing.
+   * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
+   * one card a paragraph). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -195,7 +207,8 @@
     var echo = (lenses.echo || []).map(fromEcho);
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var consistency = (lenses.consistency || []).map(fromConsistency);
-    return lab.concat(style, echo, abstract, consistency);
+    var slips = (lenses.slips || []).map(fromSlip);
+    return lab.concat(style, echo, abstract, consistency, slips);
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides'];
@@ -213,6 +226,7 @@
     CARRIED.forEach(function (k) {
       if (f[k] !== undefined) item[k] = f[k];
     });
+    if (f.question) item.questions = [f.question];
     return item;
   }
 
@@ -226,6 +240,7 @@
       var group = kind.grouped ? (f.lens || 'lab') + '|' + f.kind + '|' + f.blockId : null;
       if (group && groups[group]) {
         groups[group].matches.push(f.match);
+        if (f.question) groups[group].questions.push(f.question);
         return;
       }
       var item = shownItem(f, kind, blockIds);

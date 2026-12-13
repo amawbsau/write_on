@@ -335,3 +335,33 @@ test('quoted words are not counted as the author’s spelling', async function (
   assert.equal(cardFor(ctx.doc, /which\?/), undefined);
   await appDom.closeApp(ctx.dom);
 });
+
+// Writing help, item 2b (issue #22): likely slips, asked as questions, one card a paragraph.
+
+test('a paragraph’s likely slips are one card of questions, and the draft is left as it was', async function () {
+  var ctx = openDraft('# Notes\n\nWe could of gone, but its a long way.\n\nThey ate a apple.\n');
+  var card = cardFor(ctx.doc, /“could of”: did you mean “could have”\?/);
+  assert.ok(card, 'the slips in the first paragraph');
+  assert.equal(card.getAttribute('data-lens'), 'slips');
+  assert.match(card.textContent, /“its a”: did you mean “it’s a”\?/, 'both asked on one card');
+  assert.match(card.textContent, /¶ 2/);
+  assert.ok(button(card, 'Show me'), 'a question, never a fix');
+  assert.ok(cardFor(ctx.doc, /“a apple”: did you mean “an apple”\?/), 'the next paragraph’s slip is its own card');
+  var legend = Array.prototype.map.call(ctx.doc.querySelectorAll('#labLensLegend .wo-lens-legend-line'), function (l) { return l.getAttribute('data-lens'); });
+  assert.ok(legend.indexOf('slips') !== -1, 'the lens has its legend line');
+  button(card, 'Show me').click();
+  button(card, 'Ignore').click();
+  assert.equal(cardFor(ctx.doc, /could of/), undefined, 'ignored, it goes');
+  assert.match(JSON.stringify(ctx.App.getState().docs[0].blocks), /We could of gone, but its a long way/, 'the author’s words are as they were');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a slip card goes once the slip is mended, and quoted words are left alone', async function () {
+  var ctx = openDraft('# Notes\n\nWe could of gone.\n\nShe said “we could of won”.\n');
+  assert.equal(ctx.doc.querySelectorAll('#labFindingsList [data-lens="slips"]').length, 1, 'the quotation is not asked about');
+  ctx.App.toggleSourceMode();
+  ctx.doc.getElementById('sourceTextarea').value = '# Notes\n\nWe could have gone.\n\nShe said “we could of won”.\n';
+  ctx.App.toggleSourceMode();
+  assert.equal(ctx.doc.querySelectorAll('#labFindingsList [data-lens="slips"]').length, 0, 'recomputed for the draft as it is now');
+  await appDom.closeApp(ctx.dom);
+});

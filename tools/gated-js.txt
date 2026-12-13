@@ -40,6 +40,7 @@ src/focus-view.js
 src/lab-view.js
 src/line-nav.js
 src/settings-view.js
+src/slips.js
 src/storage-policy.js
 src/toolbar.js
 src/view-mode.js

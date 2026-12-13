@@ -3652,6 +3652,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-echo: #8a4fb0;
   --wo-lens-abstract: #2a8a78;
   --wo-lens-consistency: #8a5a2b;
+  --wo-lens-slips: #a83a6a;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3666,6 +3667,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-echo: #b98ad8;
   --wo-lens-abstract: #5cc2ad;
   --wo-lens-consistency: #d0a070;
+  --wo-lens-slips: #e07aa6;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3679,6 +3681,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-echo { --wo-lens: var(--wo-lens-echo); }
 .wo-lens-abstract { --wo-lens: var(--wo-lens-abstract); }
 .wo-lens-consistency { --wo-lens: var(--wo-lens-consistency); }
+.wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
