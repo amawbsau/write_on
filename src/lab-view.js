@@ -98,6 +98,20 @@
       grouped: true,
       describe: function (f) { return quoted(f.matches) + ': so what does that let them do or feel?'; }
     },
+    jargon: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    compare: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) {
+        return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
+      }
+    },
     phrase: {
       rank: 3,
       remedy: REMEDIES.show,
@@ -169,6 +183,8 @@
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
     { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
     { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
+    { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
+    { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -236,6 +252,26 @@
     return { lens: 'benefits', kind: 'benefit', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
   }
 
+  function fromJargon(j) {
+    return { lens: 'jargon', kind: 'jargon', blockId: j.blockId, match: j.words, severity: 'info', question: j.question };
+  }
+
+  function fromCompare(c) {
+    return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
+  }
+
+  /**
+   * The figures with nothing to compare them with, less those a claim card already asks about:
+   * that card asks "compared with what?" too, as a second question (issue #42, CM4).
+   */
+  function uncompared(compares, claims) {
+    return compares.filter(function (c) {
+      var claim = claims.filter(function (f) { return sameSpot(f, c); })[0];
+      if (claim) claim.question += ' And compared with what?';
+      return !claim;
+    });
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -249,24 +285,30 @@
    * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
    * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
    * green claims, which carries their note) and the specs or features with no "so what"
-   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph). A lens left out adds nothing.
+   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph) and the jargon (WriteOnJargon.find,
+   * CM4: one card a paragraph) and the figures with nothing to compare them with
+   * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
+   * about, whose question gains "compared with what?"). A lens left out adds nothing.
    */
+  /** A lens's findings, each made by from; none for a lens left out. */
+  function each(lenses, id, from) {
+    return (lenses[id] || []).map(from);
+  }
+
   function collect(lenses) {
-    var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
-    var style = (lenses.style || []).map(fromStyle).filter(function (s) {
+    var lab = each(lenses, 'lab', function (f) { return Object.assign({ lens: 'lab' }, f); });
+    var style = each(lenses, 'style', fromStyle).filter(function (s) {
       return !lab.some(function (f) { return sameSpot(f, s); });
     });
-    var echo = (lenses.echo || []).map(fromEcho);
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
-    var consistency = (lenses.consistency || []).map(fromConsistency);
-    var slips = (lenses.slips || []).map(fromSlip);
-    var claims = (lenses.claims || []).map(fromClaim);
-    var benefits = (lenses.benefits || []).map(fromBenefit);
+    var claims = each(lenses, 'claims', fromClaim);
     var said = lab.concat(style, claims);
-    var phrases = (lenses.phrases || []).map(fromPhrase).filter(function (p) {
+    var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
-    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims, benefits);
+    return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
+      each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
+      each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];

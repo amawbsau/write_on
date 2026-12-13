@@ -2736,6 +2736,11 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   line-height: 1.45;
 }
 
+/* The glossary's note (issue #42, CM4): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
+.wo-setting-note.wo-glossary-note {
+  color: var(--wo-ink);
+}
+
 .wo-setting-status {
   font-size: 12px;
   color: var(--wo-ink-muted);
@@ -3894,6 +3899,8 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-phrases: #5a6e1f;
   --wo-lens-claims: #2e7d4f;
   --wo-lens-benefits: #4a4ad0;
+  --wo-lens-jargon: #9a3f8c;
+  --wo-lens-compare: #3f6f8f;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3912,6 +3919,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-phrases: #a8c060;
   --wo-lens-claims: #6cc28f;
   --wo-lens-benefits: #a0a0ff;
+  --wo-lens-jargon: #e08ad0;
+  --wo-lens-compare: #7fb4d8;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3929,6 +3938,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
 .wo-lens-claims { --wo-lens: var(--wo-lens-claims); }
 .wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
+.wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
+.wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -7171,6 +7182,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <textarea id="settingPhraseNeverCheck" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
             </div>
             <p id="settingPhraseNote" class="wo-setting-note">The Lab asks about each phrase on your watch list, and never about a phrase here or a list turned off. Kept with your settings on this device.</p>
+            <h3 class="wo-setting-subhead">Your glossary</h3>
+            <div class="wo-setting-stack">
+              <label for="settingJargonGlossary">Terms and their plain-English glosses, one a line: term = gloss</label>
+              <textarea id="settingJargonGlossary" class="wo-setting-textarea" rows="4" spellcheck="false" aria-describedby="settingJargonNote"></textarea>
+            </div>
+            <p id="settingJargonNote" class="wo-setting-note wo-glossary-note">With the clear writing and marketing checks on, the Lab asks whether the brief’s reader will know each technical term, from its own building physics and Passivhaus list and yours, and shows the gloss. A gloss here replaces the Lab’s own. Terms of four letters or fewer are matched as you write them. Kept with your settings on this device.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
@@ -16039,6 +16056,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * benefit in the sentence itself, or in the sentence before or after it in the same paragraph,
  * answers it ("0.3 ACH, so there are no draughts"), which keeps false alarms low.
  *
+ * Compared with what? (CM4): a figure with a unit and nothing nearby to measure it against.
+ *
  * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
  *
  * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
@@ -16153,6 +16172,52 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return out;
   }
 
+  /** Words that measure a figure against something: a limit, an average, what was there before. */
+  var COMPARED = new RegExp('\\b(?:than|compared|comparison|compare|against|versus|vs|average|typical|typically|' +
+    'usual|usually|normal|limits?|targets?|requires?|required|requirement|regulations?|benchmark|baseline|half|' +
+    'third|quarter|twice|double|times|less|more|lower|higher|fewer|better|worse|under|below|above|over|within|' +
+    'at most|at least|no more than|instead of|equivalent|equal to|same as|reduced|reduction|cut|fell|falls?|' +
+    'dropped|rose|from|before|previously|used to|existing|old|beats?|exceeds?|meets?|between|' +
+    'reduces?|reducing|increases?|increased|increasing|improves?|improved|improving|savings?)\\b', 'i');
+
+  /** The question for a figure with nothing to measure it against. */
+  function compareQuestion(words) {
+    return '“' + words + '”: compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
+  }
+
+  /** A figure that needs a yardstick: not a price, "3 times", a temperature, or a share of something ("92% of the heat"). */
+  function needsYardstick(f, text) {
+    if (f.words.charAt(0) === '£' || /(?:times|°C)$/.test(f.words)) return false;
+    return !(/%$/.test(f.words) && /^\s*of\b/.test(text.slice(f.index + f.words.length)));
+  }
+
+  function comparisonsIn(para, blank) {
+    var text = blank(String(para.text));
+    var list = sentences(text);
+    return Claims.figures(text).filter(function (f) { return needsYardstick(f, text); }).filter(function (f) {
+      var i = list.findIndex(function (s) { return f.index >= s.start && f.index < s.end; });
+      return ![list[i - 1], list[i], list[i + 1]].some(function (s) { return s && COMPARED.test(s.text); });
+    }).map(function (f) {
+      return { kind: 'compare', blockId: para.id, index: f.index, words: f.words, question: compareQuestion(f.words) };
+    });
+  }
+
+  /**
+   * The figures with a unit (CM2's, less prices) that nothing nearby measures against, in
+   * paragraphs ({ id, text }, plain text, in the page's order), less temperatures and shares of
+ * something: a comparison in the figure's
+   * sentence or the sentence either side answers it (issue #42, CM4). options: unquote, a function
+   * that blanks quotations out. Each: { kind: 'compare', blockId, index, words, question }.
+   */
+  function comparisons(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(comparisonsIn(para, blank));
+    });
+    return out;
+  }
+
   var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
   var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
 
@@ -16190,6 +16255,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     LISTS: LISTS,
     question: question,
     benefits: benefits,
+    comparisons: comparisons,
+    compareQuestion: compareQuestion,
     youAndWe: youAndWe,
     meter: meter
   };
@@ -16197,6 +16264,454 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   root.WriteOnMarketingChecks = WriteOnMarketingChecks;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnMarketingChecks;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On jargon (clear writing and marketing, slice CM4, issue #42)
+ * The jargon translator: technical terms the brief's reader may not know, from a starter list of
+ * building physics and Passivhaus terms plus the author's own glossary, each with a plain-English
+ * gloss the author can edit. A term is asked about once a draft, at its first use, and not at all
+ * where the draft explains it there ("MVHR (mechanical ventilation with heat recovery)").
+ *
+ * Who is asked about what: each starter term names the audiences who can be taken to know it (an
+ * architect knows "U-value", a homeowner may not). A reader the brief doesn't name, or names in the
+ * author's own words, is taken to be new to the subject. The author's own terms are asked of every
+ * reader.
+ *
+ * The glosses are Write_On's own words. Setting (in writeon_settings_v1): jargonGlossary, a list
+ * of { term, gloss }; a gloss there replaces the starter one. Pure: src/app.js reads the draft and
+ * the settings and draws the cards.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_TERM = 60;
+  var MAX_GLOSS = 300;
+  var MAX_ENTRIES = 200;
+
+  var PRO = ['architect', 'developer', 'housing-association', 'council'];
+
+  /** The starter list: { term, also (other spellings), gloss, knownBy (audience ids) }. */
+  var STARTER = [
+    {
+      term: 'U-value', also: ['U value'], knownBy: PRO,
+      gloss: 'How much heat escapes through one square metre of a wall, roof, floor or window for each degree ' +
+        'of difference between inside and outside, in W/m²K. The lower it is, the less heat is lost.'
+    },
+    {
+      term: 'ψ-value', also: ['psi-value', 'psi value', 'linear thermal transmittance'], knownBy: ['architect'],
+      gloss: 'The extra heat lost along a junction, such as where a wall meets the floor or around a window frame, ' +
+        'for each metre of its length, in W/mK. The lower it is, the less heat leaks at the joins.'
+    },
+    {
+      term: 'χ-value', also: ['chi-value', 'chi value', 'point thermal transmittance'], knownBy: [],
+      gloss: 'The extra heat lost at a single point where something crosses the insulation, such as a bracket or ' +
+        'a fixing, in W/K.'
+    },
+    {
+      term: 'thermal bridge', also: ['thermal bridging', 'cold bridge', 'cold bridging'], knownBy: PRO,
+      gloss: 'A place where heat finds an easier way out through the insulation, such as a steel beam or a badly ' +
+        'detailed junction. It wastes heat and can leave a cold patch inside where condensation and mould can form.'
+    },
+    {
+      term: 'thermal bridge free', also: ['thermal-bridge-free', 'thermal bridge-free'], knownBy: [],
+      gloss: 'Designed so that the junctions add almost no heat loss: for Passivhaus, each junction’s ψ-value, ' +
+        'measured on the outside dimensions, is no more than 0.01 W/mK.'
+    },
+    {
+      term: 'airtightness', also: ['air tightness', 'air-tightness'], knownBy: PRO,
+      gloss: 'How well a building stops air leaking in and out through gaps and cracks. Leaks waste heat and cause ' +
+        'draughts; an airtight building with good ventilation is warmer and has fresher air.'
+    },
+    {
+      term: 'airtight layer', also: ['airtightness layer', 'airtight barrier', 'airtightness barrier', 'air barrier', 'airtight line'],
+      knownBy: ['architect'],
+      gloss: 'The continuous layer, such as a membrane, a board or wet plaster, that makes a building airtight. ' +
+        'Every pipe, cable and joint that passes through it has to be sealed.'
+    },
+    {
+      term: 'n50', also: ['n₅₀'], knownBy: ['architect'],
+      gloss: 'The result of an airtightness test: how many times an hour the air inside would leak out while a fan ' +
+        'holds the building 50 pascals above or below the pressure outside. Passivhaus asks for no more than 0.6.'
+    },
+    {
+      term: 'ACH', also: ['air changes per hour', 'air changes an hour'], knownBy: ['architect'],
+      gloss: 'Air changes per hour: how many times in an hour the whole volume of air in a building is replaced. ' +
+        'In an airtightness result it is the air leaking out at the test’s pressure (see n50); for ventilation it is ' +
+        'the fresh air supplied.'
+    },
+    {
+      term: 'air permeability', also: ['q50', 'q₅₀'], knownBy: ['architect', 'developer'],
+      gloss: 'The measure of airtightness the UK Building Regulations use: the air leaking out at a test pressure of ' +
+        '50 pascals for each square metre of the building’s outer surface, in m³/(h·m²). The lower it is, the better.'
+    },
+    {
+      term: 'blower door', also: ['blower-door', 'airtightness test', 'air leakage test', 'air pressure test'], knownBy: PRO,
+      gloss: 'A test of how airtight a building is: a fan fitted in a doorway blows air out (or in), and gauges ' +
+        'measure how much leaks through the gaps.'
+    },
+    {
+      term: 'MVHR', also: ['heat recovery ventilation'], knownBy: ['architect', 'developer', 'housing-association'],
+      gloss: 'Mechanical ventilation with heat recovery: a quiet fan unit that brings in fresh, filtered air and takes ' +
+        'stale air out of kitchens and bathrooms, passing most of the outgoing air’s warmth to the incoming air ' +
+        'without mixing them.'
+    },
+    {
+      term: 'summer bypass', also: [], knownBy: [],
+      gloss: 'A setting on an MVHR unit that lets incoming air go round the heat exchanger, so that on a warm night ' +
+        'it brings in cooler air instead of warming it.'
+    },
+    {
+      term: 'kWh/m²a', knownBy: ['architect'],
+      also: ['kWh/m2a', 'kWh/m².a', 'kWh/m2.a', 'kWh/m²/yr', 'kWh/m2/yr', 'kWh/m²/year', 'kWh/m2/year', 'kWh/(m²a)', 'kWh/(m²·a)'],
+      gloss: 'Kilowatt-hours per square metre per year: the energy used in a year divided by the floor area, so that ' +
+        'buildings of different sizes can be compared. A Passivhaus may need no more than 15 for space heating (or ' +
+        'else have a peak heating load of no more than 10 W/m²).'
+    },
+    {
+      term: 'space heating demand', also: ['heating demand'], knownBy: ['architect'],
+      gloss: 'The heat a building needs over a whole year to stay warm, divided by its floor area, in kWh/m²a. ' +
+        'It is the yearly total, not the peak.'
+    },
+    {
+      term: 'heating load', also: ['peak heating load'], knownBy: ['architect'],
+      gloss: 'The most heat a building needs at any one time, on the coldest days, divided by its floor area, in W/m². ' +
+        'It sets how big the heating has to be.'
+    },
+    {
+      term: 'PHPP', also: ['Passive House Planning Package', 'Passivhaus Planning Package'], knownBy: [],
+      gloss: 'The Passive House Planning Package: the Passivhaus Institut’s spreadsheet for working out a building’s ' +
+        'energy balance. It is used to design to the Passivhaus standards and to certify buildings against them.'
+    },
+    {
+      term: 'Passivhaus', also: ['Passive House'], knownBy: PRO,
+      gloss: 'A standard, set by the Passivhaus Institut in Germany, for buildings that need very little energy for ' +
+        'heating or cooling and stay comfortable all year. It relies on thick insulation, very good windows, ' +
+        'airtightness, avoiding thermal bridges, and ventilation with heat recovery.'
+    },
+    {
+      term: 'EnerPHit', also: [], knownBy: [],
+      gloss: 'The Passivhaus Institut’s standard for refurbishing existing buildings, where meeting the full ' +
+        'Passivhaus standard is rarely practical. Its limits are a little looser.'
+    },
+    {
+      term: 'primary energy', also: [], knownBy: ['architect'],
+      gloss: 'The energy taken from the source, such as a gas field or a power station’s fuel, to supply a building: ' +
+        'it counts what is lost in making and delivering the energy, not just what the meter shows.'
+    },
+    {
+      term: 'PER', also: ['primary energy renewable'], knownBy: [],
+      gloss: 'Primary Energy Renewable: the Passivhaus Institut’s measure of the renewable energy a building needs ' +
+        'in a year, counting the losses of storing energy until it is needed. It sets the Classic, Plus and Premium ' +
+        'classes.'
+    },
+    {
+      term: 'TFA', also: ['treated floor area'], knownBy: [],
+      gloss: 'Treated floor area: the floor area that Passivhaus figures such as kWh/m²a are divided by. It is ' +
+        'measured by set rules that leave out, or count only part of, some spaces, so it is usually smaller than ' +
+        'the gross floor area.'
+    },
+    {
+      term: 'fRsi', also: ['temperature factor'], knownBy: [],
+      gloss: 'The temperature factor: how close the coldest inside surface, such as a window edge or a corner, stays ' +
+        'to the room’s temperature rather than the outside’s, from 0 to 1. The higher it is, the lower the risk of ' +
+        'condensation and mould.'
+    },
+    {
+      term: 'interstitial condensation', also: [], knownBy: ['architect'],
+      gloss: 'Condensation inside a wall, roof or floor, between its layers, where it cannot be seen and can soak ' +
+        'insulation or rot timber.'
+    },
+    {
+      term: 'vapour control layer', also: ['VCL', 'vapour barrier', 'vapor barrier', 'vapour check'], knownBy: ['architect', 'developer'],
+      gloss: 'A membrane on the warm side of the insulation that limits how much moisture from inside the home gets ' +
+        'into the wall or roof, where it could condense.'
+    },
+    {
+      term: 'dew point', also: ['dewpoint'], knownBy: ['architect', 'developer'],
+      gloss: 'The temperature at which moisture in the air starts to condense into water on a surface.'
+    },
+    {
+      term: 'hygrothermal', also: ['WUFI'], knownBy: [],
+      gloss: 'To do with heat and moisture moving together through walls, roofs and floors. A hygrothermal model, ' +
+        'such as WUFI, checks that a build-up will stay dry over the years.'
+    },
+    {
+      term: 'g-value', also: ['g value', 'solar factor'], knownBy: ['architect'],
+      gloss: 'The share of the sun’s heat that gets through a window’s glass, from 0 to 1. A higher figure lets in ' +
+        'more free warmth in winter, and brings more risk of overheating in summer.'
+    },
+    {
+      term: 'Uw', also: [], knownBy: ['architect'],
+      gloss: 'The U-value of a whole window, frame and glass together. Passivhaus asks for no more than 0.85 W/m²K ' +
+        'as installed in a cool climate such as the UK’s.'
+    },
+    {
+      term: 'Ug', also: [], knownBy: ['architect'],
+      gloss: 'The U-value of a window’s glass alone, at the centre of the pane, away from the frame.'
+    },
+    {
+      term: 'R-value', also: ['thermal resistance'], knownBy: ['architect'],
+      gloss: 'How well a layer of material resists heat passing through it, in m²K/W. The higher it is, the better ' +
+        'the layer insulates.'
+    },
+    {
+      term: 'thermal conductivity', also: ['λ-value', 'lambda value', 'lambda-value'], knownBy: ['architect'],
+      gloss: 'How readily a material lets heat pass through it, in W/mK. The lower it is, the better the material ' +
+        'insulates.'
+    },
+    {
+      term: 'embodied carbon', also: [], knownBy: PRO,
+      gloss: 'The greenhouse gases released in making, transporting and putting together a building’s materials, and ' +
+        'later in repairing, replacing and disposing of them, as opposed to those from running it.'
+    },
+    {
+      term: 'operational carbon', also: [], knownBy: PRO,
+      gloss: 'The greenhouse gases released by the energy used to run a building: heating, hot water, lighting and ' +
+        'appliances.'
+    },
+    {
+      term: 'whole life carbon', also: ['whole-life carbon'], knownBy: PRO,
+      gloss: 'All the greenhouse gases a building is responsible for over its life, from its materials and ' +
+        'construction to running it and, in the end, taking it down.'
+    },
+    {
+      term: 'COP', also: ['coefficient of performance'], knownBy: ['architect', 'developer', 'housing-association'],
+      gloss: 'Coefficient of performance: how many units of heat a heat pump delivers for each unit of electricity ' +
+        'it uses, under one set of conditions. A COP of 3 means three units of heat for one of electricity.'
+    },
+    {
+      term: 'SCOP', also: ['seasonal coefficient of performance'], knownBy: ['architect', 'developer', 'housing-association'],
+      gloss: 'Seasonal coefficient of performance: the heat a heat pump delivers for each unit of electricity, ' +
+        'averaged over a heating season rather than measured under one set of conditions.'
+    },
+    {
+      term: 'solar gain', also: [], knownBy: PRO,
+      gloss: 'Warmth from the sun coming in through the windows. It helps heat a house in winter and can overheat ' +
+        'it in summer.'
+    },
+    {
+      term: 'fabric first', also: ['fabric-first'], knownBy: PRO,
+      gloss: 'Making the building itself, its insulation, windows and airtightness, do most of the work of keeping ' +
+        'it warm, before adding equipment such as heat pumps or solar panels.'
+    },
+    {
+      term: 'thermal envelope', also: ['building envelope', 'building fabric'], knownBy: PRO,
+      gloss: 'The building’s outer shell, its walls, roof, floor, windows and doors, which separates the warm inside ' +
+        'from the outside.'
+    },
+    {
+      term: 'SAP', also: ['Standard Assessment Procedure'], knownBy: PRO,
+      gloss: 'The Standard Assessment Procedure: the UK government’s method for rating a home’s energy performance, ' +
+        'used for the Building Regulations and Energy Performance Certificates.'
+    },
+    {
+      term: 'Part L', also: [], knownBy: PRO,
+      gloss: 'The part of the Building Regulations in England and Wales that limits how much energy a building may ' +
+        'use and how much heat it may lose.'
+    }
+  ];
+
+  /** How the question names the brief's reader. */
+  var READERS = {
+    homeowner: 'a homeowner',
+    architect: 'an architect',
+    developer: 'a developer',
+    'housing-association': 'a housing association',
+    council: 'a council'
+  };
+
+  function quote(words) {
+    return '“' + words + '”';
+  }
+
+  function folded(words) {
+    return String(words).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
+  }
+
+  function cleaned(text, max) {
+    return String(text).replace(/\s+/g, ' ').trim().slice(0, max).trim();
+  }
+
+  /** A list of { term, gloss }: each term once (ignoring case and spacing), cut to length, at most MAX_ENTRIES. */
+  function unique(items) {
+    var out = [];
+    var seen = {};
+    items.forEach(function (item) {
+      var term = cleaned(item.term, MAX_TERM);
+      var key = folded(term);
+      if (!/[\p{L}\p{N}]/u.test(term) || seen[key] || out.length >= MAX_ENTRIES) return;
+      seen[key] = true;
+      out.push({ term: term, gloss: cleaned(item.gloss, MAX_GLOSS) });
+    });
+    return out;
+  }
+
+  /** The glossary in text: one term a line, "term = gloss", the gloss optional. */
+  function glossary(text) {
+    return unique(String(text || '').split(/\r?\n/).map(function (line) {
+      var at = line.indexOf('=');
+      return at === -1 ? { term: line, gloss: '' } : { term: line.slice(0, at), gloss: line.slice(at + 1) };
+    }));
+  }
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function plain(value) {
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  }
+
+  /** A stored glossary read back: anything but a list of { term, gloss } reads as none. */
+  function stored(value) {
+    if (!Array.isArray(value)) return [];
+    return unique(value.filter(isRecord).map(function (item) {
+      return { term: plain(item.term), gloss: plain(item.gloss) };
+    }));
+  }
+
+  /** The glossary as lines, for its settings field. */
+  function text(list) {
+    return stored(list).map(function (e) { return e.gloss ? e.term + ' = ' + e.gloss : e.term; }).join('\n');
+  }
+
+  /** list with term and its gloss added at the end, unless it holds the term already. */
+  function withTerm(list, term, gloss) {
+    return stored(stored(list).concat([{ term: term, gloss: gloss }]));
+  }
+
+  /** What the glossary is, to tell when a report made with it is stale. */
+  function glossaryKey(list) {
+    return JSON.stringify(stored(list));
+  }
+
+  /** A spelling as a pattern: a term of four characters or fewer matches only as written. */
+  function pattern(spelling) {
+    var source = spelling.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s+');
+    var exact = spelling.length <= 4;
+    return new RegExp('(?<![\\p{L}\\p{M}_-])(?:' + source + (exact ? '' : 's?') + ')(?![\\p{L}\\p{N}\\p{M}_-])',
+      exact ? 'gu' : 'giu');
+  }
+
+  function compiled(entry) {
+    entry.patterns = [entry.term].concat(entry.also).map(pattern);
+    return entry;
+  }
+
+  /** The starter list with the author's own glossary: their gloss replaces the starter one; their new terms follow. */
+  function entries(own) {
+    var list = STARTER.map(function (e) {
+      return { term: e.term, also: e.also, gloss: e.gloss, knownBy: e.knownBy };
+    });
+    stored(own).forEach(function (item) {
+      var key = folded(item.term);
+      var known = list.filter(function (e) {
+        return [e.term].concat(e.also).some(function (s) { return folded(s) === key; });
+      })[0];
+      if (!known) list.push({ term: item.term, also: [], gloss: item.gloss, knownBy: [] });
+      else if (item.gloss) known.gloss = item.gloss;
+    });
+    return list.map(compiled);
+  }
+
+  /** The entry a card's words are, { term, gloss }: by any spelling, the author's gloss first. Null if none. */
+  function entryFor(words, own) {
+    var w = String(words);
+    var hit = entries(own).filter(function (e) {
+      return e.patterns.some(function (re) {
+        re.lastIndex = 0;
+        var m = re.exec(w);
+        return Boolean(m) && m[0].length === w.length;
+      });
+    })[0];
+    return hit ? { term: hit.term, gloss: hit.gloss } : null;
+  }
+
+  /** Words just before or after a term that explain it where it stands. */
+  var EXPLAINED_BEFORE = /\(\s*$/;
+  var EXPLAINED_AFTER = /^\s*(?:\(|[–—]|-\s)|^\s*,\s*(?:which|that is|i\.e\.|or|meaning)\b|^\s+(?:means|stands for|refers to|describes|measures|is a measure)\b/i;
+
+  function explained(text, m) {
+    return EXPLAINED_BEFORE.test(text.slice(0, m.index)) || EXPLAINED_AFTER.test(text.slice(m.index + m.words.length));
+  }
+
+  function matchesIn(list, text) {
+    var found = [];
+    list.forEach(function (entry, n) {
+      entry.patterns.forEach(function (re) {
+        var m;
+        re.lastIndex = 0;
+        while ((m = re.exec(text)) !== null) found.push({ entry: n, index: m.index, words: m[0] });
+      });
+    });
+    return found.sort(function (a, b) { return a.index - b.index || b.words.length - a.words.length; });
+  }
+
+  /** Where matches overlap, the one that starts first, or else the longer, is kept. */
+  function apart(found) {
+    var kept = [];
+    found.forEach(function (f) {
+      var last = kept[kept.length - 1];
+      if (!last || f.index >= last.index + last.words.length) kept.push(f);
+    });
+    return kept;
+  }
+
+  function question(words, gloss, reader) {
+    var ask = quote(words) + ': will ' + reader + ' know it? ';
+    return ask + (gloss ? 'In plain English: ' + gloss : 'Explain it, or say it another way.');
+  }
+
+  /**
+   * The jargon in paragraphs ({ id, text }, plain text, in the page's order). options: audience,
+   * the brief's audience id; glossary, the author's own { term, gloss } list; unquote, a function
+   * that blanks quotations out of a paragraph's text. Each, at a term's first use in the draft
+   * where the draft doesn't explain it and the reader can't be taken to know it: { kind: 'jargon',
+   * blockId, index, words (as written), term, gloss, question }.
+   */
+  function find(paragraphs, options) {
+    var opts = options || {};
+    var blank = opts.unquote || function (t) { return t; };
+    var reader = READERS[opts.audience] || 'your reader';
+    var list = entries(opts.glossary);
+    var seen = {};
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      var text = blank(String(para.text));
+      apart(matchesIn(list, text)).forEach(function (m) {
+        var entry = list[m.entry];
+        if (seen[m.entry]) return;
+        seen[m.entry] = true;
+        if (explained(text, m) || entry.knownBy.indexOf(opts.audience) !== -1) return;
+        out.push({
+          kind: 'jargon', blockId: para.id, index: m.index, words: m.words, term: entry.term, gloss: entry.gloss,
+          question: question(m.words, entry.gloss, reader)
+        });
+      });
+    });
+    return out;
+  }
+
+  var WriteOnJargon = {
+    STARTER: STARTER,
+    MAX_TERM: MAX_TERM,
+    MAX_GLOSS: MAX_GLOSS,
+    MAX_ENTRIES: MAX_ENTRIES,
+    find: find,
+    glossary: glossary,
+    stored: stored,
+    text: text,
+    withTerm: withTerm,
+    glossaryKey: glossaryKey,
+    entryFor: entryFor
+  };
+
+  root.WriteOnJargon = WriteOnJargon;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnJargon;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -16301,6 +16816,20 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       grouped: true,
       describe: function (f) { return quoted(f.matches) + ': so what does that let them do or feel?'; }
     },
+    jargon: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    compare: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) {
+        return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
+      }
+    },
     phrase: {
       rank: 3,
       remedy: REMEDIES.show,
@@ -16372,6 +16901,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
     { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
     { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
+    { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
+    { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -16439,6 +16970,26 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return { lens: 'benefits', kind: 'benefit', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
   }
 
+  function fromJargon(j) {
+    return { lens: 'jargon', kind: 'jargon', blockId: j.blockId, match: j.words, severity: 'info', question: j.question };
+  }
+
+  function fromCompare(c) {
+    return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
+  }
+
+  /**
+   * The figures with nothing to compare them with, less those a claim card already asks about:
+   * that card asks "compared with what?" too, as a second question (issue #42, CM4).
+   */
+  function uncompared(compares, claims) {
+    return compares.filter(function (c) {
+      var claim = claims.filter(function (f) { return sameSpot(f, c); })[0];
+      if (claim) claim.question += ' And compared with what?';
+      return !claim;
+    });
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -16452,24 +17003,30 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
    * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
    * green claims, which carries their note) and the specs or features with no "so what"
-   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph). A lens left out adds nothing.
+   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph) and the jargon (WriteOnJargon.find,
+   * CM4: one card a paragraph) and the figures with nothing to compare them with
+   * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
+   * about, whose question gains "compared with what?"). A lens left out adds nothing.
    */
+  /** A lens's findings, each made by from; none for a lens left out. */
+  function each(lenses, id, from) {
+    return (lenses[id] || []).map(from);
+  }
+
   function collect(lenses) {
-    var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
-    var style = (lenses.style || []).map(fromStyle).filter(function (s) {
+    var lab = each(lenses, 'lab', function (f) { return Object.assign({ lens: 'lab' }, f); });
+    var style = each(lenses, 'style', fromStyle).filter(function (s) {
       return !lab.some(function (f) { return sameSpot(f, s); });
     });
-    var echo = (lenses.echo || []).map(fromEcho);
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
-    var consistency = (lenses.consistency || []).map(fromConsistency);
-    var slips = (lenses.slips || []).map(fromSlip);
-    var claims = (lenses.claims || []).map(fromClaim);
-    var benefits = (lenses.benefits || []).map(fromBenefit);
+    var claims = each(lenses, 'claims', fromClaim);
     var said = lab.concat(style, claims);
-    var phrases = (lenses.phrases || []).map(fromPhrase).filter(function (p) {
+    var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
-    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims, benefits);
+    return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
+      each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
+      each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];
@@ -17614,6 +18171,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Brief = globalThis.WriteOnBrief;
   var Claims = globalThis.WriteOnClaims;
   var Marketing = globalThis.WriteOnMarketingChecks;
+  var Jargon = globalThis.WriteOnJargon;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -17673,7 +18231,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
       phraseWatchList: [],
       phraseNeverCheck: [],
-      phraseListsOff: []
+      phraseListsOff: [],
+      // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
+      jargonGlossary: []
     },
     writingLog: WritingLog.empty(),
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
@@ -17977,6 +18537,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
+    state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
   }
 
   function phraseListIds() {
@@ -23421,9 +23982,29 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
    */
   function benefitsFound(doc) {
+    return Marketing.benefits(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /** The plain paragraphs less the headings. */
+  function bodyParagraphs(doc) {
     var headings = doc.blocks.filter(isHeading).map(function (b) { return b.id; });
-    var paras = plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
-    return Marketing.benefits(paras, { unquote: Guides.withoutQuotes });
+    return plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
+  }
+
+  /**
+   * The jargon (src/jargon.js, issue #42 CM4) for the brief's reader, with the author's glossary,
+   * asked of the paragraphs less the headings.
+   */
+  function jargonFound(doc) {
+    var brief = Brief.forChecks(doc.meta);
+    return Jargon.find(bodyParagraphs(doc), {
+      audience: brief.audience, glossary: state.settings.jargonGlossary, unquote: Guides.withoutQuotes
+    });
+  }
+
+  /** The figures with nothing to compare them with (src/marketing-checks.js, CM4), headings left out. */
+  function comparisonsFound(doc) {
+    return Marketing.comparisons(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
   }
 
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
@@ -23459,6 +24040,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
       var headingKey = doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
       lenses.benefits = craftLensReport('benefits ' + headingKey, doc, function () { return benefitsFound(doc); });
+      var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
+      lenses.jargon = craftLensReport('jargon ' + headingKey + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
+      lenses.compare = craftLensReport('compare ' + headingKey, doc, function () { return comparisonsFound(doc); });
     }
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
@@ -23559,6 +24143,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }));
     if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
+    if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
     card.appendChild(msg);
     if (f.note) card.appendChild(cardNote(f.note));
@@ -23615,6 +24200,29 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('labBackedClaims').classList.toggle('wo-hidden', list.length === 0);
   }
 
+  /**
+   * On a jargon card, a button for each term to edit its gloss (issue #42, CM4): the term and the
+   * gloss shown are copied into the author's glossary, unless it has the term, and Settings opens
+   * there.
+   */
+  function appendGlossButtons(acts, matches) {
+    matches.forEach(function (words) {
+      acts.appendChild(labButton('Edit the gloss of “' + words + '”', 'wo-btn-ghost', function () {
+        var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
+        changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
+        openGlossarySetting();
+      }));
+    });
+  }
+
+  /** Settings, open at Writing with the glossary field focused. */
+  function openGlossarySetting() {
+    syncSettingsModalFields();
+    openAccessibleModal('settingsModal', document.activeElement);
+    showSettingsSection(el('settingsTab-writing'));
+    el('settingJargonGlossary').focus();
+  }
+
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
   function appendNeverCheckButtons(acts, matches) {
     matches.forEach(function (words) {
@@ -23658,6 +24266,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     renderPhraseListChecks();
     el('settingPhraseWatchList').value = WatchList.text(state.settings.phraseWatchList);
     el('settingPhraseNeverCheck').value = WatchList.text(state.settings.phraseNeverCheck);
+    el('settingJargonGlossary').value = Jargon.text(state.settings.jargonGlossary);
     phraseListChecks().forEach(function (box) {
       box.checked = state.settings.phraseListsOff.indexOf(box.getAttribute('data-phrase-list')) === -1;
     });
@@ -23670,6 +24279,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
     el('settingPhraseNeverCheck').addEventListener('change', function (e) {
       changePhraseSetting('phraseNeverCheck', WatchList.phrases(e.target.value));
+    });
+    el('settingJargonGlossary').addEventListener('change', function (e) {
+      changePhraseSetting('jargonGlossary', Jargon.glossary(e.target.value));
     });
     phraseListChecks().forEach(function (box) {
       box.addEventListener('change', function () {

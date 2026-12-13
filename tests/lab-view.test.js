@@ -387,3 +387,43 @@ test('a figure can be a claim and a benefit card, asked in different words; both
   assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['claims:claim', 'benefits:benefit', 'lab:filler']);
   assert.notEqual(list[0].description, list[1].description);
 });
+
+// Clear writing and marketing, slice CM4 (issue #42): jargon is a lens of its own, one card a
+// paragraph carrying each term's gloss; "compared with what?" is another, naming its figures once.
+// A figure already asked "where is it from?" on a claim card is asked "compared with what?" there
+// as a second line, not on a card of its own, so a spec line isn't swamped.
+
+var JARGON = [
+  { kind: 'jargon', blockId: 'p1', index: 4, words: 'U-value', term: 'U-value', gloss: 'How fast heat leaks.', question: '“U-value”: will a homeowner know it? In plain English: How fast heat leaks.' },
+  { kind: 'jargon', blockId: 'p1', index: 30, words: 'MVHR', term: 'MVHR', gloss: 'Fresh air.', question: '“MVHR”: will a homeowner know it? In plain English: Fresh air.' }
+];
+
+var COMPARES = [
+  { kind: 'compare', blockId: 'p1', index: 20, words: '0.3 ACH', question: '“0.3 ACH”: compared with what?' },
+  { kind: 'compare', blockId: 'p2', index: 5, words: '15 kWh/m²a', question: '“15 kWh/m²a”: compared with what?' }
+];
+
+test('a paragraph’s jargon is one card with each term’s gloss', function () {
+  var list = Lab.worthALook(Lab.collect({ jargon: JARGON }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['jargon:jargon']);
+  assert.deepEqual(list[0].matches, ['U-value', 'MVHR']);
+  assert.equal(list[0].description, JARGON[0].question + ' ' + JARGON[1].question);
+  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' });
+  assert.equal(Lab.legend(['jargon'])[0].className, 'wo-lens-jargon');
+  assert.match(Lab.legend(['jargon'])[0].text, /^Jargon/);
+});
+
+test('a figure with nothing to compare it with is one card a paragraph naming each figure once', function () {
+  var list = Lab.worthALook(Lab.collect({ compare: COMPARES }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.blockId; }), ['compare:compare:p1', 'compare:compare:p2']);
+  assert.equal(list[0].description, '“0.3 ACH”: compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?');
+  assert.match(Lab.legend(['compare'])[0].text, /^Compared with what\?/);
+});
+
+test('a figure on a claim card is asked “compared with what?” there, not on a card of its own', function () {
+  var list = Lab.worthALook(Lab.collect({ claims: CLAIMS.slice(1, 2), compare: COMPARES }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.blockId; }), ['claims:p1', 'compare:p2']);
+  assert.equal(list[0].description, '“0.3 ACH”: where is it from? And compared with what?');
+  assert.deepEqual(list[0].matches, ['0.3 ACH']);
+  assert.equal(CLAIMS[1].question, '“0.3 ACH”: where is it from?', 'the claim itself is left as it was');
+});

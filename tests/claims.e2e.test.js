@@ -105,7 +105,11 @@ test('turning the checks on asks each claim as a question, the green card with i
   assert.equal(legendHasClaims(ctx), true);
   var benefits = byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="benefits"]').length;
   assert.equal(benefits, 1, 'CM3 asks the measured 0.4 ACH “so what?”, a question the claim lens does not ask');
-  assert.equal(badge(ctx), before + 3 + benefits, 'the Lab’s count includes them');
+  var jargon = byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="jargon"]').length;
+  assert.equal(jargon, 3, 'CM4 asks whether the reader knows “Passivhaus”, “Airtightness”, “ACH” and “blower door”');
+  var compare = byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="compare"]').length;
+  assert.equal(compare, 1, 'CM4 asks the measured 0.4 ACH “compared with what?”');
+  assert.equal(badge(ctx), before + 3 + benefits + jargon + compare, 'the Lab’s count includes them');
 
   ctx.App.switchDraft('doc-b');
   assert.equal(byId(ctx, 'labClearWritingToggle').checked, false, 'the other draft stays off');

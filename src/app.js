@@ -24,6 +24,7 @@
   var Brief = globalThis.WriteOnBrief;
   var Claims = globalThis.WriteOnClaims;
   var Marketing = globalThis.WriteOnMarketingChecks;
+  var Jargon = globalThis.WriteOnJargon;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -83,7 +84,9 @@
       // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
       phraseWatchList: [],
       phraseNeverCheck: [],
-      phraseListsOff: []
+      phraseListsOff: [],
+      // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
+      jargonGlossary: []
     },
     writingLog: WritingLog.empty(),
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
@@ -387,6 +390,7 @@
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
+    state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
   }
 
   function phraseListIds() {
@@ -5831,9 +5835,29 @@
    * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
    */
   function benefitsFound(doc) {
+    return Marketing.benefits(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /** The plain paragraphs less the headings. */
+  function bodyParagraphs(doc) {
     var headings = doc.blocks.filter(isHeading).map(function (b) { return b.id; });
-    var paras = plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
-    return Marketing.benefits(paras, { unquote: Guides.withoutQuotes });
+    return plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
+  }
+
+  /**
+   * The jargon (src/jargon.js, issue #42 CM4) for the brief's reader, with the author's glossary,
+   * asked of the paragraphs less the headings.
+   */
+  function jargonFound(doc) {
+    var brief = Brief.forChecks(doc.meta);
+    return Jargon.find(bodyParagraphs(doc), {
+      audience: brief.audience, glossary: state.settings.jargonGlossary, unquote: Guides.withoutQuotes
+    });
+  }
+
+  /** The figures with nothing to compare them with (src/marketing-checks.js, CM4), headings left out. */
+  function comparisonsFound(doc) {
+    return Marketing.comparisons(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
   }
 
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
@@ -5869,6 +5893,9 @@
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
       var headingKey = doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
       lenses.benefits = craftLensReport('benefits ' + headingKey, doc, function () { return benefitsFound(doc); });
+      var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
+      lenses.jargon = craftLensReport('jargon ' + headingKey + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
+      lenses.compare = craftLensReport('compare ' + headingKey, doc, function () { return comparisonsFound(doc); });
     }
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
@@ -5969,6 +5996,7 @@
     }));
     if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
+    if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
     card.appendChild(msg);
     if (f.note) card.appendChild(cardNote(f.note));
@@ -6025,6 +6053,29 @@
     el('labBackedClaims').classList.toggle('wo-hidden', list.length === 0);
   }
 
+  /**
+   * On a jargon card, a button for each term to edit its gloss (issue #42, CM4): the term and the
+   * gloss shown are copied into the author's glossary, unless it has the term, and Settings opens
+   * there.
+   */
+  function appendGlossButtons(acts, matches) {
+    matches.forEach(function (words) {
+      acts.appendChild(labButton('Edit the gloss of “' + words + '”', 'wo-btn-ghost', function () {
+        var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
+        changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
+        openGlossarySetting();
+      }));
+    });
+  }
+
+  /** Settings, open at Writing with the glossary field focused. */
+  function openGlossarySetting() {
+    syncSettingsModalFields();
+    openAccessibleModal('settingsModal', document.activeElement);
+    showSettingsSection(el('settingsTab-writing'));
+    el('settingJargonGlossary').focus();
+  }
+
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
   function appendNeverCheckButtons(acts, matches) {
     matches.forEach(function (words) {
@@ -6068,6 +6119,7 @@
     renderPhraseListChecks();
     el('settingPhraseWatchList').value = WatchList.text(state.settings.phraseWatchList);
     el('settingPhraseNeverCheck').value = WatchList.text(state.settings.phraseNeverCheck);
+    el('settingJargonGlossary').value = Jargon.text(state.settings.jargonGlossary);
     phraseListChecks().forEach(function (box) {
       box.checked = state.settings.phraseListsOff.indexOf(box.getAttribute('data-phrase-list')) === -1;
     });
@@ -6080,6 +6132,9 @@
     });
     el('settingPhraseNeverCheck').addEventListener('change', function (e) {
       changePhraseSetting('phraseNeverCheck', WatchList.phrases(e.target.value));
+    });
+    el('settingJargonGlossary').addEventListener('change', function (e) {
+      changePhraseSetting('jargonGlossary', Jargon.glossary(e.target.value));
     });
     phraseListChecks().forEach(function (box) {
       box.addEventListener('change', function () {

@@ -39,6 +39,7 @@ src/consistency.js
 src/drafts.js
 src/find.js
 src/focus-view.js
+src/jargon.js
 src/lab-view.js
 src/line-nav.js
 src/marketing-checks.js
