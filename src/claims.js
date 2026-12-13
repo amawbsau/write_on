@@ -138,6 +138,15 @@
     return out;
   }
 
+  /** Every figure in text, sourced or not: { index, words }. Also read by src/marketing-checks.js (CM3). */
+  function figures(text) {
+    var out = [];
+    var m;
+    FIGURE.lastIndex = 0;
+    while ((m = FIGURE.exec(String(text))) !== null) out.push({ index: m.index, words: m[0] });
+    return out;
+  }
+
   var BY_ID = {};
   LISTS.forEach(function (l) { BY_ID[l.id] = l; });
 
@@ -191,6 +200,7 @@
     MAX_LENGTH: MAX_LENGTH,
     MAX_BACKED: MAX_BACKED,
     find: find,
+    figures: figures,
     backed: backed,
     withBacked: withBacked,
     withoutBacked: withoutBacked

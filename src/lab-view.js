@@ -92,6 +92,12 @@
       grouped: true,
       describe: function (f) { return f.questions.join(' '); }
     },
+    benefit: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return quoted(f.matches) + ': so what does that let them do or feel?'; }
+    },
     phrase: {
       rank: 3,
       remedy: REMEDIES.show,
@@ -162,6 +168,7 @@
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
     { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
+    { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -225,6 +232,10 @@
     return f;
   }
 
+  function fromBenefit(b) {
+    return { lens: 'benefits', kind: 'benefit', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -237,7 +248,8 @@
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
    * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
    * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
-   * green claims, which carries their note). A lens left out adds nothing.
+   * green claims, which carries their note) and the specs or features with no "so what"
+   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -249,11 +261,12 @@
     var consistency = (lenses.consistency || []).map(fromConsistency);
     var slips = (lenses.slips || []).map(fromSlip);
     var claims = (lenses.claims || []).map(fromClaim);
+    var benefits = (lenses.benefits || []).map(fromBenefit);
     var said = lab.concat(style, claims);
     var phrases = (lenses.phrases || []).map(fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
-    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims);
+    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims, benefits);
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];

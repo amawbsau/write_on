@@ -1056,6 +1056,74 @@ test('on a phone, the claim cards and the backed list fit and read well in all f
   }
 });
 
+// Clear writing and marketing, CM3 (issue #42): with the checks on, a Passivhaus spec line with
+// no "so what" is a benefit card, and the Lab's Marketing meter (you vs we) fits a phone and its
+// text is readable in every theme.
+test('on a phone, the benefit card and the you-vs-we meter fit and read well in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'We fit MVHR with 90% heat recovery and triple glazing, U-value 0.8 W/m²K, in our homes.');
+      await clickById(page, 'labToggleBtn');
+      await page.check('#labClearWritingToggle');
+      await page.waitForSelector('#labFindingsList [data-lens="benefits"]');
+      await page.waitForSelector('#labMarketing:not(.wo-hidden)');
+      var look = await page.evaluate(function () {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var card = document.querySelector('#labFindingsList [data-lens="benefits"]');
+        var question = card.querySelector('.wo-card-text');
+        var marketing = document.getElementById('labMarketing');
+        var texts = ['labMarketingTitle', 'labYouWeLabel', 'labYouWeCounts', 'labYouWeText'].map(function (id) { return document.getElementById(id); });
+        var parts = [card, marketing, document.getElementById('labYouWe')].concat(texts);
+        return {
+          outside: parts.filter(function (n) { return !fits(n); }).map(function (n) { return n.className || n.id; }),
+          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+          contrasts: texts.map(function (n) { return { id: n.id, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
+            .concat([{ id: 'question', ratio: contrast(getComputedStyle(question).color, background(question)) }]),
+          asked: question.textContent,
+          counts: document.getElementById('labYouWeCounts').textContent
+        };
+      });
+      assert.deepEqual(look.outside, [], themes[t] + ': the card and the meter are inside the screen');
+      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+      look.contrasts.forEach(function (c) {
+        assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+      });
+      assert.match(look.asked, /“MVHR”: so what does that let them do or feel\?/);
+      assert.match(look.counts, /^you \d+ · we [1-9]\d*$/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 /** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
 function appearanceLooks(page) {
   return page.evaluate(function () {

@@ -1,0 +1,168 @@
+/*
+ * Write_On marketing checks (clear writing and marketing, slice CM3, issue #42)
+ * Feature or benefit: a sentence that states a spec or a feature (a figure with a unit, "it has",
+ * "it offers", "features", a building-performance term such as MVHR or triple glazing) and says
+ * nothing of what it means for the reader is asked "so what does that let them do or feel?". A
+ * benefit in the sentence itself, or in the sentence before or after it in the same paragraph,
+ * answers it ("0.3 ACH, so there are no draughts"), which keeps false alarms low.
+ *
+ * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
+ *
+ * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
+ * matcher (WriteOnPhraseLists.find), with this module's lists in its shape. Pure: src/app.js reads
+ * the draft and draws the cards and the meter.
+ */
+(function (root) {
+  'use strict';
+
+  var PhraseLists = root.WriteOnPhraseLists || (typeof require === 'function' ? require('./phrase-lists.js') : null);
+  var Claims = root.WriteOnClaims || (typeof require === 'function' ? require('./claims.js') : null);
+
+  function question(words) {
+    return '“' + words + '”: so what does that let them do or feel?';
+  }
+
+  var LISTS = [
+    {
+      id: 'feature', label: 'Features', ask: question,
+      entries: [{
+        source: 'write-on',
+        phrases: 'it has|it offers|it features|it boasts|it includes|it comes with|it provides|comes with|' +
+          'comes complete with|boasts|is fitted with|are fitted with|is equipped with|are equipped with|' +
+          'features|featuring|we offer|we provide|years of experience|years’ experience|years\' experience'
+      }]
+    },
+    {
+      id: 'spec', label: 'Building-performance specs', ask: question,
+      entries: [{
+        source: 'write-on',
+        phrases: 'triple glazing|triple-glazing|triple glazed|triple-glazed|mvhr|heat recovery ventilation|' +
+          'mechanical ventilation|airtightness|air tightness|air-tightness|air source heat pump|' +
+          'ground source heat pump|heat pump|solar pv|solar panels|photovoltaic panels|underfloor heating|' +
+          'u-value|u-values|thermal bridge free|thermal-bridge-free|external wall insulation|' +
+          'cavity wall insulation|battery storage|smart controls'
+      }]
+    }
+  ];
+
+  /** "it has been", "it has to": not a feature. */
+  var NOT_HAS = /^\s+(?:been|become|to|had|taken|made|got|gone|come|shown|proved|proven)\b/i;
+  /** "the key features", "its features": the noun, not the verb. */
+  var NOUN_FEATURES = /\b(?:the|its|their|our|your|key|main|these|those|other|special|many|some|all|of)\s+$/i;
+
+  /** Words that say what a spec means for the reader: what they do, feel, save or are spared. */
+  var BENEFIT = new RegExp('\\b(?:so|which means|that means|this means|meaning|means|lets?|letting|helps?|helping|' +
+    'keeps?|keeping|saves?|saving|without|no more|never|you[\'’]ll|you can|you will|you won[\'’]t|you don[\'’]t|' +
+    'warm|warmer|warmth|cool|cooler|comfort|comfortable|cosy|cozy|quiet|quieter|calm|fresh|healthy|healthier|' +
+    'health|dry|drier|draughts?|draught-free|damp|mould|mold|condensation|cold spots?|sleep|breathe|bills?|' +
+    'cheaper|peace|enjoy|feel|feels|safe|safer|easier|spend|pay)\\b', 'i');
+
+  function isFalseFeature(p, text) {
+    var after = text.slice(p.index + p.words.length);
+    var before = text.slice(0, p.index);
+    if (/has$/i.test(p.words) && NOT_HAS.test(after)) return true;
+    return /^features$/i.test(p.words) && NOUN_FEATURES.test(before);
+  }
+
+  /** The paragraph's sentences, each { start, end, text }. */
+  function sentences(text) {
+    var out = [];
+    var start = 0;
+    var re = /[.!?]+(?:\s+|$)/g;
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      var end = m.index + m[0].length;
+      out.push({ start: start, end: end, text: text.slice(start, end) });
+      start = end;
+    }
+    if (start < text.length) out.push({ start: start, end: text.length, text: text.slice(start) });
+    return out;
+  }
+
+  /** Each spec or feature in text, { index, words }, in order: a figure with a unit counts, a price doesn't. */
+  function specsIn(text) {
+    var phrases = PhraseLists.find([{ id: '', text: text }], { lists: LISTS })
+      .filter(function (p) { return !isFalseFeature(p, text); })
+      .map(function (p) { return { index: p.index, words: p.words }; });
+    var measures = Claims.figures(text).filter(function (f) { return f.words.charAt(0) !== '£'; });
+    return phrases.concat(measures).sort(function (a, b) { return a.index - b.index; });
+  }
+
+  function answered(list, i) {
+    return [list[i - 1], list[i], list[i + 1]].some(function (s) { return s && BENEFIT.test(s.text); });
+  }
+
+  function benefitsIn(para, blank) {
+    var text = blank(String(para.text));
+    var specs = specsIn(text);
+    var list = sentences(text);
+    var out = [];
+    list.forEach(function (s, i) {
+      var first = specs.filter(function (f) { return f.index >= s.start && f.index < s.end; })[0];
+      if (!first || answered(list, i)) return;
+      out.push({ kind: 'benefit', blockId: para.id, index: first.index, words: first.words, question: question(first.words) });
+    });
+    return out;
+  }
+
+  /**
+   * The sentences that state a spec or feature with no "so what", in paragraphs ({ id, text },
+   * plain text, in the page's order). options: unquote, a function that blanks quotations out of
+   * a paragraph's text. Each: { kind: 'benefit', blockId, index, words (the first spec or feature
+   * in the sentence, as written), question }, one a sentence.
+   */
+  function benefits(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(benefitsIn(para, blank));
+    });
+    return out;
+  }
+
+  var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
+  var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
+
+  function count(re, text) {
+    return (text.match(re) || []).filter(function (w) { return w !== 'US'; }).length;
+  }
+
+  /** How often paragraphs ({ id, text }) say "you/your" and "we/our/us" ("US" the country left out). */
+  function youAndWe(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var counts = { you: 0, we: 0 };
+    (paragraphs || []).forEach(function (para) {
+      var text = blank(String(para.text));
+      counts.you += count(YOU, text);
+      counts.we += count(WE, text);
+    });
+    return counts;
+  }
+
+  function verdict(you, we) {
+    if (you + we === 0) return 'No “you” or “we” yet.';
+    if (you > we) return 'Reader first: more “you” than “we”.';
+    if (you === we) return 'Reader first: as much “you” as “we”.';
+    return 'More “we” than “you”: could a “we” sentence turn round to the reader?';
+  }
+
+  /** The meter's reading of youAndWe's counts: each count, the share that is "you" (0 to 1) and a verdict. */
+  function meter(counts) {
+    var you = (counts && counts.you) || 0;
+    var we = (counts && counts.we) || 0;
+    return { you: you, we: we, youShare: you + we ? you / (you + we) : 0, text: verdict(you, we) };
+  }
+
+  var WriteOnMarketingChecks = {
+    LISTS: LISTS,
+    question: question,
+    benefits: benefits,
+    youAndWe: youAndWe,
+    meter: meter
+  };
+
+  root.WriteOnMarketingChecks = WriteOnMarketingChecks;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMarketingChecks;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
