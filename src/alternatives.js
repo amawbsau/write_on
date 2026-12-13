@@ -132,6 +132,17 @@
     return text;
   }
 
+  /**
+   * Whether ?? has anything to offer (writing help item 6, the owner's decision of 13 December
+   * 2026: nothing is shown that isn't available): an AI provider is set up (a key, or Ollama,
+   * which needs none), or the offline generator has a take for the words.
+   */
+  function canSuggest(settings, offline) {
+    var s = settings || {};
+    var ai = Boolean(s.provider) && s.provider !== 'none' && (Boolean(s.apiKey) || s.provider === 'ollama');
+    return ai || (offline || []).length > 0;
+  }
+
   var WriteOnAlternatives = {
     GAP: GAP,
     MARGIN: MARGIN,
@@ -144,7 +155,8 @@
     takeTitle: takeTitle,
     keepLabel: keepLabel,
     scopeTitle: scopeTitle,
-    typedPreview: typedPreview
+    typedPreview: typedPreview,
+    canSuggest: canSuggest
   };
 
   root.WriteOnAlternatives = WriteOnAlternatives;

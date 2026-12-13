@@ -695,6 +695,12 @@ body {
   box-shadow: inset 0 -2px 0 var(--wo-accent);
 }
 
+/* A Lab card's quiet buttons (Ignore, Never check) in full ink: the muted ink is under 4.5:1 in
+   Midnight (writing help item 6). */
+.wo-finding-card .wo-btn-ghost {
+  color: var(--wo-ink);
+}
+
 .wo-btn-outline {
   background: var(--wo-sheet);
   border-color: var(--wo-border-strong);
@@ -4012,6 +4018,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-jargon: #9a3f8c;
   --wo-lens-compare: #3f6f8f;
   --wo-lens-rhythm: #56677a;
+  --wo-lens-repeats: #7a5c12;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -4033,6 +4040,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-jargon: #e08ad0;
   --wo-lens-compare: #7fb4d8;
   --wo-lens-rhythm: #a9bccf;
+  --wo-lens-repeats: #d8b65e;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -4053,6 +4061,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
+.wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -6652,6 +6661,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <label class="wo-craft-check"><input id="craftCadenceToggle" type="checkbox" /><span>Rhythm: a bar per sentence</span></label>
               <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
               <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
+              <label class="wo-craft-check"><input id="craftRepeatsToggle" type="checkbox" /><span>Used often: words and phrases across the draft</span></label>
               <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
               <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
             </div>
@@ -14713,6 +14723,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return text;
   }
 
+  /**
+   * Whether ?? has anything to offer (writing help item 6, the owner's decision of 13 December
+   * 2026: nothing is shown that isn't available): an AI provider is set up (a key, or Ollama,
+   * which needs none), or the offline generator has a take for the words.
+   */
+  function canSuggest(settings, offline) {
+    var s = settings || {};
+    var ai = Boolean(s.provider) && s.provider !== 'none' && (Boolean(s.apiKey) || s.provider === 'ollama');
+    return ai || (offline || []).length > 0;
+  }
+
   var WriteOnAlternatives = {
     GAP: GAP,
     MARGIN: MARGIN,
@@ -14725,7 +14746,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     takeTitle: takeTitle,
     keepLabel: keepLabel,
     scopeTitle: scopeTitle,
-    typedPreview: typedPreview
+    typedPreview: typedPreview,
+    canSuggest: canSuggest
   };
 
   root.WriteOnAlternatives = WriteOnAlternatives;
@@ -17210,6 +17232,156 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On "Used often" (writing help, item 6, issue #22)
+ * The words, and the phrases of two to four words, used often across the whole draft, each with
+ * its count and the paragraphs it is in, so "Show me" can go to each. Stop words, single letters,
+ * figures, quoted words and the author's "never check" phrases are left out. It counts and asks,
+ * never offers other words. Rules only. Pure: paragraphs in, a report out. Sentences are split as
+ * the rhythm view splits them (WriteOnRhythm.sentenceWords).
+ */
+(function (root) {
+  'use strict';
+
+  var Rhythm = root.WriteOnRhythm || (typeof require === 'function' ? require('./rhythm.js') : null);
+
+  /** A word is used often at WORD_MIN uses, or once in every PER_WORDS words of a longer draft. */
+  var WORD_MIN = 3;
+  var PER_WORDS = 200;
+  /** A phrase of two words is used often at three uses; of three or four words, at two. */
+  var PAIR_MIN = 3;
+  var PHRASE_MIN = 2;
+  var LONGEST = 4;
+  var MAX_ITEMS = 8;
+
+  /** Words too common to count, alone or at either end of a phrase. */
+  var STOP = (
+    'a about above after again against all also am an and any are as at be because been before being below between both ' +
+    'but by can could did do does doing don\'t down during each even ever every few for from further had has have having ' +
+    'he her here hers herself him himself his how however i if in into is isn\'t it it\'s its itself just let\'s like may ' +
+    'me might more most much must my myself no nor not now of off on once one only or other our ours ourselves out over ' +
+    'own same shall she should so some such than that that\'s the their theirs them themselves then there there\'s these ' +
+    'they this those through to too under until up upon us very was wasn\'t we were what when where which while who whom ' +
+    'whose why will with would yet you your yours yourself yourselves i\'m i\'ve i\'d i\'ll we\'re we\'ve you\'re ' +
+    'they\'re he\'s she\'s won\'t can\'t didn\'t doesn\'t'
+  ).split(' ');
+
+  function fold(word) {
+    return word.toLowerCase().replace(/’/g, '\'');
+  }
+
+  function counted(word) {
+    var w = fold(word);
+    return /[a-zÀ-ɏ]/.test(w) && w.length > 1 && STOP.indexOf(w) === -1;
+  }
+
+  /** The least uses that make a word used often in a draft of total words. */
+  function threshold(total) {
+    return Math.max(WORD_MIN, Math.ceil(total / PER_WORDS));
+  }
+
+  /** The runs of words in text that a phrase may span: its sentences, broken again where a quotation was blanked out. */
+  function runsOf(text, unquote) {
+    var plain = unquote ? unquote(text) : text;
+    return plain.split(/\s{2,}/).reduce(function (out, chunk) {
+      return out.concat(Rhythm.sentenceWords(chunk));
+    }, []);
+  }
+
+  function tally(seen, words, blockId, order) {
+    var key = words.map(fold).join(' ');
+    if (!seen[key]) seen[key] = { key: key, words: words.join(' '), size: words.length, count: 0, blockIds: [], order: order };
+    var item = seen[key];
+    item.count += 1;
+    if (item.blockIds.indexOf(blockId) === -1) item.blockIds.push(blockId);
+  }
+
+  /** Each word and phrase of one run, tallied; the words in the run added to the total. */
+  function tallyRun(run, blockId, report) {
+    report.total += run.length;
+    run.forEach(function (word, i) {
+      if (!counted(word)) return;
+      for (var n = 1; n <= LONGEST && i + n <= run.length; n += 1) {
+        if (counted(run[i + n - 1])) tally(report.seen, run.slice(i, i + n), blockId, report.order++);
+      }
+    });
+  }
+
+  function often(item, wordMin) {
+    if (item.size === 1) return item.count >= wordMin;
+    return item.count >= (item.size === 2 ? PAIR_MIN : PHRASE_MIN);
+  }
+
+  /** Whether the words of short come, in order, inside the words of long. */
+  function inside(short, long) {
+    return long.size > short.size && (' ' + long.key + ' ').indexOf(' ' + short.key + ' ') !== -1;
+  }
+
+  /** The items used often, less any inside a longer one used as often, less those never checked, in order. */
+  function chosen(report, skip) {
+    var wordMin = threshold(report.total);
+    var all = Object.keys(report.seen).map(function (k) { return report.seen[k]; })
+      .filter(function (item) { return often(item, wordMin); });
+    return all.filter(function (item) {
+      return !all.some(function (other) { return other.count === item.count && inside(item, other); });
+    }).filter(function (item) { return skip.indexOf(item.key) === -1; })
+      .sort(function (a, b) { return b.count - a.count || b.size - a.size || a.order - b.order; })
+      .slice(0, MAX_ITEMS)
+      .map(function (item) {
+        return { kind: item.size === 1 ? 'word' : 'phrase', words: item.words, count: item.count, blockIds: item.blockIds };
+      });
+  }
+
+  /**
+   * The words and phrases used often in paragraphs ({ id, text } in page order, plain text,
+   * headings left out). opts.unquote blanks quotations, keeping the text's length; opts.skip is
+   * the author's "never check" phrases. Each item: { kind: 'word' | 'phrase', words (as first
+   * written), count, blockIds (in page order) }.
+   */
+  function find(paragraphs, opts) {
+    var o = opts || {};
+    var report = { total: 0, seen: {}, order: 0 };
+    (paragraphs || []).forEach(function (p) {
+      runsOf(String(p.text || ''), o.unquote).forEach(function (run) { tallyRun(run, p.id, report); });
+    });
+    var skip = (o.skip || []).map(function (s) { return fold(String(s).trim().replace(/\s+/g, ' ')); });
+    return { words: report.total, items: chosen(report, skip) };
+  }
+
+  /** Paragraph numbers as a list: "2", "2 and 4", "2, 3 and 4". */
+  function numbers(list) {
+    if (list.length < 2) return list.join('');
+    return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  }
+
+  /** An item as a question for the Lab, by paragraph number in blockIds. */
+  function describe(item, blockIds) {
+    var places = item.blockIds.map(function (id) { return blockIds.indexOf(id) + 1; });
+    return '“' + item.words + '”: used ' + item.count + ' times, in ¶ ' + numbers(places) + '. Is each one needed?';
+  }
+
+  /** The paragraph Show me goes to after current: the next the item is in, or the first. Null for none. */
+  function nextPlace(item, current) {
+    var ids = item.blockIds || [];
+    if (!ids.length) return null;
+    return ids[(ids.indexOf(current) + 1) % ids.length];
+  }
+
+  var WriteOnRepeats = {
+    MAX_ITEMS: MAX_ITEMS,
+    threshold: threshold,
+    find: find,
+    describe: describe,
+    nextPlace: nextPlace
+  };
+
+  root.WriteOnRepeats = WriteOnRepeats;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnRepeats;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
  * plain counts, then the findings most important first, each with its paragraph, a plain
@@ -17221,6 +17393,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  */
 (function (root) {
   'use strict';
+
+  var Repeats = root.WriteOnRepeats || (typeof require === 'function' ? require('./repeats.js') : null);
 
   /**
    * The remedies, chosen here and nowhere else: a long sentence gets a shorter take, a passive an
@@ -17377,6 +17551,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       describe: function (f) {
         return 'Few concrete words: ' + f.concreteWords + ' concrete, ' + f.abstractWords + ' abstract. An example may help.';
       }
+    },
+    usedOften: {
+      rank: 8,
+      remedy: REMEDIES.show,
+      describe: function (f, blockIds) {
+        return Repeats.describe({ words: f.matches[0], count: f.count, blockIds: f.blockIds }, blockIds);
+      }
     }
   };
 
@@ -17403,6 +17584,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
+    { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -17494,6 +17676,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return { lens: 'rhythm', kind: 'opener', blockId: o.blockId, match: o.words, severity: 'info', question: o.question };
   }
 
+  /** A word or phrase used often, placed at the first paragraph it is in (src/repeats.js, writing help item 6). */
+  function fromRepeat(r) {
+    return { lens: 'repeats', kind: 'usedOften', blockId: r.blockIds[0], match: r.words, severity: 'info', count: r.count, blockIds: r.blockIds };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -17511,7 +17698,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * CM4: one card a paragraph) and the figures with nothing to compare them with
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
    * about, whose question gains "compared with what?") and the rhythm view's repeated openers
-   * (WriteOnRhythm.measure, writing help item 3: one card a paragraph). A lens left out adds nothing.
+   * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
+   * used often (WriteOnRepeats.find, item 6: one card each). A lens left out adds nothing.
    */
   /** A lens's findings, each made by from; none for a lens left out. */
   function each(lenses, id, from) {
@@ -17532,10 +17720,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'rhythm', fromOpener));
+      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat));
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];
 
   function shownItem(f, kind, blockIds) {
     var item = {
@@ -17593,7 +17781,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return gather(findings, blockIds)
       .map(function (f) {
         f.key = keyOf(f);
-        f.description = KINDS[f.kind].describe(f);
+        f.description = KINDS[f.kind].describe(f, blockIds);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })
@@ -18680,6 +18868,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Jargon = globalThis.WriteOnJargon;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
+  var Repeats = globalThis.WriteOnRepeats;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -18751,6 +18940,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     craftCadence: false,
     craftAbstract: false,
     craftEcho: true,
+    // "Used often" (writing help item 6): off by default, like the rhythm view.
+    craftRepeats: false,
+    // Where each used-often card's Show me last went, by the card's key.
+    usedOftenShown: {},
     activeLabLenses: [],
     labLensReport: null,
     activeStyleGuides: ['orwell', 'economist', 'strunk'],
@@ -21369,6 +21562,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       editable: editable
     };
 
+    el('selSuggestBtn').classList.toggle('wo-hidden', !multiBlock && !suggestOffered(text));
     toolbar.classList.remove('wo-hidden');
     var rect = typeof rawRange.getBoundingClientRect === 'function'
       ? rawRange.getBoundingClientRect()
@@ -23085,6 +23279,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
     }
+    var takes = target.mode === 'inline' ? options : options.map(function (v) { return Core.resolveInlineClean(v); });
+    el('altAiSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(takes[active] || takes[0], takes));
     var chordBtn = el('altChordBtn');
     if (chordBtn) {
       chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
@@ -23771,6 +23967,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return true;
   }
 
+  /**
+   * Whether ?? has a take to offer for text (writing help item 6, the owner's decision of 13
+   * December 2026: nothing is shown that isn't available): an AI provider is set up, or the
+   * offline generator has a take not already among existing.
+   */
+  function suggestOffered(text, existing) {
+    var clean = Core.stripMarkdownFormatting(String(text || '').trim());
+    var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+    return Alternatives.canSuggest(state.settings, offline);
+  }
+
   async function triggerSuggestForCurrentAlt(steer, opts) {
     var target = state.altTarget;
     if (!target) return [];
@@ -24435,6 +24642,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('craftCadenceToggle')) el('craftCadenceToggle').checked = Boolean(state.craftCadence);
     if (el('craftAbstractToggle')) el('craftAbstractToggle').checked = Boolean(state.craftAbstract);
     if (el('craftEchoToggle')) el('craftEchoToggle').checked = Boolean(state.craftEcho);
+    el('craftRepeatsToggle').checked = Boolean(state.craftRepeats);
     if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
     if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
 
@@ -24464,6 +24672,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
       var acts = document.createElement('div');
       acts.className = 'wo-card-actions';
+      // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
       (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
         var synBtn = document.createElement('button');
         synBtn.type = 'button';
@@ -24475,13 +24684,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         });
         acts.appendChild(synBtn);
       });
+      acts.appendChild(labButton('Show me', 'wo-btn-outline', function () { focusAndPulseBlock(ec.secondBlockId); }));
 
       card.addEventListener('click', function () {
         focusAndPulseBlock(ec.secondBlockId);
       });
       card.appendChild(badge);
       card.appendChild(msg);
-      if (acts.childNodes.length) card.appendChild(acts);
+      card.appendChild(acts);
       listEl.appendChild(card);
     });
   }
@@ -24527,6 +24737,27 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    */
   function benefitsFound(doc) {
     return Marketing.benefits(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /**
+   * The words and phrases used often across the draft (src/repeats.js, writing help item 6), asked
+   * of the paragraphs less the headings, without the author's "never check" phrases.
+   */
+  function usedOftenFound(doc) {
+    return Repeats.find(bodyParagraphs(doc), {
+      unquote: Guides.withoutQuotes, skip: WatchList.stored(state.settings.phraseNeverCheck)
+    }).items;
+  }
+
+  /** Show me: a finding's paragraph, or for one in several (used often), the next of them each time. */
+  function showLabFinding(f) {
+    if (!f.blockIds) {
+      focusAndPulseBlock(f.blockId);
+      return;
+    }
+    var next = Repeats.nextPlace(f, state.usedOftenShown[f.key]);
+    state.usedOftenShown[f.key] = next;
+    focusAndPulseBlock(next);
   }
 
   /** The plain paragraphs less the headings. */
@@ -24612,6 +24843,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
     var rhythm = rhythmReport(doc);
     if (rhythm) lenses.rhythm = rhythm.openers;
+    if (state.craftRepeats) {
+      lenses.repeats = craftLensReport('repeats ' + headingKey(doc) + ' ' + WatchList.optionsKey(state.settings), doc, function () {
+        return usedOftenFound(doc);
+      });
+    }
     if (Brief.checksOn(doc.meta)) {
       var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
@@ -24689,7 +24925,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     ghost: ghostLabFinding,
     alternative: alternativeForLabFinding,
     suggestion: function (f) { applyStyleFindingAsAlt(f.blockId, f.matches[0], f.suggestion); },
-    show: function (f) { focusAndPulseBlock(f.blockId); }
+    show: showLabFinding
   };
 
   function lensSwatch(lens) {
@@ -24718,7 +24954,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
-    if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
+    if (f.lens === 'phrases' || f.lens === 'repeats') appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
@@ -27066,6 +27302,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
   }
 
+  /** The words the right-click menu's ?? would ask about: the alternative's take, the selection, the word, or the paragraph. */
+  function contextSuggestText(altSpan, selInfo, wordInfo, blk) {
+    if (altSpan) return altSpan.querySelector('.wo-alt-label').textContent;
+    if (selInfo && !selInfo.multiBlock) return selInfo.text;
+    if (wordInfo) return wordInfo.text;
+    return Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+  }
+
   function openContextMenu(ev) {
     var hasNativeMenuApi = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
     if (ev.shiftKey) {
@@ -27220,6 +27464,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     };
 
     renderContextSpellSection(state.contextTarget);
+    el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
 
     // Contextual token section (.wo-alt or .wo-ghost)
     var tokenSec = el('ctxTokenSection');
@@ -29255,6 +29500,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         renderEchoRadarList();
       });
     }
+    el('craftRepeatsToggle').addEventListener('change', function (e) {
+      state.craftRepeats = Boolean(e.target.checked);
+      refreshStatsAndLabIndicators();
+    });
     if (el('craftSpineToggle')) {
       el('craftSpineToggle').addEventListener('change', function (e) {
         toggleSpineView(Boolean(e.target.checked));

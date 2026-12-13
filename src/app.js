@@ -27,6 +27,7 @@
   var Jargon = globalThis.WriteOnJargon;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
+  var Repeats = globalThis.WriteOnRepeats;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -98,6 +99,10 @@
     craftCadence: false,
     craftAbstract: false,
     craftEcho: true,
+    // "Used often" (writing help item 6): off by default, like the rhythm view.
+    craftRepeats: false,
+    // Where each used-often card's Show me last went, by the card's key.
+    usedOftenShown: {},
     activeLabLenses: [],
     labLensReport: null,
     activeStyleGuides: ['orwell', 'economist', 'strunk'],
@@ -2716,6 +2721,7 @@
       editable: editable
     };
 
+    el('selSuggestBtn').classList.toggle('wo-hidden', !multiBlock && !suggestOffered(text));
     toolbar.classList.remove('wo-hidden');
     var rect = typeof rawRange.getBoundingClientRect === 'function'
       ? rawRange.getBoundingClientRect()
@@ -4432,6 +4438,8 @@
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
     }
+    var takes = target.mode === 'inline' ? options : options.map(function (v) { return Core.resolveInlineClean(v); });
+    el('altAiSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(takes[active] || takes[0], takes));
     var chordBtn = el('altChordBtn');
     if (chordBtn) {
       chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
@@ -5118,6 +5126,17 @@
     return true;
   }
 
+  /**
+   * Whether ?? has a take to offer for text (writing help item 6, the owner's decision of 13
+   * December 2026: nothing is shown that isn't available): an AI provider is set up, or the
+   * offline generator has a take not already among existing.
+   */
+  function suggestOffered(text, existing) {
+    var clean = Core.stripMarkdownFormatting(String(text || '').trim());
+    var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+    return Alternatives.canSuggest(state.settings, offline);
+  }
+
   async function triggerSuggestForCurrentAlt(steer, opts) {
     var target = state.altTarget;
     if (!target) return [];
@@ -5782,6 +5801,7 @@
     if (el('craftCadenceToggle')) el('craftCadenceToggle').checked = Boolean(state.craftCadence);
     if (el('craftAbstractToggle')) el('craftAbstractToggle').checked = Boolean(state.craftAbstract);
     if (el('craftEchoToggle')) el('craftEchoToggle').checked = Boolean(state.craftEcho);
+    el('craftRepeatsToggle').checked = Boolean(state.craftRepeats);
     if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
     if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
 
@@ -5811,6 +5831,7 @@
 
       var acts = document.createElement('div');
       acts.className = 'wo-card-actions';
+      // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
       (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
         var synBtn = document.createElement('button');
         synBtn.type = 'button';
@@ -5822,13 +5843,14 @@
         });
         acts.appendChild(synBtn);
       });
+      acts.appendChild(labButton('Show me', 'wo-btn-outline', function () { focusAndPulseBlock(ec.secondBlockId); }));
 
       card.addEventListener('click', function () {
         focusAndPulseBlock(ec.secondBlockId);
       });
       card.appendChild(badge);
       card.appendChild(msg);
-      if (acts.childNodes.length) card.appendChild(acts);
+      card.appendChild(acts);
       listEl.appendChild(card);
     });
   }
@@ -5874,6 +5896,27 @@
    */
   function benefitsFound(doc) {
     return Marketing.benefits(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /**
+   * The words and phrases used often across the draft (src/repeats.js, writing help item 6), asked
+   * of the paragraphs less the headings, without the author's "never check" phrases.
+   */
+  function usedOftenFound(doc) {
+    return Repeats.find(bodyParagraphs(doc), {
+      unquote: Guides.withoutQuotes, skip: WatchList.stored(state.settings.phraseNeverCheck)
+    }).items;
+  }
+
+  /** Show me: a finding's paragraph, or for one in several (used often), the next of them each time. */
+  function showLabFinding(f) {
+    if (!f.blockIds) {
+      focusAndPulseBlock(f.blockId);
+      return;
+    }
+    var next = Repeats.nextPlace(f, state.usedOftenShown[f.key]);
+    state.usedOftenShown[f.key] = next;
+    focusAndPulseBlock(next);
   }
 
   /** The plain paragraphs less the headings. */
@@ -5959,6 +6002,11 @@
     }
     var rhythm = rhythmReport(doc);
     if (rhythm) lenses.rhythm = rhythm.openers;
+    if (state.craftRepeats) {
+      lenses.repeats = craftLensReport('repeats ' + headingKey(doc) + ' ' + WatchList.optionsKey(state.settings), doc, function () {
+        return usedOftenFound(doc);
+      });
+    }
     if (Brief.checksOn(doc.meta)) {
       var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
       lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
@@ -6036,7 +6084,7 @@
     ghost: ghostLabFinding,
     alternative: alternativeForLabFinding,
     suggestion: function (f) { applyStyleFindingAsAlt(f.blockId, f.matches[0], f.suggestion); },
-    show: function (f) { focusAndPulseBlock(f.blockId); }
+    show: showLabFinding
   };
 
   function lensSwatch(lens) {
@@ -6065,7 +6113,7 @@
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
-    if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
+    if (f.lens === 'phrases' || f.lens === 'repeats') appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
@@ -8413,6 +8461,14 @@
     }
   }
 
+  /** The words the right-click menu's ?? would ask about: the alternative's take, the selection, the word, or the paragraph. */
+  function contextSuggestText(altSpan, selInfo, wordInfo, blk) {
+    if (altSpan) return altSpan.querySelector('.wo-alt-label').textContent;
+    if (selInfo && !selInfo.multiBlock) return selInfo.text;
+    if (wordInfo) return wordInfo.text;
+    return Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+  }
+
   function openContextMenu(ev) {
     var hasNativeMenuApi = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
     if (ev.shiftKey) {
@@ -8567,6 +8623,7 @@
     };
 
     renderContextSpellSection(state.contextTarget);
+    el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
 
     // Contextual token section (.wo-alt or .wo-ghost)
     var tokenSec = el('ctxTokenSection');
@@ -10602,6 +10659,10 @@
         renderEchoRadarList();
       });
     }
+    el('craftRepeatsToggle').addEventListener('change', function (e) {
+      state.craftRepeats = Boolean(e.target.checked);
+      refreshStatsAndLabIndicators();
+    });
     if (el('craftSpineToggle')) {
       el('craftSpineToggle').addEventListener('change', function (e) {
         toggleSpineView(Boolean(e.target.checked));
