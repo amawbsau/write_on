@@ -148,7 +148,7 @@
     { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
-    { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies and zombie nouns' },
+    { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },

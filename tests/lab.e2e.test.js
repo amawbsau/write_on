@@ -408,3 +408,100 @@ test('the Lab credits each phrase list’s source with its version, licence and 
   assert.match(items[3].textContent, /proselint[\s\S]*0\.16\.0[\s\S]*BSD-3-Clause[\s\S]*Redistribution and use/);
   await appDom.closeApp(ctx.dom);
 });
+
+// Writing help, item 4b (issue #22): the author's watch list and "never check", kept as
+// settings, edited in Settings, and asked through the phrase lens.
+
+function openDraftWith(md, settings) {
+  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: { writeon_settings_v1: JSON.stringify(settings) } });
+  var win = dom.window;
+  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var state = ctx.App.getState();
+  state.docs.unshift(ctx.Core.parseWorkingMarkdown(md, { title: 'Notes' }));
+  ctx.App.switchDraft(state.docs[0].id);
+  ctx.doc.getElementById('labToggleBtn').click();
+  return ctx;
+}
+
+function storedSettings(ctx) {
+  return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1'));
+}
+
+function setField(ctx, id, value) {
+  var field = ctx.doc.getElementById(id);
+  field.value = value;
+  field.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+}
+
+function phraseCards(ctx) {
+  return ctx.doc.querySelectorAll('#labFindingsList [data-lens="phrases"]');
+}
+
+test('the watch list is edited in Settings, kept with the settings, and asked in the Lab', async function () {
+  var ctx = openDraft('# Notes\n\nIt was a pivot for every stakeholder.\n');
+  assert.equal(cardFor(ctx.doc, /on your watch list/), undefined, 'nothing on the watch list yet');
+  ctx.doc.getElementById('settingsBtn').click();
+  ctx.doc.getElementById('settingsTab-writing').click();
+  var field = ctx.doc.getElementById('settingPhraseWatchList');
+  assert.equal(field.tagName, 'TEXTAREA');
+  assert.equal(field.value, '');
+  setField(ctx, 'settingPhraseWatchList', 'pivot\n\n Every  stakeholder \npivot\n');
+  assert.equal(field.value, 'pivot\nEvery stakeholder', 'shown as kept');
+  assert.deepEqual(storedSettings(ctx).phraseWatchList, ['pivot', 'Every stakeholder']);
+  var card = cardFor(ctx.doc, /“pivot”: on your watch list\. Is it what you mean here\?/);
+  assert.ok(card, 'asked in the Lab');
+  assert.match(card.textContent, /“every stakeholder”: on your watch list/, 'both on one card');
+  assert.match(JSON.stringify(ctx.App.getState().docs[0].blocks), /It was a pivot for every stakeholder\./, 'the words are as they were');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('"never check" is edited in Settings, and its phrases and turned-off lists are not asked', async function () {
+  var ctx = openDraft('# Notes\n\nWe met in the event of rain; it was a blessing in disguise.\n\nExperts agree it worked.\n');
+  ctx.doc.getElementById('settingsBtn').click();
+  ctx.doc.getElementById('settingsTab-writing').click();
+  var boxes = ctx.doc.querySelectorAll('#settingPhraseLists input[type="checkbox"][data-phrase-list]');
+  assert.deepEqual(Array.prototype.map.call(boxes, function (b) { return b.getAttribute('data-phrase-list'); }),
+    ['wordy', 'cliches', 'hedges', 'weasel', 'redundancies', 'zombie-nouns']);
+  assert.ok(Array.prototype.every.call(boxes, function (b) { return b.checked; }), 'every list asked by default');
+  assert.match(ctx.doc.getElementById('settingPhraseLists').textContent, /Weasel attributions/);
+  var weasel = ctx.doc.querySelector('[data-phrase-list="weasel"]');
+  weasel.checked = false;
+  weasel.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.deepEqual(storedSettings(ctx).phraseListsOff, ['weasel']);
+  assert.equal(cardFor(ctx.doc, /who, exactly\?/), undefined, 'a list turned off is not asked');
+  setField(ctx, 'settingPhraseNeverCheck', 'In the event of');
+  assert.deepEqual(storedSettings(ctx).phraseNeverCheck, ['In the event of']);
+  var card = cardFor(ctx.doc, /blessing in disguise/);
+  assert.doesNotMatch(card.textContent, /in the event of/, 'a phrase never to check is not asked');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a phrase card offers to never check each of its phrases', async function () {
+  var ctx = openDraft('# Notes\n\nWe met in the event of rain; it was a blessing in disguise.\n');
+  var card = cardFor(ctx.doc, /would “if” do\?/);
+  assert.ok(button(card, 'Never check “blessing in disguise”'), 'one for each phrase');
+  button(card, 'Never check “in the event of”').click();
+  assert.deepEqual(storedSettings(ctx).phraseNeverCheck, ['in the event of']);
+  assert.equal(phraseCards(ctx).length, 1, 'the card stays for the other phrase');
+  assert.doesNotMatch(phraseCards(ctx)[0].textContent, /in the event of/);
+  ctx.doc.getElementById('settingsBtn').click();
+  assert.equal(ctx.doc.getElementById('settingPhraseNeverCheck').value, 'in the event of', 'shown in Settings');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the watch list and "never check" are read back from storage, a bad value as none', async function () {
+  var ctx = openDraftWith('# Notes\n\nIt was a pivot in the event of rain. Experts agree.\n', {
+    phraseWatchList: ['pivot', 3], phraseNeverCheck: 'in the event of', phraseListsOff: ['weasel', 'nope']
+  });
+  var state = ctx.App.getState();
+  assert.equal(JSON.stringify(state.settings.phraseWatchList), '["pivot","3"]');
+  assert.equal(JSON.stringify(state.settings.phraseNeverCheck), '[]');
+  assert.equal(JSON.stringify(state.settings.phraseListsOff), '["weasel"]');
+  var card = cardFor(ctx.doc, /on your watch list/);
+  assert.match(card.textContent, /would “if” do\?/, 'a list is still asked');
+  assert.doesNotMatch(card.textContent, /who, exactly/, 'a list turned off stays off');
+  ctx.doc.getElementById('settingsBtn').click();
+  assert.equal(ctx.doc.getElementById('settingPhraseWatchList').value, 'pivot\n3');
+  assert.equal(ctx.doc.querySelector('[data-phrase-list="weasel"]').checked, false);
+  await appDom.closeApp(ctx.dom);
+});

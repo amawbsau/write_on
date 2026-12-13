@@ -5641,3 +5641,46 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-editable.is-previewed {
   display: none;
 }
+
+/* Settings > Writing: the Lab's phrase lists, the watch list and "never check" (writing help 4b). */
+.wo-setting-subhead {
+  margin-top: 14px;
+}
+
+.wo-phrase-list-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+}
+
+.wo-phrase-list-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.wo-setting-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.wo-setting-stack label {
+  font-size: 13.5px;
+}
+
+.wo-setting-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+}

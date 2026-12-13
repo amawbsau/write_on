@@ -5856,6 +5856,49 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   display: none;
 }
 
+/* Settings > Writing: the Lab's phrase lists, the watch list and "never check" (writing help 4b). */
+.wo-setting-subhead {
+  margin-top: 14px;
+}
+
+.wo-phrase-list-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+}
+
+.wo-phrase-list-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.wo-setting-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.wo-setting-stack label {
+  font-size: 13.5px;
+}
+
+.wo-setting-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+}
+
   </style>
 </head>
 <body>
@@ -6904,6 +6947,20 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <label for="settingChainWeekDays">Days a week, counting by week</label>
               <input id="settingChainWeekDays" class="wo-input-goal" type="number" min="1" max="7" step="1" inputmode="numeric" />
             </div>
+            <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
+            <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
+              <legend>Ask about</legend>
+              <div id="settingPhraseListChecks" class="wo-phrase-list-checks"></div>
+            </fieldset>
+            <div class="wo-setting-stack">
+              <label for="settingPhraseWatchList">Your watch list: phrases you know you overuse, one a line</label>
+              <textarea id="settingPhraseWatchList" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
+            </div>
+            <div class="wo-setting-stack">
+              <label for="settingPhraseNeverCheck">Never check these phrases, one a line</label>
+              <textarea id="settingPhraseNeverCheck" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
+            </div>
+            <p id="settingPhraseNote" class="wo-setting-note">The Lab asks about each phrase on your watch list, and never about a phrase here or a list turned off. Kept with your settings on this device.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
@@ -15280,6 +15337,117 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On watch list (writing help, item 4b, issue #22)
+ * The author's own phrase choices, kept as settings: the watch list (phrases they know they
+ * overuse, asked about like the phrase lists' entries) and "never check" (phrases, and whole
+ * lists, not to be asked about). This module reads them as stored and turns them into the
+ * options of the phrase matcher (WriteOnPhraseLists.find): the watch list as one more list of the
+ * matcher's own shape, asked first, and "never check" as its skip.
+ *
+ * Settings (in writeon_settings_v1): phraseWatchList and phraseNeverCheck, arrays of phrases;
+ * phraseListsOff, the ids of the phrase lists not to ask about.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_LENGTH = 80;
+  var MAX_PHRASES = 200;
+
+  function quote(words) {
+    return '“' + words + '”';
+  }
+
+  function folded(phrase) {
+    return phrase.toLowerCase().replace(/’/g, '\'');
+  }
+
+  /** One line as a phrase: the matcher's separators (| and =) gone, spaces closed up, cut to length. */
+  function cleaned(line) {
+    return String(line).replace(/[|=]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH).trim();
+  }
+
+  /** The phrases in text, one a line, in order: blanks, lines without a letter or figure, and repeats left out. */
+  function phrases(text) {
+    var out = [];
+    var seen = {};
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var p = cleaned(line);
+      var key = folded(p);
+      if (!/[\p{L}\p{N}]/u.test(p) || seen[key] || out.length >= MAX_PHRASES) return;
+      seen[key] = true;
+      out.push(p);
+    });
+    return out;
+  }
+
+  /** A stored list of phrases read back: anything but an array reads as none. */
+  function stored(value) {
+    return Array.isArray(value) ? phrases(value.join('\n')) : [];
+  }
+
+  /** The lists turned off, as stored: only ids in known, once each. */
+  function listsOff(value, known) {
+    if (!Array.isArray(value)) return [];
+    return known.filter(function (id) { return value.indexOf(id) !== -1; });
+  }
+
+  /** Phrases one a line, for a settings field. */
+  function text(list) {
+    return (list || []).join('\n');
+  }
+
+  /** list with phrase added at the end, unless it holds it already (ignoring case and spacing). */
+  function withPhrase(list, phrase) {
+    return phrases(text(list) + '\n' + phrase);
+  }
+
+  function watchList(list) {
+    return {
+      id: 'watch',
+      label: 'Your watch list',
+      ask: function (w) { return quote(w) + ': on your watch list. Is it what you mean here?'; },
+      entries: [{ source: 'author', phrases: list.join('|') }]
+    };
+  }
+
+  /**
+   * The phrase matcher's options from the settings: lists, the watch list (when it has phrases)
+   * then each list in known that isn't turned off; skip, the "never check" phrases.
+   */
+  function options(settings, known) {
+    var s = settings || {};
+    var off = listsOff(s.phraseListsOff, known);
+    var watch = stored(s.phraseWatchList);
+    var lists = known.filter(function (id) { return off.indexOf(id) === -1; });
+    return { lists: (watch.length ? [watchList(watch)] : []).concat(lists), skip: stored(s.phraseNeverCheck) };
+  }
+
+  /** What the options are made from, to tell when a report made with them is stale. */
+  function optionsKey(settings) {
+    var s = settings || {};
+    return JSON.stringify([s.phraseWatchList, s.phraseNeverCheck, s.phraseListsOff]);
+  }
+
+  var WriteOnWatchList = {
+    MAX_LENGTH: MAX_LENGTH,
+    MAX_PHRASES: MAX_PHRASES,
+    phrases: phrases,
+    stored: stored,
+    listsOff: listsOff,
+    text: text,
+    withPhrase: withPhrase,
+    options: options,
+    optionsKey: optionsKey
+  };
+
+  root.WriteOnWatchList = WriteOnWatchList;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnWatchList;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
  * plain counts, then the findings most important first, each with its paragraph, a plain
@@ -15429,7 +15597,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
-    { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies and zombie nouns' },
+    { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -16653,6 +16821,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Consistency = globalThis.WriteOnConsistency;
   var Slips = globalThis.WriteOnSlips;
   var PhraseLists = globalThis.WriteOnPhraseLists;
+  var WatchList = globalThis.WriteOnWatchList;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -16708,7 +16877,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       chainRestDays: [0, 6],
       chainFreezes: 1,
       chainBy: 'day',
-      chainWeekDays: 5
+      chainWeekDays: 5,
+      // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
+      phraseWatchList: [],
+      phraseNeverCheck: [],
+      phraseListsOff: []
     },
     writingLog: WritingLog.empty(),
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
@@ -17009,6 +17182,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     state.settings.goalConfetti = state.settings.goalConfetti === true;
     state.settings.chainCalendar = state.settings.chainCalendar === true;
     setChainOptions(WritingChain.options(state.settings));
+    state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
+    state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
+    state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
+  }
+
+  function phraseListIds() {
+    return PhraseLists.LISTS.map(function (l) { return l.id; });
   }
 
   /** The chain's settings, normalised (src/writing-chain.js), into the app's. */
@@ -22422,9 +22602,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Slips.slips(plainParagraphs(doc), Guides.withoutQuotes);
   }
 
-  /** The phrase lists' findings (src/phrase-lists.js, writing help item 4a), asked of the same plain paragraphs. */
+  /**
+   * The phrase lists' findings (src/phrase-lists.js, writing help item 4a), asked of the same
+   * plain paragraphs, with the author's watch list and "never check" (src/watch-list.js, item 4b).
+   */
   function listedPhrases(doc) {
-    return PhraseLists.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes });
+    var opts = WatchList.options(state.settings, phraseListIds());
+    opts.unquote = Guides.withoutQuotes;
+    return PhraseLists.find(plainParagraphs(doc), opts);
   }
 
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
@@ -22450,7 +22635,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       style: style ? style.findings : [],
       consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); }),
       slips: craftLensReport('slips', doc, function () { return likelySlips(doc); }),
-      phrases: craftLensReport('phrases', doc, function () { return listedPhrases(doc); })
+      phrases: craftLensReport('phrases ' + WatchList.optionsKey(state.settings), doc, function () { return listedPhrases(doc); })
     };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
@@ -22552,6 +22737,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
+    if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
     card.appendChild(placeEl);
     card.appendChild(msg);
     card.appendChild(acts);
@@ -22559,6 +22745,72 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
+  function appendNeverCheckButtons(acts, matches) {
+    matches.forEach(function (words) {
+      acts.appendChild(labButton('Never check “' + words + '”', 'wo-btn-ghost', function () {
+        changePhraseSetting('phraseNeverCheck', WatchList.withPhrase(state.settings.phraseNeverCheck, words));
+      }));
+    });
+  }
+
+  /** A change to the phrase lists' settings: kept, shown in Settings as kept, and the Lab asks again. */
+  function changePhraseSetting(name, value) {
+    state.settings[name] = value;
+    saveSettings();
+    syncPhraseSettingsFields();
+    refreshStatsAndLabIndicators();
+  }
+
+  function phraseListChecks() {
+    return Array.prototype.slice.call(document.querySelectorAll('#settingPhraseListChecks [data-phrase-list]'));
+  }
+
+  /** Settings > Writing: a box for each phrase list, ticked while the Lab asks about it, drawn once. */
+  function renderPhraseListChecks() {
+    var holder = el('settingPhraseListChecks');
+    if (holder.childNodes.length) return;
+    PhraseLists.LISTS.forEach(function (list) {
+      var label = document.createElement('label');
+      label.className = 'wo-phrase-list-check';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.setAttribute('data-phrase-list', list.id);
+      var name = document.createElement('span');
+      name.textContent = list.label;
+      label.appendChild(box);
+      label.appendChild(name);
+      holder.appendChild(label);
+    });
+  }
+
+  function syncPhraseSettingsFields() {
+    renderPhraseListChecks();
+    el('settingPhraseWatchList').value = WatchList.text(state.settings.phraseWatchList);
+    el('settingPhraseNeverCheck').value = WatchList.text(state.settings.phraseNeverCheck);
+    phraseListChecks().forEach(function (box) {
+      box.checked = state.settings.phraseListsOff.indexOf(box.getAttribute('data-phrase-list')) === -1;
+    });
+  }
+
+  function bindPhraseSettings() {
+    renderPhraseListChecks();
+    el('settingPhraseWatchList').addEventListener('change', function (e) {
+      changePhraseSetting('phraseWatchList', WatchList.phrases(e.target.value));
+    });
+    el('settingPhraseNeverCheck').addEventListener('change', function (e) {
+      changePhraseSetting('phraseNeverCheck', WatchList.phrases(e.target.value));
+    });
+    phraseListChecks().forEach(function (box) {
+      box.addEventListener('change', function () {
+        var off = phraseListChecks().filter(function (b) { return !b.checked; }).map(function (b) {
+          return b.getAttribute('data-phrase-list');
+        });
+        changePhraseSetting('phraseListsOff', off);
+      });
+    });
   }
 
   /** A legend line, in its colour, for each lens with a finding in the list. */
@@ -25447,6 +25699,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
+    syncPhraseSettingsFields();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
     el('settingProvider').value = state.settings.provider || 'none';
@@ -26598,6 +26851,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       saveSettings();
     });
     bindChainCalendar();
+    bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
         state.settings.smartTypography = Boolean(e.target.checked);

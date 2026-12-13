@@ -17,6 +17,7 @@ var UNIT = [
   'tests/consistency.test.js',
   'tests/slips.test.js',
   'tests/phrase-lists.test.js',
+  'tests/watch-list.test.js',
   'tests/focus-view.test.js',
   'tests/line-nav.test.js',
   'tests/view-mode.test.js',

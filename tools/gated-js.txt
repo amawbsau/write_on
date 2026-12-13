@@ -45,6 +45,7 @@ src/slips.js
 src/storage-policy.js
 src/toolbar.js
 src/view-mode.js
+src/watch-list.js
 src/writing-chain.js
 src/writing-log.js
 tools/crap.mjs
