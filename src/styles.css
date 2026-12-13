@@ -4007,32 +4007,30 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   margin-right: 4px;
 }
 
-/* Continuous Today's Ink Left Margin Bracket (spans adjacent touched paragraphs without shifting text) */
-html[data-todays-ink="on"] .wo-block.is-session-touched::after {
+/* Today's Ink (slice U3): a thin bar in the left margin beside each paragraph changed today,
+   neighbours joined into one bar (--wo-ink-gap spans the space between them). No ticks, no motion. */
+html[data-todays-ink="on"] .wo-block.is-todays-ink::after {
   content: "";
   position: absolute;
-  left: -14px;
-  top: 0;
-  bottom: 0;
-  width: 7px;
-  border-left: 2.5px solid var(--wo-accent);
+  left: -12px;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wo-accent);
   pointer-events: none;
 }
 
-html[data-todays-ink="on"] .wo-block.is-session-touched.is-ink-start::after {
-  top: 2px;
-  border-top: 2.5px solid var(--wo-accent);
-  border-top-left-radius: 3px;
+html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-start)::after {
+  top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
-html[data-todays-ink="on"] .wo-block.is-session-touched.is-ink-end::after {
-  bottom: 2px;
-  border-bottom: 2.5px solid var(--wo-accent);
-  border-bottom-left-radius: 3px;
-}
-
-html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after {
+html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   bottom: calc(-1 * var(--wo-ink-gap, 18px));
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* Multi-Block Selection (Cross-bullet / Cross-paragraph in Edge & Desktop Browsers) */
