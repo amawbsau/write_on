@@ -838,7 +838,7 @@ body {
   font-size: 13px;
 }
 
-/* Under 1280 px the title needs the room: the shortcut, the palette and Midnight's dots remain. */
+/* Under 1280 px the title needs the room: More's row is the switch there (slices 15f and 15g). */
 @media (max-width: 1279px) {
   .wo-mode-switch { display: none; }
 }
@@ -4667,6 +4667,20 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-mobile-group-label { display: block; }
 }
 
+/* From 1100 to 1279 px (slice 15g) the top bar keeps everything but the view switch, which would
+ * squeeze the title. More shows there, and its sheet is the View row alone, opened under More
+ * (app.js records the button's left edge as --wo-more-left when it opens). */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-actions {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    left: var(--wo-more-left, auto);
+    right: auto;
+    width: 260px;
+  }
+  .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
+}
+
 @media (max-width: 640px) {
   .wo-mobile-bar {
     display: flex;
@@ -5897,7 +5911,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
     <nav id="mobileActions" class="wo-mobile-actions wo-hidden" aria-label="More writing tools">
       <div class="wo-mobile-group-label">View</div>
-      <!-- The view modes' switch (slice 15f): the top bar's shows only from 1280 px and never by touch -->
+      <!-- The view modes' switch (slices 15f and 15g): the top bar's shows only from 1280 px; from 1100 to 1279 px More's sheet is this row alone -->
       <div id="mobileViewModeSwitch" class="wo-mobile-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
         <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
         <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
@@ -24904,6 +24918,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       panel.classList.toggle('wo-hidden', !opening);
       el('mobileMoreBtn').setAttribute('aria-expanded', opening ? 'true' : 'false');
       if (opening) {
+        // From 1100 to 1279 px More sits mid-bar, and the stylesheet opens the sheet under it (slice 15g).
+        panel.style.setProperty('--wo-more-left', Math.round(el('mobileMoreBtn').getBoundingClientRect().left) + 'px');
         var shownItems = Array.prototype.filter.call(panel.querySelectorAll('button'), function (b) {
           return b.getClientRects().length > 0;
         });

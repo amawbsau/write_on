@@ -280,7 +280,7 @@ test('the page carries the home-screen app\'s status bar style, an embedded touc
 
 // Slice 15f: the top bar's view switch shows only from 1280 px, so on a phone and an iPad in
 // More's widths the More sheet has it as a row: on screen, 44 px targets, and it sets the mode.
-[{ name: 'phone', width: 390, height: 844 }, IPAD[2], IPAD[5], IPAD[0]].forEach(function (vp) {
+[{ name: 'phone', width: 390, height: 844 }, IPAD[2], IPAD[5], IPAD[0], IPAD[3]].forEach(function (vp) {
   test('the More sheet\'s view switch at ' + vp.width + ' px (' + vp.name + '), by touch, sets the mode', async function () {
     var s = await openIpad(vp, { touch: true });
     try {

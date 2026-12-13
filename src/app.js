@@ -9543,6 +9543,8 @@
       panel.classList.toggle('wo-hidden', !opening);
       el('mobileMoreBtn').setAttribute('aria-expanded', opening ? 'true' : 'false');
       if (opening) {
+        // From 1100 to 1279 px More sits mid-bar, and the stylesheet opens the sheet under it (slice 15g).
+        panel.style.setProperty('--wo-more-left', Math.round(el('mobileMoreBtn').getBoundingClientRect().left) + 'px');
         var shownItems = Array.prototype.filter.call(panel.querySelectorAll('button'), function (b) {
           return b.getClientRects().length > 0;
         });
