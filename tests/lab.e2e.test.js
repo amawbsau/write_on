@@ -404,7 +404,9 @@ test('the Lab credits each phrase list’s source with its version, licence and 
   assert.ok(notes, 'the licence notes are in the Lab');
   var items = notes.querySelectorAll('[data-source]');
   assert.deepEqual(Array.prototype.map.call(items, function (i) { return i.getAttribute('data-source'); }),
-    ['too-wordy', 'no-cliches', 'retext-simplify', 'proselint', 'write-on']);
+    ['too-wordy', 'no-cliches', 'retext-simplify', 'proselint', 'govuk', 'plainlanguage', 'write-on']);
+  assert.match(items[4].textContent, /GOV\.UK[\s\S]*OGL-UK-3\.0[\s\S]*Contains public sector information licensed under the Open Government Licence v3\.0/);
+  assert.match(items[5].textContent, /plainlanguage\.gov[\s\S]*Public domain/);
   assert.match(items[0].textContent, /too-wordy[\s\S]*0\.3\.6[\s\S]*MIT[\s\S]*Copyright \(c\) 2014 Matt Blair/);
   assert.match(items[3].textContent, /proselint[\s\S]*0\.16\.0[\s\S]*BSD-3-Clause[\s\S]*Redistribution and use/);
   await appDom.closeApp(ctx.dom);
@@ -462,7 +464,8 @@ test('"never check" is edited in Settings, and its phrases and turned-off lists 
   ctx.doc.getElementById('settingsTab-writing').click();
   var boxes = ctx.doc.querySelectorAll('#settingPhraseLists input[type="checkbox"][data-phrase-list]');
   assert.deepEqual(Array.prototype.map.call(boxes, function (b) { return b.getAttribute('data-phrase-list'); }),
-    ['wordy', 'cliches', 'hedges', 'weasel', 'redundancies', 'zombie-nouns']);
+    ['wordy', 'cliches', 'hedges', 'weasel', 'redundancies', 'zombie-nouns', 'govuk', 'plainlanguage']);
+  assert.match(ctx.doc.getElementById('settingPhraseLists').textContent, /GOV\.UK words to avoid[\s\S]*plainlanguage\.gov phrases/);
   assert.ok(Array.prototype.every.call(boxes, function (b) { return b.checked; }), 'every list asked by default');
   assert.match(ctx.doc.getElementById('settingPhraseLists').textContent, /Weasel attributions/);
   var weasel = ctx.doc.querySelector('[data-phrase-list="weasel"]');
@@ -474,6 +477,23 @@ test('"never check" is edited in Settings, and its phrases and turned-off lists 
   assert.deepEqual(storedSettings(ctx).phraseNeverCheck, ['In the event of']);
   var card = cardFor(ctx.doc, /blessing in disguise/);
   assert.doesNotMatch(card.textContent, /in the event of/, 'a phrase never to check is not asked');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('GOV.UK’s words to avoid and plainlanguage.gov’s phrases are asked in the Lab, each list its own box', async function () {
+  var ctx = openDraft('# Notes\n\nWe will collaborate and liaise.\n\nWe pay on a monthly basis.\n');
+  assert.ok(cardFor(ctx.doc, /“collaborate”: would “work with” do\?/), 'GOV.UK’s word is asked');
+  assert.match(cardFor(ctx.doc, /“collaborate”/).textContent, /“liaise”: would “work with” or “work alongside” do\?/, 'both on one card');
+  assert.ok(cardFor(ctx.doc, /“on a monthly basis”: would “monthly” do\?/), 'plainlanguage.gov’s phrase is asked');
+  ctx.doc.getElementById('settingsBtn').click();
+  ctx.doc.getElementById('settingsTab-writing').click();
+  var govuk = ctx.doc.querySelector('[data-phrase-list="govuk"]');
+  govuk.checked = false;
+  govuk.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.deepEqual(storedSettings(ctx).phraseListsOff, ['govuk']);
+  assert.equal(cardFor(ctx.doc, /“collaborate”/), undefined, 'GOV.UK’s list turned off is not asked');
+  assert.ok(cardFor(ctx.doc, /“on a monthly basis”/), 'plainlanguage.gov’s list is still asked');
+  assert.match(JSON.stringify(ctx.App.getState().docs[0].blocks), /We will collaborate and liaise\./, 'the words are as they were');
   await appDom.closeApp(ctx.dom);
 });
 
