@@ -144,3 +144,13 @@ test('a match in the words that show has a place on the page: its run and where 
     { markup: 2, inMarkup: false, start: 1, end: 6 }
   ], 'ghosted words have none; marks inside a take do not show');
 });
+
+test('notes are not searched and show no words in the run; a new thought shows its words (writing help 14)', function () {
+  function place(text, query) {
+    return Find.findInText(text, query, {}).map(function (m) { return Find.pagePlace(text, m); });
+  }
+  assert.deepEqual(Find.findInText('A boat^[the boat] and [boat]{.marginnote}.', 'boat', {}).length, 1);
+  assert.deepEqual(place('A note^[x y z] then the boat', 'boat'), [{ markup: 0, inMarkup: false, start: 16, end: 20 }]);
+  assert.deepEqual(place('[In the]{.newthought} boat', 'boat'), [{ markup: 0, inMarkup: false, start: 7, end: 11 }]);
+  assert.deepEqual(place('[In the]{.newthought} boat', 'the'), [{ markup: 0, inMarkup: false, start: 3, end: 6 }]);
+});

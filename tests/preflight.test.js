@@ -142,3 +142,11 @@ test('the summary counts what is open, or says nothing is', function () {
   assert.equal(Preflight.summary([{ kind: 'heading', blockId: 'b1' }, { kind: 'ghosted', blockId: 'b2' }]),
     '2 things are still open in this draft.');
 });
+
+test('an empty side or margin note is listed before export (writing help 14)', function () {
+  var items = described([
+    block('a', 'p', ['Words^[] and more[ ]{.marginnote} and a kept^[note].'])
+  ]);
+  assert.deepEqual(items, ['¶ 1: 2 empty notes']);
+  assert.deepEqual(described([block('a', 'p', ['One^[].'])]), ['¶ 1: an empty note']);
+});

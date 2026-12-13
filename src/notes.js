@@ -1,0 +1,393 @@
+/*
+ * Write_On side notes (writing help, item 14, issue #22)
+ * Tufte side notes in the working .md, in Pandoc Markdown's syntax so files stay portable:
+ * ^[note] is a numbered side note, [text]{.marginnote} an unnumbered margin note,
+ * [words]{.newthought} a paragraph's opening words and ::: {.fullwidth} … ::: a full-width block.
+ * Pure: reads and writes that syntax, and writes the exports that know about notes (Tufte LaTeX,
+ * HTML, Word footnotes). The draft's clean blocks and the inline formatters come in from
+ * WriteOnCore and WriteOnPublish; nothing here touches the page.
+ */
+(function (root) {
+  'use strict';
+
+  var SPAN = /^\{\.(marginnote|newthought)\}/;
+  var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
+  var NESTED_OPEN = /^:::\s*\S/;
+
+  /** The index of the ] that closes the [ at open, or -1; a backslash escapes the next character. */
+  function closingBracket(str, open) {
+    var depth = 0;
+    for (var i = open; i < str.length; i += 1) {
+      var ch = str[i];
+      if (ch === '\\') i += 1;
+      else if (ch === '[') depth += 1;
+      else if (ch === ']' && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  function readSideNote(str, i) {
+    var close = closingBracket(str, i + 1);
+    if (close === -1) return null;
+    return { token: { kind: 'note', style: 'side', text: str.slice(i + 2, close) }, end: close + 1 };
+  }
+
+  function readSpan(str, i) {
+    var close = closingBracket(str, i);
+    var attr = close === -1 ? null : SPAN.exec(str.slice(close + 1));
+    if (!attr) return null;
+    var text = str.slice(i + 1, close);
+    var token = attr[1] === 'newthought' ? { kind: 'newthought', text: text } : { kind: 'note', style: 'margin', text: text };
+    return { token: token, end: close + 1 + attr[0].length };
+  }
+
+  /** The note or new thought that starts at i, with the index after it; null if none starts there. */
+  function readAt(str, i) {
+    if (str[i] === '^' && str[i + 1] === '[') return readSideNote(str, i);
+    if (str[i] === '[') return readSpan(str, i);
+    return null;
+  }
+
+  /** A note's words on one line, its brackets turned to parentheses when they don't pair up. */
+  function clean(text) {
+    var one = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    return closingBracket('[' + one + ']', 0) === one.length + 1 ? one : one.replace(/\[/g, '(').replace(/\]/g, ')');
+  }
+
+  function markup(style, text) {
+    return style === 'margin' ? '[' + text + ']{.marginnote}' : '^[' + text + ']';
+  }
+
+  function serialize(token) {
+    return token.kind === 'newthought' ? '[' + token.text + ']{.newthought}' : markup(token.style, token.text);
+  }
+
+  /** Text cut into { kind: 'text', value } runs and the notes and new thoughts between them. */
+  function split(text) {
+    var str = String(text == null ? '' : text);
+    var out = [];
+    var buf = '';
+    var i = 0;
+    while (i < str.length) {
+      var hit = readAt(str, i);
+      if (hit) {
+        if (buf) out.push({ kind: 'text', value: buf });
+        buf = '';
+        out.push(hit.token);
+        i = hit.end;
+      } else {
+        buf += str[i];
+        i += 1;
+      }
+    }
+    if (buf) out.push({ kind: 'text', value: buf });
+    return out;
+  }
+
+  function isFenceOpen(trimmedLine) {
+    return FENCE_OPEN.test(trimmedLine);
+  }
+
+  /**
+   * The lines inside the ::: {.fullwidth} fence that opens at start, and the index after its
+   * closing :::. Fences inside it (:::ghost, :::alt) close with their own :::.
+   */
+  function collectFence(lines, start) {
+    var inner = [];
+    var depth = 0;
+    for (var i = start + 1; i < lines.length; i += 1) {
+      var t = lines[i].trim();
+      if (t === ':::' && depth === 0) return { inner: inner, next: i + 1 };
+      if (t === ':::') depth -= 1;
+      else if (NESTED_OPEN.test(t)) depth += 1;
+      inner.push(lines[i]);
+    }
+    return { inner: inner, next: lines.length };
+  }
+
+  /** Chunks ({ text, fullwidth }) joined by blank lines, each run of full-width ones in one fence. */
+  function joinFenced(items) {
+    var out = [];
+    var run = null;
+    items.forEach(function (item) {
+      if (!item.fullwidth) {
+        run = null;
+        out.push(item.text);
+      } else if (run) {
+        run.push(item.text);
+      } else {
+        run = [item.text];
+        out.push(run);
+      }
+    });
+    return out.map(function (chunk) {
+      return Array.isArray(chunk) ? '::: {.fullwidth}\n' + chunk.join('\n\n') + '\n:::' : chunk;
+    }).join('\n\n');
+  }
+
+  /* LaTeX ------------------------------------------------------------------ */
+
+  var ARTICLE = { side: 'footnote', margin: 'marginpar', newthought: 'textsc', marginPrefix: '\\footnotesize ' };
+  var TUFTE = { side: 'sidenote', margin: 'marginnote', newthought: 'newthought', marginPrefix: '' };
+  // A full-width block has no margin, so its notes are set inline, small and in brackets.
+  var WIDE = { inline: true, newthought: 'newthought' };
+  var HEADINGS = {
+    book: { h1: 'chapter', h2: 'section', h3: 'subsection' },
+    handout: { h1: 'section', h2: 'subsection', h3: 'paragraph' }
+  };
+
+  /** LaTeX for text with notes in it: formatRuns does the words, commands name each note's macro. */
+  function latex(text, formatRuns, commands) {
+    var c = commands || ARTICLE;
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return formatRuns(seg.value);
+      if (seg.kind === 'newthought') return '\\' + c.newthought + '{' + formatRuns(seg.text) + '}';
+      if (c.inline) return ' {\\footnotesize (' + formatRuns(seg.text) + ')}';
+      var prefix = seg.style === 'margin' ? c.marginPrefix : '';
+      return '\\' + c[seg.style] + '{' + prefix + formatRuns(seg.text) + '}';
+    }).join('');
+  }
+
+  function latexBlock(b, run, headings) {
+    if (b.type === 'hr') return ['\\bigskip', ''];
+    if (b.fullwidth && b.type === 'p') return [latex(b.text, run.formatRuns, WIDE), ''];
+    if (headings[b.type]) return ['\\' + headings[b.type] + '{' + run(b.text) + '}', ''];
+    if (b.type === 'quote') return ['\\begin{quote}', run(b.text), '\\end{quote}', ''];
+    return [run(b.text), ''];
+  }
+
+  function latexList(blocks, i, run) {
+    var env = blocks[i].type === 'ul' ? 'itemize' : 'enumerate';
+    var lines = ['\\begin{' + env + '}'];
+    var j = i;
+    while (j < blocks.length && blocks[j].type === blocks[i].type && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
+      lines.push('  \\item ' + run(blocks[j].text));
+      j += 1;
+    }
+    lines.push('\\end{' + env + '}', '');
+    return { lines: lines, next: j };
+  }
+
+  function docTitle(doc, blocks, plain) {
+    var title = String((doc && doc.title) || '').trim();
+    if (title === 'Untitled') title = '';
+    var skipLead = Boolean(title) && blocks.length > 0 && blocks[0].type === 'h1' && plain(blocks[0].text).trim() === title;
+    return { text: title, start: skipLead ? 1 : 0 };
+  }
+
+  function usesMath(blocks, Core) {
+    return blocks.some(function (b) {
+      return Core.parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
+    });
+  }
+
+  function latexPreamble(kind, title, math, escape) {
+    var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
+    if (math) lines.push('\\usepackage{amsmath,amssymb}');
+    lines.push('');
+    if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
+    lines.push('\\begin{document}');
+    if (title) lines.push('\\maketitle');
+    lines.push('');
+    return lines;
+  }
+
+  /** Fence edges between i-1 and i: \begin{fullwidth} or \end{fullwidth} when the run starts or ends. */
+  function fenceEdge(blocks, i, open, close) {
+    var was = i > 0 && Boolean(blocks[i - 1].fullwidth);
+    var is = i < blocks.length && Boolean(blocks[i].fullwidth);
+    if (is && !was) return [open];
+    if (was && !is) return [close, ''];
+    return [];
+  }
+
+  /** The draft as a Tufte LaTeX book or handout (kind 'book' or 'handout'), rules only. */
+  function tufteLatex(doc, Core, kind) {
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
+    var title = docTitle(doc, blocks, plain);
+    blocks = blocks.slice(title.start);
+    var run = function (t) { return latex(t, Core.formatLatexRuns, TUFTE); };
+    run.formatRuns = Core.formatLatexRuns;
+    var headings = HEADINGS[kind] || HEADINGS.handout;
+    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, usesMath(blocks, Core), Core.escapeLatex);
+    var i = 0;
+    while (i < blocks.length) {
+      lines = lines.concat(fenceEdge(blocks, i, '\\begin{fullwidth}', '\\end{fullwidth}'));
+      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
+        var list = latexList(blocks, i, run);
+        lines = lines.concat(list.lines);
+        i = list.next;
+      } else {
+        lines = lines.concat(latexBlock(blocks[i], run, headings));
+        i += 1;
+      }
+    }
+    lines = lines.concat(fenceEdge(blocks, blocks.length, '', '\\end{fullwidth}'));
+    lines.push('\\end{document}');
+    return lines.join('\n');
+  }
+
+  /* HTML ------------------------------------------------------------------- */
+
+  var CSS = [
+    'body{margin:0;background:#fffff8;color:#111;font:1.2rem/1.6 Georgia,"Palatino Linotype",serif;counter-reset:sidenote}',
+    'article{width:87.5%;max-width:1400px;margin:0 auto;padding:4rem 0}',
+    'article>*:not(.fullwidth),.fullwidth>*{max-width:55%}',
+    '.fullwidth,.fullwidth>*{max-width:none;width:90%}',
+    'h1{font-weight:400;font-size:2.6rem;line-height:1.1}',
+    'blockquote{margin-left:1.5rem;font-style:italic}',
+    'img{max-width:100%}',
+    '.inline-note{font-size:.85em}',
+    '.newthought{font-variant:small-caps;font-size:1.15em;letter-spacing:.03em}',
+    '.sidenote,.marginnote{float:right;clear:right;margin-right:-60%;width:50%;margin-top:.3rem;margin-bottom:0;font-size:1rem;line-height:1.3;vertical-align:baseline;position:relative}',
+    '.sidenote-number{counter-increment:sidenote}',
+    '.sidenote-number:after,.sidenote:before{content:counter(sidenote);font-size:.8rem;position:relative;vertical-align:baseline;top:-.5rem;left:.1rem}',
+    '.sidenote:before{content:counter(sidenote) " ";left:0}',
+    'input.margin-toggle,label.margin-toggle:not(.sidenote-number){display:none}',
+    '@media (max-width:760px){article{width:90%}article>*:not(.fullwidth){max-width:100%}',
+    'label.margin-toggle:not(.sidenote-number){display:inline;cursor:pointer}',
+    '.sidenote,.marginnote{display:none}',
+    '.margin-toggle:checked+.sidenote,.margin-toggle:checked+.marginnote{display:block;float:left;clear:both;width:95%;margin:1rem 2.5%}}'
+  ].join('\n');
+
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function htmlNote(seg, n, words) {
+    if (seg.style === 'margin') {
+      return '<label for="mn-' + n + '" class="margin-toggle">&#8853;</label><input type="checkbox" id="mn-' + n +
+        '" class="margin-toggle"/><span class="marginnote">' + words + '</span>';
+    }
+    return '<label for="sn-' + n + '" class="margin-toggle sidenote-number"></label><input type="checkbox" id="sn-' + n +
+      '" class="margin-toggle"/><span class="sidenote">' + words + '</span>';
+  }
+
+  function htmlInline(text, runs, counter, wide) {
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return runs(seg.value);
+      if (seg.kind === 'newthought') return '<span class="newthought">' + runs(seg.text) + '</span>';
+      if (wide) return ' <span class="inline-note">(' + runs(seg.text) + ')</span>';
+      counter.n += 1;
+      return htmlNote(seg, counter.n, runs(seg.text));
+    }).join('');
+  }
+
+  var HTML_TAGS = { h1: 'h1', h2: 'h2', h3: 'h3', p: 'p' };
+
+  function htmlBlock(b, inline) {
+    if (b.type === 'hr') return '<hr />';
+    if (b.fullwidth && b.type === 'p') return '<p>' + inline(b.text, true) + '</p>';
+    if (b.type === 'quote') return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
+    var tag = HTML_TAGS[b.type] || 'p';
+    return '<' + tag + '>' + inline(b.text) + '</' + tag + '>';
+  }
+
+  function htmlList(blocks, i, inline) {
+    var tag = blocks[i].type;
+    var lines = ['<' + tag + '>'];
+    var j = i;
+    while (j < blocks.length && blocks[j].type === tag && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
+      lines.push('<li>' + inline(blocks[j].text) + '</li>');
+      j += 1;
+    }
+    lines.push('</' + tag + '>');
+    return { lines: lines, next: j };
+  }
+
+  function imageMap(doc) {
+    var images = (doc && doc.meta && doc.meta.images) || {};
+    var map = {};
+    Object.keys(images).forEach(function (id) {
+      if (images[id] && images[id].dataUri) map['wo-img://' + id] = images[id].dataUri;
+    });
+    return map;
+  }
+
+  /**
+   * The draft as one HTML page with its notes in the margin (inline, behind a toggle, on a narrow
+   * screen). renderRuns is WriteOnPublish.renderHtmlRuns; the page loads nothing from the network.
+   */
+  function html(doc, Core, renderRuns) {
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
+    var title = docTitle(doc, blocks, plain);
+    blocks = blocks.slice(title.start);
+    var opts = { imageUrlMap: imageMap(doc), parseInlineRuns: Core.parseInlineRuns };
+    var runs = function (t) { return renderRuns(t, opts).html; };
+    var counter = { n: 0 };
+    var inline = function (t, wide) { return htmlInline(t, runs, counter, wide); };
+    var body = title.text ? ['<h1>' + escapeHtml(title.text) + '</h1>'] : [];
+    var i = 0;
+    while (i < blocks.length) {
+      body = body.concat(fenceEdge(blocks, i, '<div class="fullwidth">', '</div>').filter(Boolean));
+      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
+        var list = htmlList(blocks, i, inline);
+        body = body.concat(list.lines);
+        i = list.next;
+      } else {
+        body.push(htmlBlock(blocks[i], inline));
+        i += 1;
+      }
+    }
+    body = body.concat(fenceEdge(blocks, blocks.length, '', '</div>').filter(Boolean));
+    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>' + escapeHtml(title.text || 'Untitled') +
+      '</title>\n<style>\n' + CSS + '\n</style>\n</head>\n<body>\n<article>\n' + body.join('\n') + '\n</article>\n</body>\n</html>\n';
+  }
+
+  /* Word ------------------------------------------------------------------- */
+
+  var W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  var SUPER = '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>';
+
+  /** Word runs for text with notes: each note becomes a footnote reference, its runs kept in footnotes. */
+  function docxRuns(text, renderRuns, footnotes) {
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return renderRuns(seg.value);
+      if (seg.kind === 'newthought') return renderRuns(seg.text);
+      footnotes.push(renderRuns(seg.text));
+      return '<w:r>' + SUPER + '<w:footnoteReference w:id="' + footnotes.length + '"/></w:r>';
+    }).join('');
+  }
+
+  function docxFootnotesXml(footnotes) {
+    var notes = footnotes.map(function (runs, i) {
+      return '<w:footnote w:id="' + (i + 1) + '"><w:p><w:r>' + SUPER + '<w:footnoteRef/></w:r>' +
+        '<w:r><w:t xml:space="preserve"> </w:t></w:r>' + runs + '</w:p></w:footnote>';
+    }).join('');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes ' + W + '>' +
+      '<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>' +
+      '<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>' +
+      notes + '</w:footnotes>';
+  }
+
+  var DOCX_PART = {
+    path: 'word/footnotes.xml',
+    contentType: '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>',
+    relationship: '<Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>'
+  };
+
+  var WriteOnNotes = {
+    readAt: readAt,
+    serialize: serialize,
+    markup: markup,
+    clean: clean,
+    split: split,
+    isFenceOpen: isFenceOpen,
+    collectFence: collectFence,
+    joinFenced: joinFenced,
+    latex: latex,
+    tufteLatex: tufteLatex,
+    html: html,
+    docxRuns: docxRuns,
+    docxFootnotesXml: docxFootnotesXml,
+    DOCX_PART: DOCX_PART
+  };
+
+  root.WriteOnNotes = WriteOnNotes;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnNotes;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

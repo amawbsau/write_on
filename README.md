@@ -40,6 +40,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 | **Settle Phrasing** | `Ctrl+Enter` | Flatten an open alternative stack to the chosen option |
 | **?? Suggestions** | Type `??` in alt popover | Pulls 3 variations offline (built-in rules) or via BYOK AI; each take remembers whether you, AI or the offline rules wrote it |
 | **Ghost / Restore** | `Ctrl+Shift+G` | Dim selection or paragraph (`{~~...~~}` / `:::ghost`), excluded from counts & exports |
+| **Side Note / Margin Note** | Palette or right-click | Add a numbered side note (`^[note]`) or a margin note (`[note]{.marginnote}`) at the caret or around the selection; shown in the right margin on a wide screen, inline on a narrow one; click one to edit it. Left out of the Lab, the checks and the counts |
 | **Sweep to Overflow** | `Ctrl+Shift+O` | Move selection or block to the Overflow stash |
 | **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards. The palette's **Overflow: new card and margin notes** goes straight to the box for a new card and the draft's margin notes |
 | **The Lab Drawer** | `Ctrl+Shift+L` | Spot winding sentences, filler, passive voice & test 10–50% trims (a trim dims its cuts on the page to walk through, never rewrites) |
@@ -58,6 +59,7 @@ Write_On stores working state in plain, human-readable Markdown:
 - Inline ghosted text: `{~~dimmed words~~}`
 - Paragraph alternatives: `:::alt` ... `---` ... `:::` (`:::alt [2]` when take 2 is active)
 - Ghosted paragraphs: `:::ghost` ... `:::`
+- Tufte notes, in Pandoc Markdown ([ADR 0008](docs/adr/0008-notes-in-pandoc-markdown.md)): `^[side note]`, `[margin note]{.marginnote}`, `[opening words]{.newthought}`, and `::: {.fullwidth}` ... `:::` for a full-width block
 - Overflow stash: separated below `<!-- overflow -->` (cards separated by `<!-- card -->`)
 
 ---
@@ -67,7 +69,11 @@ Write_On stores working state in plain, human-readable Markdown:
 Under **File & Export**:
 - **Clean Markdown (`.md`)** / **Copy Clean Markdown**
 - **Microsoft Word (`.docx`)** — genuine OOXML package generated offline (headings, bold, italic, code, blockquotes, bullet & numbered lists)
-- **LaTeX (`.tex`)** — clean, compilable `article` document with full special-character escaping
+- **LaTeX (`.tex`)** — clean, compilable `article` document with full special-character escaping; notes become footnotes
+- **LaTeX, Tufte book** and **LaTeX, Tufte handout (`.tex`)** — `tufte-book` / `tufte-handout`, with `\sidenote`, `\marginnote`, `\newthought` and the `fullwidth` environment
+- **HTML with margin notes (`.html`)** — one self-contained page, notes in the margin (behind a ⊕ toggle on a phone)
+
+Notes go into Word as real footnotes and stay in Pandoc syntax in Markdown.
 
 All clean exports automatically resolve active alternatives and omit ghosted text and Overflow cards.
 

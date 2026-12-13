@@ -9,6 +9,7 @@
 
   var Guides = root.WriteOnGuides || (typeof require === 'function' ? require('./style-guides.js') : null);
   var Publish = root.WriteOnPublish || (typeof require === 'function' ? require('./publishing.js') : null);
+  var Notes = root.WriteOnNotes || require('./notes.js');
 
   var ID_SEQ = 0;
   function nextId(prefix) {
@@ -57,6 +58,14 @@
           i = ghostEnd + 3;
           continue;
         }
+      }
+
+      var noteHit = Notes.readAt(str, i);
+      if (noteHit) {
+        flushText();
+        tokens.push(Object.assign({ start: i, end: noteHit.end }, noteHit.token));
+        i = noteHit.end;
+        continue;
       }
 
       if (str[i] === '{') {
@@ -186,22 +195,25 @@
     return merged;
   }
 
+  function serializeAltToken(tok) {
+    var active = Math.max(0, Math.min(tok.active || 0, tok.options.length - 1));
+    var inner = tok.options
+      .map(function (opt, idx) {
+        return idx > 0 && idx === active ? '>' + opt : opt;
+      })
+      .join(' || ');
+    var prefix = tok.chordGroup ? '#' + tok.chordGroup + ':' : '';
+    return '{' + prefix + inner + '}';
+  }
+
   function serializeInlineTokens(tokens) {
     if (!Array.isArray(tokens)) return '';
     return mergeAdjacentTextTokens(tokens)
       .map(function (tok) {
         if (tok.kind === 'text') return tok.value;
         if (tok.kind === 'ghost') return '{~~' + tok.text + '~~}';
-        if (tok.kind === 'alt') {
-          var active = Math.max(0, Math.min(tok.active || 0, tok.options.length - 1));
-          var inner = tok.options
-            .map(function (opt, idx) {
-              return idx > 0 && idx === active ? '>' + opt : opt;
-            })
-            .join(' || ');
-          var prefix = tok.chordGroup ? '#' + tok.chordGroup + ':' : '';
-          return '{' + prefix + inner + '}';
-        }
+        if (tok.kind === 'note' || tok.kind === 'newthought') return Notes.serialize(tok);
+        if (tok.kind === 'alt') return serializeAltToken(tok);
         return '';
       })
       .join('');
@@ -211,13 +223,23 @@
    * Resolve a raw inline variant string to settled clean Markdown text:
    * - picks only the active option from inline alternatives
    * - strips ghosted spans cleanly without leaving doubled spaces or stray space before punctuation
+   * - leaves side and margin notes out, and keeps a new thought's words (opts.keepNotes keeps both
+   *   in their Pandoc syntax, for the exports that show notes)
    */
-  function resolveInlineClean(rawVariantStr) {
+  function resolveNoteToken(tok, keepNotes) {
+    if (keepNotes) return Notes.serialize(tok);
+    return tok.kind === 'newthought' ? tok.text : '';
+  }
+
+  function resolveInlineClean(rawVariantStr, opts) {
+    var keepNotes = Boolean(opts && opts.keepNotes);
     var tokens = parseInlineTokens(rawVariantStr);
     var out = '';
     for (var i = 0; i < tokens.length; i += 1) {
       var tok = tokens[i];
-      if (tok.kind === 'text') {
+      if (tok.kind === 'note' || tok.kind === 'newthought') {
+        out = joinMarkdownSegments(out, resolveNoteToken(tok, keepNotes));
+      } else if (tok.kind === 'text') {
         out = joinMarkdownSegments(out, tok.value);
       } else if (tok.kind === 'alt') {
         var idx = Math.max(0, Math.min(tok.active || 0, tok.options.length - 1));
@@ -468,6 +490,16 @@
       if (titleMatch) {
         explicitTitle = titleMatch[1];
         i += 1;
+        continue;
+      }
+
+      // Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts)
+      if (Notes.isFenceOpen(trimmed)) {
+        var fence = Notes.collectFence(lines, i);
+        var wide = parseBodyBlocks(fence.inner.join('\n')).blocks;
+        if (wide.length === 0) wide = [createBlock('p', [''])];
+        wide.forEach(function (wb) { wb.fullwidth = true; blocks.push(wb); });
+        i = fence.next;
         continue;
       }
 
@@ -724,7 +756,7 @@
     var inferredTitle = inferTitleFromBlocks(doc.blocks);
     var docTitle = (doc.title || '').trim();
     if (docTitle && docTitle !== 'Untitled' && docTitle !== inferredTitle) {
-      chunks.push('<!-- title: ' + docTitle + ' -->');
+      chunks.push({ text: '<!-- title: ' + docTitle + ' -->' });
     }
 
     var olCounter = 0;
@@ -735,10 +767,10 @@
       } else if (b.type !== 'ol') {
         olCounter = 0;
       }
-      chunks.push(serializeBlockWorking(b, olCounter || 1));
+      chunks.push({ text: serializeBlockWorking(b, olCounter || 1), fullwidth: Boolean(b.fullwidth) });
     }
 
-    var out = chunks.join('\n\n');
+    var out = Notes.joinFenced(chunks);
     if (Array.isArray(doc.overflow) && doc.overflow.length > 0) {
       var cardsText = doc.overflow
         .map(function (card) {
@@ -777,28 +809,37 @@
    * Clean Settled Resolution & Document Stats
    * ------------------------------------------------------------------------*/
 
-  function resolveCleanBlocks(doc) {
+  /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
+  function cleanBlockOf(b, opts) {
+    var text = '---';
+    if (b.type !== 'hr') {
+      var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
+      text = resolveInlineClean(b.variants[idx] || '', opts);
+    }
+    if (text.length === 0) return null;
+    var cb = { id: b.id, type: b.type || 'p', text: text };
+    if (b.fullwidth) cb.fullwidth = true;
+    return cb;
+  }
+
+  function resolveCleanBlocks(doc, opts) {
     var clean = [];
     if (!doc || !Array.isArray(doc.blocks)) return clean;
 
     for (var i = 0; i < doc.blocks.length; i += 1) {
-      var b = doc.blocks[i];
-      if (b.ghosted) continue;
-      if (b.type === 'hr') {
-        clean.push({ id: b.id, type: 'hr', text: '---' });
-        continue;
-      }
-      var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-      var raw = b.variants[idx] || '';
-      var text = resolveInlineClean(raw);
-      if (text.length === 0) continue;
-      clean.push({ id: b.id, type: b.type || 'p', text: text });
+      var cb = doc.blocks[i].ghosted ? null : cleanBlockOf(doc.blocks[i], opts);
+      if (cb) clean.push(cb);
     }
     return clean;
   }
 
+  /** True when b is the next item of the same list as prev (same kind, both wide or both not). */
+  function continuesList(prev, b) {
+    return Boolean(prev) && (b.type === 'ul' || b.type === 'ol') && prev.type === b.type && Boolean(prev.fullwidth) === Boolean(b.fullwidth);
+  }
+
   function serializeCleanMarkdown(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc);
+    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
     var lines = [];
     var olIndex = 0;
     for (var i = 0; i < cleanBlocks.length; i += 1) {
@@ -810,14 +851,13 @@
       }
       var formatted = formatBlockWithPrefix(b.type, b.text, olIndex || 1);
       // Group consecutive ul or ol items with single newlines
-      var prev = i > 0 ? cleanBlocks[i - 1] : null;
-      if (prev && (b.type === 'ul' || b.type === 'ol') && prev.type === b.type) {
-        lines[lines.length - 1] += '\n' + formatted;
+      if (continuesList(i > 0 ? cleanBlocks[i - 1] : null, b)) {
+        lines[lines.length - 1].text += '\n' + formatted;
       } else {
-        lines.push(formatted);
+        lines.push({ text: formatted, fullwidth: Boolean(b.fullwidth) });
       }
     }
-    return lines.join('\n\n') + (lines.length ? '\n' : '');
+    return Notes.joinFenced(lines) + (lines.length ? '\n' : '');
   }
 
   function countWords(text) {
@@ -1137,9 +1177,13 @@
   }
 
   function exportDocxBytes(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc);
+    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
     var docImagesMap = (doc && doc.meta && doc.meta.images) || {};
     var mediaCollector = { items: [], exts: {} };
+    var footnotes = [];
+    function runsFor(text) {
+      return Notes.docxRuns(text, function (t) { return renderDocxRuns(t, mediaCollector, docImagesMap); }, footnotes);
+    }
     var bodyParagraphs = [];
     var olGroupIndex = 0;
     var inOl = false;
@@ -1160,14 +1204,14 @@
       if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') {
         var styleId = b.type === 'h1' ? 'Heading1' : b.type === 'h2' ? 'Heading2' : 'Heading3';
         bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="' + styleId + '"/></w:pPr>' + renderDocxRuns(b.text, mediaCollector, docImagesMap) + '</w:p>'
+          '<w:p><w:pPr><w:pStyle w:val="' + styleId + '"/></w:pPr>' + runsFor(b.text) + '</w:p>'
         );
         continue;
       }
 
       if (b.type === 'quote') {
         bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>' + renderDocxRuns(b.text, mediaCollector, docImagesMap) + '</w:p>'
+          '<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>' + runsFor(b.text) + '</w:p>'
         );
         continue;
       }
@@ -1175,7 +1219,7 @@
       if (b.type === 'ul') {
         bodyParagraphs.push(
           '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>' +
-            renderDocxRuns(b.text, mediaCollector, docImagesMap) +
+            runsFor(b.text) +
             '</w:p>'
         );
         continue;
@@ -1192,13 +1236,13 @@
           '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="' +
             numId +
             '"/></w:numPr></w:pPr>' +
-            renderDocxRuns(b.text, mediaCollector, docImagesMap) +
+            runsFor(b.text) +
             '</w:p>'
         );
         continue;
       }
 
-      bodyParagraphs.push('<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr>' + renderDocxRuns(b.text, mediaCollector, docImagesMap) + '</w:p>');
+      bodyParagraphs.push('<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr>' + runsFor(b.text) + '</w:p>');
     }
 
     if (bodyParagraphs.length === 0) {
@@ -1220,6 +1264,7 @@
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
+      (footnotes.length ? Notes.DOCX_PART.contentType : '') +
       '</Types>';
 
     var rootRelsXml =
@@ -1246,6 +1291,7 @@
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' +
       imageRels +
+      (footnotes.length ? Notes.DOCX_PART.relationship : '') +
       '</Relationships>';
 
     var stylesXml =
@@ -1312,6 +1358,7 @@
     mediaCollector.items.forEach(function (mItem) {
       zipEntries.push({ name: mItem.path, data: mItem.data });
     });
+    if (footnotes.length) zipEntries.push({ name: Notes.DOCX_PART.path, data: Notes.docxFootnotesXml(footnotes) });
 
     return buildStoredZip(zipEntries);
   }
@@ -1362,8 +1409,14 @@
       .join('');
   }
 
+  /** The article's LaTeX for text with notes: side notes as footnotes, margin notes in \\marginpar. */
+  function formatLatexWithNotes(text) {
+    return Notes.latex(text, formatLatexRuns);
+  }
+
   function exportLatex(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc);
+    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
+    var formatLatexRuns = formatLatexWithNotes;
     var titleText = (doc && doc.title ? doc.title : '').trim();
     var hasLeadingH1 = cleanBlocks.length > 0 && cleanBlocks[0].type === 'h1';
     if (!titleText || titleText === 'Untitled') {
@@ -2995,6 +3048,8 @@
     buildStoredZip: buildStoredZip,
     exportDocxBytes: exportDocxBytes,
     exportLatex: exportLatex,
+    escapeLatex: escapeLatex,
+    formatLatexRuns: formatLatexRuns,
     analyzeLab: analyzeLab,
     proposeOfflineTrims: proposeOfflineTrims,
     applyTrimToVariant: applyTrimToVariant,

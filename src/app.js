@@ -35,6 +35,7 @@
   var ViewMode = globalThis.WriteOnViewMode;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
+  var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -1097,8 +1098,38 @@
         appendGhostDisplayRuns(gSpan, tok.text);
         editable.appendChild(gSpan);
         if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      } else if (tok.kind === 'note') {
+        editable.appendChild(noteSpan(tok));
+        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      } else if (tok.kind === 'newthought') {
+        var nt = document.createElement('span');
+        nt.className = 'wo-newthought';
+        appendFormattedRuns(nt, tok.text);
+        editable.appendChild(nt);
       }
     }
+  }
+
+  /**
+   * A side note (numbered) or margin note on the page (writing help 14): one piece the caret steps
+   * over, its words shown in the right margin, or inline under the line on a narrow screen. The
+   * numbers are CSS counters, so they follow the page's order. Clicking it opens the note's editor.
+   */
+  function noteSpan(tok) {
+    var span = document.createElement('span');
+    span.className = 'wo-note wo-note-' + tok.style;
+    span.setAttribute('contenteditable', 'false');
+    span.setAttribute('data-note-style', tok.style);
+    span.setAttribute('data-note-text', encodeURIComponent(tok.text));
+    span.title = (tok.style === 'side' ? 'Side note' : 'Margin note') + ': click to edit';
+    var ref = document.createElement('sup');
+    ref.className = 'wo-note-ref';
+    var body = document.createElement('span');
+    body.className = 'wo-note-body';
+    appendFormattedRuns(body, tok.text);
+    span.appendChild(ref);
+    span.appendChild(body);
+    return span;
   }
 
   /**
@@ -1118,6 +1149,7 @@
         node.classList &&
         (node.classList.contains('wo-alt') ||
           node.classList.contains('wo-ghost') ||
+          node.classList.contains('wo-note') ||
           node.classList.contains('wo-math') ||
           node.classList.contains('wo-inline-image') ||
           node.classList.contains('wo-lens-mark') ||
@@ -1255,6 +1287,9 @@
         var gText = decodeURIComponent(node.getAttribute('data-ghost-text') || '');
         return '{~~' + gText + '~~}';
       }
+      if (node.classList && node.classList.contains('wo-note')) {
+        return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
+      }
       if (node.classList && node.classList.contains('wo-math')) {
         var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
         var isDisp = node.getAttribute('data-math-display') === '1';
@@ -1286,6 +1321,7 @@
         if (!inner.trim()) return inner;
         return '`' + inner + '`';
       }
+      if (node.classList && node.classList.contains('wo-newthought') && inner.trim()) return '[' + inner + ']{.newthought}';
       return inner;
     }
 
@@ -1792,7 +1828,7 @@
       else olCounter = 0;
 
       var blockEl = document.createElement('div');
-      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '');
+      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '') + (block.fullwidth ? ' is-fullwidth' : '');
       if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
       blockEl.setAttribute('data-block-id', block.id);
       blockEl.setAttribute('data-type', block.type);
@@ -1942,6 +1978,7 @@
     if (gutter) renderBlockGutterDecorations(gutter, block);
     renderBlockCadenceRail(blockEl, block);
     blockEl.classList.toggle('is-ghosted', Boolean(block.ghosted));
+    blockEl.classList.toggle('is-fullwidth', Boolean(block.fullwidth));
     blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
     blockEl.setAttribute('data-type', block.type);
     refreshStatsAndLabIndicators();
@@ -2068,6 +2105,7 @@
           (curEl.classList.contains('wo-math') ||
             curEl.classList.contains('wo-alt') ||
             curEl.classList.contains('wo-ghost') ||
+            curEl.classList.contains('wo-note') ||
             curEl.classList.contains('wo-inline-image')))
       ) {
         return;
@@ -2405,6 +2443,13 @@
         return;
       }
 
+      var noteEl = ev.target && ev.target.closest ? ev.target.closest('.wo-note') : null;
+      if (noteEl) {
+        ev.stopPropagation();
+        openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
+        return;
+      }
+
       var mathSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-math') : null;
       if (mathSpan && typeof openMathPopover === 'function') {
         ev.stopPropagation();
@@ -2537,7 +2582,7 @@
         parts.push({ line: '---', isList: false });
         continue;
       }
-      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '').trim();
+      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '', { keepNotes: asMarkdown }).trim();
       if (!asMarkdown) {
         clean = Core.stripMarkdownFormatting(clean);
       } else {
@@ -3135,6 +3180,7 @@
         cur.classList &&
         (cur.classList.contains('wo-alt') ||
           cur.classList.contains('wo-ghost') ||
+          cur.classList.contains('wo-note') ||
           cur.classList.contains('wo-math') ||
           cur.classList.contains('wo-inline-image'))
       ) {
@@ -3352,7 +3398,7 @@
           // fall through to clean variant
         }
       }
-      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant]).trim();
+      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant], { keepNotes: true }).trim();
       if (clean) {
         if (blkItem.type === 'ul') chunks.push('- ' + clean);
         else if (blkItem.type === 'ol') chunks.push(olCount + '. ' + clean);
@@ -5418,7 +5464,7 @@
     if (idx === -1) return false;
     pushUndoSnapshot();
     var blk = doc.blocks[idx];
-    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant], { keepNotes: true });
     if (cleanText) {
       doc.overflow.unshift({
         id: Core.nextId('ov'),
@@ -7577,6 +7623,145 @@
     return tex;
   }
 
+  /** Writes text out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
+  async function exportTextFile(file) {
+    state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({ format: file.format, defaultName: file.filename, content: file.data });
+      if (res && !res.canceled) showToast('Exported ' + file.label);
+    } else if (isStandaloneWebApp()) {
+      await shareFileOrDownload(file.filename, file.data, file.mime, false);
+    } else {
+      triggerBrowserDownload(file.filename, file.data, file.mime);
+      showToast('Exported ' + file.label + ' (' + file.filename + ')');
+    }
+    return file.data;
+  }
+
+  /** LaTeX for the Tufte book or handout class (writing help 14), beside the article. */
+  async function exportTufteLatexFile(kind) {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return '';
+    return exportTextFile({
+      kind: 'tex-tufte-' + kind, filename: safeFilename(doc.title, 'tex'), format: 'tex', mime: 'application/x-tex;charset=utf-8',
+      label: 'LaTeX, Tufte ' + kind, data: Notes.tufteLatex(doc, Core, kind)
+    });
+  }
+
+  /** One HTML page with the notes in its margin (writing help 14). */
+  async function exportHtmlFile() {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return '';
+    return exportTextFile({
+      kind: 'html', filename: safeFilename(doc.title, 'html'), format: 'html', mime: 'text/html;charset=utf-8',
+      label: 'HTML', data: Notes.html(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns)
+    });
+  }
+
+  var noteExports = {
+    'export-tufte-book': function () { return exportTufteLatexFile('book'); },
+    'export-tufte-handout': function () { return exportTufteLatexFile('handout'); },
+    'export-html': exportHtmlFile
+  };
+
+  /* Side and margin notes (writing help 14) ------------------------------------------------- */
+
+  function isNoteToken(t) {
+    return t.kind === 'note';
+  }
+
+  /** The notes in a block's showing take, in order, each with where it sits in the raw text. */
+  function noteTokensOf(blk) {
+    return Core.parseInlineTokens(blk.variants[blk.activeVariant] || '').filter(isNoteToken);
+  }
+
+  function noteSpansOf(blockId) {
+    return el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blockId + '"] .wo-editable .wo-note');
+  }
+
+  function openNotePopover(blockId, index) {
+    var blk = findBlock(activeDoc(), blockId);
+    var tok = blk ? noteTokensOf(blk)[index] : null;
+    if (!tok) return;
+    closeAllPopoversExcept('notePopover');
+    state.noteTarget = { blockId: blockId, index: index };
+    el('noteInput').value = tok.text;
+    el('noteMarginCheck').checked = tok.style === 'margin';
+    el('notePopover').classList.remove('wo-hidden');
+    var span = noteSpansOf(blockId)[index];
+    if (span) positionFloatingElement(el('notePopover'), span.getBoundingClientRect(), false);
+    el('noteInput').focus();
+  }
+
+  /** The note editor's words and kind written back into the draft, or the note taken out (remove). */
+  function applyNotePopover(remove) {
+    var target = state.noteTarget;
+    var blk = target ? findBlock(activeDoc(), target.blockId) : null;
+    var tok = blk ? noteTokensOf(blk)[target.index] : null;
+    if (!tok) return false;
+    var raw = blk.variants[blk.activeVariant] || '';
+    var note = remove ? '' : Notes.markup(el('noteMarginCheck').checked ? 'margin' : 'side', Notes.clean(el('noteInput').value));
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = raw.slice(0, tok.start) + note + raw.slice(tok.end);
+    closeAllPopoversExcept(null);
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    return true;
+  }
+
+  /** The block, the words before and after, and the words selected, where a note goes. */
+  function notePlace(blk, range) {
+    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
+    if (editable && range && editable.contains(range.startContainer)) return splitEditableSelectionMarkdown(editable, range);
+    return { beforeMd: blk.variants[blk.activeVariant] || '', selectedMd: '', afterMd: '' };
+  }
+
+  /**
+   * A side or margin note around the selected words, or an empty one at the caret (else at the
+   * paragraph's end), straight after the word before it; its editor opens.
+   */
+  function addNote(style, blockId, range) {
+    var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
+    if (!blk || blk.type === 'hr') return null;
+    var parts = notePlace(blk, range);
+    var lead = parts.beforeMd.replace(/\s+$/, '');
+    var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    clearBrowserSelection();
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    openNotePopover(blk.id, Core.parseInlineTokens(lead).filter(isNoteToken).length);
+    return blk.id;
+  }
+
+  function liveRange() {
+    var sel = window.getSelection();
+    return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  }
+
+  function addNoteFromContext(style) {
+    var t = state.contextTarget || {};
+    var range = t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo.range : t.caretRange;
+    closeAllPopoversExcept(null);
+    addNote(style, t.blockId, range);
+  }
+
+  /** A block set full width (the Tufte layouts' wide block) or back. */
+  function toggleFullWidth(blockId) {
+    var blk = findBlock(activeDoc(), blockId);
+    if (!blk) return;
+    pushUndoSnapshot();
+    if (blk.fullwidth) delete blk.fullwidth;
+    else blk.fullwidth = true;
+    renderSingleBlock(blk.id);
+    saveToStorage();
+  }
+
   async function shareCleanMarkdown() {
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
@@ -7748,7 +7933,10 @@
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
-    overflowExtras: function () { openOverflowExtras(true); }
+    overflowExtras: function () { openOverflowExtras(true); },
+    sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
+    marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
+    fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); }
   };
 
   /**
@@ -7757,7 +7945,7 @@
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -8001,7 +8189,7 @@
     if (!node) return out;
     if (node.nodeType === 3) {
       if (node.nodeValue !== '\u200B') out.push(node);
-    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image')) {
+    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image, .wo-note')) {
       Array.prototype.forEach.call(node.childNodes, function (c) { shownTextNodes(c, out); });
     }
     return out;
@@ -8212,7 +8400,7 @@
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
@@ -8233,6 +8421,7 @@
     if (keepId !== 'ghostPopover') state.ghostTarget = null;
     if (keepId !== 'imagePopover') state.imageTarget = null;
     if (keepId !== 'mathPopover') state.mathTarget = null;
+    if (keepId !== 'notePopover') state.noteTarget = null;
     if (keepId !== 'blockMenu') state.blockMenuId = null;
     if (keepId !== 'contextMenu') state.contextTarget = null;
   }
@@ -10370,6 +10559,14 @@
     }));
     el('menuExportDocx').addEventListener('click', exportAfterCheck(exportDocxFile));
     el('menuExportLatex').addEventListener('click', exportAfterCheck(exportLatexFile));
+    el('menuExportTufteBook').addEventListener('click', exportAfterCheck(noteExports['export-tufte-book']));
+    el('menuExportTufteHandout').addEventListener('click', exportAfterCheck(noteExports['export-tufte-handout']));
+    el('menuExportHtml').addEventListener('click', exportAfterCheck(exportHtmlFile));
+    el('noteApplyBtn').addEventListener('click', function () { applyNotePopover(false); });
+    el('noteDeleteBtn').addEventListener('click', function () { applyNotePopover(true); });
+    el('noteCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
+    el('ctxSideNoteBtn').addEventListener('click', function () { addNoteFromContext('side'); });
+    el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
     el('publishPreflightGoBtn').addEventListener('click', function () {
@@ -11074,6 +11271,7 @@
         !t.closest('.wo-alt') &&
         !t.closest('.wo-ghost') &&
         !t.closest('.wo-math') &&
+        !t.closest('.wo-note') &&
         !t.closest('.wo-inline-image') &&
         !t.closest('.wo-lab-guide') &&
         !t.closest('.wo-min-chip') &&
@@ -11172,6 +11370,7 @@
         else if (action === 'export-clean-md') exportAfterCheck(exportCleanMarkdown)();
         else if (action === 'export-docx') exportAfterCheck(exportDocxFile)();
         else if (action === 'export-tex') exportAfterCheck(exportLatexFile)();
+        else if (noteExports[action]) exportAfterCheck(noteExports[action])();
         else if (action === 'toggle-source') toggleSourceMode();
         else if (action === 'toggle-overflow') toggleOverflowDrawer();
         else if (action === 'toggle-lab') toggleLabDrawer();

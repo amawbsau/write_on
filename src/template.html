@@ -153,6 +153,9 @@
             <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy as Markdown</span></button>
             <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Word (.docx)</span></button>
             <button id="menuExportLatex" class="wo-menu-item" type="button"><span>LaTeX (.tex)</span></button>
+            <button id="menuExportTufteBook" class="wo-menu-item" type="button"><span>LaTeX, Tufte book (.tex)</span></button>
+            <button id="menuExportTufteHandout" class="wo-menu-item" type="button"><span>LaTeX, Tufte handout (.tex)</span></button>
+            <button id="menuExportHtml" class="wo-menu-item" type="button"><span>HTML with margin notes (.html)</span></button>
             <div id="fileShareSection" class="wo-hidden">
               <div class="wo-menu-divider"></div>
               <div class="wo-menu-section-label">Share</div>
@@ -614,6 +617,25 @@
       </div>
     </div>
 
+    <!-- Side and margin note editor (writing help 14) -->
+    <div id="notePopover" class="wo-popover wo-note-popover wo-hidden" role="dialog" aria-label="Note">
+      <div class="wo-popover-head">
+        <span>Note</span>
+        <button id="noteCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="wo-math-popover-body">
+        <textarea id="noteInput" rows="3" aria-label="The note's words" placeholder="The note, shown in the margin"></textarea>
+        <label class="wo-craft-check">
+          <input id="noteMarginCheck" type="checkbox" />
+          <span>Margin note (no number)</span>
+        </label>
+      </div>
+      <div class="wo-popover-foot">
+        <button id="noteApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
+        <button id="noteDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+      </div>
+    </div>
+
     <!-- Ghost Span Popover -->
     <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
       <div class="wo-popover-head">
@@ -684,6 +706,8 @@
         <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
         <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd>Ctrl+Shift+G</kbd></button>
         <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd>Ctrl+Shift+O</kbd></button>
+        <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
+        <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin Note</span></button>
         <div class="wo-ctx-format-bar" aria-label="Quick formatting">
           <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
           <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic (Ctrl+I)"><em>I</em></button>

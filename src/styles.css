@@ -6026,3 +6026,104 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-preflight-panel .wo-setting-status {
   color: var(--wo-ink);
 }
+
+/* Tufte side notes (writing help 14). A side note is numbered (a CSS counter, so the numbers follow
+   the page) and a margin note is not; on a wide screen their words sit in the right margin beside
+   the line, on a narrower one inline, small and washed. A new thought opens in small capitals; a
+   full-width block reaches into the margin. Notes are in the page's ink, for contrast in every theme. */
+.wo-editor-blocks {
+  counter-reset: wo-sidenote;
+  --wo-note-width: 210px;
+  --wo-note-reach: calc(var(--wo-note-width) + 64px + 28px);
+}
+
+.wo-note {
+  cursor: pointer;
+  white-space: normal;
+}
+
+.wo-note-side {
+  counter-increment: wo-sidenote;
+}
+
+.wo-block.is-ghosted .wo-note-side {
+  counter-increment: none;
+}
+
+.wo-note-ref {
+  font: 600 0.62em var(--wo-font-sans);
+  color: var(--wo-ink);
+  padding: 0 1px;
+}
+
+.wo-note-side > .wo-note-ref::after {
+  content: counter(wo-sidenote);
+}
+
+.wo-note-margin > .wo-note-ref::after {
+  content: "\2295";
+}
+
+.wo-note-body {
+  display: inline;
+  margin: 0 0.15em;
+  padding: 0 0.3em;
+  border-radius: 4px;
+  background: var(--wo-accent-wash);
+  color: var(--wo-ink);
+  font-size: 0.78em;
+  line-height: 1.45;
+}
+
+.wo-note-body:empty::after {
+  content: "Empty note";
+  font-style: italic;
+}
+
+.wo-note:focus-within .wo-note-body {
+  outline: 1px dotted var(--wo-border-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-note:hover .wo-note-body {
+    outline: 1px dotted var(--wo-border-strong);
+  }
+}
+
+.wo-newthought {
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+}
+
+.wo-block.is-fullwidth {
+  border-right: 2px dotted var(--wo-border-strong);
+}
+
+.wo-note-popover {
+  width: 340px;
+}
+
+.wo-note-popover .wo-math-popover-body textarea {
+  font-family: var(--wo-font-sans);
+}
+
+@media (min-width: 1300px) {
+  .wo-note-body {
+    float: right;
+    clear: right;
+    width: var(--wo-note-width);
+    margin: 0.15em calc(-1 * var(--wo-note-reach)) 0.4em 0;
+    padding: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .wo-note-side > .wo-note-body::before {
+    content: counter(wo-sidenote) " ";
+    font: 600 0.85em var(--wo-font-sans);
+  }
+
+  .wo-block.is-fullwidth {
+    margin-right: calc(-1 * var(--wo-note-reach));
+  }
+}

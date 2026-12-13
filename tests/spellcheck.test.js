@@ -53,3 +53,9 @@ test('matchCase follows the original word: all caps, capitalised or lower', func
   assert.equal(Spell.matchCase('Wrod', 'word'), 'Word');
   assert.equal(Spell.matchCase('wrod', 'word'), 'word');
 });
+
+test("a possessive of a known word is known, and of an unknown one is not", function () {
+  assert.equal(Spell.isKnownWord("writer's"), true);
+  assert.equal(Spell.isKnownWord("house's"), true);
+  assert.equal(Spell.isKnownWord("qzxv's"), false);
+});

@@ -1413,6 +1413,7 @@
     createGhostAdminJwt: createGhostAdminJwt,
     testGhostConnection: testGhostConnection,
     buildGhostPostHtml: buildGhostPostHtml,
+    renderHtmlRuns: renderHtmlRunsForGhost,
     publishToGhost: publishToGhost,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     escapeLinkedinCommentary: escapeLinkedinCommentary,

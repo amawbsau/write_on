@@ -41,6 +41,7 @@ var LOGIC_MODULES = {
   'src/readability.js': [],
   'src/repeats.js': [],
   'src/preflight.js': [],
+  'src/notes.js': [],
   'src/lab-view.js': [],
   'src/focus-view.js': [],
   'src/line-nav.js': [],
