@@ -6672,6 +6672,26 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   padding: 4px 0;
 }
 
+/* Account settings (W8p): headings for each part, and the confirmation row. */
+.wo-account-view h4 {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+
+.wo-account-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+}
+
+.wo-account-confirm p {
+  margin: 0;
+}
+
 #accountBtn {
   max-width: 160px;
   overflow: hidden;

@@ -4,7 +4,9 @@
 // (sync.e2e.test.js, history.e2e.test.js, ai-keys.e2e.test.js). Every save is a version, as on the
 // server (server/README.md, "Drafts and history"); `user` null means signed out. Stored AI keys and
 // the relay (server/README.md, "Stored AI keys", "The AI relay"): `aiKeys` holds what was saved,
-// by provider, and `relayReply` is what the stand-in provider answers.
+// by provider, and `relayReply` is what the stand-in provider answers. The account's settings
+// (server/README.md, "Account and admin"): `passkeys`, `codesLeft`, and `onlyAdmin` for the
+// account that can't be deleted; `deleted` once it is.
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -19,6 +21,10 @@ function fakeServer(user) {
   var s = { user: user, drafts: {}, versions: {}, retentionDays: null, calls: [], next: 1, clock: 1700000000000 };
   s.aiKeys = {};
   s.relayReply = { ok: true, status: 200, text: '{}' };
+  s.passkeys = [{ id: 'cred-one', createdAt: s.clock, usedAt: s.clock }, { id: 'cred-two', createdAt: s.clock, usedAt: null }];
+  s.codesLeft = 10;
+  s.onlyAdmin = false;
+  s.deleted = false;
   s.save = function (body) {
     var d = s.drafts[body.id];
     if (body.id && !d) return [404, { error: 'not_found' }];
@@ -96,6 +102,33 @@ function fakeServer(user) {
     'POST /api/ai/relay': function (body) {
       if (!s.aiKeys[body.provider]) return [409, { error: 'no_key' }];
       return [200, typeof s.relayReply === 'function' ? s.relayReply(body) : s.relayReply];
+    },
+    'GET /api/account': function () {
+      return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
+    },
+    'DELETE /api/account/passkey': function (body, route) {
+      var left = s.passkeys.filter(function (p) { return p.id !== param(route, 'id'); });
+      if (left.length === s.passkeys.length) return [404, { error: 'not_found' }];
+      if (!left.length) return [409, { error: 'last_passkey' }];
+      s.passkeys = left;
+      return [200, { passkeys: left.length }];
+    },
+    'POST /api/account/recovery-codes': function () {
+      s.codesLeft = 10;
+      return [200, { recoveryCodes: Array.from({ length: 10 }, function (_, i) { return 'FAKE-CODE-' + (1000 + i); }) }];
+    },
+    'POST /api/account/signout-everywhere': function () {
+      s.user = null;
+      return [200, { signedOut: 2 }];
+    },
+    'DELETE /api/account': function (body) {
+      if (!body || body.confirm !== s.user.name) return [400, { error: 'confirm_required' }];
+      if (s.onlyAdmin) return [409, { error: 'last_admin' }];
+      s.user = null;
+      s.deleted = true;
+      s.drafts = {};
+      s.versions = {};
+      return [200, { deleted: true }];
     }
   };
   s.fetch = function (route, init) {
