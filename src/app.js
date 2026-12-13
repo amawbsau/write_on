@@ -26,6 +26,7 @@
   var Spell = globalThis.WriteOnSpellcheck;
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
+  var ChannelPreview = globalThis.WriteOnChannelPreview;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -7268,12 +7269,14 @@
     syncBriefAudienceOwn();
     setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
     refreshStatsAndLabIndicators();
+    refreshChannelPreviewsIfOpen();
   }
 
   function onChecksSwitched(checked) {
     var doc = activeDoc();
     setDraftBrief(doc, doc.meta.brief, checked);
     refreshStatsAndLabIndicators();
+    refreshChannelPreviewsIfOpen();
   }
 
   function fillBriefChoices(select, list) {
@@ -7296,6 +7299,9 @@
     el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
     el('labClearWritingToggle').addEventListener('change', function () {
       onChecksSwitched(el('labClearWritingToggle').checked);
+    });
+    ['ghostTitleInput', 'ghostExcerptInput'].forEach(function (id) {
+      el(id).addEventListener('input', renderChannelPreviews);
     });
   }
 
@@ -8372,6 +8378,60 @@
     pendingExport = null;
     closeAccessibleModal('preflightModal');
     if (run) run();
+  }
+
+  /**
+   * Publish Studio's channel previews (issue #42, CM8; src/channel-preview.js): where the title,
+   * excerpt, post and opening get cut off, with counts, while the draft has the checks on.
+   */
+  function renderChannelPreviews() {
+    var doc = activeDoc();
+    var on = Brief.checksOn(doc.meta);
+    el('publishPreviews').classList.toggle('wo-hidden', !on);
+    var list = el('publishPreviewsList');
+    list.innerHTML = '';
+    if (!on) return;
+    var result = ChannelPreview.previews({
+      title: el('ghostTitleInput').value.trim() || doc.title,
+      excerpt: el('ghostExcerptInput').value,
+      linkedin: el('liCommentaryTextarea').value,
+      opening: ChannelPreview.opening(bodyParagraphs(doc)),
+      brief: Brief.forChecks(doc.meta)
+    });
+    var oneThing = el('publishPreviewsOneThing');
+    oneThing.textContent = result.oneThing ? 'Your one thing: ' + result.oneThing : '';
+    oneThing.classList.toggle('wo-hidden', !result.oneThing);
+    result.channels.forEach(function (channel) { list.appendChild(channelPreviewNode(channel)); });
+  }
+
+  function channelPreviewNode(channel) {
+    var section = document.createElement('section');
+    section.className = 'wo-preview-channel';
+    section.setAttribute('data-channel', channel.id);
+    var heading = document.createElement('h4');
+    heading.textContent = channel.label;
+    section.appendChild(heading);
+    channel.parts.forEach(function (p) {
+      var row = document.createElement('div');
+      row.className = 'wo-preview-part';
+      row.setAttribute('data-part', p.id);
+      row.setAttribute('data-cut', String(p.cut));
+      row.setAttribute('data-over', String(Boolean(p.over)));
+      [['wo-preview-label', p.label], ['wo-preview-text', p.shown], ['wo-preview-count', ChannelPreview.note(p)]]
+        .forEach(function (bit) {
+          var span = document.createElement('span');
+          span.className = bit[0];
+          span.textContent = bit[1];
+          row.appendChild(span);
+        });
+      section.appendChild(row);
+    });
+    return section;
+  }
+
+  /** The previews again after the brief changes, while Publish Studio is open beneath it. */
+  function refreshChannelPreviewsIfOpen() {
+    if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
   }
 
   /** Publish Studio's list of what is still open, at its top, while anything is. */
@@ -10491,6 +10551,7 @@
     var len = String(ta.value || '').length;
     lbl.textContent = len.toLocaleString() + ' / 3,000 chars';
     lbl.style.color = len > 3000 ? 'var(--wo-accent)' : '';
+    renderChannelPreviews();
   }
 
   function insertTextAtTextareaCaret(ta, textToInsert) {
@@ -11105,6 +11166,7 @@
         el('liContactUrnInput').value = '';
         renderLinkedinMentionChips();
         insertTextAtTextareaCaret(el('liCommentaryTextarea'), '@[' + name + '](' + urn + ')');
+        updateLinkedinCharCounter();
       });
     }
     if (el('liRefreshFromDraftBtn')) {

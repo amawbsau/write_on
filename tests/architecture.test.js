@@ -37,6 +37,7 @@ var LOGIC_MODULES = {
   'src/claims.js': [],
   'src/marketing-checks.js': [],
   'src/jargon.js': [],
+  'src/channel-preview.js': [],
   'src/rhythm.js': [],
   'src/readability.js': [],
   'src/repeats.js': [],
