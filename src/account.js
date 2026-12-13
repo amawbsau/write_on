@@ -3,7 +3,7 @@
  * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
  * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
  * CSRF check asks for), the passkey ceremonies, recovery codes, signing out, and an admin's
- * invitations; and the account's own settings (slice W8p): its passkeys, new recovery codes, signing
+ * invitations; and the account's own settings (slice W8p): its passkeys (adding one, W8q), new recovery codes, signing
  * out everywhere, the export and deleting the account. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
  * Opened as a file the page asks nothing (mayBeHosted), and it never names an origin: every call is
  * to the page's own.
@@ -247,6 +247,24 @@
     return api.del('/api/account', { confirm: trimmed }).then(function (r) { return settled(r, 200); });
   }
 
+  /** What a browser failure while adding a passkey says; a cancel by the person says nothing. */
+  function addFailed(err) {
+    var r = Object.assign(passkeyFailure(err), { signedOut: false });
+    if (err && err.name === 'NotAllowedError') return Object.assign(r, { message: '', cancelled: true });
+    return r;
+  }
+
+  /** Another passkey on this device or password manager (W8q): { ok, passkeys } (how many there are now). */
+  function addPasskey(api, keys) {
+    return api.post('/api/auth/passkeys/begin').then(function (begun) {
+      if (begun.status !== 200 || !begun.json) return settled(begun, 200);
+      return keys.create(begun.json.options).then(function (credential) {
+        return api.post('/api/auth/passkeys/finish', { ceremony: begun.json.ceremony, response: credential })
+          .then(function (finished) { return settled(finished, 200); });
+      }, addFailed);
+    });
+  }
+
   /** Whether what was typed names the account, so deleting it may go ahead. */
   function namesAccount(typed, user) {
     return Boolean(user) && String(typed || '').trim() === user.name;
@@ -369,6 +387,7 @@
     EXPORT_ROUTE: EXPORT_ROUTE,
     settings: settings,
     removePasskey: removePasskey,
+    addPasskey: addPasskey,
     newRecoveryCodes: newRecoveryCodes,
     signOutEverywhere: signOutEverywhere,
     deleteAccount: deleteAccount,

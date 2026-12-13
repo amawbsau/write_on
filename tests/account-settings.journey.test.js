@@ -7,6 +7,8 @@
 // account as the only admin. A writer they invite signs out everywhere, signs in again, then deletes
 // their account, after which their passkey signs nobody in and their drafts on the device stay.
 // Nothing is asked of any other origin, and nothing goes wrong in the console but the refusals.
+// Adding a passkey (W8q): the same authenticator can't add a second, another one can, and it then
+// signs in; with two listed, the first can be removed.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -33,16 +35,25 @@ function freePort() {
 }
 
 test.before(async function () {
+  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+});
+
+// A server per test: sign-in and registration are limited to ten a minute per client, and the
+// tests together make more than that.
+test.beforeEach(async function () {
   var port = await freePort();
   origin = 'http://localhost:' + port;
   env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-account-settings-')) };
   running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+});
+
+test.afterEach(async function () {
+  if (running) await running.close();
+  running = null;
 });
 
 test.after(async function () {
   if (browser) await browser.close();
-  if (running) await running.close();
 });
 
 async function person(viewport) {
@@ -54,10 +65,18 @@ async function person(viewport) {
   page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
   var cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+  var p = { context: context, page: page, seen: seen, cdp: cdp };
+  await newAuthenticator(p);
+  return p;
+}
+
+/** A fresh virtual authenticator in place of the one the person had: another device or password manager. */
+async function newAuthenticator(p) {
+  if (p.authenticator) await p.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: p.authenticator });
+  var added = await p.cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
   });
-  return { context: context, page: page, seen: seen };
+  p.authenticator = added.authenticatorId;
 }
 
 async function openAt(p, url) {
@@ -181,4 +200,45 @@ test('the owner and a writer manage their accounts from the account dialog', asy
   assert.deepEqual(owner.seen.problems.filter(function (m) { return !/status of (401|409)/.test(m); }), [], 'only the refused code and the only admin');
   assert.deepEqual(writer.seen.problems.filter(function (m) { return !/status of 401/.test(m); }), [], 'only the deleted passkey');
   await Promise.all([owner.context.close(), writer.context.close()]);
+});
+
+test('a writer adds a passkey from another authenticator, signs in with it and removes the first', async function () {
+  var writer = await person({ width: 390, height: 844 });
+  await join(writer, runInvite(env, [], function () {}).url, 'Second');
+  await openSettings(writer.page);
+  assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 0, 'the only passkey stays');
+  var box = await writer.page.$eval('#accountAddPasskeyBtn', function (e) { var r = e.getBoundingClientRect(); return { right: r.right, width: window.innerWidth }; });
+  assert.ok(box.right <= box.width, 'Add a passkey fits a phone\'s screen');
+
+  // The device that already holds this account's passkey can't make a second one.
+  await writer.page.click('#accountAddPasskeyBtn');
+  await statusMatches(writer.page, /already has a passkey/);
+  assert.equal(await writer.page.$$eval('#accountPasskeys li', function (l) { return l.length; }), 1);
+
+  // Another authenticator can; the list then has two, and the first can be removed.
+  await newAuthenticator(writer);
+  await writer.page.click('#accountAddPasskeyBtn');
+  await statusMatches(writer.page, /Passkey added/);
+  await writer.page.waitForFunction(function () { return document.querySelectorAll('#accountPasskeys li').length === 2; });
+  assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 2);
+
+  // The new passkey signs in.
+  await writer.page.click('#accountSettingsBackBtn');
+  await writer.page.click('#accountSignOutBtn');
+  await writer.page.waitForSelector('[data-account-view="signedOut"]:not(.wo-hidden)');
+  await writer.page.click('#accountSignInBtn');
+  await writer.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
+  await openSettings(writer.page);
+  await writer.page.waitForFunction(function () { return /last used/.test(document.querySelectorAll('#accountPasskeys li')[1].textContent); });
+
+  // The first passkey, on the device that's gone, is removed; the new one is then the only one.
+  await writer.page.click('#accountPasskeys li:first-child [data-remove-passkey]');
+  await writer.page.click('#accountConfirmBtn');
+  await statusMatches(writer.page, /Passkey removed/);
+  await writer.page.waitForFunction(function () { return document.querySelectorAll('#accountPasskeys li').length === 1; });
+  assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 0);
+
+  assert.deepEqual(writer.seen.elsewhere, []);
+  assert.deepEqual(writer.seen.problems, []);
+  await writer.context.close();
 });

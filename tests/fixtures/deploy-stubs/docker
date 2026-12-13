@@ -1,0 +1,41 @@
+#!/bin/sh
+# A stub `docker` for tests/deploy-script.test.js: answers the calls deploy/deploy.sh and
+# deploy/backup.sh make, as STUB_* says, and logs each call to $STUB_LOG.
+echo "docker $*" >> "$STUB_LOG"
+if [ "$1" = compose ]; then
+  shift
+  if [ "$1" = --project-directory ]; then shift 2; fi
+  case "$*" in
+    "ps --format {{.State}} {{.Health}} server") echo "${STUB_STATE:-running healthy}" ;;
+    "ps --format {{.State}} {{.Health}} pdf") echo "${STUB_STATE_PDF:-running healthy}" ;;
+    "ps --format {{.State}} {{.Health}} caddy") echo "running " ;;
+    "exec -T server node backup.js")
+      name="write_on-$(date -u +%Y%m%dT%H%M%SZ).wob"
+      case "${STUB_BACKUP:-ok}" in
+        ok) printf 'sealed backup' > "$WRITE_ON_BACKUPS/$name" ;;
+        empty) : > "$WRITE_ON_BACKUPS/$name" ;;
+        fail) echo "WRITE_ON_BACKUP_KEYS must be set to make or restore a backup" >&2; exit 1 ;;
+      esac
+      echo "Backed up to /backups/$name (13 bytes, key \"b1\")." ;;
+    "exec -T server grep -q -- --check restore.js") [ "${STUB_CHECK:-ok}" != old ] ;;
+    "exec -T server node restore.js /backups/"*" --check")
+      if [ "${STUB_CHECK:-ok}" = bad ]; then echo "The backup could not be opened (wrong key or damaged)" >&2; exit 1; fi
+      echo "$(basename "$6") opens with backup key \"b1\" and is a sound database (schema 9). Nothing was replaced." ;;
+    "up -d --build")
+      echo " Container write_on-server-1  Recreated"
+      [ "${STUB_UP:-ok}" = ok ] || { echo "failed to solve: process did not complete successfully" >&2; exit 1; } ;;
+    "config --services") printf 'pdf\nserver\n'; [ -z "${STUB_CADDY:-}" ] || echo caddy ;;
+    "ps -q server") echo cid-server ;;
+    "ps -q pdf") echo cid-pdf ;;
+    "logs --since "*" server") echo 'server-1  | {"level":"info","msg":"listening","drafts":"sealed","version":"1.2.3"}' ;;
+    "logs --no-color --tail "*" server") i=0; while [ "$i" -lt "$4" ]; do i=$((i + 1)); echo "server-1  | log line $i"; done ;;
+    *) echo "stub docker: unexpected: compose $*" >&2; exit 64 ;;
+  esac
+  exit
+fi
+case "$1 $2" in
+  "inspect -f") case "$4" in cid-server) echo "true sha256:aaaaaaaaaaaaaaaa write_on-server:local" ;; cid-pdf) echo "true sha256:bbbbbbbbbbbbbbbb write_on-pdf:local" ;; esac ;;
+  "image inspect") case "$5" in write_on-server:local) echo sha256:aaaaaaaaaaaaaaaa ;; write_on-pdf:local) echo sha256:bbbbbbbbbbbbbbbb ;; esac ;;
+  "image prune") printf 'Deleted Images:\ndeleted: sha256:cccc\n\nTotal reclaimed space: 1.2GB\n' ;;
+  *) echo "stub docker: unexpected: $*" >&2; exit 64 ;;
+esac

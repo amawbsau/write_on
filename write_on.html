@@ -8102,11 +8102,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             </div>
           </section>
 
-          <!-- Account settings (W8p): passkeys, new recovery codes, the export, signing out everywhere, deleting the account -->
+          <!-- Account settings (W8p): passkeys (adding one, W8q), new recovery codes, the export, signing out everywhere, deleting the account -->
           <section data-account-view="settings" class="wo-account-view wo-hidden" aria-labelledby="accountSettingsHeading">
             <h3 id="accountSettingsHeading" tabindex="-1">Account settings</h3>
             <h4>Passkeys</h4>
             <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
+            <p>Add one for another device or password manager, so you’re never down to one.</p>
+            <button id="accountAddPasskeyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Add a passkey</button>
             <h4>Recovery codes</h4>
             <p id="accountCodesLeft"></p>
             <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
@@ -22031,7 +22033,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
  * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
  * CSRF check asks for), the passkey ceremonies, recovery codes, signing out, and an admin's
- * invitations; and the account's own settings (slice W8p): its passkeys, new recovery codes, signing
+ * invitations; and the account's own settings (slice W8p): its passkeys (adding one, W8q), new recovery codes, signing
  * out everywhere, the export and deleting the account. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
  * Opened as a file the page asks nothing (mayBeHosted), and it never names an origin: every call is
  * to the page's own.
@@ -22275,6 +22277,24 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return api.del('/api/account', { confirm: trimmed }).then(function (r) { return settled(r, 200); });
   }
 
+  /** What a browser failure while adding a passkey says; a cancel by the person says nothing. */
+  function addFailed(err) {
+    var r = Object.assign(passkeyFailure(err), { signedOut: false });
+    if (err && err.name === 'NotAllowedError') return Object.assign(r, { message: '', cancelled: true });
+    return r;
+  }
+
+  /** Another passkey on this device or password manager (W8q): { ok, passkeys } (how many there are now). */
+  function addPasskey(api, keys) {
+    return api.post('/api/auth/passkeys/begin').then(function (begun) {
+      if (begun.status !== 200 || !begun.json) return settled(begun, 200);
+      return keys.create(begun.json.options).then(function (credential) {
+        return api.post('/api/auth/passkeys/finish', { ceremony: begun.json.ceremony, response: credential })
+          .then(function (finished) { return settled(finished, 200); });
+      }, addFailed);
+    });
+  }
+
   /** Whether what was typed names the account, so deleting it may go ahead. */
   function namesAccount(typed, user) {
     return Boolean(user) && String(typed || '').trim() === user.name;
@@ -22397,6 +22417,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     EXPORT_ROUTE: EXPORT_ROUTE,
     settings: settings,
     removePasskey: removePasskey,
+    addPasskey: addPasskey,
     newRecoveryCodes: newRecoveryCodes,
     signOutEverywhere: signOutEverywhere,
     deleteAccount: deleteAccount,
@@ -35733,7 +35754,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
-  /* Account settings (W8p; logic in src/account.js): the person's passkeys, new recovery codes,
+  /* Account settings (W8p; logic in src/account.js): the person's passkeys (adding one, W8q), new recovery codes,
    * the export, signing out everywhere and deleting the account. Each change that can't be undone
    * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
 
@@ -35797,6 +35818,19 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Account.removePasskey(account.api, id).then(function (r) {
       if (!r.ok) return settingsFailed(r);
       setAccountStatus('Passkey removed: it no longer signs you in.');
+      return loadAccountSettings();
+    });
+  }
+
+  /** Another passkey on this device (W8q): a cancel by the person says nothing. */
+  function addAccountPasskey() {
+    var btn = el('accountAddPasskeyBtn');
+    btn.disabled = true;
+    setAccountStatus('Waiting for your passkey…');
+    return Account.addPasskey(account.api, accountKeys()).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) return settingsFailed(r);
+      setAccountStatus('Passkey added: it signs you in too.');
       return loadAccountSettings();
     });
   }
@@ -35875,6 +35909,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       var btn = ev.target.closest('[data-remove-passkey]');
       if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
     });
+    el('accountAddPasskeyBtn').addEventListener('click', addAccountPasskey);
     el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
     el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
     el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
