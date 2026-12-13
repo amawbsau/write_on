@@ -93,6 +93,7 @@ var DOM = [
   'tests/lab.e2e.test.js',
   'tests/brief.e2e.test.js',
   'tests/claims.e2e.test.js',
+  'tests/verify.e2e.test.js',
   'tests/marketing-checks.e2e.test.js',
   'tests/jargon.e2e.test.js',
   'tests/rhythm.e2e.test.js',
