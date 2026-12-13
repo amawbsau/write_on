@@ -197,9 +197,13 @@ test('offline, the takes list offers ?? Suggest only when the offline generator 
   alts[0].click();
   assert.equal(offered(ctx, 'altPopover'), true);
   assert.equal(offered(ctx, 'altAiSuggestBtn'), false, 'no synonym for “garden”');
+  var input = ctx.doc.getElementById('altNewInput');
+  assert.equal(input.placeholder, 'Add another take', 'the add box doesn\'t offer ?? when it has nothing (#21, U11b)');
   ctx.doc.querySelectorAll('.wo-alt')[1].click();
   assert.equal(offered(ctx, 'altAiSuggestBtn'), true, '“quiet” has synonyms');
+  assert.equal(input.placeholder, 'Add another take, or ?? to ask for one');
   setUpAi(ctx);
   ctx.doc.querySelectorAll('.wo-alt')[0].click();
   assert.equal(offered(ctx, 'altAiSuggestBtn'), true, 'with AI set up, ?? is always offered');
+  assert.equal(input.placeholder, 'Add another take, or ?? to ask for one');
 });

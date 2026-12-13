@@ -143,7 +143,16 @@
     return ai || (offline || []).length > 0;
   }
 
+  /**
+   * The add box's placeholder: it mentions ?? only when ?? has a take to offer (issue #21, U11b;
+   * #22's rule that nothing unavailable is shown).
+   */
+  function addPlaceholder(offered) {
+    return offered ? 'Add another take, or ?? to ask for one' : 'Add another take';
+  }
+
   var WriteOnAlternatives = {
+    addPlaceholder: addPlaceholder,
     GAP: GAP,
     MARGIN: MARGIN,
     ARROW_INSET: ARROW_INSET,
