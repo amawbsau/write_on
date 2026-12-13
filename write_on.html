@@ -5706,8 +5706,9 @@ html[data-high-contrast="on"] select:focus-visible {
   text-transform: uppercase;
 }
 .wo-mobile-group-label:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
-/* The sheet's entries in full ink, a little larger than the titles above them (slice U6). */
-#mobileActions .wo-btn-ghost { color: var(--wo-ink); font-weight: 500; font-size: 16px; }
+/* The sheet's entries in full ink, a little larger than the titles above them (slice U6). In a
+ * sheet narrower than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
+#mobileActions .wo-btn-ghost { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
 
 /* The iPad (slice 14). By touch, every control is a 44 x 44 target at every width; the touch
  * rules above and the tablet "More" button's 34 px come first, so these win. In a home-screen
