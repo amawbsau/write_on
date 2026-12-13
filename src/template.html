@@ -48,7 +48,11 @@
           aria-label="Document title"
           placeholder="Document title…"
         />
-        <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite">Saved</span>
+        <!-- Slice U1: a quiet dot while all is well, words only when the writer should act; the popout says more. -->
+        <span class="wo-save-wrap">
+          <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite" tabindex="0" aria-describedby="saveStatusTip">Saved</span>
+          <span id="saveStatusTip" class="wo-save-tip" role="tooltip"></span>
+        </span>
       </div>
 
       <div class="wo-topbar-right">

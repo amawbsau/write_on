@@ -85,7 +85,23 @@
   };
 
   function needs(text, title, act) {
-    return { tone: 'needs', text: text, title: title || '', act: act || null };
+    return { tone: 'needs', text: text, title: title || '', act: act || null, detail: [title || text] };
+  }
+
+  function clock(at) {
+    return ('0' + at.getHours()).slice(-2) + ':' + ('0' + at.getMinutes()).slice(-2);
+  }
+
+  var SYNC_LINES = {
+    failed: 'Not synced just now; it will try again by itself',
+    offline: 'Offline, with nothing waiting to sync'
+  };
+
+  /** The calm popout's sync line: when it last synced, or why it didn't; nothing while not signed in. */
+  function syncLine(sync) {
+    if (!sync) return '';
+    if (sync.status === 'ok') return 'Synced to your account' + (sync.at ? ' at ' + clock(sync.at) : '');
+    return SYNC_LINES[sync.status] || '';
   }
 
   /** What the sync asks of the writer, or null: signed out, a draft kept twice, offline with changes waiting. */
@@ -107,13 +123,17 @@
    * 'recovery' | 'failed', text, title }; `sync` is the last pass, { status, waiting, kept }, or
    * null. While all is well it is calm, one muted state with its words; a failed save, a full store
    * (saved only to the recovery store) or what the sync asks of the writer comes forward. Gives
-   * { tone: 'calm' | 'needs', text, title, act: 'retry' | 'account' | 'drafts' | null }.
+   * { tone: 'calm' | 'needs', text, title, act: 'retry' | 'account' | 'drafts' | null, detail }:
+   * `detail` is the lines of the dot's popout (where the draft is saved and when it last synced,
+   * or what is wrong). `sync.at`, a Date, is when the last pass ended.
    */
   function saveStatus(save, sync) {
     var s = save || {};
     if (s.state === 'failed') return needs(s.text, s.title, 'retry');
     if (s.state === 'recovery') return needs(s.text, s.title, null);
-    return syncNeeds(sync) || { tone: 'calm', text: s.text || '', title: s.title || '', act: null };
+    var text = s.text || '';
+    var detail = [text, syncLine(sync)].filter(Boolean);
+    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: detail };
   }
 
   /**

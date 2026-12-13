@@ -2285,6 +2285,8 @@ VIEW_BAND.forEach(function (width) {
       } else {
         await s.page.focus('#docTitleInput');
         await s.page.keyboard.press('Tab');
+        assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'saveStatus', 'the save status\'s dot comes after the title (U1: focus shows its popout)');
+        await s.page.keyboard.press('Tab');
       }
       var order = [];
       for (var i = 0; i < 3; i += 1) {
@@ -2653,4 +2655,46 @@ test('typing a long paragraph on a phone with the keyboard open keeps the caret 
       await s.context.close();
     }
   });
+});
+
+test('on a desktop the save status is the same quiet dot, its popout says where the draft is saved, and words show only for a problem', async function () {
+  var s = await openApp(DESKTOP);
+  try {
+    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    await s.page.keyboard.press('End');
+    await s.page.keyboard.type(' More.');
+    await s.page.waitForFunction(function () { return document.getElementById('saveStatus').textContent === 'Saved locally'; });
+    var dot = await s.page.$eval('#saveStatus', function (n) {
+      var r = n.getBoundingClientRect();
+      return { w: r.width, h: r.height, size: getComputedStyle(n).fontSize, tip: getComputedStyle(document.getElementById('saveStatusTip')).display };
+    });
+    assert.ok(dot.w <= 10 && dot.h <= 10 && dot.size === '0px', 'a dot, no words: ' + JSON.stringify(dot));
+    assert.equal(dot.tip, 'none', 'the popout waits for a hover');
+
+    await s.page.hover('#saveStatus');
+    var tip = await s.page.$eval('#saveStatusTip', function (n) {
+      var r = n.getBoundingClientRect();
+      return { shown: getComputedStyle(n).display, text: n.textContent, left: r.left, right: r.right, top: r.top, vw: innerWidth,
+        statusBottom: document.getElementById('saveStatus').getBoundingClientRect().bottom };
+    });
+    assert.equal(tip.shown, 'block');
+    assert.equal(tip.text, 'Saved locally');
+    assert.ok(tip.left >= 0 && tip.right <= tip.vw && tip.top > tip.statusBottom, 'under the dot, on screen: ' + JSON.stringify(tip));
+    await s.page.mouse.move(0, 500);
+
+    await s.page.evaluate(function () {
+      Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
+      IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+    });
+    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    await s.page.keyboard.type('!');
+    await s.page.waitForFunction(function () { return /Save failed/.test(document.getElementById('saveStatus').textContent); });
+    var words = await s.page.$eval('#saveStatus', function (n) { return { w: n.getBoundingClientRect().width, size: getComputedStyle(n).fontSize }; });
+    assert.ok(words.w > 60 && words.size === '11px', 'a problem shows in words: ' + JSON.stringify(words));
+    assert.equal(await s.page.$eval('#saveStatus', function (n) { return n.scrollWidth <= n.clientWidth; }), true, 'all its words, not cut off');
+    await s.page.focus('#saveStatus');
+    assert.match(await s.page.textContent('#saveStatusTip'), /not persisted/, 'and its popout explains');
+  } finally {
+    await s.context.close();
+  }
 });

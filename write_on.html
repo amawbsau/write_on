@@ -624,18 +624,73 @@ body {
   border-color: var(--wo-accent);
 }
 
+/* Slice U1: while all is well (saving, saved, synced) the status is a quiet dot, the same colour
+ * as you type, on a desktop as on a phone; its words are still read out, and its popout
+ * (#saveStatusTip, on hover or focus) says where the draft is saved and when it last synced. */
+.wo-save-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 20px;
+  min-height: 28px;
+}
+
 .wo-save-status {
-  font-size: 11px;
-  color: var(--wo-ink-soft);
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  max-width: 10px;
+  border-radius: 50%;
+  font-size: 0;
+  color: transparent;
+  background: var(--wo-ink-soft);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
-  flex-shrink: 0;
+  cursor: default;
 }
 
-/* Slice U1: while all is well (saving, saved, synced) the status is one muted state, the same
- * colour and no mark coming and going as you type; its words are still read out. */
+.wo-save-status:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 3px;
+}
+
+.wo-save-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  min-width: 160px;
+  max-width: 280px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 9px;
+  box-shadow: var(--wo-shadow-lg);
+  padding: 8px 11px;
+  font: 500 12px/1.45 var(--wo-font-sans);
+  color: var(--wo-ink);
+  white-space: normal;
+  z-index: 60;
+  display: none;
+  pointer-events: none;
+}
+
+.wo-save-tip > div + div {
+  margin-top: 2px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-save-status:focus + .wo-save-tip {
+  display: block;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-save-wrap:hover .wo-save-tip { display: block; }
+}
+
 
 .wo-places-group {
   display: flex;
@@ -5220,7 +5275,8 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-drafts-search,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
-  .wo-save-status { max-width: 78px; font-size: 10px; }
+  .wo-save-wrap { flex: 0 1 auto; min-width: 44px; min-height: 44px; }
+  .wo-save-tip { left: auto; right: 0; transform: none; }
   .wo-topbar-right { gap: 5px; }
   #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   .wo-page-sheet { padding-left: 52px; }
@@ -5247,9 +5303,16 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-page-footer-actions .wo-hint-inline { display: none; }
 }
 
-/* Only a state the writer should act on comes forward (Toolbar.saveStatus): a failed save, a full
- * store, signed out by the server, a draft kept twice, offline with changes waiting. */
+/* Only a state the writer should act on comes forward, in words (Toolbar.saveStatus): a failed
+ * save, a full store, signed out by the server, a draft kept twice, offline with changes waiting. */
 .wo-save-status.is-needs {
+  flex: 0 1 auto;
+  width: auto;
+  height: auto;
+  max-width: 220px;
+  border-radius: 0;
+  font-size: 11px;
+  background: none;
   color: var(--wo-danger);
   font-weight: 700;
   cursor: pointer;
@@ -5340,30 +5403,8 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
   #publishModalBtn { min-height: 44px; flex-shrink: 0; }
-  /* Calm, a quiet dot that keeps its colour; needing the writer, words in a clear colour (slice U1). */
-  .wo-save-status {
-    flex: 0 0 10px;
-    width: 10px;
-    height: 10px;
-    max-width: 10px;
-    border-radius: 50%;
-    font-size: 0;
-    color: transparent;
-    text-decoration: none;
-    background: var(--wo-ink-soft);
-  }
-  .wo-save-status.is-needs {
-    flex: 0 1 auto;
-    width: auto;
-    height: auto;
-    max-width: 104px;
-    border-radius: 0;
-    font-size: 11px;
-    line-height: 44px;
-    color: var(--wo-danger);
-    text-decoration: underline;
-    background: none;
-  }
+  /* Needing the writer on a phone: the words, a 44 px target (slice U1). */
+  .wo-save-status.is-needs { max-width: 104px; line-height: 44px; }
   #accountBtn { min-width: 44px; min-height: 44px; }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
@@ -7088,7 +7129,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           aria-label="Document title"
           placeholder="Document title…"
         />
-        <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite">Saved</span>
+        <!-- Slice U1: a quiet dot while all is well, words only when the writer should act; the popout says more. -->
+        <span class="wo-save-wrap">
+          <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite" tabindex="0" aria-describedby="saveStatusTip">Saved</span>
+          <span id="saveStatusTip" class="wo-save-tip" role="tooltip"></span>
+        </span>
       </div>
 
       <div class="wo-topbar-right">
@@ -15639,7 +15684,23 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   };
 
   function needs(text, title, act) {
-    return { tone: 'needs', text: text, title: title || '', act: act || null };
+    return { tone: 'needs', text: text, title: title || '', act: act || null, detail: [title || text] };
+  }
+
+  function clock(at) {
+    return ('0' + at.getHours()).slice(-2) + ':' + ('0' + at.getMinutes()).slice(-2);
+  }
+
+  var SYNC_LINES = {
+    failed: 'Not synced just now; it will try again by itself',
+    offline: 'Offline, with nothing waiting to sync'
+  };
+
+  /** The calm popout's sync line: when it last synced, or why it didn't; nothing while not signed in. */
+  function syncLine(sync) {
+    if (!sync) return '';
+    if (sync.status === 'ok') return 'Synced to your account' + (sync.at ? ' at ' + clock(sync.at) : '');
+    return SYNC_LINES[sync.status] || '';
   }
 
   /** What the sync asks of the writer, or null: signed out, a draft kept twice, offline with changes waiting. */
@@ -15661,13 +15722,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * 'recovery' | 'failed', text, title }; `sync` is the last pass, { status, waiting, kept }, or
    * null. While all is well it is calm, one muted state with its words; a failed save, a full store
    * (saved only to the recovery store) or what the sync asks of the writer comes forward. Gives
-   * { tone: 'calm' | 'needs', text, title, act: 'retry' | 'account' | 'drafts' | null }.
+   * { tone: 'calm' | 'needs', text, title, act: 'retry' | 'account' | 'drafts' | null, detail }:
+   * `detail` is the lines of the dot's popout (where the draft is saved and when it last synced,
+   * or what is wrong). `sync.at`, a Date, is when the last pass ended.
    */
   function saveStatus(save, sync) {
     var s = save || {};
     if (s.state === 'failed') return needs(s.text, s.title, 'retry');
     if (s.state === 'recovery') return needs(s.text, s.title, null);
-    return syncNeeds(sync) || { tone: 'calm', text: s.text || '', title: s.title || '', act: null };
+    var text = s.text || '';
+    var detail = [text, syncLine(sync)].filter(Boolean);
+    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: detail };
   }
 
   /**
@@ -23530,7 +23595,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var save = state.saveShown;
     var shown = Toolbar.saveStatus(save, state.syncShown);
     statusEl.textContent = shown.text;
-    statusEl.title = shown.title;
+    var tip = el('saveStatusTip');
+    tip.innerHTML = '';
+    shown.detail.forEach(function (line) {
+      var row = document.createElement('div');
+      row.textContent = line;
+      tip.appendChild(row);
+    });
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');
@@ -34556,6 +34627,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         openPublishModal('ghost');
       });
     }
+    el('saveStatus').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      el('saveStatus').click();
+    });
     el('saveStatus').addEventListener('click', function (ev) {
       var act = el('saveStatus').getAttribute('data-act');
       if (act === 'retry') {
@@ -35940,7 +36016,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
     if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
     var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
-    noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept });
+    noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date() });
     if (run.status === 'signedOut') {
       serverSignedOut();
       showToast(Sync.message(run, new Date()));

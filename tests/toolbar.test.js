@@ -85,9 +85,9 @@ test('where the keyboard resizes the page (Chromium on Android), the bar is not 
 // forward only when the writer should act.
 test('while all is well the save status is calm, with its words kept for screen readers', function () {
   assert.deepEqual(Toolbar.saveStatus({ state: 'saving', text: 'Saving…', title: '' }, null),
-    { tone: 'calm', text: 'Saving…', title: '', act: null });
+    { tone: 'calm', text: 'Saving…', title: '', act: null, detail: ['Saving…'] });
   assert.deepEqual(Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '' }, { status: 'ok', waiting: false, kept: [] }),
-    { tone: 'calm', text: 'Saved locally', title: '', act: null });
+    { tone: 'calm', text: 'Saved locally', title: '', act: null, detail: ['Saved locally', 'Synced to your account'] });
   var syncFailedOnce = Toolbar.saveStatus({ state: 'saved', text: 'notes.md', title: '' }, { status: 'failed', waiting: true, kept: [] });
   assert.equal(syncFailedOnce.tone, 'calm', 'a sync that will try again by itself asks nothing of the writer');
   assert.equal(Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '' }, { status: 'offline', waiting: false, kept: [] }).tone, 'calm',
@@ -97,7 +97,7 @@ test('while all is well the save status is calm, with its words kept for screen 
 
 test('a failed save or a full store comes forward, the failure first', function () {
   var failed = Toolbar.saveStatus({ state: 'failed', text: 'Save failed — click to retry', title: 'Not persisted.' }, { status: 'signedOut', waiting: true, kept: [] });
-  assert.deepEqual(failed, { tone: 'needs', text: 'Save failed — click to retry', title: 'Not persisted.', act: 'retry' });
+  assert.deepEqual(failed, { tone: 'needs', text: 'Save failed — click to retry', title: 'Not persisted.', act: 'retry', detail: ['Not persisted.'] });
   var full = Toolbar.saveStatus({ state: 'recovery', text: 'Saved to recovery store', title: 'Primary storage was unavailable.' }, null);
   assert.equal(full.tone, 'needs');
   assert.equal(full.text, 'Saved to recovery store');
@@ -136,4 +136,18 @@ test('the caret stays in view: scrolled just enough, with a margin, below the to
   assert.equal(Toolbar.caretScroll(null, view, 40), 0, 'no caret: nothing');
   assert.equal(Toolbar.caretScroll({ top: 0, bottom: 0 }, view, 40), 0, 'an unmeasured caret: nothing');
   assert.equal(Toolbar.caretScroll({ top: 100, bottom: 400 }, { top: 58, bottom: 200 }, 40), 240, 'too tall to fit: its foot wins');
+});
+
+test('the calm dot\'s popout says where the draft is saved and when it last synced (U1, the desktop as the phone)', function () {
+  var saved = { state: 'saved', text: 'Saved locally', title: '' };
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'ok', kept: [], at: new Date(2026, 11, 13, 9, 5) }).detail,
+    ['Saved locally', 'Synced to your account at 09:05']);
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'failed', kept: [] }).detail,
+    ['Saved locally', 'Not synced just now; it will try again by itself']);
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'offline', waiting: false, kept: [] }).detail,
+    ['Saved locally', 'Offline, with nothing waiting to sync']);
+  assert.deepEqual(Toolbar.saveStatus(saved, null).detail, ['Saved locally'], 'not signed in: no sync line');
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'odd', kept: [] }).detail, ['Saved locally']);
+  var full = Toolbar.saveStatus({ state: 'recovery', text: 'Saved to recovery store', title: '' }, null);
+  assert.deepEqual(full.detail, ['Saved to recovery store'], 'a needs-you state without a title explains itself');
 });

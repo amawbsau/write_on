@@ -410,18 +410,73 @@ body {
   border-color: var(--wo-accent);
 }
 
+/* Slice U1: while all is well (saving, saved, synced) the status is a quiet dot, the same colour
+ * as you type, on a desktop as on a phone; its words are still read out, and its popout
+ * (#saveStatusTip, on hover or focus) says where the draft is saved and when it last synced. */
+.wo-save-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 20px;
+  min-height: 28px;
+}
+
 .wo-save-status {
-  font-size: 11px;
-  color: var(--wo-ink-soft);
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  max-width: 10px;
+  border-radius: 50%;
+  font-size: 0;
+  color: transparent;
+  background: var(--wo-ink-soft);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
-  flex-shrink: 0;
+  cursor: default;
 }
 
-/* Slice U1: while all is well (saving, saved, synced) the status is one muted state, the same
- * colour and no mark coming and going as you type; its words are still read out. */
+.wo-save-status:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 3px;
+}
+
+.wo-save-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  min-width: 160px;
+  max-width: 280px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 9px;
+  box-shadow: var(--wo-shadow-lg);
+  padding: 8px 11px;
+  font: 500 12px/1.45 var(--wo-font-sans);
+  color: var(--wo-ink);
+  white-space: normal;
+  z-index: 60;
+  display: none;
+  pointer-events: none;
+}
+
+.wo-save-tip > div + div {
+  margin-top: 2px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-save-status:focus + .wo-save-tip {
+  display: block;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-save-wrap:hover .wo-save-tip { display: block; }
+}
+
 
 .wo-places-group {
   display: flex;
@@ -5006,7 +5061,8 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-drafts-search,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
-  .wo-save-status { max-width: 78px; font-size: 10px; }
+  .wo-save-wrap { flex: 0 1 auto; min-width: 44px; min-height: 44px; }
+  .wo-save-tip { left: auto; right: 0; transform: none; }
   .wo-topbar-right { gap: 5px; }
   #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   .wo-page-sheet { padding-left: 52px; }
@@ -5033,9 +5089,16 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-page-footer-actions .wo-hint-inline { display: none; }
 }
 
-/* Only a state the writer should act on comes forward (Toolbar.saveStatus): a failed save, a full
- * store, signed out by the server, a draft kept twice, offline with changes waiting. */
+/* Only a state the writer should act on comes forward, in words (Toolbar.saveStatus): a failed
+ * save, a full store, signed out by the server, a draft kept twice, offline with changes waiting. */
 .wo-save-status.is-needs {
+  flex: 0 1 auto;
+  width: auto;
+  height: auto;
+  max-width: 220px;
+  border-radius: 0;
+  font-size: 11px;
+  background: none;
   color: var(--wo-danger);
   font-weight: 700;
   cursor: pointer;
@@ -5126,30 +5189,8 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
   #publishModalBtn { min-height: 44px; flex-shrink: 0; }
-  /* Calm, a quiet dot that keeps its colour; needing the writer, words in a clear colour (slice U1). */
-  .wo-save-status {
-    flex: 0 0 10px;
-    width: 10px;
-    height: 10px;
-    max-width: 10px;
-    border-radius: 50%;
-    font-size: 0;
-    color: transparent;
-    text-decoration: none;
-    background: var(--wo-ink-soft);
-  }
-  .wo-save-status.is-needs {
-    flex: 0 1 auto;
-    width: auto;
-    height: auto;
-    max-width: 104px;
-    border-radius: 0;
-    font-size: 11px;
-    line-height: 44px;
-    color: var(--wo-danger);
-    text-decoration: underline;
-    background: none;
-  }
+  /* Needing the writer on a phone: the words, a 44 px target (slice U1). */
+  .wo-save-status.is-needs { max-width: 104px; line-height: 44px; }
   #accountBtn { min-width: 44px; min-height: 44px; }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */

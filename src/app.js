@@ -334,7 +334,13 @@
     var save = state.saveShown;
     var shown = Toolbar.saveStatus(save, state.syncShown);
     statusEl.textContent = shown.text;
-    statusEl.title = shown.title;
+    var tip = el('saveStatusTip');
+    tip.innerHTML = '';
+    shown.detail.forEach(function (line) {
+      var row = document.createElement('div');
+      row.textContent = line;
+      tip.appendChild(row);
+    });
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');
@@ -11360,6 +11366,11 @@
         openPublishModal('ghost');
       });
     }
+    el('saveStatus').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      el('saveStatus').click();
+    });
     el('saveStatus').addEventListener('click', function (ev) {
       var act = el('saveStatus').getAttribute('data-act');
       if (act === 'retry') {
@@ -12744,7 +12755,7 @@
     }
     if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
     var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
-    noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept });
+    noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date() });
     if (run.status === 'signedOut') {
       serverSignedOut();
       showToast(Sync.message(run, new Date()));
