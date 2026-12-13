@@ -100,8 +100,8 @@
   }
 
   // The inline runs the editor renders (src/core.js, createInlineRunRegex; tests/find.test.js
-  // keeps the two the same): code, equations, images, bold and italic.
-  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
+  // keeps the two the same): code, equations, images, links, bold and italic.
+  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
 
   // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
   // a new thought ([words]{.newthought}) shows its words without its marks (writing help 14).
@@ -114,8 +114,13 @@
     return /^(\*\*\*|\*\*|\*|__|_|`)/.exec(token)[0].length;
   }
 
+  // A link's words show; its [ is a mark and its ](address) is never searched, so Replace all can't break it.
+  var LINK_TAIL = /\]\([^()\s]+\)$/;
+
   function hiddenRun(s, e, token) {
     if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
+    if (tail) return [{ start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true }];
     var d = markLength(token);
     if (d < 0) return [{ start: s, end: e, atom: true }];
     return [{ start: s, end: s + d }, { start: e - d, end: e }];

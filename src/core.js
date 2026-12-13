@@ -9,7 +9,13 @@
 
   var Guides = root.WriteOnGuides || (typeof require === 'function' ? require('./style-guides.js') : null);
   var Publish = root.WriteOnPublish || (typeof require === 'function' ? require('./publishing.js') : null);
-  var Notes = root.WriteOnNotes || require('./notes.js');
+  var Notes = sibling('WriteOnNotes', './notes.js');
+  var Links = sibling('WriteOnLinks', './links.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
 
   var ID_SEQ = 0;
   function nextId(prefix) {
@@ -290,7 +296,7 @@
    * ------------------------------------------------------------------------*/
 
   function createInlineRunRegex() {
-    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
+    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
   }
 
   function getInlineRunDelimiter(token) {
@@ -298,13 +304,25 @@
     if (token.startsWith('`') && token.endsWith('`')) return '`';
     if (token.startsWith('$$') && token.endsWith('$$')) return '';
     if (token.startsWith('$') && token.endsWith('$')) return '';
-    if (token.startsWith('![')) return '';
+    if (token.startsWith('![') || token.startsWith('[')) return '';
     if (token.startsWith('***') && token.endsWith('***')) return '***';
     if (token.startsWith('**') && token.endsWith('**')) return '**';
     if (token.startsWith('__') && token.endsWith('__')) return '__';
     if (token.startsWith('*') && token.endsWith('*')) return '*';
     if (token.startsWith('_') && token.endsWith('_')) return '_';
     return '';
+  }
+
+  /** Push a run, cut at its links: each link a run of its own words with link and href, keeping the run's bold or italic. */
+  function pushLinkedRuns(runs, run) {
+    Links.split(run.text).forEach(function (part) {
+      var piece = Object.assign({}, run, { text: part.text });
+      if (part.href) {
+        piece.link = true;
+        piece.href = part.href;
+      }
+      runs.push(piece);
+    });
   }
 
   function parseInlineRuns(text) {
@@ -332,18 +350,20 @@
         } else {
           runs.push({ text: token });
         }
+      } else if (token.startsWith('[')) {
+        pushLinkedRuns(runs, { text: token });
       } else if (token.startsWith('***') && token.endsWith('***')) {
-        runs.push({ text: token.slice(3, -3), bold: true, italic: true });
+        pushLinkedRuns(runs, { text: token.slice(3, -3), bold: true, italic: true });
       } else if (
         (token.startsWith('**') && token.endsWith('**')) ||
         (token.startsWith('__') && token.endsWith('__'))
       ) {
-        runs.push({ text: token.slice(2, -2), bold: true });
+        pushLinkedRuns(runs, { text: token.slice(2, -2), bold: true });
       } else if (
         (token.startsWith('*') && token.endsWith('*')) ||
         (token.startsWith('_') && token.endsWith('_'))
       ) {
-        runs.push({ text: token.slice(1, -1), italic: true });
+        pushLinkedRuns(runs, { text: token.slice(1, -1), italic: true });
       } else {
         runs.push({ text: token });
       }
@@ -363,6 +383,7 @@
     return parseInlineRuns(text)
       .map(function (r) {
         if (r.image) return r.alt || '';
+        if (r.link) return stripMarkdownFormatting(r.text);
         return r.text;
       })
       .join('');
@@ -1160,9 +1181,11 @@
             '</w:t></w:r>'
           );
         }
+        var linkRel = mediaCollector ? docxLinkRel(mediaCollector, r) : '';
         var rPr = '';
-        if (r.bold || r.italic || r.code) {
+        if (r.bold || r.italic || r.code || linkRel) {
           rPr += '<w:rPr>';
+          if (linkRel) rPr += '<w:rStyle w:val="Hyperlink"/>';
           if (r.bold) rPr += '<w:b/>';
           if (r.italic) rPr += '<w:i/>';
           if (r.code) {
@@ -1171,9 +1194,27 @@
           }
           rPr += '</w:rPr>';
         }
-        return '<w:r>' + rPr + '<w:t xml:space="preserve">' + escapeXml(r.text) + '</w:t></w:r>';
+        var runXml = '<w:r>' + rPr + '<w:t xml:space="preserve">' + escapeXml(r.link ? stripMarkdownFormatting(r.text) : r.text) + '</w:t></w:r>';
+        return linkRel ? '<w:hyperlink r:id="' + linkRel + '" w:history="1">' + runXml + '</w:hyperlink>' : runXml;
       })
       .join('');
+  }
+
+  /** A link run's relationship id in the Word file (its address kept for the relationships part), or '' when it isn't a safe link. */
+  function docxLinkRel(mediaCollector, r) {
+    var href = r.link ? Links.safeHref(r.href) : '';
+    if (!href) return '';
+    if (!mediaCollector.links) mediaCollector.links = [];
+    mediaCollector.links.push(href);
+    return 'rIdLink' + mediaCollector.links.length;
+  }
+
+  /** The Word relationships for the links collected while writing the body. */
+  function docxLinkRels(links) {
+    return (links || []).map(function (href, i) {
+      return '<Relationship Id="rIdLink' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' +
+        escapeXml(href) + '" TargetMode="External"/>';
+    }).join('');
   }
 
   function exportDocxBytes(doc) {
@@ -1291,6 +1332,7 @@
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' +
       imageRels +
+      docxLinkRels(mediaCollector.links) +
       (footnotes.length ? Notes.DOCX_PART.relationship : '') +
       '</Relationships>';
 
@@ -1316,6 +1358,7 @@
       '<w:rPr><w:i/><w:color w:val="4A4741"/></w:rPr></w:style>' +
       '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/>' +
       '<w:pPr><w:ind w:left="540" w:hanging="270"/><w:spacing w:after="100" w:line="320" w:lineRule="auto"/></w:pPr></w:style>' +
+      '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="1F5F99"/><w:u w:val="single"/></w:rPr></w:style>' +
       '</w:styles>';
 
     var olNumDefs = (extraOlNums.length > 0 ? extraOlNums : [2])
@@ -1399,14 +1442,29 @@
         if (r.image) {
           return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
         }
-        var esc = escapeLatex(r.text);
-        if (r.code) return '\\texttt{' + esc + '}';
-        if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
-        if (r.bold) return '\\textbf{' + esc + '}';
-        if (r.italic) return '\\emph{' + esc + '}';
-        return esc;
+        if (r.link) return latexLink(r);
+        return latexStyled(r, escapeLatex(r.text));
       })
       .join('');
+  }
+
+  /** A run's escaped words in its style: code, bold, italic or both. */
+  function latexStyled(r, esc) {
+    if (r.code) return '\\texttt{' + esc + '}';
+    if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
+    if (r.bold) return '\\textbf{' + esc + '}';
+    if (r.italic) return '\\emph{' + esc + '}';
+    return esc;
+  }
+
+  /** A link run in LaTeX: \\href to a safe address (its \\, %, # and braces escaped), else its words. */
+  function latexLink(r) {
+    var words = escapeLatex(stripMarkdownFormatting(r.text));
+    if (r.bold) words = '\\textbf{' + words + '}';
+    if (r.italic) words = '\\emph{' + words + '}';
+    var href = Links.safeHref(r.href);
+    if (!href) return words;
+    return '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
   }
 
   /** The article's LaTeX for text with notes: side notes as footnotes, margin notes in \\marginpar. */

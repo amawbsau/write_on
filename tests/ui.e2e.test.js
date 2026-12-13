@@ -762,7 +762,8 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
   doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
   assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#070a1e');
 
-  // 2. Selection toolbar places BELOW selection on touch, touchstart preserves selection, and More button opens context menu
+  // 2. Selection toolbar places ABOVE the selection on touch (slice M1, the owner's phone: clear of the
+  // selection handles below it; below only when there is no room), touchstart preserves selection, and More opens the menu
   var firstPara = doc.querySelectorAll('.wo-block[data-type="p"] .wo-editable')[0];
   var sel = win.getSelection();
   var r = doc.createRange();
@@ -774,7 +775,8 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
 
   var toolbar = doc.getElementById('selectionToolbar');
   assert.ok(!toolbar.classList.contains('wo-hidden'));
-  assert.ok(parseInt(toolbar.style.top, 10) >= 150, 'Touch selection toolbar should open below selection (' + toolbar.style.top + ')');
+  assert.ok(parseInt(toolbar.style.top, 10) + 34 <= 120, 'Touch selection toolbar should open above the selection (' + toolbar.style.top + ')');
+  assert.ok(toolbar.classList.contains('is-touch'), 'the touch toolbar');
 
   var tsEv = new win.Event('touchstart', { bubbles: true, cancelable: true });
   doc.getElementById('selAltBtn').dispatchEvent(tsEv);

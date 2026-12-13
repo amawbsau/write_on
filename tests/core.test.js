@@ -1071,6 +1071,8 @@ test('testGhostConnection validates API key on /posts/ and executeHttpRequest re
       Object: Object
     };
     ctx.globalThis = ctx;
+    // The page loads links.js before publishing.js (scripts/build-single-html.js).
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'links.js'), 'utf8'), ctx);
     vm.runInNewContext(pubSrc, ctx);
     return ctx.WriteOnPublish;
   }
