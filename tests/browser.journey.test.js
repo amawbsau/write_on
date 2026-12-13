@@ -3388,6 +3388,117 @@ test('on a phone, the idea tools fit the screen, read in all five themes, and Es
   }
 });
 
+// Clear writing and marketing, CM10 (issue #42): the proof shelf, customer words and swipe file are
+// three tabs of the idea tools, kept as settings. On a phone each fits the screen and reads well in
+// every theme, entries typed into them are kept across a reload, and a claim's card offers the
+// proof kept.
+test('on a phone, the proof shelf, customer words and swipe file fit, read in all five themes, and are kept across a reload', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    var where = themes[t];
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await page.evaluate(function () {
+        var App = window.WriteOnApp;
+        var draft = window.WriteOnCore.parseWorkingMarkdown('# Elm Road\n\nWe are the best Passivhaus designers in Wales.\n\n' +
+          'The windows are triple glazed with a U-value of 0.8 W/m²K.\n', { title: 'Elm Road' });
+        draft.meta = { clearWriting: true, brief: { problem: 'We dread the winter bills' } };
+        App.getState().docs.unshift(draft);
+        App.switchDraft(draft.id);
+        App.toggleLabDrawer(true);
+      });
+      await page.click('#labIdeasBtn');
+      await page.waitForSelector('#ideasModal:not(.wo-hidden)');
+      await page.click('[data-ideas-tab="proof"]');
+      await page.selectOption('#proofKind', 'certification');
+      await page.fill('#proofText', 'Certified Passivhaus by the PHI, 2024.');
+      await page.fill('#proofSource', 'PHI certificate');
+      await page.click('#proofSaveBtn');
+      await page.waitForSelector('#proofList .wo-shelf-item');
+      await page.click('[data-ideas-tab="words"]');
+      await page.fill('#wordsNotes', 'Cold in the morning. Always cold in the morning.');
+      await page.click('#wordsRecurring button');
+      await page.waitForSelector('#wordsList .wo-shelf-item');
+      await page.click('[data-ideas-tab="swipe"]');
+      await page.fill('#swipeText', 'At 60 miles an hour the loudest noise comes from the electric clock.');
+      await page.fill('#swipeNote', 'Ogilvy');
+      await page.click('#swipeSaveBtn');
+      await page.waitForSelector('#swipeList .wo-shelf-item');
+      var looks = [];
+      var panels = [['proof', ['#proofList .wo-shelf-text', '#proofList .wo-shelf-line', '#ideasProof label', '#ideasTabProof']],
+        ['words', ['#wordsProblem', '#wordsList .wo-shelf-text', '#ideasWords > label', '#ideasTabWords']],
+        ['swipe', ['#swipeList .wo-shelf-text', '#swipeList .wo-shelf-line', '#ideasTabSwipe']]];
+      for (var p = 0; p < panels.length; p += 1) {
+        await page.click('[data-ideas-tab="' + panels[p][0] + '"]');
+        looks.push(await page.evaluate(lookAt, { box: '#ideasModal .wo-modal', selectors: panels[p][1] }));
+      }
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#ideasModal.wo-hidden', { state: 'attached' });
+      await page.waitForSelector('#labFindingsList [data-lens="claims"] .wo-shelf-offer .wo-shelf-offered');
+      looks.push(await page.evaluate(lookAt, {
+        box: '#labFindingsList [data-lens="claims"] .wo-shelf-offer',
+        selectors: ['[data-lens="claims"] .wo-shelf-offer-title', '[data-lens="claims"] .wo-shelf-offer .wo-shelf-text',
+          '[data-lens="claims"] .wo-shelf-offer .wo-shelf-line', '[data-lens="benefits"] .wo-shelf-offer .wo-shelf-text']
+      }));
+      looks.forEach(function (look, i) {
+        var name = (panels[i] || ['the claim card'])[0];
+        assert.ok(look.fits, where + ', ' + name + ': inside the screen');
+        look.contrasts.forEach(function (c) {
+          assert.ok(c.ratio >= 4.5, where + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+        });
+      });
+      await page.waitForTimeout(300);
+      await reload(page);
+      var kept = await page.evaluate(function () {
+        var s = window.WriteOnApp.getState().settings;
+        return { proof: s.proofShelf, words: s.customerWords, swipe: s.swipeFile };
+      });
+      assert.deepEqual(kept, {
+        proof: [{ kind: 'certification', text: 'Certified Passivhaus by the PHI, 2024.', source: 'PHI certificate' }],
+        words: ['cold in the morning'],
+        swipe: [{ text: 'At 60 miles an hour the loudest noise comes from the electric clock.', note: 'Ogilvy' }]
+      }, where + ': the shelves are kept across a reload');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+/** In the page: whether the box fits the screen, and each selector's text contrast on what is under it. */
+function lookAt(a) {
+  function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+  function lum(c) {
+    return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+      .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  }
+  function contrast(x, y) { var m = lum(x), n = lum(y); return (Math.max(m, n) + 0.05) / (Math.min(m, n) + 0.05); }
+  function background(node) {
+    for (var n = node; n; n = n.parentElement) {
+      var bg = getComputedStyle(n).backgroundColor;
+      if (bg && bg !== 'transparent' && !/^rgba\(/.test(bg)) return bg; // a wash is see-through: read what is under it
+    }
+    return 'rgb(255, 255, 255)';
+  }
+  var box = document.querySelector(a.box).getBoundingClientRect();
+  return {
+    fits: box.width > 0 && box.left >= 0 && box.right <= window.innerWidth && document.documentElement.scrollWidth <= window.innerWidth,
+    contrasts: a.selectors.map(function (s) {
+      var n = document.querySelector(s);
+      return { id: s, ratio: n ? contrast(getComputedStyle(n).color, background(n)) : 0 };
+    })
+  };
+}
+
 // Slice U7 (issue #21), reported from an iPad in Midnight blue at 1180 px: "Try a shorter take" on
 // a long sentence with formatting in it opens the paragraph's takes, each a textarea that grows to
 // its lines. Midnight's take rows were a fixed 31.75 px, so the two takes' textareas stood centred

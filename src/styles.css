@@ -8010,6 +8010,122 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   font-size: 12px;
 }
 
+/* The shelves (issue #42, CM10): the proof shelf, customer words and the swipe file, three tabs of
+   the idea tools; and their offer on a claim's or a feature's card in the Lab. Full ink throughout. */
+.wo-shelf-form {
+  display: grid;
+  gap: 4px;
+}
+
+.wo-shelf-form label,
+#ideasWords > label {
+  font-weight: 600;
+}
+
+.wo-shelf-form textarea,
+.wo-shelf-form input,
+.wo-shelf-form select,
+#wordsNotes {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.wo-shelf-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.wo-shelf-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-shelf-list:empty {
+  display: none;
+}
+
+.wo-shelf-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+}
+
+.wo-shelf-found {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 6px 10px;
+}
+
+.wo-shelf-text {
+  font-family: var(--wo-font-serif);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.wo-shelf-line,
+.wo-shelf-phrase {
+  font-size: 12px;
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-shelf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.wo-shelf-offer {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--wo-accent);
+  border-radius: 0 6px 6px 0;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+}
+
+.wo-shelf-offer p {
+  margin: 0;
+}
+
+.wo-shelf-offer-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wo-shelf-offered {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+
+.wo-shelf-offer .wo-shelf-text {
+  font-size: 14px;
+}
+
+.wo-shelf-offer .wo-shelf-text::before {
+  content: '“';
+}
+
+.wo-shelf-offer .wo-shelf-text::after {
+  content: '”';
+}
+
+.wo-shelf-offer > .wo-btn {
+  justify-self: start;
+}
+
 /* ==========================================================================
  * Slice U9 (issue #21; the owner's decision of 13 December): the Lab never covers the page.
  * ========================================================================*/
