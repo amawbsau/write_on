@@ -312,3 +312,110 @@ test('passkeys(): the browser\'s credentials with the options parsed and the ans
   var result = await Account.signIn(Account.client(fakeFetch({ 'POST /api/auth/signin/begin': { status: 200, json: { ceremony: 'c', options: {} } } })), none);
   assert.match(result.message, /can.t use passkeys/i);
 });
+
+// Account settings (W8p): the person's passkeys, new recovery codes, signing out everywhere, the
+// export and deleting the account, each through the server's account API (server/README.md,
+// "Account and admin").
+
+test('the account settings are read from /api/account', async function () {
+  var summary = { user: { id: 'u', name: 'Ann', admin: false }, passkeys: [{ id: 'p1', createdAt: 1, usedAt: null }], recoveryCodesLeft: 7 };
+  var api = Account.client(fakeFetch({ 'GET /api/account': { status: 200, json: summary } }));
+  assert.deepEqual(await Account.settings(api), Object.assign({ ok: true }, summary));
+  var down = Account.client(fakeFetch({ 'GET /api/account': new TypeError('offline') }));
+  assert.deepEqual(await Account.settings(down), { ok: false, message: Account.failure({ status: 0 }), signedOut: false });
+});
+
+test('a 401 from any settings call says the person was signed out', async function () {
+  var gone = { status: 401, json: { error: 'not_signed_in' } };
+  var api = Account.client(fakeFetch({
+    'GET /api/account': gone,
+    'DELETE /api/account/passkey?id=p1': gone,
+    'POST /api/account/recovery-codes': gone,
+    'POST /api/account/signout-everywhere': gone,
+    'DELETE /api/account': gone
+  }));
+  var results = [await Account.settings(api), await Account.removePasskey(api, 'p1'), await Account.newRecoveryCodes(api),
+    await Account.signOutEverywhere(api), await Account.deleteAccount(api, 'Ann')];
+  results.forEach(function (r) {
+    assert.equal(r.ok, false);
+    assert.equal(r.signedOut, true);
+    assert.match(r.message, /signed out/);
+  });
+});
+
+test('removing a passkey names it in the query, and the last one is refused in words', async function () {
+  var fetchImpl = fakeFetch({
+    'DELETE /api/account/passkey?id=a%2Fb%3D': { status: 200, json: { passkeys: 1 } },
+    'DELETE /api/account/passkey?id=last': { status: 409, json: { error: 'last_passkey' } }
+  });
+  var api = Account.client(fetchImpl);
+  assert.deepEqual(await Account.removePasskey(api, 'a/b='), { ok: true, passkeys: 1 });
+  assert.equal(fetchImpl.calls[0].init.headers['X-Write-On'], '1');
+  var last = await Account.removePasskey(api, 'last');
+  assert.equal(last.ok, false);
+  assert.equal(last.signedOut, false);
+  assert.match(last.message, /only passkey/);
+});
+
+test('new recovery codes come back once, to be shown and not kept', async function () {
+  var codes = ['FAKE-CODE-0001', 'FAKE-CODE-0002'];
+  var fetchImpl = fakeFetch({ 'POST /api/account/recovery-codes': { status: 200, json: { recoveryCodes: codes } } });
+  assert.deepEqual(await Account.newRecoveryCodes(Account.client(fetchImpl)), { ok: true, recoveryCodes: codes });
+  assert.deepEqual(fetchImpl.calls[0].body, {});
+});
+
+test('signing out everywhere posts once and says how many sessions ended', async function () {
+  var fetchImpl = fakeFetch({ 'POST /api/account/signout-everywhere': { status: 200, json: { signedOut: 3 } } });
+  assert.deepEqual(await Account.signOutEverywhere(Account.client(fetchImpl)), { ok: true, signedOut: 3 });
+});
+
+test('deleting the account sends the name as typed (trimmed), and asks for it when empty', async function () {
+  var seen = [];
+  var api = Account.client(function (route, init) {
+    seen.push(JSON.parse(init.body));
+    var answers = [{ status: 200, json: { deleted: true } }, { status: 409, json: { error: 'last_admin' } }, { status: 400, json: { error: 'confirm_required' } }];
+    var a = answers[seen.length - 1];
+    return Promise.resolve({ status: a.status, text: function () { return Promise.resolve(JSON.stringify(a.json)); } });
+  });
+  assert.deepEqual(await Account.deleteAccount(api, '  Ann '), { ok: true, deleted: true });
+  assert.deepEqual(seen[0], { confirm: 'Ann' });
+  assert.match((await Account.deleteAccount(api, 'Ann')).message, /only admin/);
+  assert.match((await Account.deleteAccount(api, 'Anne')).message, /your name/);
+  var empty = await Account.deleteAccount(api, '   ');
+  assert.equal(empty.ok, false);
+  assert.match(empty.message, /your name/);
+  assert.equal(seen.length, 3, 'an empty name is never sent');
+});
+
+test('the delete button waits for the account\'s name, exactly', function () {
+  assert.equal(Account.namesAccount(' Ann ', { name: 'Ann' }), true);
+  assert.equal(Account.namesAccount('ann', { name: 'Ann' }), false);
+  assert.equal(Account.namesAccount('', { name: 'Ann' }), false);
+  assert.equal(Account.namesAccount('Ann', null), false);
+});
+
+test('the export is a plain link to the server\'s download', function () {
+  assert.equal(Account.EXPORT_ROUTE, '/api/account/export');
+});
+
+test('passkeys are listed by when they were made and last used, never by their ids', function () {
+  var day = Date.UTC(2026, 11, 12, 12);
+  var rows = Account.passkeyRows([
+    { id: 'cred-1', createdAt: day, usedAt: day + 86400000 },
+    { id: 'cred-2', createdAt: day, usedAt: null }
+  ]);
+  assert.deepEqual(rows.map(function (r) { return r.id; }), ['cred-1', 'cred-2']);
+  assert.equal(rows[0].label, 'Passkey 1');
+  assert.match(rows[0].detail, /^made 2026-12-1\d; last used 2026-12-1\d$/);
+  assert.match(rows[1].detail, /^made 2026-12-1\d; not used yet$/);
+  rows.forEach(function (r) { assert.equal(r.detail.indexOf('cred'), -1); });
+  assert.equal(rows[0].canRemove, true);
+  assert.deepEqual(Account.passkeyRows(undefined), []);
+  assert.equal(Account.passkeyRows([{ id: 'only', createdAt: day, usedAt: day }])[0].canRemove, false, 'the only passkey stays');
+});
+
+test('the recovery codes left are said in words', function () {
+  assert.match(Account.codesLeftText(0), /No recovery codes left/);
+  assert.equal(Account.codesLeftText(1), '1 recovery code left.');
+  assert.equal(Account.codesLeftText(10), '10 recovery codes left.');
+});
