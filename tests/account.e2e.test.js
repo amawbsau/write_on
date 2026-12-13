@@ -115,7 +115,8 @@ test('an invitation link opens registration, clears the link, and shows the reco
   assert.deepEqual(server.calls.filter(function (c) { return c.key === 'POST /api/auth/register/finish'; })[0].body, { ceremony: 'c1', response: { made: true } });
   assert.deepEqual(view(ctx), ['codes']);
   assert.deepEqual(Array.prototype.map.call(byId(ctx, 'accountCodesList').children, function (li) { return li.textContent; }), CODES);
-  assert.equal(byId(ctx, 'accountBtn').textContent, 'Owner');
+  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Owner');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
 
   byId(ctx, 'accountCopyCodesBtn').click();
   await settle();
@@ -163,7 +164,8 @@ test('signed out, the person signs in with a passkey; signs out; and back in wit
   byId(ctx, 'accountSignInBtn').click();
   await settle();
   assert.deepEqual(view(ctx), ['signedIn']);
-  assert.equal(byId(ctx, 'accountBtn').textContent, 'Writer');
+  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Writer');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
   assert.equal(shown(ctx, 'accountAdmin'), false, 'a writer sees no invitations');
 
   byId(ctx, 'accountSignOutBtn').click();
@@ -198,7 +200,8 @@ test('an admin makes an invitation link, copies it, sees the list, and revokes o
   }));
   var ctx = open(server);
   await ready(ctx);
-  assert.equal(byId(ctx, 'accountBtn').textContent, 'Owner');
+  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Owner');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
   byId(ctx, 'accountBtn').click();
   await settle();
   assert.deepEqual(view(ctx), ['signedIn']);
@@ -228,7 +231,8 @@ test('an admin makes an invitation link, copies it, sees the list, and revokes o
   byId(ctx, 'accountSignOutBtn').click();
   await settle();
   assert.match(byId(ctx, 'accountStatus').textContent, /500/, 'a failed sign-out says so and keeps the person signed in');
-  assert.equal(byId(ctx, 'accountBtn').textContent, 'Owner');
+  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Owner');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
   await appDom.closeApp(ctx.dom);
 });
 

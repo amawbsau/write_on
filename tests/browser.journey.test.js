@@ -111,6 +111,7 @@ test('with localStorage full, the newer recovery copy wins over the stale local 
     });
     await addParagraph(s.page, 'Newest paragraph');
     assert.equal(await s.page.textContent('#saveStatus'), 'Saved to recovery store');
+    assert.equal(await s.page.getAttribute('#saveStatus', 'class'), 'wo-save-status is-saved is-recovery is-needs', 'a full store comes forward (U1)');
     await reload(s.page);
     assert.equal(await draftsContain(s.page, 'Newest paragraph'), true);
     assert.deepEqual(s.errors, []);
@@ -1903,6 +1904,7 @@ var MORE_ITEMS = [
   ['mobileSourceBtn', function () { return window.WriteOnApp.getState().sourceMode === true; }],
   ['mobileSpineBtn', function () { return window.WriteOnApp.getState().spineView === true; }],
   ['mobileEarBtn', function () { return window.WriteOnApp.getState().earState.active === true; }],
+  ['mobileTimelapseBtn', function () { return document.getElementById('timelapseBar').checkVisibility(); }],
   ['mobileMathBtn', function () { return !document.getElementById('mathPopover').classList.contains('wo-hidden'); }],
   ['mobileFileBtn', function () { return document.getElementById('fileMenu').checkVisibility(); }],
   ['mobileSettingsBtn', function () { return document.getElementById('settingsModal').checkVisibility(); }]
@@ -1928,7 +1930,7 @@ test('on a phone, More opens a sheet in four groups above the bottom bar', async
     assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
     assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
     assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
-      'mobileImageBtn', 'mobileMathBtn', 'mobileFileBtn', 'mobileSettingsBtn'],
+      'mobileTimelapseBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileFileBtn', 'mobileSettingsBtn'],
     'Overflow, Lab and Publish are in the bars, not in More');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -2283,6 +2285,8 @@ VIEW_BAND.forEach(function (width) {
       } else {
         await s.page.focus('#docTitleInput');
         await s.page.keyboard.press('Tab');
+        assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'saveStatus', 'the save status\'s dot comes after the title (U1: focus shows its popout)');
+        await s.page.keyboard.press('Tab');
       }
       var order = [];
       for (var i = 0; i < 3; i += 1) {
@@ -2534,5 +2538,163 @@ test('in all five themes, every text in every section of Settings has a contrast
     } finally {
       await context.close();
     }
+  }
+});
+
+// Slice U1 (issue #21): a calmer top bar and writing on a phone.
+test('on a phone, the save status keeps one colour while typing and comes forward in words only when a save fails', async function () {
+  var s = await openApp(PHONE);
+  try {
+    var colours = [];
+    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    await s.page.keyboard.press('End');
+    for (var i = 0; i < 4; i += 1) {
+      await s.page.keyboard.type('word ');
+      colours.push(await s.page.$eval('#saveStatus', function (n) { return getComputedStyle(n).backgroundColor + ' ' + getComputedStyle(n).color; }));
+      await s.page.waitForTimeout(i % 2 ? 300 : 10);
+    }
+    assert.equal(new Set(colours).size, 1, 'saving and saved look the same: ' + colours.join(' | '));
+    var calm = await s.page.$eval('#saveStatus', function (n) { return { w: n.getBoundingClientRect().width, size: getComputedStyle(n).fontSize }; });
+    assert.ok(calm.w <= 10 && calm.size === '0px', 'a quiet dot: ' + JSON.stringify(calm));
+
+    await s.page.evaluate(function () {
+      Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
+      IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+    });
+    await s.page.keyboard.type('more');
+    await s.page.waitForFunction(function () { return /Save failed/.test(document.getElementById('saveStatus').textContent); });
+    var needs = await s.page.$eval('#saveStatus', function (n) {
+      var r = n.getBoundingClientRect();
+      return { w: r.width, h: r.height, right: r.right, size: getComputedStyle(n).fontSize, vw: innerWidth };
+    });
+    assert.ok(needs.w > 40 && needs.size !== '0px', 'a failed save shows words: ' + JSON.stringify(needs));
+    assert.ok(needs.right <= needs.vw && needs.h >= 44, 'inside the screen, a 44 px target: ' + JSON.stringify(needs));
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('"Write something…" shows only in the empty paragraph with the caret, in a new draft\'s first line too', async function () {
+  var s = await openApp();
+  try {
+    await s.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
+    function placeholders() {
+      return s.page.$$eval('.wo-block[data-type="p"] .wo-editable', function (list) {
+        return list.map(function (n) { return getComputedStyle(n, '::before').content; });
+      });
+    }
+    assert.deepEqual(await placeholders(), ['"Write something…"'], 'a new draft shows it where the caret starts');
+    await s.page.keyboard.press('Enter');
+    await s.page.waitForFunction(function () { return document.querySelectorAll('.wo-block[data-type="p"]').length === 2; });
+    assert.deepEqual(await placeholders(), ['none', '"Write something…"'], 'only the paragraph with the caret');
+    await s.page.click('#toolsMenuBtn');
+    assert.deepEqual(await placeholders(), ['none', '"Write something…"'], 'it stays while the caret is away in a menu');
+    await s.page.keyboard.press('Escape');
+    await s.page.click('.wo-block[data-type="p"] .wo-editable >> nth=0');
+    assert.deepEqual(await placeholders(), ['"Write something…"', 'none']);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('typing a long paragraph on a phone with the keyboard open keeps the caret in view, above the bottom bar', async function () {
+  // A short viewport stands in for the keyboard (Android resizes the page: interactive-widget=resizes-content).
+  var s = await openApp({ width: 390, height: 360 });
+  try {
+    await s.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
+    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    for (var i = 0; i < 14; i += 1) {
+      await s.page.keyboard.type('A sentence that keeps the line going on the phone. ');
+    }
+    await s.page.waitForTimeout(100);
+    var at = await s.page.evaluate(function () {
+      var range = getSelection().getRangeAt(0).cloneRange();
+      range.collapse(false);
+      var rects = range.getClientRects();
+      var caret = rects[rects.length - 1];
+      return {
+        caretTop: caret.top,
+        caretBottom: caret.bottom,
+        barTop: document.getElementById('mobileBar').getBoundingClientRect().top,
+        topbar: document.querySelector('.wo-topbar').getBoundingClientRect().bottom,
+        scrolled: document.getElementById('pageContainer').scrollTop
+      };
+    });
+    assert.ok(at.scrolled > 0, 'the page scrolled: ' + JSON.stringify(at));
+    assert.ok(at.caretBottom <= at.barTop - 20, 'the caret is above the bottom bar, with room to spare: ' + JSON.stringify(at));
+    assert.ok(at.caretTop >= at.topbar, 'and below the top bar: ' + JSON.stringify(at));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+[320, 390, 768].forEach(function (width) {
+  test('at ' + width + ' px, Overflow\'s close button keeps clear of the empty state\'s text, in every theme', async function () {
+    var s = await openApp({ width: width, height: 700 });
+    try {
+      await s.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
+      var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+      for (var t = 0; t < themes.length; t += 1) {
+        var r = await s.page.evaluate(function (theme) {
+          document.documentElement.setAttribute('data-theme', theme);
+          window.WriteOnApp.toggleOverflowDrawer(true);
+          var x = document.getElementById('closeOverflowBtn').getBoundingClientRect();
+          var empty = document.querySelector('#overflowList .wo-empty-state');
+          var range = document.createRange();
+          range.selectNodeContents(empty);
+          var hits = Array.prototype.filter.call(range.getClientRects(), function (b) {
+            return b.left < x.right && b.right > x.left && b.top < x.bottom && b.bottom > x.top;
+          });
+          return { hits: hits.length, x: [x.left, x.top, x.right, x.bottom] };
+        }, themes[t]);
+        assert.equal(r.hits, 0, themes[t] + ': the × overlaps no line of the text ' + JSON.stringify(r));
+      }
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('on a desktop the save status is the same quiet dot, its popout says where the draft is saved, and words show only for a problem', async function () {
+  var s = await openApp(DESKTOP);
+  try {
+    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    await s.page.keyboard.press('End');
+    await s.page.keyboard.type(' More.');
+    await s.page.waitForFunction(function () { return document.getElementById('saveStatus').textContent === 'Saved locally'; });
+    var dot = await s.page.$eval('#saveStatus', function (n) {
+      var r = n.getBoundingClientRect();
+      return { w: r.width, h: r.height, size: getComputedStyle(n).fontSize, tip: getComputedStyle(document.getElementById('saveStatusTip')).display };
+    });
+    assert.ok(dot.w <= 10 && dot.h <= 10 && dot.size === '0px', 'a dot, no words: ' + JSON.stringify(dot));
+    assert.equal(dot.tip, 'none', 'the popout waits for a hover');
+
+    await s.page.hover('#saveStatus');
+    var tip = await s.page.$eval('#saveStatusTip', function (n) {
+      var r = n.getBoundingClientRect();
+      return { shown: getComputedStyle(n).display, text: n.textContent, left: r.left, right: r.right, top: r.top, vw: innerWidth,
+        statusBottom: document.getElementById('saveStatus').getBoundingClientRect().bottom };
+    });
+    assert.equal(tip.shown, 'block');
+    assert.equal(tip.text, 'Saved locally');
+    assert.ok(tip.left >= 0 && tip.right <= tip.vw && tip.top > tip.statusBottom, 'under the dot, on screen: ' + JSON.stringify(tip));
+    await s.page.mouse.move(0, 500);
+
+    await s.page.evaluate(function () {
+      Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
+      IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+    });
+    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    await s.page.keyboard.type('!');
+    await s.page.waitForFunction(function () { return /Save failed/.test(document.getElementById('saveStatus').textContent); });
+    var words = await s.page.$eval('#saveStatus', function (n) { return { w: n.getBoundingClientRect().width, size: getComputedStyle(n).fontSize }; });
+    assert.ok(words.w > 60 && words.size === '11px', 'a problem shows in words: ' + JSON.stringify(words));
+    assert.equal(await s.page.$eval('#saveStatus', function (n) { return n.scrollWidth <= n.clientWidth; }), true, 'all its words, not cut off');
+    await s.page.focus('#saveStatus');
+    assert.match(await s.page.textContent('#saveStatusTip'), /not persisted/, 'and its popout explains');
+  } finally {
+    await s.context.close();
   }
 });

@@ -265,6 +265,16 @@
     return out;
   }
 
+  /** Is anything here still to reach the server: a draft never sent or changed since, or a deletion? */
+  function waiting(b, items) {
+    if (!b) return false;
+    if (b.gone.length) return true;
+    return items.some(function (item) {
+      var entry = b.map[item.id];
+      return !item.skip && (!entry || entry.sum !== item.sum);
+    });
+  }
+
   function pad(n) {
     return (n < 10 ? '0' : '') + n;
   }
@@ -293,6 +303,7 @@
     mapped: mapped,
     pass: pass,
     apply: apply,
+    waiting: waiting,
     message: message
   };
 
