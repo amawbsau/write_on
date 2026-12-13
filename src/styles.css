@@ -5899,6 +5899,58 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   overflow-wrap: anywhere;
 }
 
+/* Things to verify (writing help item 11, WH11): a tick, the kind, the words and Show me per line. */
+.wo-verify-intro,
+.wo-verify-summary {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-verify-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-verify-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-verify-item label {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wo-verify-item input {
+  flex: none;
+}
+
+.wo-verify-kind {
+  flex: none;
+  min-width: 5.5em;
+  font-weight: 600;
+}
+
+.wo-verify-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wo-verify-item.is-checked .wo-verify-words {
+  text-decoration: line-through;
+}
+
 /* The Marketing meter (issue #42, CM3): "you" against "we". Small text uses --wo-ink (CM2: muted ink fell short of 4.5:1). */
 .wo-lab-marketing {
   display: flex;

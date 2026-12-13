@@ -9,7 +9,11 @@
  *
  * A claim the author ticks as backed is asked no more in that draft: the draft keeps the ticked
  * claims' words in its own record (doc.meta.backedClaims), only those ticked, absent when none.
- * Pure: src/app.js reads the draft and draws the cards.
+ * Things to verify (writing help item 11, issue #22, WH11): every number, date, name, quotation
+ * and absolute in the draft, each listed once with the paragraphs it is in and a tick for
+ * "checked", kept in the same record as the claims ticked as backed. Rules only, offline.
+ *
+ * Pure: src/app.js reads the draft and draws the cards and the list.
  */
 (function (root) {
   'use strict';
@@ -78,8 +82,8 @@
 
   /** A figure: a sum of money, or a number with a unit (a share, energy, heat loss, air, carbon, heat). */
   var FIGURE = new RegExp(
-    '£\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:k|m|bn|million|billion))?' +
-    '|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:%|per\\s?cent\\b|percent\\b' +
+    '£\\s?\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:\\s?(?:million|billion|bn|k|m)\\b)?' +
+    '|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s?(?:%|per\\s?cent\\b|percent\\b' +
     '|kWh\\/m[²2]\\.?a\\b|kWh\\/m[²2]\\/y(?:ea)?r\\b|kWh\\b|MWh\\b|W\\/m[²2]K\\b|W\\/mK\\b' +
     '|ACH\\b|ach\\b|air changes\\b|m[³3]\\/h\\b|t\\s?CO2e?\\b|kg\\s?CO2e?(?:\\/m[²2])?|tonnes?\\b|°C|times\\b)', 'g');
 
@@ -107,7 +111,7 @@
   }
 
   function withoutBacked(list, words) {
-    var w = folded(words);
+    var w = folded(words).slice(0, MAX_LENGTH);
     return backed(list).filter(function (b) { return b !== w; });
   }
 
@@ -194,6 +198,170 @@
     return out;
   }
 
+
+  /* --------------------------------------------------------------------------
+   * Things to verify (writing help item 11)
+   * ------------------------------------------------------------------------*/
+
+  /** The kinds of thing to verify, in the order the list explains them, with their labels. */
+  var VERIFY_KINDS = { number: 'Number', date: 'Date', name: 'Name', quotation: 'Quotation', absolute: 'Absolute' };
+
+  var MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December|' +
+    'Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\\.?';
+  var DAY = '\\d{1,2}(?:st|nd|rd|th)?';
+  var YEAR = '(?:1\\d{3}|20\\d{2})';
+
+  /** A date: day month (year), month day (year), month year, or written in figures. */
+  var DATE = new RegExp('\\b(?:' + DAY + '\\s+' + MONTH + '(?:,?\\s+' + YEAR + ')?(?![\\w])' +
+    '|' + MONTH + '\\s+' + DAY + '(?:,?\\s+' + YEAR + ')?\\b' +
+    '|' + MONTH + '\\s+' + YEAR + '\\b' +
+    '|\\d{4}-\\d{2}-\\d{2}\\b|\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}\\b)', 'g');
+
+  /** A year or a decade after a word that says it is one: the year is group 1. */
+  var YEAR_AFTER = new RegExp('\\b(?:in|since|by|from|until|till|before|after|during|the)\\s+(' + YEAR + 's?)\\b', 'gi');
+
+  /** A number: money, or a figure with a scale ("3.5 million"). A single figure alone is not asked. */
+  var NUMBER = /[£$€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:k|m|bn|million|billion|thousand)\b)?|\b\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:million|billion|thousand)\b)?/g;
+
+  /** A run of capitalised words, with "of", "the" and the like between them; "I" is no name. */
+  var NAME_WORD = '(?!I(?:[’\'](?:m|ll|d|ve|re))?\\b)[A-Z][A-Za-z’\'-]*';
+  var NAME = new RegExp(NAME_WORD + '(?:\\s+(?:(?:of|the|de|van|von|da|du|del|der|den|la|le|ap|ab|al|di)\\s+)?' + NAME_WORD + ')*', 'g');
+
+  var MONTH_ALONE = new RegExp('^' + MONTH + '$|^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$');
+
+  function item(kind, para, index, words) {
+    return { kind: kind, blockId: para.id, index: index, words: words };
+  }
+
+  function matchesOf(re, text, kind, para) {
+    var out = [];
+    var m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null) out.push(item(kind, para, m.index, m[0]));
+    return out;
+  }
+
+  function datesIn(para, text) {
+    var out = matchesOf(DATE, text, 'date', para);
+    var m;
+    YEAR_AFTER.lastIndex = 0;
+    while ((m = YEAR_AFTER.exec(text)) !== null) out.push(item('date', para, m.index + m[0].length - m[1].length, m[1]));
+    return out;
+  }
+
+  function numbersIn(para, text) {
+    var units = figures(text).map(function (f) { return item('number', para, f.index, f.words); });
+    var plain = matchesOf(NUMBER, text, 'number', para).filter(function (n) { return /\d\D*\d|[£$€]|\D$/.test(n.words); });
+    return units.concat(plain);
+  }
+
+  /** Whether index starts a sentence: nothing before it but opening marks, or a stop or a colon. */
+  function startsSentence(text, index) {
+    var before = text.slice(0, index).replace(/[\s“‘"'([*_|•–—-]+$/, '');
+    return before === '' || /[.!?:]$/.test(before);
+  }
+
+  /** A run of capitals as a name: its first word dropped when it starts a sentence as an everyday word. */
+  function nameFrom(para, text, m, isWord) {
+    var words = m[0].replace(/[’'](?:s)?$/, '');
+    var first = words.split(/\s+/)[0];
+    var index = m.index;
+    if (startsSentence(text, index) && isWord(first.toLowerCase())) {
+      var rest = words.slice(first.length).replace(/^\s+(?:(?:of|the|de|van|von|da|du|del|der|den|la|le|ap|ab|al|di)\s+)?/, '');
+      index += words.length - rest.length;
+      words = rest;
+    }
+    if (words.length < 2 || MONTH_ALONE.test(words)) return null;
+    return item('name', para, index, words);
+  }
+
+  function namesIn(para, text, isWord) {
+    var out = [];
+    var m;
+    NAME.lastIndex = 0;
+    while ((m = NAME.exec(text)) !== null) {
+      var name = nameFrom(para, text, m, isWord);
+      if (name) out.push(name);
+    }
+    return out;
+  }
+
+  function absolutesIn(para, text) {
+    return PhraseLists.find([{ id: para.id, text: text }], { lists: [BY_ID.absolute] }).map(function (p) {
+      return item('absolute', para, p.index, p.words);
+    });
+  }
+
+  function quotationsIn(para, ranges) {
+    return ranges.map(function (r) { return item('quotation', para, r[0], para.text.slice(r[0], r[1])); });
+  }
+
+  /** Earlier kinds win where two overlap: a date's figures are no number, a date's month no name. */
+  function withoutOverlaps(found) {
+    var kept = [];
+    found.forEach(function (f) {
+      if (!overlapsAny(f, kept)) kept.push(f);
+    });
+    return kept;
+  }
+
+  function verifyIn(para, opts) {
+    var raw = String(para.text);
+    var text = opts.unquote(raw);
+    var p = { id: para.id, text: raw };
+    var found = withoutOverlaps(quotationsIn(p, opts.quotedRanges(raw)).concat(datesIn(p, text),
+      numbersIn(p, text), absolutesIn(p, text), namesIn(p, text, opts.isWord)));
+    return found.sort(function (a, b) { return a.index - b.index; });
+  }
+
+  function addPlace(byKey, out, f) {
+    var key = f.kind + ':' + folded(f.words);
+    var known = byKey[key];
+    if (!known) {
+      known = byKey[key] = { key: key, kind: f.kind, words: f.words, blockId: f.blockId, blockIds: [], count: 0 };
+      out.push(known);
+    }
+    known.count += 1;
+    if (known.blockIds.indexOf(f.blockId) === -1) known.blockIds.push(f.blockId);
+  }
+
+  /**
+   * The things to verify in paragraphs ({ id, text }, plain text, in the page's order), each once:
+   * { key, kind (a VERIFY_KINDS key), words (as first written), blockId (the first paragraph),
+   * blockIds, count }. options: unquote, quotedRanges (style guides' functions; without them
+   * nothing is quoted) and isWord (whether a lower-case word is an everyday one; without it, any).
+   */
+  function toVerify(paragraphs, options) {
+    var o = options || {};
+    var opts = {
+      unquote: o.unquote || function (t) { return t; },
+      quotedRanges: o.quotedRanges || function () { return []; },
+      isWord: o.isWord || function () { return true; }
+    };
+    var byKey = {};
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      verifyIn(para, opts).forEach(function (f) { addPlace(byKey, out, f); });
+    });
+    return out;
+  }
+
+  /** The things to verify, each ticked when the draft keeps its words as backed, with the count ticked. */
+  function verifyList(items, backedList) {
+    var done = {};
+    backed(backedList).forEach(function (w) { done[w] = true; });
+    var list = items.map(function (i) {
+      return Object.assign({}, i, { checked: Boolean(done[folded(i.words).slice(0, MAX_LENGTH)]) });
+    });
+    var checked = list.filter(function (i) { return i.checked; }).length;
+    return { items: list, checked: checked, total: list.length };
+  }
+
+  function verifySummary(list) {
+    if (!list.total) return 'Nothing to verify in this draft: no numbers, dates, names, quotations or absolutes.';
+    return list.checked + ' of ' + list.total + ' checked';
+  }
+
   var WriteOnClaims = {
     LISTS: LISTS,
     GREEN_NOTE: GREEN_NOTE,
@@ -203,7 +371,11 @@
     figures: figures,
     backed: backed,
     withBacked: withBacked,
-    withoutBacked: withoutBacked
+    withoutBacked: withoutBacked,
+    VERIFY_KINDS: VERIFY_KINDS,
+    toVerify: toVerify,
+    verifyList: verifyList,
+    verifySummary: verifySummary
   };
 
   root.WriteOnClaims = WriteOnClaims;
