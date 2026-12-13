@@ -409,14 +409,6 @@ html[data-theme="gwilym-dark"] .wo-page-sheet {
   padding-top: 36px;
 }
 
-html[data-theme="gwilym-light"] .wo-block[data-type="quote"] .wo-editable,
-html[data-theme="gwilym-dark"] .wo-block[data-type="quote"] .wo-editable {
-  border-left: none;
-  padding-left: 2.2em;
-  color: var(--wo-ink);
-  font-style: italic;
-}
-
 html[data-font="sans"] {
   --wo-editor-font: var(--wo-font-sans);
 }
@@ -1558,11 +1550,33 @@ html .wo-editable .wo-ghost::spelling-error {
   line-height: 1.38;
 }
 
+/* Slice U5 (the owner, 13 December 2026): a quote is indented from both sides, italic, in the
+ * page's own ink (never muted, so it can't pass for a ghosted passage), with no side bar (the
+ * margin is for the margin marks). A large opening mark in the accent colour starts its first
+ * line, inside the column: drawn by CSS, so it is not part of the text, copied or exported. Its
+ * colour is left to the paragraph rules, so a ghosted quote still reads as ghosted. */
 .wo-block[data-type="quote"] .wo-editable {
-  border-left: 3px solid var(--wo-accent);
-  padding-left: 16px;
-  color: var(--wo-ink-muted);
+  padding: 0 1.5em;
   font-style: italic;
+}
+
+.wo-block[data-type="quote"] .wo-editable::before {
+  content: "\201C";
+  content: "\201C" / "";
+  color: var(--wo-accent);
+  font-size: 1.9em;
+  font-style: normal;
+  line-height: 0;
+  vertical-align: -0.32em;
+  margin-right: 0.06em;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 600px) {
+  .wo-block[data-type="quote"] .wo-editable {
+    padding: 0 0.75em;
+  }
 }
 
 .wo-hr-line {
@@ -2343,6 +2357,14 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   border-radius: 8px;
   box-shadow: var(--wo-shadow-lg);
   z-index: 80;
+}
+
+/* Quote's button (U5): the opening mark, large enough to read as the quote it makes. */
+.wo-float-btn.wo-quote-glyph,
+.wo-type-chip.wo-quote-glyph {
+  font-family: var(--wo-font-serif, Georgia, serif);
+  font-size: 1.3em;
+  line-height: 1;
 }
 
 .wo-float-btn {
@@ -7759,6 +7781,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <span class="wo-float-sep"></span>
       <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold"><strong>B</strong></button>
       <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic"><em>I</em></button>
+      <button id="selQuoteBtn" class="wo-float-btn wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
       <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
       <span class="wo-float-sep"></span>
       <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
@@ -7940,6 +7963,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         <div class="wo-ctx-format-bar" aria-label="Quick formatting">
           <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold"><strong>B</strong></button>
           <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
+          <button id="ctxQuoteBtn" class="wo-type-chip wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>
@@ -15841,7 +15865,18 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return 0;
   }
 
+  /**
+   * What Quote (U5) turns the paragraphs under the caret or selection into, from their types:
+   * a paragraph when every one is already a quote, else a quote; null when there are only rules.
+   */
+  function quoteToggle(types) {
+    var text = (types || []).filter(function (t) { return t !== 'hr'; });
+    if (text.length === 0) return null;
+    return text.every(function (t) { return t === 'quote'; }) ? 'p' : 'quote';
+  }
+
   var WriteOnToolbar = {
+    quoteToggle: quoteToggle,
     wordPill: wordPill,
     canShare: canShare,
     floatingPosition: floatingPosition,
@@ -16074,6 +16109,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O', labels: ['ctxOverflowBtn'] }),
     command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false, labels: ['ctxBoldBtn', 'selBoldBtn'] }),
     command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['ctxItalicBtn', 'selItalicBtn'] }),
+    command('format.quote', 'Actions', 'Quote', [], { run: 'quote', when: 'canQuote', keys: "Mod+'", palette: false, labels: ['ctxQuoteBtn', 'selQuoteBtn'] }),
     command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false, labels: ['ctxSettleAltBtn'] }),
     command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
     command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false, labels: ['ctxFlipAltBtn', 'blkFlipAltBtn'] })
@@ -32486,11 +32522,50 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Boolean(state.sourceMode || state.multiBlockSelection || inPageText(ae));
   }
 
+  /**
+   * The blocks Quote acts on: those selected, else those `where` spans ({ blockId } or a
+   * selection's { multiBlock, startBlockId, endBlockId }), else the caret's.
+   */
+  function quoteTargets(where) {
+    var doc = activeDoc();
+    var mb = getMultiSelectedBlockRange();
+    if (mb && mb.blocks.length >= 2) return mb.blocks;
+    var s = where || state.selectionState || { blockId: state.activeBlockId };
+    var lo = findBlockIndex(doc, s.multiBlock ? s.startBlockId : s.blockId);
+    var hi = s.multiBlock ? findBlockIndex(doc, s.endBlockId) : lo;
+    if (lo === -1 || hi === -1) return [];
+    return doc.blocks.slice(Math.min(lo, hi), Math.max(lo, hi) + 1);
+  }
+
+  /**
+   * Quote (U5): the paragraphs under the caret or selection become quotes, or, when all already
+   * are, paragraphs again. One undo step; the caret keeps its place in a single paragraph.
+   */
+  function toggleQuote(where) {
+    var blocks = quoteTargets(where);
+    var next = Toolbar.quoteToggle(blocks.map(function (b) { return b.type; }));
+    if (!next) return;
+    var editable = blocks.length === 1 ? blockEditable(blocks[0].id) : null;
+    var offset = editable ? caretOffsetIn(editable) : -1;
+    pushUndoSnapshot();
+    blocks.forEach(function (b) { if (b.type !== 'hr') b.type = next; });
+    if (state.multiBlockSelection) clearMultiBlockSelection();
+    renderPageBlocks();
+    if (offset !== -1) placeCaretAt(blockEditable(blocks[0].id), offset);
+    else focusBlock(blocks[0].id, true);
+    saveToStorage();
+  }
+
+  function blockEditable(blockId) {
+    return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
+  }
+
   // The `when` of each registered editing command (src/commands.js), as the app answers it.
   var commandConditions = {
     canUndo: function () { return !inFormField() && state.undoStack.length > 0; },
     canRedo: function () { return !inFormField() && state.redoStack.length > 0; },
     canFormat: canFormat,
+    canQuote: function () { return !state.sourceMode && canFormat(); },
     altOpen: function () { return Boolean(state.altTarget); }
   };
 
@@ -32539,6 +32614,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     sweep: function () { sweepSelectionOrBlockToOverflow(); },
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
+    quote: function () { toggleQuote(); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
@@ -33741,6 +33817,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
       if (t) toggleFormatOnSelection('*', t.selectionInfo || t.wordInfo);
+    });
+    el('ctxQuoteBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t) toggleQuote(t.selectionInfo || { blockId: t.blockId });
     });
     if (el('ctxInsertImageBtn')) {
       el('ctxInsertImageBtn').addEventListener('click', function () {
@@ -35698,6 +35779,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     preventSelectionBlur(el('selItalicBtn'));
     el('selItalicBtn').addEventListener('click', function () {
       toggleFormatOnSelection('*');
+    });
+
+    preventSelectionBlur(el('selQuoteBtn'));
+    el('selQuoteBtn').addEventListener('click', function () {
+      toggleQuote();
     });
 
     if (el('selMathBtn')) {

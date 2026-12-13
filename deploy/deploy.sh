@@ -47,7 +47,9 @@ fail() {
   exit 1
 }
 
-compose() { docker compose --project-directory "$here" "$@"; }
+# From deploy/, whatever folder this was run from: Compose reads COMPOSE_FILE from deploy/.env but
+# resolves its relative paths against the working directory, not --project-directory.
+compose() { (cd "$here" && docker compose --project-directory "$here" "$@"); }
 
 # A setting from the environment, else from deploy/.env (as Compose reads it), else the default.
 setting() {

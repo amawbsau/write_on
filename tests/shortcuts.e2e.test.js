@@ -318,6 +318,10 @@ test('the right-click and paragraph menus write no key by hand: each comes from 
   assert.equal(d.getElementById('ctxItalicBtn').title, 'Italic (⌘I)');
   assert.equal(d.getElementById('selBoldBtn').title, 'Bold (⌘B)', 'the selection toolbar too');
   assert.equal(d.getElementById('selItalicBtn').title, 'Italic (⌘I)');
+  assert.equal(d.getElementById('ctxQuoteBtn').title, 'Quote (⌘\')', 'Quote beside Bold and Italic (U5)');
+  assert.equal(d.getElementById('selQuoteBtn').title, 'Quote (⌘\')');
+  assert.equal(d.getElementById('selQuoteBtn').previousElementSibling.id, 'selItalicBtn');
+  assert.equal(d.getElementById('ctxQuoteBtn').previousElementSibling.id, 'ctxItalicBtn');
   await appDom.closeApp(mac.dom);
 
   var pc = open('Win32');
@@ -326,5 +330,89 @@ test('the right-click and paragraph menus write no key by hand: each comes from 
   assert.equal(pc.doc.getElementById('ctxBoldBtn').title, 'Bold (Ctrl+B)');
   assert.equal(pc.doc.getElementById('selBoldBtn').title, 'Bold (Ctrl+B)');
   assert.equal(pc.doc.getElementById('selItalicBtn').title, 'Italic (Ctrl+I)');
+  assert.equal(pc.doc.getElementById('ctxQuoteBtn').title, 'Quote (Ctrl+\')');
+  assert.equal(pc.doc.getElementById('selQuoteBtn').title, 'Quote (Ctrl+\')');
   await appDom.closeApp(pc.dom);
+});
+
+// Slice U5: Quote turns the paragraphs under the caret or selection into quotes and back, by key,
+// from the selection toolbar and from the right-click menu, each one undo step.
+test('Quote toggles quote and paragraph by Ctrl+\', the selection toolbar and the right-click menu, with undo', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  var gulls = function () { return blockOf(ctx, 'Gulls').type; };
+
+  place(ctx, 'waited');
+  var ev = press(ctx, { key: "'", ctrlKey: true });
+  assert.equal(ev.defaultPrevented, true, 'the app takes the key');
+  assert.equal(gulls(), 'quote', "Ctrl+' makes the caret's paragraph a quote");
+  assert.equal(ctx.doc.activeElement, editables(ctx)[blockWith(ctx, 'Gulls')], 'the caret stays in it');
+  press(ctx, { key: "'", ctrlKey: true });
+  assert.equal(gulls(), 'p', 'and back to a paragraph');
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.equal(gulls(), 'quote', 'Undo brings the quote back');
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.equal(gulls(), 'p', 'one step each');
+
+  place(ctx, 'wall', true);
+  ctx.doc.getElementById('selQuoteBtn').click();
+  assert.equal(gulls(), 'quote', 'the selection toolbar\'s Quote');
+  place(ctx, 'wall', true);
+  ctx.doc.getElementById('selQuoteBtn').click();
+  assert.equal(gulls(), 'p');
+
+  place(ctx, 'Harbour');
+  press(ctx, { key: "'", ctrlKey: true });
+  assert.equal(blockOf(ctx, 'Harbour').type, 'quote', 'a heading becomes a quote');
+
+  var nets = place(ctx, 'Nets');
+  nets.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  assert.equal(shown(ctx.doc, 'contextMenu'), true);
+  ctx.doc.getElementById('ctxQuoteBtn').click();
+  assert.equal(blockOf(ctx, 'Nets').type, 'quote', 'the right-click menu\'s Quote');
+  assert.equal(shown(ctx.doc, 'contextMenu'), false, 'and the menu closes');
+
+  ctx.doc.getElementById('docTitleInput').focus();
+  ev = press(ctx, { key: "'", ctrlKey: true });
+  assert.equal(ev.defaultPrevented, false, "Ctrl+' in the title is left alone");
+  await appDom.closeApp(ctx.dom);
+});
+
+/** Select from the start of the paragraph showing `a` to the end of the word `b` in another. */
+function selectAcross(ctx, a, b) {
+  var eds = editables(ctx);
+  var from = textNodeWith(eds[blockWith(ctx, a)], a);
+  var to = textNodeWith(eds[blockWith(ctx, b)], b);
+  eds[blockWith(ctx, a)].focus();
+  var r = ctx.doc.createRange();
+  r.setStart(from, 0);
+  r.setEnd(to, to.nodeValue.indexOf(b) + b.length);
+  ctx.win.getSelection().removeAllRanges();
+  ctx.win.getSelection().addRange(r);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+}
+
+test('Quote on a selection across paragraphs quotes them all, and a second press makes them paragraphs again', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  var types = function () { return ['Gulls', 'Take one', 'Nets'].map(function (t) { return blockOf(ctx, t).type; }); };
+  selectAcross(ctx, 'Gulls', 'Nets');
+  ctx.doc.getElementById('selQuoteBtn').click();
+  assert.deepEqual(types(), ['quote', 'quote', 'quote']);
+  assert.equal(blockOf(ctx, 'Harbour').type, 'h1', 'nothing outside the selection');
+  assert.match(ctx.Core.serializeCleanMarkdown(ctx.App.getDoc()), /^> Gulls waited on the wall\.$/m, 'Markdown still writes > ');
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.deepEqual(types(), ['p', 'p', 'p'], 'one undo step for all three');
+
+  blockOf(ctx, 'Gulls').type = 'quote';
+  ctx.App.switchDraft(ctx.App.getDoc().id);
+  selectAcross(ctx, 'Gulls', 'wall');
+  press(ctx, { key: "'", ctrlKey: true });
+  assert.equal(blockOf(ctx, 'Gulls').type, 'p', 'a quote alone becomes a paragraph');
+  selectAcross(ctx, 'Gulls', 'Nets');
+  press(ctx, { key: "'", ctrlKey: true });
+  selectAcross(ctx, 'Gulls', 'Nets');
+  press(ctx, { key: "'", ctrlKey: true });
+  assert.deepEqual(types(), ['p', 'p', 'p'], 'all quotes become paragraphs');
+  await appDom.closeApp(ctx.dom);
 });

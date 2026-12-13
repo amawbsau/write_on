@@ -127,7 +127,9 @@ echo "smoke: the pdf container has no network, no keys, and isn't root"
 compose exec -T server node invite.js --admin | grep -q '^https://localhost/#invite='
 echo "smoke: made the first admin invitation"
 
-compose exec -T server node backup.js
+# The nightly deploy/backup.sh, run as cron runs it: from another folder, with COMPOSE_FILE naming
+# compose.yaml relative to deploy/ (as deploy/.env does on the KVM4).
+(cd / && COMPOSE_PROJECT_NAME=write_on_smoke COMPOSE_FILE=compose.yaml WRITE_ON_BACKUP_CONF=/nonexistent sh "$here/backup.sh")
 backup=$(compose exec -T server ls /backups)
 compose exec -T server node invite.js >/dev/null
 [ "$(invitations)" = 2 ]

@@ -170,7 +170,8 @@ test('a second overlay joins the server to Traefik\'s own network, named in .env
 
 test('the scripts follow COMPOSE_FILE in deploy/.env, and the smoke test runs the Traefik variant too', function () {
   assert.doesNotMatch(read('backup.sh'), /-f "\$here\/compose\.yaml"/, 'backup.sh uses the files .env names');
-  assert.match(read('deploy.sh'), /^compose\(\) \{ docker compose --project-directory "\$here" "\$@"; \}$/m, 'deploy.sh uses them too');
+  assert.match(read('backup.sh'), /^\(cd "\$here" && docker compose --project-directory "\$here" exec -T server node backup\.js\)$/m, 'backup.sh runs Compose from deploy/, where COMPOSE_FILE\'s paths are');
+  assert.match(read('deploy.sh'), /^compose\(\) \{ \(cd "\$here" && docker compose --project-directory "\$here" "\$@"\); \}$/m, 'deploy.sh uses them too, from deploy/');
   assert.doesNotMatch(read('deploy.sh'), /secrets\.env"|\bcat\b.*secrets/, 'deploy.sh never reads the secrets');
   var smoke = read('smoke.sh');
   assert.match(smoke, /-f "\$here\/compose\.traefik\.yml"/);
