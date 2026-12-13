@@ -93,7 +93,7 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
 
   // Insert top overflow card back
   Array.prototype.filter.call(doc.querySelectorAll('#overflowList .wo-card button'), function (b) {
-    return b.textContent === 'Insert into Draft';
+    return b.textContent === 'Use';
   })[0].click();
   assert.equal(doc.getElementById('overflowBadge').textContent, '3');
   assert.equal(App.getDoc().blocks.length, blockCountBeforeSweep);
@@ -1124,7 +1124,10 @@ test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typ
   ];
   App.switchDraft(curDoc.id);
 
-  // 1. Continuous Today's Ink bracket across contiguous blocks 1, 2, 3
+  // 1. Continuous Today's Ink bar across contiguous blocks 1, 2, 3. A draft created today is all
+  // today's ink (slice U3), so this one is made older, with no snapshot before today: the blocks
+  // touched in this session stand in.
+  delete curDoc.createdAt;
   var st = App.getState();
   st.sessionTouchedBlocks[curDoc.blocks[1].id] = true;
   st.sessionTouchedBlocks[curDoc.blocks[2].id] = true;
