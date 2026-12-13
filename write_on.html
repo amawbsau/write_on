@@ -24037,7 +24037,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
     var s = state.settings;
-    return Boolean(s.provider && s.provider !== 'none' && (s.apiKey || s.provider === 'ollama'));
+    return Boolean(s.provider && s.provider !== 'none' && (aiKeyParam() || s.provider === 'ollama'));
   }
 
   /** Three new cards on the page, none of the last three where it can be helped. */
@@ -24140,10 +24140,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     try {
       more = Starter.fromAi(await Core.requestAiText({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl
-      }, prompt.system, prompt.user));
+      }, prompt.system, prompt.user, aiTransport()));
     } catch (_) {
       more = null;
     }

@@ -245,3 +245,26 @@ test('the Lab’s trims go through the relay while a key is kept, and the Lab na
   assert.equal($(ctx, 'labTrimSourceTag').textContent, 'ANTHROPIC');
   await appDom.closeApp(ctx.dom);
 });
+
+test('with a key kept and none typed, the starter offers to ask AI, and asks through the relay', async function () {
+  var server = fakeServer(WRITER);
+  server.aiKeys.openai = { key: standInKey(), savedAt: 1 };
+  var ideas = [1, 2, 3].map(function (n) {
+    return { title: 'Idea ' + n, topic: 'Topic ' + n + '.', why: 'Why.', angle: 'Angle.', first: 'First line ' + n + '.', shape: 'A → B', kind: 'work' };
+  });
+  server.relayReply = { ok: true, status: 200, text: JSON.stringify({ choices: [{ message: { content: JSON.stringify(ideas) } }] }) };
+  var ctx = open(server, null, { provider: 'openai', starter: true });
+  await ready(ctx);
+  ctx.App.createNewDraft();
+  await settle();
+  $(ctx, 'starterBtn').click();
+  var ask = $(ctx, 'starterAskAi');
+  assert.ok(ask, 'a kept key counts as ready');
+  ask.click();
+  await new Promise(function (r) { setTimeout(r, 200); });
+  var calls = relayCalls(server);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.provider, 'openai');
+  assert.equal(JSON.stringify(calls[0]).indexOf(server.aiKeys.openai.key), -1);
+  await appDom.closeApp(ctx.dom);
+});
