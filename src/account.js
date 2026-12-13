@@ -3,7 +3,8 @@
  * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
  * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
  * CSRF check asks for), the passkey ceremonies, recovery codes, signing out, and an admin's
- * invitations. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
+ * invitations; and the account's own settings (slice W8p): its passkeys, new recovery codes, signing
+ * out everywhere, the export and deleting the account. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
  * Opened as a file the page asks nothing (mayBeHosted), and it never names an origin: every call is
  * to the page's own.
  */
@@ -25,6 +26,9 @@
     admin_only: 'Only an admin can do that.',
     not_signed_in: 'You’ve been signed out. Sign in again.',
     invitation_used: 'That invitation has been used, so it stays as the record of who joined.',
+    last_passkey: 'That’s your only passkey, so it stays: without it you could sign in only with a recovery code.',
+    last_admin: 'You’re the only admin, so the account stays: invite another admin first.',
+    confirm_required: 'Type your name exactly as it shows here to delete the account.',
     NotAllowedError: 'The passkey was cancelled or timed out.',
     InvalidStateError: 'This device already has a passkey for this account.',
     NotSupportedError: 'This browser can’t use passkeys here.',
@@ -168,7 +172,7 @@
    * person icon, the name only in its accessible name and title (and in the account dialog).
    */
   function button(user) {
-    if (!user) return { text: 'Sign in', icon: false, name: '', title: 'Your Write_On account: sign in, sign out, invitations' };
+    if (!user) return { text: 'Sign in', icon: false, name: '', title: 'Your Write_On account: sign in, sign out, account settings, invitations' };
     var name = 'Account: ' + user.name;
     return { text: '', icon: true, name: name, title: name };
   }
@@ -203,6 +207,66 @@
         canRevoke: item.state !== 'used'
       };
     });
+  }
+
+  // Account settings (W8p; server/README.md, "Account and admin"). A failure also says whether the
+  // session has ended (401), so the page can fall back to signed out.
+
+  var EXPORT_ROUTE = '/api/account/export';
+
+  function settled(result, want) {
+    var r = outcome(result, want);
+    if (!r.ok) r.signedOut = result.status === 401;
+    return r;
+  }
+
+  /** { ok, user, passkeys: [{ id, createdAt, usedAt }], recoveryCodesLeft }. */
+  function settings(api) {
+    return api.get('/api/account').then(function (r) { return settled(r, 200); });
+  }
+
+  /** Removes one passkey: { ok, passkeys } (how many are left); never the last. */
+  function removePasskey(api, id) {
+    return api.del('/api/account/passkey?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
+  }
+
+  /** Ten new codes, the old ones gone: { ok, recoveryCodes }, shown once and never kept. */
+  function newRecoveryCodes(api) {
+    return api.post('/api/account/recovery-codes').then(function (r) { return settled(r, 200); });
+  }
+
+  /** Ends every session of the person, this one too: { ok, signedOut }. */
+  function signOutEverywhere(api) {
+    return api.post('/api/account/signout-everywhere').then(function (r) { return settled(r, 200); });
+  }
+
+  /** Deletes the account and its drafts on the server, confirmed by the account's name: { ok, deleted }. */
+  function deleteAccount(api, name) {
+    var trimmed = String(name || '').trim();
+    if (!trimmed) return Promise.resolve(Object.assign(failed(FAILURES.confirm_required), { signedOut: false }));
+    return api.del('/api/account', { confirm: trimmed }).then(function (r) { return settled(r, 200); });
+  }
+
+  /** Whether what was typed names the account, so deleting it may go ahead. */
+  function namesAccount(typed, user) {
+    return Boolean(user) && String(typed || '').trim() === user.name;
+  }
+
+  function passkeyDetail(item) {
+    return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');
+  }
+
+  /** The passkeys by number and dates (their ids mean nothing to a person); the only one can't be removed. */
+  function passkeyRows(list) {
+    var all = list || [];
+    return all.map(function (item, i) {
+      return { id: item.id, label: 'Passkey ' + (i + 1), detail: passkeyDetail(item), canRemove: all.length > 1 };
+    });
+  }
+
+  function codesLeftText(n) {
+    if (!n) return 'No recovery codes left: make new ones, or you can sign in only with a passkey.';
+    return n + (n === 1 ? ' recovery code left.' : ' recovery codes left.');
   }
 
   // WebAuthn's JSON forms. Browsers with PublicKeyCredential.parse*FromJSON and toJSON use them;
@@ -302,6 +366,15 @@
     button: button,
     codesText: codesText,
     invitationRows: invitationRows,
+    EXPORT_ROUTE: EXPORT_ROUTE,
+    settings: settings,
+    removePasskey: removePasskey,
+    newRecoveryCodes: newRecoveryCodes,
+    signOutEverywhere: signOutEverywhere,
+    deleteAccount: deleteAccount,
+    namesAccount: namesAccount,
+    passkeyRows: passkeyRows,
+    codesLeftText: codesLeftText,
     toBase64url: toBase64url,
     fromBase64url: fromBase64url,
     creationOptions: creationOptions,

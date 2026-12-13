@@ -12262,7 +12262,7 @@
    * ------------------------------------------------------------------------*/
 
   var Account = globalThis.WriteOnAccount;
-  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut' };
+  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null };
 
   function accountKeys() {
     var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
@@ -12294,6 +12294,7 @@
     el('accountUserName').textContent = account.user ? account.user.name : '';
     var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
     el('accountAdmin').classList.toggle('wo-hidden', !admin);
+    hideAccountConfirm();
     if (admin) loadInvitations();
   }
 
@@ -12338,16 +12339,21 @@
     return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
       if (!r.ok) return accountFailed(r);
       account.invitation = null;
-      account.codes = r.recoveryCodes;
-      el('accountCodesList').innerHTML = '';
-      r.recoveryCodes.forEach(function (code) {
-        var li = document.createElement('li');
-        li.textContent = code;
-        el('accountCodesList').appendChild(li);
-      });
+      showRecoveryCodes(r.recoveryCodes);
       setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
       becomeSignedIn(r.user, 'codes');
       return true;
+    });
+  }
+
+  /** Recovery codes, shown once (at registration, or when new ones are made) and never stored. */
+  function showRecoveryCodes(codes) {
+    account.codes = codes;
+    el('accountCodesList').innerHTML = '';
+    codes.forEach(function (code) {
+      var li = document.createElement('li');
+      li.textContent = code;
+      el('accountCodesList').appendChild(li);
     });
   }
 
@@ -12369,15 +12375,20 @@
     });
   }
 
+  /** This page is signed out (by sign-out, sign-out everywhere, deletion or an ended session). */
+  function signedOutHere(message) {
+    account.user = null;
+    stopSync();
+    renderAccountButton();
+    noteSync(null);
+    setAccountStatus(message);
+    showAccountView('signedOut');
+  }
+
   function signOutOfAccount() {
     return Account.signOut(account.api).then(function (r) {
       if (!r.ok) return accountFailed(r);
-      account.user = null;
-      stopSync();
-      renderAccountButton();
-      noteSync(null);
-      setAccountStatus('Signed out. Your drafts are still here, on this device.');
-      showAccountView('signedOut');
+      signedOutHere('Signed out. Your drafts are still here, on this device.');
       return true;
     });
   }
@@ -12450,10 +12461,163 @@
     });
   }
 
+  /* Account settings (W8p; logic in src/account.js): the person's passkeys, new recovery codes,
+   * the export, signing out everywhere and deleting the account. Each change that can't be undone
+   * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
+
+  function settingsFailed(r) {
+    if (r.signedOut) {
+      signedOutHere(r.message);
+      noteSync({ status: 'signedOut', waiting: false, kept: [] });
+    } else {
+      setAccountStatus(r.message);
+    }
+    return false;
+  }
+
+  function renderPasskeys(list) {
+    var ul = el('accountPasskeys');
+    ul.innerHTML = '';
+    Account.passkeyRows(list).forEach(function (row) {
+      var li = document.createElement('li');
+      var text = document.createElement('span');
+      text.textContent = row.label + ': ' + row.detail;
+      li.appendChild(text);
+      if (row.canRemove) {
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        remove.textContent = 'Remove';
+        remove.setAttribute('data-remove-passkey', row.id);
+        remove.setAttribute('aria-label', 'Remove: ' + row.label + ', ' + row.detail);
+        li.appendChild(remove);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function loadAccountSettings() {
+    return Account.settings(account.api).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      renderPasskeys(r.passkeys);
+      el('accountCodesLeft').textContent = Account.codesLeftText(r.recoveryCodesLeft);
+      return true;
+    });
+  }
+
+  function openAccountSettings() {
+    setAccountStatus('');
+    el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
+    el('accountPasskeys').innerHTML = '';
+    el('accountCodesLeft').textContent = '';
+    showAccountView('settings');
+    el('accountSettingsHeading').focus();
+    return loadAccountSettings();
+  }
+
+  function closeAccountSettings() {
+    setAccountStatus('');
+    showAccountView('signedIn');
+    el('accountSettingsBtn').focus();
+  }
+
+  function removeAccountPasskey(id) {
+    return Account.removePasskey(account.api, id).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      setAccountStatus('Passkey removed: it no longer signs you in.');
+      return loadAccountSettings();
+    });
+  }
+
+  function makeNewRecoveryCodes() {
+    return Account.newRecoveryCodes(account.api).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      showRecoveryCodes(r.recoveryCodes);
+      setAccountStatus('Your new recovery codes: the old ones no longer work.');
+      showAccountView('codes');
+      el('accountCodesHeading').focus();
+      return true;
+    });
+  }
+
+  function signOutEverywhere() {
+    return Account.signOutEverywhere(account.api).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      signedOutHere('Signed out everywhere, on this device too. Your drafts are still here.');
+      el('accountSignInBtn').focus();
+      return true;
+    });
+  }
+
+  function deleteTheAccount(name) {
+    return Account.deleteAccount(account.api, name).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
+      el('accountSignInBtn').focus();
+      return true;
+    });
+  }
+
+  var ACCOUNT_CONFIRMS = {
+    passkey: { text: 'Remove this passkey? The device that holds it won’t sign you in any more.', action: 'Remove it', run: removeAccountPasskey },
+    codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
+    remove: { text: 'Delete your account and everything of it on the server? This can’t be undone. Type your name to confirm.', action: 'Delete the account', run: deleteTheAccount, name: true }
+  };
+
+  function askAccountConfirm(kind, id) {
+    var ask = ACCOUNT_CONFIRMS[kind];
+    account.confirm = { kind: kind, id: id };
+    setAccountStatus('');
+    el('accountConfirmText').textContent = ask.text;
+    el('accountConfirmBtn').textContent = ask.action;
+    el('accountConfirmNameRow').classList.toggle('wo-hidden', !ask.name);
+    el('accountConfirmName').value = '';
+    el('accountConfirmBtn').disabled = Boolean(ask.name);
+    el('accountConfirm').classList.remove('wo-hidden');
+    el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+  }
+
+  function hideAccountConfirm() {
+    account.confirm = null;
+    el('accountConfirm').classList.add('wo-hidden');
+  }
+
+  function confirmAccountAction() {
+    var asked = account.confirm;
+    var name = el('accountConfirmName').value;
+    hideAccountConfirm();
+    if (!asked) return Promise.resolve(false);
+    var ask = ACCOUNT_CONFIRMS[asked.kind];
+    return ask.run(ask.name ? name : asked.id);
+  }
+
+  function cancelAccountConfirm() {
+    hideAccountConfirm();
+    el('accountSettingsHeading').focus();
+  }
+
+  function bindAccountSettings() {
+    el('accountSettingsBtn').addEventListener('click', openAccountSettings);
+    el('accountSettingsBackBtn').addEventListener('click', closeAccountSettings);
+    el('accountPasskeys').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-remove-passkey]');
+      if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
+    });
+    el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
+    el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
+    el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
+    el('accountConfirmName').addEventListener('input', function () {
+      el('accountConfirmBtn').disabled = !Account.namesAccount(el('accountConfirmName').value, account.user);
+    });
+    el('accountConfirmBtn').addEventListener('click', confirmAccountAction);
+    el('accountConfirmCancelBtn').addEventListener('click', cancelAccountConfirm);
+  }
+
   /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
   function startAccount() {
     if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
     bindAccount();
+    bindAccountSettings();
     bindServerHistory();
     bindStoredAiKeys();
     account.api = Account.client(fetch.bind(window));
