@@ -1932,6 +1932,7 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 
 .wo-source-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -5012,6 +5013,9 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-menu-item,
   .wo-drafts-search,
   .wo-draft-select { min-width: 44px; min-height: 44px; }
+  /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
+   * a button in a crowded row would shrink until its one-line label spilled out of it. */
+  .wo-btn { flex-shrink: 0; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
 }
 .wo-drawer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
