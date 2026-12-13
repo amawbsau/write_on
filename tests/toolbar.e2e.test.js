@@ -43,6 +43,7 @@ test('Tools lists its tools by plain name first, brand name second', async funct
   assert.deepEqual(itemLabels(ctx.doc.getElementById('toolsMenu')), [
     'Outline & reorder Spine',
     'Read aloud Spoken Ear',
+    'Time-Lapse', // slice U1: findable beyond the word count's button
     'Chain calendar…', // shown only with the chain calendar on (Keep writing K2)
     'Sprint…', // shown only with sprints on (Keep writing K3)
     'Give me a starter…', // shown only with the starter on (Keep writing K6)
@@ -150,5 +151,88 @@ test('the save status carries its tick once saved, and loses it while saving', a
   assert.ok(!status.classList.contains('is-saved'), 'no tick while saving');
   await new Promise(function (resolve) { setTimeout(resolve, 400); });
   assert.ok(status.classList.contains('is-saved'), 'a tick once saved: ' + status.textContent);
+  await appDom.closeApp(ctx.dom);
+});
+
+// Slice U1 (issue #21): a calmer top bar.
+function typeInto(ctx, editable, text) {
+  editable.textContent = text;
+  editable.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+}
+function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+test('the save status stays calm while typing, keeps its words, and comes forward when a save fails', async function () {
+  var ctx = open();
+  var status = ctx.doc.getElementById('saveStatus');
+  var p = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
+  typeInto(ctx, p, 'A first sentence.');
+  assert.equal(status.textContent, 'Saving…');
+  assert.equal(status.classList.contains('is-needs'), false, 'saving is calm');
+  await wait(260);
+  assert.equal(status.textContent, 'Saved locally');
+  assert.equal(status.classList.contains('is-needs'), false, 'saved is calm too');
+  assert.equal(status.getAttribute('aria-live'), 'polite', 'its words are still read out');
+
+  ctx.win.Storage.prototype.setItem = function () { throw new Error('full'); };
+  ctx.win.indexedDB = undefined;
+  typeInto(ctx, p, 'A second sentence.');
+  await wait(260);
+  assert.match(status.textContent, /Save failed/);
+  assert.equal(status.classList.contains('is-needs'), true, 'a failed save comes forward');
+  assert.equal(status.getAttribute('data-act'), 'retry');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Time-Lapse opens from the Tools menu and the command palette, and still from the word count', async function () {
+  var ctx = open();
+  assert.ok(itemLabels(ctx.doc.getElementById('toolsMenu')).indexOf('Time-Lapse') !== -1);
+  chooseTool(ctx, 'menuTimelapse');
+  assert.ok(shown(ctx.doc, 'timelapseBar'), 'Tools opens Time-Lapse');
+  ctx.doc.getElementById('timelapseCloseBtn').click();
+  assert.ok(!shown(ctx.doc, 'timelapseBar'));
+  ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'tools.timelapse'; })[0]);
+  assert.ok(shown(ctx.doc, 'timelapseBar'), 'so does its command');
+  ctx.doc.getElementById('timelapseCloseBtn').click();
+  ctx.doc.getElementById('openTimelapseBtn').click();
+  assert.ok(shown(ctx.doc, 'timelapseBar'), 'the word count\'s button stays');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('"Write something…" shows only in the empty paragraph that holds the caret', async function () {
+  var ctx = open();
+  ctx.App.createNewDraft();
+  var first = ctx.doc.querySelector('.wo-block[data-type="p"]');
+  assert.ok(first.classList.contains('is-caret'), 'a new draft\'s first line holds the caret, and its placeholder');
+  ctx.doc.getElementById('addParagraphBtn').click();
+  var paras = ctx.doc.querySelectorAll('.wo-block[data-type="p"]');
+  assert.equal(paras.length, 2);
+  assert.equal(ctx.doc.querySelectorAll('.wo-block.is-caret').length, 1, 'one paragraph at a time');
+  paras[0].querySelector('.wo-editable').focus();
+  assert.ok(ctx.doc.querySelectorAll('.wo-block[data-type="p"]')[0].classList.contains('is-caret'));
+  assert.ok(!ctx.doc.querySelectorAll('.wo-block[data-type="p"]')[1].classList.contains('is-caret'), 'the other empty paragraph is blank');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('typing on a touch screen scrolls the page just enough to keep the caret above the keyboard (rects stubbed; Chromium measures them)', async function () {
+  var ctx = open(function (win) {
+    win.matchMedia = function (q) { return { matches: q === '(pointer: coarse)', media: q, addEventListener: function () {}, addListener: function () {} }; };
+  });
+  ctx.App.createNewDraft();
+  var p = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
+  var page = ctx.doc.getElementById('pageContainer');
+  var top = 0;
+  Object.defineProperty(page, 'scrollTop', { get: function () { return top; }, set: function (v) { top = v; } });
+  p.getBoundingClientRect = function () { return { top: 700, bottom: 900, left: 0, right: 300, width: 300, height: 200 }; };
+  p.textContent = 'A long paragraph typed on a phone.';
+  var range = ctx.doc.createRange();
+  range.selectNodeContents(p);
+  range.collapse(false);
+  ctx.win.getSelection().removeAllRanges();
+  ctx.win.getSelection().addRange(range);
+  p.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+  await wait(20);
+  var line = parseFloat(ctx.win.getComputedStyle(p).lineHeight) || 24;
+  var margin = Math.max(24, 2 * line);
+  assert.equal(top, Math.ceil(900 - (ctx.win.innerHeight - margin)), 'scrolled by the caret\'s overshoot and two lines');
   await appDom.closeApp(ctx.dom);
 });

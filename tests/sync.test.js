@@ -362,3 +362,16 @@ test('what the account says after a pass', function () {
   assert.match(Sync.message({ status: 'failed' }, at), /safe on this device/);
   assert.match(Sync.message({ status: 'signedOut' }, at), /signed out/);
 });
+
+test('what is still waiting to reach the server: a draft never sent, one changed since, or a deletion (slice U1)', async function () {
+  var s = fakeServer();
+  var b = { map: {}, gone: [] };
+  var items = local([doc('a', 'Alpha'), doc('w', 'Welcome')], 'Welcome');
+  assert.equal(Sync.waiting(b, items), true, 'never sent');
+  await Sync.pass(s.api, b, items);
+  assert.equal(Sync.waiting(b, items), false, 'all sent; an untouched Welcome never waits');
+  assert.equal(Sync.waiting(b, local([doc('a', 'Alpha, edited')])), true, 'changed since');
+  Sync.forget({ me: b }, 'a');
+  assert.equal(Sync.waiting(b, []), true, 'a deletion not yet sent');
+  assert.equal(Sync.waiting(null, []), false);
+});
