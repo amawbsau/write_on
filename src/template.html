@@ -1060,6 +1060,20 @@
               <label for="settingChainWeekDays">Days a week, counting by week</label>
               <input id="settingChainWeekDays" class="wo-input-goal" type="number" min="1" max="7" step="1" inputmode="numeric" />
             </div>
+            <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
+            <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
+              <legend>Ask about</legend>
+              <div id="settingPhraseListChecks" class="wo-phrase-list-checks"></div>
+            </fieldset>
+            <div class="wo-setting-stack">
+              <label for="settingPhraseWatchList">Your watch list: phrases you know you overuse, one a line</label>
+              <textarea id="settingPhraseWatchList" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
+            </div>
+            <div class="wo-setting-stack">
+              <label for="settingPhraseNeverCheck">Never check these phrases, one a line</label>
+              <textarea id="settingPhraseNeverCheck" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
+            </div>
+            <p id="settingPhraseNote" class="wo-setting-note">The Lab asks about each phrase on your watch list, and never about a phrase here or a list turned off. Kept with your settings on this device.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>

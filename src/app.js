@@ -20,6 +20,7 @@
   var Consistency = globalThis.WriteOnConsistency;
   var Slips = globalThis.WriteOnSlips;
   var PhraseLists = globalThis.WriteOnPhraseLists;
+  var WatchList = globalThis.WriteOnWatchList;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -75,7 +76,11 @@
       chainRestDays: [0, 6],
       chainFreezes: 1,
       chainBy: 'day',
-      chainWeekDays: 5
+      chainWeekDays: 5,
+      // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
+      phraseWatchList: [],
+      phraseNeverCheck: [],
+      phraseListsOff: []
     },
     writingLog: WritingLog.empty(),
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
@@ -376,6 +381,13 @@
     state.settings.goalConfetti = state.settings.goalConfetti === true;
     state.settings.chainCalendar = state.settings.chainCalendar === true;
     setChainOptions(WritingChain.options(state.settings));
+    state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
+    state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
+    state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
+  }
+
+  function phraseListIds() {
+    return PhraseLists.LISTS.map(function (l) { return l.id; });
   }
 
   /** The chain's settings, normalised (src/writing-chain.js), into the app's. */
@@ -5789,9 +5801,14 @@
     return Slips.slips(plainParagraphs(doc), Guides.withoutQuotes);
   }
 
-  /** The phrase lists' findings (src/phrase-lists.js, writing help item 4a), asked of the same plain paragraphs. */
+  /**
+   * The phrase lists' findings (src/phrase-lists.js, writing help item 4a), asked of the same
+   * plain paragraphs, with the author's watch list and "never check" (src/watch-list.js, item 4b).
+   */
   function listedPhrases(doc) {
-    return PhraseLists.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes });
+    var opts = WatchList.options(state.settings, phraseListIds());
+    opts.unquote = Guides.withoutQuotes;
+    return PhraseLists.find(plainParagraphs(doc), opts);
   }
 
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
@@ -5817,7 +5834,7 @@
       style: style ? style.findings : [],
       consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); }),
       slips: craftLensReport('slips', doc, function () { return likelySlips(doc); }),
-      phrases: craftLensReport('phrases', doc, function () { return listedPhrases(doc); })
+      phrases: craftLensReport('phrases ' + WatchList.optionsKey(state.settings), doc, function () { return listedPhrases(doc); })
     };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
@@ -5919,6 +5936,7 @@
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
+    if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
     card.appendChild(placeEl);
     card.appendChild(msg);
     card.appendChild(acts);
@@ -5926,6 +5944,72 @@
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
+  function appendNeverCheckButtons(acts, matches) {
+    matches.forEach(function (words) {
+      acts.appendChild(labButton('Never check “' + words + '”', 'wo-btn-ghost', function () {
+        changePhraseSetting('phraseNeverCheck', WatchList.withPhrase(state.settings.phraseNeverCheck, words));
+      }));
+    });
+  }
+
+  /** A change to the phrase lists' settings: kept, shown in Settings as kept, and the Lab asks again. */
+  function changePhraseSetting(name, value) {
+    state.settings[name] = value;
+    saveSettings();
+    syncPhraseSettingsFields();
+    refreshStatsAndLabIndicators();
+  }
+
+  function phraseListChecks() {
+    return Array.prototype.slice.call(document.querySelectorAll('#settingPhraseListChecks [data-phrase-list]'));
+  }
+
+  /** Settings > Writing: a box for each phrase list, ticked while the Lab asks about it, drawn once. */
+  function renderPhraseListChecks() {
+    var holder = el('settingPhraseListChecks');
+    if (holder.childNodes.length) return;
+    PhraseLists.LISTS.forEach(function (list) {
+      var label = document.createElement('label');
+      label.className = 'wo-phrase-list-check';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.setAttribute('data-phrase-list', list.id);
+      var name = document.createElement('span');
+      name.textContent = list.label;
+      label.appendChild(box);
+      label.appendChild(name);
+      holder.appendChild(label);
+    });
+  }
+
+  function syncPhraseSettingsFields() {
+    renderPhraseListChecks();
+    el('settingPhraseWatchList').value = WatchList.text(state.settings.phraseWatchList);
+    el('settingPhraseNeverCheck').value = WatchList.text(state.settings.phraseNeverCheck);
+    phraseListChecks().forEach(function (box) {
+      box.checked = state.settings.phraseListsOff.indexOf(box.getAttribute('data-phrase-list')) === -1;
+    });
+  }
+
+  function bindPhraseSettings() {
+    renderPhraseListChecks();
+    el('settingPhraseWatchList').addEventListener('change', function (e) {
+      changePhraseSetting('phraseWatchList', WatchList.phrases(e.target.value));
+    });
+    el('settingPhraseNeverCheck').addEventListener('change', function (e) {
+      changePhraseSetting('phraseNeverCheck', WatchList.phrases(e.target.value));
+    });
+    phraseListChecks().forEach(function (box) {
+      box.addEventListener('change', function () {
+        var off = phraseListChecks().filter(function (b) { return !b.checked; }).map(function (b) {
+          return b.getAttribute('data-phrase-list');
+        });
+        changePhraseSetting('phraseListsOff', off);
+      });
+    });
   }
 
   /** A legend line, in its colour, for each lens with a finding in the list. */
@@ -8814,6 +8898,7 @@
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
+    syncPhraseSettingsFields();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
     el('settingProvider').value = state.settings.provider || 'none';
@@ -9965,6 +10050,7 @@
       saveSettings();
     });
     bindChainCalendar();
+    bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
         state.settings.smartTypography = Boolean(e.target.checked);

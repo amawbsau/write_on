@@ -269,6 +269,10 @@ test('every lens has its colour class and a legend line, in the lenses’ order'
   assert.deepEqual(Lab.LENS_IDS.slice(0, 4), ['lab', 'style', 'echo', 'abstract']);
 });
 
+test('the phrase lens’s legend line names the author’s watch list too (writing help 4b)', function () {
+  assert.match(Lab.legend(['phrases'])[0].text, /and your watch list$/);
+});
+
 test('a finding of a kind the Lab does not know is left out', function () {
   assert.deepEqual(Lab.worthALook([finding('mystery', 'p1', 'x')], BLOCKS, {}), []);
 });
