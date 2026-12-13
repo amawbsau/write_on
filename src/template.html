@@ -1160,6 +1160,14 @@
           <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
         </section>
 
+        <!-- Channel previews (issue #42, CM8; src/channel-preview.js): only while the draft has the checks on -->
+        <details id="publishPreviews" class="wo-preview-panel wo-hidden">
+          <summary id="publishPreviewsHeading">Channel previews</summary>
+          <p id="publishPreviewsOneThing" class="wo-preview-one-thing wo-hidden"></p>
+          <div id="publishPreviewsList" class="wo-preview-list"></div>
+          <p class="wo-preview-note">Where each place typically cuts the text off, counted here. Nothing is fetched.</p>
+        </details>
+
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
           <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
           <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn Post</button>
