@@ -30,6 +30,7 @@
   var Jargon = globalThis.WriteOnJargon;
   var ChannelPreview = globalThis.WriteOnChannelPreview;
   var PromptCards = globalThis.WriteOnPromptCards;
+  var Shelves = globalThis.WriteOnShelves;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -125,6 +126,10 @@
       phraseListsOff: [],
       // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
       jargonGlossary: [],
+      // The shelves (issue #42, CM10; src/shelves.js): proof, the reader's own words, lines admired.
+      proofShelf: [],
+      customerWords: [],
+      swipeFile: [],
       // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
@@ -501,6 +506,9 @@
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
+    state.settings.proofShelf = Shelves.proofShelf(state.settings.proofShelf);
+    state.settings.customerWords = Shelves.customerWords(state.settings.customerWords);
+    state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
@@ -7859,6 +7867,7 @@
     card.appendChild(msg);
     if (f.note) card.appendChild(cardNote(f.note));
     card.appendChild(acts);
+    if (SHELF_OFFERS[f.lens]) card.appendChild(SHELF_OFFERS[f.lens](f));
     card.addEventListener('click', function () {
       focusAndPulseBlock(f.blockId);
     });
@@ -8326,8 +8335,9 @@
 
   var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
 
-  function openIdeas(trigger) {
+  function openIdeas(trigger, tab) {
     if (!Brief.checksOn(ensureDocMeta(activeDoc()))) return;
+    if (tab) ideas.tab = tab;
     renderIdeas();
     openAccessibleModal('ideasModal', trigger);
   }
@@ -8341,7 +8351,10 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-ideas-panel]'), function (panel) {
       panel.classList.toggle('wo-hidden', panel.getAttribute('data-ideas-panel') !== ideas.tab);
     });
-    var render = { cards: renderIdeaCard, scaffolds: function () {}, headlines: renderWorkshop, ladder: renderLadder };
+    var render = {
+      cards: renderIdeaCard, scaffolds: function () {}, headlines: renderWorkshop, ladder: renderLadder,
+      proof: renderShelf, words: renderWords, swipe: renderShelf
+    };
     render[ideas.tab]();
   }
 
@@ -8537,6 +8550,218 @@
     PromptCards.RUNGS.forEach(function (limit, i) { box.appendChild(rungNode(limit, i, texts)); });
   }
 
+  /* --------------------------------------------------------------------------
+   * The shelves (issue #42, CM10; src/shelves.js): the proof shelf, the reader's own words and the
+   * swipe file, three tabs in the idea tools. Each is kept on this device as a setting, for every
+   * draft (the owner's "Storage" decision), and never sent anywhere. A claim's card offers the
+   * proof, a feature's card the reader's words; pasted notes are read for recurring phrases and
+   * not kept. The panels' ids start with the shelf's name: proofForm, proofList, proofEmpty...
+   * ------------------------------------------------------------------------*/
+
+  function proofLine(e) {
+    return [Shelves.kindLabel(e.kind), e.source].filter(Boolean).join(' · ');
+  }
+
+  var SHELVES = {
+    proof: {
+      setting: 'proofShelf', kept: Shelves.proofShelf, add: 'Add to the shelf', first: 'proofText',
+      blank: { kind: 'result', text: '', source: '' },
+      read: function () { return { kind: el('proofKind').value, text: el('proofText').value, source: el('proofSource').value }; },
+      fill: function (e) { el('proofKind').value = e.kind; el('proofText').value = e.text; el('proofSource').value = e.source; },
+      text: function (e) { return e.text; },
+      line: proofLine
+    },
+    words: {
+      setting: 'customerWords', kept: Shelves.customerWords, add: 'Keep', first: 'wordsText', blank: '',
+      read: function () { return el('wordsText').value; },
+      fill: function (e) { el('wordsText').value = e; },
+      text: function (e) { return e; },
+      line: function () { return ''; }
+    },
+    swipe: {
+      setting: 'swipeFile', kept: Shelves.swipeFile, add: 'Add to the file', first: 'swipeText',
+      blank: { text: '', note: '' },
+      read: function () { return { text: el('swipeText').value, note: el('swipeNote').value }; },
+      fill: function (e) { el('swipeText').value = e.text; el('swipeNote').value = e.note; },
+      text: function (e) { return e.text; },
+      line: function (e) { return e.note; },
+      more: function (e) {
+        return ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
+      }
+    }
+  };
+
+  // The entry each shelf's form is editing, by its index; -1 while it adds a new one.
+  var shelfEditing = { proof: -1, words: -1, swipe: -1 };
+
+  /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. */
+  function setShelf(name, list) {
+    state.settings[SHELVES[name].setting] = SHELVES[name].kept(list);
+    saveSettings();
+    refreshStatsAndLabIndicators();
+    renderIdeas();
+  }
+
+  function shelfForm(name, index) {
+    var shelf = SHELVES[name];
+    shelfEditing[name] = index;
+    shelf.fill(index >= 0 ? state.settings[shelf.setting][index] : shelf.blank);
+    el(name + 'SaveBtn').textContent = index >= 0 ? 'Save' : shelf.add;
+    el(name + 'CancelBtn').classList.toggle('wo-hidden', index < 0);
+  }
+
+  function saveShelfForm(name) {
+    var shelf = SHELVES[name];
+    var entry = shelf.kept([shelf.read()])[0];
+    if (!entry) return;
+    var list = Shelves.withEntry(state.settings[shelf.setting], shelfEditing[name], entry);
+    shelfForm(name, -1);
+    setShelf(name, list);
+  }
+
+  function shelfItem(name, entry, index) {
+    var shelf = SHELVES[name];
+    var li = document.createElement('li');
+    li.className = 'wo-shelf-item';
+    li.appendChild(handText('p', 'wo-shelf-text', shelf.text(entry)));
+    if (shelf.line(entry)) li.appendChild(handText('p', 'wo-shelf-line', shelf.line(entry)));
+    var acts = document.createElement('div');
+    acts.className = 'wo-shelf-actions';
+    var edit = ideaButton('Edit', 'wo-btn-ghost wo-btn-xs', function () {
+      shelfForm(name, index);
+      el(shelf.first).focus();
+    });
+    edit.setAttribute('aria-label', 'Edit “' + shelf.text(entry) + '”');
+    var del = ideaButton('Delete', 'wo-btn-ghost wo-btn-xs', function () {
+      shelfForm(name, -1);
+      setShelf(name, Shelves.withoutEntry(state.settings[shelf.setting], index));
+    });
+    del.setAttribute('aria-label', 'Delete “' + shelf.text(entry) + '”');
+    [edit, del].concat(shelf.more ? [shelf.more(entry)] : []).forEach(function (b) { acts.appendChild(b); });
+    li.appendChild(acts);
+    return li;
+  }
+
+  function renderShelfList(name) {
+    var list = state.settings[SHELVES[name].setting];
+    var holder = el(name + 'List');
+    holder.innerHTML = '';
+    list.forEach(function (entry, i) { holder.appendChild(shelfItem(name, entry, i)); });
+    el(name + 'Empty').classList.toggle('wo-hidden', list.length > 0);
+  }
+
+  function renderShelf() {
+    renderShelfList(ideas.tab);
+  }
+
+  function briefProblem() {
+    return (Brief.forChecks(ensureDocMeta(activeDoc())) || {}).problem || '';
+  }
+
+  function renderWords() {
+    var problem = briefProblem();
+    el('wordsProblem').textContent = problem
+      ? 'Their problem, in the brief: “' + problem + '”. A feature’s card offers it first.'
+      : 'Put the reader’s problem in the brief, in their words, and a feature’s card offers it first.';
+    renderRecurring();
+    renderShelfList('words');
+  }
+
+  /** The phrases recurring in the pasted notes, less those kept, each with how often and Keep. */
+  function renderRecurring() {
+    var holder = el('wordsRecurring');
+    holder.innerHTML = '';
+    var kept = state.settings.customerWords.map(function (w) { return w.toLowerCase(); });
+    Shelves.recurring(el('wordsNotes').value).filter(function (p) { return kept.indexOf(p.phrase) === -1; }).forEach(function (p) {
+      var li = document.createElement('li');
+      li.className = 'wo-shelf-item wo-shelf-found';
+      li.appendChild(handText('span', 'wo-shelf-phrase', p.phrase + ' ×' + p.count));
+      li.appendChild(ideaButton('Keep “' + p.phrase + '”', 'wo-btn-outline wo-btn-xs', function () {
+        setShelf('words', Shelves.withEntry(state.settings.customerWords, -1, p.phrase));
+      }));
+      holder.appendChild(li);
+    });
+  }
+
+  function wireShelves() {
+    Shelves.PROOF_KINDS.forEach(function (k) {
+      var opt = document.createElement('option');
+      opt.value = k.id;
+      opt.textContent = k.label;
+      el('proofKind').appendChild(opt);
+    });
+    Object.keys(SHELVES).forEach(function (name) {
+      el(name + 'Form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        saveShelfForm(name);
+      });
+      el(name + 'CancelBtn').addEventListener('click', function () { shelfForm(name, -1); });
+    });
+    el('wordsNotes').addEventListener('input', renderRecurring);
+  }
+
+  /** The offer on a Lab card: a title, the entries offered, and the button that opens the shelf. */
+  function shelfOffer(title, entries, tab, label) {
+    var box = document.createElement('div');
+    box.className = 'wo-shelf-offer';
+    box.appendChild(handText('p', 'wo-shelf-offer-title', title));
+    entries.forEach(function (node) { box.appendChild(node); });
+    box.appendChild(labButton(label, 'wo-btn-ghost', function () { openIdeas(null, tab); }));
+    return box;
+  }
+
+  function offeredEntry(text, line) {
+    var item = document.createElement('div');
+    item.className = 'wo-shelf-offered';
+    item.appendChild(handText('p', 'wo-shelf-text', text));
+    if (line) item.appendChild(handText('p', 'wo-shelf-line', line));
+    return item;
+  }
+
+  /** The finding's paragraph as plain text, to match the shelves' entries against. */
+  function findingParagraph(f) {
+    var para = plainParagraphs(activeDoc()).filter(function (p) { return p.id === f.blockId; })[0];
+    return para ? para.text : '';
+  }
+
+  /** On a claim's card: the proof that shares its paragraph's words, each to add after that paragraph. */
+  function proofOffer(f) {
+    var offered = Shelves.proofFor(state.settings.proofShelf, findingParagraph(f));
+    var nodes = offered.map(function (e) {
+      var item = offeredEntry(e.text, proofLine(e));
+      var add = labButton('Add after ¶' + f.paragraph, 'wo-btn-outline', function () { addProofAfter(f.blockId, e.text); });
+      add.setAttribute('aria-label', 'Add “' + e.text + '” after the claim');
+      item.appendChild(add);
+      return item;
+    });
+    var title = offered.length ? 'From your proof shelf:' : 'Your proof shelf is empty: what can you show for this?';
+    return shelfOffer(title, nodes, 'proof', 'Proof shelf…');
+  }
+
+  /** On a feature's card: the reader's own words, the brief's problem first. */
+  function wordsOffer(f) {
+    var offered = Shelves.wordsFor(state.settings.customerWords, findingParagraph(f), briefProblem());
+    var nodes = offered.map(function (w) { return offeredEntry(w, ''); });
+    var title = offered.length ? 'In the reader’s words, what does it do for them?' : 'What would the reader say? Keep their words.';
+    return shelfOffer(title, nodes, 'words', 'Customer words…');
+  }
+
+  var SHELF_OFFERS = { claims: proofOffer, benefits: wordsOffer };
+
+  /** The proof as a paragraph of its own after the claim's, as one undo step. */
+  function addProofAfter(blockId, text) {
+    var doc = activeDoc();
+    var at = findBlockIndex(doc, blockId);
+    var made = Core.createBlock('p', [text]);
+    pushUndoSnapshot();
+    doc.blocks.splice(at === -1 ? doc.blocks.length : at + 1, 0, made);
+    recordHistorySnapshot('Added proof from the shelf');
+    renderPageBlocks();
+    saveToStorage();
+    refreshStatsAndLabIndicators();
+    showToast('Proof added after the claim');
+  }
+
   function wireIdeas() {
     PromptCards.DECKS.forEach(function (d) {
       var btn = ideaButton(d.label, 'wo-btn-outline wo-btn-xs wo-ideas-deck', function () {
@@ -8565,6 +8790,7 @@
       ev.preventDefault();
       if (addTake(el('ideasTakeInput').value)) el('ideasTakeInput').value = '';
     });
+    wireShelves();
   }
 
   function renderLabDrawer() {

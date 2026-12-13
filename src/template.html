@@ -1072,6 +1072,9 @@
           <button id="ideasTabScaffolds" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasScaffolds" data-ideas-tab="scaffolds">Scaffolds</button>
           <button id="ideasTabHeadlines" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasHeadlines" data-ideas-tab="headlines">Headlines</button>
           <button id="ideasTabLadder" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasLadder" data-ideas-tab="ladder">Shrink ladder</button>
+          <button id="ideasTabProof" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProof" data-ideas-tab="proof">Proof shelf</button>
+          <button id="ideasTabWords" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasWords" data-ideas-tab="words">Customer words</button>
+          <button id="ideasTabSwipe" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasSwipe" data-ideas-tab="swipe">Swipe file</button>
         </div>
         <div class="wo-modal-body wo-ideas-body">
           <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
@@ -1108,6 +1111,56 @@
             <p id="ideasLadderNote"></p>
             <div id="ideasRungs" class="wo-ideas-rungs"></div>
             <p class="wo-ideas-small">The rungs stay while Write_On is open. Keep one in Overflow to keep it with the draft.</p>
+          </section>
+          <!-- The shelves (issue #42, CM10; src/shelves.js): kept on this device as settings, for every draft -->
+          <section id="ideasProof" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabProof" data-ideas-panel="proof">
+            <p>Measured results, certifications and testimonials you can show. A claim’s card offers them.</p>
+            <form id="proofForm" class="wo-shelf-form">
+              <label for="proofKind">Kind</label>
+              <select id="proofKind" class="wo-setting-textarea"></select>
+              <label for="proofText">The proof</label>
+              <textarea id="proofText" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <label for="proofSource">Where it comes from</label>
+              <input id="proofSource" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
+              <div class="wo-shelf-form-actions">
+                <button id="proofSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add to the shelf</button>
+                <button id="proofCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+              </div>
+            </form>
+            <p id="proofEmpty" class="wo-ideas-small">The proof shelf is empty.</p>
+            <ul id="proofList" class="wo-shelf-list"></ul>
+          </section>
+          <section id="ideasWords" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabWords" data-ideas-panel="words">
+            <p id="wordsProblem"></p>
+            <label for="wordsNotes">Paste notes from a call, an email or a survey</label>
+            <textarea id="wordsNotes" class="wo-setting-textarea" rows="4"></textarea>
+            <p class="wo-ideas-small">The notes are read here and not kept: only the phrases you keep.</p>
+            <ul id="wordsRecurring" class="wo-shelf-list" aria-label="Phrases that recur in the notes"></ul>
+            <form id="wordsForm" class="wo-shelf-form">
+              <label for="wordsText">A phrase in the reader’s own words</label>
+              <input id="wordsText" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+              <div class="wo-shelf-form-actions">
+                <button id="wordsSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep</button>
+                <button id="wordsCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+              </div>
+            </form>
+            <p id="wordsEmpty" class="wo-ideas-small">No words kept yet. A feature’s card offers the ones you keep.</p>
+            <ul id="wordsList" class="wo-shelf-list"></ul>
+          </section>
+          <section id="ideasSwipe" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabSwipe" data-ideas-panel="swipe">
+            <p>Lines you admire, to learn from.</p>
+            <form id="swipeForm" class="wo-shelf-form">
+              <label for="swipeText">The line</label>
+              <textarea id="swipeText" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <label for="swipeNote">Whose, or where from</label>
+              <input id="swipeNote" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
+              <div class="wo-shelf-form-actions">
+                <button id="swipeSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add to the file</button>
+                <button id="swipeCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+              </div>
+            </form>
+            <p id="swipeEmpty" class="wo-ideas-small">The swipe file is empty.</p>
+            <ul id="swipeList" class="wo-shelf-list"></ul>
           </section>
         </div>
       </div>
