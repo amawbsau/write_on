@@ -26,6 +26,7 @@
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
   var Rhythm = globalThis.WriteOnRhythm;
+  var Readability = globalThis.WriteOnReadability;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -1397,6 +1398,39 @@
     el('wordMeterFill').style.width = (pill.fraction * 100).toFixed(2).replace(/\.?0+$/, '') + '%';
   }
 
+  /**
+   * The readability gauge in the word-count popover (src/readability.js, writing help item 5): reading
+   * ease, grade and the average sentence of the paragraphs less the headings, and the three hardest,
+   * each a button that shows it.
+   */
+  function renderReadability(doc) {
+    var v = Readability.view(Readability.measure(bodyParagraphs(doc)), doc.blocks.map(function (b) { return b.id; }));
+    el('readabilityEmpty').classList.toggle('wo-hidden', !v.empty);
+    el('readabilityScores').classList.toggle('wo-hidden', v.empty);
+    el('readEase').textContent = v.ease;
+    el('readEaseBand').textContent = v.easeBand ? 'Reading ease: ' + v.easeBand : 'Reading ease';
+    el('readGrade').textContent = v.grade;
+    el('readAverage').textContent = v.average;
+    el('readabilityHardestTitle').classList.toggle('wo-hidden', !v.hardest.length);
+    var list = el('readabilityHardest');
+    list.textContent = '';
+    v.hardest.forEach(function (h) {
+      var item = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.textContent = h.label;
+      btn.title = 'Show paragraph ' + h.number;
+      btn.addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        focusBlock(h.id);
+        focusAndPulseBlock(h.id);
+      });
+      item.appendChild(btn);
+      list.appendChild(item);
+    });
+  }
+
   function refreshStatsAndLabIndicators() {
     var doc = activeDoc();
     if (!doc) return;
@@ -1409,6 +1443,7 @@
     el('statGhostedWords').textContent = String(stats.ghostedWords);
     el('statAlternatives').textContent = String(stats.alternativeCount);
     el('overflowBadge').textContent = String(stats.overflowCount);
+    renderReadability(doc);
 
     updateBudgetAndSessionUi(doc, stats);
 

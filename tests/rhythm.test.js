@@ -156,3 +156,10 @@ test('the report is keyed by paragraph for the page’s rails', function () {
   assert.equal(Rhythm.forBlock(r, 'nope'), null);
   assert.equal(Rhythm.forBlock(null, 'p1'), null);
 });
+
+test('a paragraph’s sentences as their words, split as the rhythm view splits them, for the readability gauge', function () {
+  assert.deepEqual(Rhythm.sentenceWords('It rose 3.5 per cent. “Good,” she said. — …'), [
+    ['It', 'rose', '3.5', 'per', 'cent'], ['Good', 'she', 'said']
+  ]);
+  assert.deepEqual(Rhythm.sentenceWords(''), []);
+});
