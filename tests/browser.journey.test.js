@@ -409,11 +409,15 @@ function toolbarLefts(page, order) {
   }, order);
 }
 
-[1100, 1280].forEach(function (width) {
-  test('at ' + width + ' px the toolbar runs drafts, title, words, places, Tools, focus, settings, File, Publish', async function () {
+// From 1100 to 1279 px More, holding the view switch, comes after the words (slice 15g); it costs
+// the title about 50 px there, so the title keeps at least 180 px at 1100 and 200 px from 1280.
+[{ width: 1100, more: true, title: 180 }, { width: 1280, more: false, title: 200 }].forEach(function (bar) {
+  var width = bar.width;
+  test('at ' + width + ' px the toolbar runs drafts, title, words, ' + (bar.more ? 'More, ' : '') + 'places, Tools, focus, settings, File, Publish', async function () {
     var s = await openApp({ width: width, height: 860 });
     try {
-      var lefts = await toolbarLefts(s.page, TOOLBAR_ORDER);
+      var order = bar.more ? TOOLBAR_ORDER.slice(0, 5).concat(['mobileMoreBtn'], TOOLBAR_ORDER.slice(5)) : TOOLBAR_ORDER;
+      var lefts = await toolbarLefts(s.page, order);
       lefts.forEach(function (item, i) {
         assert.notEqual(item.left, null, item.sel + ' is shown');
         if (i > 0) assert.ok(item.left > lefts[i - 1].left, item.sel + ' comes after ' + lefts[i - 1].sel + ': ' + JSON.stringify(lefts));
@@ -422,7 +426,7 @@ function toolbarLefts(page, order) {
         return Boolean(document.querySelector('.wo-topbar #soundToggleBtn'));
       }), false, 'the sound switch lives in Settings, not the toolbar');
       var titleWidth = await s.page.evaluate(function () { return document.getElementById('docTitleInput').getBoundingClientRect().width; });
-      assert.ok(titleWidth >= 200, 'the title takes the room there is: ' + titleWidth);
+      assert.ok(titleWidth >= bar.title, 'the title takes the room there is: ' + titleWidth);
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
