@@ -167,8 +167,14 @@
     return api.del('/api/invitations/invitation?id=' + encodeURIComponent(id)).then(function (r) { return outcome(r, 200); });
   }
 
-  function buttonLabel(user) {
-    return user ? user.name : 'Sign in';
+  /**
+   * The top bar's account button (slice U1): signed out it says "Sign in"; signed in it is a quiet
+   * person icon, the name only in its accessible name and title (and in the account dialog).
+   */
+  function button(user) {
+    if (!user) return { text: 'Sign in', icon: false, name: '', title: 'Your Write_On account: sign in, sign out, account settings, invitations' };
+    var name = 'Account: ' + user.name;
+    return { text: '', icon: true, name: name, title: name };
   }
 
   /** The recovery codes as text to copy or keep. */
@@ -375,7 +381,7 @@
     invite: invite,
     invitations: invitations,
     revoke: revoke,
-    buttonLabel: buttonLabel,
+    button: button,
     codesText: codesText,
     invitationRows: invitationRows,
     EXPORT_ROUTE: EXPORT_ROUTE,

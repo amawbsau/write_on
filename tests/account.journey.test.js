@@ -85,7 +85,7 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
   var link = runInvite(env, ['--admin'], function () {}).url;
   var codes = await join(owner, link, 'Owner');
   assert.equal(codes.length, 10);
-  assert.equal(await owner.page.textContent('#accountBtn'), 'Owner');
+  assert.equal(await owner.page.getAttribute('#accountBtn', 'aria-label'), 'Account: Owner');
   await owner.page.click('#accountCopyCodesBtn');
   assert.match(await owner.page.evaluate(function () { return navigator.clipboard.readText(); }), new RegExp(codes[0]));
   await owner.page.click('#accountCodesDoneBtn');
@@ -104,7 +104,7 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
   // A reload keeps the session: the button says who is signed in.
   await owner.page.keyboard.press('Escape');
   await openAt(owner, origin + '/');
-  assert.equal(await owner.page.textContent('#accountBtn'), 'Owner');
+  assert.equal(await owner.page.getAttribute('#accountBtn', 'aria-label'), 'Account: Owner');
   await owner.page.click('#accountBtn');
   await owner.page.waitForSelector('#accountAdmin:not(.wo-hidden)');
   await owner.page.click('#accountInviteBtn');

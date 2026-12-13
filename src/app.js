@@ -174,7 +174,9 @@
     lastExport: null,
     ignoredSpellWords: {},
     dirtySaveTimer: null,
-    saveFailed: false
+    saveFailed: false,
+    saveShown: { state: 'saved', text: 'Saved', title: '' }, // the save status's own state (slice U1)
+    syncShown: null // the last sync pass, as the save status reads it: { status, waiting, kept }
   };
 
   function el(id) {
@@ -324,8 +326,37 @@
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
-  async function saveToStorage() {
+  /**
+   * The save status beside the title (slice U1, logic in Toolbar.saveStatus): calm while all is
+   * well, one muted state whose words are still read out; forward only when the writer should act.
+   */
+  function renderSaveStatus() {
     var statusEl = el('saveStatus');
+    var save = state.saveShown;
+    var shown = Toolbar.saveStatus(save, state.syncShown);
+    statusEl.textContent = shown.text;
+    var tip = el('saveStatusTip');
+    tip.innerHTML = '';
+    shown.detail.forEach(function (line) {
+      var row = document.createElement('div');
+      row.textContent = line;
+      tip.appendChild(row);
+    });
+    statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
+    statusEl.classList.toggle('is-error', save.state === 'failed');
+    statusEl.classList.toggle('is-recovery', save.state === 'recovery');
+    statusEl.classList.toggle('is-needs', shown.tone === 'needs');
+    if (shown.act) statusEl.setAttribute('data-act', shown.act);
+    else statusEl.removeAttribute('data-act');
+    syncFocusSaved();
+  }
+
+  function showSave(saveState, text, title) {
+    state.saveShown = { state: saveState, text: text, title: title || '' };
+    renderSaveStatus();
+  }
+
+  async function saveToStorage() {
     var doc = activeDoc();
     if (doc) {
       noteDraftEdit(doc);
@@ -336,11 +367,7 @@
       payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
     } catch (err) {
       state.saveFailed = true;
-      statusEl.textContent = 'Save failed — click to retry';
-      statusEl.classList.add('is-error');
-      statusEl.classList.remove('is-saved');
-      statusEl.classList.remove('is-recovery');
-      statusEl.title = 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.';
+      showSave('failed', 'Save failed — click to retry', 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.');
       return false;
     }
 
@@ -357,36 +384,22 @@
 
     if (localOk || idbOk) {
       state.saveFailed = false;
-      statusEl.classList.remove('is-error');
-      statusEl.classList.add('is-saved');
-      statusEl.classList.toggle('is-recovery', !localOk && idbOk);
-      statusEl.textContent = doc && doc.filePath
+      showSave(localOk ? 'saved' : 'recovery', doc && doc.filePath
         ? baseName(doc.filePath)
-        : (localOk ? 'Saved locally' : 'Saved to recovery store');
-      statusEl.title = !localOk && idbOk ? 'Primary storage was unavailable; a recovery copy was saved.' : '';
-      syncFocusSaved();
+        : (localOk ? 'Saved locally' : 'Saved to recovery store'), localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.');
       syncScriptableState();
       syncSoon();
       return true;
     }
 
     state.saveFailed = true;
-    statusEl.textContent = 'Save failed — click to retry';
-    statusEl.classList.add('is-error');
-    statusEl.classList.remove('is-saved');
-    statusEl.classList.remove('is-recovery');
-    statusEl.title = 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.';
-    syncFocusSaved();
+    showSave('failed', 'Save failed — click to retry', 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.');
     showToast('Save failed — export a backup or click the save status to retry');
     return false;
   }
 
   function scheduleSave() {
-    var statusEl = el('saveStatus');
-    statusEl.textContent = 'Saving…';
-    statusEl.classList.remove('is-error', 'is-recovery', 'is-saved');
-    statusEl.title = '';
-    syncFocusSaved();
+    showSave('saving', 'Saving…');
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
     scheduleFindRefresh();
@@ -2627,6 +2640,7 @@
     if (state.altTarget && state.altTarget.mode === 'inline' && typeof syncAltTargetDomIdsForBlock === 'function') {
       syncAltTargetDomIdsForBlock(state.altTarget.blockId);
     }
+    markCaretBlock(state.activeBlockId);
     renderDraftsList();
   }
 
@@ -2670,6 +2684,57 @@
     blockEl.setAttribute('data-type', block.type);
     refreshStatsAndLabIndicators();
     if (typeof syncAltTargetDomIdsForBlock === 'function') syncAltTargetDomIdsForBlock(blockId);
+  }
+
+  /* --------------------------------------------------------------------------
+   * Typing on a phone (slice U1): with the keyboard open, the caret and its line stay in view,
+   * above the keyboard and the bar over it and below the top bar (logic in Toolbar.caretScroll).
+   * ------------------------------------------------------------------------*/
+
+  /** A phone or a touch screen, where the on-screen keyboard can hide the caret. */
+  function typingOnTouch() {
+    if (el('mobileBar').getClientRects().length > 0) return true;
+    return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  }
+
+  /** Where the caret is: the collapsed selection's last box, or the foot line of the element it is in. */
+  function caretRect(sel) {
+    var range = sel.getRangeAt(0).cloneRange();
+    range.collapse(false);
+    var rects = typeof range.getClientRects === 'function' ? range.getClientRects() : [];
+    if (rects.length) return rects[rects.length - 1];
+    var node = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode;
+    var box = node.getBoundingClientRect();
+    var line = parseFloat(window.getComputedStyle(node).lineHeight) || 24;
+    return { top: Math.max(box.top, box.bottom - line), bottom: box.bottom };
+  }
+
+  /** The part of the screen the writing shows in: below the top bar, above the keyboard and the phone's bar. */
+  function visibleWritingArea() {
+    var vv = window.visualViewport;
+    var bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    var bar = el('mobileBar');
+    if (bar.getClientRects().length > 0) bottom = Math.min(bottom, bar.getBoundingClientRect().top);
+    var top = Math.max(0, el('pageContainer').getBoundingClientRect().top, document.querySelector('.wo-topbar').getBoundingClientRect().bottom);
+    return { top: top, bottom: bottom };
+  }
+
+  function keepCaretInView() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || !sel.rangeCount || !el('editorContainer').contains(sel.focusNode) || !typingOnTouch()) return;
+    var rect = caretRect(sel);
+    var shift = Toolbar.caretScroll(rect, visibleWritingArea(), Math.max(24, 2 * (rect.bottom - rect.top)));
+    if (shift) el('pageContainer').scrollTop += shift;
+  }
+
+  /** "Write something…" shows only in the empty paragraph that holds the caret (slice U1; the stylesheet keys on is-caret). */
+  function markCaretBlock(blockId) {
+    var container = el('editorContainer');
+    Array.prototype.forEach.call(container.querySelectorAll('.wo-block.is-caret'), function (node) {
+      node.classList.remove('is-caret');
+    });
+    var block = container.querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    if (block) block.classList.add('is-caret');
   }
 
   function focusBlock(blockId, atEnd) {
@@ -2861,6 +2926,7 @@
 
     editable.addEventListener('focus', function () {
       state.activeBlockId = blockId;
+      markCaretBlock(blockId);
       dirtySinceFocus = false;
     });
 
@@ -8076,6 +8142,7 @@
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
     state.trimProposals = [];
+    state.activeBlockId = newDoc.blocks[1].id;
     renderPageBlocks();
     focusBlock(newDoc.blocks[1].id, false);
     saveToStorage();
@@ -11186,6 +11253,7 @@
     if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
+    el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
@@ -11281,12 +11349,12 @@
         toggleTodaysInk();
       });
     }
-    if (el('openTimelapseBtn')) {
-      el('openTimelapseBtn').addEventListener('click', function () {
+    ['openTimelapseBtn', 'menuTimelapse'].forEach(function (id) {
+      el(id).addEventListener('click', function () {
         closeAllPopoversExcept(null);
         openTimelapse();
       });
-    }
+    });
 
     if (el('spineViewBtn')) {
       el('spineViewBtn').addEventListener('click', function () {
@@ -11360,10 +11428,19 @@
         openPublishModal('ghost');
       });
     }
-    el('saveStatus').addEventListener('click', function () {
-      if (state.saveFailed) {
+    el('saveStatus').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      el('saveStatus').click();
+    });
+    el('saveStatus').addEventListener('click', function (ev) {
+      var act = el('saveStatus').getAttribute('data-act');
+      if (act === 'retry') {
         el('saveStatus').textContent = 'Retrying…';
         saveToStorage();
+      } else if (act) {
+        ev.stopPropagation();
+        openWhatSyncNeeds(act);
       }
     });
 
@@ -12115,7 +12192,11 @@
       };
       window.visualViewport.addEventListener('resize', updateKeyboardOffset);
       window.visualViewport.addEventListener('scroll', updateKeyboardOffset);
+      window.visualViewport.addEventListener('resize', keepCaretInView);
     }
+    el('editorContainer').addEventListener('input', function () {
+      setTimeout(keepCaretInView, 0);
+    });
 
     document.addEventListener('click', function (ev) {
       var t = ev.target;
@@ -12267,8 +12348,13 @@
 
   function renderAccountButton() {
     var btn = el('accountBtn');
+    var look = Account.button(account.user);
     btn.classList.toggle('wo-hidden', !account.hosted);
-    btn.textContent = Account.buttonLabel(account.user);
+    el('accountBtnText').textContent = look.text;
+    el('accountBtnIcon').classList.toggle('wo-hidden', !look.icon);
+    if (look.name) btn.setAttribute('aria-label', look.name);
+    else btn.removeAttribute('aria-label');
+    btn.title = look.title;
     renderServerHistoryButton();
     renderAiKeysForAccount();
   }
@@ -12301,6 +12387,7 @@
     account.user = user;
     renderAccountButton();
     showAccountView(view || 'signedIn');
+    noteSync(null);
     startSync();
   }
 
@@ -12366,6 +12453,7 @@
     account.user = null;
     stopSync();
     renderAccountButton();
+    noteSync(null);
     setAccountStatus(message);
     showAccountView('signedOut');
   }
@@ -12451,8 +12539,12 @@
    * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
 
   function settingsFailed(r) {
-    if (r.signedOut) signedOutHere(r.message);
-    else setAccountStatus(r.message);
+    if (r.signedOut) {
+      signedOutHere(r.message);
+      noteSync({ status: 'signedOut', waiting: false, kept: [] });
+    } else {
+      setAccountStatus(r.message);
+    }
     return false;
   }
 
@@ -12702,21 +12794,48 @@
     el('accountSyncStatus').textContent = text;
   }
 
+  /** What the last pass asks of the writer, for the save status (slice U1): null while signed out by hand or not syncing. */
+  function noteSync(shown) {
+    state.syncShown = shown;
+    renderSaveStatus();
+  }
+
+  /** The server ended the session (a sync, history or AI call answered 401): the drafts stay here, and the status says so. */
+  function serverSignedOut() {
+    account.user = null;
+    stopSync();
+    renderAccountButton();
+    noteSync({ status: 'signedOut', waiting: false, kept: [] });
+  }
+
+  /** A status that needs the writer, clicked: the account says more (and signs in); a draft kept twice shows the drafts. */
+  function openWhatSyncNeeds(act) {
+    if (act === 'account') {
+      openAccount();
+      return;
+    }
+    noteSync(Object.assign({}, state.syncShown, { kept: [] }));
+    closeAllPopoversExcept(null);
+    toggleDraftsSidebar(true);
+  }
+
   function afterSyncPass(run) {
-    var applied = Sync.apply(syncBooks()[account.user.id], state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
+    var book = syncBooks()[account.user.id];
+    var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
     keepSyncBooks();
     showSyncStatus(Sync.message(run, new Date()));
+    if (applied.touched.length) {
+      state.docs = applied.docs;
+      renderPageBlocks();
+      saveToStorage();
+    }
+    if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
+    var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
+    noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date() });
     if (run.status === 'signedOut') {
-      account.user = null;
-      stopSync();
-      renderAccountButton();
+      serverSignedOut();
       showToast(Sync.message(run, new Date()));
     }
-    if (applied.touched.length === 0) return;
-    state.docs = applied.docs;
-    renderPageBlocks();
-    saveToStorage();
-    if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
   }
 
   /** One pass now (or, while one runs, another straight after it). Resolves when it's done. */
@@ -12799,11 +12918,7 @@
 
   function historyFailed(result) {
     setHistoryStatus(result.message);
-    if (result.signedOut && account.user) {
-      account.user = null;
-      stopSync();
-      renderAccountButton();
-    }
+    if (result.signedOut && account.user) serverSignedOut();
     return false;
   }
 
@@ -13045,10 +13160,7 @@
   }
 
   function aiSignedOut() {
-    if (!account.user) return;
-    account.user = null;
-    stopSync();
-    renderAccountButton();
+    if (account.user) serverSignedOut();
   }
 
   function aiKeysWork(promise) {
