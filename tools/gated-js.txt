@@ -59,6 +59,7 @@ src/lab-view.js
 src/left-off.js
 src/line-nav.js
 src/links.js
+src/margin-notes.js
 src/marketing-checks.js
 src/md-formats.js
 src/milestones.js

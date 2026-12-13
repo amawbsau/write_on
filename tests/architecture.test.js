@@ -39,6 +39,7 @@ var LOGIC_MODULES = {
   'src/jargon.js': [],
   'src/channel-preview.js': [],
   'src/skim.js': [],
+  'src/margin-notes.js': [],
   'src/rhythm.js': [],
   'src/readability.js': [],
   'src/repeats.js': [],

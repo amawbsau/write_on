@@ -7665,6 +7665,166 @@ html.wo-mode-skim .wo-page-footer-actions {
   color: var(--wo-ink);
 }
 
+/* Margin notes, by hand (issue #42, CM7; src/margin-notes.js): the Lab's findings in ink, in
+   Review. Caveat is the font already embedded (one weight, so nothing is bolded). Each pen has an
+   ink for light paper and one for dark, each readable as small text on its paper. */
+:root {
+  --wo-pen-red: #b22d2a;
+  --wo-pen-blue: #1f4fa3;
+  --wo-pen-pencil: #55524c;
+}
+
+html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+  --wo-pen-red: #f08c82;
+  --wo-pen-blue: #8fb6ff;
+  --wo-pen-pencil: #c4beb3;
+}
+
+.wo-pen-red { --wo-pen: var(--wo-pen-red); }
+.wo-pen-blue { --wo-pen: var(--wo-pen-blue); }
+.wo-pen-pencil { --wo-pen: var(--wo-pen-pencil); }
+
+.wo-hand-ink {
+  position: relative;
+  margin-top: 28px;
+  color: var(--wo-pen);
+  font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-hand-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wo-hand-mark,
+.wo-hand-arrow {
+  fill: none;
+  stroke: var(--wo-pen);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wo-hand-arrow {
+  stroke-width: 1.6;
+}
+
+.wo-hand-num {
+  fill: var(--wo-pen);
+  font: 20px 'Caveat', cursive;
+}
+
+.wo-hand-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.wo-hand-ink.is-margin .wo-hand-item {
+  position: absolute;
+  left: var(--wo-hand-left);
+  width: var(--wo-hand-width);
+  z-index: 3;
+}
+
+.wo-hand-note {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 23px;
+  line-height: 1.1;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wo-hand-item:nth-child(odd) .wo-hand-note { transform: rotate(-1.2deg); }
+.wo-hand-item:nth-child(even) .wo-hand-note { transform: rotate(0.8deg); }
+
+.wo-hand-n {
+  display: inline-block;
+  min-width: 1.15em;
+  margin-right: 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.75em;
+  line-height: 1.15em;
+  text-align: center;
+  vertical-align: 2px;
+}
+
+.wo-hand-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font: 600 11px/1.5 var(--wo-font-sans);
+  letter-spacing: 0.02em;
+  vertical-align: 3px;
+}
+
+.wo-hand-note:focus-visible {
+  outline: 2px solid var(--wo-pen);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-hand-note:hover {
+    background: color-mix(in srgb, var(--wo-pen) 8%, transparent);
+  }
+}
+
+.wo-hand-card {
+  position: relative;
+  z-index: 4;
+  margin-top: 6px;
+  font-family: var(--wo-font-sans);
+  color: var(--wo-ink);
+}
+
+.wo-hand-card .wo-finding-card {
+  background: var(--wo-sheet);
+  box-shadow: var(--wo-shadow-sm);
+}
+
+.wo-hand-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--wo-pen);
+  font-size: 23px;
+  line-height: 1.2;
+}
+
+.wo-hand-tally:empty {
+  display: none;
+}
+
+.wo-hand-show {
+  font-family: var(--wo-font-sans);
+}
+
+@media print {
+  .wo-hand-ink {
+    display: none !important;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -7975,6 +8135,9 @@ html.wo-mode-skim .wo-page-footer-actions {
         <!-- Rich Block Page View -->
         <div id="pageView" class="wo-page-sheet">
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
+
+          <!-- Margin notes, by hand (issue #42, CM7): the Lab's findings as ink on the page, in Review -->
+          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="Margin notes, by hand"></section>
 
           <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
           <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
@@ -9133,6 +9296,22 @@ html.wo-mode-skim .wo-page-footer-actions {
               <label for="settingSkimView">Skim view in the view switch</label>
             </div>
             <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks whether the opening and each section lead with the brief’s one thing.</p>
+            <div class="wo-setting-row">
+              <label for="settingReviewNotes">Review’s notes</label>
+              <select id="settingReviewNotes" aria-describedby="settingReviewNotesNote">
+                <option value="tidy">Tidy: cards in the Lab</option>
+                <option value="hand">By hand: questions in the margin</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingReviewPen">Pen for notes by hand</label>
+              <select id="settingReviewPen" aria-describedby="settingReviewNotesNote">
+                <option value="red">Red pen</option>
+                <option value="blue">Blue pen</option>
+                <option value="pencil">Pencil</option>
+              </select>
+            </div>
+            <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
               <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingFramelessWindow">Hide window frame and menu bar</label>
@@ -20988,6 +21167,300 @@ html.wo-mode-skim .wo-page-footer-actions {
 
 ;
 /*
+ * Write_On margin notes, by hand
+ * A Review setting (issue #42, slice CM7): Tidy, the default, keeps the Lab's findings as cards;
+ * By hand draws them on the page as handwritten questions in the margin, in Caveat, with circles,
+ * wavy underlines, crossings-out, brackets and arrows to the words, in a pen colour the author
+ * picks, each note tagged with its idea's source, and a tally line at the foot. Pure: which mark,
+ * which question, which tag, the tally, where a phrase is among a paragraph's text nodes, how the
+ * notes stack and the hand-drawn paths. src/app.js measures the page and draws.
+ */
+(function (root) {
+  'use strict';
+
+  var STYLES = ['tidy', 'hand'];
+
+  /** The pens, in the order offered: the stored id and the name. Their inks are in styles.css. */
+  var PENS = [
+    { id: 'red', name: 'Red pen' },
+    { id: 'blue', name: 'Blue pen' },
+    { id: 'pencil', name: 'Pencil' }
+  ];
+
+  /** The room beside the page, in px, below which the notes go to its foot instead. */
+  var MARGIN_ROOM = 180;
+
+  /** The longest question a margin holds. */
+  var LONGEST = 90;
+
+  function style(stored) {
+    return STYLES.indexOf(stored) > 0 ? stored : 'tidy';
+  }
+
+  function pen(stored) {
+    return PENS.some(function (p) { return p.id === stored; }) ? stored : 'red';
+  }
+
+  /** The ink shows in Review, set to By hand, with the draft's checks on, until Esc hides it. */
+  function shows(o) {
+    return Boolean(o.review && o.style === 'hand' && o.checksOn && !o.hidden);
+  }
+
+  var MARKS = {
+    claim: 'circle', greenClaim: 'circle', vague: 'circle', slip: 'circle', nearEcho: 'circle',
+    filler: 'cross', cut: 'cross', swap: 'cross',
+    point: 'bracket', ending: 'bracket', longSentence: 'bracket', veryLongSentence: 'bracket',
+    sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket'
+  };
+
+  /** How a finding is marked: a phrase circled, crossed out or underlined; a whole paragraph bracketed. */
+  function mark(f) {
+    return MARKS[f.kind] || 'wavy';
+  }
+
+  function q(words) {
+    return '“' + words + '”';
+  }
+
+  function first(f) {
+    return q(f.matches[0]);
+  }
+
+  var QUESTIONS = {
+    claim: function (f) { return first(f) + '? Says who? Prove it, or cut it.'; },
+    greenClaim: function (f) { return first(f) + ': measured, modelled or hoped for?'; },
+    benefit: function () { return 'So what? What does that let them do?'; },
+    jargon: function (f) { return first(f) + ': will they know this word?'; },
+    compare: function (f) { return first(f) + ': compared with what?'; },
+    vague: function (f) { return first(f) + '? How many, exactly?'; },
+    point: function () { return 'Where’s your point? Lead with it.'; },
+    ending: function () { return 'How does it end? Give them the next step.'; },
+    longSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
+    veryLongSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
+    passive: function (f) { return first(f) + ': who did it?'; },
+    filler: function (f) { return 'Cut ' + f.matches.map(q).join(', ') + '?'; },
+    adverb: function (f) { return first(f) + ': a stronger verb?'; }
+  };
+
+  function clip(text) {
+    return text.length <= LONGEST ? text : text.slice(0, LONGEST - 1).replace(/\s+\S*$/, '') + '…';
+  }
+
+  /** The note's question: short, in the margin's voice; else the finding's own question or description. */
+  function question(f) {
+    var ask = QUESTIONS[f.kind];
+    if (ask) return ask(f);
+    return clip((f.questions && f.questions[0]) || f.description);
+  }
+
+  var SOURCES = {
+    claim: 'Hopkins',
+    greenClaim: 'CMA Green Claims Code',
+    benefit: 'Ogilvy',
+    vague: 'Ogilvy',
+    ending: 'Kahneman, peak-end',
+    compare: 'Kahneman, anchoring',
+    point: 'Minto, point first',
+    jargon: 'Orwell',
+    passive: 'Orwell',
+    filler: 'Orwell',
+    longSentence: 'Orwell',
+    veryLongSentence: 'Orwell'
+  };
+
+  var LENS_NAMES = {
+    slips: 'Likely slips',
+    phrases: 'Phrase lists',
+    consistency: 'Consistency',
+    rhythm: 'Rhythm',
+    repeats: 'Used often',
+    stumbles: 'Read aloud',
+    echo: 'Echo Radar',
+    abstract: 'Abstraction'
+  };
+
+  /** The tag naming where the note's idea comes from: a writer, a code, a style guide or a lens. */
+  function source(f) {
+    if (f.lens === 'style' && f.guideName) return f.guideName;
+    return SOURCES[f.kind] || LENS_NAMES[f.lens] || 'The Lab';
+  }
+
+  /** The notes, one a finding, in the page's order (by paragraph, then as ranked), numbered from 1. */
+  function notes(findings) {
+    var ordered = (findings || []).map(function (f, i) { return { f: f, i: i }; }).sort(function (a, b) {
+      return (a.f.paragraph || 0) - (b.f.paragraph || 0) || a.i - b.i;
+    }).map(function (x) { return x.f; });
+    return ordered.map(function (f, i) {
+      return {
+        n: i + 1, key: f.key, blockId: f.blockId, mark: mark(f), phrases: f.matches,
+        question: question(f), source: source(f), finding: f
+      };
+    });
+  }
+
+  var TALLY = [
+    ['claims', 'claim to prove', 'claims to prove'],
+    ['benefits', 'feature with no “so what”', 'features with no “so what”'],
+    ['jargon', 'term to explain', 'terms to explain'],
+    ['compare', 'figure to compare', 'figures to compare'],
+    ['vague', 'vague word', 'vague words'],
+    ['point', 'point to lead with', 'points to lead with'],
+    ['end', 'weak ending', 'weak endings']
+  ];
+
+  function counted(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many);
+  }
+
+  function youWe(counts) {
+    if (!counts || counts.you + counts.we === 0) return [];
+    return ['you ' + counts.you + ' · we ' + counts.we + (counts.we > counts.you ? '. Flip it.' : '')];
+  }
+
+  /** The tally line: you and we, then what the notes ask, lens by lens, the rest as "more from the Lab". */
+  function tally(findings, counts) {
+    var by = {};
+    var rest = 0;
+    var named = TALLY.map(function (t) { return t[0]; });
+    findings.forEach(function (f) {
+      if (named.indexOf(f.lens) === -1) rest += 1;
+      else by[f.lens] = (by[f.lens] || 0) + f.matches.length;
+    });
+    var parts = TALLY.filter(function (t) { return by[t[0]]; }).map(function (t) { return counted(by[t[0]], t[1], t[2]); });
+    if (rest) parts.push(rest + ' more from the Lab');
+    return youWe(counts).concat(parts);
+  }
+
+  function nodeAt(texts, at) {
+    var i = 0;
+    while (at > texts[i].length && i < texts.length - 1) {
+      at -= texts[i].length;
+      i += 1;
+    }
+    return { node: i, offset: at };
+  }
+
+  /** Where phrase is among a paragraph's text nodes, ignoring case: its start and end, or null. */
+  function locate(texts, phrase) {
+    var all = texts.join('').toLowerCase();
+    var at = phrase ? all.indexOf(String(phrase).toLowerCase()) : -1;
+    if (at === -1) return null;
+    var start = nodeAt(texts, at);
+    if (start.offset === texts[start.node].length && start.node < texts.length - 1) start = { node: start.node + 1, offset: 0 };
+    return { start: start, end: nodeAt(texts, at + phrase.length) };
+  }
+
+  function placement(room) {
+    return room >= MARGIN_ROOM ? 'margin' : 'foot';
+  }
+
+  /** The first top at or below top where a note of height h clears every obstacle. */
+  function clear(top, h, obstacles, gap) {
+    obstacles.forEach(function (o) {
+      if (top < o.bottom + gap && top + h + gap > o.top) top = o.bottom + gap;
+    });
+    return top;
+  }
+
+  /** The notes' tops down the margin: each as near its words as it can be, none over another or an obstacle. */
+  function stack(items, obstacles, gap) {
+    var sorted = obstacles.slice().sort(function (a, b) { return a.top - b.top; });
+    var floor = -Infinity;
+    return items.map(function (it) {
+      var top = clear(Math.max(it.top, floor), it.height, sorted, gap);
+      floor = top + it.height + gap;
+      return top;
+    });
+  }
+
+  function n(v) {
+    return String(Math.round(v * 10) / 10);
+  }
+
+  function pt(x, y) {
+    return n(x) + ' ' + n(y);
+  }
+
+  /** A loop round the words, a little more than once, each a little different by its seed. */
+  function circle(r, seed) {
+    var cx = (r.left + r.right) / 2;
+    var cy = (r.top + r.bottom) / 2;
+    var rx = (r.right - r.left) / 2 + 7;
+    var ry = (r.bottom - r.top) / 2 + 4;
+    var start = 2.6 + (seed % 5) * 0.35;
+    var d = [];
+    for (var k = 0; k <= 26; k += 1) {
+      var a = start + (k / 24) * Math.PI * 2;
+      var wobble = 1 + 0.05 * Math.sin(k * 1.7 + seed);
+      d.push((k ? 'L' : 'M') + pt(cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble));
+    }
+    return d.join(' ');
+  }
+
+  /** A wavy line under the words. */
+  function wavy(r) {
+    var y = r.bottom + 3;
+    var d = 'M' + pt(r.left, y);
+    for (var x = r.left, up = true; x < r.right; x += 6, up = !up) {
+      d += ' Q' + pt(x + 3, y + (up ? -2.5 : 2.5)) + ' ' + pt(Math.min(x + 6, r.right), y);
+    }
+    return d;
+  }
+
+  /** A stroke through the words, a little aslant. */
+  function cross(r, seed) {
+    var mid = (r.top + r.bottom) / 2;
+    var tilt = 1.5 + (seed % 3);
+    return 'M' + pt(r.left - 3, mid + tilt) + ' L' + pt(r.right + 3, mid - tilt);
+  }
+
+  /** A bracket in the margin left of a paragraph. */
+  function bracket(r) {
+    var x = r.left - 16;
+    return 'M' + pt(x + 7, r.top) + ' C' + pt(x, r.top) + ' ' + pt(x, r.top + 2) + ' ' + pt(x, r.top + 10) +
+      ' L' + pt(x, r.bottom - 10) + ' C' + pt(x, r.bottom - 2) + ' ' + pt(x, r.bottom) + ' ' + pt(x + 7, r.bottom);
+  }
+
+  /** A curved arrow from the note to its words, with a head pointing at them. */
+  function arrow(from, to) {
+    var c1 = { x: from.x - (from.x - to.x) * 0.4, y: from.y };
+    var c2 = { x: to.x + (from.x - to.x) * 0.25, y: to.y + (from.y - to.y) * 0.5 };
+    var angle = Math.atan2(to.y - c2.y, to.x - c2.x);
+    var head = function (turn) { return pt(to.x - Math.cos(angle + turn) * 10, to.y - Math.sin(angle + turn) * 10); };
+    return 'M' + pt(from.x, from.y) + ' C' + pt(c1.x, c1.y) + ' ' + pt(c2.x, c2.y) + ' ' + pt(to.x, to.y) +
+      ' M' + head(0.45) + ' L' + pt(to.x, to.y) + ' M' + head(-0.45) + ' L' + pt(to.x, to.y);
+  }
+
+  var WriteOnMarginNotes = {
+    STYLES: STYLES,
+    PENS: PENS,
+    MARGIN_ROOM: MARGIN_ROOM,
+    style: style,
+    pen: pen,
+    shows: shows,
+    mark: mark,
+    question: question,
+    source: source,
+    notes: notes,
+    tally: tally,
+    locate: locate,
+    placement: placement,
+    stack: stack,
+    circle: circle,
+    wavy: wavy,
+    cross: cross,
+    bracket: bracket,
+    arrow: arrow
+  };
+
+  root.WriteOnMarginNotes = WriteOnMarginNotes;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMarginNotes;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On rhythm view (writing help, item 3, issue #22)
  * Each sentence's length in words, for a bar per sentence beside its paragraph; runs of short
  * sentences and of sentences much the same length; repeated openers (the same first word or two
@@ -26368,6 +26841,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
   var Skim = globalThis.WriteOnSkim;
+  var MarginNotes = globalThis.WriteOnMarginNotes;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
@@ -26458,11 +26932,17 @@ html.wo-mode-skim .wo-page-footer-actions {
       // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
       aiFeedbackOnly: false,
       // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
-      skimView: false
+      skimView: false,
+      // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
+      reviewNotes: 'tidy',
+      reviewPen: 'red'
     },
     writingLog: WritingLog.empty(),
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
+    // Margin notes by hand (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
+    handCard: null,
+    handInkHidden: false,
     sprintResult: '',
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
@@ -26823,6 +27303,8 @@ html.wo-mode-skim .wo-page-footer-actions {
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
     state.settings.skimView = state.settings.skimView === true;
+    state.settings.reviewNotes = MarginNotes.style(state.settings.reviewNotes);
+    state.settings.reviewPen = MarginNotes.pen(state.settings.reviewPen);
   }
 
   function phraseListIds() {
@@ -28843,6 +29325,7 @@ html.wo-mode-skim .wo-page-footer-actions {
       renderOverflowDrawer();
     }
     applyLabMarkersToBlocks();
+    renderHandInk();
   }
 
   function applyLabMarkersToBlocks() {
@@ -35022,6 +35505,7 @@ html.wo-mode-skim .wo-page-footer-actions {
       btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
     if (mode === ViewMode.SKIM) renderSkimView();
+    renderHandInk();
     var title = ViewMode.switchTitle(mode, state.settings.skimView);
     var dots = el('minMarksBtn');
     dots.setAttribute('data-mode', mode);
@@ -35164,6 +35648,235 @@ html.wo-mode-skim .wo-page-footer-actions {
     state.settings.skimView = on;
     saveSettings();
     renderViewMode(currentViewMode());
+  }
+
+  /* --------------------------------------------------------------------------
+   * Margin notes, by hand (issue #42, CM7; src/margin-notes.js): the Lab's findings as ink on
+   * the page in Review, for a draft with its checks on, once Settings chooses By hand
+   * ------------------------------------------------------------------------*/
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /** Whether the ink would show for the open draft, Esc aside. */
+  function handInkWanted(doc) {
+    return MarginNotes.shows({
+      review: ViewMode.shows(currentViewMode(), 'lab'), style: state.settings.reviewNotes,
+      checksOn: Boolean(doc && Brief.checksOn(doc.meta)), hidden: false
+    });
+  }
+
+  function handText(tag, className, text) {
+    var node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  /** One note: a button with its number, its question and its source's tag; it opens its tidy card. */
+  function handNoteItem(note) {
+    var li = document.createElement('li');
+    li.className = 'wo-hand-item';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-hand-note';
+    btn.setAttribute('data-key', note.key);
+    var open = state.handCard === note.key;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.appendChild(handText('span', 'wo-hand-n', String(note.n)));
+    btn.appendChild(handText('span', 'wo-hand-q', note.question));
+    btn.appendChild(handText('span', 'wo-hand-tag', note.source));
+    btn.addEventListener('click', function () {
+      state.handCard = state.handCard === note.key ? null : note.key;
+      renderHandInk();
+    });
+    li.appendChild(btn);
+    if (open) {
+      var card = document.createElement('div');
+      card.className = 'wo-hand-card';
+      card.appendChild(labFindingCard(note.finding));
+      li.appendChild(card);
+    }
+    return li;
+  }
+
+  /** Draw the ink for the open draft, or clear it: the notes, the tally line, then the marks. */
+  function renderHandInk() {
+    var box = el('handInk');
+    var doc = activeDoc();
+    var wanted = Boolean(doc) && handInkWanted(doc);
+    box.innerHTML = '';
+    box.className = 'wo-hand-ink wo-pen-' + state.settings.reviewPen;
+    if (!wanted || state.handInkHidden) {
+      if (wanted) box.appendChild(labButton('Show the margin notes (hidden with Esc)', 'wo-btn-ghost wo-hand-show', showHandInk));
+      box.classList.toggle('wo-hidden', !wanted);
+      return;
+    }
+    var findings = labWorthALook();
+    var notes = MarginNotes.notes(findings);
+    if (!notes.some(function (n) { return n.key === state.handCard; })) state.handCard = null;
+    var list = document.createElement('ol');
+    list.className = 'wo-hand-notes';
+    notes.forEach(function (note) { list.appendChild(handNoteItem(note)); });
+    box.appendChild(list);
+    var tally = document.createElement('p');
+    tally.className = 'wo-hand-tally';
+    var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+    MarginNotes.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
+    box.appendChild(tally);
+    drawHandInk(box, list, notes);
+  }
+
+  function showHandInk() {
+    state.handInkHidden = false;
+    renderHandInk();
+  }
+
+  /** Settings' choice of notes and pen: stored, and the ink drawn again, shown afresh. */
+  function setReviewNotes(style, pen) {
+    state.settings.reviewNotes = style;
+    state.settings.reviewPen = pen;
+    state.handInkHidden = false;
+    saveSettings();
+    renderHandInk();
+  }
+
+  function anyPopoverOpen() {
+    return POPOVER_IDS.some(function (id) { return el(id) && !el(id).classList.contains('wo-hidden'); }) ||
+      !el('selectionToolbar').classList.contains('wo-hidden');
+  }
+
+  /** Esc: an open card closes first; then, with nothing else open, the ink hides. False when Esc is for something else. */
+  function escapeHandInk() {
+    if (state.handCard) {
+      state.handCard = null;
+      renderHandInk();
+      return true;
+    }
+    if (state.handInkHidden || anyPopoverOpen() || !handInkWanted(activeDoc())) return false;
+    state.handInkHidden = true;
+    renderHandInk();
+    return true;
+  }
+
+  /** A paragraph's text nodes, in order. */
+  function textNodesOf(node) {
+    var walker = document.createTreeWalker(node, 4);
+    var out = [];
+    while (walker.nextNode()) out.push(walker.currentNode);
+    return out;
+  }
+
+  function relRect(r, origin) {
+    return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top };
+  }
+
+  /** Where a phrase sits in a paragraph, a rect a line, relative to origin; none when it isn't there as typed. */
+  function phraseRects(editable, phrase, origin) {
+    var nodes = textNodesOf(editable);
+    var at = MarginNotes.locate(nodes.map(function (t) { return t.nodeValue; }), phrase);
+    var range = document.createRange();
+    if (!at || !range.getClientRects) return [];
+    range.setStart(nodes[at.start.node], at.start.offset);
+    range.setEnd(nodes[at.end.node], at.end.offset);
+    return Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0; }).map(function (r) {
+      return relRect(r, origin);
+    });
+  }
+
+  /** A note's marks, as SVG paths, and the point its arrow goes to; null when its paragraph isn't on the page. */
+  function handMarks(note, origin) {
+    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + note.blockId + '"] .wo-editable');
+    if (!editable) return null;
+    var rects = [];
+    if (note.mark !== 'bracket') {
+      note.phrases.forEach(function (p) { rects = rects.concat(phraseRects(editable, p, origin)); });
+    }
+    if (!rects.length) {
+      var block = relRect(editable.getBoundingClientRect(), origin);
+      return { paths: [MarginNotes.bracket(block)], to: { x: block.left - 16, y: block.top + 12 } };
+    }
+    var draw = MarginNotes[note.mark];
+    return {
+      paths: rects.map(function (r, i) { return draw(r, note.n + i); }),
+      to: { x: rects[0].right + 4, y: rects[0].top + (rects[0].bottom - rects[0].top) / 2 }
+    };
+  }
+
+  function svgPath(svg, d, className) {
+    var path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', className);
+    svg.appendChild(path);
+  }
+
+  function svgNumber(svg, n, at) {
+    var text = document.createElementNS(SVG_NS, 'text');
+    text.setAttribute('x', String(at.x + 2));
+    text.setAttribute('y', String(at.y - 6));
+    text.setAttribute('class', 'wo-hand-num');
+    text.textContent = String(n);
+    svg.appendChild(text);
+  }
+
+  /** The author's own margin notes, as obstacles down the margin, relative to origin. */
+  function authorNotesInMargin(origin, pageRight) {
+    var bodies = el('editorContainer').querySelectorAll('.wo-note-body');
+    return Array.prototype.map.call(bodies, function (b) { return relRect(b.getBoundingClientRect(), origin); })
+      .filter(function (r) { return r.right > pageRight - origin.left; });
+  }
+
+  /**
+   * Measure the page and draw: the marks on the words, then, where there is room beside the page,
+   * the notes stacked down the margin with arrows to their marked lines, ending in the gutter so
+   * they never cross the text; else the notes at the page's
+   * foot, and a number by each mark.
+   */
+  function drawHandInk(box, list, notes) {
+    var origin = box.getBoundingClientRect();
+    var page = el('pageView').getBoundingClientRect();
+    var room = document.documentElement.clientWidth - page.right;
+    var inMargin = MarginNotes.placement(room) === 'margin';
+    box.classList.toggle('is-margin', inMargin);
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'wo-hand-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    box.insertBefore(svg, box.firstChild);
+    var items = list.children;
+    var placed = [];
+    notes.forEach(function (note, i) {
+      var marks = handMarks(note, origin);
+      if (!marks) return;
+      marks.paths.forEach(function (d) { svgPath(svg, d, 'wo-hand-mark'); });
+      if (!inMargin) svgNumber(svg, note.n, marks.to);
+      placed.push({ item: items[i], to: marks.to });
+    });
+    if (!inMargin) return;
+    placed.sort(function (a, b) { return a.to.y - b.to.y; });
+    var left = page.right - origin.left + 28;
+    var gutter = el('editorContainer').getBoundingClientRect().right - origin.left + 8;
+    box.style.setProperty('--wo-hand-left', left + 'px');
+    box.style.setProperty('--wo-hand-width', Math.min(260, room - 48) + 'px');
+    var tops = MarginNotes.stack(placed.map(function (p) {
+      return { top: p.to.y - 14, height: p.item.offsetHeight };
+    }), authorNotesInMargin(origin, page.right), 10);
+    placed.forEach(function (p, i) {
+      p.item.style.top = tops[i] + 'px';
+      svgPath(svg, MarginNotes.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
+    });
+  }
+
+  /** Draw the ink again once the window settles at a new size. */
+  function bindHandInk() {
+    var queued = false;
+    window.addEventListener('resize', function () {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(function () {
+        queued = false;
+        renderHandInk();
+      });
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderHandInk);
   }
 
   /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
@@ -36803,8 +37516,10 @@ html.wo-mode-skim .wo-page-footer-actions {
     return false;
   }
 
+  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
+
   function closeAllPopoversExcept(keepId) {
-    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    POPOVER_IDS.forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
@@ -38106,6 +38821,8 @@ html.wo-mode-skim .wo-page-footer-actions {
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingSkimView').checked = state.settings.skimView;
+    el('settingReviewNotes').value = state.settings.reviewNotes;
+    el('settingReviewPen').value = state.settings.reviewPen;
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
@@ -39322,6 +40039,12 @@ html.wo-mode-skim .wo-page-footer-actions {
     el('settingSkimView').addEventListener('change', function (e) {
       setSkimView(Boolean(e.target.checked));
     });
+    el('settingReviewNotes').addEventListener('change', function (e) {
+      setReviewNotes(MarginNotes.style(e.target.value), state.settings.reviewPen);
+    });
+    el('settingReviewPen').addEventListener('change', function (e) {
+      setReviewNotes(state.settings.reviewNotes, MarginNotes.pen(e.target.value));
+    });
     el('settingSnapshotKeep').addEventListener('change', function (e) {
       state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
       saveSettings();
@@ -39345,6 +40068,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     bindNudge();
     bindMilestones();
     bindLeftOff();
+    bindHandInk();
     bindStarter();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
@@ -40021,6 +40745,7 @@ html.wo-mode-skim .wo-page-footer-actions {
           toggleMinimalChrome(false);
           return;
         }
+        if (!activeModalContext && escapeHandInk()) return;
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
