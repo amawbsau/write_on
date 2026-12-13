@@ -143,3 +143,8 @@ test('?? is offered with an AI provider set up, or when the offline generator ha
   assert.equal(Alt.canSuggest(null, null), false);
   assert.equal(Alt.canSuggest({}, ['calm']), true, 'offline, a word with a synonym keeps its ??');
 });
+
+test('the add box mentions ?? only when ?? has something to offer (#21, U11b)', function () {
+  assert.equal(Alt.addPlaceholder(true), 'Add another take, or ?? to ask for one');
+  assert.equal(Alt.addPlaceholder(false), 'Add another take');
+});

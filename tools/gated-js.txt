@@ -83,6 +83,8 @@ src/sprints.js
 src/starter.js
 src/storage-policy.js
 src/sync.js
+src/thesaurus-data.js
+src/thesaurus.js
 src/todays-ink.js
 src/toolbar.js
 src/view-mode.js
