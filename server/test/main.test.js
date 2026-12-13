@@ -37,6 +37,7 @@ test('start serves the page it was given and reports where it listens', async fu
     assert.equal(lines[0].origin, 'http://localhost');
     assert.equal(lines[0].provider, 'passkey');
     assert.equal(lines[0].drafts, 'sealed with local keys (not for production)', 'no WRITE_ON_DRAFT_KEYS: local keys');
+    assert.equal(lines[0].pdf, 'off', 'no WRITE_ON_PDF_SOCKET: no PDF');
   } finally {
     await running.close();
   }

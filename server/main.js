@@ -20,6 +20,7 @@ var aiKeysRoutes = require('./lib/ai-keys-routes.js').aiKeysRoutes;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
 var aiRelay = require('./lib/ai-relay.js');
 var aiRelayRoutes = require('./lib/ai-relay-routes.js').aiRelayRoutes;
+var pdfRoutes = require('./lib/pdf-routes.js').pdfRoutes;
 var createAccount = require('./lib/account.js').createAccount;
 var createDrafts = require('./lib/drafts.js').createDrafts;
 var encryption = require('./lib/encryption.js');
@@ -31,6 +32,8 @@ var LIMITS = { signin: { max: 10, windowMs: 60000 }, recover: { max: 5, windowMs
 var AI_KEYS_LIMIT = { max: 10, windowMs: 60000 };
 // The AI relay, per person: thirty calls a minute, several times what a writer asks for.
 var AI_RELAY_LIMIT = { max: 30, windowMs: 60000 };
+// PDF from LaTeX, per person: six compiles a minute; each may take a CPU for thirty seconds.
+var PDF_LIMIT = { max: 6, windowMs: 60000 };
 
 /** Route tables combined; a path in more than one gets the methods of each. */
 function combine(tables) {
@@ -55,7 +58,8 @@ function routesFor(config, store, log, opts) {
   accountRoutes({ account: createAccount({ db: store, drafts: drafts, log: log }), sessions: sessions }),
   aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
     limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy }),
-  aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) })]);
+  aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) }),
+  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf || PDF_LIMIT) })]);
 }
 
 function sealedWith(keys) {
@@ -73,7 +77,7 @@ async function start(env, options) {
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
   await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
   var port = server.address().port;
-  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), version: version });
+  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', version: version });
   return {
     server: server,
     url: 'http://' + config.host + ':' + port,
@@ -100,4 +104,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT };
+module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT, PDF_LIMIT: PDF_LIMIT };

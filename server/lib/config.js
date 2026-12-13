@@ -123,7 +123,9 @@ function loadConfig(env) {
     trustProxy: env.WRITE_ON_TRUST_PROXY === '1',
     production: production,
     draftKeys: draftKeys,
-    aiKeys: parseAiKeys(env.WRITE_ON_AI_KEYS, production, draftKeys, problems)
+    aiKeys: parseAiKeys(env.WRITE_ON_AI_KEYS, production, draftKeys, problems),
+    // The compile worker's socket (pdf-worker.js); without it the hosted app offers no PDF.
+    pdfSocket: env.WRITE_ON_PDF_SOCKET ? path.resolve(env.WRITE_ON_PDF_SOCKET) : null
   };
   if (problems.length) throw new Error('The server\'s settings need fixing:\n- ' + problems.join('\n- '));
   return config;

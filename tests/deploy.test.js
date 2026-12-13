@@ -28,13 +28,18 @@ function block(text, key, indent) {
 }
 
 test('every image is pinned to an exact version and a digest', function () {
-  var froms = read('Dockerfile').match(/^FROM .*$/gm);
-  var images = read('compose.yaml').match(/^\s+image: .*$/gm).filter(function (l) { return !/write_on-server:local/.test(l); });
-  froms.concat(images).forEach(function (line) {
-    assert.match(line, /(node|caddy):\d+\.\d+\.\d+-[a-z-]+@sha256:[0-9a-f]{64}$/, line.trim());
+  // A stage built on an earlier stage (`FROM app AS pdf`) names no image; every other FROM does.
+  var froms = read('Dockerfile').match(/^FROM .*$/gm).filter(function (l) { return !/^FROM app AS \w+$/.test(l); });
+  var images = read('compose.yaml').match(/^\s+image: .*$/gm).filter(function (l) { return !/write_on-(server|pdf):local/.test(l); });
+  froms.forEach(function (line) {
+    assert.match(line, /node:\d+\.\d+\.\d+-[a-z-]+@sha256:[0-9a-f]{64} AS app$/, line.trim());
+  });
+  images.forEach(function (line) {
+    assert.match(line, /caddy:\d+\.\d+\.\d+-[a-z-]+@sha256:[0-9a-f]{64}$/, line.trim());
   });
   assert.equal(froms.length, 1);
   assert.equal(images.length, 1);
+  assert.deepEqual(read('Dockerfile').match(/^FROM .*$/gm).map(function (l) { return l.split(' AS ')[1]; }), ['app', 'pdf', 'server'], 'the server is the last target, so a plain build makes it');
 });
 
 test('the image runs the Node major version in .node-version', function () {
@@ -66,6 +71,33 @@ test('Compose runs the server in production behind Caddy, with its keys from a f
   assert.match(caddy, /"443:443"/);
   assert.match(caddy, /condition: service_healthy/);
   assert.match(read('Caddyfile'), /reverse_proxy server:8080/);
+});
+
+// PDF from LaTeX (docs/adr/0006, amendment "PDF from LaTeX"; slice W9s): the compile worker runs
+// in a container of its own, walled off. deploy/smoke.sh checks the same walls in the running
+// container, and compiles a real Tufte handout there.
+test('the compile worker runs with no network, no keys, no data, unprivileged and capped', function () {
+  var compose = read('compose.yaml');
+  var pdf = block(compose, 'pdf', '  ');
+  ['target: pdf', 'network_mode: none', 'read_only: true', '- ALL', 'no-new-privileges:true', '- pdf_socket:/run/write_on-pdf', 'target: /tmp'].forEach(function (s) {
+    assert.ok(pdf.indexOf(s) !== -1, 'pdf has ' + s);
+  });
+  assert.match(pdf, /size: \d+/, 'its /tmp is capped');
+  assert.match(pdf, /mem_limit: \d+m/);
+  assert.match(pdf, /cpus: 1/);
+  assert.match(pdf, /pids_limit: \d+/);
+  assert.doesNotMatch(pdf, /env_file|environment:|data:\/data|backups|ports:|expose:/, 'no keys, no settings, no data, nothing published');
+  assert.match(block(compose, 'server', '  '), /- pdf_socket:\/run\/write_on-pdf/);
+  assert.match(block(compose, 'server', '  '), /target: server/);
+  var dockerfile = read('Dockerfile');
+  var stage = dockerfile.slice(dockerfile.indexOf('FROM app AS pdf'), dockerfile.indexOf('FROM app AS server'));
+  ['texlive-latex-base', 'texlive-latex-recommended', 'texlive-latex-extra', 'texlive-fonts-recommended', 'lmodern', 'cm-super-minimal', '--no-install-recommends'].forEach(function (s) {
+    assert.ok(stage.indexOf(s) !== -1, 'the pdf image installs ' + s);
+  });
+  assert.match(stage, /^USER node$/m, 'and runs as node');
+  assert.match(stage, /^HEALTHCHECK .*\n\s+CMD .*\/health/m);
+  assert.match(stage, /^CMD \["node", "pdf-worker\.js"\]$/m);
+  assert.match(dockerfile, /^ENV WRITE_ON_PDF_SOCKET=\/run\/write_on-pdf\/pdf\.sock$/m);
 });
 
 test('no key or secret is in the deploy files, and the secrets file is made mode 600 and never printed', function () {

@@ -5,7 +5,8 @@ The hosted, multi-user Write_On ([ADR 0006](../docs/adr/0006-a-hosted-multi-user
 passkey sign-in, recovery codes and sessions; since W3, drafts with every version kept, encrypted
 at rest; since W8, account settings (passkeys, recovery codes, signing out everywhere, export,
 deleting the account) and, for admins, invitations listed and revoked; since W6s, stored AI keys,
-encrypted under a key of their own. The page uses them from W4 onwards. It has its
+encrypted under a key of their own; since W9s, PDF from the page's LaTeX exports, compiled by a
+walled-off worker. The page uses them from W4 onwards. It has its
 own `package.json` and lockfile: the page and the desktop app ship nothing of it.
 
 ```bash
@@ -13,6 +14,7 @@ node server/main.js                     # http://localhost:8080, the repository'
 node server/invite.js --admin           # the first admin's invitation link (same settings)
 node server/backup.js                   # an encrypted backup (WRITE_ON_BACKUP_KEYS)
 node server/restore.js <file> --replace # restore one, with the server stopped
+WRITE_ON_PDF_SOCKET=/tmp/pdf.sock node server/pdf-worker.js  # the compile worker (needs TeX Live)
 cd server && npm test                   # its tests alone (the root's npm run check runs them too)
 ```
 
@@ -39,6 +41,7 @@ and exits 1.
 | `WRITE_ON_BACKUP_KEYS` | | Only for `backup.js` and `restore.js`: the keys backups are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` (the first seals, the rest open older backups). Never a drafts key or an AI keys key |
 | `WRITE_ON_BACKUP_DIR` | `backups` beside the data directory | Where `backup.js` writes (`/backups` in the container) |
 | `WRITE_ON_BACKUP_KEEP` | `14` | How many backups `backup.js` keeps there; `0` keeps every one |
+| `WRITE_ON_PDF_SOCKET` | | The compile worker's Unix socket ("PDF from LaTeX"), for the server and for `pdf-worker.js`. Unset, the server offers no PDF (`GET /api/pdf` says `available: false`). The image sets `/run/write_on-pdf/pdf.sock` |
 | `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR`, `WRITE_ON_DRAFT_KEYS` and `WRITE_ON_AI_KEYS` required |
 
 Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
@@ -240,6 +243,66 @@ every change, with this origin and `X-Write-On: 1`.
   helper refuses every outbound request otherwise).
 - **The server needs outbound HTTPS** to those three hosts, and nothing else does.
 
+## PDF from LaTeX
+
+The hosted app turns the page's LaTeX exports (the article, the Tufte handout and the Tufte book)
+into a PDF ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md), amendment "PDF from
+LaTeX"; the owner's decision of 13 December 2026). The offline page and the desktop app don't get
+it. The server hands the source to a **compile worker** (`pdf-worker.js`, `lib/pdf-worker.js`) over
+a Unix socket; in the deploy the worker runs in a container of its own (`deploy/compose.yaml`, the
+`pdf` service) with TeX Live from Debian's packages.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/pdf` | | `{ available }`: whether a worker answers. The page offers "Download PDF" only when it is `true` (and the person is signed in) |
+| `POST /api/pdf` | `{ tex }`: the `.tex` the page exported, as a string; or `{ zip }`: the page's LaTeX export as a zip (the `.tex` and an `images/` folder), in base64 | `200 application/pdf`, `Content-Disposition: attachment; filename="draft.pdf"`, `Cache-Control: no-store` |
+
+- **Signed in only**, and like every change with this origin and `X-Write-On: 1`.
+- **Errors**: 400 `bad_tex` (no `tex`, or only spaces); 400 `{ error: 'bad_zip', reason }` (the zip
+  breaks a rule below; `reason` says which, and is left out only when `zip` isn't base64); 401
+  `not_signed_in`; 413 `too_large` (a body over 33 MiB, or a source or zip over 24 MiB); **422 `{ error: 'latex_failed', lines: [{ line, message }] }`**: LaTeX's own
+  error messages, at most ten of 200 characters, each with its line in the `.tex` (or `null` when
+  the error is in a class or package), never the source around it, so the author can fix the draft;
+  422 `pdf_too_large` (a file past 32 MB); 429 `too_many_requests` with `Retry-After`; 503 `busy`
+  with `Retry-After: 5` (the queue is full); 503 `pdf_unavailable` (no worker, or it isn't
+  answering, or TeX isn't installed); 504 `compile_timeout` (past 30 seconds).
+- **Rate-limited per person**: six compiles a minute.
+- **The zip** (the owner's decision "images in exports", issue #22; the page's export from
+  WH14d): exactly one `.tex` at its top level (any name; it is compiled as `main.tex`) and PNG or
+  JPEG images in `images/`, which `\includegraphics{images/…}` names. Nothing else: no other
+  files, no subfolders of `images/`, no names starting with a dot. It is read by the worker,
+  inside its walls, and refused before anything is written (`lib/zip.js`) if any name is absolute,
+  has a drive, a backslash or a `.` or `..` segment (zip-slip), if it holds a link or an
+  encrypted file, a name twice, more than 100 files, a file over 16 MiB or more than 64 MiB in
+  all unpacked, or a file whose size or checksum doesn't match; inflating stops at the per-file
+  limit, so a bomb can't grow. Only stored and deflated files are read.
+
+**The walls** (`lib/latex-run.js`, `lib/latex.js`, `deploy/compose.yaml`). Each holds on its own:
+
+| Wall | How |
+|---|---|
+| No shell | `-no-shell-escape`, and `shell_escape=f` in the environment; `MKTEX*=0`, so pdfTeX starts no font makers either |
+| No file outside its folder | Each compile gets a fresh temporary folder, deleted afterwards whatever happens. `openin_any=p` and `openout_any=p` (kpathsea's paranoid mode): no absolute paths, no `..`, no dot files, for reading (`\input`, `\pdffiledump`, `\pdfximage`) and writing (`\openout`). Only the folder and the TeX tree can be read |
+| Nothing of the worker's | The compile's environment is built from nothing (`latex.texEnv`); the worker's container holds no keys, no data volume and no settings beyond the socket |
+| No network | The worker's container has `network_mode: none`: only loopback. TeX has no network primitives, and with no shell nothing could open one |
+| Not root | The container runs as `node`; a worker started as root (only in a test) hands each compile to `nobody` |
+| Time | 30 seconds for all of a compile's passes (up to three, when LaTeX asks to rerun); then the whole process group is killed |
+| Memory | 1 GiB of address space per compile (`prlimit --as`); TeX's own memory is fixed by its format; the container is capped at 1.5 GB, one CPU and 64 processes |
+| Output | 32 MB per file (`prlimit --fsize`), and 256 MB for the container's whole `/tmp` |
+| A zip can't reach out | Read in memory and checked whole before a byte is written; then each image is written by its checked name into the compile's own `images/` folder (`wx`: never over an existing file) |
+| One at a time | One compile runs; three may wait; a fourth is told `busy` at once |
+| Nothing kept or logged | The worker logs `compile` with the outcome, the time and the PDF's size; the server logs the request's path and status. Never the source, the log, the error lines or the PDF |
+
+The tests named `security: ...` in `test/latex-run.test.js` run the real pdfTeX against
+`\write18`, `\input{/etc/passwd}`, `\pdffiledump`, `\openout` to `/tmp` and to `..`, a runaway loop,
+runaway recursion and a huge output, and compile a zip with a PNG and a JPEG; `test/zip.test.js`
+and `test/pdf-worker.test.js` try zip-slip, links, bombs and the other archive attacks; they skip, saying why, where TeX Live isn't installed (the
+other tests there use a stand-in, `test/helpers/fake-tex.js`, so every path runs everywhere).
+CI's deploy smoke (`deploy/smoke.sh`) compiles a real Tufte handout and a zip with a PNG and a
+JPEG through the built images, refuses a zip-slip archive, and tries `\write18`, `\input{/etc/passwd}` and `\openout` against the real container. To run the
+real tests locally: `apt-get install texlive-latex-base texlive-latex-recommended
+texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal`.
+
 ## Encryption at rest
 
 Each version's title and text are sealed with AES-256-GCM (`lib/encryption.js`) under a key from
@@ -311,6 +374,10 @@ id it needs (never a key).
 | `lib/account.js`, `lib/account-routes.js` | Account settings, export and deletion; listing and revoking invitations; their API |
 | `lib/ai-keys.js`, `lib/ai-keys-routes.js` | Stored AI keys, sealed under their own key; their API |
 | `lib/ai-relay.js`, `lib/ai-relay-routes.js` | The AI relay: a person's call to their provider's fixed host with their stored key; its API |
+| `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
+| `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
+| `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
+| `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |
 | `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |
