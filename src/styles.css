@@ -3694,6 +3694,10 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   vertical-align: 0;
 }
 
+.wo-guide-check .wo-lens-swatch {
+  margin: 0 0 0 6px;
+}
+
 .wo-lens-legend {
   list-style: none;
   margin: 8px 0 0;

@@ -1071,7 +1071,11 @@
     }
   }
 
-  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText) {
+  /**
+   * Wrap the first use of phrase in the paragraph. A check's finding (outsideQuotes) never marks
+   * words inside a quotation, which the checks leave alone.
+   */
+  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText, outsideQuotes) {
     if (!editable || !phrase || phrase.length < 2) return;
     var textNodes = [];
     function collect(node) {
@@ -1100,8 +1104,8 @@
     for (var i = 0; i < textNodes.length; i += 1) {
       var tn = textNodes[i];
       var val = tn.nodeValue || '';
-      var idx = val.indexOf(phrase);
-      if (idx === -1) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
+      var idx = outsideQuotes ? Core.unquotedIndexOf(val, phrase) : val.indexOf(phrase);
+      if (idx === -1 && !outsideQuotes) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
       if (idx !== -1 && tn.parentNode) {
         var before = val.slice(0, idx);
         var mid = val.slice(idx, idx + phrase.length);
@@ -1170,7 +1174,7 @@
       state.labLensReport.findings.forEach(function (f) {
         if (f.blockId === block.id) {
           var lensLine = LabView.legend([f.lensId])[0];
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark ' + LabView.lensClass(f.lensId), lensLine ? lensLine.text + ': ' + f.message : f.message);
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark ' + LabView.lensClass(f.lensId), lensLine ? lensLine.text + ': ' + f.message : f.message, true);
         }
       });
     }
@@ -1180,7 +1184,7 @@
       state.styleReport.findings.forEach(function (f) {
         if (f.blockId === block.id && f.phrase) {
           var tip = (f.guideName || 'Style') + ': ' + (f.message || f.ruleLabel || '') + (f.suggestion ? ' -> ' + f.suggestion : '');
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark ' + LabView.lensClass('style'), tip);
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark ' + LabView.lensClass('style'), tip, true);
         }
       });
     }

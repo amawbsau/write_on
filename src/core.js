@@ -3049,6 +3049,9 @@
     analyzeEchoRadar: function (doc, winWords) {
       return Guides ? Guides.analyzeEchoRadar(doc, winWords, WriteOnCore) : [];
     },
+    unquotedIndexOf: function (text, phrase) {
+      return Guides.unquotedIndexOf(text, phrase);
+    },
     analyzeAbstraction: function (doc) {
       return Guides ? Guides.analyzeAbstraction(doc, WriteOnCore) : [];
     },

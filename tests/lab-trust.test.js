@@ -107,3 +107,12 @@ test('Echo Radar does not count a word inside a quotation', function () {
   assert.deepEqual(Core.analyzeEchoRadar(doc, 60).map(function (e) { return e.stem; }), []);
   assert.equal(Guides.withoutQuotes('a “b c” d'), 'a       d', 'a quotation becomes spaces, the text keeps its length');
 });
+
+test('a mark goes on the first use outside a quotation; a sentence that opens with a quote is not quoted', function () {
+  var text = 'She called it “basically fine”, and we basically agreed.';
+  assert.equal(Core.unquotedIndexOf(text, 'basically'), text.lastIndexOf('basically'));
+  assert.equal(Core.unquotedIndexOf(text, 'BASICALLY'), text.lastIndexOf('basically'), 'whatever the case');
+  assert.equal(Core.unquotedIndexOf('“Hello,” she said.', '“Hello,” she said.'), 0);
+  assert.equal(Core.unquotedIndexOf('Only “quoted” here.', 'quoted'), -1);
+  assert.equal(Core.unquotedIndexOf('A (b) c.', '(b)'), 2, 'a phrase is matched as written, not as a pattern');
+});

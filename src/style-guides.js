@@ -74,8 +74,16 @@
     return ranges.sort(function (a, b) { return a[0] - b[0]; });
   }
 
-  function isInside(ranges, index) {
-    return ranges.some(function (r) { return index >= r[0] && index < r[1]; });
+  /** Whether [start, end) lies wholly inside one of the quotations. */
+  function isInside(ranges, start, end) {
+    return ranges.some(function (r) { return start >= r[0] && end <= r[1]; });
+  }
+
+  /** Where phrase first appears in text, whatever its case, outside a quotation; -1 if nowhere. */
+  function unquotedIndexOf(text, phrase) {
+    var re = new RegExp(String(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    var hits = unquotedMatches(re, String(text));
+    return hits.length ? hits[0].index : -1;
   }
 
   /** The text with every quotation blanked to spaces, so it keeps its length. */
@@ -94,7 +102,7 @@
     var m;
     re.lastIndex = 0;
     while ((m = re.exec(text)) !== null) {
-      if (!isInside(ranges, m.index)) out.push({ text: m[0], index: m.index, groups: m });
+      if (!isInside(ranges, m.index, m.index + m[0].length)) out.push({ text: m[0], index: m.index, groups: m });
     }
     return out;
   }
@@ -1093,6 +1101,7 @@
     quotedRanges: quotedRanges,
     unquotedMatches: unquotedMatches,
     withoutQuotes: withoutQuotes,
+    unquotedIndexOf: unquotedIndexOf,
     proposeBudgetTrims: proposeBudgetTrims
   };
 

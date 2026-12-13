@@ -3908,6 +3908,10 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   vertical-align: 0;
 }
 
+.wo-guide-check .wo-lens-swatch {
+  margin: 0 0 0 6px;
+}
+
 .wo-lens-legend {
   list-style: none;
   margin: 8px 0 0;
@@ -6094,12 +6098,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide" aria-label="Close Lab guide">×</button>
           </div>
           <div class="wo-lab-guide-checks">
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span class="wo-lens-swatch wo-lens-grammar" aria-hidden="true"></span><span>Check grammar and typos</span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="weak" /><span class="wo-lens-swatch wo-lens-weak" aria-hidden="true"></span><span>Mark the weakest sentences</span><span id="lensBadge-weak" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="long" /><span class="wo-lens-swatch wo-lens-long" aria-hidden="true"></span><span>Mark sentences that run long</span><span id="lensBadge-long" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="convoluted" /><span class="wo-lens-swatch wo-lens-convoluted" aria-hidden="true"></span><span>Mark convoluted sentences</span><span id="lensBadge-convoluted" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="tone" /><span class="wo-lens-swatch wo-lens-tone" aria-hidden="true"></span><span>Mark words that don’t fit the tone</span><span id="lensBadge-tone" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="filler" /><span class="wo-lens-swatch wo-lens-filler" aria-hidden="true"></span><span>Mark hedges and filler</span><span id="lensBadge-filler" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span>Check grammar and typos</span><span class="wo-lens-swatch wo-lens-grammar" aria-hidden="true"></span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="weak" /><span>Mark the weakest sentences</span><span class="wo-lens-swatch wo-lens-weak" aria-hidden="true"></span><span id="lensBadge-weak" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="long" /><span>Mark sentences that run long</span><span class="wo-lens-swatch wo-lens-long" aria-hidden="true"></span><span id="lensBadge-long" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="convoluted" /><span>Mark convoluted sentences</span><span class="wo-lens-swatch wo-lens-convoluted" aria-hidden="true"></span><span id="lensBadge-convoluted" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="tone" /><span>Mark words that don’t fit the tone</span><span class="wo-lens-swatch wo-lens-tone" aria-hidden="true"></span><span id="lensBadge-tone" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="filler" /><span>Mark hedges and filler</span><span class="wo-lens-swatch wo-lens-filler" aria-hidden="true"></span><span id="lensBadge-filler" class="wo-lens-count">0</span></label>
           </div>
           <div class="wo-lab-guide-trims">
             <button class="wo-guide-trim-btn js-guide-trim" data-pct="0" type="button" aria-pressed="true"><span class="wo-guide-trim-name">Original</span></button>
@@ -7751,8 +7755,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return ranges.sort(function (a, b) { return a[0] - b[0]; });
   }
 
-  function isInside(ranges, index) {
-    return ranges.some(function (r) { return index >= r[0] && index < r[1]; });
+  /** Whether [start, end) lies wholly inside one of the quotations. */
+  function isInside(ranges, start, end) {
+    return ranges.some(function (r) { return start >= r[0] && end <= r[1]; });
+  }
+
+  /** Where phrase first appears in text, whatever its case, outside a quotation; -1 if nowhere. */
+  function unquotedIndexOf(text, phrase) {
+    var re = new RegExp(String(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    var hits = unquotedMatches(re, String(text));
+    return hits.length ? hits[0].index : -1;
   }
 
   /** The text with every quotation blanked to spaces, so it keeps its length. */
@@ -7771,7 +7783,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var m;
     re.lastIndex = 0;
     while ((m = re.exec(text)) !== null) {
-      if (!isInside(ranges, m.index)) out.push({ text: m[0], index: m.index, groups: m });
+      if (!isInside(ranges, m.index, m.index + m[0].length)) out.push({ text: m[0], index: m.index, groups: m });
     }
     return out;
   }
@@ -8770,6 +8782,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     quotedRanges: quotedRanges,
     unquotedMatches: unquotedMatches,
     withoutQuotes: withoutQuotes,
+    unquotedIndexOf: unquotedIndexOf,
     proposeBudgetTrims: proposeBudgetTrims
   };
 
@@ -13264,6 +13277,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     analyzeEchoRadar: function (doc, winWords) {
       return Guides ? Guides.analyzeEchoRadar(doc, winWords, WriteOnCore) : [];
     },
+    unquotedIndexOf: function (text, phrase) {
+      return Guides.unquotedIndexOf(text, phrase);
+    },
     analyzeAbstraction: function (doc) {
       return Guides ? Guides.analyzeAbstraction(doc, WriteOnCore) : [];
     },
@@ -16712,7 +16728,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
   }
 
-  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText) {
+  /**
+   * Wrap the first use of phrase in the paragraph. A check's finding (outsideQuotes) never marks
+   * words inside a quotation, which the checks leave alone.
+   */
+  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText, outsideQuotes) {
     if (!editable || !phrase || phrase.length < 2) return;
     var textNodes = [];
     function collect(node) {
@@ -16741,8 +16761,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     for (var i = 0; i < textNodes.length; i += 1) {
       var tn = textNodes[i];
       var val = tn.nodeValue || '';
-      var idx = val.indexOf(phrase);
-      if (idx === -1) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
+      var idx = outsideQuotes ? Core.unquotedIndexOf(val, phrase) : val.indexOf(phrase);
+      if (idx === -1 && !outsideQuotes) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
       if (idx !== -1 && tn.parentNode) {
         var before = val.slice(0, idx);
         var mid = val.slice(idx, idx + phrase.length);
@@ -16811,7 +16831,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       state.labLensReport.findings.forEach(function (f) {
         if (f.blockId === block.id) {
           var lensLine = LabView.legend([f.lensId])[0];
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark ' + LabView.lensClass(f.lensId), lensLine ? lensLine.text + ': ' + f.message : f.message);
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark ' + LabView.lensClass(f.lensId), lensLine ? lensLine.text + ': ' + f.message : f.message, true);
         }
       });
     }
@@ -16821,7 +16841,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       state.styleReport.findings.forEach(function (f) {
         if (f.blockId === block.id && f.phrase) {
           var tip = (f.guideName || 'Style') + ': ' + (f.message || f.ruleLabel || '') + (f.suggestion ? ' -> ' + f.suggestion : '');
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark ' + LabView.lensClass('style'), tip);
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark ' + LabView.lensClass('style'), tip, true);
         }
       });
     }

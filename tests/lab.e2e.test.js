@@ -284,6 +284,8 @@ test('each lens marks the page in its own colour', async function () {
   assert.ok(page.querySelector('.wo-lens-mark.wo-lens-filler'), 'the filler lens has its class');
   assert.ok(page.querySelector('.wo-style-mark.wo-lens-style'), 'the style guides have theirs');
   assert.ok(page.querySelector('.wo-lens-mark.wo-lens-filler').title, 'and say which lens marked them');
+  var filler = page.querySelector('.wo-lens-mark.wo-lens-filler');
+  assert.match(filler.previousSibling.textContent, /and we $/, 'the word the lens found, not the one in the quotation');
   var overlay = ctx.doc.getElementById('labGuideOverlay');
   ['grammar', 'weak', 'long', 'convoluted', 'tone', 'filler'].forEach(function (id) {
     assert.ok(overlay.querySelector('.wo-lens-swatch.wo-lens-' + id), id + ' has its colour beside its switch');
