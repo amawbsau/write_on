@@ -1071,7 +1071,7 @@
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
     var s = state.settings;
-    return Boolean(s.provider && s.provider !== 'none' && (s.apiKey || s.provider === 'ollama'));
+    return Boolean(s.provider && s.provider !== 'none' && (aiKeyParam() || s.provider === 'ollama'));
   }
 
   /** Three new cards on the page, none of the last three where it can be helped. */
@@ -1174,10 +1174,10 @@
     try {
       more = Starter.fromAi(await Core.requestAiText({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl
-      }, prompt.system, prompt.user));
+      }, prompt.system, prompt.user, aiTransport()));
     } catch (_) {
       more = null;
     }
@@ -1579,7 +1579,7 @@
       var usingAi =
         state.settings.provider &&
         state.settings.provider !== 'none' &&
-        (state.settings.apiKey || state.settings.provider === 'ollama');
+        (aiKeyParam() || state.settings.provider === 'ollama');
       trimTag.textContent = usingAi ? state.settings.provider.toUpperCase() : 'Offline';
     }
   }
@@ -5948,7 +5948,7 @@
     try {
       var res = await Core.requestAiAlternatives({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         targetText: targetText,
@@ -5957,7 +5957,7 @@
         level: level,
         blockType: blockType,
         steer: steer || ''
-      });
+      }, aiTransport());
       var alts = Core.filterDistinctAlternatives(
         res && Array.isArray(res.alternatives) ? res.alternatives : [],
         targetText,
@@ -6501,12 +6501,12 @@
     try {
       var res = await Core.requestAiStyleReview({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         blocks: doc.blocks,
         guideIds: state.activeStyleGuides
-      });
+      }, aiTransport());
       res.draftKey = LabView.draftKey(doc, state.activeStyleGuides);
       state.styleReport = res;
       renderStyleGuidesSection();
@@ -7348,12 +7348,12 @@
     try {
       var res = await Core.requestAiTrims({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         blocks: doc.blocks,
         targetPercent: pct
-      });
+      }, aiTransport());
       state.trimProposals = res.proposals || [];
       renderTrimProposals();
       if (state.trimProposals.length === 0) {
@@ -10311,6 +10311,7 @@
     el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
     el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
     el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
+    renderStoredAiKeys();
   }
 
   /* --------------------------------------------------------------------------
@@ -11556,9 +11557,9 @@
       try {
         var models = await Core.fetchProviderModels({
           provider: prov,
-          apiKey: state.settings.apiKey,
+          apiKey: aiKeyParam(),
           baseUrl: state.settings.baseUrl
-        });
+        }, aiTransport());
         if (!models || models.length === 0) {
           st.textContent = 'No models returned for this account.';
           return;
@@ -11593,13 +11594,13 @@
       try {
         var r = await Core.requestAiAlternatives({
           provider: state.settings.provider,
-          apiKey: state.settings.apiKey,
+          apiKey: aiKeyParam(),
           model: state.settings.model,
           baseUrl: state.settings.baseUrl,
           targetText: 'clear',
           surroundingText: 'Write a clear sentence.',
           level: 'word'
-        });
+        }, aiTransport());
         if (r.model && r.model !== state.settings.model) {
           state.settings.model = r.model;
           el('settingModel').value = r.model;
@@ -12207,6 +12208,7 @@
     btn.classList.toggle('wo-hidden', !account.hosted);
     btn.textContent = Account.buttonLabel(account.user);
     renderServerHistoryButton();
+    renderAiKeysForAccount();
   }
 
   function showAccountView(view) {
@@ -12376,6 +12378,7 @@
     if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
     bindAccount();
     bindServerHistory();
+    bindStoredAiKeys();
     account.api = Account.client(fetch.bind(window));
     return Account.detect(account.api, location.protocol).then(function (found) {
       account.hosted = found.hosted;
@@ -12775,6 +12778,116 @@
     el('historyRetentionSaveBtn').addEventListener('click', saveRetention);
     el('historyConfirmYesBtn').addEventListener('click', confirmHistory);
     el('historyConfirmNoBtn').addEventListener('click', hideHistoryConfirm);
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: AI keys kept on the server and the relay (docs/adr/0006, decision 7; W6;
+   * logic in src/ai-keys.js). Signed in, Settings, AI says whether the chosen provider's key is
+   * kept on the server, keeps the typed key there and deletes it; while one is kept, the page's AI
+   * calls go through POST /api/ai/relay and the key never comes to the page. A key typed in this
+   * session works as before. The hosted page doesn't offer Ollama (the owner's decision of
+   * 13 December 2026: its relay can't reach the writer's machine and the page talks only to its own
+   * origin). Opened as a file, as the desktop app or the iPad's build, nothing here changes anything.
+   * ------------------------------------------------------------------------*/
+
+  var AiKeys = globalThis.WriteOnAiKeys;
+  var aiKeys = { userId: null, keys: [] };
+
+  /** Is the chosen provider's key kept on the server, for the person signed in here? */
+  function aiRelayed() {
+    return Boolean(account.hosted && account.user) && AiKeys.has(aiKeys.keys, state.settings.provider);
+  }
+
+  /** The key the page's AI calls carry: a stand-in while the server holds it (it's never sent). */
+  function aiKeyParam() {
+    return aiRelayed() ? AiKeys.STORED : state.settings.apiKey;
+  }
+
+  /** The relay while the server holds the key; otherwise the page's own transport, as before. */
+  function aiTransport() {
+    return aiRelayed() ? AiKeys.transport(account.api, aiSignedOut) : undefined;
+  }
+
+  function aiSignedOut() {
+    if (!account.user) return;
+    account.user = null;
+    stopSync();
+    renderAccountButton();
+  }
+
+  function aiKeysWork(promise) {
+    state.aiKeysReady = promise;
+    return promise;
+  }
+
+  function renderStoredAiKeys() {
+    var prov = state.settings.provider;
+    var shown = Boolean(account.hosted && account.user) && AiKeys.storable(prov);
+    el('aiStoredRow').classList.toggle('wo-hidden', !shown);
+    if (!shown) return;
+    el('aiStoredStatus').textContent = AiKeys.statusText(aiKeys.keys, prov);
+    el('aiDeleteStoredKeyBtn').disabled = !AiKeys.has(aiKeys.keys, prov);
+  }
+
+  function storedAiKeysFailed(result) {
+    if (result.signedOut) aiSignedOut();
+    el('aiStoredStatus').textContent = result.message;
+    return false;
+  }
+
+  function loadStoredAiKeys() {
+    return AiKeys.list(account.api).then(function (r) {
+      if (!r.ok) return storedAiKeysFailed(r);
+      aiKeys.keys = r.keys;
+      renderStoredAiKeys();
+      applySettingsToDom(); // the Lab names the provider it will use
+      return true;
+    });
+  }
+
+  /** The hosted page offers no Ollama; a provider of Ollama kept from before becomes Offline. */
+  function withoutOllama() {
+    var option = el('settingProvider').querySelector('option[value="ollama"]');
+    if (option) option.remove();
+    if (state.settings.provider !== 'ollama') return;
+    state.settings.provider = 'none';
+    state.settings.model = '';
+    saveSettings();
+    syncSettingsModalFields();
+  }
+
+  /** Follows sign-in and sign-out (from renderAccountButton): the kept keys are loaded or forgotten. */
+  function renderAiKeysForAccount() {
+    if (account.hosted) withoutOllama();
+    var userId = account.user ? account.user.id : null;
+    if (userId === aiKeys.userId) return renderStoredAiKeys();
+    aiKeys.userId = userId;
+    aiKeys.keys = [];
+    renderStoredAiKeys();
+    applySettingsToDom();
+    if (userId) aiKeysWork(loadStoredAiKeys());
+  }
+
+  function storeAiKey() {
+    var prov = state.settings.provider;
+    return aiKeysWork(AiKeys.save(account.api, prov, state.settings.apiKey).then(function (r) {
+      if (!r.ok) return storedAiKeysFailed(r);
+      showToast('Key kept on Write_On’s server');
+      return loadStoredAiKeys();
+    }));
+  }
+
+  function deleteStoredAiKey() {
+    return aiKeysWork(AiKeys.remove(account.api, state.settings.provider).then(function (r) {
+      if (!r.ok) return storedAiKeysFailed(r);
+      showToast('Key deleted from Write_On’s server');
+      return loadStoredAiKeys();
+    }));
+  }
+
+  function bindStoredAiKeys() {
+    el('aiStoreKeyBtn').addEventListener('click', storeAiKey);
+    el('aiDeleteStoredKeyBtn').addEventListener('click', deleteStoredAiKey);
   }
 
   function init() {

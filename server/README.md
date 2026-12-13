@@ -228,8 +228,13 @@ every change, with this origin and `X-Write-On: 1`.
   | `openai` | `api.openai.com` | `POST /v1/chat/completions` | `GET /v1/models` | `Authorization: Bearer` |
 
   Redirects are refused. **Ollama is not relayed**: it runs on the writer's own machine at a URL
-  they give, which the server can't reach and mustn't be told to fetch. What the hosted page does
-  about Ollama (`connect-src 'self'` refuses a direct call) is for W6's page slice and the owner.
+  they give, which the server can't reach and mustn't be told to fetch. The hosted page doesn't
+  offer Ollama (the owner's decision of 13 December 2026; `connect-src 'self'` refuses a direct
+  call); the offline page and the desktop app keep it.
+- **The page's side** (slice W6, `src/ai-keys.js`): signed in, while a key is kept for the chosen
+  provider, every AI call the page makes comes here as `{ provider, call, model, body }`, built
+  from the call it would have made to the provider; otherwise a key typed in the session is used
+  as before.
 - **A provider's refusal is not the relay's**: a wrong key, an unknown model or a provider's rate
   limit comes back as `200 { ok: false, status, text }`, so the page reads it as it reads a reply it
   fetched itself. The relay's own answers are errors as elsewhere: 400 `bad_provider`, `bad_call`,

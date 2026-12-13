@@ -1,8 +1,10 @@
 'use strict';
 
 // A stand-in for the hosted app's drafts API in memory, behind a fetch, for the jsdom journeys
-// (sync.e2e.test.js, history.e2e.test.js). Every save is a version, as on the server
-// (server/README.md, "Drafts and history"); `user` null means signed out.
+// (sync.e2e.test.js, history.e2e.test.js, ai-keys.e2e.test.js). Every save is a version, as on the
+// server (server/README.md, "Drafts and history"); `user` null means signed out. Stored AI keys and
+// the relay (server/README.md, "Stored AI keys", "The AI relay"): `aiKeys` holds what was saved,
+// by provider, and `relayReply` is what the stand-in provider answers.
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -15,6 +17,8 @@ function param(route, name) {
 
 function fakeServer(user) {
   var s = { user: user, drafts: {}, versions: {}, retentionDays: null, calls: [], next: 1, clock: 1700000000000 };
+  s.aiKeys = {};
+  s.relayReply = { ok: true, status: 200, text: '{}' };
   s.save = function (body) {
     var d = s.drafts[body.id];
     if (body.id && !d) return [404, { error: 'not_found' }];
@@ -73,6 +77,25 @@ function fakeServer(user) {
       if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 36500)) return [400, { error: 'bad_retention' }];
       s.retentionDays = days;
       return [200, { retentionDays: days }];
+    },
+    'GET /api/ai-keys': function () {
+      return [200, { keys: Object.keys(s.aiKeys).sort().map(function (p) { return { provider: p, savedAt: s.aiKeys[p].savedAt }; }) }];
+    },
+    'PUT /api/ai-keys': function (body) {
+      if (['anthropic', 'gemini', 'openai'].indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
+      if (!/^[\x21-\x7e]{8,1000}$/.test(body.key)) return [400, { error: 'bad_key' }];
+      s.aiKeys[body.provider] = { key: body.key, savedAt: s.clock };
+      return [200, { key: { provider: body.provider, savedAt: s.clock } }];
+    },
+    'DELETE /api/ai-keys/key': function (body, route) {
+      var provider = param(route, 'provider');
+      if (!s.aiKeys[provider]) return [404, { error: 'not_found' }];
+      delete s.aiKeys[provider];
+      return [200, { deleted: true }];
+    },
+    'POST /api/ai/relay': function (body) {
+      if (!s.aiKeys[body.provider]) return [409, { error: 'no_key' }];
+      return [200, typeof s.relayReply === 'function' ? s.relayReply(body) : s.relayReply];
     }
   };
   s.fetch = function (route, init) {
