@@ -1,0 +1,272 @@
+'use strict';
+
+// Slice M1 (issue #21) in real Chromium: Markdown formats made on a phone by touch, and the lists,
+// pastes and links that need a real browser (the keyboard, the clipboard, a new tab, a reload).
+// WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own build isn't installed.
+//
+// Selecting by touch: Playwright has no long-press, and Chromium doesn't select a word on a
+// synthetic one, so these journeys tap into the paragraph (a real touch, which puts the caret
+// there and focuses it) and then select the words with the Selection API, as the phone's own
+// selection handles would. Format, the phone's button, selects the word at the caret itself.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var http = require('node:http');
+var path = require('node:path');
+var chromium = require('playwright').chromium;
+
+var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+var DESKTOP = { viewport: { width: 1280, height: 860 } };
+var DRAFT = '# Harbour\n\nThe boats came in late and the gulls waited on the wall.\n\nNets dried in the sun.';
+
+var server;
+var browser;
+var baseUrl;
+
+test.before(async function () {
+  server = http.createServer(function (req, res) {
+    if (req.url.indexOf('/elsewhere') === 0) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><title>Elsewhere</title><p>A page a link points to.</p>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(fs.readFileSync(HTML));
+  });
+  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
+  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
+  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+});
+
+test.after(async function () {
+  if (browser) await browser.close();
+  if (server) server.close();
+});
+
+async function openApp(options, md) {
+  var context = await browser.newContext(options);
+  var page = await context.newPage();
+  var errors = [];
+  page.on('pageerror', function (err) { errors.push(err.message); });
+  await page.goto(baseUrl);
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  await page.evaluate(function (text) {
+    var draft = window.WriteOnCore.parseWorkingMarkdown(text, { title: 'Harbour' });
+    window.WriteOnApp.getState().docs.push(draft);
+    window.WriteOnApp.switchDraft(draft.id);
+  }, md || DRAFT);
+  return { context: context, page: page, errors: errors };
+}
+
+function paragraph(page, words) {
+  return page.locator('.wo-editable', { hasText: words });
+}
+
+/** Select the words in the paragraph that shows them (after a tap has put the caret there). */
+function selectWords(page, words) {
+  return page.evaluate(function (w) {
+    var ed = Array.prototype.filter.call(document.querySelectorAll('.wo-editable'), function (e) { return e.textContent.indexOf(w) !== -1; })[0];
+    var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    var node = walker.nextNode();
+    while (node && node.nodeValue.indexOf(w) === -1) node = walker.nextNode();
+    var at = node.nodeValue.indexOf(w);
+    var r = document.createRange();
+    r.setStart(node, at);
+    r.setEnd(node, at + w.length);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  }, words);
+}
+
+function blockText(page, words) {
+  return page.evaluate(function (w) {
+    var b = window.WriteOnApp.getDoc().blocks.filter(function (x) { return x.variants[x.activeVariant].indexOf(w) !== -1; })[0];
+    return b ? { type: b.type, text: b.variants[b.activeVariant] } : null;
+  }, words);
+}
+
+function selectedText(page) {
+  return page.evaluate(function () { return getSelection().toString(); });
+}
+
+/** Where a node is, and whether each of its shown buttons is at least 44 x 44. */
+function boxOf(page, selector) {
+  return page.evaluate(function (sel) {
+    var node = document.querySelector(sel);
+    var r = node.getBoundingClientRect();
+    var small = Array.prototype.filter.call(node.querySelectorAll('button'), function (b) {
+      var q = b.getBoundingClientRect();
+      return q.width > 0 && (q.width < 44 || q.height < 44);
+    }).map(function (b) { return b.id; });
+    var bar = document.getElementById('mobileBar');
+    var barTop = bar && bar.getBoundingClientRect().height ? bar.getBoundingClientRect().top : window.innerHeight;
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, small: small, barTop: barTop, width: window.innerWidth, hidden: node.classList.contains('wo-hidden') };
+  }, selector);
+}
+
+function assertOnScreen(box, what) {
+  assert.equal(box.hidden, false, what + ' shows');
+  assert.ok(box.left >= 0 && box.right <= box.width, what + ' is inside the screen across: ' + JSON.stringify(box));
+  assert.ok(box.top >= 0 && box.bottom <= box.barTop, what + ' is above the phone bar and keyboard area: ' + JSON.stringify(box));
+  assert.deepEqual(box.small, [], what + ': every button is a 44 px target');
+}
+
+test('on a phone, a selection by touch gets Bold, Italic, Link, Quote and lists, on screen, and keeps the selection', async function () {
+  var app = await openApp(PHONE);
+  var page = app.page;
+  await paragraph(page, 'gulls').tap();
+  await selectWords(page, 'gulls');
+  await page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+  assertOnScreen(await boxOf(page, '#selectionToolbar'), 'the selection toolbar');
+  for (var id of ['selBoldBtn', 'selItalicBtn', 'selQuoteBtn', 'selLinkBtn', 'selBulletBtn', 'selNumberBtn']) {
+    assert.equal(await page.locator('#' + id).isVisible(), true, id + ' is in the toolbar');
+  }
+
+  await page.locator('#selBoldBtn').tap();
+  assert.equal((await blockText(page, 'gulls')).text, 'The boats came in late and the **gulls** waited on the wall.');
+  assert.equal(await selectedText(page), 'gulls', 'Bold keeps the selection (T1)');
+  await page.locator('#selItalicBtn').tap();
+  assert.equal((await blockText(page, 'gulls')).text, 'The boats came in late and the ***gulls*** waited on the wall.');
+  assert.equal(await selectedText(page), 'gulls', 'and so does Italic');
+
+  await page.locator('#selBulletBtn').tap();
+  assert.equal((await blockText(page, 'gulls')).type, 'ul', 'Bulleted list');
+  assert.equal(await page.locator('.wo-block[data-type="ul"] .wo-list-marker').textContent(), '•');
+  await paragraph(page, 'gulls').tap();
+  await selectWords(page, 'wall');
+  await page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+  await page.locator('#selNumberBtn').tap();
+  assert.equal((await blockText(page, 'gulls')).type, 'ol', 'Numbered list');
+  assert.equal(await page.locator('.wo-block[data-type="ol"] .wo-list-marker').textContent(), '1.');
+  await paragraph(page, 'gulls').tap();
+  await selectWords(page, 'wall');
+  await page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+  await page.locator('#selQuoteBtn').tap();
+  assert.equal((await blockText(page, 'gulls')).type, 'quote', 'Quote');
+
+  await paragraph(page, 'Nets').tap();
+  await selectWords(page, 'Nets');
+  await page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+  await page.locator('#selLinkBtn').tap();
+  await page.waitForSelector('#linkPopover:not(.wo-hidden)');
+  assertOnScreen(await boxOf(page, '#linkPopover'), 'the link box');
+  assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'linkUrlInput', 'ready for the address');
+  await page.keyboard.type('example.com/nets');
+  await page.locator('#linkApplyBtn').tap();
+  assert.equal((await blockText(page, 'Nets')).text, '[Nets](https://example.com/nets) dried in the sun.');
+  assert.equal(await page.locator('a.wo-link').getAttribute('href'), 'https://example.com/nets');
+  assert.equal(await page.evaluate(function () { return document.activeElement.classList.contains('wo-editable'); }), true, 'the caret is back in the paragraph');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('on a phone, Format selects the word at the caret, and its toolbar links it', async function () {
+  var app = await openApp(PHONE);
+  var page = app.page;
+  await paragraph(page, 'gulls').tap();
+  await page.evaluate(function () {
+    var ed = Array.prototype.filter.call(document.querySelectorAll('.wo-editable'), function (e) { return e.textContent.indexOf('gulls') !== -1; })[0];
+    var node = ed.firstChild;
+    var r = document.createRange();
+    r.setStart(node, node.nodeValue.indexOf('gulls') + 2);
+    r.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  });
+  await page.locator('#mobileFormatBtn').tap();
+  await page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+  assert.equal(await selectedText(page), 'gulls');
+  assertOnScreen(await boxOf(page, '#selectionToolbar'), 'the toolbar Format opens');
+  await page.locator('#selLinkBtn').tap();
+  await page.locator('#linkUrlInput').fill('https://gulls.example');
+  await page.locator('#linkApplyBtn').tap();
+  assert.equal((await blockText(page, 'gulls')).text, 'The boats came in late and the [gulls](https://gulls.example) waited on the wall.');
+  await app.context.close();
+});
+
+test('typed lists: "- " and "1. " start them, Enter continues, Enter on an empty item ends; they survive a reload', async function () {
+  var app = await openApp(DESKTOP, '# Harbour\n\nStart.');
+  var page = app.page;
+  await paragraph(page, 'Start.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- nets');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('floats');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('1. cast off');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('haul in');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Done.');
+  var types = function () { return page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.type; }); }); };
+  assert.deepEqual(await types(), ['h1', 'p', 'ul', 'ul', 'ol', 'ol', 'p']);
+  assert.deepEqual(await page.locator('.wo-list-marker').allTextContents(), ['•', '•', '1.', '2.']);
+  var clean = await page.evaluate(function () { return window.WriteOnApp.exportCleanMarkdown(); });
+  assert.equal(clean, '# Harbour\n\nStart.\n\n- nets\n- floats\n\n1. cast off\n2. haul in\n\nDone.\n');
+
+  await page.waitForFunction(function () { return window.WriteOnApp.getState().docs.some(function (d) { return JSON.stringify(d).indexOf('haul in') !== -1; }); });
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  await page.evaluate(function () {
+    var d = window.WriteOnApp.getState().docs.filter(function (x) { return JSON.stringify(x).indexOf('haul in') !== -1; })[0];
+    window.WriteOnApp.switchDraft(d.id);
+  });
+  assert.deepEqual(await types(), ['h1', 'p', 'ul', 'ul', 'ol', 'ol', 'p'], 'the lists are still lists after a reload');
+  assert.deepEqual(await page.locator('.wo-list-marker').allTextContents(), ['•', '•', '1.', '2.']);
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('pasting Markdown from the clipboard: lines become blocks, an address over a selection links it', async function () {
+  var app = await openApp(DESKTOP);
+  var page = app.page;
+  await app.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl.replace(/\/$/, '') });
+  await paragraph(page, 'Nets').click();
+  await page.keyboard.press('End');
+  await page.evaluate(function () { return navigator.clipboard.writeText(' Then:\n\n- ropes\n- floats\n\n1. haul\n2. stow'); });
+  await page.keyboard.press('Control+V');
+  var blocks = await page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.type + ':' + b.variants[b.activeVariant]; }); });
+  assert.deepEqual(blocks.slice(2), ['p:Nets dried in the sun. Then:', 'ul:ropes', 'ul:floats', 'ol:haul', 'ol:stow']);
+
+  await paragraph(page, 'gulls').click();
+  await selectWords(page, 'gulls');
+  await page.evaluate(function () { return navigator.clipboard.writeText('https://example.com/gulls'); });
+  await page.keyboard.press('Control+V');
+  assert.equal((await blockText(page, 'gulls')).text, 'The boats came in late and the [gulls](https://example.com/gulls) waited on the wall.');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('a link: a click shows its box, Open and Ctrl+click open it in a new tab', async function () {
+  var target = baseUrl + 'elsewhere';
+  var app = await openApp(DESKTOP, 'See [the harbour](' + target + ') today.');
+  var page = app.page;
+  var link = page.locator('a.wo-link');
+  assert.equal(await link.getAttribute('target'), '_blank');
+  await link.click();
+  await page.waitForSelector('#linkPopover:not(.wo-hidden)');
+  assert.equal(await page.locator('#linkUrlInput').inputValue(), target);
+  assert.equal(page.url(), baseUrl, 'the editor stays put');
+  var opened = app.context.waitForEvent('page');
+  await page.locator('#linkOpenBtn').click();
+  var tab = await opened;
+  await tab.waitForLoadState();
+  assert.equal(tab.url(), target, 'Open opens the link in a new tab');
+  await tab.close();
+
+  opened = app.context.waitForEvent('page');
+  await link.click({ modifiers: ['Control'] });
+  tab = await opened;
+  await tab.waitForLoadState();
+  assert.equal(tab.url(), target, 'Ctrl+click opens it at once');
+  assert.equal(page.url(), baseUrl);
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});

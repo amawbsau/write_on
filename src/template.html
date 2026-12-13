@@ -602,6 +602,9 @@
       <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold"><strong>B</strong></button>
       <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic"><em>I</em></button>
       <button id="selQuoteBtn" class="wo-float-btn wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
+      <button id="selLinkBtn" class="wo-float-btn" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="selBulletBtn" class="wo-float-btn" type="button" title="Bulleted list" aria-label="Bulleted list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="7" r="1.6" fill="currentColor"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="5" cy="17" r="1.6" fill="currentColor"/><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="selNumberBtn" class="wo-float-btn" type="button" title="Numbered list" aria-label="Numbered list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><text x="2.5" y="9.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">1</text><text x="2.5" y="19.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">2</text><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
       <span class="wo-float-sep"></span>
       <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
@@ -686,6 +689,23 @@
       <div class="wo-popover-foot">
         <button id="mathApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
         <button id="mathDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+      </div>
+    </div>
+
+    <!-- Link box (slice M1): a link's address, to add, change, open or remove -->
+    <div id="linkPopover" class="wo-popover wo-link-popover wo-hidden" role="dialog" aria-label="Link">
+      <div class="wo-popover-head">
+        <span>Link</span>
+        <button id="linkCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" aria-label="Close">×</button>
+      </div>
+      <form id="linkForm" class="wo-link-form" novalidate>
+        <input id="linkUrlInput" type="text" inputmode="url" aria-label="Link address" placeholder="https://…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        <p id="linkStatus" class="wo-link-status" role="status"></p>
+      </form>
+      <div class="wo-popover-foot">
+        <button id="linkApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="submit" form="linkForm">Apply</button>
+        <button id="linkOpenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open</button>
+        <button id="linkRemoveBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
       </div>
     </div>
 
@@ -784,6 +804,7 @@
           <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold"><strong>B</strong></button>
           <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
           <button id="ctxQuoteBtn" class="wo-type-chip wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
+          <button id="ctxLinkBtn" class="wo-type-chip" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>

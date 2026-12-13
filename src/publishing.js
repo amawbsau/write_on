@@ -8,6 +8,8 @@
 (function (root) {
   'use strict';
 
+  var Links = root.WriteOnLinks || require('./links.js');
+
   function escapeHtml(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -747,6 +749,20 @@
     };
   }
 
+  /** A link run as an anchor to its address when that is safe, else its words alone. */
+  function htmlLink(r, opts) {
+    var words = renderHtmlRunsForGhost(r.text, opts).html;
+    var href = Links.safeHref(r.href);
+    return href ? '<a href="' + escapeHtml(href) + '">' + words + '</a>' : words;
+  }
+
+  /** A link in a LinkedIn post, which takes no markup: its words then its address, or the address alone. */
+  function linkedinLinkText(words, href) {
+    var safe = Links.safeHref(href);
+    if (!safe || words === safe) return safe || words;
+    return words + ' (' + safe + ')';
+  }
+
   function renderHtmlRunsForGhost(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -765,7 +781,7 @@
           containsMath = true;
           return renderLatex(r.text, Boolean(r.display));
         }
-        var content = escapeHtml(r.text);
+        var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
         if (r.code) return '<code>' + content + '</code>';
         if (r.bold && r.italic) return '<strong><em>' + content + '</em></strong>';
         if (r.bold) return '<strong>' + content + '</strong>';
@@ -1157,7 +1173,7 @@
           textParts.push(r.text.trim());
           return;
         }
-        textParts.push(r.text || '');
+        textParts.push(r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '');
       });
       var cleanText = textParts.join('').replace(/\s{2,}/g, ' ').trim();
       if (!cleanText) continue;

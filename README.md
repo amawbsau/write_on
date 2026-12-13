@@ -61,6 +61,7 @@ Write_On stores working state in plain, human-readable Markdown:
 - Ghosted paragraphs: `:::ghost` ... `:::`
 - Tufte notes, in Pandoc Markdown ([ADR 0008](docs/adr/0008-notes-in-pandoc-markdown.md)): `^[side note]`, `[margin note]{.marginnote}`, `[opening words]{.newthought}`, and `::: {.fullwidth}` ... `:::` for a full-width block
 - Overflow stash: separated below `<!-- overflow -->` (cards separated by `<!-- card -->`)
+- Everything else is Markdown's own: `#`/`##`/`###` headings, `**bold**`, `*italic*`, `***both***`, `` `code` ``, `> quotes`, `- ` or `* ` bullets, `1. ` numbered items (renumbered from 1), `---` rules, `$maths$`, images and `[links](https://…)`. Typing a block's prefix at the start of a paragraph makes it that block; pasted Markdown becomes its blocks. **Link** (`Ctrl+Shift+K`, the selection toolbar or the right-click menu) links the selected words, or the word at the caret; clicking a link shows its address to open, change or remove, and `Ctrl`/`Cmd`+click opens it. Only web, mail and phone addresses are linked on the page or in an export
 
 ---
 
@@ -68,7 +69,7 @@ Write_On stores working state in plain, human-readable Markdown:
 
 Under **File & Export**:
 - **Clean Markdown (`.md`)** / **Copy Clean Markdown**
-- **Microsoft Word (`.docx`)** — genuine OOXML package generated offline (headings, bold, italic, code, blockquotes, bullet & numbered lists)
+- **Microsoft Word (`.docx`)** — genuine OOXML package generated offline (headings, bold, italic, code, links, blockquotes, bullet & numbered lists)
 - **LaTeX (`.tex`)** — clean, compilable `article` document with full special-character escaping; notes become footnotes
 - **LaTeX, Tufte book** and **LaTeX, Tufte handout (`.tex`)** — `tufte-book` / `tufte-handout`, with `\sidenote`, `\marginnote`, `\newthought` and the `fullwidth` environment
 - **HTML with margin notes (`.html`)** — one self-contained page, notes in the margin (behind a ⊕ toggle on a phone)

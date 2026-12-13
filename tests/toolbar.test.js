@@ -163,3 +163,14 @@ test('Quote toggles the paragraphs under the caret or selection: all quotes beco
   assert.equal(Toolbar.quoteToggle([]), null);
   assert.equal(Toolbar.quoteToggle(), null);
 });
+
+// Slice M1 (issue #21): the selection toolbar's list buttons, like Quote.
+test('a list button makes the paragraphs that list, or paragraphs again when all already are', function () {
+  assert.equal(Toolbar.blockToggle(['p'], 'ul'), 'ul');
+  assert.equal(Toolbar.blockToggle(['ul', 'p'], 'ul'), 'ul');
+  assert.equal(Toolbar.blockToggle(['ul', 'ul', 'hr'], 'ul'), 'p');
+  assert.equal(Toolbar.blockToggle(['ul'], 'ol'), 'ol');
+  assert.equal(Toolbar.blockToggle(['hr'], 'ol'), null);
+  assert.equal(Toolbar.blockToggle([], 'ol'), null);
+  assert.equal(Toolbar.blockToggle(['quote'], 'quote'), Toolbar.quoteToggle(['quote']));
+});

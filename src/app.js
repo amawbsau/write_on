@@ -11,6 +11,7 @@
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
+  var Links = globalThis.WriteOnLinks;
   var Drafts = globalThis.WriteOnDrafts;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
@@ -1688,6 +1689,8 @@
           iSpan.appendChild(cap);
         }
         parent.appendChild(iSpan);
+      } else if (r.link) {
+        parent.appendChild(linkElement(r));
       } else if (r.code) {
         var code = document.createElement('code');
         code.textContent = r.text;
@@ -1710,6 +1713,32 @@
         parent.appendChild(document.createTextNode(r.text));
       }
     }
+  }
+
+  /**
+   * A link on the page (slice M1): an anchor to its address when that is safe, opening in a new
+   * tab, its words formatted as in the draft. The address as written is kept in data-href.
+   */
+  function linkElement(r) {
+    var a = document.createElement('a');
+    a.className = 'wo-link';
+    a.setAttribute('data-href', r.href);
+    var href = Links.safeHref(r.href);
+    if (href) {
+      a.setAttribute('href', href);
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener noreferrer');
+      a.title = href;
+    }
+    appendFormattedRuns(a, r.text);
+    var node = r.italic ? wrapIn('em', a) : a;
+    return r.bold ? wrapIn('strong', node) : node;
+  }
+
+  function wrapIn(tag, child) {
+    var wrap = document.createElement(tag);
+    wrap.appendChild(child);
+    return wrap;
   }
 
   function appendGhostDisplayRuns(parent, rawMd) {
@@ -2002,10 +2031,8 @@
       }
       if (tag === 'BR') return '';
 
-      var inner = '';
-      for (var i = 0; i < node.childNodes.length; i += 1) {
-        inner += walk(node.childNodes[i]);
-      }
+      var inner = joinChildren(node);
+      if (tag === 'A') return linkMarkdown(node, inner);
       if (tag === 'STRONG' || tag === 'B') {
         if (!inner) return '';
         if (!inner.trim()) return inner;
@@ -2025,11 +2052,33 @@
       return inner;
     }
 
-    var out = '';
-    for (var i = 0; i < rootNode.childNodes.length; i += 1) {
-      out += walk(rootNode.childNodes[i]);
+    /** A node's children's Markdown; bold (or italic) beside bold joins into one run, so a bold link in bold words stays **go [here](…)**. */
+    function joinChildren(parent) {
+      var out = '';
+      var prevTag = '';
+      for (var i = 0; i < parent.childNodes.length; i += 1) {
+        var child = parent.childNodes[i];
+        var md = walk(child);
+        var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] || '' : '';
+        var mark = tag === 'b' ? '**' : '*';
+        var joins = tag && tag === prevTag && out.slice(-mark.length) === mark && md.slice(0, mark.length) === mark &&
+          out.slice(-3) !== '***' && md.slice(0, 3) !== '***';
+        out = joins ? out.slice(0, -mark.length) + md.slice(mark.length) : out + md;
+        prevTag = tag;
+      }
+      return out;
     }
-    return out;
+
+    return joinChildren(rootNode);
+  }
+
+  var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
+
+  /** A link's Markdown from the page: [words](address), brackets in the words escaped; its words alone when it has no address. */
+  function linkMarkdown(node, inner) {
+    var href = node.getAttribute('data-href') || node.getAttribute('href') || '';
+    if (!href || !inner.trim()) return inner;
+    return '[' + inner.replace(/([[\]])/g, '\\$1') + '](' + href + ')';
   }
 
   function serializeEditableDom(editable) {
@@ -3016,7 +3065,7 @@
         else if (/^#\s/.test(serialized)) prefixMatch = { type: 'h1', rest: serialized.slice(2) };
         else if (/^>\s/.test(serialized)) prefixMatch = { type: 'quote', rest: serialized.slice(2) };
         else if (/^[-*]\s/.test(serialized)) prefixMatch = { type: 'ul', rest: serialized.slice(2) };
-        else if (/^1\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.slice(3) };
+        else if (/^\d{1,9}\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.replace(/^\d{1,9}\.\s/, '') };
         else if (/^---\s*$/.test(serialized)) prefixMatch = { type: 'hr', rest: '---' };
 
         if (prefixMatch) {
@@ -3175,8 +3224,17 @@
       }
     });
 
-    // Click inline alt, ghost, math, or inline image span
+    // Click a link, inline alt, ghost, math, or inline image span
     editable.addEventListener('click', function (ev) {
+      var linkEl = ev.target && ev.target.closest ? ev.target.closest('a.wo-link') : null;
+      if (linkEl) {
+        ev.preventDefault(); // the editor never follows a link itself
+        if (!linkEl.closest('.wo-alt, .wo-ghost, .wo-note')) {
+          ev.stopPropagation();
+          onLinkClick(linkEl, ev);
+          return;
+        }
+      }
       var altSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-alt') : null;
       if (altSpan) {
         ev.stopPropagation();
@@ -3230,7 +3288,9 @@
       if (imgFiles.length > 0) {
         ev.preventDefault();
         insertImageFiles(imgFiles, blockId);
+        return;
       }
+      if (typeof ev.clipboardData.getData === 'function') pasteText(ev, blockId, editable, ev.clipboardData.getData('text/plain'));
     });
 
     editable.addEventListener('drop', function (ev) {
@@ -3940,6 +4000,204 @@
       cur = cur.parentElement;
     }
     return null;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Links and pasting (slice M1)
+   * ------------------------------------------------------------------------*/
+
+  /** The length of the text the Markdown shows on the page. */
+  function renderedLength(md) {
+    var probe = document.createElement('div');
+    renderRawVariantIntoElement(probe, md);
+    return probe.textContent.length;
+  }
+
+  /** Put the caret in the block just before the words `afterMd` shows at its end. */
+  function caretBeforeTail(blockId, afterMd) {
+    var editable = blockEditable(blockId);
+    if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
+  }
+
+  /**
+   * A paste of text (slice M1): an address over a selection links it; several lines become their
+   * own blocks, read as Markdown; one line goes in at the caret and shows its formats at once.
+   */
+  function pasteText(ev, blockId, editable, text) {
+    var sel = window.getSelection();
+    var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
+    var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
+    var blk = findBlock(activeDoc(), blockId);
+    if (kind === 'none' || !range || !blk) return;
+    ev.preventDefault();
+    pushUndoSnapshot();
+    markSessionActivity(blockId, 'drafted');
+    var parts = splitEditableSelectionMarkdown(editable, range);
+    if (kind === 'blocks') {
+      pasteBlocks(blk, parts, text);
+      return;
+    }
+    var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
+    blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
+    renderSingleBlock(blockId);
+    caretBeforeTail(blockId, parts.afterMd);
+    saveToStorage();
+  }
+
+  /** Several pasted lines: the first joins the paragraph at the caret, the rest follow as blocks, and the words after the caret close the last. */
+  function pasteBlocks(blk, parts, text) {
+    var doc = activeDoc();
+    var pasted = Core.parseWorkingMarkdown(text).blocks;
+    var first = pasted.shift();
+    var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
+    if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
+    blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
+    var last = pasted.length ? pasted[pasted.length - 1] : blk;
+    if (last.type === 'hr' && parts.afterMd.trim()) {
+      last = Core.createBlock('p', ['']);
+      pasted.push(last);
+    }
+    if (last.type !== 'hr') last.variants[last.activeVariant] += parts.afterMd;
+    doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
+    renderPageBlocks();
+    if (last.type === 'hr') focusBlock(blk.id, true);
+    else caretBeforeTail(last.id, parts.afterMd);
+    saveToStorage();
+  }
+
+  /** Which of its block's links (an index into Links.find of the raw text) the link on the page is. */
+  function linkIndexOf(a) {
+    var editable = a.closest('.wo-editable');
+    var blk = findBlock(activeDoc(), editable.getAttribute('data-block-id'));
+    var label = serializeDomNodes(a);
+    var href = a.getAttribute('data-href');
+    var same = Array.prototype.filter.call(editable.querySelectorAll('a.wo-link'), function (x) {
+      return !x.closest('.wo-alt, .wo-ghost, .wo-note') && x.getAttribute('data-href') === href && serializeDomNodes(x) === label;
+    });
+    return Links.nth(blk.variants[blk.activeVariant] || '', label, href, same.indexOf(a));
+  }
+
+  /** The link the range sits in, or null. */
+  function linkAround(range) {
+    var node = range.commonAncestorContainer;
+    var elNode = node.nodeType === 1 ? node : node.parentElement;
+    var a = elNode && elNode.closest ? elNode.closest('a.wo-link') : null;
+    return a && !a.closest('.wo-alt, .wo-ghost, .wo-note') ? a : null;
+  }
+
+  /** The link box for an existing link, under it. */
+  function editLink(a, focusInput) {
+    var blockId = a.closest('.wo-editable').getAttribute('data-block-id');
+    var target = { blockId: blockId, index: linkIndexOf(a), href: a.getAttribute('data-href') };
+    openLinkPopover(target, a.getBoundingClientRect(), focusInput);
+  }
+
+  /** A click on a link in the page: Ctrl or Cmd opens it; a plain click shows its box (the caret stays where it was put). */
+  function onLinkClick(a, ev) {
+    if (ev.ctrlKey || ev.metaKey) {
+      closeAllPopoversExcept(null);
+      openExternalUrl(Links.safeHref(a.getAttribute('data-href')));
+      return;
+    }
+    editLink(a, false);
+  }
+
+  function openLinkPopover(target, rect, focusInput) {
+    closeAllPopoversExcept('linkPopover');
+    state.linkTarget = target;
+    el('linkUrlInput').value = target.href || '';
+    el('linkStatus').textContent = '';
+    el('linkRemoveBtn').classList.toggle('wo-hidden', target.index == null);
+    el('linkOpenBtn').classList.toggle('wo-hidden', !Links.safeHref(target.href));
+    el('selectionToolbar').classList.add('wo-hidden');
+    el('linkPopover').classList.remove('wo-hidden');
+    positionFloatingElement(el('linkPopover'), rect, false);
+    if (focusInput) el('linkUrlInput').focus();
+  }
+
+  /** The caret's place, when it is in a paragraph: { blockId, range, editable }. */
+  function caretInfo() {
+    var range = liveRange();
+    var node = range ? range.startContainer : null;
+    var elNode = node && (node.nodeType === 1 ? node : node.parentElement);
+    var editable = elNode && elNode.closest ? elNode.closest('#editorContainer .wo-editable') : null;
+    return editable ? { blockId: editable.getAttribute('data-block-id'), range: range.cloneRange(), editable: editable } : null;
+  }
+
+  /**
+   * Link (slice M1): the selected words, else the word at the caret, else the caret's place, get
+   * an address from the link box; on a link's words the box edits that link.
+   */
+  function startLink(explicit) {
+    var picked = state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null;
+    var info = explicit || picked || expandCaretToWordIfCollapsed() || caretInfo();
+    if (!info || !info.range || !info.editable) {
+      showToast('Put the caret in a paragraph to add a link');
+      return;
+    }
+    var a = linkAround(info.range);
+    if (a) {
+      editLink(a, true);
+      return;
+    }
+    var rect = info.range.getBoundingClientRect ? info.range.getBoundingClientRect() : null;
+    var target = { blockId: info.blockId || info.editable.getAttribute('data-block-id'), parts: splitEditableSelectionMarkdown(info.editable, info.range) };
+    openLinkPopover(target, rect && rect.width ? rect : info.editable.getBoundingClientRect(), true);
+  }
+
+  /** The block's text with the new link in it: the selected words linked, or the address itself at the caret. */
+  function textWithNewLink(parts, url) {
+    var spacer = !parts.selectedMd && /\S$/.test(parts.beforeMd) ? ' ' : '';
+    return parts.beforeMd + spacer + Links.markdown(parts.selectedMd, url) + parts.afterMd;
+  }
+
+  /** Put the caret just after the block's nth link on the page. */
+  function caretAfterLink(blockId, n) {
+    var editable = blockEditable(blockId);
+    var a = editable ? editable.querySelectorAll('a.wo-link')[n] : null;
+    if (!a) return;
+    var outer = a;
+    while (outer.parentNode !== editable) outer = outer.parentNode;
+    var range = document.createRange();
+    range.setStartAfter(outer);
+    range.collapse(true);
+    editable.focus();
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  /** Apply the link box: a new link, or the link's new address. False when the address isn't one. */
+  function applyLink() {
+    var t = state.linkTarget;
+    var blk = t ? findBlock(activeDoc(), t.blockId) : null;
+    if (!blk) return false;
+    var url = Links.normalizeUrl(el('linkUrlInput').value);
+    if (!url) {
+      el('linkStatus').textContent = 'Enter a web address, such as https://example.com';
+      return false;
+    }
+    pushUndoSnapshot();
+    var raw = blk.variants[blk.activeVariant] || '';
+    blk.variants[blk.activeVariant] = t.parts ? textWithNewLink(t.parts, url) : Links.replace(raw, t.index, url);
+    var n = t.parts ? Links.find(t.parts.beforeMd).length : t.index;
+    closeAllPopoversExcept(null);
+    renderSingleBlock(t.blockId);
+    caretAfterLink(t.blockId, n);
+    saveToStorage();
+    return true;
+  }
+
+  /** Remove the link the box shows, keeping its words. */
+  function removeLink() {
+    var t = state.linkTarget;
+    var blk = t ? findBlock(activeDoc(), t.blockId) : null;
+    if (!blk || t.index == null) return;
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = Links.unlink(blk.variants[blk.activeVariant] || '', t.index);
+    closeAllPopoversExcept(null);
+    renderSingleBlock(t.blockId);
+    saveToStorage();
   }
 
   function splitEditableSelectionMarkdown(editable, range) {
@@ -8769,8 +9027,13 @@
    * are, paragraphs again. One undo step; the caret keeps its place in a single paragraph.
    */
   function toggleQuote(where) {
+    toggleBlockType('quote', where);
+  }
+
+  /** Quote, Bulleted list and Numbered list: the paragraphs under the caret or selection become `kind`, or paragraphs when all already are. */
+  function toggleBlockType(kind, where) {
     var blocks = quoteTargets(where);
-    var next = Toolbar.quoteToggle(blocks.map(function (b) { return b.type; }));
+    var next = Toolbar.blockToggle(blocks.map(function (b) { return b.type; }), kind);
     if (!next) return;
     var editable = blocks.length === 1 ? blockEditable(blocks[0].id) : null;
     var offset = editable ? caretOffsetIn(editable) : -1;
@@ -8842,6 +9105,7 @@
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
     quote: function () { toggleQuote(); },
+    link: function () { startLink(); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
@@ -8862,7 +9126,7 @@
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -9334,7 +9598,7 @@
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
@@ -9355,6 +9619,7 @@
     if (keepId !== 'ghostPopover') state.ghostTarget = null;
     if (keepId !== 'imagePopover') state.imageTarget = null;
     if (keepId !== 'mathPopover') state.mathTarget = null;
+    if (keepId !== 'linkPopover') state.linkTarget = null;
     if (keepId !== 'notePopover') state.noteTarget = null;
     if (keepId !== 'blockMenu') state.blockMenuId = null;
     if (keepId !== 'contextMenu') state.contextTarget = null;
@@ -10049,6 +10314,14 @@
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
       if (t) toggleQuote(t.selectionInfo || { blockId: t.blockId });
+    });
+    el('ctxLinkBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (!t) return;
+      var caret = t.caretRange ? { blockId: t.blockId, range: t.caretRange, editable: blockEditable(t.blockId) } : null;
+      startLink(t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo : t.wordInfo || caret);
     });
     if (el('ctxInsertImageBtn')) {
       el('ctxInsertImageBtn').addEventListener('click', function () {
@@ -10996,6 +11269,19 @@
         showToast('Removed inline image');
       });
     }
+
+    // Link box (slice M1)
+    el('linkForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      applyLink();
+    });
+    el('linkCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
+    el('linkRemoveBtn').addEventListener('click', removeLink);
+    el('linkOpenBtn').addEventListener('click', function () {
+      var t = state.linkTarget;
+      closeAllPopoversExcept(null);
+      if (t) openExternalUrl(Links.safeHref(t.href));
+    });
 
     // LaTeX Math Popover
     if (el('mathCloseBtn')) {
@@ -12002,6 +12288,20 @@
     preventSelectionBlur(el('selQuoteBtn'));
     el('selQuoteBtn').addEventListener('click', function () {
       toggleQuote();
+    });
+
+    preventSelectionBlur(el('selLinkBtn'));
+    el('selLinkBtn').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      startLink();
+    });
+    preventSelectionBlur(el('selBulletBtn'));
+    el('selBulletBtn').addEventListener('click', function () {
+      toggleBlockType('ul');
+    });
+    preventSelectionBlur(el('selNumberBtn'));
+    el('selNumberBtn').addEventListener('click', function () {
+      toggleBlockType('ol');
     });
 
     if (el('selMathBtn')) {

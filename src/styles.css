@@ -1380,6 +1380,21 @@ html .wo-editable .wo-ghost::spelling-error {
   border-radius: 4px;
 }
 
+/* Links (slice M1): the words keep the ink, so they read in every theme; the accent underline marks them. */
+.wo-editable a.wo-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--wo-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: text;
+}
+
+.wo-btn-icon {
+  display: block;
+  margin: 0 auto;
+}
+
 /* Inline Alternative Control */
 .wo-alt {
   display: inline;
@@ -4144,6 +4159,36 @@ html[data-todays-ink="on"] .wo-block.is-session-touched:not(.is-ink-end)::after 
 
 .wo-math-popover {
   width: 340px;
+}
+
+.wo-link-popover {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+}
+
+.wo-link-form {
+  padding: 6px 4px 0;
+}
+
+.wo-link-form input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 16px; /* 16 px or more: a phone doesn't zoom in when it takes focus */
+}
+
+.wo-link-status {
+  margin: 4px 0 0;
+  min-height: 1em;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-link-status:empty {
+  display: none;
 }
 
 .wo-math-popover-body textarea {

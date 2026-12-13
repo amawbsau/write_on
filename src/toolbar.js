@@ -155,13 +155,22 @@
    * a paragraph when every one is already a quote, else a quote; null when there are only rules.
    */
   function quoteToggle(types) {
+    return blockToggle(types, 'quote');
+  }
+
+  /**
+   * What a block control (Quote, a list) turns the paragraphs under the caret or selection into:
+   * a paragraph when every one is already `target`, else `target`; null when there are only rules.
+   */
+  function blockToggle(types, target) {
     var text = (types || []).filter(function (t) { return t !== 'hr'; });
     if (text.length === 0) return null;
-    return text.every(function (t) { return t === 'quote'; }) ? 'p' : 'quote';
+    return text.every(function (t) { return t === target; }) ? 'p' : target;
   }
 
   var WriteOnToolbar = {
     quoteToggle: quoteToggle,
+    blockToggle: blockToggle,
     wordPill: wordPill,
     canShare: canShare,
     floatingPosition: floatingPosition,
