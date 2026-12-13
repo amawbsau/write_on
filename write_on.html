@@ -25874,7 +25874,8 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
  * Something to write, only when the author asks (slice K6 of the Keep writing stream, issue #26).
  * A deal is three cards that mix sources: the built-in list, the author's own unfinished drafts,
  * passages they set aside in Overflow (K6b), the time of year, and usually one question for the
- * author. With a key set, and only when asked, AI deals three more in the same shape (K6b): the
+ * author. Since K6c, the reader's own words the author keeps in Clear writing (customer words,
+ * CM10) come back as cards too, never sent to AI. With a key set, and only when asked, AI deals three more in the same shape (K6b): the
  * prompt and the reading of the reply are here; the network is at the edge, in WriteOnCore. Rules, not AI, turn an answer into a
  * starter of a fitting kind: a question into a post, a disagreement into a thinking piece, a lesson
  * into a checklist or case study. Kinds: work and marketing, thinking pieces, personal writing and
@@ -25894,6 +25895,8 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   var SEASON_SHARE = 0.4;
   var SET_ASIDE_SHARE = 0.35;
   var SET_ASIDE_MIN_WORDS = 5;
+  var CUSTOMER_SHARE = 0.35;
+  var ASKING = /^(can|could|will|would|is|are|am|do|does|did|how|what|why|when|where|who|which|should|shall|may|might|have|has)\b/i;
   var AI_FIELD_LIMIT = 240;
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var FIELDS = ['title', 'topic', 'why', 'angle', 'first', 'shape', 'tag', 'becomes', 'keptOn', 'answer', 'question', 'draftId'];
@@ -26126,6 +26129,54 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return out.slice(0, 3);
   }
 
+  /** Whether the reader's phrase is a question: it ends with a question mark or opens as one. */
+  function isAsked(phrase) {
+    return /[?？]$/.test(phrase) || ASKING.test(phrase);
+  }
+
+  function customerCard(phrase, index) {
+    var id = 'c-' + (slug(phrase) || index);
+    if (isAsked(phrase)) {
+      var asked = RULES.asked;
+      var q = asQuestion(phrase);
+      return card('customer', 'Your writing', id, asked.kind, {
+        tag: 'Your writing · a customer’s question', becomes: asked.becomes,
+        title: asked.title.replace('%s', q),
+        topic: 'A customer asked: ' + q + ' Answer it once, properly.',
+        why: 'If one customer asked it, others are wondering.',
+        angle: asked.angle, first: asked.first, shape: asked.shape
+      });
+    }
+    var said = asPhrase(phrase);
+    return card('customer', 'Your writing', id, 'work', {
+      tag: 'Your writing · a customer’s words', becomes: 'a post',
+      title: '“' + said + '”: what they mean, and what to do',
+      topic: 'A customer said: “' + said + '”. Start the piece from their words.',
+      why: 'Their words, not yours, are the ones your readers search for.',
+      angle: 'Open with their words; answer in yours.',
+      first: '“' + said + ',” a client told me. They’re not the only one.',
+      shape: 'Their words → what they mean → what to do about it'
+    });
+  }
+
+  /**
+   * The reader's own words the author keeps (customer words, newest first, as strings), at most
+   * three, as cards: a question becomes a post that answers it, other words a post that starts
+   * from them. Blanks and repeats are left out.
+   */
+  function customerWords(words) {
+    var seen = [];
+    return (Array.isArray(words) ? words : []).filter(function (w) {
+      return typeof w === 'string' && w.trim();
+    }).map(function (w, i) {
+      return customerCard(w.trim(), i);
+    }).filter(function (c) {
+      if (seen.indexOf(c.id) !== -1) return false;
+      seen.push(c.id);
+      return true;
+    }).slice(0, 3);
+  }
+
   /*
    * Asked of AI (K6b): only with a key set and only when the author asks. The prompt names the
    * cards on the table from the built-in list, the time of year and the questions, so that AI
@@ -26222,18 +26273,20 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
 
   /**
    * At most one card from the author's own writing, put into `held`: an unfinished draft on a draw
-   * under its share, else a passage set aside, on a draw under its own. The card, in a list.
+   * under its share, else a passage set aside, else the reader's own words, each on a draw under
+   * its own. The card, in a list.
    */
   function yourWriting(opts, held, previous, random) {
     var before = held.length;
     maybe(unfinished(opts.drafts, opts.activeId), YOURS_SHARE, held, previous, random);
     if (held.length === before) maybe(setAside(opts.drafts), SET_ASIDE_SHARE, held, previous, random);
+    if (held.length === before) maybe(customerWords(opts.customerWords), CUSTOMER_SHARE, held, previous, random);
     return held.slice(before);
   }
 
   /**
    * Three cards for `opts`: { today, drafts: [{ id, title, words, updatedAt, overflow }], activeId,
-   * random, previous: the ids just shown }. Usually one is a question, dealt last; the others come
+   * customerWords: [string], random, previous: the ids just shown }. Usually one is a question, dealt last; the others come
    * from the author's writing (at most one), the time of year and the built-in list, of different
    * kinds where they can be.
    */
@@ -26329,6 +26382,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     seasonal: seasonal,
     unfinished: unfinished,
     setAside: setAside,
+    customerWords: customerWords,
     aiPrompt: aiPrompt,
     fromAi: fromAi,
     deal: deal,
@@ -29558,6 +29612,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     starter.hand = Starter.deal({
       today: new Date(),
       drafts: draftsForStarter(),
+      customerWords: state.settings.customerWords,
       activeId: state.activeDocId,
       random: Math.random,
       previous: starter.hand.map(function (c) { return c.id; })
