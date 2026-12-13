@@ -1,0 +1,303 @@
+/*
+ * Write_On Sync
+ * Syncing drafts and their meta with the hosted app (docs/adr/0006, decision 3; slice W4b). The
+ * page's own storage stays the first copy: a pass sends the drafts that changed here, fetches those
+ * changed on other devices and sends the deletions made here. A draft changed in both places is
+ * kept twice, as two drafts, never lost. The book maps the page's draft ids to the server's
+ * { id, head } and the sum of what was last sent or fetched, one book per person; it holds nothing
+ * secret. Pure: the page passes in the API client (WriteOnAccount.client), so Node runs it all.
+ */
+(function (root) {
+  'use strict';
+
+  var STORAGE_KEY = 'writeon_sync_v1';
+  var DRAFTS = '/api/drafts';
+  var TITLE_LIMIT = 1000;
+  // This device's Time-Lapse and session counts stay on it (the server keeps its own history).
+  var LOCAL_ONLY = ['historySnapshots', 'sessionStats'];
+
+  /** What a draft sends: its title, its working Markdown (`text`) and its meta, less what stays here. */
+  function body(doc, text) {
+    var meta = {};
+    var own = doc.meta || {};
+    Object.keys(own).forEach(function (key) {
+      if (LOCAL_ONLY.indexOf(key) === -1) meta[key] = own[key];
+    });
+    return { title: String(doc.title || 'Untitled').slice(0, TITLE_LIMIT), text: text, meta: meta };
+  }
+
+  function hash(text, seed, factor) {
+    var h = seed;
+    for (var i = 0; i < text.length; i += 1) {
+      h = Math.imul(h ^ text.charCodeAt(i), factor) >>> 0;
+    }
+    return h.toString(36);
+  }
+
+  /** A short fingerprint of what a draft sends, to tell whether it changed since. */
+  function sum(sent) {
+    var text = JSON.stringify(sent);
+    return text.length.toString(36) + '.' + hash(text, 2166136261, 16777619) + '.' + hash(text, 5381, 33);
+  }
+
+  function isObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  /** Every person's book, from storage; anything unreadable is an empty shelf. */
+  function readBooks(raw) {
+    try {
+      var parsed = JSON.parse(raw);
+      return isObject(parsed) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /** One person's book ({ map, gone }), made when it's missing or damaged. */
+  function book(books, userId) {
+    var b = books[userId];
+    if (!isObject(b) || !isObject(b.map) || !Array.isArray(b.gone)) {
+      b = { map: {}, gone: [] };
+      books[userId] = b;
+    }
+    return b;
+  }
+
+  /** A draft deleted here: in every book that maps it, the server's copy is to be deleted. */
+  function forget(books, localId) {
+    var changed = false;
+    Object.keys(books).forEach(function (userId) {
+      var b = book(books, userId);
+      var entry = b.map[localId];
+      if (!entry) return;
+      delete b.map[localId];
+      b.gone.push(entry.id);
+      changed = true;
+    });
+    return changed;
+  }
+
+  /** Is the server's draft known to this book, as a draft here or one on its way out? */
+  function mapped(b, serverId) {
+    if (b.gone.indexOf(serverId) !== -1) return true;
+    return Object.keys(b.map).some(function (localId) { return b.map[localId].id === serverId; });
+  }
+
+  /** A call's answer that ends the pass: the server can't be reached, or the session has ended. */
+  function halt(result) {
+    if (result.status === 0) return 'offline';
+    if (result.status === 401) return 'signedOut';
+    return null;
+  }
+
+  /** Run `step` on each item in turn, stopping at the first that resolves to a reason to stop. */
+  function each(items, step) {
+    return items.reduce(function (chain, item) {
+      return chain.then(function (stop) { return stop || step(item); });
+    }, Promise.resolve(null));
+  }
+
+  function draftRoute(id) {
+    return DRAFTS + '/draft?id=' + encodeURIComponent(id);
+  }
+
+  function sendDeletion(api, b) {
+    return function (id) {
+      return api.del(draftRoute(id)).then(function (r) {
+        if (r.status === 200 || r.status === 404) b.gone.splice(b.gone.indexOf(id), 1);
+        return halt(r);
+      });
+    };
+  }
+
+  function create(api, b, item, run) {
+    return api.post(DRAFTS, item.body).then(function (r) {
+      if (r.status === 201 && r.json && r.json.draft) {
+        b.map[item.id] = { id: r.json.draft.id, head: r.json.draft.head, sum: item.sum };
+        run.saved += 1;
+      } else if (!halt(r)) {
+        run.failed += 1;
+      }
+      return halt(r);
+    });
+  }
+
+  /** Fetch the server's draft and note what to do with it (`kind` of the draft). */
+  function fetchDraft(api, serverId, run, kind) {
+    return api.get(draftRoute(serverId)).then(function (r) {
+      if (r.status === 200 && r.json && r.json.draft) {
+        run.changes.push(kind(r.json.draft));
+      } else if (!halt(r)) {
+        run.failed += 1;
+      }
+      return halt(r);
+    });
+  }
+
+  function towards(item, sameAsSent) {
+    return function (draft) {
+      return { type: sameAsSent ? 'update' : 'conflict', localId: item.id, sum: item.sum, draft: draft };
+    };
+  }
+
+  function save(api, b, item, entry, run) {
+    var request = Object.assign({ id: entry.id, base: entry.head }, item.body);
+    return api.post(DRAFTS, request).then(function (r) {
+      if (r.status === 200 && r.json && r.json.draft) {
+        entry.head = r.json.draft.head;
+        entry.sum = item.sum;
+        run.saved += 1;
+        return null;
+      }
+      if (r.status === 409) return fetchDraft(api, entry.id, run, towards(item, false));
+      if (r.status === 404) {
+        delete b.map[item.id];
+        return create(api, b, item, run);
+      }
+      if (!halt(r)) run.failed += 1;
+      return halt(r);
+    });
+  }
+
+  /** One draft here against the server's list (`heads`: server id to its current version). */
+  function syncOne(api, b, heads, item, run) {
+    var entry = b.map[item.id];
+    if (!entry) return item.skip ? Promise.resolve(null) : create(api, b, item, run);
+    if (!Object.prototype.hasOwnProperty.call(heads, entry.id)) {
+      // Deleted on another device: this copy is kept, as a new draft.
+      delete b.map[item.id];
+      return create(api, b, item, run);
+    }
+    if (heads[entry.id] !== entry.head) return fetchDraft(api, entry.id, run, towards(item, item.sum === entry.sum));
+    if (item.sum === entry.sum) return Promise.resolve(null);
+    return save(api, b, item, entry, run);
+  }
+
+  function added(draft) {
+    return { type: 'add', draft: draft };
+  }
+
+  function syncDrafts(api, b, items, run) {
+    return api.get(DRAFTS).then(function (list) {
+      if (halt(list)) return halt(list);
+      if (list.status !== 200 || !list.json || !Array.isArray(list.json.drafts)) return 'failed';
+      var heads = {};
+      list.json.drafts.forEach(function (d) { heads[d.id] = d.head; });
+      var fresh = list.json.drafts.filter(function (d) { return !mapped(b, d.id); });
+      return each(items, function (item) { return syncOne(api, b, heads, item, run); }).then(function (stop) {
+        return stop || each(fresh, function (d) { return fetchDraft(api, d.id, run, added); });
+      });
+    });
+  }
+
+  /**
+   * One pass. `items` are the drafts here: { id, body, sum, skip } (skip: an untouched Welcome,
+   * not worth sending). Saves and deletions update the book as they land; what came from other
+   * devices is in `changes`, for `apply`. Resolves to { status, changes, saved, failed }, status
+   * 'ok', 'offline', 'signedOut' or 'failed'.
+   */
+  function pass(api, b, items) {
+    var run = { status: 'ok', changes: [], saved: 0, failed: 0 };
+    return each(b.gone.slice(), sendDeletion(api, b))
+      .then(function (stop) { return stop || syncDrafts(api, b, items, run); })
+      .then(function (stop) {
+        run.status = stop || 'ok';
+        return run;
+      });
+  }
+
+  function indexOfDoc(docs, id) {
+    for (var i = 0; i < docs.length; i += 1) {
+      if (docs[i].id === id) return i;
+    }
+    return -1;
+  }
+
+  function track(b, doc, draft, helpers) {
+    b.map[doc.id] = { id: draft.id, head: draft.head, sum: helpers.sumOf(doc) };
+  }
+
+  /** Both kept: the server's version as a draft of its own beside this one, which is sent as new. */
+  function keepBoth(b, out, change, helpers) {
+    var at = indexOfDoc(out.docs, change.localId);
+    var entry = b.map[change.localId];
+    if (entry && entry.id === change.draft.id) delete b.map[change.localId];
+    var copy = helpers.make(change.draft, null);
+    out.docs.splice(at === -1 ? out.docs.length : at + 1, 0, copy);
+    track(b, copy, change.draft, helpers);
+    out.touched.push(copy.id);
+    out.kept.push(copy.title);
+  }
+
+  function update(b, out, change, helpers) {
+    var at = indexOfDoc(out.docs, change.localId);
+    if (at === -1 || helpers.sumOf(out.docs[at]) !== change.sum) return keepBoth(b, out, change, helpers);
+    var doc = helpers.make(change.draft, out.docs[at]);
+    out.docs[at] = doc;
+    track(b, doc, change.draft, helpers);
+    out.touched.push(doc.id);
+  }
+
+  function add(b, out, change, helpers) {
+    if (mapped(b, change.draft.id)) return;
+    var doc = helpers.make(change.draft, null);
+    out.docs.push(doc);
+    track(b, doc, change.draft, helpers);
+    out.touched.push(doc.id);
+  }
+
+  var APPLY = { add: add, update: update, conflict: keepBoth };
+
+  /**
+   * What a pass fetched, applied to the drafts here (a new array; the page swaps it in).
+   * `helpers.make(draft, old)` makes the page's draft from the server's (keeping `old`'s id and
+   * what stays on this device); `helpers.sumOf(doc)` is the sum of what a draft would send.
+   * A draft edited here since the pass began is never overwritten: both are kept. A draft deleted
+   * here meanwhile is not brought back. Gives { docs, touched (ids), kept (titles kept twice) }.
+   */
+  function apply(b, docs, changes, helpers) {
+    var out = { docs: docs.slice(), touched: [], kept: [] };
+    changes.forEach(function (change) {
+      if (b.gone.indexOf(change.draft.id) !== -1) return;
+      APPLY[change.type](b, out, change, helpers);
+    });
+    return out;
+  }
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  var MESSAGES = {
+    offline: 'Offline: your drafts are saved on this device and will sync when the server can be reached.',
+    failed: 'Syncing didn’t work this time; your drafts are safe on this device and it will try again.',
+    signedOut: 'You’ve been signed out, so your drafts stay on this device. Sign in again to sync them.'
+  };
+
+  /** What the account says after a pass. */
+  function message(run, at) {
+    if (run.status !== 'ok') return MESSAGES[run.status];
+    var text = 'Drafts synced at ' + pad(at.getHours()) + ':' + pad(at.getMinutes()) + '.';
+    if (run.failed > 0) text += ' ' + run.failed + ' couldn’t be saved to the server; they stay on this device.';
+    return text;
+  }
+
+  var WriteOnSync = {
+    STORAGE_KEY: STORAGE_KEY,
+    body: body,
+    sum: sum,
+    readBooks: readBooks,
+    book: book,
+    forget: forget,
+    mapped: mapped,
+    pass: pass,
+    apply: apply,
+    message: message
+  };
+
+  root.WriteOnSync = WriteOnSync;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnSync;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

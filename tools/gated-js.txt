@@ -64,6 +64,7 @@ src/settings-view.js
 src/slips.js
 src/sprints.js
 src/storage-policy.js
+src/sync.js
 src/toolbar.js
 src/view-mode.js
 src/watch-list.js

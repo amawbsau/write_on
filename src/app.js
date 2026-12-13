@@ -351,6 +351,7 @@
       statusEl.title = !localOk && idbOk ? 'Primary storage was unavailable; a recovery copy was saved.' : '';
       syncFocusSaved();
       syncScriptableState();
+      syncSoon();
       return true;
     }
 
@@ -7553,6 +7554,7 @@
 
   function deleteDraft(docId) {
     if (state.docs.length <= 1) return;
+    forgetSyncedDraft(docId);
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
     });
@@ -11676,6 +11678,7 @@
     account.user = user;
     renderAccountButton();
     showAccountView(view || 'signedIn');
+    startSync();
   }
 
   function accountFailed(result) {
@@ -11734,6 +11737,7 @@
     return Account.signOut(account.api).then(function (r) {
       if (!r.ok) return accountFailed(r);
       account.user = null;
+      stopSync();
       renderAccountButton();
       setAccountStatus('Signed out. Your drafts are still here, on this device.');
       showAccountView('signedOut');
@@ -11818,6 +11822,7 @@
       account.hosted = found.hosted;
       account.user = found.user;
       renderAccountButton();
+      if (found.user) startSync();
       if (!found.hosted) return found;
       account.invitation = Account.invitationIn(location.hash);
       if (account.invitation) {
@@ -11826,6 +11831,147 @@
       }
       return found;
     });
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: syncing drafts and their meta (docs/adr/0006, W4b; logic in src/sync.js).
+   * Only while someone is signed in on the hosted app. This device's storage stays the first
+   * copy: a pass runs a few seconds after a save, every minute and when the page comes back,
+   * and a draft changed here and elsewhere is kept as two drafts.
+   * ------------------------------------------------------------------------*/
+
+  var Sync = globalThis.WriteOnSync;
+  var SYNC_AFTER_SAVE_MS = 3000;
+  var SYNC_EVERY_MS = 60000;
+  var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null };
+
+  function syncBooks() {
+    if (!sync.books) {
+      try {
+        sync.books = Sync.readBooks(localStorage.getItem(Sync.STORAGE_KEY));
+      } catch (_) {
+        sync.books = {};
+      }
+    }
+    return sync.books;
+  }
+
+  function keepSyncBooks() {
+    try {
+      localStorage.setItem(Sync.STORAGE_KEY, JSON.stringify(syncBooks()));
+    } catch (_) {
+      // the next pass finds the same drafts again; nothing is lost
+    }
+  }
+
+  function syncBody(doc) {
+    return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
+  }
+
+  function syncSum(doc) {
+    return Sync.sum(syncBody(doc));
+  }
+
+  function untouchedWelcome(text) {
+    if (sync.welcome === null) sync.welcome = Core.serializeWorkingMarkdown(Core.createWelcomeDocument(), { omitImagePayloads: true });
+    return text === sync.welcome;
+  }
+
+  function syncItems() {
+    return state.docs.map(function (doc) {
+      var sent = syncBody(doc);
+      return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) };
+    });
+  }
+
+  /** The page's draft from the server's; an existing one keeps its id, file and this device's Time-Lapse. */
+  function draftFromServer(draft, old) {
+    var meta = Object.assign({}, draft.meta);
+    if (old) {
+      meta.historySnapshots = old.meta.historySnapshots;
+      meta.sessionStats = old.meta.sessionStats;
+    }
+    var doc = Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta });
+    doc.title = draft.title;
+    doc.updatedAt = draft.updatedAt || Date.now();
+    doc.editedAt = doc.updatedAt;
+    // Words written on another device aren't today's words here.
+    state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc), at: doc.editedAt };
+    return doc;
+  }
+
+  function showSyncStatus(text) {
+    el('accountSyncStatus').textContent = text;
+  }
+
+  function afterSyncPass(run) {
+    var applied = Sync.apply(syncBooks()[account.user.id], state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
+    keepSyncBooks();
+    showSyncStatus(Sync.message(run, new Date()));
+    if (run.status === 'signedOut') {
+      account.user = null;
+      stopSync();
+      renderAccountButton();
+      showToast(Sync.message(run, new Date()));
+    }
+    if (applied.touched.length === 0) return;
+    state.docs = applied.docs;
+    renderPageBlocks();
+    saveToStorage();
+    if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
+  }
+
+  /** One pass now (or, while one runs, another straight after it). Resolves when it's done. */
+  function syncNow() {
+    if (!account.user) return Promise.resolve(null);
+    if (sync.running) {
+      sync.again = true;
+      return sync.running;
+    }
+    if (state.sourceMode) return Promise.resolve(null);
+    var user = account.user;
+    sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
+      if (account.user === user) afterSyncPass(run);
+      sync.running = null;
+      if (!sync.again) return run;
+      sync.again = false;
+      return syncNow();
+    });
+    return sync.running;
+  }
+
+  /** After a save here, a pass a few seconds later (saves come with typing). */
+  function syncSoon() {
+    if (!account.user) return;
+    clearTimeout(sync.soon);
+    sync.soon = setTimeout(syncNow, SYNC_AFTER_SAVE_MS);
+  }
+
+  function syncWhenBack() {
+    if (document.visibilityState !== 'hidden') syncNow();
+  }
+
+  function startSync() {
+    if (!sync.every) {
+      sync.every = setInterval(syncWhenBack, SYNC_EVERY_MS);
+      window.addEventListener('online', syncNow);
+      window.addEventListener('focus', syncWhenBack);
+    }
+    return syncNow();
+  }
+
+  function stopSync() {
+    clearInterval(sync.every);
+    clearTimeout(sync.soon);
+    sync.every = null;
+    window.removeEventListener('online', syncNow);
+    window.removeEventListener('focus', syncWhenBack);
+    showSyncStatus('');
+  }
+
+  /** A draft deleted here goes from the server too, now or at the next pass. */
+  function forgetSyncedDraft(docId) {
+    if (Sync.forget(syncBooks(), docId)) keepSyncBooks();
   }
 
   function init() {
@@ -11906,6 +12052,7 @@
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
     getWritingLog: function () { return state.writingLog; },
+    syncNow: syncNow,
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());
     },
