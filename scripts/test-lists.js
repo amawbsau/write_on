@@ -63,6 +63,8 @@ var UNIT = [
   'server/test/account-routes.test.js',
   'server/test/ai-keys.test.js',
   'server/test/ai-keys-routes.test.js',
+  'server/test/ai-relay.test.js',
+  'server/test/ai-relay-routes.test.js',
   'server/test/rekey.test.js',
   'server/test/backup.test.js',
   'server/test/backup-restore.test.js',

@@ -179,8 +179,8 @@ otherwise), and changes need this origin and `X-Write-On: 1` like every other.
 
 What they do, and why:
 
-- **No response ever carries a key**, not even to its owner: the hosted page's AI calls will go
-  through the server (the relay, W6r), which opens the key there (`lib/ai-keys.js`, `key`).
+- **No response ever carries a key**, not even to its owner: the hosted page's AI calls go
+  through the server ("The AI relay", below), which opens the key there (`lib/ai-keys.js`, `key`).
 - **Sealed at rest** with AES-256-GCM under `WRITE_ON_AI_KEYS`, a key of its own: never a drafts
   key (the server refuses to start with one) nor a backup key. The owner's id and the provider
   are bound in as associated data, so a sealed key copied into another row won't open.
@@ -199,6 +199,46 @@ which people can save again.
 ```bash
 echo "WRITE_ON_AI_KEYS=a$(date +%Y%m):$(openssl rand -base64 32)"
 ```
+
+## The AI relay
+
+Served from the app's origin, the page may talk only to that origin (`connect-src 'self'`), so its
+AI calls come here and the server makes them with the person's stored key ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md),
+sections 3 and 7; `lib/ai-relay.js`). The key never leaves the server. Signed in only, and, like
+every change, with this origin and `X-Write-On: 1`.
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/ai/relay` | `{ provider, call, model?, body? }` | `{ ok, status, text }`: the provider's own status and reply text |
+
+- **`call`** is `generate` (the page's prompt: `body` is the JSON object the page sends the
+  provider today, `src/core.js`'s `buildProviderHttpCall`) or `models` (the provider's model list:
+  no `body`). **`model`** is needed only for Gemini's `generate`, where it goes in the path: letters,
+  digits, `.`, `_` and `-`, at most 100 characters. Anthropic and OpenAI take the model in `body`.
+- **Fixed hosts and paths, nothing chosen by the request**: the server builds every URL itself.
+
+  | Provider | Host | `generate` | `models` | Key sent as |
+  |---|---|---|---|---|
+  | `anthropic` | `api.anthropic.com` | `POST /v1/messages` | `GET /v1/models` | `x-api-key`, with `anthropic-version: 2023-06-01` |
+  | `gemini` | `generativelanguage.googleapis.com` | `POST /v1beta/models/<model>:generateContent` | `GET /v1beta/models` | `x-goog-api-key` (never in the URL) |
+  | `openai` | `api.openai.com` | `POST /v1/chat/completions` | `GET /v1/models` | `Authorization: Bearer` |
+
+  Redirects are refused. **Ollama is not relayed**: it runs on the writer's own machine at a URL
+  they give, which the server can't reach and mustn't be told to fetch. What the hosted page does
+  about Ollama (`connect-src 'self'` refuses a direct call) is for W6's page slice and the owner.
+- **A provider's refusal is not the relay's**: a wrong key, an unknown model or a provider's rate
+  limit comes back as `200 { ok: false, status, text }`, so the page reads it as it reads a reply it
+  fetched itself. The relay's own answers are errors as elsewhere: 400 `bad_provider`, `bad_call`,
+  `bad_model` or `bad_body`; 409 `no_key` (no key saved for that provider); 413 `too_large` (a
+  body over 2 MiB); 429 with `Retry-After`; 502 `provider_unreachable` or `reply_too_large` (a reply
+  over 2 MiB); 504 `provider_timeout` (no whole reply within a minute).
+- **Rate-limited per person**: thirty calls a minute.
+- **Never logged**: `ai relayed` names the user's id, the provider, the call and the provider's
+  status; `ai relay failed` the same with the error. Never the key, the body or the reply. Tests
+  named `security: ...` in `test/ai-relay-routes.test.js` and `test/ai-relay.test.js` hold these
+  rules; the tests never reach a provider (the server's tests hand it a stub, and the test
+  helper refuses every outbound request otherwise).
+- **The server needs outbound HTTPS** to those three hosts, and nothing else does.
 
 ## Encryption at rest
 
@@ -270,6 +310,7 @@ id it needs (never a key).
 | `lib/drafts-db.js`, `lib/drafts.js`, `lib/drafts-routes.js` | The drafts' queries (each by user id), drafts and history, the drafts API |
 | `lib/account.js`, `lib/account-routes.js` | Account settings, export and deletion; listing and revoking invitations; their API |
 | `lib/ai-keys.js`, `lib/ai-keys-routes.js` | Stored AI keys, sealed under their own key; their API |
+| `lib/ai-relay.js`, `lib/ai-relay-routes.js` | The AI relay: a person's call to their provider's fixed host with their stored key; its API |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |
 | `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |

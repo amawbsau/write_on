@@ -14,11 +14,17 @@ var createAuthenticator = require('./authenticator.js').createAuthenticator;
 
 var ORIGIN = 'http://localhost:8080';
 
+/** The tests' only way out: no test reaches an AI provider unless it hands the server a stub. */
+function noNetwork() {
+  return Promise.reject(new TypeError('no network in tests'));
+}
+
 function newKey(id) {
   return id + ':' + crypto.randomBytes(32).toString('base64');
 }
 
-/** Starts a server; `opts.dir`, `opts.keys` and `opts.aiKeys` let a test restart one on the same data. */
+/** Starts a server; `opts.dir`, `opts.keys` and `opts.aiKeys` let a test restart one on the same data, and
+ *  `opts.aiFetch` stands in for the providers. */
 async function server(opts) {
   var o = opts || {};
   var dir = o.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-http-'));
@@ -32,7 +38,7 @@ async function server(opts) {
   var keys = o.keys === undefined ? newKey('k1') : o.keys;
   var aiKeys = o.aiKeys === undefined ? newKey('a1') : o.aiKeys;
   var env = { PORT: '0', WRITE_ON_ORIGIN: ORIGIN, WRITE_ON_PAGE: page, WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: keys, WRITE_ON_AI_KEYS: aiKeys };
-  var running = await start(env, { log: log, limits: o.limits });
+  var running = await start(env, { log: log, limits: o.limits, aiFetch: o.aiFetch || noNetwork });
   return { running: running, lines: lines, dir: dir, env: env, keys: keys, aiKeys: aiKeys, dbFile: path.join(dir, 'write_on.sqlite'), device: o.device || createAuthenticator(ORIGIN) };
 }
 

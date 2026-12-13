@@ -18,6 +18,8 @@ var draftsRoutes = require('./lib/drafts-routes.js').draftsRoutes;
 var accountRoutes = require('./lib/account-routes.js').accountRoutes;
 var aiKeysRoutes = require('./lib/ai-keys-routes.js').aiKeysRoutes;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
+var aiRelay = require('./lib/ai-relay.js');
+var aiRelayRoutes = require('./lib/ai-relay-routes.js').aiRelayRoutes;
 var createAccount = require('./lib/account.js').createAccount;
 var createDrafts = require('./lib/drafts.js').createDrafts;
 var encryption = require('./lib/encryption.js');
@@ -27,6 +29,8 @@ var version = require('./package.json').version;
 var LIMITS = { signin: { max: 10, windowMs: 60000 }, recover: { max: 5, windowMs: 15 * 60000 } };
 // Saving or deleting stored AI keys: limited like sign-in, ten a minute per client.
 var AI_KEYS_LIMIT = { max: 10, windowMs: 60000 };
+// The AI relay, per person: thirty calls a minute, several times what a writer asks for.
+var AI_RELAY_LIMIT = { max: 30, windowMs: 60000 };
 
 /** Route tables combined; a path in more than one gets the methods of each. */
 function combine(tables) {
@@ -36,9 +40,12 @@ function combine(tables) {
   }, {});
 }
 
-function routesFor(config, store, log, limits) {
+function routesFor(config, store, log, opts) {
+  var limits = Object.assign({}, LIMITS, opts.limits);
   var sessions = createSessions({ db: store });
   var drafts = createDrafts({ db: store, keys: encryption.keysFor(config) });
+  var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
+  var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
   return combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
@@ -46,8 +53,9 @@ function routesFor(config, store, log, limits) {
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
   accountRoutes({ account: createAccount({ db: store, drafts: drafts, log: log }), sessions: sessions }),
-  aiKeysRoutes({ aiKeys: createAiKeys({ db: store, keys: encryption.aiKeysFor(config) }), sessions: sessions, log: log,
-    limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy })]);
+  aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
+    limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy }),
+  aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) })]);
 }
 
 function sealedWith(keys) {
@@ -61,7 +69,7 @@ async function start(env, options) {
   var config = loadConfig(env);
   var page = await fs.promises.readFile(config.page);
   var store = db.openDatabase(db.databaseFile(config));
-  var routes = routesFor(config, store, log, Object.assign({}, LIMITS, opts.limits));
+  var routes = routesFor(config, store, log, opts);
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
   await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
   var port = server.address().port;
@@ -92,4 +100,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT };
+module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT };
