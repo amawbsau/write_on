@@ -2789,8 +2789,9 @@ html[data-theme="jason-midnight"] .wo-settings-modal {
   --wo-ink-soft: #958c96;
 }
 
-/* The glossary's note (issue #42, CM4): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
-.wo-setting-note.wo-glossary-note {
+/* The glossary's note (issue #42, CM4) and Skim view's (CM5): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
+.wo-setting-note.wo-glossary-note,
+.wo-setting-note.wo-skim-note {
   color: var(--wo-ink);
 }
 
@@ -4080,6 +4081,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-benefits: #4a4ad0;
   --wo-lens-jargon: #9a3f8c;
   --wo-lens-compare: #3f6f8f;
+  --wo-lens-point: #8a5a00;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -4103,6 +4105,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-benefits: #a0a0ff;
   --wo-lens-jargon: #e08ad0;
   --wo-lens-compare: #7fb4d8;
+  --wo-lens-point: #e0b060;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -4125,6 +4128,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
 .wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
+.wo-lens-point { --wo-lens: var(--wo-lens-point); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
@@ -7311,4 +7315,101 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-reader-comment {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* Skim view (issue #42, CM5): what a skimmer sees takes the page's place in the Skim mode; the
+ * page is only hidden, never changed. Each line goes back to its paragraph. Small text keeps
+ * --wo-ink: muted ink falls short of 4.5:1 in jason-midnight. */
+html:not(.wo-mode-skim) .wo-skim,
+html.wo-mode-skim #editorContainer,
+html.wo-mode-skim #starterDeal,
+html.wo-mode-skim .wo-page-footer-actions {
+  display: none;
+}
+
+.wo-skim {
+  font-family: var(--wo-font-body, inherit);
+  color: var(--wo-ink);
+}
+
+.wo-skim-title {
+  margin: 0 0 8px;
+  font-size: 1.5em;
+  line-height: 1.25;
+}
+
+.wo-skim-one {
+  margin: 0 0 6px;
+  font-family: var(--wo-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wo-skim-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.wo-skim-item {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.wo-skim-go {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wo-skim-go:hover {
+  background: var(--wo-chrome-hover);
+}
+
+.wo-skim-go:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+.wo-skim-heading .wo-skim-go {
+  font-weight: 700;
+  margin-top: 10px;
+}
+
+.wo-skim-level-1 .wo-skim-go { font-size: 1.3em; }
+.wo-skim-level-2 .wo-skim-go { font-size: 1.15em; }
+
+.wo-skim-bold .wo-skim-go {
+  padding-left: 24px;
+  font-weight: 700;
+}
+
+.wo-skim-label {
+  margin-right: 8px;
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wo-skim-item.is-asked {
+  border-left: 3px solid var(--wo-lens-point);
+}
+
+.wo-skim-ask,
+.wo-skim-empty {
+  margin: 2px 0 6px 8px;
+  font-family: var(--wo-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--wo-ink);
 }

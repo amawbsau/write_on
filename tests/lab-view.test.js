@@ -512,3 +512,22 @@ test('a stumble ranks with a long sentence, above the questions the rules ask', 
   }), BLOCKS, {});
   assert.deepEqual(list.map(function (f) { return f.lens; }), ['stumbles', 'lab', 'echo']);
 });
+
+// Clear writing and marketing, slice CM5 (issue #42): point first is a lens of its own, one card
+// a paragraph (the opening, or a section's first paragraph) carrying its questions, ranked high:
+// a draft that buries its point loses the skimmer before any word matters.
+
+var POINTS = [
+  { kind: 'opening', blockId: 'p1', words: 'In today’s world, homes matter.', questions: ['“In today’s world”: a slow start. Could you open with the point instead?', 'The opening doesn’t say your one thing yet: “Warm homes”. Could the first sentence say it?'] },
+  { kind: 'section', blockId: 'p3', words: 'Our directors met in 1998.', questions: ['This section’s first sentence doesn’t touch your one thing: “Warm homes”. How does it serve that point?'] }
+];
+
+test('the point’s findings are one card a paragraph, with every question, before filler', function () {
+  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], point: POINTS }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.blockId; }), ['point:point:p1', 'point:point:p3', 'lab:filler:p2']);
+  assert.equal(list[0].description, POINTS[0].questions.join(' '));
+  assert.deepEqual(list[0].matches, ['In today’s world, homes matter.']);
+  assert.equal(list[0].key, 'point:point|p1|In today’s world, homes matter.');
+  assert.equal(Lab.legend(['point'])[0].className, 'wo-lens-point');
+  assert.match(Lab.legend(['point'])[0].text, /^Point first/);
+});

@@ -114,6 +114,12 @@
         return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
       }
     },
+    point: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     opener: {
       rank: 4,
       remedy: REMEDIES.show,
@@ -206,6 +212,7 @@
     { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
     { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
+    { id: 'point', legend: 'Point first: an opening or a section that doesn’t lead with your one thing' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -280,6 +287,11 @@
     return { lens: 'jargon', kind: 'jargon', blockId: j.blockId, match: j.words, severity: 'info', question: j.question };
   }
 
+  /** A point-first finding (WriteOnSkim.check, CM5): its questions on one line. */
+  function fromPoint(p) {
+    return { lens: 'point', kind: 'point', blockId: p.blockId, match: p.words, severity: 'info', question: p.questions.join(' ') };
+  }
+
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -326,7 +338,8 @@
    * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph) and the jargon (WriteOnJargon.find,
    * CM4: one card a paragraph) and the figures with nothing to compare them with
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
-   * about, whose question gains "compared with what?") and the rhythm view's repeated openers
+   * about, whose question gains "compared with what?") and the point first findings
+   * (WriteOnSkim.check, CM5: one card a paragraph) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -351,7 +364,7 @@
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'point', fromPoint), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];

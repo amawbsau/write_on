@@ -71,6 +71,7 @@ src/readers-report.js
 src/repeats.js
 src/rhythm.js
 src/settings-view.js
+src/skim.js
 src/slips.js
 src/snapshots.js
 src/sprints.js

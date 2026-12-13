@@ -70,7 +70,7 @@
   function sentences(text) {
     var out = [];
     var start = 0;
-    var re = /[.!?]+(?:\s+|$)/g;
+    var re = /[.!?]+[”"’')\]]*(?:\s+|$)/g;
     var m;
     while ((m = re.exec(text)) !== null) {
       var end = m.index + m[0].length;
@@ -204,6 +204,7 @@
   var WriteOnMarketingChecks = {
     LISTS: LISTS,
     question: question,
+    sentences: sentences,
     benefits: benefits,
     comparisons: comparisons,
     compareQuestion: compareQuestion,
