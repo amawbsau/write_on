@@ -11,3 +11,4 @@
 | [0007](0007-run-each-check-once.md) | Each check runs once: Checks once per pull request head, the jsdom journeys once under coverage, a smoke set on the built page |
 | [0008](0008-notes-in-pandoc-markdown.md) | Side notes, margin notes, new thoughts and full-width blocks live in the working .md as Pandoc Markdown; older files read exactly as before |
 | [0009](0009-every-snapshot-kept-older-ones-in-indexeddb.md) | Every Time-Lapse snapshot is kept: the recent thirty with the draft, older ones in an IndexedDB archive; an optional time limit; a warning before storage is full |
+| [0010](0010-markdown-formats-m2.md) | Code blocks, nested lists (four spaces a level, three levels), a numbered list's own start and `~~strikethrough~~` in the working .md, as CommonMark writes them; bare addresses stored as ordinary links |

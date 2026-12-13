@@ -9,6 +9,7 @@
   'use strict';
 
   var Links = root.WriteOnLinks || require('./links.js');
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -763,6 +764,15 @@
     return words + ' (' + safe + ')';
   }
 
+  /** A run's HTML in its style: code, bold, italic or both. */
+  function htmlStyled(r, content) {
+    if (r.code) return '<code>' + content + '</code>';
+    if (r.bold && r.italic) return '<strong><em>' + content + '</em></strong>';
+    if (r.bold) return '<strong>' + content + '</strong>';
+    if (r.italic) return '<em>' + content + '</em>';
+    return content;
+  }
+
   function renderHtmlRunsForGhost(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -782,11 +792,7 @@
           return renderLatex(r.text, Boolean(r.display));
         }
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
-        if (r.code) return '<code>' + content + '</code>';
-        if (r.bold && r.italic) return '<strong><em>' + content + '</em></strong>';
-        if (r.bold) return '<strong>' + content + '</strong>';
-        if (r.italic) return '<em>' + content + '</em>';
-        return content;
+        return r.strike ? '<s>' + htmlStyled(r, content) + '</s>' : htmlStyled(r, content);
       })
       .join('');
 
@@ -815,19 +821,14 @@
       var b = cleanBlocks[i];
 
       if (b.type === 'ul' || b.type === 'ol') {
-        var tag = b.type === 'ul' ? 'ul' : 'ol';
-        var listItems = [];
         var listHasMath = false;
-        while (i < cleanBlocks.length && cleanBlocks[i].type === b.type) {
-          var itemRendered = renderHtmlRunsForGhost(cleanBlocks[i].text, {
-            imageUrlMap: imageUrlMap,
-            parseInlineRuns: Core.parseInlineRuns
-          });
+        var list = Formats.htmlList(cleanBlocks, i, function (text) {
+          var itemRendered = renderHtmlRunsForGhost(text, { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns });
           if (itemRendered.containsMath) listHasMath = true;
-          listItems.push('<li>' + itemRendered.html + '</li>');
-          i += 1;
-        }
-        var listHtml = '<' + tag + '>' + listItems.join('') + '</' + tag + '>';
+          return itemRendered.html;
+        });
+        var listHtml = list.text;
+        i = list.next;
         chunks.push(
           listHasMath
             ? '<!--kg-card-begin: html-->\n' + listHtml + '\n<!--kg-card-end: html-->'
@@ -836,8 +837,8 @@
         continue;
       }
 
-      if (b.type === 'hr') {
-        chunks.push('<hr />');
+      if (b.type === 'hr' || b.type === 'code') {
+        chunks.push(b.type === 'hr' ? '<hr />' : Formats.htmlCode(b));
         i += 1;
         continue;
       }
@@ -1151,15 +1152,26 @@
     );
   }
 
+  /** A block's line in a LinkedIn post: a list item bulleted or numbered, three spaces a level in; a quote in quotation marks. */
+  function linkedinLine(b, cleanText, number) {
+    if (Formats.isItem(b)) {
+      var marker = b.type === 'ol' ? number + '. ' : '\u2022 ';
+      return { text: new Array(Formats.levelOf(b) + 1).join('   ') + marker + cleanText, item: true };
+    }
+    if (b.type === 'quote') return { text: '\u201c' + cleanText.replace(/^["\u201c]|["\u201d]$/g, '') + '\u201d' };
+    return { text: cleanText };
+  }
+
   function formatDraftForLinkedin(doc, Core) {
     var cleanBlocks = Core.resolveCleanBlocks(doc);
     var firstImageRef = '';
     var lines = [];
 
+    var nums = Formats.numbers(cleanBlocks);
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type === 'hr') {
-        lines.push('---');
+      if (b.type === 'hr' || b.type === 'code') {
+        lines.push({ text: b.type === 'hr' ? '---' : b.text });
         continue;
       }
       var runs = Core.parseInlineRuns(b.text);
@@ -1178,23 +1190,17 @@
       var cleanText = textParts.join('').replace(/\s{2,}/g, ' ').trim();
       if (!cleanText) continue;
 
-      if (b.type === 'ul') lines.push('• ' + cleanText);
-      else if (b.type === 'ol') lines.push('• ' + cleanText);
-      else if (b.type === 'quote') lines.push('\u201c' + cleanText.replace(/^["\u201c]|["\u201d]$/g, '') + '\u201d');
-      else if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') lines.push(cleanText);
-      else lines.push(cleanText);
+      lines.push(linkedinLine(b, cleanText, nums[i]));
     }
 
-    // Group adjacent bullet lines tightly, double-newline between paragraphs
+    // Group adjacent list lines tightly, double-newline between paragraphs
     var formatted = '';
     for (var j = 0; j < lines.length; j += 1) {
       var cur = lines[j];
       if (j === 0) {
-        formatted = cur;
+        formatted = cur.text;
       } else {
-        var prevIsBullet = lines[j - 1].indexOf('• ') === 0;
-        var curIsBullet = cur.indexOf('• ') === 0;
-        formatted += (prevIsBullet && curIsBullet ? '\n' : '\n\n') + cur;
+        formatted += (lines[j - 1].item && cur.item ? '\n' : '\n\n') + cur.text;
       }
     }
 

@@ -334,3 +334,148 @@ test('with a mouse, right-click still opens the full menu with its key hints', a
   assert.ok(kbd > 0, 'key hints shown');
   await app.context.close();
 });
+
+// ---------------------------------------------------------------------------------------------
+// Slice M2 in real Chromium: code blocks, nested lists, start numbers, strikethrough and
+// addresses linked as they're typed, by the keyboard, kept over a reload.
+
+function blocksOf(page) {
+  return page.evaluate(function () {
+    return window.WriteOnApp.getDoc().blocks.map(function (b) { return { type: b.type, indent: b.indent || 0, text: b.variants[b.activeVariant] }; });
+  });
+}
+
+async function reloadDraftWith(page, words) {
+  await page.waitForFunction(function (w) {
+    return window.WriteOnApp.getState().docs.some(function (d) { return JSON.stringify(d).indexOf(w) !== -1; });
+  }, words);
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  await page.evaluate(function (w) {
+    var d = window.WriteOnApp.getState().docs.filter(function (x) { return JSON.stringify(x).indexOf(w) !== -1; })[0];
+    window.WriteOnApp.switchDraft(d.id);
+  }, words);
+}
+
+test('M2: a code block typed with the keyboard: "```js", Enter, lines, an empty line kept, Enter twice to leave; in monospace; kept over a reload', async function () {
+  var app = await openApp(DESKTOP, '# Harbour\n\nStart.');
+  var page = app.page;
+  await paragraph(page, 'Start.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('```js');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('if (a || b) {');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('  go("now");');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('}');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('After the code.');
+  var blocks = await blocksOf(page);
+  assert.deepEqual(blocks.map(function (b) { return b.type; }), ['h1', 'p', 'code', 'p']);
+  assert.equal(blocks[2].text, 'if (a || b) {\n  go("now");\n\n}', 'straight quotes, every line and the empty one kept');
+  assert.equal(blocks[3].text, 'After the code.');
+  var look = await page.locator('.wo-code').evaluate(function (ed) {
+    var cs = getComputedStyle(ed);
+    return { font: cs.fontFamily, lines: Math.round(ed.getBoundingClientRect().height / parseFloat(cs.lineHeight)) };
+  });
+  assert.match(look.font, /mono|Menlo|Consolas/i, 'monospace');
+  assert.ok(look.lines >= 4, 'all four lines show, the empty one too: ' + JSON.stringify(look));
+
+  await reloadDraftWith(page, 'After the code.');
+  blocks = await blocksOf(page);
+  assert.equal(blocks[2].type, 'code');
+  assert.equal(blocks[2].text, 'if (a || b) {\n  go("now");\n\n}');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('M2: Tab and Shift+Tab nest list items a step in and out, and the page shows each level further in', async function () {
+  var app = await openApp(DESKTOP, '- nets\n\n- floats\n\n- ropes\n\n1. one\n\n2. two');
+  var page = app.page;
+  var markerLeft = function (i) {
+    return page.locator('.wo-list-marker').nth(i).evaluate(function (m) { return m.getBoundingClientRect().left; });
+  };
+  var top = await markerLeft(0);
+  await paragraph(page, 'floats').click();
+  await page.keyboard.press('Tab');
+  await paragraph(page, 'ropes').click();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  assert.deepEqual((await blocksOf(page)).map(function (b) { return b.indent; }), [0, 1, 2, 0, 0]);
+  assert.equal(await markerLeft(1) - top, 28, 'a level is 28 px in');
+  assert.equal(await markerLeft(2) - top, 56);
+  assert.equal(await page.evaluate(function () { return document.activeElement.textContent; }), 'ropes', 'the caret stays in the item');
+  await page.keyboard.type(' too');
+  await page.keyboard.press('Shift+Tab');
+  assert.deepEqual((await blocksOf(page)).map(function (b) { return b.indent; }), [0, 1, 1, 0, 0]);
+  assert.equal((await blocksOf(page))[2].text, 'ropes too');
+
+  await paragraph(page, 'two').click();
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await page.locator('.wo-list-marker').allTextContents(), ['•', '◦', '◦', '1.', '1.']);
+  await reloadDraftWith(page, 'ropes too');
+  assert.deepEqual((await blocksOf(page)).map(function (b) { return b.indent; }), [0, 1, 1, 0, 1], 'kept over a reload');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('M2: typing an address and a space links it; Ctrl+Z straight after unlinks it and the typing carries on', async function () {
+  var app = await openApp(DESKTOP, '# Harbour\n\nStart.');
+  var page = app.page;
+  await paragraph(page, 'Start.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' See https://example.com/harbour ');
+  assert.equal((await blocksOf(page))[1].text, 'Start. See [https://example.com/harbour](https://example.com/harbour) ');
+  assert.equal(await page.locator('a.wo-link').getAttribute('href'), 'https://example.com/harbour');
+  await page.keyboard.type('now.');
+  assert.equal((await blocksOf(page))[1].text, 'Start. See [https://example.com/harbour](https://example.com/harbour) now.', 'typing goes on after the link, not in it');
+
+  await paragraph(page, 'Start.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Or www.example.org ');
+  await page.keyboard.press('Control+z');
+  assert.equal((await blocksOf(page))[1].text, 'Start. See [https://example.com/harbour](https://example.com/harbour) now. Or www.example.org ', 'Undo takes back only the new link');
+  assert.equal(await page.locator('a.wo-link').count(), 1);
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('M2: Strikethrough is on the desktop toolbar, not the touch one; struck words keep full ink, ghosted ones are dimmed without a line', async function () {
+  var app = await openApp(DESKTOP, '# Harbour\n\nWas ~~late~~ and {~~gone~~} today.');
+  var page = app.page;
+  var looks = await page.evaluate(function () {
+    function look(node) {
+      var cs = getComputedStyle(node);
+      return { line: cs.textDecorationLine, color: cs.color };
+    }
+    var ed = document.querySelectorAll('.wo-editable')[1];
+    return { struck: look(ed.querySelector('s')), ghost: look(ed.querySelector('.wo-ghost')), plain: look(ed) };
+  });
+  assert.equal(looks.struck.line, 'line-through');
+  assert.equal(looks.struck.color, looks.plain.color, 'struck words are in full ink');
+  assert.notEqual(looks.ghost.line, 'line-through', 'ghosted words have no line through them');
+  assert.notEqual(looks.ghost.color, looks.plain.color, 'and are dimmed');
+
+  await paragraph(page, 'today').click();
+  await selectWords(page, 'today');
+  await page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+  assert.equal(await page.locator('#selStrikeBtn').isVisible(), true, 'the desktop toolbar has Strikethrough');
+  await page.locator('#selStrikeBtn').click();
+  assert.equal((await blocksOf(page))[1].text, 'Was ~~late~~ and {~~gone~~} ~~today~~.');
+  await app.context.close();
+
+  var phone = await openApp(PHONE);
+  await paragraph(phone.page, 'gulls').tap();
+  await selectWords(phone.page, 'gulls');
+  await phone.page.locator('.wo-editable', { hasText: 'gulls' }).dispatchEvent('contextmenu');
+  await phone.page.waitForSelector('#selectionToolbar.is-touch:not(.wo-hidden)');
+  assert.equal(await phone.page.locator('#selStrikeBtn').isVisible(), false, 'the touch toolbar leaves it off (owner, 13 December)');
+  assert.deepEqual(phone.errors, []);
+  await phone.context.close();
+});
