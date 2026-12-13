@@ -4719,6 +4719,50 @@ html[data-high-contrast="on"] select:focus-visible {
   transition: opacity 20s ease-in;
 }
 
+/* Where you left off (slice K5): the last line written, faint, along the bottom of the window until
+   the author writes again. It never takes a click or the focus. */
+.wo-left-off-note {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 90;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  color: var(--wo-ink);
+  font-family: var(--wo-editor-font);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  opacity: 0.55;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  transition: opacity 0.4s ease-out;
+}
+
+.wo-left-off-note.wo-hidden {
+  display: none;
+}
+
+.wo-left-off-label {
+  font-style: normal;
+  font-size: 0.8em;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.wo-left-off-line {
+  font-style: italic;
+}
+
+@starting-style {
+  .wo-left-off-note {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
