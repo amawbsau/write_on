@@ -76,14 +76,30 @@ function createCompiler(options) {
     }
   }
 
-  /** Compiles a LaTeX source: { pdf } or { error, lines? }; rejects when pdfTeX can't start. */
-  async function compile(tex) {
+  /** A file or folder of the compile's, owned by whoever the compile runs as. */
+  async function own(file) {
+    await fs.promises.chown(file, user.uid, user.gid);
+  }
+
+  /** Writes the draft as main.tex and its images (names checked by latex.jobFromFiles) into images/. */
+  async function writeJob(dir, tex, images) {
+    await own(dir);
+    await fs.promises.writeFile(path.join(dir, 'main.tex'), tex, { mode: 0o600 });
+    await own(path.join(dir, 'main.tex'));
+    await fs.promises.mkdir(path.join(dir, 'images'), { mode: 0o700 });
+    await own(path.join(dir, 'images'));
+    for (var image of images || []) {
+      var file = path.join(dir, 'images', image.name);
+      await fs.promises.writeFile(file, image.data, { mode: 0o600, flag: 'wx' });
+      await own(file);
+    }
+  }
+
+  /** Compiles a LaTeX source and its images: { pdf } or { error, lines? }; rejects when pdfTeX can't start. */
+  async function compile(tex, images) {
     var dir = await fs.promises.mkdtemp(path.join(o.tmp, 'write-on-pdf-'));
     try {
-      var source = path.join(dir, 'main.tex');
-      await fs.promises.writeFile(source, tex, { mode: 0o600 });
-      await fs.promises.chown(dir, user.uid, user.gid);
-      await fs.promises.chown(source, user.uid, user.gid);
+      await writeJob(dir, tex, images);
       return await passes(dir);
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true });

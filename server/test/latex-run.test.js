@@ -51,6 +51,13 @@ test('a draft with an error comes back as error lines, without the source, and i
   assert.deepEqual(leftovers(c), []);
 });
 
+test('a draft\'s images are written into images/ beside it, for its owner only', async function () {
+  var c = fake();
+  var out = await c.compile('%FAKE images\n', [{ name: 'a.png', data: Buffer.from('PNG') }, { name: 'b.jpg', data: Buffer.from('JPG') }]);
+  assert.deepEqual(JSON.parse(/\[.*\]/.exec(out.pdf.toString())[0]), [['a.png', 'PNG', 0o600], ['b.jpg', 'JPG', 0o600]]);
+  assert.deepEqual(leftovers(c), []);
+});
+
 test('pdfTeX failing before it writes a log still gives the author a line', async function () {
   var out = await fake().compile('%FAKE nolog\n');
   assert.deepEqual(out, { error: 'latex_failed', lines: [{ line: null, message: 'LaTeX stopped without saying why.' }] });
@@ -120,6 +127,15 @@ function fixture(name) {
     assert.ok(out.pdf, JSON.stringify(out));
     assert.ok(out.pdf.subarray(0, 5).equals(Buffer.from('%PDF-')));
   });
+});
+
+test('a draft with a PNG and a JPEG compiles with its pictures', { skip: NO_TEX }, async function () {
+  var images = ['small.png', 'small.jpg'].map(function (name) { return { name: name, data: fs.readFileSync(path.join(FIXTURES, name)) }; });
+  var tex = '\\documentclass{article}\\usepackage{graphicx}\\begin{document}\\includegraphics[width=2cm]{images/small.png} \\includegraphics[width=2cm]{images/small.jpg}\\end{document}\n';
+  var out = await real().compile(tex, images);
+  assert.ok(out.pdf, JSON.stringify(out));
+  var pdf = out.pdf.toString('latin1');
+  assert.equal((pdf.match(/\/Subtype\s*\/Image/g) || []).length, 2, 'both pictures are in the PDF');
 });
 
 test('a real error comes back as its line and message, never the draft\'s text', { skip: NO_TEX }, async function () {

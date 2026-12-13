@@ -16,6 +16,7 @@ var worker = require('../lib/pdf-worker.js');
 var createCompiler = require('../lib/latex-run.js').createCompiler;
 var latex = require('../lib/latex.js');
 var routes = require('../lib/pdf-routes.js');
+var makeZip = require('./helpers/zip.js').makeZip;
 
 var call = h.call;
 var PDF = '/api/pdf';
@@ -100,7 +101,35 @@ test('a busy worker is 503 busy with Retry-After', async function () {
   } finally { await s.running.close(); await w.close(); }
 });
 
-test('a body without LaTeX is 400 bad_tex; one over 2 MiB is 413', async function () {
+test('the page\'s zip export, as base64, comes back as a PDF made with its images', async function () {
+  var w = await withWorker();
+  var s = await h.server({ pdfSocket: w.socket });
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var zip = makeZip([{ name: 'draft.tex', data: '%FAKE images\n' }, { name: 'images/a.png', data: 'PNG' }]);
+    var res = await post(s, { zip: zip.toString('base64') }, c);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-type'], 'application/pdf');
+    assert.match(res.body.toString(), /"a\.png","PNG"/);
+  } finally { await s.running.close(); await w.close(); }
+});
+
+test('security: a zip-slip archive is refused with the worker\'s reason; a zip that isn\'t base64 is 400 bad_zip', async function () {
+  var w = await withWorker();
+  var s = await h.server({ pdfSocket: w.socket });
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var slip = makeZip([{ name: 'draft.tex', data: '%FAKE ok\n' }, { name: '../../escape.png', data: 'x' }]);
+    var res = await call(s, 'POST', PDF, { zip: slip.toString('base64') }, { cookie: c });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error, 'bad_zip');
+    assert.match(res.json.reason, /not allowed/);
+    assert.deepEqual((await call(s, 'POST', PDF, { zip: 'not base64!' }, { cookie: c })).json, { error: 'bad_zip' });
+    assert.equal(w.lines.length, 0);
+  } finally { await s.running.close(); await w.close(); }
+});
+
+test('a body without LaTeX is 400 bad_tex; one over 33 MiB is 413', async function () {
   var w = await withWorker();
   var s = await h.server({ pdfSocket: w.socket });
   try {

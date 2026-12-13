@@ -7,10 +7,43 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var latex = require('../lib/latex.js');
 
-test('a source is a non-empty string; anything else is bad_tex', function () {
-  assert.equal(latex.checkSource({ tex: '\\documentclass{article}' }), '\\documentclass{article}');
+test('a job is { tex } as text or { zip } as base64; anything else is bad_tex or bad_zip', function () {
+  assert.deepEqual(latex.checkJob({ tex: '\\documentclass{article}' }), { type: 'tex', data: Buffer.from('\\documentclass{article}') });
+  assert.deepEqual(latex.checkJob({ zip: Buffer.from('PK zip').toString('base64') }), { type: 'zip', data: Buffer.from('PK zip') });
   [{}, { tex: '' }, { tex: '   ' }, { tex: 3 }, { tex: ['x'] }].forEach(function (body) {
-    assert.throws(function () { latex.checkSource(body); }, function (err) { return err.status === 400 && err.code === 'bad_tex'; });
+    assert.throws(function () { latex.checkJob(body); }, function (err) { return err.status === 400 && err.code === 'bad_tex'; });
+  });
+  [{ zip: '' }, { zip: 'not base64!' }, { zip: 5 }, { tex: 'x', zip: 'UEs=' }].forEach(function (body) {
+    assert.throws(function () { latex.checkJob(body); }, function (err) { return err.status === 400 && err.code === 'bad_zip'; });
+  });
+});
+
+function file(name, data) {
+  return { name: name, data: Buffer.from(data || 'x') };
+}
+
+test('a zip\'s files become the job: its one .tex and its images', function () {
+  var job = latex.jobFromFiles([file('My draft.tex', '\\documentclass{article}'), file('images/a.png'), file('images/b-1.JPG'), file('images/c.jpeg')]);
+  assert.equal(job.tex, '\\documentclass{article}');
+  assert.deepEqual(job.images.map(function (i) { return i.name; }), ['a.png', 'b-1.JPG', 'c.jpeg']);
+});
+
+test('security: a zip with no .tex, two, or anything but images under images/ is refused', function () {
+  [
+    [[file('images/a.png')], /no \.tex/],
+    [[file('a.tex'), file('b.tex')], /more than one \.tex/],
+    [[file('a.tex'), file('notes.txt')], /notes\.txt/],
+    [[file('a.tex'), file('a.png')], /a\.png/],
+    [[file('a.tex'), file('images/x.pdf')], /x\.pdf/],
+    [[file('a.tex'), file('images/sub/a.png')], /sub/],
+    [[file('a.tex'), file('images/.hidden.png')], /hidden/],
+    [[file('sub/a.tex')], /no \.tex file at its top level/]
+  ].forEach(function (c) {
+    assert.throws(function () { latex.jobFromFiles(c[0]); }, function (err) {
+      assert.equal(err.code, 'bad_zip');
+      assert.match(err.reason, c[1]);
+      return true;
+    });
   });
 });
 

@@ -13,6 +13,8 @@ var spawn = require('node:child_process').spawn;
 var worker = require('../lib/pdf-worker.js');
 var createCompiler = require('../lib/latex-run.js').createCompiler;
 var latex = require('../lib/latex.js');
+var makeZip = require('./helpers/zip.js').makeZip;
+var spawnSync = require('node:child_process').spawnSync;
 
 var FAKE = [process.execPath, path.join(__dirname, 'helpers', 'fake-tex.js')];
 var PROGRAM = path.resolve(__dirname, '..', 'pdf-worker.js');
@@ -21,9 +23,9 @@ function socketPath() {
   return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pdf-sock-')), 'pdf.sock');
 }
 
-function ask(socket, method, route, body) {
+function ask(socket, method, route, body, type) {
   return new Promise(function (resolve, reject) {
-    var req = http.request({ socketPath: socket, method: method, path: route, headers: { 'Content-Type': 'text/plain' } }, function (res) {
+    var req = http.request({ socketPath: socket, method: method, path: route, headers: { 'Content-Type': type || 'text/plain' } }, function (res) {
       var chunks = [];
       res.on('data', function (c) { chunks.push(c); });
       res.on('end', function () { resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });
@@ -126,6 +128,56 @@ test('an empty source is 400 bad_tex; one over the limit is 413; other paths 404
     assert.equal((await ask(w.socket, 'POST', '/compile', Buffer.alloc(worker.SOURCE_LIMIT + 1, 97))).status, 413);
     assert.equal((await ask(w.socket, 'GET', '/compile')).status, 404);
     assert.equal((await ask(w.socket, 'POST', '/elsewhere', 'x')).status, 404);
+  } finally { await w.close(); }
+});
+
+var FIXTURES = path.join(__dirname, 'fixtures', 'latex');
+var NO_TEX = spawnSync('pdflatex', ['--version']).status === 0 ? false : 'pdflatex is not installed here; CI\'s deploy smoke compiles through the built image';
+
+test('the page\'s zip export (the .tex and images/) is unpacked beside the draft and compiled', async function () {
+  var w = await running();
+  try {
+    var zip = makeZip([{ name: 'draft.tex', data: '%FAKE images\n' }, { name: 'images/', data: '' }, { name: 'images/a.png', data: 'PNG', deflate: true }]);
+    var res = await ask(w.socket, 'POST', '/compile', zip, 'application/zip');
+    assert.equal(res.status, 200);
+    assert.deepEqual(JSON.parse(/\[.*\]/.exec(res.body.toString())[0]), [['a.png', 'PNG', 0o600]]);
+  } finally { await w.close(); }
+});
+
+test('security: zip-slip, links and anything but the .tex and images are refused with a reason, before anything is written', async function () {
+  var w = await running();
+  try {
+    var cases = [
+      [[{ name: 'draft.tex', data: '%FAKE ok\n' }, { name: '../escape.png', data: 'x' }], /not allowed/],
+      [[{ name: 'draft.tex', data: '%FAKE ok\n' }, { name: '/tmp/escape.png', data: 'x' }], /not allowed/],
+      [[{ name: 'draft.tex', data: '%FAKE ok\n' }, { name: 'images/a.png', data: '/etc/passwd', symlink: true }], /link/],
+      [[{ name: 'draft.tex', data: '%FAKE ok\n' }, { name: 'images/run.sh', data: 'x' }], /only the \.tex/]
+    ];
+    for (var c of cases) {
+      var res = await ask(w.socket, 'POST', '/compile', makeZip(c[0]), 'application/zip');
+      assert.equal(res.status, 400);
+      var answer = JSON.parse(res.body);
+      assert.equal(answer.error, 'bad_zip');
+      assert.match(answer.reason, c[1]);
+    }
+    assert.equal(w.lines.length, 0, 'nothing was compiled');
+    assert.equal(fs.existsSync('/tmp/escape.png'), false);
+  } finally { await w.close(); }
+});
+
+test('a zip export with a PNG and a JPEG compiles to a PDF with both pictures', { skip: NO_TEX }, async function () {
+  var w = await running({ compiler: createCompiler() });
+  try {
+    var tex = '\\documentclass{article}\\usepackage{graphicx}\\begin{document}Two pictures: \\includegraphics[width=2cm]{images/small.png} \\includegraphics[width=2cm]{images/small.jpg}\\end{document}\n';
+    var zip = makeZip([
+      { name: 'Two pictures.tex', data: tex, deflate: true },
+      { name: 'images/', data: '' },
+      { name: 'images/small.png', data: fs.readFileSync(path.join(FIXTURES, 'small.png')) },
+      { name: 'images/small.jpg', data: fs.readFileSync(path.join(FIXTURES, 'small.jpg')), deflate: true }
+    ]);
+    var res = await ask(w.socket, 'POST', '/compile', zip, 'application/zip');
+    assert.equal(res.status, 200, res.body.toString().slice(0, 300));
+    assert.equal((res.body.toString('latin1').match(/\/Subtype\s*\/Image/g) || []).length, 2);
   } finally { await w.close(); }
 });
 

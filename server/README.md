@@ -255,19 +255,27 @@ a Unix socket; in the deploy the worker runs in a container of its own (`deploy/
 | Route | Body | Answer |
 |---|---|---|
 | `GET /api/pdf` | | `{ available }`: whether a worker answers. The page offers "Download PDF" only when it is `true` (and the person is signed in) |
-| `POST /api/pdf` | `{ tex }`: the `.tex` the page exported, as a string | `200 application/pdf`, `Content-Disposition: attachment; filename="draft.pdf"`, `Cache-Control: no-store` |
+| `POST /api/pdf` | `{ tex }`: the `.tex` the page exported, as a string; or `{ zip }`: the page's LaTeX export as a zip (the `.tex` and an `images/` folder), in base64 | `200 application/pdf`, `Content-Disposition: attachment; filename="draft.pdf"`, `Cache-Control: no-store` |
 
 - **Signed in only**, and like every change with this origin and `X-Write-On: 1`.
-- **Errors**: 400 `bad_tex` (no `tex`, or only spaces); 401 `not_signed_in`; 413 `too_large` (a
-  body over 2 MiB); **422 `{ error: 'latex_failed', lines: [{ line, message }] }`**: LaTeX's own
+- **Errors**: 400 `bad_tex` (no `tex`, or only spaces); 400 `{ error: 'bad_zip', reason }` (the zip
+  breaks a rule below; `reason` says which, and is left out only when `zip` isn't base64); 401
+  `not_signed_in`; 413 `too_large` (a body over 33 MiB, or a source or zip over 24 MiB); **422 `{ error: 'latex_failed', lines: [{ line, message }] }`**: LaTeX's own
   error messages, at most ten of 200 characters, each with its line in the `.tex` (or `null` when
   the error is in a class or package), never the source around it, so the author can fix the draft;
   422 `pdf_too_large` (a file past 32 MB); 429 `too_many_requests` with `Retry-After`; 503 `busy`
   with `Retry-After: 5` (the queue is full); 503 `pdf_unavailable` (no worker, or it isn't
   answering, or TeX isn't installed); 504 `compile_timeout` (past 30 seconds).
 - **Rate-limited per person**: six compiles a minute.
-- **Images**: the page's LaTeX exports have none today (an image becomes `[Image: alt]`), so only
-  the `.tex` is sent. When the exports carry images, they come as more fields beside `tex`.
+- **The zip** (the owner's decision "images in exports", issue #22; the page's export from
+  WH14d): exactly one `.tex` at its top level (any name; it is compiled as `main.tex`) and PNG or
+  JPEG images in `images/`, which `\includegraphics{images/…}` names. Nothing else: no other
+  files, no subfolders of `images/`, no names starting with a dot. It is read by the worker,
+  inside its walls, and refused before anything is written (`lib/zip.js`) if any name is absolute,
+  has a drive, a backslash or a `.` or `..` segment (zip-slip), if it holds a link or an
+  encrypted file, a name twice, more than 100 files, a file over 16 MiB or more than 64 MiB in
+  all unpacked, or a file whose size or checksum doesn't match; inflating stops at the per-file
+  limit, so a bomb can't grow. Only stored and deflated files are read.
 
 **The walls** (`lib/latex-run.js`, `lib/latex.js`, `deploy/compose.yaml`). Each holds on its own:
 
@@ -281,15 +289,17 @@ a Unix socket; in the deploy the worker runs in a container of its own (`deploy/
 | Time | 30 seconds for all of a compile's passes (up to three, when LaTeX asks to rerun); then the whole process group is killed |
 | Memory | 1 GiB of address space per compile (`prlimit --as`); TeX's own memory is fixed by its format; the container is capped at 1.5 GB, one CPU and 64 processes |
 | Output | 32 MB per file (`prlimit --fsize`), and 256 MB for the container's whole `/tmp` |
+| A zip can't reach out | Read in memory and checked whole before a byte is written; then each image is written by its checked name into the compile's own `images/` folder (`wx`: never over an existing file) |
 | One at a time | One compile runs; three may wait; a fourth is told `busy` at once |
 | Nothing kept or logged | The worker logs `compile` with the outcome, the time and the PDF's size; the server logs the request's path and status. Never the source, the log, the error lines or the PDF |
 
 The tests named `security: ...` in `test/latex-run.test.js` run the real pdfTeX against
 `\write18`, `\input{/etc/passwd}`, `\pdffiledump`, `\openout` to `/tmp` and to `..`, a runaway loop,
-runaway recursion and a huge output; they skip, saying why, where TeX Live isn't installed (the
+runaway recursion and a huge output, and compile a zip with a PNG and a JPEG; `test/zip.test.js`
+and `test/pdf-worker.test.js` try zip-slip, links, bombs and the other archive attacks; they skip, saying why, where TeX Live isn't installed (the
 other tests there use a stand-in, `test/helpers/fake-tex.js`, so every path runs everywhere).
-CI's deploy smoke (`deploy/smoke.sh`) compiles a real Tufte handout through the built images and
-tries `\write18`, `\input{/etc/passwd}` and `\openout` against the real container. To run the
+CI's deploy smoke (`deploy/smoke.sh`) compiles a real Tufte handout and a zip with a PNG and a
+JPEG through the built images, refuses a zip-slip archive, and tries `\write18`, `\input{/etc/passwd}` and `\openout` against the real container. To run the
 real tests locally: `apt-get install texlive-latex-base texlive-latex-recommended
 texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal`.
 
@@ -366,7 +376,8 @@ id it needs (never a key).
 | `lib/ai-relay.js`, `lib/ai-relay-routes.js` | The AI relay: a person's call to their provider's fixed host with their stored key; its API |
 | `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
 | `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
-| `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the walls' settings, the error lines, the queue |
+| `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
+| `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |
 | `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |

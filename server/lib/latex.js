@@ -15,11 +15,38 @@ var BANG = /^! ?(.+)$/;
 var RERUN = /Rerun to get|Label\(s\) may have changed|Rerun LaTeX/;
 var NOBODY = 65534;
 
-/** The request's LaTeX source: a string with something in it, or 400 bad_tex. */
-function checkSource(body) {
-  var tex = body.tex;
-  if (typeof tex !== 'string' || tex.trim() === '') throw new HttpError(400, 'bad_tex');
-  return tex;
+var BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+var TEX_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}\.tex$/;
+var IMAGE_NAME = /^images\/([A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(png|jpe?g))$/i;
+
+function badZip(reason) {
+  return Object.assign(new HttpError(400, 'bad_zip'), { reason: reason });
+}
+
+/**
+ * The request's job: `{ tex }`, the LaTeX as a string, or `{ zip }`, the page's export as a
+ * zip in base64 (the .tex and its images). The zip is read by the worker, inside its walls.
+ */
+function checkJob(body) {
+  if (body.zip === undefined) {
+    if (typeof body.tex !== 'string' || body.tex.trim() === '') throw new HttpError(400, 'bad_tex');
+    return { type: 'tex', data: Buffer.from(body.tex, 'utf8') };
+  }
+  if (body.tex !== undefined || typeof body.zip !== 'string' || !BASE64.test(body.zip)) throw badZip('send the zip as base64, alone');
+  return { type: 'zip', data: Buffer.from(body.zip, 'base64') };
+}
+
+/** A zip's files (zip.js) as a job: its one .tex at the top, and images only in images/. */
+function jobFromFiles(files) {
+  var texs = files.filter(function (f) { return TEX_NAME.test(f.name); });
+  if (texs.length === 0) throw badZip('the zip holds no .tex file at its top level');
+  if (texs.length > 1) throw badZip('the zip holds more than one .tex file');
+  var images = files.filter(function (f) { return f !== texs[0]; }).map(function (f) {
+    var image = IMAGE_NAME.exec(f.name);
+    if (!image) throw badZip('the zip holds ' + f.name + ': only the .tex and PNG or JPEG images in images/ are allowed');
+    return { name: image[1], data: f.data };
+  });
+  return { tex: texs[0].data.toString('utf8'), images: images };
 }
 
 /** pdfTeX's arguments: no shell escape, never waiting for input, stopping at the first error. */
@@ -107,7 +134,8 @@ function createQueue(options) {
 }
 
 module.exports = {
-  checkSource: checkSource,
+  checkJob: checkJob,
+  jobFromFiles: jobFromFiles,
   texArgs: texArgs,
   texEnv: texEnv,
   errorLines: errorLines,

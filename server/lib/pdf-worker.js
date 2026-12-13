@@ -7,14 +7,19 @@
 // how each compile went (outcome, time, size), never the source, the log or the error lines.
 //
 //   GET  /health                       -> 200 { status: 'ok' }
-//   POST /compile (the source, as text) -> 200 application/pdf
-//     400 bad_tex, 413 too_large, 422 latex_failed { lines } | pdf_too_large,
+//   POST /compile (the source as text, or the page's zip export as application/zip)
+//     -> 200 application/pdf
+//     400 bad_tex | bad_zip { reason }, 413 too_large, 422 latex_failed { lines } | pdf_too_large,
 //     503 busy | pdf_unavailable, 504 compile_timeout
 var fs = require('node:fs');
 var http = require('node:http');
+var readZip = require('./zip.js').readZip;
+var jobFromFiles = require('./latex.js').jobFromFiles;
 
-// The page's exports are a few kilobytes; a long book, a few hundred.
-var SOURCE_LIMIT = 2 * 1024 * 1024;
+// The page's exports are a few kilobytes of LaTeX; with pictures, a zip of a few megabytes.
+var SOURCE_LIMIT = 24 * 1024 * 1024;
+// A zip's limits, checked before anything is unpacked: each file below the compile's 32 MB cap.
+var ZIP_LIMITS = { files: 100, fileBytes: 16 * 1024 * 1024, totalBytes: 64 * 1024 * 1024 };
 var STATUS = { latex_failed: 422, pdf_too_large: 422, compile_timeout: 504 };
 
 function sendJson(res, status, value) {
@@ -23,7 +28,7 @@ function sendJson(res, status, value) {
   res.end(body);
 }
 
-/** The request body as text, or null when it is over the limit. */
+/** The request body, or null when it is over the limit. */
 async function readSource(req) {
   var chunks = [];
   var size = 0;
@@ -32,7 +37,21 @@ async function readSource(req) {
     if (size > SOURCE_LIMIT) return null;
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
+}
+
+/** The job in a request body: { tex, images }, or { error, reason? } to answer 400 with. */
+function jobOf(req, body) {
+  if (!/^application\/zip/.test(req.headers['content-type'] || '')) {
+    var tex = body.toString('utf8');
+    return tex.trim() === '' ? { error: 'bad_tex' } : { tex: tex, images: [] };
+  }
+  try {
+    return jobFromFiles(readZip(body, ZIP_LIMITS));
+  } catch (err) {
+    // zip.js and latex.jobFromFiles say why; anything else reading it is a broken zip too.
+    return { error: 'bad_zip', reason: err.reason };
+  }
 }
 
 function createWorker(options) {
@@ -41,10 +60,10 @@ function createWorker(options) {
   var log = options.log;
 
   /** Compiles; resolves to { status, pdf } or { status, json }, logging only the outcome. */
-  async function compileAnswer(tex) {
+  async function compileAnswer(job) {
     var started = Date.now();
     try {
-      var out = await queue.run(function () { return compiler.compile(tex); });
+      var out = await queue.run(function () { return compiler.compile(job.tex, job.images); });
       var outcome = out.pdf ? 'pdf' : out.error;
       log.info('compile', { outcome: outcome, ms: Date.now() - started, bytes: out.pdf ? out.pdf.length : 0 });
       if (out.pdf) return { status: 200, pdf: out.pdf };
@@ -57,10 +76,11 @@ function createWorker(options) {
   }
 
   async function compileRoute(req, res) {
-    var tex = await readSource(req);
-    if (tex === null) return sendJson(res, 413, { error: 'too_large' });
-    if (tex.trim() === '') return sendJson(res, 400, { error: 'bad_tex' });
-    var answer = await compileAnswer(tex);
+    var body = await readSource(req);
+    if (body === null) return sendJson(res, 413, { error: 'too_large' });
+    var job = jobOf(req, body);
+    if (job.error) return sendJson(res, 400, job);
+    var answer = await compileAnswer(job);
     if (!answer.pdf) return sendJson(res, answer.status, answer.json);
     res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': answer.pdf.length });
     res.end(answer.pdf);
@@ -83,4 +103,4 @@ async function listen(handler, socketPath) {
   return server;
 }
 
-module.exports = { createWorker: createWorker, listen: listen, SOURCE_LIMIT: SOURCE_LIMIT };
+module.exports = { createWorker: createWorker, listen: listen, SOURCE_LIMIT: SOURCE_LIMIT, ZIP_LIMITS: ZIP_LIMITS };

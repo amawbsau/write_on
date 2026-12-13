@@ -28,13 +28,16 @@ sh "$here/make-secrets.sh" "$WRITE_ON_SECRETS" >/dev/null
 mkdir -m 700 "$WRITE_ON_BACKUPS"
 chown 1000:1000 "$WRITE_ON_BACKUPS" 2>/dev/null || sudo chown 1000:1000 "$WRITE_ON_BACKUPS"
 
-# A LaTeX source on stdin, compiled by the worker through its socket, as the server sends it:
-# prints the status and, for a PDF, its first five bytes, else the JSON answer.
+# A LaTeX source (or, with `zip`, the page's zip export) on stdin, compiled by the worker through
+# its socket, as the server sends it: prints the status and, for a PDF, its first five bytes,
+# else the JSON answer.
 compile_pdf() {
+  type=text/plain
+  [ "${1:-}" = zip ] && type=application/zip
   compose exec -T server node -e "
     var chunks = [];
     process.stdin.on('data', function (d) { chunks.push(d); }).on('end', function () {
-      var req = require('node:http').request({ socketPath: process.env.WRITE_ON_PDF_SOCKET, method: 'POST', path: '/compile' }, function (res) {
+      var req = require('node:http').request({ socketPath: process.env.WRITE_ON_PDF_SOCKET, method: 'POST', path: '/compile', headers: { 'Content-Type': '$type' } }, function (res) {
         var body = [];
         res.on('data', function (d) { body.push(d); }).on('end', function () {
           var all = Buffer.concat(body);
@@ -85,6 +88,22 @@ docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep '^write_on-
 answer=$(compile_pdf < "$here/../server/test/fixtures/latex/tufte-handout.tex")
 [ "$answer" = "200 %PDF-" ] || { echo "smoke: the Tufte handout didn't compile: $answer" >&2; compose logs pdf >&2; exit 1; }
 echo "smoke: a Tufte handout compiled to a PDF in the pdf container"
+# A zip export with a PNG and a JPEG (server/test/helpers/zip.js makes it, here on the runner).
+node -e "
+  var fs = require('node:fs'); var path = require('node:path'); var fx = process.argv[1];
+  var tex = '\\\\documentclass{article}\\\\usepackage{graphicx}\\\\begin{document}\\\\includegraphics[width=2cm]{images/small.png} \\\\includegraphics[width=2cm]{images/small.jpg}\\\\end{document}\\n';
+  process.stdout.write(require(path.resolve(fx, '../../helpers/zip.js')).makeZip([{ name: 'Pictures.tex', data: tex }, { name: 'images/small.png', data: fs.readFileSync(fx + '/small.png') }, { name: 'images/small.jpg', data: fs.readFileSync(fx + '/small.jpg'), deflate: true }]));
+" "$here/../server/test/fixtures/latex" > "$work/pictures.zip"
+answer=$(compile_pdf zip < "$work/pictures.zip")
+[ "$answer" = "200 %PDF-" ] || { echo "smoke: the zip export with pictures didn't compile: $answer" >&2; exit 1; }
+node -e "
+  var path = require('node:path');
+  process.stdout.write(require(path.resolve(process.argv[1], 'server/test/helpers/zip.js')).makeZip([{ name: 'a.tex', data: 'x' }, { name: '../../tmp/slipped.png', data: 'x' }]));
+" "$here/.." > "$work/slip.zip"
+answer=$(compile_pdf zip < "$work/slip.zip")
+case "$answer" in "400 "*bad_zip*) ;; *) echo "smoke: a zip-slip archive wasn't refused: $answer" >&2; exit 1 ;; esac
+! compose exec -T pdf test -e /tmp/slipped.png || { echo "smoke: a zip-slip archive wrote outside its folder" >&2; exit 1; }
+echo "smoke: a zip export with a PNG and a JPEG compiled; a zip-slip archive was refused"
 answer=$(printf '%s\n' '\documentclass{article}\begin{document}\immediate\write18{touch /tmp/pwned}hi\end{document}' | compile_pdf)
 [ "$answer" = "200 %PDF-" ] && ! compose exec -T pdf test -e /tmp/pwned || { echo "smoke: \\write18 ran: $answer" >&2; exit 1; }
 answer=$(printf '%s\n' '\documentclass{article}\begin{document}\input{/etc/passwd}\end{document}' | compile_pdf)

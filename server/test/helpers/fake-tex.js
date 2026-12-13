@@ -3,7 +3,7 @@
 // A stand-in for pdfTeX, so the compile's every path runs where TeX Live isn't installed (CI's
 // checks). It reads main.tex from the folder it runs in and does what a line `%FAKE <what>`
 // says: ok, rerun (asks for a second pass once), fail, nolog (fails before writing a log), empty (no pages), loop (never ends),
-// huge (writes past the size limit), env (prints its environment and who it runs as into the
+// huge (writes past the size limit), images (prints the images it was given), env (prints its environment and who it runs as into the
 // PDF), args (prints its arguments).
 var fs = require('node:fs');
 
@@ -35,6 +35,9 @@ var actions = {
     for (;;) fs.appendFileSync('main.pdf', chunk);
   },
   env: function () { pdf(JSON.stringify({ env: process.env, uid: process.getuid() })); },
+  images: function () {
+    pdf(JSON.stringify(fs.readdirSync('images').map(function (n) { return [n, fs.readFileSync('images/' + n, 'utf8'), fs.statSync('images/' + n).mode & 0o777]; })));
+  },
   args: function () { pdf(JSON.stringify(process.argv.slice(2))); }
 };
 
