@@ -38,12 +38,15 @@
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
   var Milestones = globalThis.WriteOnMilestones;
+  var LeftOff = globalThis.WriteOnLeftOff;
   var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
   // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
   var STORAGE_LOG_KEY = 'writeon_log_v1';
+  // Where each draft was left off (slice K5): on this device only, apart from the drafts.
+  var STORAGE_PLACE_KEY = 'writeon_place_v1';
 
   var state = {
     docs: [],
@@ -96,6 +99,8 @@
       // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
       milestones: false,
       weeklyRecap: false,
+      // Where you left off (slice K5): off until turned on.
+      leftOff: false,
       // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
       phraseWatchList: [],
       phraseNeverCheck: [],
@@ -415,6 +420,7 @@
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
     state.settings.milestones = state.settings.milestones === true;
     state.settings.weeklyRecap = state.settings.weeklyRecap === true;
+    state.settings.leftOff = state.settings.leftOff === true;
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
@@ -499,6 +505,7 @@
           // the recovery copy stays the only full copy; the next save reports it
         }
         renderPageBlocks();
+        openWhereLeftOff();
         showToast('Restored your latest drafts from the recovery store');
         return 'recovery';
       }
@@ -899,12 +906,126 @@
     });
   }
 
+  // Where you left off (slice K5): the caret goes back to the last edit, with the last line written.
+
+  function loadPlaces() {
+    try {
+      return LeftOff.parse(localStorage.getItem(STORAGE_PLACE_KEY));
+    } catch (_) {
+      return LeftOff.parse(null);
+    }
+  }
+
+  /** Writes the book when it changed (`next` is not `book`). */
+  function keepPlaces(book, next) {
+    if (next === book) return;
+    try {
+      localStorage.setItem(STORAGE_PLACE_KEY, LeftOff.serialize(next));
+    } catch (_) {
+      // the place is a convenience: without storage, drafts open as before
+    }
+  }
+
+  /** The caret's offset into `editable`'s text, or -1 when the selection is elsewhere. */
+  function caretOffsetIn(editable) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !editable.contains(sel.focusNode)) return -1;
+    var range = document.createRange();
+    range.selectNodeContents(editable);
+    range.setEnd(sel.focusNode, sel.focusOffset);
+    return range.toString().length;
+  }
+
+  /** An edit in the page: the draft's place is kept, and the last line put away. */
+  function keepEditPlace(e) {
+    var editable = e.target && e.target.closest ? e.target.closest('#editorContainer .wo-editable') : null;
+    if (!editable) return;
+    hideLeftOffNote();
+    if (!state.settings.leftOff) return;
+    var blockEl = editable.closest('.wo-block');
+    var book = loadPlaces(); // another window may have written since
+    keepPlaces(book, LeftOff.remember(book, state.activeDocId, blockEl.getAttribute('data-block-id'), caretOffsetIn(editable)));
+  }
+
+  function forgetPlace(docId) {
+    var book = loadPlaces();
+    keepPlaces(book, LeftOff.forget(book, docId));
+  }
+
+  /** The caret at `offset` characters into `editable`'s text. */
+  function placeCaretAt(editable, offset) {
+    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+    var left = offset;
+    var node = walker.nextNode();
+    while (node && left > node.nodeValue.length) {
+      left -= node.nodeValue.length;
+      node = walker.nextNode();
+    }
+    var range = document.createRange();
+    if (node) range.setStart(node, left);
+    else range.selectNodeContents(editable);
+    range.collapse(Boolean(node));
+    editable.focus();
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function hideLeftOffNote() {
+    el('leftOffNote').classList.add('wo-hidden');
+  }
+
+  function showLeftOffNote(line) {
+    if (!line) return;
+    el('leftOffLine').textContent = '“' + line + '”';
+    el('leftOffNote').classList.remove('wo-hidden');
+  }
+
+  function pageBlocks() {
+    return Array.prototype.map.call(el('editorContainer').querySelectorAll('.wo-block'), function (b) {
+      var editable = b.querySelector('.wo-editable');
+      return { id: b.getAttribute('data-block-id'), text: editable ? editable.textContent : '' };
+    });
+  }
+
+  /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. */
+  function openWhereLeftOff() {
+    hideLeftOffNote();
+    if (!state.settings.leftOff) return;
+    var place = LeftOff.placeIn(loadPlaces(), state.activeDocId, pageBlocks());
+    var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.blockId + '"] .wo-editable');
+    if (!editable) return;
+    placeCaretAt(editable, place.offset);
+    if (typeof editable.scrollIntoView === 'function') editable.scrollIntoView({ block: 'center' });
+    showLeftOffNote(place.line);
+  }
+
+  function bindLeftOff() {
+    document.addEventListener('input', keepEditPlace);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideLeftOffNote();
+    });
+    el('settingLeftOff').addEventListener('change', function (e) {
+      state.settings.leftOff = Boolean(e.target.checked);
+      if (!state.settings.leftOff) {
+        hideLeftOffNote();
+        try {
+          localStorage.removeItem(STORAGE_PLACE_KEY);
+        } catch (_) {
+          // nothing kept to forget
+        }
+      }
+      saveSettings();
+    });
+  }
+
   function syncSprintSettingsFields() {
     el('settingSprints').checked = state.settings.sprints;
     el('settingNudge').checked = state.settings.nudge;
     el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
     el('settingMilestones').checked = state.settings.milestones;
     el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
+    el('settingLeftOff').checked = state.settings.leftOff;
   }
 
   function saveSettings() {
@@ -7616,11 +7737,13 @@
     closeAllPopoversExcept(null);
     renderPageBlocks();
     saveToStorage();
+    openWhereLeftOff();
   }
 
   function deleteDraft(docId) {
     if (state.docs.length <= 1) return;
     forgetSyncedDraft(docId);
+    forgetPlace(docId);
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
     });
@@ -11019,6 +11142,7 @@
     bindSprints();
     bindNudge();
     bindMilestones();
+    bindLeftOff();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -12098,6 +12222,7 @@
     }
     bindUi();
     renderPageBlocks();
+    openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
 
     if (!bootFromScriptable) {
@@ -12201,6 +12326,7 @@
     toggleSourceMode: toggleSourceMode,
     createNewDraft: createNewDraft,
     switchDraft: switchDraft,
+    deleteDraft: deleteDraft,
     exportCleanMarkdown: exportCleanMarkdown,
     exportDocxFile: exportDocxFile,
     exportLatexFile: exportLatexFile,

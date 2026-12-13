@@ -18,6 +18,7 @@
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
+  <p id="leftOffNote" class="wo-left-off-note wo-hidden" role="status"><span class="wo-left-off-label">You left off at</span> <span id="leftOffLine" class="wo-left-off-line"></span></p>
   <section id="recapCard" class="wo-recap-card wo-hidden" aria-labelledby="recapHeading">
     <div class="wo-recap-head">
       <h2 id="recapHeading">Last week</h2>
@@ -1335,6 +1336,11 @@
               <label for="settingWeeklyRecap">Weekly recap on the first open of the week</label>
             </div>
             <p id="settingWeeklyRecapNote" class="wo-setting-note">One card with last week's words, days, longest sprint and most-worked draft; dismiss it and it stays away until next week.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingLeftOff" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLeftOffNote" />
+              <label for="settingLeftOff">Open drafts where you left off</label>
+            </div>
+            <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
               <legend>Ask about</legend>
