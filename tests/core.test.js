@@ -599,8 +599,8 @@ test('All 7 Style Guides, Lab Guide 6 lenses, and privacy-safe AI Style Review',
   allGuides.forEach(function (gid) {
     assert.ok(foundGuides[gid], 'Expected findings for style guide "' + gid + '"');
   });
-  assert.ok(report.scorecard.angloSaxonPct > 0 && report.scorecard.clarityPct <= 100);
-  assert.ok(report.scorecard.needlessWordsSavable > 0);
+  assert.equal(report.scorecard.flags, report.findings.length);
+  assert.ok(report.scorecard.wordsToCut > 0);
 
   // Lab Guide 6 lenses
   var allLenses = Core.LAB_GUIDE_LENSES.map(function (l) { return l.id; });
@@ -686,7 +686,8 @@ test('Craft analyzers: Cadence Map, Ear Script, Echo Radar, Abstraction Thermome
   var abs = Core.analyzeAbstraction(craftDoc);
   var concreteRow = abs.find(function (a) { return a.blockId === craftDoc.blocks[1].id; });
   var abstractRow = abs.find(function (a) { return a.blockId === craftDoc.blocks[2].id; });
-  assert.ok(concreteRow.concretePct > abstractRow.concretePct);
+  assert.ok(concreteRow.concreteWords > abstractRow.concreteWords);
+  assert.ok(concreteRow.abstractWords < abstractRow.abstractWords);
   assert.equal(abstractRow.isAbstractHeavy, true);
 
   var cuts = Core.proposeBudgetTrims(craftDoc, 30);

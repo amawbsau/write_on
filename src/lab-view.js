@@ -1,93 +1,223 @@
 /*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
- * plain scores, then the findings most important first, each with its paragraph, a plain
+ * plain counts, then the findings most important first, each with its paragraph, a plain
  * description and the remedy that fits it (a long sentence gets a shorter take, filler is
- * ghosted, passive voice gets an active alternative). Pure: the findings come from
- * WriteOnCore.analyzeLab, and src/app.js draws them and runs the remedies.
+ * ghosted, passive voice gets an active alternative). The style guides' and craft lenses'
+ * findings rank into the same list, each lens with its colour and legend line (writing help,
+ * item 1). Pure: the findings come from WriteOnCore's analysers, and src/app.js draws them and
+ * runs the remedies.
  */
 (function (root) {
   'use strict';
 
-  var SHORTER = { id: 'alternative', label: 'Try a shorter take' };
-
-  /** Per kind of finding: its rank (most important first), its remedy, and its description. */
-  var KINDS = {
-    veryLongSentence: {
-      rank: 0,
-      remedy: SHORTER,
-      describe: function (f) { return 'A very long sentence: ' + f.wordCount + ' words. Readers may lose the thread.'; }
-    },
-    longSentence: {
-      rank: 1,
-      remedy: SHORTER,
-      describe: function (f) { return 'A long sentence: ' + f.wordCount + ' words.'; }
-    },
-    passive: {
-      rank: 2,
-      remedy: { id: 'alternative', label: 'Add an active alternative' },
-      describe: function (f) { return 'Passive voice: ' + quoted(f.matches) + '. Say who does it.'; }
-    },
-    filler: {
-      rank: 3,
-      remedy: { id: 'ghost', label: 'Ghost these' },
-      grouped: true,
-      describe: function (f) {
-        return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
-      }
-    },
-    echo: {
-      rank: 4,
-      remedy: { id: 'show', label: 'Show me' },
-      describe: function (f) { return 'The same word twice: ' + quoted(f.matches) + '.'; }
-    },
-    adverb: {
-      rank: 5,
-      remedy: { id: 'alternative', label: 'Try a stronger verb' },
-      describe: function (f) { return 'An adverb: ' + quoted(f.matches) + '. A stronger verb may do its work.'; }
-    }
+  /**
+   * The remedies, chosen here and nowhere else: a long sentence gets a shorter take, a passive an
+   * active alternative, a cut phrase is ghosted, a better word is stacked as an alternative, and
+   * whatever needs the writer's judgement (a weasel claim, a word used again nearby) is shown.
+   * A passive or a long sentence is never ghosted.
+   */
+  var REMEDIES = {
+    shorter: { id: 'alternative', label: 'Try a shorter take' },
+    active: { id: 'alternative', label: 'Add an active alternative' },
+    verb: { id: 'alternative', label: 'Try a stronger verb' },
+    another: { id: 'alternative', label: 'Try another take' },
+    ghostAll: { id: 'ghost', label: 'Ghost these' },
+    ghostOne: { id: 'ghost', label: 'Ghost it' },
+    suggestion: { id: 'suggestion', label: 'Stack as an alternative' },
+    show: { id: 'show', label: 'Show me' }
   };
 
   function quoted(words) {
     return words.map(function (w) { return '“' + w + '”'; }).join(', ');
   }
 
-  function percent(part, whole) {
-    if (!whole) return '100%';
-    return Math.max(0, Math.round((100 * (whole - part)) / whole)) + '%';
+  function fromGuide(f, text) {
+    return f.guideName + ': ' + text;
   }
 
-  /** The three scores at the top of the Lab, from analyzeLab's counts and the page's sentences. */
-  function scores(counts, sentences) {
-    var long = (counts.longSentences || 0) + (counts.veryLongSentences || 0);
-    return [
-      { id: 'clear', label: 'Clear sentences', value: percent(long, sentences) },
-      { id: 'active', label: 'Active voice', value: percent(counts.passive || 0, sentences) },
-      { id: 'long', label: 'Long sentences', value: String(long) }
-    ];
+  /**
+   * Per kind of finding: its rank (most important first), its remedy, whether a paragraph's
+   * findings of the kind are one card, and its description.
+   */
+  var KINDS = {
+    veryLongSentence: {
+      rank: 0,
+      remedy: REMEDIES.shorter,
+      describe: function (f) { return 'A very long sentence: ' + f.wordCount + ' words. Readers may lose the thread.'; }
+    },
+    longSentence: {
+      rank: 1,
+      remedy: REMEDIES.shorter,
+      describe: function (f) {
+        return f.guideName ? fromGuide(f, f.message) : 'A long sentence: ' + f.wordCount + ' words.';
+      }
+    },
+    sentence: {
+      rank: 1,
+      remedy: REMEDIES.another,
+      describe: function (f) { return fromGuide(f, f.message); }
+    },
+    passive: {
+      rank: 2,
+      remedy: REMEDIES.active,
+      grouped: true,
+      describe: function (f) {
+        return 'Passive voice: ' + quoted(f.matches) + '. Say who does ' + (f.matches.length > 1 ? 'each.' : 'it.');
+      }
+    },
+    filler: {
+      rank: 3,
+      remedy: REMEDIES.ghostAll,
+      grouped: true,
+      describe: function (f) {
+        return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
+      }
+    },
+    swap: {
+      rank: 3,
+      remedy: REMEDIES.suggestion,
+      describe: function (f) { return fromGuide(f, quoted(f.matches) + ' → ' + quoted([f.suggestion]) + '. ' + f.message); }
+    },
+    cut: {
+      rank: 3,
+      remedy: REMEDIES.ghostOne,
+      describe: function (f) { return fromGuide(f, quoted(f.matches) + '. ' + f.message); }
+    },
+    echo: {
+      rank: 4,
+      remedy: REMEDIES.show,
+      describe: function (f) { return 'The same word twice: ' + quoted(f.matches) + '.'; }
+    },
+    question: {
+      rank: 4,
+      remedy: REMEDIES.show,
+      describe: function (f) { return fromGuide(f, quoted(f.matches) + '. ' + f.message); }
+    },
+    nearEcho: {
+      rank: 5,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return 'Used again nearby: ' + quoted(f.matches) + '.'; }
+    },
+    adverb: {
+      rank: 6,
+      remedy: REMEDIES.verb,
+      describe: function (f) { return 'An adverb: ' + quoted(f.matches) + '. A stronger verb may do its work.'; }
+    },
+    abstract: {
+      rank: 7,
+      remedy: REMEDIES.show,
+      describe: function (f) {
+        return 'Few concrete words: ' + f.concreteWords + ' concrete, ' + f.abstractWords + ' abstract. An example may help.';
+      }
+    }
+  };
+
+  /** The remedy for a kind of finding, or null for a kind the Lab doesn't know. */
+  function remedyFor(kind) {
+    return KINDS[kind] ? KINDS[kind].remedy : null;
   }
 
-  /** Each finding as shown, before ignoring: filler grouped per paragraph, one per match otherwise. */
+  /**
+   * The lenses, in their order: those whose findings join the list worth a look, then the Lab
+   * guide's, which mark the page only. Each has a colour (styles.css, .wo-lens-<id>) and a legend
+   * line. A new lens is one entry here and one colour there.
+   */
+  var LENSES = [
+    { id: 'lab', legend: 'The Lab: long sentences, passive voice, filler and adverbs' },
+    { id: 'style', legend: 'Style guides: the guides you chose' },
+    { id: 'echo', legend: 'Echo Radar: a word used again within 60 words' },
+    { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
+    { id: 'grammar', legend: 'Grammar and typos' },
+    { id: 'weak', legend: 'The weakest sentences' },
+    { id: 'long', legend: 'Sentences that run long' },
+    { id: 'convoluted', legend: 'Convoluted sentences' },
+    { id: 'tone', legend: 'Words that don’t fit the tone' },
+    { id: 'filler', legend: 'Hedges and filler' }
+  ];
+  var LENS_IDS = LENSES.map(function (l) { return l.id; });
+
+  function lensClass(id) {
+    return 'wo-lens-' + id;
+  }
+
+  /** A legend line for each lens named, once each, in the lenses' order. */
+  function legend(ids) {
+    return LENSES.filter(function (l) { return ids.indexOf(l.id) !== -1; }).map(function (l) {
+      return { id: l.id, className: lensClass(l.id), text: l.legend };
+    });
+  }
+
+  function sameSpot(a, b) {
+    return a.blockId === b.blockId && String(a.match).toLowerCase() === String(b.match).toLowerCase();
+  }
+
+  function fromStyle(f) {
+    return {
+      lens: 'style', kind: f.kind, blockId: f.blockId, match: f.phrase, severity: 'info',
+      guideName: f.guideName, message: f.message, suggestion: f.suggestion
+    };
+  }
+
+  function fromEcho(e) {
+    return { lens: 'echo', kind: 'nearEcho', blockId: e.secondBlockId, match: e.word, severity: 'info' };
+  }
+
+  function fromAbstract(row) {
+    return {
+      lens: 'abstract', kind: 'abstract', blockId: row.blockId, match: '', severity: 'info',
+      concreteWords: row.concreteWords, abstractWords: row.abstractWords
+    };
+  }
+
+  /**
+   * Every lens's findings in one shape, ready to rank: the Lab's own (analyzeLab), the style
+   * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's
+   * and the Abstraction Thermometer's paragraphs with few concrete words. A lens left out adds
+   * nothing.
+   */
+  function collect(lenses) {
+    var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
+    var style = (lenses.style || []).map(fromStyle).filter(function (s) {
+      return !lab.some(function (f) { return sameSpot(f, s); });
+    });
+    var echo = (lenses.echo || []).map(fromEcho);
+    var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
+    return lab.concat(style, echo, abstract);
+  }
+
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords'];
+
+  function shownItem(f, kind, blockIds) {
+    var item = {
+      lens: f.lens || 'lab',
+      kind: f.kind,
+      blockId: f.blockId,
+      paragraph: blockIds.indexOf(f.blockId) + 1,
+      severity: f.severity,
+      matches: [f.match],
+      remedy: kind.remedy
+    };
+    CARRIED.forEach(function (k) {
+      if (f[k] !== undefined) item[k] = f[k];
+    });
+    return item;
+  }
+
+  /** Each finding as shown, before ignoring: a grouped kind is one card per paragraph and lens. */
   function gather(findings, blockIds) {
     var shown = [];
     var groups = {};
     findings.forEach(function (f) {
       var kind = KINDS[f.kind];
       if (!kind) return;
-      var group = kind.grouped ? f.kind + '|' + f.blockId : null;
+      var group = kind.grouped ? (f.lens || 'lab') + '|' + f.kind + '|' + f.blockId : null;
       if (group && groups[group]) {
         groups[group].matches.push(f.match);
         return;
       }
-      var item = {
-        kind: f.kind,
-        blockId: f.blockId,
-        paragraph: blockIds.indexOf(f.blockId) + 1,
-        severity: f.severity,
-        wordCount: f.wordCount,
-        matches: [f.match],
-        remedy: kind.remedy
-      };
+      var item = shownItem(f, kind, blockIds);
       if (group) groups[group] = item;
       shown.push(item);
     });
@@ -98,22 +228,51 @@
     return f.paragraph || Infinity;
   }
 
+  function keyOf(f) {
+    var key = f.kind + '|' + f.blockId + '|' + f.matches.join(',');
+    return f.lens === 'lab' ? key : f.lens + ':' + key;
+  }
+
   /**
-   * The findings worth a look, most important first and then in the page's order: each with its
-   * key (what Ignore remembers), paragraph number (0 when the paragraph has gone), description
-   * and remedy. Findings whose key is in ignored are left out.
+   * The findings worth a look, most important first, the Lab's before another lens's of the same
+   * importance, then in the page's order: each with its key (what Ignore remembers), paragraph
+   * number (0 when the paragraph has gone), description and remedy. Findings whose key is in
+   * ignored are left out.
    */
   function worthALook(findings, blockIds, ignored) {
     return gather(findings, blockIds)
       .map(function (f) {
-        f.key = f.kind + '|' + f.blockId + '|' + f.matches.join(',');
+        f.key = keyOf(f);
         f.description = KINDS[f.kind].describe(f);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })
       .sort(function (a, b) {
-        return KINDS[a.kind].rank - KINDS[b.kind].rank || place(a) - place(b);
+        return KINDS[a.kind].rank - KINDS[b.kind].rank || LENS_IDS.indexOf(a.lens) - LENS_IDS.indexOf(b.lens) || place(a) - place(b);
       });
+  }
+
+  /** The three counts at the top of the Lab, from analyzeLab's counts and the page's sentences. */
+  function scores(counts, sentences) {
+    var long = (counts.longSentences || 0) + (counts.veryLongSentences || 0);
+    return [
+      { id: 'long', label: 'Long sentences', value: long + ' of ' + (sentences || 0) },
+      { id: 'passive', label: 'Passive verbs', value: String(counts.passive || 0) },
+      { id: 'filler', label: 'Filler words', value: String(counts.filler || 0) }
+    ];
+  }
+
+  /**
+   * What a report was made from: the draft, each paragraph's take shown and whether it's ghosted,
+   * and the lenses it was made with. A report whose key differs is another draft's, or stale.
+   */
+  function draftKey(doc, lensIds) {
+    if (!doc) return '';
+    var parts = [doc.id, (lensIds || []).join(',')];
+    (doc.blocks || []).forEach(function (b) {
+      parts.push(b.id + (b.ghosted ? '~' : ':') + b.activeVariant + ':' + b.variants[b.activeVariant]);
+    });
+    return parts.join('\n');
   }
 
   /** The Lab button's tooltip: how many findings its count is. */
@@ -146,8 +305,14 @@
   }
 
   var WriteOnLabView = {
+    LENS_IDS: LENS_IDS,
     scores: scores,
+    collect: collect,
     worthALook: worthALook,
+    remedyFor: remedyFor,
+    lensClass: lensClass,
+    legend: legend,
+    draftKey: draftKey,
     buttonTitle: buttonTitle,
     withAlternative: withAlternative
   };

@@ -47,6 +47,59 @@
   }
 
   /* --------------------------------------------------------------------------
+   * Quoted words: a quotation is the point, not the writer's own wording, so no check flags
+   * words inside one (writing help, item 1). Curly and straight double quotes, and curly single
+   * quotes whose closing mark isn't an apostrophe.
+   * ------------------------------------------------------------------------*/
+
+  var QUOTE_RES = [
+    /\u201C[^\u201C\u201D]*\u201D/g,
+    /"[^"]*"/g,
+    /(^|[^A-Za-z])(\u2018(?:[^\u2018\u2019]|\u2019(?=[A-Za-z]))*\u2019)(?![A-Za-z])/g
+  ];
+
+  /** The [start, end) of every quotation in text, in order. */
+  function quotedRanges(text) {
+    var str = String(text == null ? '' : text);
+    var ranges = [];
+    QUOTE_RES.forEach(function (re) {
+      re.lastIndex = 0;
+      var m;
+      while ((m = re.exec(str)) !== null) {
+        var quote = m[2] || m[0];
+        var start = m.index + m[0].length - quote.length;
+        ranges.push([start, start + quote.length]);
+      }
+    });
+    return ranges.sort(function (a, b) { return a[0] - b[0]; });
+  }
+
+  function isInside(ranges, index) {
+    return ranges.some(function (r) { return index >= r[0] && index < r[1]; });
+  }
+
+  /** The text with every quotation blanked to spaces, so it keeps its length. */
+  function withoutQuotes(text) {
+    var str = String(text == null ? '' : text);
+    quotedRanges(str).forEach(function (r) {
+      str = str.slice(0, r[0]) + new Array(r[1] - r[0] + 1).join(' ') + str.slice(r[1]);
+    });
+    return str;
+  }
+
+  /** Each match of a global re in text that isn't inside a quotation: { text, index, groups }. */
+  function unquotedMatches(re, text) {
+    var ranges = quotedRanges(text);
+    var out = [];
+    var m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null) {
+      if (!isInside(ranges, m.index)) out.push({ text: m[0], index: m.index, groups: m });
+    }
+    return out;
+  }
+
+  /* --------------------------------------------------------------------------
    * Phonetic Indefinite Article Engine (a <-> an) & Case Adaptation
    * ------------------------------------------------------------------------*/
 
@@ -245,9 +298,8 @@
       var sents = splitSentencesSimple(plain);
 
       if (active.grammar) {
-        var dupRe = /\b([A-Za-z']+)\s+\1\b/gi;
-        var dm;
-        while ((dm = dupRe.exec(plain)) !== null) {
+        unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
+          var dm = hit.groups;
           countsByLens.grammar += 1;
           findings.push({
             id: nextId('lg'),
@@ -258,7 +310,7 @@
             severity: 'warn',
             message: 'Repeated word "' + dm[0] + '".'
           });
-        }
+        });
         var artRe = /\b(a|an|A|An)\s+([A-Za-z0-9][A-Za-z0-9'-]*)/g;
         var am;
         while ((am = artRe.exec(plain)) !== null) {
@@ -355,9 +407,8 @@
 
       if (active.tone) {
         JARGON_TONE_WORDS.forEach(function (entry) {
-          var re = new RegExp('\\b' + entry.word + '\\b', 'gi');
-          var tm;
-          while ((tm = re.exec(plain)) !== null) {
+          unquotedMatches(new RegExp('\\b' + entry.word + '\\b', 'gi'), plain).forEach(function (hit) {
+            var tm = hit.groups;
             if (docAvgLen < 6.0) {
               countsByLens.tone += 1;
               findings.push({
@@ -370,16 +421,15 @@
                 message: 'Over-formal word "' + tm[0] + '" breaks plain voice — try "' + entry.alt + '".'
               });
             }
-          }
+          });
         });
       }
 
       if (active.filler) {
         LAB_FILLER_LIST.forEach(function (fp) {
           var esc = fp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-          var re = new RegExp('\\b' + esc + '\\b', 'gi');
-          var fm;
-          while ((fm = re.exec(plain)) !== null) {
+          unquotedMatches(new RegExp('\\b' + esc + '\\b', 'gi'), plain).forEach(function (hit) {
+            var fm = hit.groups;
             countsByLens.filler += 1;
             findings.push({
               id: nextId('lg'),
@@ -390,7 +440,7 @@
               severity: 'info',
               message: 'Hedge / filler "' + fm[0] + '" — test ghosting it out.'
             });
-          }
+          });
         });
       }
     });
@@ -490,7 +540,7 @@
       subtitle: 'Show evidence over weasel claims & acronym density',
       colorToken: 'red',
       rules: [
-        { re: /\b(?:many experts say|studies show|most people agree|research suggests)\b/gi, rule: 'Weasel Evidence', replacement: '', msg: 'Cite who, when, and how many rather than vague authority.' },
+        { re: /\b(?:many experts say|studies show|most people agree|research suggests)\b/gi, rule: 'Weasel Evidence', replacement: '', kind: 'question', msg: 'Cite who, when, and how many rather than vague authority.' },
         { re: /\bvast majority\b/gi, rule: 'Weasel Quantifier', replacement: 'most', msg: 'Either give the percentage/share or say plain "most".' },
         { re: /\bexponentially\b/gi, rule: 'Loose Quantity', replacement: 'rapidly', msg: 'Reserve "exponentially" for true power curves; try "rapidly".' },
         { re: /\bcountless times\b/gi, rule: 'Loose Quantity', replacement: 'often', msg: 'Say "often" or count a concrete case.' }
@@ -544,26 +594,14 @@
     var guideIds = Array.isArray(activeGuideIds) && activeGuideIds.length ? activeGuideIds : ['orwell', 'economist', 'strunk'];
     var blocks = getDocActiveBlocks(doc, Core);
     var findings = [];
-    var totalWords = 0;
-    var shortWords = 0;
     var passiveCount = 0;
-    var sentenceCount = 0;
-    var acronymAlerts = 0;
     var buzzOrMetaphorCount = 0;
     var needlessWordsSavable = 0;
 
     blocks.forEach(function (b) {
       var plain = b.plain;
-      var tokens = plain.match(/[A-Za-z]{2,}/g) || [];
-      totalWords += tokens.length;
-      for (var w = 0; w < tokens.length; w += 1) {
-        if (tokens[w].length <= 6) shortWords += 1;
-      }
-
       var sents = splitSentencesSimple(plain);
-      sentenceCount += sents.length;
-      PASSIVE_VERBS_RE.lastIndex = 0;
-      var pMatches = plain.match(PASSIVE_VERBS_RE) || [];
+      var pMatches = unquotedMatches(PASSIVE_VERBS_RE, plain).map(function (hit) { return hit.text; });
       passiveCount += pMatches.length;
 
       guideIds.forEach(function (gid) {
@@ -571,11 +609,9 @@
         if (!guide) return;
 
         guide.rules.forEach(function (ruleSpec) {
-          ruleSpec.re.lastIndex = 0;
-          var rm;
-          while ((rm = ruleSpec.re.exec(plain)) !== null) {
-            var matched = rm[0].trim();
-            if (!matched) continue;
+          unquotedMatches(ruleSpec.re, plain).forEach(function (hit) {
+            var matched = hit.text.trim();
+            if (!matched) return;
             var rep = ruleSpec.replacement || '';
             if (rep && /^[A-Z]/.test(matched)) {
               rep = rep.charAt(0).toUpperCase() + rep.slice(1);
@@ -593,6 +629,7 @@
               guideName: guide.name,
               colorToken: guide.colorToken,
               ruleLabel: ruleSpec.rule,
+              kind: ruleSpec.kind || (rep ? 'swap' : 'cut'),
               blockId: b.id,
               phrase: matched,
               suggestion: rep,
@@ -600,7 +637,7 @@
               wordsSaved: Math.max(saved, rep === '' ? countWordsSimple(matched) : 1),
               message: ruleSpec.msg
             });
-          }
+          });
         });
 
         // Additional structural checks per guide
@@ -612,6 +649,7 @@
               guideName: guide.name,
               colorToken: guide.colorToken,
               ruleLabel: 'Rule 5 · Active Over Passive',
+              kind: 'passive',
               blockId: b.id,
               phrase: pmStr,
               suggestion: '',
@@ -632,6 +670,7 @@
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Abstract Cluster',
+                kind: 'sentence',
                 blockId: b.id,
                 phrase: sent,
                 suggestion: '',
@@ -647,13 +686,13 @@
           sents.forEach(function (sent) {
             var ac = sent.match(/\b[A-Z]{3,6}\b/g) || [];
             if (ac.length >= 2) {
-              acronymAlerts += 1;
               findings.push({
                 id: nextId('sgf'),
                 guideId: guide.id,
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Acronym Crowd',
+                kind: 'question',
                 blockId: b.id,
                 phrase: ac.join(' / '),
                 suggestion: '',
@@ -675,6 +714,7 @@
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Sentence Length > 25w',
+                kind: 'longSentence',
                 blockId: b.id,
                 phrase: sent,
                 suggestion: '',
@@ -696,6 +736,7 @@
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Clause Chain',
+                kind: 'sentence',
                 blockId: b.id,
                 phrase: sent,
                 suggestion: '',
@@ -719,19 +760,14 @@
       uniqueFindings.push(findings[f]);
     }
 
-    var angloSaxonPct = totalWords ? Math.max(35, Math.min(100, Math.round((shortWords / totalWords) * 100))) : 100;
-    var activeVoicePct = sentenceCount ? Math.max(20, Math.min(100, Math.round(((sentenceCount - Math.min(sentenceCount, passiveCount)) / sentenceCount) * 100))) : 100;
-    var penaltyClarity = Math.min(45, uniqueFindings.length * 4 + acronymAlerts * 5);
-    var clarityPct = Math.max(40, 100 - penaltyClarity);
-
+    // Plain counts: the percentages that stood here were formulas, not measures (writing help, item 1).
     return {
       activeGuideIds: guideIds,
       findings: uniqueFindings,
       scorecard: {
-        angloSaxonPct: angloSaxonPct,
-        activeVoicePct: activeVoicePct,
-        clarityPct: clarityPct,
-        needlessWordsSavable: needlessWordsSavable,
+        flags: uniqueFindings.length,
+        passive: passiveCount,
+        wordsToCut: needlessWordsSavable,
         buzzOrMetaphorCount: buzzOrMetaphorCount,
         totalFlags: uniqueFindings.length
       }
@@ -789,6 +825,7 @@
         guideName: g.name,
         colorToken: g.colorToken,
         ruleLabel: item.ruleLabel ? String(item.ruleLabel) : 'AI Desk',
+        kind: sug ? 'swap' : 'question',
         blockId: String(item.blockId),
         phrase: String(item.phrase),
         suggestion: sug,
@@ -900,7 +937,7 @@
     var globalPos = 0;
 
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(b.plain);
+      var sents = splitSentencesSimple(withoutQuotes(b.plain));
       sents.forEach(function (sent, sentIdx) {
         var words = sent.match(/[A-Za-z']+/g) || [];
         for (var wi = 0; wi < words.length; wi += 1) {
@@ -970,42 +1007,51 @@
     capability: 1, context: 1, environment: 1, architecture: 1, quality: 1, structure: 1
   };
 
+  /** A capitalised word that starts its sentence says nothing about how concrete the prose is. */
+  function startsSentence(text, index) {
+    return /(^|[.!?]["\u201D\u2019)]*)\s*["\u201C\u2018(]*$/.test(text.slice(0, index));
+  }
+
+  function isConcreteWord(w, plain, index) {
+    if (/^\d+$/.test(w) || CONCRETE_HINTS[w.toLowerCase()]) return true;
+    return /^[A-Z][a-z]+$/.test(w) && !startsSentence(plain, index);
+  }
+
+  function isAbstractWord(w) {
+    var low = w.toLowerCase();
+    return /(?:tion|sion|ment|ness|ity|ism|ance|ence|ship|ology)s?$/.test(low) || Boolean(ABSTRACT_HINTS[low]);
+  }
+
+  /**
+   * The Abstraction Thermometer, as counts: per paragraph of ten words or more, its concrete
+   * words (figures, names that don't merely start a sentence, things you can touch, and each
+   * quotation) and its abstract ones. Abstract-heavy: three or more abstract words, and fewer than
+   * half as many concrete ones.
+   */
   function analyzeAbstraction(doc, Core) {
-    var blocks = getDocActiveBlocks(doc, Core);
     var results = [];
-    blocks.forEach(function (b) {
-      if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') return;
+    getDocActiveBlocks(doc, Core).forEach(function (b) {
+      if (/^h[1-6]$/.test(b.type)) return;
       var plain = b.plain;
-      var words = plain.match(/[A-Za-z0-9']+/g) || [];
-      if (words.length < 10) return;
-
-      var concreteScore = 0;
-      var abstractScore = 0;
-
-      for (var i = 0; i < words.length; i += 1) {
-        var w = words[i];
-        var low = w.toLowerCase();
-        if (/^\d+$/.test(w) || CONCRETE_HINTS[low]) {
-          concreteScore += 2;
-        } else if (i > 0 && /^[A-Z][a-z]+$/.test(w)) {
-          concreteScore += 1.5;
-        }
-        if (/(?:tion|sion|ment|ness|ity|ism|ance|ence|ship|ology)s?$/i.test(low) || ABSTRACT_HINTS[low]) {
-          abstractScore += 2;
-        }
+      var re = /[A-Za-z0-9']+/g;
+      var m;
+      var words = 0;
+      var concrete = quotedRanges(plain).length;
+      var abstract = 0;
+      while ((m = re.exec(plain)) !== null) {
+        words += 1;
+        if (isConcreteWord(m[0], plain, m.index)) concrete += 1;
+        if (isAbstractWord(m[0])) abstract += 1;
       }
-      if (/["\u201C][^"\u201D]{2,}["\u201D]/.test(plain)) {
-        concreteScore += 3;
-      }
-
-      var denom = concreteScore + abstractScore;
-      var concretePct = denom === 0 ? 52 : Math.max(8, Math.min(96, Math.round((concreteScore / denom) * 100)));
+      if (words < 10) return;
+      var heavy = abstract >= 3 && concrete * 2 < abstract;
       results.push({
         blockId: b.id,
-        concretePct: concretePct,
-        isAbstractHeavy: concretePct < 30 && words.length >= 16,
-        wordCount: words.length,
-        label: concretePct + '% concrete' + (concretePct < 30 && words.length >= 16 ? ' (add example)' : '')
+        concreteWords: concrete,
+        abstractWords: abstract,
+        isAbstractHeavy: heavy,
+        wordCount: words,
+        label: concrete + ' concrete · ' + abstract + ' abstract' + (heavy ? ' (add an example)' : '')
       });
     });
     return results;
@@ -1044,6 +1090,9 @@
     buildEarScript: buildEarScript,
     analyzeEchoRadar: analyzeEchoRadar,
     analyzeAbstraction: analyzeAbstraction,
+    quotedRanges: quotedRanges,
+    unquotedMatches: unquotedMatches,
+    withoutQuotes: withoutQuotes,
     proposeBudgetTrims: proposeBudgetTrims
   };
 

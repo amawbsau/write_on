@@ -3633,15 +3633,77 @@ html[data-spine="on"] .wo-spine-controls {
 }
 
 .wo-lens-mark {
-  border-bottom: 1.5px wavy var(--wo-danger);
+  --wo-lens: var(--wo-danger);
+  border-bottom: 1.5px wavy var(--wo-lens);
   background: var(--wo-warn-wash);
+  background: color-mix(in srgb, var(--wo-lens) 12%, transparent);
   border-radius: 2px;
 }
 
 .wo-style-mark {
-  border-bottom: 1.5px dotted var(--wo-accent);
-  background: var(--wo-accent-wash);
-  border-radius: 2px;
+  border-bottom-style: dotted;
+}
+
+/* A colour per lens (writing help, item 1): its marks on the page, its swatch on a card, in the
+   legend and beside its switch. A new lens is one line here and one entry in lab-view.js. */
+:root {
+  --wo-lens-lab: #b53d2c;
+  --wo-lens-style: #2f6aa8;
+  --wo-lens-echo: #8a4fb0;
+  --wo-lens-abstract: #2a8a78;
+  --wo-lens-grammar: #c0392b;
+  --wo-lens-weak: #a8641a;
+  --wo-lens-long: #c48a00;
+  --wo-lens-convoluted: #7d4cc2;
+  --wo-lens-tone: #1d7f99;
+  --wo-lens-filler: #6f8a1f;
+}
+
+html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+  --wo-lens-lab: #e26b5b;
+  --wo-lens-style: #6fa3dc;
+  --wo-lens-echo: #b98ad8;
+  --wo-lens-abstract: #5cc2ad;
+  --wo-lens-grammar: #ec7563;
+  --wo-lens-weak: #d99a52;
+  --wo-lens-long: #e3b544;
+  --wo-lens-convoluted: #a98ae6;
+  --wo-lens-tone: #5bb8d1;
+  --wo-lens-filler: #a9c25a;
+}
+
+.wo-lens-lab { --wo-lens: var(--wo-lens-lab); }
+.wo-lens-style { --wo-lens: var(--wo-lens-style); }
+.wo-lens-echo { --wo-lens: var(--wo-lens-echo); }
+.wo-lens-abstract { --wo-lens: var(--wo-lens-abstract); }
+.wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
+.wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
+.wo-lens-long { --wo-lens: var(--wo-lens-long); }
+.wo-lens-convoluted { --wo-lens: var(--wo-lens-convoluted); }
+.wo-lens-tone { --wo-lens: var(--wo-lens-tone); }
+.wo-lens-filler { --wo-lens: var(--wo-lens-filler); }
+
+.wo-lens-swatch {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--wo-lens, var(--wo-ink-muted));
+  vertical-align: 0;
+}
+
+.wo-lens-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-lens-legend-line {
+  margin: 2px 0;
 }
 
 .wo-ear-active {

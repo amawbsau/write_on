@@ -1,0 +1,109 @@
+'use strict';
+
+// Writing help, item 1 (issue #22): the Lab's findings made trustworthy. A draft full of typical
+// weaknesses, as the owner's writing review of 12 December 2026 tested: quoted words aren't
+// flagged, sentence-start capitals aren't concrete, the invented percentages give way to plain
+// counts, and every style-guide finding says what kind it is so the Lab can choose its remedy.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Core = require('../src/core.js');
+var Guides = require('../src/style-guides.js');
+
+function draft(paragraphs) {
+  return Core.createDocument({
+    title: 'Test draft',
+    blocks: paragraphs.map(function (p) { return Core.createBlock('p', [p]); })
+  });
+}
+
+function kinds(findings, field) {
+  return findings.map(function (f) { return f[field || 'kind'] + ':' + (f.match || f.phrase); });
+}
+
+test('quoted spans are found: curly and straight double quotes, and curly single quotes, never apostrophes', function () {
+  var text = 'He said “clearly not” and "really so", then ‘just this’ — it’s Sam’s.';
+  var spans = Guides.quotedRanges(text).map(function (r) { return text.slice(r[0], r[1]); });
+  assert.deepEqual(spans, ['“clearly not”', '"really so"', '‘just this’']);
+  assert.deepEqual(Guides.quotedRanges('It’s the writers’ room.'), [], 'apostrophes are not quotes');
+  assert.deepEqual(Guides.quotedRanges('An open “quote that never closes'), [], 'an unclosed quote marks nothing');
+});
+
+test('matches outside quotes keep their place; those inside are left out', function () {
+  var text = 'Clearly, she said “clearly” and clearly meant it.';
+  var found = Guides.unquotedMatches(/\bclearly\b/gi, text);
+  assert.deepEqual(found.map(function (m) { return [m.text, m.index]; }), [['Clearly', 0], ['clearly', 32]]);
+});
+
+test('the Lab does not flag words inside a quotation', function () {
+  var doc = draft(['The memo said “we really just clearly must be seen to act” and we really did.']);
+  var report = Core.analyzeLab(doc);
+  assert.deepEqual(kinds(report.findings), ['filler:really']);
+  assert.equal(report.counts.filler, 1);
+  assert.equal(report.counts.adverbs, 0);
+  assert.equal(report.counts.passive, 0);
+});
+
+test('style guides and the Lab guide lenses do not flag words inside a quotation', function () {
+  var doc = draft(['Orwell wrote “utilize” and “very tired” as examples; we utilize it anyway, honestly.']);
+  var style = Core.analyzeStyleGuides(doc, ['orwell', 'hemingway']);
+  assert.deepEqual(style.findings.map(function (f) { return f.phrase; }), ['utilize']);
+  var lenses = Core.analyzeLabGuideLenses(draft(['She wrote “basically” twice, and basically meant it.']), ['filler']);
+  assert.deepEqual(lenses.findings.map(function (f) { return f.phrase; }), ['basically']);
+});
+
+test('every style-guide finding says its kind, so the Lab chooses one remedy for it', function () {
+  var long = 'The committee, which met on Tuesday, decided, after a long and winding debate that ran well past ' +
+    'midnight and into the small hours, that the plan, as drafted, would go ahead.';
+  var doc = draft([
+    'We leverage the synergy. At the end of the day, studies show it works. The report was written by staff.',
+    long,
+    'The API, SDK and KPI audit ran.'
+  ]);
+  var report = Core.analyzeStyleGuides(doc, ['orwell', 'economist', 'tufte', 'plain', 'hemingway']);
+  var byPhrase = {};
+  report.findings.forEach(function (f) { byPhrase[f.guideId + ':' + f.phrase] = f.kind; });
+  assert.equal(byPhrase['economist:leverage'], 'swap', 'a rule with a better word offers it');
+  assert.equal(byPhrase['orwell:At the end of the day'], 'cut', 'a dying metaphor can be cut');
+  assert.equal(byPhrase['tufte:studies show'], 'question', 'a weasel claim is a question, not a cut');
+  assert.equal(byPhrase['orwell:was written'], 'passive', 'a passive gets an active alternative, never Ghost');
+  assert.equal(byPhrase['plain:' + long], 'longSentence', 'a long sentence gets a shorter take, never Ghost');
+  assert.equal(byPhrase['hemingway:' + long], 'sentence');
+  assert.equal(byPhrase['tufte:API / SDK / KPI'], 'question');
+  assert.ok(report.findings.every(function (f) { return f.kind; }), 'every finding has a kind');
+});
+
+test('the style scorecard is plain counts, not percentages', function () {
+  var doc = draft(['We leverage the synergy. The report was written by staff and was seen by all. Due to the fact that it rained, we left.']);
+  var sc = Core.analyzeStyleGuides(doc, ['orwell', 'economist', 'strunk']).scorecard;
+  assert.equal(sc.flags, 5);
+  assert.equal(sc.passive, 2);
+  assert.equal(sc.wordsToCut, 4);
+  ['angloSaxonPct', 'activeVoicePct', 'clarityPct'].forEach(function (k) {
+    assert.equal(sc[k], undefined, k + ' is gone');
+  });
+});
+
+test('the Abstraction Thermometer counts words, and a capital that starts a sentence is not concrete', function () {
+  var doc = draft([
+    'Strategy matters. Alignment drives value. Framework enables capability. Quality follows. Process wins out.',
+    'Strategy matters to Maria in Leeds, who keeps 3 cards and a pencil on her desk.'
+  ]);
+  var rows = Core.analyzeAbstraction(doc);
+  assert.deepEqual(rows.map(function (r) { return [r.concreteWords, r.abstractWords]; }), [[0, 7], [6, 1]]);
+  assert.equal(rows[0].isAbstractHeavy, true);
+  assert.equal(rows[1].isAbstractHeavy, false);
+  assert.equal(rows[0].label, '0 concrete · 7 abstract (add an example)');
+  assert.equal(rows[1].label, '6 concrete · 1 abstract');
+  assert.equal(rows[0].concretePct, undefined, 'no invented percentage');
+});
+
+test('a quotation counts as one concrete detail', function () {
+  var rows = Core.analyzeAbstraction(draft(['The strategy, she said, was “keep the lights on for the night shift”, and it held.']));
+  assert.equal(rows[0].concreteWords, 1);
+});
+
+test('Echo Radar does not count a word inside a quotation', function () {
+  var doc = draft(['She called it “basically fine”, and we basically agreed to ship the harbour plan.']);
+  assert.deepEqual(Core.analyzeEchoRadar(doc, 60).map(function (e) { return e.stem; }), []);
+  assert.equal(Guides.withoutQuotes('a “b c” d'), 'a       d', 'a quotation becomes spaces, the text keeps its length');
+});
