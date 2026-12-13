@@ -2811,9 +2811,11 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 /*
  * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
  * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
- * a hovered section. The rest of the page keeps Midnight blue's own.
+ * a hovered section. The rest of the page keeps Midnight blue's own. The More sheet's group titles
+ * take the same (slice U6): Midnight blue's own soft ink is 4.12:1 on the sheet.
  */
-html[data-theme="jason-midnight"] .wo-settings-modal {
+html[data-theme="jason-midnight"] .wo-settings-modal,
+html[data-theme="jason-midnight"] .wo-mobile-group-label {
   --wo-ink-muted: #958c96;
   --wo-ink-soft: #958c96;
 }
@@ -3871,6 +3873,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
 }
 
 .wo-timelapse-controls input[type="range"] {
+  accent-color: var(--wo-accent);
   width: 200px;
   max-width: 100%;
 }
@@ -5480,13 +5483,18 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-mobile-group-label {
   grid-column: 1 / -1;
-  padding: 4px 2px 0;
+  margin-top: 4px;
+  padding: 12px 2px 2px;
+  border-top: 1px solid var(--wo-border);
   color: var(--wo-ink-soft);
   font: 700 10.5px var(--wo-font-sans);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.wo-mobile-group-label:first-child { padding-top: 0; }
+.wo-mobile-group-label:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+/* The sheet's entries in full ink, a little larger than the titles above them (slice U6). In a
+ * sheet narrower than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
+#mobileActions .wo-btn-ghost { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
 
 /* The iPad (slice 14). By touch, every control is a 44 x 44 target at every width; the touch
  * rules above and the tablet "More" button's 34 px come first, so these win. In a home-screen
