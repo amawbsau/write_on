@@ -5758,13 +5758,17 @@ html[data-theme="jason-midnight"] #overflowList {
   gap: 67.5px;
 }
 
-html[data-theme="jason-midnight"] #overflowAddForm,
 html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-scratch-wrap {
   order: 2;
 }
 
-/* The stash box and margin notes wait until "notes" or the palette brings them up (slice 15f). */
-html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) #overflowAddForm,
+/* "Write a note…" at the top, above the cards, as in the other themes (U2: the owner types into
+ * Overflow on the phone in this theme). */
+html[data-theme="jason-midnight"] #overflowAddForm {
+  order: 0;
+}
+
+/* The margin notes wait until "notes" or the palette brings them up (slice 15f). */
 html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) .wo-overflow-scratch-wrap {
   display: none;
 }

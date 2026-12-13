@@ -313,9 +313,10 @@ test('other themes: LAB in focus mode still opens the Lab sidebar', function () 
   assert.ok(ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
 });
 
-// Slice 15f: Midnight blue's Overflow shows only the cards, as the reference's does. The stash box
-// and margin notes wait behind "notes" on the sidebar's hint line and a palette command; in other
-// themes they stay where they were, and the command takes you to them.
+// Slice 15f: Midnight blue's margin notes wait behind "notes" on the sidebar's hint line and a
+// palette command; in other themes they stay where they were, and the command takes you to them.
+// Since U2 its "Write a note…" box shows at the top as in the other themes (the Chromium journeys
+// check what's painted).
 function paletteRun(ctx, id) {
   var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === id; })[0];
   assert.ok(cmd, id + ' is registered');
@@ -323,7 +324,7 @@ function paletteRun(ctx, id) {
   ctx.App.runCommand(cmd);
 }
 
-test('Midnight blue: Overflow hides the stash box and margin notes until "notes" brings them up', function () {
+test('Midnight blue: "notes" brings up the margin notes (and, since U2, "Write a note…" is always shown)', function () {
   var ctx = open();
   midnight(ctx);
   var drawer = ctx.doc.getElementById('overflowDrawer');
