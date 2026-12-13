@@ -6164,6 +6164,14 @@ html[data-theme="jason-midnight"] #closeLabBtn {
   right: 12px;
 }
 
+/* Under 961 px the takes are a popover, not a sidebar under the icons: its × sits level with the
+ * tabs, not on the first take's line (slice U7). */
+@media (max-width: 960px) {
+  html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head {
+    top: 8px;
+  }
+}
+
 html[data-theme="jason-midnight"] .wo-min-top-right {
   margin-right: 46px;
 }
