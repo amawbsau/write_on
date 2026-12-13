@@ -6213,10 +6213,16 @@ html[data-theme="jason-midnight"] #closeLabBtn {
 }
 
 /* Under 961 px the takes are a popover, not a sidebar under the icons: its × sits level with the
- * tabs, not on the first take's line (slice U7). */
+ * tabs, not on the first take's line, and the keys' hint follows the takes instead of being
+ * pinned over a long one (slice U7). */
 @media (max-width: 960px) {
   html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head {
     top: 8px;
+  }
+
+  html[data-theme="jason-midnight"] .wo-alt-popover .wo-mid-hint {
+    position: static;
+    margin-top: 8px;
   }
 }
 
@@ -6422,6 +6428,22 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-radio 
 
 html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:not([data-source="you"]) .wo-alt-radio {
   margin-top: 7.1px;
+}
+
+/* Its remove button shows, on its line, only while the take is focused or pointed at, as a
+ * one-line take's does; until then no blank line is kept for it between the takes. */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-icon-btn {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .wo-icon-btn {
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:hover .wo-icon-btn {
+    display: inline-flex;
+  }
 }
 
 /* --------------------------------------------------------------------------

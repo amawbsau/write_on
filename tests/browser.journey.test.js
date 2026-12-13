@@ -3432,6 +3432,10 @@ function takesGeometry(page) {
       tabsBottom: tabsShown ? box(tabs).bottom : null,
       popover: box(document.getElementById('altPopover')),
       close: box(document.getElementById('altCloseBtn')),
+      hint: (function () {
+        var h = document.querySelector('#altPopover .wo-mid-hint');
+        return h && getComputedStyle(h).display !== 'none' ? box(h) : null;
+      })(),
       rows: rows,
       pageFits: document.documentElement.scrollWidth <= window.innerWidth
     };
@@ -3462,10 +3466,22 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
           assert.ok(r.chars / r.lines >= 24, name + ': wraps at a readable width, ' + Math.round(r.chars / r.lines) + ' characters a line');
           if (g.tabsBottom !== null) assert.ok(r.row.top >= g.tabsBottom - 0.5, name + ': below the Word, Sentence, Paragraph tabs');
           if (i > 0) assert.ok(r.row.top >= g.rows[i - 1].row.bottom - 0.5, name + ': below the take before it, not drawn over it');
+          // Midnight shows nothing between two takes until one is focused or pointed at: no blank
+          // line is kept for its hidden remove button.
+          if (i > 0 && themes[t] === 'jason-midnight') assert.ok(r.area.top - g.rows[i - 1].area.bottom <= 16, name + ': no blank space above it, ' + Math.round(r.area.top - g.rows[i - 1].area.bottom) + ' px');
           var covered = g.close.bottom > r.area.top + 0.5 && g.close.top < r.area.bottom - 0.5 && g.close.right > r.area.left + 0.5 && g.close.left < r.area.right - 0.5;
           assert.ok(!covered, name + ': the panel\'s × is not over the take ' + JSON.stringify(g.close));
+          if (g.hint) assert.ok(g.hint.top >= r.row.bottom - 0.5 || g.hint.bottom <= r.row.top + 0.5, name + ': the keys\' hint is not over the take ' + JSON.stringify(g.hint));
         });
         assert.ok(g.pageFits, where + ': nothing is wider than the screen');
+        var remove = await app.page.evaluate(function () {
+          var row = document.querySelectorAll('#altOptionsList .wo-alt-option-row')[1];
+          row.querySelector('textarea').focus();
+          var x = row.querySelector('.wo-icon-btn');
+          var r = x.getBoundingClientRect(), rr = row.getBoundingClientRect();
+          return { shown: r.width > 0 && getComputedStyle(x).opacity === '1', inside: r.bottom <= rr.bottom + 0.5 && r.top >= rr.top - 0.5 };
+        });
+        assert.ok(remove.shown && remove.inside, where + ': a focused take shows its remove button, in its row ' + JSON.stringify(remove));
         assert.deepEqual(app.errors, []);
       } finally {
         await app.context.close();
