@@ -101,7 +101,7 @@
 
   // The inline runs the editor renders (src/core.js, createInlineRunRegex; tests/find.test.js
   // keeps the two the same): code, equations, images, links, bold and italic.
-  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
+  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
 
   // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
   // a new thought ([words]{.newthought}) shows its words without its marks (writing help 14).

@@ -671,6 +671,7 @@
       <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic"><em>I</em></button>
       <button id="selQuoteBtn" class="wo-float-btn wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
       <button id="selLinkBtn" class="wo-float-btn" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="selStrikeBtn" class="wo-float-btn" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
       <button id="selBulletBtn" class="wo-float-btn" type="button" title="Bulleted list" aria-label="Bulleted list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="7" r="1.6" fill="currentColor"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="5" cy="17" r="1.6" fill="currentColor"/><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="selNumberBtn" class="wo-float-btn" type="button" title="Numbered list" aria-label="Numbered list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><text x="2.5" y="9.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">1</text><text x="2.5" y="19.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">2</text><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="selH1Btn" class="wo-float-btn wo-touch-only" type="button" title="Heading 1" aria-label="Heading 1">H1</button>
@@ -832,6 +833,7 @@
         <button class="wo-type-chip js-blk-type" data-type="quote" type="button">Quote</button>
         <button class="wo-type-chip js-blk-type" data-type="ul" type="button">Bullet</button>
         <button class="wo-type-chip js-blk-type" data-type="ol" type="button">1. List</button>
+        <button class="wo-type-chip js-blk-type" data-type="code" type="button">Code</button>
       </div>
       <div class="wo-menu-divider"></div>
       <button id="blkDeleteBtn" class="wo-menu-item wo-menu-danger" type="button"><span>Delete Block</span></button>
@@ -876,6 +878,7 @@
           <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
           <button id="ctxQuoteBtn" class="wo-type-chip wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
           <button id="ctxLinkBtn" class="wo-type-chip" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="ctxStrikeBtn" class="wo-type-chip" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>
@@ -886,6 +889,7 @@
           <button class="wo-type-chip js-ctx-blk-type" data-type="quote" type="button">Quote</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="ul" type="button">•</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="ol" type="button">1.</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="code" type="button">Code</button>
         </div>
       </div>
 

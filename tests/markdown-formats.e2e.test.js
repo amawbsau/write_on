@@ -508,3 +508,216 @@ test('with a mouse, right-click opens the full menu as before, and the toolbar i
   assert.equal(ctx.doc.getElementById('contextMenu').classList.contains('is-touch'), false);
   await appDom.closeApp(ctx.dom);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Slice M2: code blocks, nested lists, start numbers, strikethrough, addresses linked as typed
+
+/** The working .md without the title line the draft opened with. */
+function body(ctx) {
+  return working(ctx).replace(/^<!-- title: .* -->\n\n/, '');
+}
+
+function levels(ctx) {
+  return Array.from(ctx.App.getDoc().blocks, function (b) { return b.type + (b.indent || 0); });
+}
+
+/** Type the words and then a space, as the browser would: the input event carries just the space. */
+function typeThenSpace(ctx, ed, text) {
+  ed.textContent = text + ' ';
+  caretAtEnd(ctx, ed);
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: ' ' }));
+}
+
+function caretAt(ctx, ed, offset) {
+  ed.focus();
+  ed.dispatchEvent(new ctx.win.FocusEvent('focus'));
+  var r = ctx.doc.createRange();
+  r.setStart(ed.firstChild, offset);
+  r.collapse(true);
+  selectRange(ctx, r);
+}
+
+test('M2: "```js" then Enter starts a code block; Enter adds lines, twice at the end leaves it; it is stored and exported as a fence', async function () {
+  var ctx = open();
+  openDraft(ctx, '# Harbour\n\nStart.');
+  typeInto(ctx, enterAtEnd(ctx), '```js');
+  press(ctx, { key: 'Enter' });
+  assert.deepEqual(types(ctx), ['h1', 'p', 'code']);
+  var code = lastEditable(ctx);
+  assert.ok(code.classList.contains('wo-code'), 'the block is a code block');
+  assert.equal(code.getAttribute('data-lang'), 'js');
+  assert.equal(code.getAttribute('spellcheck'), 'false');
+  assert.match(code.getAttribute('aria-label'), /^Code /);
+
+  typeInto(ctx, code, 'if (a || b) { go(); }');
+  assert.equal(variants(ctx)[2], 'if (a || b) { go(); }', 'braces and bars are code, not an alternative');
+  caretAt(ctx, code, 'if (a || b) { go(); }'.length);
+  press(ctx, { key: 'Enter' });
+  assert.equal(variants(ctx)[2], 'if (a || b) { go(); }\n', 'Enter is a new line in the code');
+  assert.deepEqual(types(ctx), ['h1', 'p', 'code']);
+  caretAt(ctx, lastEditable(ctx), variants(ctx)[2].length);
+  press(ctx, { key: 'Enter' });
+  assert.deepEqual(types(ctx), ['h1', 'p', 'code', 'p'], 'Enter on the empty last line leaves the code');
+  assert.equal(variants(ctx)[2], 'if (a || b) { go(); }');
+  assert.equal(ctx.doc.activeElement, lastEditable(ctx), 'the caret is in the paragraph after it');
+
+  assert.match(working(ctx), /\n```js\nif \(a \|\| b\) \{ go\(\); \}\n```\n/);
+  assert.match(ctx.Core.serializeCleanMarkdown(ctx.App.getDoc()), /```js\nif \(a \|\| b\) \{ go\(\); \}\n```/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: in a code block, Markdown and typography stay as typed and no format applies; Backspace at its start makes it a paragraph', async function () {
+  var ctx = open();
+  openDraft(ctx, 'Intro.\n\n```\nx = "a" -- *b*\n```');
+  var code = editableWith(ctx, 'x = ');
+  assert.equal(code.textContent, 'x = "a" -- *b*\n', 'the code shows as it is, the last line break the page\'s own');
+  assert.equal(code.querySelector('em'), null);
+  typeInto(ctx, code, 'x = "a" -- *b* https://example.com ');
+  assert.equal(variants(ctx)[1], 'x = "a" -- *b* https://example.com ', 'no curly quotes, dashes or links in code');
+  place(ctx, 'example', true);
+  assert.equal(shown(ctx, 'selectionToolbar'), false, 'no format toolbar inside code');
+  caretAt(ctx, editables(ctx)[1], 0);
+  press(ctx, { key: 'Backspace' });
+  assert.deepEqual(types(ctx), ['p', 'p']);
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.deepEqual(types(ctx), ['p', 'code'], 'Undo brings the code back');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: the block menus make a paragraph code and back, its lines joined', async function () {
+  var ctx = open();
+  openDraft(ctx, '```\none\ntwo\n```\n\nAfter.');
+  var chip = ctx.doc.querySelector('.js-ctx-blk-type[data-type="code"]');
+  assert.ok(chip, 'the right-click menu has Code');
+  assert.ok(ctx.doc.querySelector('.js-blk-type[data-type="code"]'), 'and so does the paragraph menu');
+  place(ctx, 'After');
+  ctx.App.getState().contextTarget = { blockId: ctx.App.getDoc().blocks[1].id };
+  chip.click();
+  assert.deepEqual(types(ctx), ['code', 'code']);
+  ctx.App.getState().contextTarget = { blockId: ctx.App.getDoc().blocks[0].id };
+  ctx.doc.querySelector('.js-ctx-blk-type[data-type="p"]').click();
+  assert.deepEqual(types(ctx), ['p', 'code']);
+  assert.equal(variants(ctx)[0], 'one two');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: Tab nests a list item under the one above, up to three levels; Shift+Tab, Backspace and Enter on an empty item bring it back', async function () {
+  var ctx = open();
+  openDraft(ctx, '- nets\n\n- floats\n\n- ropes');
+  place(ctx, 'nets');
+  var first = press(ctx, { key: 'Tab' });
+  assert.equal(first.defaultPrevented, false, 'the first item has nothing to nest under, so Tab moves on as usual');
+  place(ctx, 'floats');
+  assert.equal(press(ctx, { key: 'Tab' }).defaultPrevented, true);
+  assert.deepEqual(levels(ctx), ['ul0', 'ul1', 'ul0']);
+  assert.equal(ctx.doc.activeElement.textContent, 'floats', 'the caret stays in the item');
+  place(ctx, 'ropes');
+  press(ctx, { key: 'Tab' });
+  press(ctx, { key: 'Tab' });
+  press(ctx, { key: 'Tab' });
+  assert.deepEqual(levels(ctx), ['ul0', 'ul1', 'ul2'], 'three levels at most');
+  assert.deepEqual(markers(ctx), ['•', '◦', '▪']);
+  assert.equal(ctx.doc.querySelectorAll('.wo-block')[2].getAttribute('data-indent'), '2');
+  assert.equal(body(ctx), '- nets\n\n    - floats\n\n        - ropes\n');
+  assert.equal(ctx.Core.serializeCleanMarkdown(ctx.App.getDoc()), '- nets\n    - floats\n        - ropes\n');
+
+  place(ctx, 'ropes');
+  press(ctx, { key: 'Tab', shiftKey: true });
+  assert.deepEqual(levels(ctx), ['ul0', 'ul1', 'ul1'], 'Shift+Tab, a level back');
+  caretAtEnd(ctx, editableWith(ctx, 'ropes'));
+  press(ctx, { key: 'Enter' });
+  assert.deepEqual(levels(ctx), ['ul0', 'ul1', 'ul1', 'ul1'], 'Enter keeps the level');
+  press(ctx, { key: 'Enter' });
+  assert.deepEqual(levels(ctx), ['ul0', 'ul1', 'ul1', 'ul0'], 'Enter on an empty nested item brings it back a level');
+  caretAt(ctx, editableWith(ctx, 'floats'), 0);
+  press(ctx, { key: 'Backspace' });
+  assert.deepEqual(levels(ctx), ['ul0', 'ul0', 'ul1', 'ul0'], 'Backspace at a nested item\'s start brings it back a level');
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.deepEqual(levels(ctx), ['ul0', 'ul1', 'ul1', 'ul0'], 'and Undo nests it again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: numbered items count per level, and a nested numbered list starts at 1', async function () {
+  var ctx = open();
+  openDraft(ctx, '1. cast off\n\n2. haul in\n\n3. come home');
+  place(ctx, 'haul');
+  press(ctx, { key: 'Tab' });
+  assert.deepEqual(markers(ctx), ['1.', '1.', '2.']);
+  assert.equal(body(ctx), '1. cast off\n\n    1. haul in\n\n2. come home\n');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: a numbered list typed from "3. " starts at 3, on the page, in the .md and the exports', async function () {
+  var ctx = open();
+  openDraft(ctx, '# Harbour\n\nStart.');
+  typeInto(ctx, enterAtEnd(ctx), '3. cast off');
+  typeInto(ctx, enterAtEnd(ctx), 'haul in');
+  assert.deepEqual(markers(ctx), ['', '', '3.', '4.']);
+  assert.match(working(ctx), /\n3\. cast off\n\n4\. haul in\n$/);
+  assert.match(ctx.Core.serializeCleanMarkdown(ctx.App.getDoc()), /\n3\. cast off\n4\. haul in\n$/);
+  assert.match(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc(), ctx.Core), /<ol start="3"><li>cast off<\/li><li>haul in<\/li><\/ol>/);
+  var first = editableWith(ctx, 'cast off');
+  caretAt(ctx, first, 0);
+  press(ctx, { key: 'Backspace' });
+  assert.deepEqual(markers(ctx), ['', '', '', '1.'], 'taken out of the list, the start goes with it');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: Strikethrough on the selection toolbar and the right-click menu strikes the words and takes it off again, with undo', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  place(ctx, 'gulls', true);
+  var btn = ctx.doc.getElementById('selStrikeBtn');
+  assert.equal(btn.getAttribute('aria-label'), 'Strikethrough');
+  btn.click();
+  assert.equal(variants(ctx)[1], 'The boats came in late and the ~~gulls~~ waited.');
+  var struck = editableWith(ctx, 'gulls').querySelector('s');
+  assert.equal(struck && struck.textContent, 'gulls', 'the page shows it struck through');
+  assert.equal(ctx.win.getSelection().toString(), 'gulls', 'the words stay selected');
+  btn.click();
+  assert.equal(variants(ctx)[1], 'The boats came in late and the gulls waited.', 'pressed again, it comes off');
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.equal(variants(ctx)[1], 'The boats came in late and the ~~gulls~~ waited.');
+
+  place(ctx, 'boats', true);
+  ctx.App.getState().contextTarget = { blockId: ctx.App.getDoc().blocks[1].id, selectionInfo: ctx.App.getState().selectionState };
+  ctx.doc.getElementById('ctxStrikeBtn').click();
+  assert.equal(variants(ctx)[1], 'The ~~boats~~ came in late and the ~~gulls~~ waited.');
+
+  var ed = editableWith(ctx, 'boats');
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }));
+  assert.equal(variants(ctx)[1], 'The ~~boats~~ came in late and the ~~gulls~~ waited.', 'editing keeps the Markdown');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: a bare address becomes a link once the space after it is typed; Ctrl+Z straight after takes back only the link', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  var ed = editableWith(ctx, 'Nets dried');
+  typeThenSpace(ctx, ed, 'Nets dried at https://example.com/harbour.');
+  assert.equal(variants(ctx)[2], 'Nets dried at [https://example.com/harbour](https://example.com/harbour). ');
+  var a = ed.querySelector('a.wo-link');
+  assert.equal(a && a.getAttribute('data-href'), 'https://example.com/harbour');
+  assert.equal(a.textContent, 'https://example.com/harbour', 'the full stop is not part of it');
+  assert.equal(ctx.win.getSelection().anchorNode.nodeValue, '. ', 'the caret is after the space');
+
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.equal(variants(ctx)[2], 'Nets dried at https://example.com/harbour. ', 'Undo leaves the address as typed');
+  assert.equal(editableWith(ctx, 'Nets dried').querySelector('a'), null);
+
+  typeThenSpace(ctx, editableWith(ctx, 'Nets dried'), 'See www.example.com');
+  assert.equal(variants(ctx)[2], 'See [www.example.com](https://www.example.com) ', 'www. addresses too, opened over https');
+  typeThenSpace(ctx, editableWith(ctx, 'boats'), 'Mail me at example.com');
+  assert.equal(variants(ctx)[1], 'Mail me at example.com ', 'a bare host is left alone');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('M2: a .md with every new format opens into its blocks and shows them', async function () {
+  var ctx = open();
+  openDraft(ctx, 'Was ~~late~~.\n\n```py\nprint(1)\n```\n\n5. five\n\n    - under');
+  assert.deepEqual(levels(ctx), ['p0', 'code0', 'ol0', 'ul1']);
+  assert.deepEqual(markers(ctx), ['', '', '5.', '◦']);
+  assert.equal(editableWith(ctx, 'late').querySelector('s').textContent, 'late');
+  assert.equal(editableWith(ctx, 'print').getAttribute('data-lang'), 'py');
+  await appDom.closeApp(ctx.dom);
+});

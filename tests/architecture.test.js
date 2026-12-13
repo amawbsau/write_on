@@ -50,6 +50,7 @@ var LOGIC_MODULES = {
   'src/focus-view.js': [],
   'src/line-nav.js': [],
   'src/links.js': [],
+  'src/md-formats.js': [],
   'src/view-mode.js': [],
   'src/writing-log.js': [],
   'src/writing-chain.js': [],

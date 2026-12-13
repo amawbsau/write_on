@@ -10,6 +10,7 @@
 (function (root) {
   'use strict';
 
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
   var SPAN = /^\{\.(marginnote|newthought)\}/;
   var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
   var NESTED_OPEN = /^:::\s*\S/;
@@ -156,18 +157,6 @@
     return [run(b.text), ''];
   }
 
-  function latexList(blocks, i, run) {
-    var env = blocks[i].type === 'ul' ? 'itemize' : 'enumerate';
-    var lines = ['\\begin{' + env + '}'];
-    var j = i;
-    while (j < blocks.length && blocks[j].type === blocks[i].type && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
-      lines.push('  \\item ' + run(blocks[j].text));
-      j += 1;
-    }
-    lines.push('\\end{' + env + '}', '');
-    return { lines: lines, next: j };
-  }
-
   function docTitle(doc, blocks, plain) {
     var title = String((doc && doc.title) || '').trim();
     if (title === 'Untitled') title = '';
@@ -177,13 +166,14 @@
 
   function usesMath(blocks, Core) {
     return blocks.some(function (b) {
-      return Core.parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
+      return b.type !== 'code' && Core.parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
     });
   }
 
-  function latexPreamble(kind, title, math, escape) {
+  function latexPreamble(kind, title, uses, escape) {
     var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
-    if (math) lines.push('\\usepackage{amsmath,amssymb}');
+    if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
+    if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
     lines.push('');
     if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -210,16 +200,17 @@
     var run = function (t) { return latex(t, Core.formatLatexRuns, TUFTE); };
     run.formatRuns = Core.formatLatexRuns;
     var headings = HEADINGS[kind] || HEADINGS.handout;
-    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, usesMath(blocks, Core), Core.escapeLatex);
+    var uses = { math: usesMath(blocks, Core), strike: Core.usesStrike(blocks) };
+    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Core.escapeLatex);
     var i = 0;
     while (i < blocks.length) {
       lines = lines.concat(fenceEdge(blocks, i, '\\begin{fullwidth}', '\\end{fullwidth}'));
-      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
-        var list = latexList(blocks, i, run);
+      if (Formats.isItem(blocks[i])) {
+        var list = Core.latexList(blocks, i, run);
         lines = lines.concat(list.lines);
         i = list.next;
       } else {
-        lines = lines.concat(latexBlock(blocks[i], run, headings));
+        lines = lines.concat(blocks[i].type === 'code' ? Core.latexCode(blocks[i]) : latexBlock(blocks[i], run, headings));
         i += 1;
       }
     }
@@ -278,22 +269,11 @@
 
   function htmlBlock(b, inline) {
     if (b.type === 'hr') return '<hr />';
+    if (b.type === 'code') return Formats.htmlCode(b);
     if (b.fullwidth && b.type === 'p') return '<p>' + inline(b.text, true) + '</p>';
     if (b.type === 'quote') return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
     var tag = HTML_TAGS[b.type] || 'p';
     return '<' + tag + '>' + inline(b.text) + '</' + tag + '>';
-  }
-
-  function htmlList(blocks, i, inline) {
-    var tag = blocks[i].type;
-    var lines = ['<' + tag + '>'];
-    var j = i;
-    while (j < blocks.length && blocks[j].type === tag && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
-      lines.push('<li>' + inline(blocks[j].text) + '</li>');
-      j += 1;
-    }
-    lines.push('</' + tag + '>');
-    return { lines: lines, next: j };
   }
 
   function imageMap(doc) {
@@ -322,9 +302,9 @@
     var i = 0;
     while (i < blocks.length) {
       body = body.concat(fenceEdge(blocks, i, '<div class="fullwidth">', '</div>').filter(Boolean));
-      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
-        var list = htmlList(blocks, i, inline);
-        body = body.concat(list.lines);
+      if (Formats.isItem(blocks[i])) {
+        var list = Formats.htmlList(blocks, i, inline, '\n');
+        body.push(list.text);
         i = list.next;
       } else {
         body.push(htmlBlock(blocks[i], inline));
