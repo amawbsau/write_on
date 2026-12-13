@@ -35120,7 +35120,20 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
       return false;
     }
     state.shownWordsTimer = setTimeout(clearShownWords, ShowWords.LASTS);
+    redrawWhenHandLoads();
     return true;
+  }
+
+  /**
+   * Outside Midnight blue the note is the first thing in Caveat, so the font may still be loading
+   * when the marks are first drawn: draw them again once it is in, sized for it (U8 follow-up).
+   */
+  function redrawWhenHandLoads() {
+    var shown = state.shownWords;
+    if (!document.fonts || !document.fonts.load) return;
+    document.fonts.load('22px Caveat').then(function () {
+      if (state.shownWords === shown && !drawShownWords()) clearShownWords();
+    }, function () {});
   }
 
   function clearShownWords() {
@@ -35172,19 +35185,29 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     svg.appendChild(rect);
   }
 
-  /** B's note, right-aligned before the bracket at the shown paragraph's first marked line. */
+  /**
+   * B's note, right-aligned before the bracket at the shown paragraph's first marked line. It ends
+   * 36 px left of the text (the bracket's 6 and its own 30), so at its widest it starts at the
+   * page's edge (U8 follow-up: it was 2 px past it).
+   */
   function shownWordsNote(box, text, span, room) {
     var note = document.createElement('p');
     note.className = 'wo-shown-note';
     note.textContent = text;
     note.style.left = (span.left - 30) + 'px';
     note.style.top = (span.top - 4) + 'px';
-    note.style.maxWidth = Math.max(60, room - 34) + 'px';
+    note.style.maxWidth = Math.max(60, room - 36) + 'px';
     box.appendChild(note);
+    return note;
   }
 
-  /** Measure and draw the marks; false when none of the words are on the page. */
-  function drawShownWords() {
+  /** Whether a note is on the page: a word wider than the margin can push it past the edge. */
+  function noteOnPage(note, pageLeft) {
+    return note.getBoundingClientRect().left >= pageLeft - 0.5;
+  }
+
+  /** Measure and draw the marks, A when asked; false when none of the words are on the page. */
+  function drawShownWords(onlyA) {
     var box = el('shownWords');
     var shown = state.shownWords;
     box.innerHTML = '';
@@ -35193,8 +35216,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     var places = shownWordsPlaces(shown, origin);
     if (!places.length) return false;
     var current = places.filter(function (p) { return p.id === shown.target; })[0] || places[0];
-    var room = current.edge - Math.max(0, el('pageContainer').getBoundingClientRect().left);
-    var layout = ShowWords.layout(room);
+    var pageLeft = Math.max(0, el('pageContainer').getBoundingClientRect().left);
+    var room = current.edge - pageLeft;
+    var layout = onlyA ? 'A' : ShowWords.layout(room);
     box.setAttribute('data-layout', layout);
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'wo-shown-svg');
@@ -35210,8 +35234,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
       svgPath(svg, MarginNotes.bracket(span), 'wo-shown-bracket');
       p.span = span;
     });
-    if (layout === 'B') shownWordsNote(box, ShowWords.note(shown.words, count), current.span, room);
-    return true;
+    if (layout !== 'B') return true;
+    // A note that can't fit in the margin isn't drawn off the page: the marks are A instead.
+    return noteOnPage(shownWordsNote(box, ShowWords.note(shown.words, count), current.span, room), pageLeft) || drawShownWords(true);
   }
 
   /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */

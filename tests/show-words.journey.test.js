@@ -162,6 +162,34 @@ test('at desktop width, in all five themes, Show me on a repeated opener draws B
   }
 });
 
+// U8 follow-up (slice U7): the note was capped at the room less 34 px but ends 36 px left of the
+// text, so at its widest it started 2 px off the page. It reaches that width while Caveat is still
+// loading (outside Midnight the note is the first thing in Caveat), which made the test above fail
+// now and then. A note at its widest, here forced by a wide face, stays on the page, or the marks
+// fall back to A.
+test('a note too wide for the margin is never drawn off the page: it fits, or the marks are A', async function () {
+  for (var t = 0; t < THEMES.length; t += 1) {
+    var where = THEMES[t] + ': ';
+    var s = await openDraft(THEMES[t], { width: 1280, height: 860 }, OPENER);
+    try {
+      await s.page.addStyleTag({ content: '.wo-shown-note { font-family: monospace !important; font-size: 30px !important; }' });
+      await showMe(s.page, 'opens 2 sentences');
+      var m = await lookAtMarks(s.page, 'You');
+      var pageLeft = await s.page.evaluate(function () { return Math.max(0, document.getElementById('pageContainer').getBoundingClientRect().left); });
+      if (m.layout === 'B') {
+        assert.ok(m.note.rect.left >= pageLeft - 0.5, where + 'the note is on the page: ' + m.note.rect.left + ' from ' + pageLeft);
+      } else {
+        assert.equal(m.layout, 'A', where + 'A when the note has no room');
+        assert.equal(m.note, null, where + 'and no note');
+      }
+      assertFillsOnWords(m, where);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  }
+});
+
 test('a word used often is marked in each paragraph, B, and the marks follow a resize to A', async function () {
   var s = await openDraft('light', { width: 1280, height: 860 }, HARBOUR);
   try {
