@@ -414,6 +414,11 @@
     renderSaveStatus();
   }
 
+  /** The name of the file the draft is kept in, or '' (the save status names it, slice U10). */
+  function savedFile(doc) {
+    return doc && doc.filePath ? baseName(doc.filePath) : '';
+  }
+
   async function saveToStorage() {
     var doc = activeDoc();
     if (doc) {
@@ -443,10 +448,9 @@
 
     if (localOk || idbOk) {
       state.saveFailed = false;
-      showSave(localOk ? 'saved' : 'recovery', doc && doc.filePath
-        ? baseName(doc.filePath)
-        : (localOk ? 'Saved locally' : 'Saved to recovery store'), localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.',
-      { at: Date.now(), file: doc && doc.filePath ? baseName(doc.filePath) : '' });
+      var file = savedFile(doc);
+      showSave(localOk ? 'saved' : 'recovery', file || (localOk ? 'Saved locally' : 'Saved to recovery store'),
+        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
       syncScriptableState();
       syncSoon();
       return true;
@@ -5905,12 +5909,7 @@
         ev.stopPropagation();
         activateAltOptionInPlace(idx);
       });
-      // Return in a word's or a sentence's take opens the new take line (slice U10); a paragraph's
-      // take is a textarea, where Return still breaks the line.
-      if (target.mode !== 'block') {
-        input.addEventListener('keydown', returnToNewTake);
-        input.addEventListener('beforeinput', returnToNewTake);
-      }
+      bindTakeReturn(input, target.mode);
       input.addEventListener('input', function () {
         if (target.mode === 'block') autoSizeAltTextarea(input);
         else input.size = Math.max(3, input.value.length + 1);
@@ -5994,6 +5993,16 @@
       setTimeout(function () { state.heldEnter = false; }, 0);
     }
     return Alternatives.isReturn(ev, state.heldEnter);
+  }
+
+  /**
+   * Return in a word's or a sentence's take opens the new take line (slice U10); a paragraph's
+   * take is a textarea, where Return still breaks the line.
+   */
+  function bindTakeReturn(input, mode) {
+    if (mode === 'block') return;
+    input.addEventListener('keydown', returnToNewTake);
+    input.addEventListener('beforeinput', returnToNewTake);
   }
 
   /** Return in a word's or a sentence's take: the caret goes to the new take line under the takes. */
