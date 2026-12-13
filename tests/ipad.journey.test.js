@@ -314,3 +314,51 @@ test('the page carries the home-screen app\'s status bar style, an embedded touc
     }
   });
 });
+
+// Slice T1 (issue #63): on an iPad, a tap on the floating selection toolbar runs the button once.
+// Each button keeps the selection by cancelling touchstart, which also cancels the tap's click.
+var TOOLBAR_TAPS = [
+  ['selAltBtn', '+ Alt makes an alternative', function (o) { return o.text === 'Walking {clears || clears} the head'; }],
+  ['selSuggestBtn', '?? suggests alternatives', function (o) { return /^Walking \{clears \|\| [^{}]+\} the head$/.test(o.text); }],
+  ['selGhostBtn', 'Ghost ghosts the selection', function (o) { return o.text === 'Walking {~~clears~~} the head'; }],
+  ['selOverflowBtn', '→ Overflow sweeps it to the overflow', function (o) { return o.text === 'Walking the head' && o.swept === 1; }],
+  ['selBoldBtn', 'B bolds it', function (o) { return o.text === 'Walking **clears** the head'; }],
+  ['selItalicBtn', 'I italicises it', function (o) { return o.text === 'Walking *clears* the head'; }],
+  ['selMathBtn', '∑ makes it an equation', function (o) { return o.text === 'Walking $clears$ the head'; }],
+  ['selMoreBtn', '••• opens the menu', function (o) { return o.text === 'Walking clears the head' && o.menu; }]
+];
+
+TOOLBAR_TAPS.forEach(function (t) {
+  test('by touch on an iPad, tapping the selection toolbar\'s ' + t[1] + ', once', async function () {
+    var s = await openIpad(IPAD[0], { touch: true });
+    try {
+      await s.page.evaluate(function () {
+        var doc = window.WriteOnApp.getDoc();
+        doc.blocks = [window.WriteOnCore.createBlock('p', ['Walking clears the head'])];
+        window.WriteOnApp.switchDraft(doc.id);
+        var ed = document.querySelector('.wo-editable');
+        ed.focus();
+        var r = document.createRange();
+        r.setStart(ed.firstChild, 8);
+        r.setEnd(ed.firstChild, 14);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(r);
+      });
+      await s.page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+      await s.page.tap('#' + t[0]);
+      await s.page.waitForTimeout(150);
+      var after = await s.page.evaluate(function () {
+        var doc = window.WriteOnApp.getDoc();
+        return {
+          text: doc.blocks.map(function (b) { return b.variants[0]; }).join('\n'),
+          swept: (doc.overflow || []).filter(function (o) { return o.text === 'clears'; }).length,
+          menu: !document.getElementById('contextMenu').classList.contains('wo-hidden')
+        };
+      });
+      assert.ok(t[2](after), t[1] + ': ' + JSON.stringify(after));
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
