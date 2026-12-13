@@ -150,7 +150,7 @@
         </button>
 
         <!-- The hosted app only (src/account.js): shown when Write_On's own server serves the page. -->
-        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
+        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, account settings, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
 
         <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -951,7 +951,7 @@
       </div>
     </div>
 
-    <!-- The hosted app's account (docs/adr/0006, W4a): sign in, register from an invitation, recovery codes, invitations -->
+    <!-- The hosted app's account (docs/adr/0006, W4a, W8p): sign in, register from an invitation, recovery codes, invitations, account settings -->
     <div id="accountModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="accountHeading">
       <div class="wo-modal wo-account-modal">
         <div class="wo-modal-head">
@@ -999,7 +999,10 @@
           <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
             <p>Signed in as <strong id="accountUserName"></strong>.</p>
             <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
-            <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+            <div class="wo-account-actions">
+              <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+              <button id="accountSettingsBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Account settings</button>
+            </div>
             <div id="accountAdmin" class="wo-account-admin wo-hidden">
               <h3>Invitations</h3>
               <p>Invite someone with a link. It works once, for seven days.</p>
@@ -1011,6 +1014,37 @@
               </div>
               <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
             </div>
+          </section>
+
+          <!-- Account settings (W8p): passkeys, new recovery codes, the export, signing out everywhere, deleting the account -->
+          <section data-account-view="settings" class="wo-account-view wo-hidden" aria-labelledby="accountSettingsHeading">
+            <h3 id="accountSettingsHeading" tabindex="-1">Account settings</h3>
+            <h4>Passkeys</h4>
+            <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
+            <h4>Recovery codes</h4>
+            <p id="accountCodesLeft"></p>
+            <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
+            <h4>Your drafts</h4>
+            <p>Every draft kept on the server, with every version, in one file.</p>
+            <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export all drafts</a>
+            <h4>Signing out</h4>
+            <p>Ends every session of yours, on this device too. Drafts on each device stay there.</p>
+            <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
+            <h4>Deleting the account</h4>
+            <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+            <button id="accountDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete the account…</button>
+            <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
+              <p id="accountConfirmText"></p>
+              <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
+                <label for="accountConfirmName">Your name, as it shows here</label>
+                <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="wo-account-actions">
+                <button id="accountConfirmCancelBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Cancel</button>
+                <button id="accountConfirmBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button"></button>
+              </div>
+            </div>
+            <button id="accountSettingsBackBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Back</button>
           </section>
         </div>
       </div>

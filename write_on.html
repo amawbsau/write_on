@@ -6889,6 +6889,26 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   padding: 4px 0;
 }
 
+/* Account settings (W8p): headings for each part, and the confirmation row. */
+.wo-account-view h4 {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+
+.wo-account-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+}
+
+.wo-account-confirm p {
+  margin: 0;
+}
+
 #accountBtn {
   max-width: 160px;
   overflow: hidden;
@@ -7165,7 +7185,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         </button>
 
         <!-- The hosted app only (src/account.js): shown when Write_On's own server serves the page. -->
-        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
+        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, account settings, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
 
         <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -7966,7 +7986,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       </div>
     </div>
 
-    <!-- The hosted app's account (docs/adr/0006, W4a): sign in, register from an invitation, recovery codes, invitations -->
+    <!-- The hosted app's account (docs/adr/0006, W4a, W8p): sign in, register from an invitation, recovery codes, invitations, account settings -->
     <div id="accountModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="accountHeading">
       <div class="wo-modal wo-account-modal">
         <div class="wo-modal-head">
@@ -8014,7 +8034,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
             <p>Signed in as <strong id="accountUserName"></strong>.</p>
             <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
-            <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+            <div class="wo-account-actions">
+              <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+              <button id="accountSettingsBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Account settings</button>
+            </div>
             <div id="accountAdmin" class="wo-account-admin wo-hidden">
               <h3>Invitations</h3>
               <p>Invite someone with a link. It works once, for seven days.</p>
@@ -8026,6 +8049,37 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               </div>
               <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
             </div>
+          </section>
+
+          <!-- Account settings (W8p): passkeys, new recovery codes, the export, signing out everywhere, deleting the account -->
+          <section data-account-view="settings" class="wo-account-view wo-hidden" aria-labelledby="accountSettingsHeading">
+            <h3 id="accountSettingsHeading" tabindex="-1">Account settings</h3>
+            <h4>Passkeys</h4>
+            <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
+            <h4>Recovery codes</h4>
+            <p id="accountCodesLeft"></p>
+            <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
+            <h4>Your drafts</h4>
+            <p>Every draft kept on the server, with every version, in one file.</p>
+            <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export all drafts</a>
+            <h4>Signing out</h4>
+            <p>Ends every session of yours, on this device too. Drafts on each device stay there.</p>
+            <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
+            <h4>Deleting the account</h4>
+            <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+            <button id="accountDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete the account…</button>
+            <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
+              <p id="accountConfirmText"></p>
+              <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
+                <label for="accountConfirmName">Your name, as it shows here</label>
+                <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="wo-account-actions">
+                <button id="accountConfirmCancelBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Cancel</button>
+                <button id="accountConfirmBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button"></button>
+              </div>
+            </div>
+            <button id="accountSettingsBackBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Back</button>
           </section>
         </div>
       </div>
@@ -21984,7 +22038,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
  * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
  * CSRF check asks for), the passkey ceremonies, recovery codes, signing out, and an admin's
- * invitations. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
+ * invitations; and the account's own settings (slice W8p): its passkeys, new recovery codes, signing
+ * out everywhere, the export and deleting the account. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
  * Opened as a file the page asks nothing (mayBeHosted), and it never names an origin: every call is
  * to the page's own.
  */
@@ -22006,6 +22061,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     admin_only: 'Only an admin can do that.',
     not_signed_in: 'You’ve been signed out. Sign in again.',
     invitation_used: 'That invitation has been used, so it stays as the record of who joined.',
+    last_passkey: 'That’s your only passkey, so it stays: without it you could sign in only with a recovery code.',
+    last_admin: 'You’re the only admin, so the account stays: invite another admin first.',
+    confirm_required: 'Type your name exactly as it shows here to delete the account.',
     NotAllowedError: 'The passkey was cancelled or timed out.',
     InvalidStateError: 'This device already has a passkey for this account.',
     NotSupportedError: 'This browser can’t use passkeys here.',
@@ -22180,6 +22238,66 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
+  // Account settings (W8p; server/README.md, "Account and admin"). A failure also says whether the
+  // session has ended (401), so the page can fall back to signed out.
+
+  var EXPORT_ROUTE = '/api/account/export';
+
+  function settled(result, want) {
+    var r = outcome(result, want);
+    if (!r.ok) r.signedOut = result.status === 401;
+    return r;
+  }
+
+  /** { ok, user, passkeys: [{ id, createdAt, usedAt }], recoveryCodesLeft }. */
+  function settings(api) {
+    return api.get('/api/account').then(function (r) { return settled(r, 200); });
+  }
+
+  /** Removes one passkey: { ok, passkeys } (how many are left); never the last. */
+  function removePasskey(api, id) {
+    return api.del('/api/account/passkey?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
+  }
+
+  /** Ten new codes, the old ones gone: { ok, recoveryCodes }, shown once and never kept. */
+  function newRecoveryCodes(api) {
+    return api.post('/api/account/recovery-codes').then(function (r) { return settled(r, 200); });
+  }
+
+  /** Ends every session of the person, this one too: { ok, signedOut }. */
+  function signOutEverywhere(api) {
+    return api.post('/api/account/signout-everywhere').then(function (r) { return settled(r, 200); });
+  }
+
+  /** Deletes the account and its drafts on the server, confirmed by the account's name: { ok, deleted }. */
+  function deleteAccount(api, name) {
+    var trimmed = String(name || '').trim();
+    if (!trimmed) return Promise.resolve(Object.assign(failed(FAILURES.confirm_required), { signedOut: false }));
+    return api.del('/api/account', { confirm: trimmed }).then(function (r) { return settled(r, 200); });
+  }
+
+  /** Whether what was typed names the account, so deleting it may go ahead. */
+  function namesAccount(typed, user) {
+    return Boolean(user) && String(typed || '').trim() === user.name;
+  }
+
+  function passkeyDetail(item) {
+    return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');
+  }
+
+  /** The passkeys by number and dates (their ids mean nothing to a person); the only one can't be removed. */
+  function passkeyRows(list) {
+    var all = list || [];
+    return all.map(function (item, i) {
+      return { id: item.id, label: 'Passkey ' + (i + 1), detail: passkeyDetail(item), canRemove: all.length > 1 };
+    });
+  }
+
+  function codesLeftText(n) {
+    if (!n) return 'No recovery codes left: make new ones, or you can sign in only with a passkey.';
+    return n + (n === 1 ? ' recovery code left.' : ' recovery codes left.');
+  }
+
   // WebAuthn's JSON forms. Browsers with PublicKeyCredential.parse*FromJSON and toJSON use them;
   // for those without, the same conversion by hand (ADR 0006: no library in the page).
 
@@ -22277,6 +22395,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     buttonLabel: buttonLabel,
     codesText: codesText,
     invitationRows: invitationRows,
+    EXPORT_ROUTE: EXPORT_ROUTE,
+    settings: settings,
+    removePasskey: removePasskey,
+    newRecoveryCodes: newRecoveryCodes,
+    signOutEverywhere: signOutEverywhere,
+    deleteAccount: deleteAccount,
+    namesAccount: namesAccount,
+    passkeyRows: passkeyRows,
+    codesLeftText: codesLeftText,
     toBase64url: toBase64url,
     fromBase64url: fromBase64url,
     creationOptions: creationOptions,
@@ -35377,7 +35504,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * ------------------------------------------------------------------------*/
 
   var Account = globalThis.WriteOnAccount;
-  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut' };
+  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null };
 
   function accountKeys() {
     var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
@@ -35404,6 +35531,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('accountUserName').textContent = account.user ? account.user.name : '';
     var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
     el('accountAdmin').classList.toggle('wo-hidden', !admin);
+    hideAccountConfirm();
     if (admin) loadInvitations();
   }
 
@@ -35447,16 +35575,21 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
       if (!r.ok) return accountFailed(r);
       account.invitation = null;
-      account.codes = r.recoveryCodes;
-      el('accountCodesList').innerHTML = '';
-      r.recoveryCodes.forEach(function (code) {
-        var li = document.createElement('li');
-        li.textContent = code;
-        el('accountCodesList').appendChild(li);
-      });
+      showRecoveryCodes(r.recoveryCodes);
       setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
       becomeSignedIn(r.user, 'codes');
       return true;
+    });
+  }
+
+  /** Recovery codes, shown once (at registration, or when new ones are made) and never stored. */
+  function showRecoveryCodes(codes) {
+    account.codes = codes;
+    el('accountCodesList').innerHTML = '';
+    codes.forEach(function (code) {
+      var li = document.createElement('li');
+      li.textContent = code;
+      el('accountCodesList').appendChild(li);
     });
   }
 
@@ -35478,14 +35611,19 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
+  /** This page is signed out (by sign-out, sign-out everywhere, deletion or an ended session). */
+  function signedOutHere(message) {
+    account.user = null;
+    stopSync();
+    renderAccountButton();
+    setAccountStatus(message);
+    showAccountView('signedOut');
+  }
+
   function signOutOfAccount() {
     return Account.signOut(account.api).then(function (r) {
       if (!r.ok) return accountFailed(r);
-      account.user = null;
-      stopSync();
-      renderAccountButton();
-      setAccountStatus('Signed out. Your drafts are still here, on this device.');
-      showAccountView('signedOut');
+      signedOutHere('Signed out. Your drafts are still here, on this device.');
       return true;
     });
   }
@@ -35558,10 +35696,159 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
+  /* Account settings (W8p; logic in src/account.js): the person's passkeys, new recovery codes,
+   * the export, signing out everywhere and deleting the account. Each change that can't be undone
+   * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
+
+  function settingsFailed(r) {
+    if (r.signedOut) signedOutHere(r.message);
+    else setAccountStatus(r.message);
+    return false;
+  }
+
+  function renderPasskeys(list) {
+    var ul = el('accountPasskeys');
+    ul.innerHTML = '';
+    Account.passkeyRows(list).forEach(function (row) {
+      var li = document.createElement('li');
+      var text = document.createElement('span');
+      text.textContent = row.label + ': ' + row.detail;
+      li.appendChild(text);
+      if (row.canRemove) {
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        remove.textContent = 'Remove';
+        remove.setAttribute('data-remove-passkey', row.id);
+        remove.setAttribute('aria-label', 'Remove: ' + row.label + ', ' + row.detail);
+        li.appendChild(remove);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function loadAccountSettings() {
+    return Account.settings(account.api).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      renderPasskeys(r.passkeys);
+      el('accountCodesLeft').textContent = Account.codesLeftText(r.recoveryCodesLeft);
+      return true;
+    });
+  }
+
+  function openAccountSettings() {
+    setAccountStatus('');
+    el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
+    el('accountPasskeys').innerHTML = '';
+    el('accountCodesLeft').textContent = '';
+    showAccountView('settings');
+    el('accountSettingsHeading').focus();
+    return loadAccountSettings();
+  }
+
+  function closeAccountSettings() {
+    setAccountStatus('');
+    showAccountView('signedIn');
+    el('accountSettingsBtn').focus();
+  }
+
+  function removeAccountPasskey(id) {
+    return Account.removePasskey(account.api, id).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      setAccountStatus('Passkey removed: it no longer signs you in.');
+      return loadAccountSettings();
+    });
+  }
+
+  function makeNewRecoveryCodes() {
+    return Account.newRecoveryCodes(account.api).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      showRecoveryCodes(r.recoveryCodes);
+      setAccountStatus('Your new recovery codes: the old ones no longer work.');
+      showAccountView('codes');
+      el('accountCodesHeading').focus();
+      return true;
+    });
+  }
+
+  function signOutEverywhere() {
+    return Account.signOutEverywhere(account.api).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      signedOutHere('Signed out everywhere, on this device too. Your drafts are still here.');
+      el('accountSignInBtn').focus();
+      return true;
+    });
+  }
+
+  function deleteTheAccount(name) {
+    return Account.deleteAccount(account.api, name).then(function (r) {
+      if (!r.ok) return settingsFailed(r);
+      signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
+      el('accountSignInBtn').focus();
+      return true;
+    });
+  }
+
+  var ACCOUNT_CONFIRMS = {
+    passkey: { text: 'Remove this passkey? The device that holds it won’t sign you in any more.', action: 'Remove it', run: removeAccountPasskey },
+    codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
+    remove: { text: 'Delete your account and everything of it on the server? This can’t be undone. Type your name to confirm.', action: 'Delete the account', run: deleteTheAccount, name: true }
+  };
+
+  function askAccountConfirm(kind, id) {
+    var ask = ACCOUNT_CONFIRMS[kind];
+    account.confirm = { kind: kind, id: id };
+    setAccountStatus('');
+    el('accountConfirmText').textContent = ask.text;
+    el('accountConfirmBtn').textContent = ask.action;
+    el('accountConfirmNameRow').classList.toggle('wo-hidden', !ask.name);
+    el('accountConfirmName').value = '';
+    el('accountConfirmBtn').disabled = Boolean(ask.name);
+    el('accountConfirm').classList.remove('wo-hidden');
+    el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+  }
+
+  function hideAccountConfirm() {
+    account.confirm = null;
+    el('accountConfirm').classList.add('wo-hidden');
+  }
+
+  function confirmAccountAction() {
+    var asked = account.confirm;
+    var name = el('accountConfirmName').value;
+    hideAccountConfirm();
+    if (!asked) return Promise.resolve(false);
+    var ask = ACCOUNT_CONFIRMS[asked.kind];
+    return ask.run(ask.name ? name : asked.id);
+  }
+
+  function cancelAccountConfirm() {
+    hideAccountConfirm();
+    el('accountSettingsHeading').focus();
+  }
+
+  function bindAccountSettings() {
+    el('accountSettingsBtn').addEventListener('click', openAccountSettings);
+    el('accountSettingsBackBtn').addEventListener('click', closeAccountSettings);
+    el('accountPasskeys').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-remove-passkey]');
+      if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
+    });
+    el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
+    el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
+    el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
+    el('accountConfirmName').addEventListener('input', function () {
+      el('accountConfirmBtn').disabled = !Account.namesAccount(el('accountConfirmName').value, account.user);
+    });
+    el('accountConfirmBtn').addEventListener('click', confirmAccountAction);
+    el('accountConfirmCancelBtn').addEventListener('click', cancelAccountConfirm);
+  }
+
   /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
   function startAccount() {
     if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
     bindAccount();
+    bindAccountSettings();
     bindServerHistory();
     bindStoredAiKeys();
     account.api = Account.client(fetch.bind(window));

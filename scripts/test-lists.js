@@ -118,6 +118,7 @@ var DOM = [
   'tests/left-off.e2e.test.js',
   'tests/starter.e2e.test.js',
   'tests/account.e2e.test.js',
+  'tests/account-settings.e2e.test.js',
   'tests/sync.e2e.test.js',
   'tests/history.e2e.test.js',
   'tests/ai-keys.e2e.test.js'
@@ -130,7 +131,7 @@ module.exports = {
   // The built write_on.html in jsdom (npm run test:dom): a short smoke set, not the journeys again
   // (docs/adr/0007-run-each-check-once.md).
   SMOKE: ['tests/built-page.smoke.test.js'],
-  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js', 'tests/ai-keys.journey.test.js', 'tests/read-aloud.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/account-settings.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js', 'tests/ai-keys.journey.test.js', 'tests/read-aloud.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']
