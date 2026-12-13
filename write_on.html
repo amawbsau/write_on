@@ -15273,6 +15273,22 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return i === -1 ? 0 : i;
   }
 
+  /**
+   * Which match is current after the page changes under an open search: the one nearest the
+   * previous current match in its paragraph and take, else the next after it (wrapping to the
+   * first); 0 with no previous match, -1 when none are left.
+   */
+  function keep(matches, previous) {
+    if (!matches.length) return -1;
+    if (!previous) return 0;
+    var best = -1;
+    matches.forEach(function (m, i) {
+      if (m.blockId !== previous.blockId || m.variant !== previous.variant) return;
+      if (best === -1 || Math.abs(m.start - previous.start) < Math.abs(matches[best].start - previous.start)) best = i;
+    });
+    return best !== -1 ? best : indexAfter(matches, previous, 0);
+  }
+
   /** The next match after Next (+1) or Previous (-1), wrapping; -1 when there is none. */
   function step(index, delta, count) {
     if (!count) return -1;
@@ -15295,6 +15311,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     find: find,
     replace: replace,
     indexAfter: indexAfter,
+    keep: keep,
     step: step,
     countLabel: countLabel,
     pagePlace: pagePlace,
@@ -20119,6 +20136,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     syncFocusSaved();
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
+    scheduleFindRefresh();
   }
 
   function mergeLoadedSettings(parsedSettings) {
@@ -27997,9 +28015,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   /**
    * Mark the current match's words, and the others more quietly, with the CSS Custom Highlight
-   * API; without it, select the current match's words.
+   * API; without it, select the current match's words (unless `stay`: the author is typing).
    */
-  function paintFindMatches() {
+  function paintFindMatches(stay) {
     var registry = window.CSS && window.CSS.highlights;
     var current = [];
     var others = [];
@@ -28013,25 +28031,44 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (!finder.matches.length) return;
       registry.set('wo-find-current', highlightOf(current));
       registry.set('wo-find-match', highlightOf(others));
-    } else if (current.length) {
+    } else if (current.length && !stay) {
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(current[0]);
     }
   }
 
-  /** Mark the current match and its block, bring it into view, and say which one it is. */
-  function showFindMatch() {
+  /** Mark the current match and its block, bring it into view (unless `stay`), and say which one it is. */
+  function showFindMatch(stay) {
     Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
       n.classList.remove('wo-find-current');
     });
     el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
-    paintFindMatches();
+    paintFindMatches(stay);
     var m = finder.matches[finder.index];
     var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
     if (!node) return;
     node.classList.add('wo-find-current');
-    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+    if (!stay && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  }
+
+  var FIND_REFRESH_MS = 250;
+
+  /** With the find bar open, search again once the author pauses: the count and highlights follow the page. */
+  function scheduleFindRefresh() {
+    if (el('findBar').classList.contains('wo-hidden')) return;
+    clearTimeout(finder.refreshTimer);
+    finder.refreshTimer = setTimeout(refreshFind, FIND_REFRESH_MS);
+  }
+
+  /** Search the changed page again, keeping the current match, without moving the page or the caret. */
+  function refreshFind() {
+    var doc = activeDoc();
+    if (!doc || el('findBar').classList.contains('wo-hidden')) return;
+    var previous = finder.matches[finder.index];
+    finder.matches = Find.find(doc.blocks, el('findInput').value, findOptions());
+    finder.index = Find.keep(finder.matches, previous);
+    showFindMatch(true);
   }
 
   /** Search the draft again; the current match is the first one in startBlockId, if given. */

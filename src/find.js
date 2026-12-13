@@ -283,6 +283,22 @@
     return i === -1 ? 0 : i;
   }
 
+  /**
+   * Which match is current after the page changes under an open search: the one nearest the
+   * previous current match in its paragraph and take, else the next after it (wrapping to the
+   * first); 0 with no previous match, -1 when none are left.
+   */
+  function keep(matches, previous) {
+    if (!matches.length) return -1;
+    if (!previous) return 0;
+    var best = -1;
+    matches.forEach(function (m, i) {
+      if (m.blockId !== previous.blockId || m.variant !== previous.variant) return;
+      if (best === -1 || Math.abs(m.start - previous.start) < Math.abs(matches[best].start - previous.start)) best = i;
+    });
+    return best !== -1 ? best : indexAfter(matches, previous, 0);
+  }
+
   /** The next match after Next (+1) or Previous (-1), wrapping; -1 when there is none. */
   function step(index, delta, count) {
     if (!count) return -1;
@@ -305,6 +321,7 @@
     find: find,
     replace: replace,
     indexAfter: indexAfter,
+    keep: keep,
     step: step,
     countLabel: countLabel,
     pagePlace: pagePlace,

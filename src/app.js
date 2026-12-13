@@ -364,6 +364,7 @@
     syncFocusSaved();
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
+    scheduleFindRefresh();
   }
 
   function mergeLoadedSettings(parsedSettings) {
@@ -8242,9 +8243,9 @@
 
   /**
    * Mark the current match's words, and the others more quietly, with the CSS Custom Highlight
-   * API; without it, select the current match's words.
+   * API; without it, select the current match's words (unless `stay`: the author is typing).
    */
-  function paintFindMatches() {
+  function paintFindMatches(stay) {
     var registry = window.CSS && window.CSS.highlights;
     var current = [];
     var others = [];
@@ -8258,25 +8259,44 @@
       if (!finder.matches.length) return;
       registry.set('wo-find-current', highlightOf(current));
       registry.set('wo-find-match', highlightOf(others));
-    } else if (current.length) {
+    } else if (current.length && !stay) {
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(current[0]);
     }
   }
 
-  /** Mark the current match and its block, bring it into view, and say which one it is. */
-  function showFindMatch() {
+  /** Mark the current match and its block, bring it into view (unless `stay`), and say which one it is. */
+  function showFindMatch(stay) {
     Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
       n.classList.remove('wo-find-current');
     });
     el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
-    paintFindMatches();
+    paintFindMatches(stay);
     var m = finder.matches[finder.index];
     var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
     if (!node) return;
     node.classList.add('wo-find-current');
-    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+    if (!stay && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  }
+
+  var FIND_REFRESH_MS = 250;
+
+  /** With the find bar open, search again once the author pauses: the count and highlights follow the page. */
+  function scheduleFindRefresh() {
+    if (el('findBar').classList.contains('wo-hidden')) return;
+    clearTimeout(finder.refreshTimer);
+    finder.refreshTimer = setTimeout(refreshFind, FIND_REFRESH_MS);
+  }
+
+  /** Search the changed page again, keeping the current match, without moving the page or the caret. */
+  function refreshFind() {
+    var doc = activeDoc();
+    if (!doc || el('findBar').classList.contains('wo-hidden')) return;
+    var previous = finder.matches[finder.index];
+    finder.matches = Find.find(doc.blocks, el('findInput').value, findOptions());
+    finder.index = Find.keep(finder.matches, previous);
+    showFindMatch(true);
   }
 
   /** Search the draft again; the current match is the first one in startBlockId, if given. */

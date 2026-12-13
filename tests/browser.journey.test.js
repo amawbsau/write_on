@@ -757,6 +757,42 @@ test('after Next, the highlighted range is the match, in the paragraph the count
   }
 });
 
+test('with the find bar open, typing in the page redraws the highlights, and the caret stays in the page', async function () {
+  var s = await openApp();
+  try {
+    await s.page.evaluate(function () {
+      var App = window.WriteOnApp;
+      var doc = window.WriteOnCore.parseWorkingMarkdown('# The harbour\n\nThe boats came home.', { title: 'Harbour' });
+      App.getState().docs.unshift(doc);
+      App.switchDraft(doc.id);
+    });
+    await s.page.keyboard.press('Control+f');
+    await s.page.keyboard.type('harbour');
+    assert.equal(await s.page.textContent('#findCount'), '1 of 1');
+    await s.page.click('#editorContainer .wo-block:nth-child(2) .wo-editable');
+    await s.page.keyboard.press('End');
+    await s.page.keyboard.type(' To the harbour.');
+    await s.page.waitForFunction(function () { return document.getElementById('findCount').textContent === '1 of 2'; });
+    var seen = await s.page.evaluate(function () {
+      var others = Array.from(CSS.highlights.get('wo-find-match') || []);
+      var sel = window.getSelection();
+      return {
+        other: others.map(String),
+        painted: others.length ? others[0].getBoundingClientRect().width > 0 : false,
+        inPage: document.activeElement.classList.contains('wo-editable'),
+        caret: sel.isCollapsed
+      };
+    });
+    assert.deepEqual(seen, { other: ['harbour'], painted: true, inPage: true, caret: true });
+    await s.page.keyboard.type(' Harbour');
+    await s.page.waitForFunction(function () { return document.getElementById('findCount').textContent === '1 of 3'; });
+    assert.match(await s.page.evaluate(function () { return document.activeElement.textContent; }), /harbour\. Harbour$/, 'the typing went on into the page');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 test('on a phone, Ctrl+H shows find and replace within the screen', async function () {
   var s = await openApp(PHONE);
   try {
