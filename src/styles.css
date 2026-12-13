@@ -5684,3 +5684,59 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   background: var(--wo-bg);
   color: var(--wo-ink);
 }
+
+/* The brief card and the draft's switch for the clear writing and marketing checks (issue #42, CM1). */
+.wo-lab-cw {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.wo-lab-cw-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wo-brief-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.wo-brief-summary dt {
+  color: var(--wo-ink-muted);
+}
+
+.wo-brief-summary dd {
+  margin: 0;
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-modal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wo-brief-modal {
+  width: 460px;
+}
+
+.wo-brief-form {
+  gap: 4px;
+}
+
+.wo-brief-switch {
+  font-size: 13.5px;
+  padding-bottom: 6px;
+}

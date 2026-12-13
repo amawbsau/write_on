@@ -5899,6 +5899,62 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   color: var(--wo-ink);
 }
 
+/* The brief card and the draft's switch for the clear writing and marketing checks (issue #42, CM1). */
+.wo-lab-cw {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.wo-lab-cw-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wo-brief-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.wo-brief-summary dt {
+  color: var(--wo-ink-muted);
+}
+
+.wo-brief-summary dd {
+  margin: 0;
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-modal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wo-brief-modal {
+  width: 460px;
+}
+
+.wo-brief-form {
+  gap: 4px;
+}
+
+.wo-brief-switch {
+  font-size: 13.5px;
+  padding-bottom: 6px;
+}
+
   </style>
 </head>
 <body>
@@ -6293,6 +6349,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab" aria-label="Close The Lab">×</button>
         </div>
 
+        <div id="labClearWriting" class="wo-lab-cw">
+          <div class="wo-lab-cw-row">
+            <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
+            <button id="labBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+          </div>
+          <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
+        </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
           <div class="wo-lab-section-title">Worth a look</div>
@@ -6641,6 +6704,50 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       </div>
     </div>
 
+    <div id="briefModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="briefHeading">
+      <div class="wo-modal wo-brief-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="briefHeading">Brief</h2>
+            <span class="wo-setting-status">Kept with this draft, on this device.</span>
+          </div>
+          <button id="closeBriefBtn" class="wo-icon-btn" type="button" aria-label="Close the brief">×</button>
+        </div>
+        <form id="briefForm" class="wo-modal-body wo-brief-form" novalidate>
+          <label class="wo-craft-check wo-brief-switch"><input id="briefChecksToggle" type="checkbox" /><span>Clear writing and marketing checks for this draft</span></label>
+          <div class="wo-setting-stack">
+            <label for="briefAudience">Who it’s for</label>
+            <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
+            <input id="briefAudienceOwn" class="wo-setting-textarea wo-hidden" data-brief="audienceOwn" type="text" maxlength="80" aria-label="Who it’s for, in your words" placeholder="In your words" />
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefAwareness">How aware they are</label>
+            <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefProblem">The problem, in the reader’s words</label>
+            <textarea id="briefProblem" class="wo-setting-textarea" data-brief="problem" rows="2" maxlength="600"></textarea>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefOneThing">The one thing to say</label>
+            <textarea id="briefOneThing" class="wo-setting-textarea" data-brief="oneThing" rows="2" maxlength="600"></textarea>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefProof">Proof</label>
+            <textarea id="briefProof" class="wo-setting-textarea" data-brief="proof" rows="2" maxlength="600"></textarea>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefCallToAction">Call to action</label>
+            <input id="briefCallToAction" class="wo-setting-textarea" data-brief="callToAction" type="text" maxlength="600" />
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefTone">Tone</label>
+            <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
       <div class="wo-modal wo-publish-modal">
         <div class="wo-modal-head">
@@ -6648,7 +6755,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <h2 id="publishHeading">Publish Studio</h2>
             <span class="wo-setting-status">Strictly sends clean settled prose &amp; images — ghosts &amp; Overflow never leave your draft</span>
           </div>
-          <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
+          <span class="wo-modal-head-actions">
+            <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+            <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
+          </span>
         </div>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
@@ -15448,6 +15558,165 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On Brief
+ * A short brief kept with each draft, and the draft's switch for the clear writing and marketing
+ * checks (issue #42, slice CM1). Both live in the draft's own record (doc.meta.brief and
+ * doc.meta.clearWriting). Pure: this module normalises and validates them and hands later checks
+ * a plain object; src/app.js draws the form and stores the result.
+ */
+(function (root) {
+  'use strict';
+
+  /** Who the piece is for; "own" takes the author's own words. */
+  var AUDIENCES = [
+    { id: 'homeowner', label: 'Homeowner' },
+    { id: 'architect', label: 'Architect' },
+    { id: 'developer', label: 'Developer' },
+    { id: 'housing-association', label: 'Housing association' },
+    { id: 'council', label: 'Council' },
+    { id: 'own', label: 'In my own words' }
+  ];
+
+  /** How aware the reader is, after Schwartz's five stages. */
+  var AWARENESS = [
+    { id: 'unaware', label: 'Unaware' },
+    { id: 'problem', label: 'Knows the problem' },
+    { id: 'solution', label: 'Knows the solutions' },
+    { id: 'product', label: 'Knows this' },
+    { id: 'ready', label: 'Ready' }
+  ];
+
+  var TEXT_FIELDS = ['audienceOwn', 'problem', 'oneThing', 'proof', 'callToAction', 'tone'];
+  var SHORT_FIELDS = { audienceOwn: true, tone: true };
+  var MAX_TEXT = 600;
+  var MAX_SHORT = 80;
+
+  /** The summary's rows, in the form's order. */
+  var SUMMARY = [
+    { label: 'For', value: audienceLabel },
+    { label: 'They', value: awarenessLabel },
+    { label: 'Their problem', value: field('problem') },
+    { label: 'One thing', value: field('oneThing') },
+    { label: 'Proof', value: field('proof') },
+    { label: 'Call to action', value: field('callToAction') },
+    { label: 'Tone', value: field('tone') }
+  ];
+
+  function field(name) {
+    return function (brief) { return brief[name]; };
+  }
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function text(value, max) {
+    if (typeof value !== 'string' && typeof value !== 'number') return '';
+    return String(value).trim().slice(0, max);
+  }
+
+  function choice(list, id) {
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  /** A brief as stored: every field a string, unknown choices and fields dropped, long text cut. */
+  function normalize(value) {
+    var v = isRecord(value) ? value : {};
+    var out = {
+      audience: choice(AUDIENCES, v.audience) ? v.audience : '',
+      audienceOwn: '',
+      awareness: choice(AWARENESS, v.awareness) ? v.awareness : ''
+    };
+    TEXT_FIELDS.forEach(function (name) {
+      out[name] = text(v[name], SHORT_FIELDS[name] ? MAX_SHORT : MAX_TEXT);
+    });
+    if (out.audience !== 'own') out.audienceOwn = '';
+    return out;
+  }
+
+  function isEmpty(value) {
+    var b = normalize(value);
+    return Object.keys(b).every(function (k) { return b[k] === ''; });
+  }
+
+  /** Who the brief is for: the audience's label, or the author's own words. */
+  function audienceLabel(value) {
+    var b = normalize(value);
+    if (b.audience === 'own') return b.audienceOwn;
+    var a = choice(AUDIENCES, b.audience);
+    return a ? a.label : '';
+  }
+
+  function awarenessLabel(value) {
+    var a = choice(AWARENESS, normalize(value).awareness);
+    return a ? a.label : '';
+  }
+
+  /** Whether the draft has the clear writing and marketing checks on. Off unless it says so. */
+  function checksOn(meta) {
+    return isRecord(meta) && meta.clearWriting === true;
+  }
+
+  /**
+   * What the draft stores of this: the brief only when it says something, and the switch only
+   * when it is on. A draft without either keeps neither key.
+   */
+  function stored(meta) {
+    var m = isRecord(meta) ? meta : {};
+    var out = {};
+    if (!isEmpty(m.brief)) out.brief = normalize(m.brief);
+    if (checksOn(m)) out.clearWriting = true;
+    return out;
+  }
+
+  /**
+   * The brief as later checks read it, with its labels, or null while the draft has the checks off:
+   * a check that gets null shows nothing.
+   */
+  function forChecks(meta) {
+    if (!checksOn(meta)) return null;
+    var b = normalize(meta.brief);
+    b.audienceLabel = audienceLabel(b);
+    b.awarenessLabel = awarenessLabel(b);
+    b.empty = isEmpty(b);
+    return b;
+  }
+
+  /** The filled fields as { label, text } rows, for the Lab's line about the brief. */
+  function summary(value) {
+    var b = normalize(value);
+    return SUMMARY.map(function (row) {
+      return { label: row.label, text: row.value(b) };
+    }).filter(function (row) { return row.text !== ''; });
+  }
+
+  var WriteOnBrief = {
+    AUDIENCES: AUDIENCES,
+    AWARENESS: AWARENESS,
+    TEXT_FIELDS: TEXT_FIELDS,
+    MAX_TEXT: MAX_TEXT,
+    MAX_SHORT: MAX_SHORT,
+    normalize: normalize,
+    isEmpty: isEmpty,
+    audienceLabel: audienceLabel,
+    awarenessLabel: awarenessLabel,
+    checksOn: checksOn,
+    stored: stored,
+    forChecks: forChecks,
+    summary: summary
+  };
+
+  root.WriteOnBrief = WriteOnBrief;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnBrief;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
  * plain counts, then the findings most important first, each with its paragraph, a plain
@@ -16822,6 +17091,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Slips = globalThis.WriteOnSlips;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
+  var Brief = globalThis.WriteOnBrief;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -22846,8 +23116,100 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
+  /* --------------------------------------------------------------------------
+   * The brief and the draft's clear writing and marketing checks (issue #42, CM1; src/brief.js)
+   * ------------------------------------------------------------------------*/
+
+  /** Keep the brief and the switch in the draft's own record, only what says something. */
+  function setDraftBrief(doc, brief, checksOn) {
+    var meta = ensureDocMeta(doc);
+    var kept = Brief.stored({ brief: brief, clearWriting: checksOn });
+    delete meta.brief;
+    delete meta.clearWriting;
+    Object.assign(meta, kept);
+    scheduleSave();
+  }
+
+  /** The Lab's switch, and the brief's summary only while the draft has the checks on. */
+  function renderLabClearWriting() {
+    var meta = ensureDocMeta(activeDoc());
+    var on = Brief.checksOn(meta);
+    el('labClearWritingToggle').checked = on;
+    var rows = on ? Brief.summary(meta.brief) : [];
+    var list = el('labBriefSummary');
+    list.innerHTML = '';
+    rows.forEach(function (row) {
+      var dt = document.createElement('dt');
+      dt.textContent = row.label;
+      var dd = document.createElement('dd');
+      dd.textContent = row.text;
+      list.appendChild(dt);
+      list.appendChild(dd);
+    });
+    list.classList.toggle('wo-hidden', rows.length === 0);
+  }
+
+  function briefFields() {
+    return Array.prototype.slice.call(el('briefForm').querySelectorAll('[data-brief]'));
+  }
+
+  function readBriefForm() {
+    var brief = {};
+    briefFields().forEach(function (f) { brief[f.getAttribute('data-brief')] = f.value; });
+    return brief;
+  }
+
+  function syncBriefAudienceOwn() {
+    el('briefAudienceOwn').classList.toggle('wo-hidden', el('briefAudience').value !== 'own');
+  }
+
+  function openBrief(trigger) {
+    var meta = ensureDocMeta(activeDoc());
+    var brief = Brief.normalize(meta.brief);
+    briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
+    el('briefChecksToggle').checked = Brief.checksOn(meta);
+    syncBriefAudienceOwn();
+    openAccessibleModal('briefModal', trigger);
+  }
+
+  function onBriefEdited() {
+    syncBriefAudienceOwn();
+    setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
+    if (state.labOpen) renderLabClearWriting();
+  }
+
+  function onChecksSwitched(checked) {
+    var doc = activeDoc();
+    setDraftBrief(doc, doc.meta.brief, checked);
+    if (state.labOpen) renderLabClearWriting();
+  }
+
+  function fillBriefChoices(select, list) {
+    [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
+      var opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = item.label;
+      select.appendChild(opt);
+    });
+  }
+
+  function wireBrief() {
+    fillBriefChoices(el('briefAudience'), Brief.AUDIENCES);
+    fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
+    el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
+    el('publishBriefBtn').addEventListener('click', function () { openBrief(el('publishBriefBtn')); });
+    el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
+    el('briefForm').addEventListener('input', onBriefEdited);
+    el('briefForm').addEventListener('change', onBriefEdited);
+    el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
+    el('labClearWritingToggle').addEventListener('change', function () {
+      onChecksSwitched(el('labClearWritingToggle').checked);
+    });
+  }
+
   function renderLabDrawer() {
     renderPhraseSources();
+    renderLabClearWriting();
     if (!state.labReport) state.labReport = Core.analyzeLab(activeDoc());
     var scoresEl = el('labScores');
     var listEl = el('labFindingsList');
@@ -23693,6 +24055,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         if (doc.meta.ghostPost && !parsed.meta.ghostPost) parsed.meta.ghostPost = doc.meta.ghostPost;
         if (doc.meta.featureImageRef && !parsed.meta.featureImageRef) parsed.meta.featureImageRef = doc.meta.featureImageRef;
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
+        Object.assign(parsed.meta, Brief.stored(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -24005,7 +24368,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         }
       });
     }
-    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted };
+    // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
+    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext };
     modal.classList.remove('wo-hidden');
     var heading = modal.querySelector('h2');
     if (heading) {
@@ -24023,7 +24387,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var ctx = activeModalContext;
     if (ctx && ctx.id === modalId) {
       (ctx.inerted || []).forEach(function (node) { node.removeAttribute('inert'); });
-      activeModalContext = null;
+      activeModalContext = ctx.under || null;
       if (ctx.trigger && document.contains(ctx.trigger) && typeof ctx.trigger.focus === 'function') ctx.trigger.focus();
     }
   }
@@ -26709,6 +27073,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('closeLabBtn').addEventListener('click', function () {
       toggleLabDrawer(false);
     });
+    wireBrief();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);

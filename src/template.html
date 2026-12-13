@@ -406,6 +406,13 @@
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab" aria-label="Close The Lab">×</button>
         </div>
 
+        <div id="labClearWriting" class="wo-lab-cw">
+          <div class="wo-lab-cw-row">
+            <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
+            <button id="labBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+          </div>
+          <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
+        </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
           <div class="wo-lab-section-title">Worth a look</div>
@@ -754,6 +761,50 @@
       </div>
     </div>
 
+    <div id="briefModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="briefHeading">
+      <div class="wo-modal wo-brief-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="briefHeading">Brief</h2>
+            <span class="wo-setting-status">Kept with this draft, on this device.</span>
+          </div>
+          <button id="closeBriefBtn" class="wo-icon-btn" type="button" aria-label="Close the brief">×</button>
+        </div>
+        <form id="briefForm" class="wo-modal-body wo-brief-form" novalidate>
+          <label class="wo-craft-check wo-brief-switch"><input id="briefChecksToggle" type="checkbox" /><span>Clear writing and marketing checks for this draft</span></label>
+          <div class="wo-setting-stack">
+            <label for="briefAudience">Who it’s for</label>
+            <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
+            <input id="briefAudienceOwn" class="wo-setting-textarea wo-hidden" data-brief="audienceOwn" type="text" maxlength="80" aria-label="Who it’s for, in your words" placeholder="In your words" />
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefAwareness">How aware they are</label>
+            <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefProblem">The problem, in the reader’s words</label>
+            <textarea id="briefProblem" class="wo-setting-textarea" data-brief="problem" rows="2" maxlength="600"></textarea>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefOneThing">The one thing to say</label>
+            <textarea id="briefOneThing" class="wo-setting-textarea" data-brief="oneThing" rows="2" maxlength="600"></textarea>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefProof">Proof</label>
+            <textarea id="briefProof" class="wo-setting-textarea" data-brief="proof" rows="2" maxlength="600"></textarea>
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefCallToAction">Call to action</label>
+            <input id="briefCallToAction" class="wo-setting-textarea" data-brief="callToAction" type="text" maxlength="600" />
+          </div>
+          <div class="wo-setting-stack">
+            <label for="briefTone">Tone</label>
+            <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
       <div class="wo-modal wo-publish-modal">
         <div class="wo-modal-head">
@@ -761,7 +812,10 @@
             <h2 id="publishHeading">Publish Studio</h2>
             <span class="wo-setting-status">Strictly sends clean settled prose &amp; images — ghosts &amp; Overflow never leave your draft</span>
           </div>
-          <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
+          <span class="wo-modal-head-actions">
+            <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+            <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
+          </span>
         </div>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">

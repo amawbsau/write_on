@@ -32,6 +32,7 @@ server/main.js
 server/rekey.js
 server/restore.js
 src/alternatives.js
+src/brief.js
 src/commands.js
 src/consistency.js
 src/drafts.js

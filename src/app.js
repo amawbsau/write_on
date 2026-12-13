@@ -21,6 +21,7 @@
   var Slips = globalThis.WriteOnSlips;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
+  var Brief = globalThis.WriteOnBrief;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -6045,8 +6046,100 @@
     });
   }
 
+  /* --------------------------------------------------------------------------
+   * The brief and the draft's clear writing and marketing checks (issue #42, CM1; src/brief.js)
+   * ------------------------------------------------------------------------*/
+
+  /** Keep the brief and the switch in the draft's own record, only what says something. */
+  function setDraftBrief(doc, brief, checksOn) {
+    var meta = ensureDocMeta(doc);
+    var kept = Brief.stored({ brief: brief, clearWriting: checksOn });
+    delete meta.brief;
+    delete meta.clearWriting;
+    Object.assign(meta, kept);
+    scheduleSave();
+  }
+
+  /** The Lab's switch, and the brief's summary only while the draft has the checks on. */
+  function renderLabClearWriting() {
+    var meta = ensureDocMeta(activeDoc());
+    var on = Brief.checksOn(meta);
+    el('labClearWritingToggle').checked = on;
+    var rows = on ? Brief.summary(meta.brief) : [];
+    var list = el('labBriefSummary');
+    list.innerHTML = '';
+    rows.forEach(function (row) {
+      var dt = document.createElement('dt');
+      dt.textContent = row.label;
+      var dd = document.createElement('dd');
+      dd.textContent = row.text;
+      list.appendChild(dt);
+      list.appendChild(dd);
+    });
+    list.classList.toggle('wo-hidden', rows.length === 0);
+  }
+
+  function briefFields() {
+    return Array.prototype.slice.call(el('briefForm').querySelectorAll('[data-brief]'));
+  }
+
+  function readBriefForm() {
+    var brief = {};
+    briefFields().forEach(function (f) { brief[f.getAttribute('data-brief')] = f.value; });
+    return brief;
+  }
+
+  function syncBriefAudienceOwn() {
+    el('briefAudienceOwn').classList.toggle('wo-hidden', el('briefAudience').value !== 'own');
+  }
+
+  function openBrief(trigger) {
+    var meta = ensureDocMeta(activeDoc());
+    var brief = Brief.normalize(meta.brief);
+    briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
+    el('briefChecksToggle').checked = Brief.checksOn(meta);
+    syncBriefAudienceOwn();
+    openAccessibleModal('briefModal', trigger);
+  }
+
+  function onBriefEdited() {
+    syncBriefAudienceOwn();
+    setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
+    if (state.labOpen) renderLabClearWriting();
+  }
+
+  function onChecksSwitched(checked) {
+    var doc = activeDoc();
+    setDraftBrief(doc, doc.meta.brief, checked);
+    if (state.labOpen) renderLabClearWriting();
+  }
+
+  function fillBriefChoices(select, list) {
+    [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
+      var opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = item.label;
+      select.appendChild(opt);
+    });
+  }
+
+  function wireBrief() {
+    fillBriefChoices(el('briefAudience'), Brief.AUDIENCES);
+    fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
+    el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
+    el('publishBriefBtn').addEventListener('click', function () { openBrief(el('publishBriefBtn')); });
+    el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
+    el('briefForm').addEventListener('input', onBriefEdited);
+    el('briefForm').addEventListener('change', onBriefEdited);
+    el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
+    el('labClearWritingToggle').addEventListener('change', function () {
+      onChecksSwitched(el('labClearWritingToggle').checked);
+    });
+  }
+
   function renderLabDrawer() {
     renderPhraseSources();
+    renderLabClearWriting();
     if (!state.labReport) state.labReport = Core.analyzeLab(activeDoc());
     var scoresEl = el('labScores');
     var listEl = el('labFindingsList');
@@ -6892,6 +6985,7 @@
         if (doc.meta.ghostPost && !parsed.meta.ghostPost) parsed.meta.ghostPost = doc.meta.ghostPost;
         if (doc.meta.featureImageRef && !parsed.meta.featureImageRef) parsed.meta.featureImageRef = doc.meta.featureImageRef;
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
+        Object.assign(parsed.meta, Brief.stored(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -7204,7 +7298,8 @@
         }
       });
     }
-    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted };
+    // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
+    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext };
     modal.classList.remove('wo-hidden');
     var heading = modal.querySelector('h2');
     if (heading) {
@@ -7222,7 +7317,7 @@
     var ctx = activeModalContext;
     if (ctx && ctx.id === modalId) {
       (ctx.inerted || []).forEach(function (node) { node.removeAttribute('inert'); });
-      activeModalContext = null;
+      activeModalContext = ctx.under || null;
       if (ctx.trigger && document.contains(ctx.trigger) && typeof ctx.trigger.focus === 'function') ctx.trigger.focus();
     }
   }
@@ -9908,6 +10003,7 @@
     el('closeLabBtn').addEventListener('click', function () {
       toggleLabDrawer(false);
     });
+    wireBrief();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
