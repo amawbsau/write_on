@@ -153,6 +153,21 @@
     return 'text';
   }
 
+  var BARE_BEFORE = /(^|[\s([])((?:https?:\/\/|www\.)[^\s<>()[\]]*[^\s<>()[\].,;:!?'"\u2019\u201d])[.,;:!?'"\u2019\u201d)\]]*\s$/;
+
+  /**
+   * The bare web address just finished in text typed up to the caret (slice M2): the text ends in
+   * the space typed after it, and its closing punctuation is not part of it. { start, end, href },
+   * or null.
+   */
+  function bareBefore(text) {
+    var m = BARE_BEFORE.exec(String(text == null ? '' : text));
+    var href = m ? normalizeUrl(m[2]) : '';
+    if (!href) return null;
+    var start = m.index + m[1].length;
+    return { start: start, end: start + m[2].length, href: href };
+  }
+
   var WriteOnLinks = {
     normalizeUrl: normalizeUrl,
     safeHref: safeHref,
@@ -163,7 +178,8 @@
     replace: replace,
     unlink: unlink,
     nth: nth,
-    pasteKind: pasteKind
+    pasteKind: pasteKind,
+    bareBefore: bareBefore
   };
 
   root.WriteOnLinks = WriteOnLinks;

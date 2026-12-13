@@ -12,6 +12,7 @@
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
+  var Formats = globalThis.WriteOnFormats;
   var Drafts = globalThis.WriteOnDrafts;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
@@ -1823,13 +1824,48 @@
     editable.setAttribute('role', 'textbox');
     editable.setAttribute('aria-multiline', 'true');
     var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
-    var blockKind = block.type === 'h1' ? 'Heading' : (block.type === 'quote' ? 'Quotation' : 'Paragraph');
+    var blockKind = BLOCK_KINDS[block.type] || 'Paragraph';
     editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
+    if (block.type === 'code') {
+      makeCodeEditable(editable, block);
+      return editable;
+    }
     if (block.type === 'h1') editable.setAttribute('data-placeholder', 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
     renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
     return editable;
+  }
+
+  var BLOCK_KINDS = { h1: 'Heading', quote: 'Quotation', code: 'Code' };
+
+  /*
+   * A code block (slice M2): its text as it is, in monospace, nothing in it read as Markdown. The
+   * text ends with one extra line break so an empty last line shows and takes the caret; codeText
+   * leaves it out again.
+   */
+  function makeCodeEditable(editable, block) {
+    editable.classList.add('wo-code');
+    editable.setAttribute('spellcheck', 'false');
+    editable.spellcheck = false;
+    if (block.lang) editable.setAttribute('data-lang', block.lang);
+    renderCodeInto(editable, block.variants[block.activeVariant] || '');
+  }
+
+  function renderCodeInto(editable, text) {
+    editable.textContent = String(text) + '\n';
+  }
+
+  /** A code block's text from the page: line breaks as the browser left them, less the extra one at the end. */
+  function codeText(editable) {
+    function walk(node, first) {
+      if (node.nodeType === 3) return node.nodeValue;
+      if (node.tagName === 'BR') return '\n';
+      var inner = Array.prototype.map.call(node.childNodes, function (c, i) { return walk(c, i === 0); }).join('');
+      return /^(DIV|P)$/.test(node.tagName) && !first ? '\n' + inner : inner;
+    }
+    var text = walk(editable, true).replace(/[\u200B\u2060]/g, '');
+    return text.slice(-1) === '\n' ? text.slice(0, -1) : text;
   }
 
   function appendFormattedRuns(parent, text) {
@@ -1839,74 +1875,85 @@
     for (var i = 0; i < runs.length; i += 1) {
       var r = runs[i];
       if (!r.text && !r.image && !r.math) continue;
-      if (r.math) {
-        var mSpan = document.createElement('span');
-        mSpan.className = 'wo-math' + (r.display ? ' is-display' : '');
-        mSpan.setAttribute('contenteditable', 'false');
-        mSpan.setAttribute('data-math-tex', encodeURIComponent(r.text));
-        mSpan.setAttribute('data-math-display', r.display ? '1' : '0');
-        mSpan.setAttribute(
-          'title',
-          (r.display ? '$$' + r.text + '$$' : '$' + r.text + '$') + ' — Click to edit equation'
-        );
-        mSpan.innerHTML = Core.renderLatex ? Core.renderLatex(r.text, Boolean(r.display)) : r.text;
-        parent.appendChild(mSpan);
-      } else if (r.image) {
-        var rawSrc = String(r.src || '').trim();
-        var rawAlt = String(r.alt || '');
-        var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
-        var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
-        var resolvedImgUrl =
-          (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
-        var iSpan = document.createElement('span');
-        iSpan.className = 'wo-inline-image';
-        iSpan.setAttribute('contenteditable', 'false');
-        iSpan.setAttribute('data-img-src', encodeURIComponent(rawSrc));
-        iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
-        iSpan.setAttribute('data-img-id', imgId);
-        iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
-        if (resolvedImgUrl) {
-          var imgEl = document.createElement('img');
-          imgEl.src = resolvedImgUrl;
-          imgEl.alt = rawAlt;
-          imgEl.draggable = false;
-          iSpan.appendChild(imgEl);
-        } else {
-          var miss = document.createElement('span');
-          miss.className = 'wo-inline-image-missing';
-          miss.textContent = 'Missing image (' + rawSrc + ')';
-          iSpan.appendChild(miss);
-        }
-        if (rawAlt.trim()) {
-          var cap = document.createElement('span');
-          cap.className = 'wo-inline-image-caption';
-          cap.textContent = rawAlt;
-          iSpan.appendChild(cap);
-        }
-        parent.appendChild(iSpan);
-      } else if (r.link) {
-        parent.appendChild(linkElement(r));
-      } else if (r.code) {
-        var code = document.createElement('code');
-        code.textContent = r.text;
-        parent.appendChild(code);
-      } else if (r.bold && r.italic) {
-        var strong = document.createElement('strong');
-        var em = document.createElement('em');
-        em.textContent = r.text;
-        strong.appendChild(em);
-        parent.appendChild(strong);
-      } else if (r.bold) {
-        var b = document.createElement('strong');
-        b.textContent = r.text;
-        parent.appendChild(b);
-      } else if (r.italic) {
-        var it = document.createElement('em');
-        it.textContent = r.text;
-        parent.appendChild(it);
+      if (r.strike) {
+        var struck = document.createElement('s');
+        appendRun(struck, Object.assign({}, r, { strike: false }), imgs);
+        parent.appendChild(struck);
       } else {
-        parent.appendChild(document.createTextNode(r.text));
+        appendRun(parent, r, imgs);
       }
+    }
+  }
+
+  /** One run of words, a link, an equation or an image, as the page shows it. */
+  function appendRun(parent, r, imgs) {
+    if (r.math) {
+      var mSpan = document.createElement('span');
+      mSpan.className = 'wo-math' + (r.display ? ' is-display' : '');
+      mSpan.setAttribute('contenteditable', 'false');
+      mSpan.setAttribute('data-math-tex', encodeURIComponent(r.text));
+      mSpan.setAttribute('data-math-display', r.display ? '1' : '0');
+      mSpan.setAttribute(
+        'title',
+        (r.display ? '$$' + r.text + '$$' : '$' + r.text + '$') + ' — Click to edit equation'
+      );
+      mSpan.innerHTML = Core.renderLatex ? Core.renderLatex(r.text, Boolean(r.display)) : r.text;
+      parent.appendChild(mSpan);
+    } else if (r.image) {
+      var rawSrc = String(r.src || '').trim();
+      var rawAlt = String(r.alt || '');
+      var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
+      var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
+      var resolvedImgUrl =
+        (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
+      var iSpan = document.createElement('span');
+      iSpan.className = 'wo-inline-image';
+      iSpan.setAttribute('contenteditable', 'false');
+      iSpan.setAttribute('data-img-src', encodeURIComponent(rawSrc));
+      iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
+      iSpan.setAttribute('data-img-id', imgId);
+      iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
+      if (resolvedImgUrl) {
+        var imgEl = document.createElement('img');
+        imgEl.src = resolvedImgUrl;
+        imgEl.alt = rawAlt;
+        imgEl.draggable = false;
+        iSpan.appendChild(imgEl);
+      } else {
+        var miss = document.createElement('span');
+        miss.className = 'wo-inline-image-missing';
+        miss.textContent = 'Missing image (' + rawSrc + ')';
+        iSpan.appendChild(miss);
+      }
+      if (rawAlt.trim()) {
+        var cap = document.createElement('span');
+        cap.className = 'wo-inline-image-caption';
+        cap.textContent = rawAlt;
+        iSpan.appendChild(cap);
+      }
+      parent.appendChild(iSpan);
+    } else if (r.link) {
+      parent.appendChild(linkElement(r));
+    } else if (r.code) {
+      var code = document.createElement('code');
+      code.textContent = r.text;
+      parent.appendChild(code);
+    } else if (r.bold && r.italic) {
+      var strong = document.createElement('strong');
+      var em = document.createElement('em');
+      em.textContent = r.text;
+      strong.appendChild(em);
+      parent.appendChild(strong);
+    } else if (r.bold) {
+      var b = document.createElement('strong');
+      b.textContent = r.text;
+      parent.appendChild(b);
+    } else if (r.italic) {
+      var it = document.createElement('em');
+      it.textContent = r.text;
+      parent.appendChild(it);
+    } else {
+      parent.appendChild(document.createTextNode(r.text));
     }
   }
 
@@ -2243,6 +2290,10 @@
         if (!inner.trim()) return inner;
         return '`' + inner + '`';
       }
+      if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') {
+        if (!inner.trim()) return inner;
+        return '~~' + inner + '~~';
+      }
       if (node.classList && node.classList.contains('wo-newthought') && inner.trim()) return '[' + inner + ']{.newthought}';
       return inner;
     }
@@ -2280,7 +2331,7 @@
   }
 
   function serializeEditableDom(editable) {
-    return serializeDomNodes(editable);
+    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : serializeDomNodes(editable);
   }
 
   /* --------------------------------------------------------------------------
@@ -2769,17 +2820,16 @@
     var container = el('editorContainer');
     container.innerHTML = '';
 
-    var olCounter = 0;
+    var listNumbers = Formats.numbers(doc.blocks);
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var block = doc.blocks[i];
-      if (block.type === 'ol') olCounter += 1;
-      else olCounter = 0;
 
       var blockEl = document.createElement('div');
       blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '') + (block.fullwidth ? ' is-fullwidth' : '');
       if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
       blockEl.setAttribute('data-block-id', block.id);
       blockEl.setAttribute('data-type', block.type);
+      if (Formats.levelOf(block) > 0) blockEl.setAttribute('data-indent', String(Formats.levelOf(block)));
 
       // Drag-drop Overflow card directly onto a draft block
       (function (bId, bNode) {
@@ -2856,16 +2906,11 @@
       spineCtrl.appendChild(downBtn);
       blockEl.appendChild(spineCtrl);
 
-      if (block.type === 'ul') {
-        var bullet = document.createElement('span');
-        bullet.className = 'wo-list-marker';
-        bullet.textContent = '•';
-        blockEl.appendChild(bullet);
-      } else if (block.type === 'ol') {
-        var num = document.createElement('span');
-        num.className = 'wo-list-marker';
-        num.textContent = olCounter + '.';
-        blockEl.appendChild(num);
+      if (Formats.isItem(block)) {
+        var marker = document.createElement('span');
+        marker.className = 'wo-list-marker';
+        marker.textContent = block.type === 'ol' ? listNumbers[i] + '.' : BULLETS[Formats.levelOf(block)];
+        blockEl.appendChild(marker);
       }
 
       if (block.type === 'hr') {
@@ -2876,7 +2921,7 @@
         var editable = createEditableContent(block);
         wireEditableEvents(editable, block.id);
         blockEl.appendChild(editable);
-        applyDecorativeOverlaysToBlock(editable, block);
+        if (block.type !== 'code') applyDecorativeOverlaysToBlock(editable, block);
       }
 
       renderBlockCadenceRail(blockEl, block);
@@ -2892,6 +2937,8 @@
     renderDraftsList();
     refreshSkimIfShown();
   }
+
+  var BULLETS = ['\u2022', '\u25e6', '\u25aa'];
 
   function renderSingleBlock(blockId) {
     var doc = activeDoc();
@@ -2910,7 +2957,9 @@
     refreshStyleReport(doc);
 
     var editable = blockEl.querySelector('.wo-editable');
-    if (editable && block.type !== 'hr') {
+    if (editable && block.type === 'code') {
+      renderCodeInto(editable, block.variants[block.activeVariant] || '');
+    } else if (editable && block.type !== 'hr') {
       renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
       applyDecorativeOverlaysToBlock(editable, block);
     }
@@ -2989,6 +3038,10 @@
   function focusBlock(blockId, atEnd) {
     var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
     if (!blockEl) return;
+    if (atEnd && blockEl.classList.contains('wo-code')) {
+      placeCaretAt(blockEl, codeText(blockEl).length); // before the extra line break
+      return;
+    }
     blockEl.focus();
     try {
       var range = document.createRange();
@@ -3170,6 +3223,101 @@
     }
   }
 
+  /* --------------------------------------------------------------------------
+   * Slice M2: code blocks, nested lists and bare addresses linked as they're typed
+   * ------------------------------------------------------------------------*/
+
+  /** "```" (and a language) then Enter: the paragraph becomes an empty code block. */
+  function startCodeBlock(block, lang) {
+    pushUndoSnapshot();
+    Formats.retype(block, 'code');
+    if (lang) block.lang = lang;
+    block.variants[block.activeVariant] = '';
+    renderPageBlocks();
+    focusBlock(block.id, false);
+    scheduleSave();
+  }
+
+  /**
+   * Enter in a code block: a new line. On an empty last line (Enter twice at the end), the line
+   * goes and a paragraph follows the code. Shift+Enter is always a new line.
+   */
+  function codeEnter(editable, block, idx, shift) {
+    var text = codeText(editable);
+    var at = caretOffsetIn(editable);
+    pushUndoSnapshot();
+    if (!shift && at >= text.length && /\n$/.test(text)) {
+      block.variants[block.activeVariant] = text.slice(0, -1);
+      var para = Core.createBlock('p', ['']);
+      activeDoc().blocks.splice(idx + 1, 0, para);
+      renderPageBlocks();
+      focusBlock(para.id, false);
+    } else {
+      var caret = at === -1 ? text.length : at;
+      block.variants[block.activeVariant] = text.slice(0, caret) + '\n' + text.slice(caret);
+      renderCodeInto(editable, block.variants[block.activeVariant]);
+      placeCaretAt(editable, caret + 1);
+    }
+    scheduleSave();
+  }
+
+  /** Tab (+1) or Shift+Tab (-1) on a list item: a level in or out, the caret kept. False when it can't move. */
+  function indentListItem(editable, idx, delta) {
+    var blocks = activeDoc().blocks;
+    var probe = blocks.map(function (b) { return Object.assign({}, b); });
+    if (!Formats.indent(probe, idx, delta)) return false;
+    var offset = caretOffsetIn(editable);
+    pushUndoSnapshot();
+    Formats.indent(blocks, idx, delta);
+    Formats.settleStarts(blocks);
+    renderPageBlocks();
+    var moved = blockEditable(blocks[idx].id);
+    if (offset !== -1) placeCaretAt(moved, offset);
+    else focusBlock(blocks[idx].id, false);
+    scheduleSave();
+    return true;
+  }
+
+  /** A caret given as an element and a child offset, as the text node just before it and that node's end. */
+  function textPointOf(container, offset) {
+    var before = container && container.nodeType === 1 ? container.childNodes[offset - 1] : null;
+    if (before && before.nodeType === 3) return { node: before, offset: before.nodeValue.length };
+    return { node: container, offset: offset };
+  }
+
+  /** Inside a link, code, or an alternative, ghost, note, equation or image: no address is linked there. */
+  function insideLinkOrAtom(node, editable) {
+    var parent = node.parentElement;
+    return Boolean(findAtomicTokenInEditable(node, editable) || (parent && parent.closest('a, code') && editable.contains(parent.closest('a, code'))));
+  }
+
+  /**
+   * A bare web address becomes a link once the space after it is typed. What was typed is kept
+   * as an undo step first, so Ctrl+Z straight after takes back only the link.
+   */
+  function linkBareAddressAtCaret(editable, block, ev) {
+    if (!ev || ev.inputType !== 'insertText' || !/\s$/.test(ev.data || '')) return false;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return false;
+    var at = textPointOf(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    var node = at.node;
+    var offset = at.offset;
+    if (!node || node.nodeType !== 3 || insideLinkOrAtom(node, editable)) return false;
+    var hit = Links.bareBefore(node.nodeValue.slice(0, offset));
+    if (!hit) return false;
+    block.variants[block.activeVariant] = serializeEditableDom(editable);
+    pushUndoSnapshot();
+    var address = node.splitText(hit.start);
+    var rest = address.splitText(hit.end - hit.start);
+    address.parentNode.replaceChild(linkElement({ text: address.nodeValue, href: hit.href }), address);
+    var range = document.createRange();
+    range.setStart(rest, offset - hit.end);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return true;
+  }
+
   function wireEditableEvents(editable, blockId) {
     var dirtySinceFocus = false;
 
@@ -3245,7 +3393,7 @@
         }
       }
 
-      if (!ev || (!ev.isComposing && String(ev.inputType || '').indexOf('delete') !== 0)) {
+      if (block.type !== 'code' && (!ev || (!ev.isComposing && String(ev.inputType || '').indexOf('delete') !== 0))) {
         applyLiveSmartTypographyAtCaret(editable, block);
       }
 
@@ -3254,6 +3402,13 @@
       if (blockNode) blockNode.classList.add('is-session-touched');
 
       ensureStartOfDay();
+      if (block.type === 'code') {
+        block.variants[block.activeVariant] = codeText(editable);
+        refreshStatsAndLabIndicators();
+        scheduleSave();
+        return;
+      }
+      linkBareAddressAtCaret(editable, block, ev);
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
       applyLabMarkersToBlocks();
@@ -3266,12 +3421,14 @@
         else if (/^#\s/.test(serialized)) prefixMatch = { type: 'h1', rest: serialized.slice(2) };
         else if (/^>\s/.test(serialized)) prefixMatch = { type: 'quote', rest: serialized.slice(2) };
         else if (/^[-*]\s/.test(serialized)) prefixMatch = { type: 'ul', rest: serialized.slice(2) };
-        else if (/^\d{1,9}\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.replace(/^\d{1,9}\.\s/, '') };
+        else if (/^\d{1,9}\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.replace(/^\d{1,9}\.\s/, ''), start: parseInt(serialized, 10) };
         else if (/^---\s*$/.test(serialized)) prefixMatch = { type: 'hr', rest: '---' };
 
         if (prefixMatch) {
           block.type = prefixMatch.type;
           block.variants[block.activeVariant] = prefixMatch.rest;
+          if (prefixMatch.start !== undefined) block.start = prefixMatch.start;
+          Formats.settleStarts(doc.blocks);
           if (prefixMatch.type === 'hr') {
             var idx = findBlockIndex(doc, blockId);
             var nextBlk = Core.createBlock('p', ['']);
@@ -3344,6 +3501,23 @@
         }
       }
 
+      if (block.type === 'code' && ev.key === 'Enter' && !ev.ctrlKey && !ev.metaKey) {
+        ev.preventDefault();
+        codeEnter(editable, block, idx, ev.shiftKey);
+        return;
+      }
+
+      if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && Formats.isItem(block)) {
+        if (indentListItem(editable, idx, ev.shiftKey ? -1 : 1)) ev.preventDefault();
+        return;
+      }
+
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && Formats.codeTrigger(serializeEditableDom(editable))) {
+        ev.preventDefault();
+        startCodeBlock(block, Formats.codeTrigger(serializeEditableDom(editable)).lang);
+        return;
+      }
+
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
         ev.preventDefault();
         pushUndoSnapshot();
@@ -3366,13 +3540,16 @@
           // fallback: create empty paragraph below
         }
         if ((block.type === 'ul' || block.type === 'ol') && block.variants[block.activeVariant].trim() === '' && tailText === '') {
-          block.type = 'p';
+          // An empty item: back a level, or, at the top, the list ends
+          if (!Formats.indent(doc.blocks, idx, -1)) Formats.retype(block, 'p');
+          Formats.settleStarts(doc.blocks);
           renderPageBlocks();
           focusBlock(block.id, false);
           scheduleSave();
           return;
         }
         var newBlk = Core.createBlock(nextType, [tailText]);
+        if (Formats.isItem(newBlk) && block.indent) newBlk.indent = block.indent;
         doc.blocks.splice(idx + 1, 0, newBlk);
         renderPageBlocks();
         focusBlock(newBlk.id, false);
@@ -3381,10 +3558,16 @@
       }
 
       if (ev.key === 'Backspace' && isCaretAtStart(editable)) {
+        if (Formats.isItem(block) && Formats.levelOf(block) > 0) {
+          ev.preventDefault();
+          indentListItem(editable, idx, -1);
+          return;
+        }
         if (block.type !== 'p') {
           ev.preventDefault();
           pushUndoSnapshot();
-          block.type = 'p';
+          Formats.retype(block, 'p');
+          Formats.settleStarts(doc.blocks);
           renderPageBlocks();
           focusBlock(block.id, false);
           scheduleSave();
@@ -3589,13 +3772,12 @@
     var mb = getMultiSelectedBlockRange();
     if (!mb || mb.blocks.length === 0) return '';
     var parts = [];
-    var olCounter = 0;
+    var nums = Formats.numbers(mb.blocks);
     for (var i = 0; i < mb.blocks.length; i += 1) {
       var b = mb.blocks[i];
-      if (b.type === 'ol') olCounter += 1;
-      else olCounter = 0;
-      if (b.type === 'hr') {
-        parts.push({ line: '---', isList: false });
+      if (b.type === 'hr' || b.type === 'code') {
+        var code = b.variants[b.activeVariant] || '';
+        parts.push({ line: b.type === 'hr' ? '---' : (asMarkdown ? Formats.fence(code, b.lang) : code), isList: false });
         continue;
       }
       var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '', { keepNotes: asMarkdown }).trim();
@@ -3606,8 +3788,8 @@
         else if (b.type === 'h2') clean = '## ' + clean;
         else if (b.type === 'h3') clean = '### ' + clean;
         else if (b.type === 'quote') clean = '> ' + clean;
-        else if (b.type === 'ul') clean = '- ' + clean;
-        else if (b.type === 'ol') clean = olCounter + '. ' + clean;
+        else if (b.type === 'ul') clean = Formats.indentText(Formats.levelOf(b)) + '- ' + clean;
+        else if (b.type === 'ol') clean = Formats.indentText(Formats.levelOf(b)) + nums[i] + '. ' + clean;
       }
       parts.push({ line: clean, isList: b.type === 'ul' || b.type === 'ol' });
     }
@@ -3762,8 +3944,8 @@
       }
     }
 
-    if (!editable) {
-      toolbar.classList.add('wo-hidden');
+    if (!editable || (!multiBlock && editable.classList.contains('wo-code'))) {
+      toolbar.classList.add('wo-hidden'); // code is code: no formats inside it
       return;
     }
 
@@ -4976,6 +5158,26 @@
     renderPageBlocks();
     setMultiBlockSelection(anchorId, focusId);
     scheduleSave();
+    return true;
+  }
+
+  /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
+  function toggleStrike(explicitSelInfo) {
+    var selInfo = explicitSelInfo && explicitSelInfo.range ? explicitSelInfo : state.selectionState || expandCaretToWordIfCollapsed();
+    if (state.sourceMode || !selInfo || selInfo.multiBlock || !selInfo.editable || !selInfo.range || !selInfo.text.trim()) return false;
+    var blk = findBlock(activeDoc(), selInfo.blockId);
+    if (!blk || blk.type === 'code') return false;
+    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+    var ws = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    if (!ws[2]) return false;
+    var visStart = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.startContainer, parts.range.startOffset);
+    var visEnd = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.endContainer, parts.range.endOffset);
+    pushUndoSnapshot();
+    var combined = Core.joinMarkdownSegments(parts.beforeMd, ws[1] + Formats.toggleStrike(ws[2]) + ws[3]);
+    blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(combined, parts.afterMd);
+    renderSingleBlock(selInfo.blockId);
+    scheduleSave();
+    selectPlainOffsetRangeInEditable(blockEditable(selInfo.blockId), visStart, visEnd);
     return true;
   }
 
@@ -9675,7 +9877,7 @@
   /** Bold and Italic: in the page (or the source), never in another form field. */
   function canFormat() {
     var ae = document.activeElement;
-    if (inOtherFormField(ae)) return false;
+    if (inOtherFormField(ae) || (ae && ae.classList && ae.classList.contains('wo-code'))) return false;
     return Boolean(state.sourceMode || state.multiBlockSelection || inPageText(ae));
   }
 
@@ -9710,7 +9912,8 @@
     var editable = blocks.length === 1 ? blockEditable(blocks[0].id) : null;
     var offset = editable ? caretOffsetIn(editable) : -1;
     pushUndoSnapshot();
-    blocks.forEach(function (b) { if (b.type !== 'hr') b.type = next; });
+    blocks.forEach(function (b) { if (b.type !== 'hr') Formats.retype(b, next); });
+    Formats.settleStarts(activeDoc().blocks);
     if (state.multiBlockSelection) clearMultiBlockSelection();
     renderPageBlocks();
     if (offset !== -1) placeCaretAt(blockEditable(blocks[0].id), offset);
@@ -10797,6 +11000,7 @@
     var hasWordOrSel = Boolean((selInfo && !selInfo.multiBlock) || wordInfo);
     el('ctxBoldBtn').disabled = !hasWordOrSel;
     el('ctxItalicBtn').disabled = !hasWordOrSel;
+    el('ctxStrikeBtn').disabled = !hasWordOrSel;
     el('ctxUndoBtn').disabled = state.undoStack.length === 0;
     el('ctxRedoBtn').disabled = state.redoStack.length === 0;
     el('ctxCutBtn').disabled = !hasSelection;
@@ -10993,6 +11197,11 @@
       closeAllPopoversExcept(null);
       if (t) toggleFormatOnSelection('*', t.selectionInfo || t.wordInfo);
     });
+    el('ctxStrikeBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t) toggleStrike(t.selectionInfo || t.wordInfo);
+    });
     el('ctxQuoteBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
@@ -11034,7 +11243,7 @@
         if (mb && mb.blocks.length >= 2) {
           pushUndoSnapshot();
           for (var b = 0; b < mb.blocks.length; b += 1) {
-            if (mb.blocks[b].type !== 'hr') mb.blocks[b].type = nextType;
+            if (mb.blocks[b].type !== 'hr') Formats.retype(mb.blocks[b], nextType);
           }
           clearMultiBlockSelection();
           renderPageBlocks();
@@ -11044,7 +11253,8 @@
         var blk = findBlock(doc, t.blockId);
         if (blk) {
           pushUndoSnapshot();
-          blk.type = nextType;
+          Formats.retype(blk, nextType);
+          Formats.settleStarts(doc.blocks);
           renderPageBlocks();
           focusBlock(blk.id, true);
           saveToStorage();
@@ -13153,6 +13363,11 @@
       toggleQuote();
     });
 
+    preventSelectionBlur(el('selStrikeBtn'));
+    el('selStrikeBtn').addEventListener('click', function () {
+      toggleStrike();
+    });
+
     preventSelectionBlur(el('selLinkBtn'));
     el('selLinkBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -13382,7 +13597,8 @@
         var blk = findBlock(activeDoc(), bid);
         if (blk && nextType) {
           pushUndoSnapshot();
-          blk.type = nextType;
+          Formats.retype(blk, nextType);
+          Formats.settleStarts(activeDoc().blocks);
           renderPageBlocks();
           focusBlock(blk.id, true);
           saveToStorage();

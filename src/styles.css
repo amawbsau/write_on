@@ -1193,6 +1193,34 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   margin-bottom: 8px;
 }
 
+/* Slice M2: nested list items step in 28 px a level (three levels at most). */
+.wo-block[data-indent="1"] .wo-list-marker {
+  margin-left: 28px;
+}
+
+.wo-block[data-indent="2"] .wo-list-marker {
+  margin-left: 56px;
+}
+
+/* Slice M2: a code block, its text as it is, in monospace on a quiet panel. Struck words keep
+   full ink with a line through them; ghosted words are dimmed without one, so the two differ. */
+.wo-editable.wo-code {
+  font-family: var(--wo-font-mono);
+  font-size: 0.86em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--wo-chrome);
+  border-radius: 6px;
+  padding: 10px 14px;
+  tab-size: 4;
+}
+
+.wo-editable s {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.08em;
+}
+
 .wo-block.is-ghosted .wo-editable {
   color: var(--wo-ghost-ink);
   text-decoration: none;
@@ -1439,6 +1467,7 @@ html .wo-editable .wo-ghost::spelling-error {
 }
 
 .wo-float-toolbar.is-touch #selMathBtn,
+.wo-float-toolbar.is-touch #selStrikeBtn,
 .wo-float-toolbar.is-touch .wo-float-sep {
   display: none;
 }

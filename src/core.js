@@ -11,6 +11,7 @@
   var Publish = root.WriteOnPublish || (typeof require === 'function' ? require('./publishing.js') : null);
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
+  var Formats = sibling('WriteOnFormats', './md-formats.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -296,7 +297,7 @@
    * ------------------------------------------------------------------------*/
 
   function createInlineRunRegex() {
-    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
+    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
   }
 
   function getInlineRunDelimiter(token) {
@@ -305,6 +306,7 @@
     if (token.startsWith('$$') && token.endsWith('$$')) return '';
     if (token.startsWith('$') && token.endsWith('$')) return '';
     if (token.startsWith('![') || token.startsWith('[')) return '';
+    if (token.startsWith('~~') && token.endsWith('~~')) return '~~';
     if (token.startsWith('***') && token.endsWith('***')) return '***';
     if (token.startsWith('**') && token.endsWith('**')) return '**';
     if (token.startsWith('__') && token.endsWith('__')) return '__';
@@ -313,8 +315,23 @@
     return '';
   }
 
-  /** Push a run, cut at its links: each link a run of its own words with link and href, keeping the run's bold or italic. */
+  var STRUCK = /(?<!\{)~~([^~\n]+)~~(?!\})/g;
+
+  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
   function pushLinkedRuns(runs, run) {
+    var at = 0;
+    var str = run.text;
+    STRUCK.lastIndex = 0;
+    for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
+      if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
+      pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
+      at = STRUCK.lastIndex;
+    }
+    if (at < str.length) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at) }));
+  }
+
+  /** Push a run cut at its links: each link a run of its own words with link and href. */
+  function pushLinkParts(runs, run) {
     Links.split(run.text).forEach(function (part) {
       var piece = Object.assign({}, run, { text: part.text });
       if (part.href) {
@@ -352,6 +369,8 @@
         }
       } else if (token.startsWith('[')) {
         pushLinkedRuns(runs, { text: token });
+      } else if (token.startsWith('~~')) {
+        parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
       } else if (token.startsWith('***') && token.endsWith('***')) {
         pushLinkedRuns(runs, { text: token.slice(3, -3), bold: true, italic: true });
       } else if (
@@ -394,7 +413,13 @@
    * ------------------------------------------------------------------------*/
 
   function stripBlockPrefix(rawLine) {
-    var line = String(rawLine == null ? '' : rawLine).trim();
+    var raw = String(rawLine == null ? '' : rawLine);
+    var lines = raw.split('\n');
+    if (Formats.fenceOpen(lines[0])) {
+      var code = Formats.collectFence(lines, 0);
+      return { type: 'code', text: code.text, lang: code.lang };
+    }
+    var line = raw.trim();
     if (/^###\s+/.test(line)) return { type: 'h3', text: line.replace(/^###\s+/, '') };
     if (/^##\s+/.test(line)) return { type: 'h2', text: line.replace(/^##\s+/, '') };
     if (/^#\s+/.test(line)) return { type: 'h1', text: line.replace(/^#\s+/, '') };
@@ -405,8 +430,10 @@
     return { type: 'p', text: line };
   }
 
-  function formatBlockWithPrefix(type, inlineText, olNum) {
+  /** A block's line in the .md; `b` gives a list item's level and a code block's language (slice M2). */
+  function formatBlockWithPrefix(type, inlineText, olNum, b) {
     var content = String(inlineText == null ? '' : inlineText);
+    var pad = b ? Formats.indentText(Formats.levelOf(b)) : '';
     switch (type) {
       case 'h1':
         return '# ' + content;
@@ -417,9 +444,11 @@
       case 'quote':
         return '> ' + content;
       case 'ul':
-        return '- ' + content;
+        return pad + '- ' + content;
       case 'ol':
-        return (olNum || 1) + '. ' + content;
+        return pad + (olNum == null ? 1 : olNum) + '. ' + content;
+      case 'code':
+        return Formats.fence(content, b && b.lang);
       case 'hr':
         return '---';
       default:
@@ -465,11 +494,13 @@
     };
   }
 
-  function parseAltInnerLines(lines, active1Based) {
+  function parseAltInnerLines(lines, active1Based, ctx) {
     var variantsRaw = [];
     var current = [];
+    var inCode = null;
     for (var i = 0; i < lines.length; i += 1) {
-      if (lines[i].trim() === '---') {
+      inCode = codeFenceState(inCode, lines[i]);
+      if (!inCode && lines[i].trim() === '---') {
         variantsRaw.push(current.join('\n').trim());
         current = [];
       } else {
@@ -478,25 +509,46 @@
     }
     variantsRaw.push(current.join('\n').trim());
 
-    var detectedType = 'p';
+    var first = null;
     var variants = variantsRaw.map(function (v, idx) {
       var stripped = stripBlockPrefix(v);
-      if (idx === 0) detectedType = stripped.type;
+      if (idx === 0) first = stripped;
       return stripped.text;
     });
-    if (variants.length === 0) variants = [''];
     var active = 0;
     if (typeof active1Based === 'number' && !isNaN(active1Based)) {
       active = Math.max(0, Math.min(active1Based - 1, variants.length - 1));
     }
-    return { type: detectedType, variants: variants, activeVariant: active };
+    var block = createBlock(first.type, variants, active, false);
+    if (first.lang) block.lang = first.lang;
+    listShape(block, Formats.listItem(lines.filter(function (l) { return l.trim(); })[0]), ctx);
+    return block;
   }
 
-  function parseBodyBlocks(bodyText) {
+  /** Inside a code fence or not, after this line: the open fence, or null. */
+  function codeFenceState(open, line) {
+    if (!open) return Formats.fenceOpen(line);
+    return Formats.closesFence(open, line) ? null : open;
+  }
+
+  /** A list item's level (from its indent and the items above it) and a numbered one's start (slice M2). */
+  function listShape(block, item, ctx) {
+    if (!item || (block.type !== 'ul' && block.type !== 'ol')) {
+      if (block.type !== 'ul' && block.type !== 'ol') ctx.stack.length = 0;
+      return block;
+    }
+    var level = Formats.levelFor(ctx.stack, item.lead);
+    if (level > 0) block.indent = level;
+    if (block.type === 'ol' && item.number !== 1) block.start = item.number;
+    return block;
+  }
+
+  function parseBodyBlocks(bodyText, listCtx) {
     var lines = bodyText.replace(/\r\n/g, '\n').split('\n');
     var blocks = [];
     var i = 0;
     var explicitTitle = null;
+    var ctx = listCtx || { stack: [] };
 
     while (i < lines.length) {
       var line = lines[i];
@@ -504,6 +556,16 @@
 
       if (trimmed === '') {
         i += 1;
+        continue;
+      }
+
+      // Fenced code (slice M2): kept line for line, nothing in it read as Markdown
+      if (Formats.fenceOpen(line)) {
+        var code = Formats.collectFence(lines, i);
+        var codeBlock = createBlock('code', [code.text], 0, false);
+        if (code.lang) codeBlock.lang = code.lang;
+        blocks.push(listShape(codeBlock, null, ctx));
+        i = code.next;
         continue;
       }
 
@@ -517,7 +579,7 @@
       // Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts)
       if (Notes.isFenceOpen(trimmed)) {
         var fence = Notes.collectFence(lines, i);
-        var wide = parseBodyBlocks(fence.inner.join('\n')).blocks;
+        var wide = parseBodyBlocks(fence.inner.join('\n'), ctx).blocks;
         if (wide.length === 0) wide = [createBlock('p', [''])];
         wide.forEach(function (wb) { wb.fullwidth = true; blocks.push(wb); });
         i = fence.next;
@@ -550,7 +612,7 @@
           ghostLines.push(lines[i]);
           i += 1;
         }
-        var innerBlocks = parseBodyBlocks(ghostLines.join('\n')).blocks;
+        var innerBlocks = parseBodyBlocks(ghostLines.join('\n'), ctx).blocks;
         if (innerBlocks.length === 0) {
           blocks.push(createBlock('p', [''], 0, true));
         } else {
@@ -575,10 +637,18 @@
         if (i < lines.length && lines[i].trim() === ':::') {
           i += 1;
         }
-        var parsedAlt = parseAltInnerLines(altLines, activeNum);
-        blocks.push(createBlock(parsedAlt.type, parsedAlt.variants, parsedAlt.activeVariant, false));
+        blocks.push(parseAltInnerLines(altLines, activeNum, ctx));
         continue;
       }
+
+      // List items, nested by their indent (slice M2)
+      var item = /^(---|\*\*\*|___)\s*$/.test(trimmed) ? null : Formats.listItem(line);
+      if (item) {
+        blocks.push(listShape(createBlock(item.type, [item.text.trim()], 0, false), item, ctx));
+        i += 1;
+        continue;
+      }
+      ctx.stack.length = 0;
 
       // Headings
       if (/^#{1,3}\s+/.test(trimmed)) {
@@ -606,20 +676,6 @@
         continue;
       }
 
-      // Unordered list item
-      if (/^[-*+]\s+/.test(trimmed)) {
-        blocks.push(createBlock('ul', [trimmed.replace(/^[-*+]\s+/, '')], 0, false));
-        i += 1;
-        continue;
-      }
-
-      // Ordered list item
-      if (/^\d+\.\s+/.test(trimmed)) {
-        blocks.push(createBlock('ol', [trimmed.replace(/^\d+\.\s+/, '')], 0, false));
-        i += 1;
-        continue;
-      }
-
       // Standard paragraph (join wrapped lines until blank line or block starter)
       var pLines = [trimmed];
       i += 1;
@@ -632,7 +688,8 @@
           /^(---|\*\*\*|___)\s*$/.test(nextTrim) ||
           /^>\s?/.test(nextTrim) ||
           /^[-*+]\s+/.test(nextTrim) ||
-          /^\d+\.\s+/.test(nextTrim)
+          /^\d+\.\s+/.test(nextTrim) ||
+          Formats.fenceOpen(lines[i])
         ) {
           break;
         }
@@ -714,7 +771,7 @@
     var overflowPart = markerMatch ? mainAndCards.slice(markerMatch.index + markerMatch[0].length) : '';
 
     var parsedBody = parseBodyBlocks(bodyPart);
-    var blocks = parsedBody.blocks.length > 0 ? parsedBody.blocks : [createBlock('p', [''])];
+    var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || (opts && opts.title) || inferTitleFromBlocks(blocks);
     var existingImages = opts && opts.meta && opts.meta.images ? clone(opts.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parsedImages);
@@ -735,18 +792,22 @@
       var header = block.activeVariant > 0 ? ':::alt [' + (block.activeVariant + 1) + ']' : ':::alt';
       var body = block.variants
         .map(function (v) {
-          return formatBlockWithPrefix(block.type, v, olCounter);
+          return formatBlockWithPrefix(block.type, v, olCounter, block);
         })
         .join('\n---\n');
       inner = header + '\n' + body + '\n:::';
     } else {
-      inner = formatBlockWithPrefix(block.type, block.variants[0] || '', olCounter);
+      inner = formatBlockWithPrefix(block.type, block.variants[0] || '', olCounter, block);
     }
 
     if (block.ghosted) {
       return ':::ghost\n' + inner + '\n:::';
     }
     return inner;
+  }
+
+  function isGhosted(b) {
+    return Boolean(b.ghosted);
   }
 
   function collectReferencedImageIds(doc) {
@@ -780,15 +841,10 @@
       chunks.push({ text: '<!-- title: ' + docTitle + ' -->' });
     }
 
-    var olCounter = 0;
+    var nums = Formats.numbers(doc.blocks, isGhosted);
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
-      if (b.type === 'ol' && !b.ghosted) {
-        olCounter += 1;
-      } else if (b.type !== 'ol') {
-        olCounter = 0;
-      }
-      chunks.push({ text: serializeBlockWorking(b, olCounter || 1), fullwidth: Boolean(b.fullwidth) });
+      chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
     }
 
     var out = Notes.joinFenced(chunks);
@@ -835,11 +891,13 @@
     var text = '---';
     if (b.type !== 'hr') {
       var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-      text = resolveInlineClean(b.variants[idx] || '', opts);
+      text = b.type === 'code' ? String(b.variants[idx] || '') : resolveInlineClean(b.variants[idx] || '', opts);
     }
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
-    if (b.fullwidth) cb.fullwidth = true;
+    ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
+      if (b[key] || b[key] === 0) cb[key] = b[key];
+    });
     return cb;
   }
 
@@ -854,23 +912,19 @@
     return clean;
   }
 
-  /** True when b is the next item of the same list as prev (same kind, both wide or both not). */
+  /** True when b is the next item of the same list as prev: both items, both wide or both not, and the same kind unless one is nested. */
   function continuesList(prev, b) {
-    return Boolean(prev) && (b.type === 'ul' || b.type === 'ol') && prev.type === b.type && Boolean(prev.fullwidth) === Boolean(b.fullwidth);
+    if (!Formats.isItem(prev) || !Formats.isItem(b) || Boolean(prev.fullwidth) !== Boolean(b.fullwidth)) return false;
+    return prev.type === b.type || Formats.levelOf(prev) > 0 || Formats.levelOf(b) > 0;
   }
 
-  function serializeCleanMarkdown(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
+  /** Blocks as clean Markdown: lists tight, nested four spaces a level, numbered from their own start. */
+  function cleanMarkdownOf(cleanBlocks) {
     var lines = [];
-    var olIndex = 0;
+    var nums = Formats.numbers(cleanBlocks);
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type === 'ol') {
-        olIndex += 1;
-      } else {
-        olIndex = 0;
-      }
-      var formatted = formatBlockWithPrefix(b.type, b.text, olIndex || 1);
+      var formatted = formatBlockWithPrefix(b.type, b.text, nums[i], b);
       // Group consecutive ul or ol items with single newlines
       if (continuesList(i > 0 ? cleanBlocks[i - 1] : null, b)) {
         lines[lines.length - 1].text += '\n' + formatted;
@@ -879,6 +933,10 @@
       }
     }
     return Notes.joinFenced(lines) + (lines.length ? '\n' : '');
+  }
+
+  function serializeCleanMarkdown(doc) {
+    return cleanMarkdownOf(resolveCleanBlocks(doc, { keepNotes: true }));
   }
 
   function countWords(text) {
@@ -1183,11 +1241,12 @@
         }
         var linkRel = mediaCollector ? docxLinkRel(mediaCollector, r) : '';
         var rPr = '';
-        if (r.bold || r.italic || r.code || linkRel) {
+        if (r.bold || r.italic || r.strike || r.code || linkRel) {
           rPr += '<w:rPr>';
           if (linkRel) rPr += '<w:rStyle w:val="Hyperlink"/>';
           if (r.bold) rPr += '<w:b/>';
           if (r.italic) rPr += '<w:i/>';
+          if (r.strike) rPr += '<w:strike/>';
           if (r.code) {
             rPr += '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>';
             rPr += '<w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/>';
@@ -1217,6 +1276,22 @@
     }).join('');
   }
 
+  /** A list's three levels in Word's numbering, each indented further (slice M2). */
+  function docxListLevels(format, texts) {
+    return texts.map(function (text, level) {
+      return '<w:lvl w:ilvl="' + level + '"><w:start w:val="1"/><w:numFmt w:val="' + format + '"/><w:lvlText w:val="' + text +
+        '"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="' + (540 + 360 * level) + '" w:hanging="270"/></w:pPr></w:lvl>';
+    }).join('');
+  }
+
+  /** A code block in Word: one paragraph in the Code style, its lines kept by line breaks. */
+  function docxCodeParagraph(text) {
+    var lines = String(text).split('\n').map(function (line) {
+      return '<w:t xml:space="preserve">' + escapeXml(line) + '</w:t>';
+    });
+    return '<w:p><w:pPr><w:pStyle w:val="Code"/></w:pPr><w:r>' + lines.join('<w:br/>') + '</w:r></w:p>';
+  }
+
   function exportDocxBytes(doc) {
     var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
     var docImagesMap = (doc && doc.meta && doc.meta.images) || {};
@@ -1226,13 +1301,18 @@
       return Notes.docxRuns(text, function (t) { return renderDocxRuns(t, mediaCollector, docImagesMap); }, footnotes);
     }
     var bodyParagraphs = [];
-    var olGroupIndex = 0;
-    var inOl = false;
+    var nums = Formats.numbering(cleanBlocks);
+    var olNumAt = [];
     var extraOlNums = [];
 
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type !== 'ol') inOl = false;
+      var level = Formats.levelOf(b);
+
+      if (b.type === 'code') {
+        bodyParagraphs.push(docxCodeParagraph(b.text));
+        continue;
+      }
 
       if (b.type === 'hr') {
         bodyParagraphs.push(
@@ -1257,24 +1337,15 @@
         continue;
       }
 
-      if (b.type === 'ul') {
-        bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>' +
-            runsFor(b.text) +
-            '</w:p>'
-        );
-        continue;
-      }
-
-      if (b.type === 'ol') {
-        if (!inOl) {
-          inOl = true;
-          olGroupIndex += 1;
-          extraOlNums.push(1 + olGroupIndex);
+      if (b.type === 'ul' || b.type === 'ol') {
+        // Each numbered list gets its own numbering, from its own start (slice M2)
+        if (b.type === 'ol' && (nums[i].first || !olNumAt[level])) {
+          extraOlNums.push({ id: 2 + extraOlNums.length, level: level, start: nums[i].n });
+          olNumAt[level] = extraOlNums[extraOlNums.length - 1].id;
         }
-        var numId = 1 + olGroupIndex;
+        var numId = b.type === 'ul' ? 1 : olNumAt[level];
         bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="' +
+          '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="' + level + '"/><w:numId w:val="' +
             numId +
             '"/></w:numPr></w:pPr>' +
             runsFor(b.text) +
@@ -1356,17 +1427,20 @@
       '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
       '<w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="12" w:color="C86D1F"/></w:pBdr><w:ind w:left="720"/><w:spacing w:before="140" w:after="180" w:line="336" w:lineRule="auto"/></w:pPr>' +
       '<w:rPr><w:i/><w:color w:val="4A4741"/></w:rPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
+      '<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/><w:spacing w:before="120" w:after="180" w:line="260" w:lineRule="auto"/></w:pPr>' +
+      '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr></w:style>' +
       '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/>' +
       '<w:pPr><w:ind w:left="540" w:hanging="270"/><w:spacing w:after="100" w:line="320" w:lineRule="auto"/></w:pPr></w:style>' +
       '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="1F5F99"/><w:u w:val="single"/></w:rPr></w:style>' +
       '</w:styles>';
 
-    var olNumDefs = (extraOlNums.length > 0 ? extraOlNums : [2])
-      .map(function (nid) {
+    var olNumDefs = (extraOlNums.length > 0 ? extraOlNums : [{ id: 2, level: 0, start: 1 }])
+      .map(function (num) {
         return (
           '<w:num w:numId="' +
-          nid +
-          '"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>'
+          num.id +
+          '"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="' + num.level + '"><w:startOverride w:val="' + num.start + '"/></w:lvlOverride></w:num>'
         );
       })
       .join('');
@@ -1374,8 +1448,8 @@
     var numberingXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-      '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="\u2022"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="540" w:hanging="270"/></w:pPr></w:lvl></w:abstractNum>' +
-      '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="540" w:hanging="270"/></w:pPr></w:lvl></w:abstractNum>' +
+      '<w:abstractNum w:abstractNumId="0">' + docxListLevels('bullet', ['\u2022', '\u25e6', '\u25aa']) + '</w:abstractNum>' +
+      '<w:abstractNum w:abstractNumId="1">' + docxListLevels('decimal', ['%1.', '%2.', '%3.']) + '</w:abstractNum>' +
       '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
       olNumDefs +
       '</w:numbering>';
@@ -1448,8 +1522,9 @@
       .join('');
   }
 
-  /** A run's escaped words in its style: code, bold, italic or both. */
+  /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
   function latexStyled(r, esc) {
+    if (r.strike) return '\\sout{' + latexStyled(Object.assign({}, r, { strike: false }), esc) + '}';
     if (r.code) return '\\texttt{' + esc + '}';
     if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
     if (r.bold) return '\\textbf{' + esc + '}';
@@ -1462,9 +1537,46 @@
     var words = escapeLatex(stripMarkdownFormatting(r.text));
     if (r.bold) words = '\\textbf{' + words + '}';
     if (r.italic) words = '\\emph{' + words + '}';
+    if (r.strike) words = '\\sout{' + words + '}';
     var href = Links.safeHref(r.href);
     if (!href) return words;
     return '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
+  }
+
+  var ENUM_COUNTERS = ['enumi', 'enumii', 'enumiii'];
+
+  /**
+   * The run of list items from blocks[i] as nested itemize and enumerate environments, a
+   * numbered list's start set on its counter (slice M2): { lines, next }. `run` renders an
+   * item's words.
+   */
+  function latexList(blocks, i, run) {
+    var out = Formats.renderList(blocks, i, {
+      joiner: '\n',
+      list: function (type, start, level, inner, path) {
+        var pad = new Array(2 * level + 1).join(' ');
+        var env = type === 'ul' ? 'itemize' : 'enumerate';
+        var depth = path.filter(function (t) { return t === 'ol'; }).length;
+        var counter = type === 'ol' && start !== 1 ? [pad + '\\setcounter{' + ENUM_COUNTERS[depth] + '}{' + (start - 1) + '}'] : [];
+        return [pad + '\\begin{' + env + '}'].concat(counter, inner ? [inner] : [], [pad + '\\end{' + env + '}']).join('\n');
+      },
+      item: function (b, children, level) {
+        return new Array(2 * level + 3).join(' ') + '\\item ' + run(b.text) + (children ? '\n' + children : '');
+      }
+    });
+    return { lines: out.text.split('\n').concat(''), next: out.next };
+  }
+
+  /** A code block in LaTeX, as it is. */
+  function latexCode(b) {
+    return ['\\begin{verbatim}', b.text, '\\end{verbatim}', ''];
+  }
+
+  /** Whether any shown words are struck through, so the LaTeX needs ulem. */
+  function usesStrike(blocks) {
+    return blocks.some(function (b) {
+      return b.type !== 'hr' && b.type !== 'code' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.strike); });
+    });
   }
 
   /** The article's LaTeX for text with notes: side notes as footnotes, margin notes in \\marginpar. */
@@ -1484,7 +1596,7 @@
     }
 
     var usesMath = cleanBlocks.some(function (b) {
-      return b.type !== 'hr' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
+      return b.type !== 'hr' && b.type !== 'code' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
     });
 
     var lines = [
@@ -1500,6 +1612,7 @@
     if (usesMath) {
       lines.splice(4, 0, '\\usepackage{amsmath,amssymb}');
     }
+    if (usesStrike(cleanBlocks)) lines.push('\\usepackage[normalem]{ulem}');
     lines.push('');
 
     if (titleText && titleText !== 'Untitled') {
@@ -1528,14 +1641,15 @@
       var b = cleanBlocks[i];
 
       if (b.type === 'ul' || b.type === 'ol') {
-        var env = b.type === 'ul' ? 'itemize' : 'enumerate';
-        lines.push('\\begin{' + env + '}');
-        while (i < cleanBlocks.length && cleanBlocks[i].type === b.type) {
-          lines.push('  \\item ' + formatLatexRuns(cleanBlocks[i].text));
-          i += 1;
-        }
-        lines.push('\\end{' + env + '}');
-        lines.push('');
+        var list = latexList(cleanBlocks, i, formatLatexRuns);
+        lines = lines.concat(list.lines);
+        i = list.next;
+        continue;
+      }
+
+      if (b.type === 'code') {
+        lines = lines.concat(latexCode(b));
+        i += 1;
         continue;
       }
 
@@ -3110,6 +3224,10 @@
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
     serializeCleanMarkdown: serializeCleanMarkdown,
+    latexList: latexList,
+    latexCode: latexCode,
+    usesStrike: usesStrike,
+    cleanMarkdownOf: cleanMarkdownOf,
     countWords: countWords,
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,

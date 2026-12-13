@@ -1407,6 +1407,34 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   margin-bottom: 8px;
 }
 
+/* Slice M2: nested list items step in 28 px a level (three levels at most). */
+.wo-block[data-indent="1"] .wo-list-marker {
+  margin-left: 28px;
+}
+
+.wo-block[data-indent="2"] .wo-list-marker {
+  margin-left: 56px;
+}
+
+/* Slice M2: a code block, its text as it is, in monospace on a quiet panel. Struck words keep
+   full ink with a line through them; ghosted words are dimmed without one, so the two differ. */
+.wo-editable.wo-code {
+  font-family: var(--wo-font-mono);
+  font-size: 0.86em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--wo-chrome);
+  border-radius: 6px;
+  padding: 10px 14px;
+  tab-size: 4;
+}
+
+.wo-editable s {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.08em;
+}
+
 .wo-block.is-ghosted .wo-editable {
   color: var(--wo-ghost-ink);
   text-decoration: none;
@@ -1653,6 +1681,7 @@ html .wo-editable .wo-ghost::spelling-error {
 }
 
 .wo-float-toolbar.is-touch #selMathBtn,
+.wo-float-toolbar.is-touch #selStrikeBtn,
 .wo-float-toolbar.is-touch .wo-float-sep {
   display: none;
 }
@@ -8292,6 +8321,7 @@ html.wo-mode-skim .wo-page-footer-actions {
       <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic"><em>I</em></button>
       <button id="selQuoteBtn" class="wo-float-btn wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
       <button id="selLinkBtn" class="wo-float-btn" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="selStrikeBtn" class="wo-float-btn" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
       <button id="selBulletBtn" class="wo-float-btn" type="button" title="Bulleted list" aria-label="Bulleted list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="7" r="1.6" fill="currentColor"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="5" cy="17" r="1.6" fill="currentColor"/><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="selNumberBtn" class="wo-float-btn" type="button" title="Numbered list" aria-label="Numbered list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><text x="2.5" y="9.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">1</text><text x="2.5" y="19.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">2</text><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="selH1Btn" class="wo-float-btn wo-touch-only" type="button" title="Heading 1" aria-label="Heading 1">H1</button>
@@ -8453,6 +8483,7 @@ html.wo-mode-skim .wo-page-footer-actions {
         <button class="wo-type-chip js-blk-type" data-type="quote" type="button">Quote</button>
         <button class="wo-type-chip js-blk-type" data-type="ul" type="button">Bullet</button>
         <button class="wo-type-chip js-blk-type" data-type="ol" type="button">1. List</button>
+        <button class="wo-type-chip js-blk-type" data-type="code" type="button">Code</button>
       </div>
       <div class="wo-menu-divider"></div>
       <button id="blkDeleteBtn" class="wo-menu-item wo-menu-danger" type="button"><span>Delete Block</span></button>
@@ -8497,6 +8528,7 @@ html.wo-mode-skim .wo-page-footer-actions {
           <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
           <button id="ctxQuoteBtn" class="wo-type-chip wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
           <button id="ctxLinkBtn" class="wo-type-chip" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="ctxStrikeBtn" class="wo-type-chip" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>
@@ -8507,6 +8539,7 @@ html.wo-mode-skim .wo-page-footer-actions {
           <button class="wo-type-chip js-ctx-blk-type" data-type="quote" type="button">Quote</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="ul" type="button">•</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="ol" type="button">1.</button>
+          <button class="wo-type-chip js-ctx-blk-type" data-type="code" type="button">Code</button>
         </div>
       </div>
 
@@ -9506,6 +9539,21 @@ html.wo-mode-skim .wo-page-footer-actions {
     return 'text';
   }
 
+  var BARE_BEFORE = /(^|[\s([])((?:https?:\/\/|www\.)[^\s<>()[\]]*[^\s<>()[\].,;:!?'"\u2019\u201d])[.,;:!?'"\u2019\u201d)\]]*\s$/;
+
+  /**
+   * The bare web address just finished in text typed up to the caret (slice M2): the text ends in
+   * the space typed after it, and its closing punctuation is not part of it. { start, end, href },
+   * or null.
+   */
+  function bareBefore(text) {
+    var m = BARE_BEFORE.exec(String(text == null ? '' : text));
+    var href = m ? normalizeUrl(m[2]) : '';
+    if (!href) return null;
+    var start = m.index + m[1].length;
+    return { start: start, end: start + m[2].length, href: href };
+  }
+
   var WriteOnLinks = {
     normalizeUrl: normalizeUrl,
     safeHref: safeHref,
@@ -9516,12 +9564,336 @@ html.wo-mode-skim .wo-page-footer-actions {
     replace: replace,
     unlink: unlink,
     nth: nth,
-    pasteKind: pasteKind
+    pasteKind: pasteKind,
+    bareBefore: bareBefore
   };
 
   root.WriteOnLinks = WriteOnLinks;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnLinks;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Markdown formats (slice M2, issue #21)
+ * The rules for the formats M2 adds to the working .md, pure and shared by the parser, the page
+ * and every export: fenced code blocks, lists nested up to three levels (Tab and Shift+Tab), a
+ * numbered list's own start number, and strikethrough. A block may carry `indent` (1 or 2, absent
+ * at the top level), `start` (on the first item of a numbered list, absent when it is 1) and
+ * `lang` (a code block's language). Nothing here touches the page.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_LEVEL = 2;
+  var INDENT = '    ';
+  var BULLET = /^([ \t]*)[-*+][ \t]+(.*)$/;
+  var NUMBERED = /^([ \t]*)(\d{1,9})\.[ \t]+(.*)$/;
+  var FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$/;
+  var FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+  /* Lists --------------------------------------------------------------------------------- */
+
+  function isItem(b) {
+    return Boolean(b) && (b.type === 'ul' || b.type === 'ol');
+  }
+
+  /** A block's list level: 0, 1 or 2. */
+  function levelOf(b) {
+    var n = Number(b && b.indent) || 0;
+    return Math.max(0, Math.min(MAX_LEVEL, Math.floor(n)));
+  }
+
+  function setLevel(b, level) {
+    if (level > 0) b.indent = level;
+    else delete b.indent;
+  }
+
+  /** How far a line is indented, a tab counting four. */
+  function leadOf(spaces) {
+    return spaces.replace(/\t/g, INDENT).length;
+  }
+
+  /** A list line read: { lead, type, number, text }, or null when it is no list item. */
+  function listItem(line) {
+    var str = String(line == null ? '' : line);
+    var m = NUMBERED.exec(str);
+    if (m) return { lead: leadOf(m[1]), type: 'ol', number: parseInt(m[2], 10), text: m[3] };
+    m = BULLET.exec(str);
+    if (m) return { lead: leadOf(m[1]), type: 'ul', number: 0, text: m[2] };
+    return null;
+  }
+
+  /**
+   * An item's level from its indent, given the indents of the items open above it (`stack`,
+   * kept between calls): two spaces or more past its parent's nest it, so two- and four-space
+   * nesting read alike. Three levels at most.
+   */
+  function levelFor(stack, lead) {
+    while (stack.length && stack[stack.length - 1] > lead - 2) stack.pop();
+    var level = Math.min(stack.length, MAX_LEVEL);
+    stack.length = level;
+    stack.push(lead);
+    return level;
+  }
+
+  function startOf(b) {
+    return typeof b.start === 'number' && b.start >= 0 ? b.start : 1;
+  }
+
+  /** The counter an item takes up: the open one at its level if it is of the same kind, else a new one. */
+  function counterFor(counters, b, level) {
+    counters.length = Math.min(counters.length, level + 1);
+    var cur = counters[level];
+    if (cur && cur.type === b.type) return { cur: cur, first: false };
+    return { cur: { type: b.type, n: b.type === 'ol' ? startOf(b) - 1 : 0 }, first: true };
+  }
+
+  /**
+   * Each block's number: null for any block that isn't a numbered item, else { n, first }, first
+   * when it begins its list. Lists count per level from their first item's start; anything that
+   * isn't a list item, or a change between wide and not, ends them. A skipped block (`skip`, such
+   * as a ghosted one) shows the number it would have and neither counts nor ends a list.
+   */
+  function numbering(blocks, skip) {
+    var counters = [];
+    var wide = null;
+    return blocks.map(function (b) {
+      if (!isItem(b) || Boolean(b.fullwidth) !== wide) {
+        counters = [];
+        wide = isItem(b) ? Boolean(b.fullwidth) : null;
+      }
+      if (!isItem(b)) return null;
+      var level = levelOf(b);
+      var at = counterFor(counters, b, level);
+      if (!(skip && skip(b))) {
+        at.cur.n += 1;
+        counters[level] = at.cur;
+        return b.type === 'ol' ? { n: at.cur.n, first: at.first } : null;
+      }
+      return b.type === 'ol' ? { n: at.cur.n + 1, first: at.first } : null;
+    });
+  }
+
+  /** Each block's number, or null when it isn't a numbered item. */
+  function numbers(blocks, skip) {
+    return numbering(blocks, skip).map(function (x) { return x ? x.n : null; });
+  }
+
+  /** Keep `start` only on a numbered item that begins its list, and only when it isn't 1. */
+  function settleStarts(blocks) {
+    var marks = numbering(blocks);
+    blocks.forEach(function (b, i) {
+      if (!marks[i] || !marks[i].first || startOf(b) === 1) delete b.start;
+    });
+    return blocks;
+  }
+
+  /**
+   * Tab (+1) or Shift+Tab (-1) on the item at i: a level deeper, but never more than one under
+   * the item before it, nor past three levels; or a level back. True when it moved.
+   */
+  function indent(blocks, i, delta) {
+    var b = blocks[i];
+    if (!isItem(b)) return false;
+    var level = levelOf(b);
+    var next = level + (delta > 0 ? 1 : -1);
+    if (next < 0 || next > MAX_LEVEL) return false;
+    if (delta > 0 && !(isItem(blocks[i - 1]) && levelOf(blocks[i - 1]) >= level)) return false;
+    setLevel(b, next);
+    return true;
+  }
+
+  /** The leading spaces a list item at this level is written with: four a level. */
+  function indentText(level) {
+    return new Array(Math.max(0, level) + 1).join(INDENT);
+  }
+
+  function sameRun(a, b) {
+    return isItem(b) && Boolean(a.fullwidth) === Boolean(b.fullwidth);
+  }
+
+  /** Read one list at `level` from items[i]: { lists, next }, deeper items nested in the item above them. */
+  function buildLists(items, i, level, end) {
+    var lists = [];
+    var levels = items.map(levelOf);
+    while (i < end && levels[i] >= level) {
+      var b = items[i];
+      var last = lists[lists.length - 1];
+      if (!last || last.type !== b.type) {
+        last = { type: b.type, start: startOf(b), items: [] };
+        lists.push(last);
+      }
+      var entry = { block: b, lists: [] };
+      last.items.push(entry);
+      i += 1;
+      if (i < end && levels[i] > level) {
+        var sub = buildLists(items, i, level + 1, end);
+        entry.lists = sub.lists;
+        i = sub.next;
+      }
+    }
+    return { lists: lists, next: i };
+  }
+
+  /** Lists as markup; `path` is the kinds of the lists around them, outermost first. */
+  function renderLists(lists, level, fmt, path) {
+    return lists.map(function (list) {
+      var inner = list.items.map(function (entry) {
+        return fmt.item(entry.block, renderLists(entry.lists, level + 1, fmt, path.concat(list.type)), level);
+      }).join(fmt.joiner || '');
+      return fmt.list(list.type, list.start, level, inner, path);
+    }).join(fmt.joiner || '');
+  }
+
+  /** The end (exclusive) of the run of list items that starts at i. */
+  function runEnd(blocks, i) {
+    var j = i;
+    while (j < blocks.length && sameRun(blocks[i], blocks[j])) j += 1;
+    return j;
+  }
+
+  /** Clamp each item to at most one level under the item before it, so every nested item has a parent. */
+  function clampLevels(items) {
+    var prev = -1;
+    return items.map(function (b) {
+      var level = Math.min(levelOf(b), prev + 1);
+      prev = level;
+      return level === levelOf(b) ? b : Object.assign({}, b, { indent: level });
+    });
+  }
+
+  /**
+   * The run of list items from blocks[i] rendered as nested lists: fmt.list(type, start, level,
+   * inner, path) and fmt.item(block, children, level) give the markup, joined by fmt.joiner
+   * (none by default). { text, next }.
+   */
+  function renderList(blocks, i, fmt) {
+    var end = runEnd(blocks, i);
+    var items = clampLevels(blocks.slice(i, end));
+    return { text: renderLists(buildLists(items, 0, 0, items.length).lists, 0, fmt, []), next: end };
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /**
+   * The run of list items from blocks[i] as nested HTML lists, an <ol> with its start: { text,
+   * next }. `inline` renders an item's words; `nl` ('\n' or none) goes between tags.
+   */
+  function htmlList(blocks, i, inline, nl) {
+    var sep = nl || '';
+    return renderList(blocks, i, {
+      joiner: sep,
+      list: function (type, start, level, inner) {
+        return '<' + type + (type === 'ol' && start !== 1 ? ' start="' + start + '"' : '') + '>' + sep + inner + sep + '</' + type + '>';
+      },
+      item: function (b, children) {
+        return '<li>' + inline(b.text) + (children ? sep + children : '') + '</li>';
+      }
+    });
+  }
+
+  /* Code blocks ---------------------------------------------------------------------------- */
+
+  /** A code fence's opening line: { mark, lang }, or null. A backtick fence's language has no backtick. */
+  function fenceOpen(line) {
+    var m = FENCE_OPEN.exec(String(line == null ? '' : line));
+    return m ? { mark: m[1], lang: m[2] } : null;
+  }
+
+  /** Whether the line closes the fence `open` ({ mark }): the same character, at least as many. */
+  function closes(open, line) {
+    var m = FENCE_CLOSE.exec(line);
+    return Boolean(m) && m[1][0] === open.mark[0] && m[1].length >= open.mark.length;
+  }
+
+  /** The code block whose fence opens at lines[i]: { lang, text, next }; with no closing fence it runs to the end. */
+  function collectFence(lines, i) {
+    var open = fenceOpen(lines[i]);
+    var pad = /^ */.exec(lines[i])[0].length;
+    var body = [];
+    var j = i + 1;
+    while (j < lines.length && !closes(open, lines[j])) {
+      body.push(lines[j].replace(new RegExp('^ {0,' + pad + '}'), ''));
+      j += 1;
+    }
+    return { lang: open.lang, text: body.join('\n'), next: Math.min(j + 1, lines.length) };
+  }
+
+  /** Code in the .md: fenced with backticks, a longer fence than any the code holds. */
+  function fence(text, lang) {
+    var code = String(text == null ? '' : text);
+    var longest = (code.match(/`{3,}/g) || []).reduce(function (n, run) { return Math.max(n, run.length); }, 2);
+    var mark = new Array(longest + 2).join('`');
+    return mark + (lang || '') + '\n' + code + '\n' + mark;
+  }
+
+  /** A code block in HTML, its language as a class for a highlighter to read. */
+  function htmlCode(b) {
+    var cls = b.lang ? ' class="language-' + escapeHtml(b.lang) + '"' : '';
+    return '<pre><code' + cls + '>' + escapeHtml(b.text) + '</code></pre>';
+  }
+
+  /** A paragraph that is only "```" and a language, as typed before Enter: { lang }, or null. */
+  function codeTrigger(text) {
+    var m = /^```[ \t]*([\w+#.-]*)[ \t]*$/.exec(String(text == null ? '' : text));
+    return m ? { lang: m[1] } : null;
+  }
+
+  /**
+   * A block made another kind: code's lines join into one when it stops being code; a list item
+   * keeps its level, a numbered one its start, and anything else loses both.
+   */
+  function retype(b, type) {
+    if (b.type === 'code' && type !== 'code') {
+      b.variants = b.variants.map(function (v) { return String(v).split('\n').join(' ').replace(/\s+/g, ' ').trim(); });
+    }
+    if (type !== 'code') delete b.lang;
+    if (type !== 'ul' && type !== 'ol') delete b.indent;
+    if (type !== 'ol') delete b.start;
+    b.type = type;
+    return b;
+  }
+
+  /* Strikethrough -------------------------------------------------------------------------- */
+
+  /** The selected Markdown struck through, or, when every word in it already is (bold or not), not. */
+  function toggleStrike(md) {
+    var str = String(md == null ? '' : md);
+    var unstruck = str.replace(/~~[^~]+~~/g, '');
+    if (str.indexOf('~~') !== -1 && !/[^\s*_]/.test(unstruck)) return str.replace(/~~/g, '');
+    return '~~' + str.replace(/~~/g, '') + '~~';
+  }
+
+  var WriteOnFormats = {
+    MAX_LEVEL: MAX_LEVEL,
+    isItem: isItem,
+    levelOf: levelOf,
+    listItem: listItem,
+    levelFor: levelFor,
+    numbering: numbering,
+    numbers: numbers,
+    settleStarts: settleStarts,
+    indent: indent,
+    indentText: indentText,
+    renderList: renderList,
+    htmlList: htmlList,
+    htmlCode: htmlCode,
+    fenceOpen: fenceOpen,
+    closesFence: closes,
+    collectFence: collectFence,
+    fence: fence,
+    codeTrigger: codeTrigger,
+    retype: retype,
+    toggleStrike: toggleStrike
+  };
+
+  root.WriteOnFormats = WriteOnFormats;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFormats;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -11368,6 +11740,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   'use strict';
 
   var Links = root.WriteOnLinks || require('./links.js');
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -12122,6 +12495,15 @@ html.wo-mode-skim .wo-page-footer-actions {
     return words + ' (' + safe + ')';
   }
 
+  /** A run's HTML in its style: code, bold, italic or both. */
+  function htmlStyled(r, content) {
+    if (r.code) return '<code>' + content + '</code>';
+    if (r.bold && r.italic) return '<strong><em>' + content + '</em></strong>';
+    if (r.bold) return '<strong>' + content + '</strong>';
+    if (r.italic) return '<em>' + content + '</em>';
+    return content;
+  }
+
   function renderHtmlRunsForGhost(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -12141,11 +12523,7 @@ html.wo-mode-skim .wo-page-footer-actions {
           return renderLatex(r.text, Boolean(r.display));
         }
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
-        if (r.code) return '<code>' + content + '</code>';
-        if (r.bold && r.italic) return '<strong><em>' + content + '</em></strong>';
-        if (r.bold) return '<strong>' + content + '</strong>';
-        if (r.italic) return '<em>' + content + '</em>';
-        return content;
+        return r.strike ? '<s>' + htmlStyled(r, content) + '</s>' : htmlStyled(r, content);
       })
       .join('');
 
@@ -12174,19 +12552,14 @@ html.wo-mode-skim .wo-page-footer-actions {
       var b = cleanBlocks[i];
 
       if (b.type === 'ul' || b.type === 'ol') {
-        var tag = b.type === 'ul' ? 'ul' : 'ol';
-        var listItems = [];
         var listHasMath = false;
-        while (i < cleanBlocks.length && cleanBlocks[i].type === b.type) {
-          var itemRendered = renderHtmlRunsForGhost(cleanBlocks[i].text, {
-            imageUrlMap: imageUrlMap,
-            parseInlineRuns: Core.parseInlineRuns
-          });
+        var list = Formats.htmlList(cleanBlocks, i, function (text) {
+          var itemRendered = renderHtmlRunsForGhost(text, { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns });
           if (itemRendered.containsMath) listHasMath = true;
-          listItems.push('<li>' + itemRendered.html + '</li>');
-          i += 1;
-        }
-        var listHtml = '<' + tag + '>' + listItems.join('') + '</' + tag + '>';
+          return itemRendered.html;
+        });
+        var listHtml = list.text;
+        i = list.next;
         chunks.push(
           listHasMath
             ? '<!--kg-card-begin: html-->\n' + listHtml + '\n<!--kg-card-end: html-->'
@@ -12195,8 +12568,8 @@ html.wo-mode-skim .wo-page-footer-actions {
         continue;
       }
 
-      if (b.type === 'hr') {
-        chunks.push('<hr />');
+      if (b.type === 'hr' || b.type === 'code') {
+        chunks.push(b.type === 'hr' ? '<hr />' : Formats.htmlCode(b));
         i += 1;
         continue;
       }
@@ -12510,15 +12883,26 @@ html.wo-mode-skim .wo-page-footer-actions {
     );
   }
 
+  /** A block's line in a LinkedIn post: a list item bulleted or numbered, three spaces a level in; a quote in quotation marks. */
+  function linkedinLine(b, cleanText, number) {
+    if (Formats.isItem(b)) {
+      var marker = b.type === 'ol' ? number + '. ' : '\u2022 ';
+      return { text: new Array(Formats.levelOf(b) + 1).join('   ') + marker + cleanText, item: true };
+    }
+    if (b.type === 'quote') return { text: '\u201c' + cleanText.replace(/^["\u201c]|["\u201d]$/g, '') + '\u201d' };
+    return { text: cleanText };
+  }
+
   function formatDraftForLinkedin(doc, Core) {
     var cleanBlocks = Core.resolveCleanBlocks(doc);
     var firstImageRef = '';
     var lines = [];
 
+    var nums = Formats.numbers(cleanBlocks);
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type === 'hr') {
-        lines.push('---');
+      if (b.type === 'hr' || b.type === 'code') {
+        lines.push({ text: b.type === 'hr' ? '---' : b.text });
         continue;
       }
       var runs = Core.parseInlineRuns(b.text);
@@ -12537,23 +12921,17 @@ html.wo-mode-skim .wo-page-footer-actions {
       var cleanText = textParts.join('').replace(/\s{2,}/g, ' ').trim();
       if (!cleanText) continue;
 
-      if (b.type === 'ul') lines.push('• ' + cleanText);
-      else if (b.type === 'ol') lines.push('• ' + cleanText);
-      else if (b.type === 'quote') lines.push('\u201c' + cleanText.replace(/^["\u201c]|["\u201d]$/g, '') + '\u201d');
-      else if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') lines.push(cleanText);
-      else lines.push(cleanText);
+      lines.push(linkedinLine(b, cleanText, nums[i]));
     }
 
-    // Group adjacent bullet lines tightly, double-newline between paragraphs
+    // Group adjacent list lines tightly, double-newline between paragraphs
     var formatted = '';
     for (var j = 0; j < lines.length; j += 1) {
       var cur = lines[j];
       if (j === 0) {
-        formatted = cur;
+        formatted = cur.text;
       } else {
-        var prevIsBullet = lines[j - 1].indexOf('• ') === 0;
-        var curIsBullet = cur.indexOf('• ') === 0;
-        formatted += (prevIsBullet && curIsBullet ? '\n' : '\n\n') + cur;
+        formatted += (lines[j - 1].item && cur.item ? '\n' : '\n\n') + cur.text;
       }
     }
 
@@ -12830,6 +13208,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 (function (root) {
   'use strict';
 
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
   var SPAN = /^\{\.(marginnote|newthought)\}/;
   var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
   var NESTED_OPEN = /^:::\s*\S/;
@@ -12976,18 +13355,6 @@ html.wo-mode-skim .wo-page-footer-actions {
     return [run(b.text), ''];
   }
 
-  function latexList(blocks, i, run) {
-    var env = blocks[i].type === 'ul' ? 'itemize' : 'enumerate';
-    var lines = ['\\begin{' + env + '}'];
-    var j = i;
-    while (j < blocks.length && blocks[j].type === blocks[i].type && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
-      lines.push('  \\item ' + run(blocks[j].text));
-      j += 1;
-    }
-    lines.push('\\end{' + env + '}', '');
-    return { lines: lines, next: j };
-  }
-
   function docTitle(doc, blocks, plain) {
     var title = String((doc && doc.title) || '').trim();
     if (title === 'Untitled') title = '';
@@ -12997,13 +13364,14 @@ html.wo-mode-skim .wo-page-footer-actions {
 
   function usesMath(blocks, Core) {
     return blocks.some(function (b) {
-      return Core.parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
+      return b.type !== 'code' && Core.parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
     });
   }
 
-  function latexPreamble(kind, title, math, escape) {
+  function latexPreamble(kind, title, uses, escape) {
     var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
-    if (math) lines.push('\\usepackage{amsmath,amssymb}');
+    if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
+    if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
     lines.push('');
     if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -13030,16 +13398,17 @@ html.wo-mode-skim .wo-page-footer-actions {
     var run = function (t) { return latex(t, Core.formatLatexRuns, TUFTE); };
     run.formatRuns = Core.formatLatexRuns;
     var headings = HEADINGS[kind] || HEADINGS.handout;
-    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, usesMath(blocks, Core), Core.escapeLatex);
+    var uses = { math: usesMath(blocks, Core), strike: Core.usesStrike(blocks) };
+    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Core.escapeLatex);
     var i = 0;
     while (i < blocks.length) {
       lines = lines.concat(fenceEdge(blocks, i, '\\begin{fullwidth}', '\\end{fullwidth}'));
-      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
-        var list = latexList(blocks, i, run);
+      if (Formats.isItem(blocks[i])) {
+        var list = Core.latexList(blocks, i, run);
         lines = lines.concat(list.lines);
         i = list.next;
       } else {
-        lines = lines.concat(latexBlock(blocks[i], run, headings));
+        lines = lines.concat(blocks[i].type === 'code' ? Core.latexCode(blocks[i]) : latexBlock(blocks[i], run, headings));
         i += 1;
       }
     }
@@ -13098,22 +13467,11 @@ html.wo-mode-skim .wo-page-footer-actions {
 
   function htmlBlock(b, inline) {
     if (b.type === 'hr') return '<hr />';
+    if (b.type === 'code') return Formats.htmlCode(b);
     if (b.fullwidth && b.type === 'p') return '<p>' + inline(b.text, true) + '</p>';
     if (b.type === 'quote') return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
     var tag = HTML_TAGS[b.type] || 'p';
     return '<' + tag + '>' + inline(b.text) + '</' + tag + '>';
-  }
-
-  function htmlList(blocks, i, inline) {
-    var tag = blocks[i].type;
-    var lines = ['<' + tag + '>'];
-    var j = i;
-    while (j < blocks.length && blocks[j].type === tag && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
-      lines.push('<li>' + inline(blocks[j].text) + '</li>');
-      j += 1;
-    }
-    lines.push('</' + tag + '>');
-    return { lines: lines, next: j };
   }
 
   function imageMap(doc) {
@@ -13142,9 +13500,9 @@ html.wo-mode-skim .wo-page-footer-actions {
     var i = 0;
     while (i < blocks.length) {
       body = body.concat(fenceEdge(blocks, i, '<div class="fullwidth">', '</div>').filter(Boolean));
-      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
-        var list = htmlList(blocks, i, inline);
-        body = body.concat(list.lines);
+      if (Formats.isItem(blocks[i])) {
+        var list = Formats.htmlList(blocks, i, inline, '\n');
+        body.push(list.text);
         i = list.next;
       } else {
         body.push(htmlBlock(blocks[i], inline));
@@ -13226,6 +13584,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   var Publish = root.WriteOnPublish || (typeof require === 'function' ? require('./publishing.js') : null);
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
+  var Formats = sibling('WriteOnFormats', './md-formats.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -13511,7 +13870,7 @@ html.wo-mode-skim .wo-page-footer-actions {
    * ------------------------------------------------------------------------*/
 
   function createInlineRunRegex() {
-    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
+    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
   }
 
   function getInlineRunDelimiter(token) {
@@ -13520,6 +13879,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     if (token.startsWith('$$') && token.endsWith('$$')) return '';
     if (token.startsWith('$') && token.endsWith('$')) return '';
     if (token.startsWith('![') || token.startsWith('[')) return '';
+    if (token.startsWith('~~') && token.endsWith('~~')) return '~~';
     if (token.startsWith('***') && token.endsWith('***')) return '***';
     if (token.startsWith('**') && token.endsWith('**')) return '**';
     if (token.startsWith('__') && token.endsWith('__')) return '__';
@@ -13528,8 +13888,23 @@ html.wo-mode-skim .wo-page-footer-actions {
     return '';
   }
 
-  /** Push a run, cut at its links: each link a run of its own words with link and href, keeping the run's bold or italic. */
+  var STRUCK = /(?<!\{)~~([^~\n]+)~~(?!\})/g;
+
+  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
   function pushLinkedRuns(runs, run) {
+    var at = 0;
+    var str = run.text;
+    STRUCK.lastIndex = 0;
+    for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
+      if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
+      pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
+      at = STRUCK.lastIndex;
+    }
+    if (at < str.length) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at) }));
+  }
+
+  /** Push a run cut at its links: each link a run of its own words with link and href. */
+  function pushLinkParts(runs, run) {
     Links.split(run.text).forEach(function (part) {
       var piece = Object.assign({}, run, { text: part.text });
       if (part.href) {
@@ -13567,6 +13942,8 @@ html.wo-mode-skim .wo-page-footer-actions {
         }
       } else if (token.startsWith('[')) {
         pushLinkedRuns(runs, { text: token });
+      } else if (token.startsWith('~~')) {
+        parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
       } else if (token.startsWith('***') && token.endsWith('***')) {
         pushLinkedRuns(runs, { text: token.slice(3, -3), bold: true, italic: true });
       } else if (
@@ -13609,7 +13986,13 @@ html.wo-mode-skim .wo-page-footer-actions {
    * ------------------------------------------------------------------------*/
 
   function stripBlockPrefix(rawLine) {
-    var line = String(rawLine == null ? '' : rawLine).trim();
+    var raw = String(rawLine == null ? '' : rawLine);
+    var lines = raw.split('\n');
+    if (Formats.fenceOpen(lines[0])) {
+      var code = Formats.collectFence(lines, 0);
+      return { type: 'code', text: code.text, lang: code.lang };
+    }
+    var line = raw.trim();
     if (/^###\s+/.test(line)) return { type: 'h3', text: line.replace(/^###\s+/, '') };
     if (/^##\s+/.test(line)) return { type: 'h2', text: line.replace(/^##\s+/, '') };
     if (/^#\s+/.test(line)) return { type: 'h1', text: line.replace(/^#\s+/, '') };
@@ -13620,8 +14003,10 @@ html.wo-mode-skim .wo-page-footer-actions {
     return { type: 'p', text: line };
   }
 
-  function formatBlockWithPrefix(type, inlineText, olNum) {
+  /** A block's line in the .md; `b` gives a list item's level and a code block's language (slice M2). */
+  function formatBlockWithPrefix(type, inlineText, olNum, b) {
     var content = String(inlineText == null ? '' : inlineText);
+    var pad = b ? Formats.indentText(Formats.levelOf(b)) : '';
     switch (type) {
       case 'h1':
         return '# ' + content;
@@ -13632,9 +14017,11 @@ html.wo-mode-skim .wo-page-footer-actions {
       case 'quote':
         return '> ' + content;
       case 'ul':
-        return '- ' + content;
+        return pad + '- ' + content;
       case 'ol':
-        return (olNum || 1) + '. ' + content;
+        return pad + (olNum == null ? 1 : olNum) + '. ' + content;
+      case 'code':
+        return Formats.fence(content, b && b.lang);
       case 'hr':
         return '---';
       default:
@@ -13680,11 +14067,13 @@ html.wo-mode-skim .wo-page-footer-actions {
     };
   }
 
-  function parseAltInnerLines(lines, active1Based) {
+  function parseAltInnerLines(lines, active1Based, ctx) {
     var variantsRaw = [];
     var current = [];
+    var inCode = null;
     for (var i = 0; i < lines.length; i += 1) {
-      if (lines[i].trim() === '---') {
+      inCode = codeFenceState(inCode, lines[i]);
+      if (!inCode && lines[i].trim() === '---') {
         variantsRaw.push(current.join('\n').trim());
         current = [];
       } else {
@@ -13693,25 +14082,46 @@ html.wo-mode-skim .wo-page-footer-actions {
     }
     variantsRaw.push(current.join('\n').trim());
 
-    var detectedType = 'p';
+    var first = null;
     var variants = variantsRaw.map(function (v, idx) {
       var stripped = stripBlockPrefix(v);
-      if (idx === 0) detectedType = stripped.type;
+      if (idx === 0) first = stripped;
       return stripped.text;
     });
-    if (variants.length === 0) variants = [''];
     var active = 0;
     if (typeof active1Based === 'number' && !isNaN(active1Based)) {
       active = Math.max(0, Math.min(active1Based - 1, variants.length - 1));
     }
-    return { type: detectedType, variants: variants, activeVariant: active };
+    var block = createBlock(first.type, variants, active, false);
+    if (first.lang) block.lang = first.lang;
+    listShape(block, Formats.listItem(lines.filter(function (l) { return l.trim(); })[0]), ctx);
+    return block;
   }
 
-  function parseBodyBlocks(bodyText) {
+  /** Inside a code fence or not, after this line: the open fence, or null. */
+  function codeFenceState(open, line) {
+    if (!open) return Formats.fenceOpen(line);
+    return Formats.closesFence(open, line) ? null : open;
+  }
+
+  /** A list item's level (from its indent and the items above it) and a numbered one's start (slice M2). */
+  function listShape(block, item, ctx) {
+    if (!item || (block.type !== 'ul' && block.type !== 'ol')) {
+      if (block.type !== 'ul' && block.type !== 'ol') ctx.stack.length = 0;
+      return block;
+    }
+    var level = Formats.levelFor(ctx.stack, item.lead);
+    if (level > 0) block.indent = level;
+    if (block.type === 'ol' && item.number !== 1) block.start = item.number;
+    return block;
+  }
+
+  function parseBodyBlocks(bodyText, listCtx) {
     var lines = bodyText.replace(/\r\n/g, '\n').split('\n');
     var blocks = [];
     var i = 0;
     var explicitTitle = null;
+    var ctx = listCtx || { stack: [] };
 
     while (i < lines.length) {
       var line = lines[i];
@@ -13719,6 +14129,16 @@ html.wo-mode-skim .wo-page-footer-actions {
 
       if (trimmed === '') {
         i += 1;
+        continue;
+      }
+
+      // Fenced code (slice M2): kept line for line, nothing in it read as Markdown
+      if (Formats.fenceOpen(line)) {
+        var code = Formats.collectFence(lines, i);
+        var codeBlock = createBlock('code', [code.text], 0, false);
+        if (code.lang) codeBlock.lang = code.lang;
+        blocks.push(listShape(codeBlock, null, ctx));
+        i = code.next;
         continue;
       }
 
@@ -13732,7 +14152,7 @@ html.wo-mode-skim .wo-page-footer-actions {
       // Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts)
       if (Notes.isFenceOpen(trimmed)) {
         var fence = Notes.collectFence(lines, i);
-        var wide = parseBodyBlocks(fence.inner.join('\n')).blocks;
+        var wide = parseBodyBlocks(fence.inner.join('\n'), ctx).blocks;
         if (wide.length === 0) wide = [createBlock('p', [''])];
         wide.forEach(function (wb) { wb.fullwidth = true; blocks.push(wb); });
         i = fence.next;
@@ -13765,7 +14185,7 @@ html.wo-mode-skim .wo-page-footer-actions {
           ghostLines.push(lines[i]);
           i += 1;
         }
-        var innerBlocks = parseBodyBlocks(ghostLines.join('\n')).blocks;
+        var innerBlocks = parseBodyBlocks(ghostLines.join('\n'), ctx).blocks;
         if (innerBlocks.length === 0) {
           blocks.push(createBlock('p', [''], 0, true));
         } else {
@@ -13790,10 +14210,18 @@ html.wo-mode-skim .wo-page-footer-actions {
         if (i < lines.length && lines[i].trim() === ':::') {
           i += 1;
         }
-        var parsedAlt = parseAltInnerLines(altLines, activeNum);
-        blocks.push(createBlock(parsedAlt.type, parsedAlt.variants, parsedAlt.activeVariant, false));
+        blocks.push(parseAltInnerLines(altLines, activeNum, ctx));
         continue;
       }
+
+      // List items, nested by their indent (slice M2)
+      var item = /^(---|\*\*\*|___)\s*$/.test(trimmed) ? null : Formats.listItem(line);
+      if (item) {
+        blocks.push(listShape(createBlock(item.type, [item.text.trim()], 0, false), item, ctx));
+        i += 1;
+        continue;
+      }
+      ctx.stack.length = 0;
 
       // Headings
       if (/^#{1,3}\s+/.test(trimmed)) {
@@ -13821,20 +14249,6 @@ html.wo-mode-skim .wo-page-footer-actions {
         continue;
       }
 
-      // Unordered list item
-      if (/^[-*+]\s+/.test(trimmed)) {
-        blocks.push(createBlock('ul', [trimmed.replace(/^[-*+]\s+/, '')], 0, false));
-        i += 1;
-        continue;
-      }
-
-      // Ordered list item
-      if (/^\d+\.\s+/.test(trimmed)) {
-        blocks.push(createBlock('ol', [trimmed.replace(/^\d+\.\s+/, '')], 0, false));
-        i += 1;
-        continue;
-      }
-
       // Standard paragraph (join wrapped lines until blank line or block starter)
       var pLines = [trimmed];
       i += 1;
@@ -13847,7 +14261,8 @@ html.wo-mode-skim .wo-page-footer-actions {
           /^(---|\*\*\*|___)\s*$/.test(nextTrim) ||
           /^>\s?/.test(nextTrim) ||
           /^[-*+]\s+/.test(nextTrim) ||
-          /^\d+\.\s+/.test(nextTrim)
+          /^\d+\.\s+/.test(nextTrim) ||
+          Formats.fenceOpen(lines[i])
         ) {
           break;
         }
@@ -13929,7 +14344,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     var overflowPart = markerMatch ? mainAndCards.slice(markerMatch.index + markerMatch[0].length) : '';
 
     var parsedBody = parseBodyBlocks(bodyPart);
-    var blocks = parsedBody.blocks.length > 0 ? parsedBody.blocks : [createBlock('p', [''])];
+    var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || (opts && opts.title) || inferTitleFromBlocks(blocks);
     var existingImages = opts && opts.meta && opts.meta.images ? clone(opts.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parsedImages);
@@ -13950,18 +14365,22 @@ html.wo-mode-skim .wo-page-footer-actions {
       var header = block.activeVariant > 0 ? ':::alt [' + (block.activeVariant + 1) + ']' : ':::alt';
       var body = block.variants
         .map(function (v) {
-          return formatBlockWithPrefix(block.type, v, olCounter);
+          return formatBlockWithPrefix(block.type, v, olCounter, block);
         })
         .join('\n---\n');
       inner = header + '\n' + body + '\n:::';
     } else {
-      inner = formatBlockWithPrefix(block.type, block.variants[0] || '', olCounter);
+      inner = formatBlockWithPrefix(block.type, block.variants[0] || '', olCounter, block);
     }
 
     if (block.ghosted) {
       return ':::ghost\n' + inner + '\n:::';
     }
     return inner;
+  }
+
+  function isGhosted(b) {
+    return Boolean(b.ghosted);
   }
 
   function collectReferencedImageIds(doc) {
@@ -13995,15 +14414,10 @@ html.wo-mode-skim .wo-page-footer-actions {
       chunks.push({ text: '<!-- title: ' + docTitle + ' -->' });
     }
 
-    var olCounter = 0;
+    var nums = Formats.numbers(doc.blocks, isGhosted);
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
-      if (b.type === 'ol' && !b.ghosted) {
-        olCounter += 1;
-      } else if (b.type !== 'ol') {
-        olCounter = 0;
-      }
-      chunks.push({ text: serializeBlockWorking(b, olCounter || 1), fullwidth: Boolean(b.fullwidth) });
+      chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
     }
 
     var out = Notes.joinFenced(chunks);
@@ -14050,11 +14464,13 @@ html.wo-mode-skim .wo-page-footer-actions {
     var text = '---';
     if (b.type !== 'hr') {
       var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-      text = resolveInlineClean(b.variants[idx] || '', opts);
+      text = b.type === 'code' ? String(b.variants[idx] || '') : resolveInlineClean(b.variants[idx] || '', opts);
     }
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
-    if (b.fullwidth) cb.fullwidth = true;
+    ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
+      if (b[key] || b[key] === 0) cb[key] = b[key];
+    });
     return cb;
   }
 
@@ -14069,23 +14485,19 @@ html.wo-mode-skim .wo-page-footer-actions {
     return clean;
   }
 
-  /** True when b is the next item of the same list as prev (same kind, both wide or both not). */
+  /** True when b is the next item of the same list as prev: both items, both wide or both not, and the same kind unless one is nested. */
   function continuesList(prev, b) {
-    return Boolean(prev) && (b.type === 'ul' || b.type === 'ol') && prev.type === b.type && Boolean(prev.fullwidth) === Boolean(b.fullwidth);
+    if (!Formats.isItem(prev) || !Formats.isItem(b) || Boolean(prev.fullwidth) !== Boolean(b.fullwidth)) return false;
+    return prev.type === b.type || Formats.levelOf(prev) > 0 || Formats.levelOf(b) > 0;
   }
 
-  function serializeCleanMarkdown(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
+  /** Blocks as clean Markdown: lists tight, nested four spaces a level, numbered from their own start. */
+  function cleanMarkdownOf(cleanBlocks) {
     var lines = [];
-    var olIndex = 0;
+    var nums = Formats.numbers(cleanBlocks);
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type === 'ol') {
-        olIndex += 1;
-      } else {
-        olIndex = 0;
-      }
-      var formatted = formatBlockWithPrefix(b.type, b.text, olIndex || 1);
+      var formatted = formatBlockWithPrefix(b.type, b.text, nums[i], b);
       // Group consecutive ul or ol items with single newlines
       if (continuesList(i > 0 ? cleanBlocks[i - 1] : null, b)) {
         lines[lines.length - 1].text += '\n' + formatted;
@@ -14094,6 +14506,10 @@ html.wo-mode-skim .wo-page-footer-actions {
       }
     }
     return Notes.joinFenced(lines) + (lines.length ? '\n' : '');
+  }
+
+  function serializeCleanMarkdown(doc) {
+    return cleanMarkdownOf(resolveCleanBlocks(doc, { keepNotes: true }));
   }
 
   function countWords(text) {
@@ -14398,11 +14814,12 @@ html.wo-mode-skim .wo-page-footer-actions {
         }
         var linkRel = mediaCollector ? docxLinkRel(mediaCollector, r) : '';
         var rPr = '';
-        if (r.bold || r.italic || r.code || linkRel) {
+        if (r.bold || r.italic || r.strike || r.code || linkRel) {
           rPr += '<w:rPr>';
           if (linkRel) rPr += '<w:rStyle w:val="Hyperlink"/>';
           if (r.bold) rPr += '<w:b/>';
           if (r.italic) rPr += '<w:i/>';
+          if (r.strike) rPr += '<w:strike/>';
           if (r.code) {
             rPr += '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>';
             rPr += '<w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/>';
@@ -14432,6 +14849,22 @@ html.wo-mode-skim .wo-page-footer-actions {
     }).join('');
   }
 
+  /** A list's three levels in Word's numbering, each indented further (slice M2). */
+  function docxListLevels(format, texts) {
+    return texts.map(function (text, level) {
+      return '<w:lvl w:ilvl="' + level + '"><w:start w:val="1"/><w:numFmt w:val="' + format + '"/><w:lvlText w:val="' + text +
+        '"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="' + (540 + 360 * level) + '" w:hanging="270"/></w:pPr></w:lvl>';
+    }).join('');
+  }
+
+  /** A code block in Word: one paragraph in the Code style, its lines kept by line breaks. */
+  function docxCodeParagraph(text) {
+    var lines = String(text).split('\n').map(function (line) {
+      return '<w:t xml:space="preserve">' + escapeXml(line) + '</w:t>';
+    });
+    return '<w:p><w:pPr><w:pStyle w:val="Code"/></w:pPr><w:r>' + lines.join('<w:br/>') + '</w:r></w:p>';
+  }
+
   function exportDocxBytes(doc) {
     var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
     var docImagesMap = (doc && doc.meta && doc.meta.images) || {};
@@ -14441,13 +14874,18 @@ html.wo-mode-skim .wo-page-footer-actions {
       return Notes.docxRuns(text, function (t) { return renderDocxRuns(t, mediaCollector, docImagesMap); }, footnotes);
     }
     var bodyParagraphs = [];
-    var olGroupIndex = 0;
-    var inOl = false;
+    var nums = Formats.numbering(cleanBlocks);
+    var olNumAt = [];
     var extraOlNums = [];
 
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type !== 'ol') inOl = false;
+      var level = Formats.levelOf(b);
+
+      if (b.type === 'code') {
+        bodyParagraphs.push(docxCodeParagraph(b.text));
+        continue;
+      }
 
       if (b.type === 'hr') {
         bodyParagraphs.push(
@@ -14472,24 +14910,15 @@ html.wo-mode-skim .wo-page-footer-actions {
         continue;
       }
 
-      if (b.type === 'ul') {
-        bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>' +
-            runsFor(b.text) +
-            '</w:p>'
-        );
-        continue;
-      }
-
-      if (b.type === 'ol') {
-        if (!inOl) {
-          inOl = true;
-          olGroupIndex += 1;
-          extraOlNums.push(1 + olGroupIndex);
+      if (b.type === 'ul' || b.type === 'ol') {
+        // Each numbered list gets its own numbering, from its own start (slice M2)
+        if (b.type === 'ol' && (nums[i].first || !olNumAt[level])) {
+          extraOlNums.push({ id: 2 + extraOlNums.length, level: level, start: nums[i].n });
+          olNumAt[level] = extraOlNums[extraOlNums.length - 1].id;
         }
-        var numId = 1 + olGroupIndex;
+        var numId = b.type === 'ul' ? 1 : olNumAt[level];
         bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="' +
+          '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="' + level + '"/><w:numId w:val="' +
             numId +
             '"/></w:numPr></w:pPr>' +
             runsFor(b.text) +
@@ -14571,17 +15000,20 @@ html.wo-mode-skim .wo-page-footer-actions {
       '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
       '<w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="12" w:color="C86D1F"/></w:pBdr><w:ind w:left="720"/><w:spacing w:before="140" w:after="180" w:line="336" w:lineRule="auto"/></w:pPr>' +
       '<w:rPr><w:i/><w:color w:val="4A4741"/></w:rPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
+      '<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/><w:spacing w:before="120" w:after="180" w:line="260" w:lineRule="auto"/></w:pPr>' +
+      '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr></w:style>' +
       '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/>' +
       '<w:pPr><w:ind w:left="540" w:hanging="270"/><w:spacing w:after="100" w:line="320" w:lineRule="auto"/></w:pPr></w:style>' +
       '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="1F5F99"/><w:u w:val="single"/></w:rPr></w:style>' +
       '</w:styles>';
 
-    var olNumDefs = (extraOlNums.length > 0 ? extraOlNums : [2])
-      .map(function (nid) {
+    var olNumDefs = (extraOlNums.length > 0 ? extraOlNums : [{ id: 2, level: 0, start: 1 }])
+      .map(function (num) {
         return (
           '<w:num w:numId="' +
-          nid +
-          '"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>'
+          num.id +
+          '"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="' + num.level + '"><w:startOverride w:val="' + num.start + '"/></w:lvlOverride></w:num>'
         );
       })
       .join('');
@@ -14589,8 +15021,8 @@ html.wo-mode-skim .wo-page-footer-actions {
     var numberingXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-      '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="\u2022"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="540" w:hanging="270"/></w:pPr></w:lvl></w:abstractNum>' +
-      '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="540" w:hanging="270"/></w:pPr></w:lvl></w:abstractNum>' +
+      '<w:abstractNum w:abstractNumId="0">' + docxListLevels('bullet', ['\u2022', '\u25e6', '\u25aa']) + '</w:abstractNum>' +
+      '<w:abstractNum w:abstractNumId="1">' + docxListLevels('decimal', ['%1.', '%2.', '%3.']) + '</w:abstractNum>' +
       '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
       olNumDefs +
       '</w:numbering>';
@@ -14663,8 +15095,9 @@ html.wo-mode-skim .wo-page-footer-actions {
       .join('');
   }
 
-  /** A run's escaped words in its style: code, bold, italic or both. */
+  /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
   function latexStyled(r, esc) {
+    if (r.strike) return '\\sout{' + latexStyled(Object.assign({}, r, { strike: false }), esc) + '}';
     if (r.code) return '\\texttt{' + esc + '}';
     if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
     if (r.bold) return '\\textbf{' + esc + '}';
@@ -14677,9 +15110,46 @@ html.wo-mode-skim .wo-page-footer-actions {
     var words = escapeLatex(stripMarkdownFormatting(r.text));
     if (r.bold) words = '\\textbf{' + words + '}';
     if (r.italic) words = '\\emph{' + words + '}';
+    if (r.strike) words = '\\sout{' + words + '}';
     var href = Links.safeHref(r.href);
     if (!href) return words;
     return '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
+  }
+
+  var ENUM_COUNTERS = ['enumi', 'enumii', 'enumiii'];
+
+  /**
+   * The run of list items from blocks[i] as nested itemize and enumerate environments, a
+   * numbered list's start set on its counter (slice M2): { lines, next }. `run` renders an
+   * item's words.
+   */
+  function latexList(blocks, i, run) {
+    var out = Formats.renderList(blocks, i, {
+      joiner: '\n',
+      list: function (type, start, level, inner, path) {
+        var pad = new Array(2 * level + 1).join(' ');
+        var env = type === 'ul' ? 'itemize' : 'enumerate';
+        var depth = path.filter(function (t) { return t === 'ol'; }).length;
+        var counter = type === 'ol' && start !== 1 ? [pad + '\\setcounter{' + ENUM_COUNTERS[depth] + '}{' + (start - 1) + '}'] : [];
+        return [pad + '\\begin{' + env + '}'].concat(counter, inner ? [inner] : [], [pad + '\\end{' + env + '}']).join('\n');
+      },
+      item: function (b, children, level) {
+        return new Array(2 * level + 3).join(' ') + '\\item ' + run(b.text) + (children ? '\n' + children : '');
+      }
+    });
+    return { lines: out.text.split('\n').concat(''), next: out.next };
+  }
+
+  /** A code block in LaTeX, as it is. */
+  function latexCode(b) {
+    return ['\\begin{verbatim}', b.text, '\\end{verbatim}', ''];
+  }
+
+  /** Whether any shown words are struck through, so the LaTeX needs ulem. */
+  function usesStrike(blocks) {
+    return blocks.some(function (b) {
+      return b.type !== 'hr' && b.type !== 'code' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.strike); });
+    });
   }
 
   /** The article's LaTeX for text with notes: side notes as footnotes, margin notes in \\marginpar. */
@@ -14699,7 +15169,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     }
 
     var usesMath = cleanBlocks.some(function (b) {
-      return b.type !== 'hr' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
+      return b.type !== 'hr' && b.type !== 'code' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
     });
 
     var lines = [
@@ -14715,6 +15185,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     if (usesMath) {
       lines.splice(4, 0, '\\usepackage{amsmath,amssymb}');
     }
+    if (usesStrike(cleanBlocks)) lines.push('\\usepackage[normalem]{ulem}');
     lines.push('');
 
     if (titleText && titleText !== 'Untitled') {
@@ -14743,14 +15214,15 @@ html.wo-mode-skim .wo-page-footer-actions {
       var b = cleanBlocks[i];
 
       if (b.type === 'ul' || b.type === 'ol') {
-        var env = b.type === 'ul' ? 'itemize' : 'enumerate';
-        lines.push('\\begin{' + env + '}');
-        while (i < cleanBlocks.length && cleanBlocks[i].type === b.type) {
-          lines.push('  \\item ' + formatLatexRuns(cleanBlocks[i].text));
-          i += 1;
-        }
-        lines.push('\\end{' + env + '}');
-        lines.push('');
+        var list = latexList(cleanBlocks, i, formatLatexRuns);
+        lines = lines.concat(list.lines);
+        i = list.next;
+        continue;
+      }
+
+      if (b.type === 'code') {
+        lines = lines.concat(latexCode(b));
+        i += 1;
         continue;
       }
 
@@ -16325,6 +16797,10 @@ html.wo-mode-skim .wo-page-footer-actions {
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
     serializeCleanMarkdown: serializeCleanMarkdown,
+    latexList: latexList,
+    latexCode: latexCode,
+    usesStrike: usesStrike,
+    cleanMarkdownOf: cleanMarkdownOf,
     countWords: countWords,
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,
@@ -17255,7 +17731,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 
   // The inline runs the editor renders (src/core.js, createInlineRunRegex; tests/find.test.js
   // keeps the two the same): code, equations, images, links, bold and italic.
-  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
+  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
 
   // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
   // a new thought ([words]{.newthought}) shows its words without its marks (writing help 14).
@@ -25865,6 +26341,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
+  var Formats = globalThis.WriteOnFormats;
   var Drafts = globalThis.WriteOnDrafts;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
@@ -27676,13 +28153,48 @@ html.wo-mode-skim .wo-page-footer-actions {
     editable.setAttribute('role', 'textbox');
     editable.setAttribute('aria-multiline', 'true');
     var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
-    var blockKind = block.type === 'h1' ? 'Heading' : (block.type === 'quote' ? 'Quotation' : 'Paragraph');
+    var blockKind = BLOCK_KINDS[block.type] || 'Paragraph';
     editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
+    if (block.type === 'code') {
+      makeCodeEditable(editable, block);
+      return editable;
+    }
     if (block.type === 'h1') editable.setAttribute('data-placeholder', 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
     renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
     return editable;
+  }
+
+  var BLOCK_KINDS = { h1: 'Heading', quote: 'Quotation', code: 'Code' };
+
+  /*
+   * A code block (slice M2): its text as it is, in monospace, nothing in it read as Markdown. The
+   * text ends with one extra line break so an empty last line shows and takes the caret; codeText
+   * leaves it out again.
+   */
+  function makeCodeEditable(editable, block) {
+    editable.classList.add('wo-code');
+    editable.setAttribute('spellcheck', 'false');
+    editable.spellcheck = false;
+    if (block.lang) editable.setAttribute('data-lang', block.lang);
+    renderCodeInto(editable, block.variants[block.activeVariant] || '');
+  }
+
+  function renderCodeInto(editable, text) {
+    editable.textContent = String(text) + '\n';
+  }
+
+  /** A code block's text from the page: line breaks as the browser left them, less the extra one at the end. */
+  function codeText(editable) {
+    function walk(node, first) {
+      if (node.nodeType === 3) return node.nodeValue;
+      if (node.tagName === 'BR') return '\n';
+      var inner = Array.prototype.map.call(node.childNodes, function (c, i) { return walk(c, i === 0); }).join('');
+      return /^(DIV|P)$/.test(node.tagName) && !first ? '\n' + inner : inner;
+    }
+    var text = walk(editable, true).replace(/[\u200B\u2060]/g, '');
+    return text.slice(-1) === '\n' ? text.slice(0, -1) : text;
   }
 
   function appendFormattedRuns(parent, text) {
@@ -27692,74 +28204,85 @@ html.wo-mode-skim .wo-page-footer-actions {
     for (var i = 0; i < runs.length; i += 1) {
       var r = runs[i];
       if (!r.text && !r.image && !r.math) continue;
-      if (r.math) {
-        var mSpan = document.createElement('span');
-        mSpan.className = 'wo-math' + (r.display ? ' is-display' : '');
-        mSpan.setAttribute('contenteditable', 'false');
-        mSpan.setAttribute('data-math-tex', encodeURIComponent(r.text));
-        mSpan.setAttribute('data-math-display', r.display ? '1' : '0');
-        mSpan.setAttribute(
-          'title',
-          (r.display ? '$$' + r.text + '$$' : '$' + r.text + '$') + ' — Click to edit equation'
-        );
-        mSpan.innerHTML = Core.renderLatex ? Core.renderLatex(r.text, Boolean(r.display)) : r.text;
-        parent.appendChild(mSpan);
-      } else if (r.image) {
-        var rawSrc = String(r.src || '').trim();
-        var rawAlt = String(r.alt || '');
-        var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
-        var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
-        var resolvedImgUrl =
-          (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
-        var iSpan = document.createElement('span');
-        iSpan.className = 'wo-inline-image';
-        iSpan.setAttribute('contenteditable', 'false');
-        iSpan.setAttribute('data-img-src', encodeURIComponent(rawSrc));
-        iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
-        iSpan.setAttribute('data-img-id', imgId);
-        iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
-        if (resolvedImgUrl) {
-          var imgEl = document.createElement('img');
-          imgEl.src = resolvedImgUrl;
-          imgEl.alt = rawAlt;
-          imgEl.draggable = false;
-          iSpan.appendChild(imgEl);
-        } else {
-          var miss = document.createElement('span');
-          miss.className = 'wo-inline-image-missing';
-          miss.textContent = 'Missing image (' + rawSrc + ')';
-          iSpan.appendChild(miss);
-        }
-        if (rawAlt.trim()) {
-          var cap = document.createElement('span');
-          cap.className = 'wo-inline-image-caption';
-          cap.textContent = rawAlt;
-          iSpan.appendChild(cap);
-        }
-        parent.appendChild(iSpan);
-      } else if (r.link) {
-        parent.appendChild(linkElement(r));
-      } else if (r.code) {
-        var code = document.createElement('code');
-        code.textContent = r.text;
-        parent.appendChild(code);
-      } else if (r.bold && r.italic) {
-        var strong = document.createElement('strong');
-        var em = document.createElement('em');
-        em.textContent = r.text;
-        strong.appendChild(em);
-        parent.appendChild(strong);
-      } else if (r.bold) {
-        var b = document.createElement('strong');
-        b.textContent = r.text;
-        parent.appendChild(b);
-      } else if (r.italic) {
-        var it = document.createElement('em');
-        it.textContent = r.text;
-        parent.appendChild(it);
+      if (r.strike) {
+        var struck = document.createElement('s');
+        appendRun(struck, Object.assign({}, r, { strike: false }), imgs);
+        parent.appendChild(struck);
       } else {
-        parent.appendChild(document.createTextNode(r.text));
+        appendRun(parent, r, imgs);
       }
+    }
+  }
+
+  /** One run of words, a link, an equation or an image, as the page shows it. */
+  function appendRun(parent, r, imgs) {
+    if (r.math) {
+      var mSpan = document.createElement('span');
+      mSpan.className = 'wo-math' + (r.display ? ' is-display' : '');
+      mSpan.setAttribute('contenteditable', 'false');
+      mSpan.setAttribute('data-math-tex', encodeURIComponent(r.text));
+      mSpan.setAttribute('data-math-display', r.display ? '1' : '0');
+      mSpan.setAttribute(
+        'title',
+        (r.display ? '$$' + r.text + '$$' : '$' + r.text + '$') + ' — Click to edit equation'
+      );
+      mSpan.innerHTML = Core.renderLatex ? Core.renderLatex(r.text, Boolean(r.display)) : r.text;
+      parent.appendChild(mSpan);
+    } else if (r.image) {
+      var rawSrc = String(r.src || '').trim();
+      var rawAlt = String(r.alt || '');
+      var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
+      var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
+      var resolvedImgUrl =
+        (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
+      var iSpan = document.createElement('span');
+      iSpan.className = 'wo-inline-image';
+      iSpan.setAttribute('contenteditable', 'false');
+      iSpan.setAttribute('data-img-src', encodeURIComponent(rawSrc));
+      iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
+      iSpan.setAttribute('data-img-id', imgId);
+      iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
+      if (resolvedImgUrl) {
+        var imgEl = document.createElement('img');
+        imgEl.src = resolvedImgUrl;
+        imgEl.alt = rawAlt;
+        imgEl.draggable = false;
+        iSpan.appendChild(imgEl);
+      } else {
+        var miss = document.createElement('span');
+        miss.className = 'wo-inline-image-missing';
+        miss.textContent = 'Missing image (' + rawSrc + ')';
+        iSpan.appendChild(miss);
+      }
+      if (rawAlt.trim()) {
+        var cap = document.createElement('span');
+        cap.className = 'wo-inline-image-caption';
+        cap.textContent = rawAlt;
+        iSpan.appendChild(cap);
+      }
+      parent.appendChild(iSpan);
+    } else if (r.link) {
+      parent.appendChild(linkElement(r));
+    } else if (r.code) {
+      var code = document.createElement('code');
+      code.textContent = r.text;
+      parent.appendChild(code);
+    } else if (r.bold && r.italic) {
+      var strong = document.createElement('strong');
+      var em = document.createElement('em');
+      em.textContent = r.text;
+      strong.appendChild(em);
+      parent.appendChild(strong);
+    } else if (r.bold) {
+      var b = document.createElement('strong');
+      b.textContent = r.text;
+      parent.appendChild(b);
+    } else if (r.italic) {
+      var it = document.createElement('em');
+      it.textContent = r.text;
+      parent.appendChild(it);
+    } else {
+      parent.appendChild(document.createTextNode(r.text));
     }
   }
 
@@ -28096,6 +28619,10 @@ html.wo-mode-skim .wo-page-footer-actions {
         if (!inner.trim()) return inner;
         return '`' + inner + '`';
       }
+      if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') {
+        if (!inner.trim()) return inner;
+        return '~~' + inner + '~~';
+      }
       if (node.classList && node.classList.contains('wo-newthought') && inner.trim()) return '[' + inner + ']{.newthought}';
       return inner;
     }
@@ -28133,7 +28660,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   }
 
   function serializeEditableDom(editable) {
-    return serializeDomNodes(editable);
+    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : serializeDomNodes(editable);
   }
 
   /* --------------------------------------------------------------------------
@@ -28622,17 +29149,16 @@ html.wo-mode-skim .wo-page-footer-actions {
     var container = el('editorContainer');
     container.innerHTML = '';
 
-    var olCounter = 0;
+    var listNumbers = Formats.numbers(doc.blocks);
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var block = doc.blocks[i];
-      if (block.type === 'ol') olCounter += 1;
-      else olCounter = 0;
 
       var blockEl = document.createElement('div');
       blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '') + (block.fullwidth ? ' is-fullwidth' : '');
       if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
       blockEl.setAttribute('data-block-id', block.id);
       blockEl.setAttribute('data-type', block.type);
+      if (Formats.levelOf(block) > 0) blockEl.setAttribute('data-indent', String(Formats.levelOf(block)));
 
       // Drag-drop Overflow card directly onto a draft block
       (function (bId, bNode) {
@@ -28709,16 +29235,11 @@ html.wo-mode-skim .wo-page-footer-actions {
       spineCtrl.appendChild(downBtn);
       blockEl.appendChild(spineCtrl);
 
-      if (block.type === 'ul') {
-        var bullet = document.createElement('span');
-        bullet.className = 'wo-list-marker';
-        bullet.textContent = '•';
-        blockEl.appendChild(bullet);
-      } else if (block.type === 'ol') {
-        var num = document.createElement('span');
-        num.className = 'wo-list-marker';
-        num.textContent = olCounter + '.';
-        blockEl.appendChild(num);
+      if (Formats.isItem(block)) {
+        var marker = document.createElement('span');
+        marker.className = 'wo-list-marker';
+        marker.textContent = block.type === 'ol' ? listNumbers[i] + '.' : BULLETS[Formats.levelOf(block)];
+        blockEl.appendChild(marker);
       }
 
       if (block.type === 'hr') {
@@ -28729,7 +29250,7 @@ html.wo-mode-skim .wo-page-footer-actions {
         var editable = createEditableContent(block);
         wireEditableEvents(editable, block.id);
         blockEl.appendChild(editable);
-        applyDecorativeOverlaysToBlock(editable, block);
+        if (block.type !== 'code') applyDecorativeOverlaysToBlock(editable, block);
       }
 
       renderBlockCadenceRail(blockEl, block);
@@ -28745,6 +29266,8 @@ html.wo-mode-skim .wo-page-footer-actions {
     renderDraftsList();
     refreshSkimIfShown();
   }
+
+  var BULLETS = ['\u2022', '\u25e6', '\u25aa'];
 
   function renderSingleBlock(blockId) {
     var doc = activeDoc();
@@ -28763,7 +29286,9 @@ html.wo-mode-skim .wo-page-footer-actions {
     refreshStyleReport(doc);
 
     var editable = blockEl.querySelector('.wo-editable');
-    if (editable && block.type !== 'hr') {
+    if (editable && block.type === 'code') {
+      renderCodeInto(editable, block.variants[block.activeVariant] || '');
+    } else if (editable && block.type !== 'hr') {
       renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
       applyDecorativeOverlaysToBlock(editable, block);
     }
@@ -28842,6 +29367,10 @@ html.wo-mode-skim .wo-page-footer-actions {
   function focusBlock(blockId, atEnd) {
     var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
     if (!blockEl) return;
+    if (atEnd && blockEl.classList.contains('wo-code')) {
+      placeCaretAt(blockEl, codeText(blockEl).length); // before the extra line break
+      return;
+    }
     blockEl.focus();
     try {
       var range = document.createRange();
@@ -29023,6 +29552,101 @@ html.wo-mode-skim .wo-page-footer-actions {
     }
   }
 
+  /* --------------------------------------------------------------------------
+   * Slice M2: code blocks, nested lists and bare addresses linked as they're typed
+   * ------------------------------------------------------------------------*/
+
+  /** "```" (and a language) then Enter: the paragraph becomes an empty code block. */
+  function startCodeBlock(block, lang) {
+    pushUndoSnapshot();
+    Formats.retype(block, 'code');
+    if (lang) block.lang = lang;
+    block.variants[block.activeVariant] = '';
+    renderPageBlocks();
+    focusBlock(block.id, false);
+    scheduleSave();
+  }
+
+  /**
+   * Enter in a code block: a new line. On an empty last line (Enter twice at the end), the line
+   * goes and a paragraph follows the code. Shift+Enter is always a new line.
+   */
+  function codeEnter(editable, block, idx, shift) {
+    var text = codeText(editable);
+    var at = caretOffsetIn(editable);
+    pushUndoSnapshot();
+    if (!shift && at >= text.length && /\n$/.test(text)) {
+      block.variants[block.activeVariant] = text.slice(0, -1);
+      var para = Core.createBlock('p', ['']);
+      activeDoc().blocks.splice(idx + 1, 0, para);
+      renderPageBlocks();
+      focusBlock(para.id, false);
+    } else {
+      var caret = at === -1 ? text.length : at;
+      block.variants[block.activeVariant] = text.slice(0, caret) + '\n' + text.slice(caret);
+      renderCodeInto(editable, block.variants[block.activeVariant]);
+      placeCaretAt(editable, caret + 1);
+    }
+    scheduleSave();
+  }
+
+  /** Tab (+1) or Shift+Tab (-1) on a list item: a level in or out, the caret kept. False when it can't move. */
+  function indentListItem(editable, idx, delta) {
+    var blocks = activeDoc().blocks;
+    var probe = blocks.map(function (b) { return Object.assign({}, b); });
+    if (!Formats.indent(probe, idx, delta)) return false;
+    var offset = caretOffsetIn(editable);
+    pushUndoSnapshot();
+    Formats.indent(blocks, idx, delta);
+    Formats.settleStarts(blocks);
+    renderPageBlocks();
+    var moved = blockEditable(blocks[idx].id);
+    if (offset !== -1) placeCaretAt(moved, offset);
+    else focusBlock(blocks[idx].id, false);
+    scheduleSave();
+    return true;
+  }
+
+  /** A caret given as an element and a child offset, as the text node just before it and that node's end. */
+  function textPointOf(container, offset) {
+    var before = container && container.nodeType === 1 ? container.childNodes[offset - 1] : null;
+    if (before && before.nodeType === 3) return { node: before, offset: before.nodeValue.length };
+    return { node: container, offset: offset };
+  }
+
+  /** Inside a link, code, or an alternative, ghost, note, equation or image: no address is linked there. */
+  function insideLinkOrAtom(node, editable) {
+    var parent = node.parentElement;
+    return Boolean(findAtomicTokenInEditable(node, editable) || (parent && parent.closest('a, code') && editable.contains(parent.closest('a, code'))));
+  }
+
+  /**
+   * A bare web address becomes a link once the space after it is typed. What was typed is kept
+   * as an undo step first, so Ctrl+Z straight after takes back only the link.
+   */
+  function linkBareAddressAtCaret(editable, block, ev) {
+    if (!ev || ev.inputType !== 'insertText' || !/\s$/.test(ev.data || '')) return false;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return false;
+    var at = textPointOf(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    var node = at.node;
+    var offset = at.offset;
+    if (!node || node.nodeType !== 3 || insideLinkOrAtom(node, editable)) return false;
+    var hit = Links.bareBefore(node.nodeValue.slice(0, offset));
+    if (!hit) return false;
+    block.variants[block.activeVariant] = serializeEditableDom(editable);
+    pushUndoSnapshot();
+    var address = node.splitText(hit.start);
+    var rest = address.splitText(hit.end - hit.start);
+    address.parentNode.replaceChild(linkElement({ text: address.nodeValue, href: hit.href }), address);
+    var range = document.createRange();
+    range.setStart(rest, offset - hit.end);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return true;
+  }
+
   function wireEditableEvents(editable, blockId) {
     var dirtySinceFocus = false;
 
@@ -29098,7 +29722,7 @@ html.wo-mode-skim .wo-page-footer-actions {
         }
       }
 
-      if (!ev || (!ev.isComposing && String(ev.inputType || '').indexOf('delete') !== 0)) {
+      if (block.type !== 'code' && (!ev || (!ev.isComposing && String(ev.inputType || '').indexOf('delete') !== 0))) {
         applyLiveSmartTypographyAtCaret(editable, block);
       }
 
@@ -29107,6 +29731,13 @@ html.wo-mode-skim .wo-page-footer-actions {
       if (blockNode) blockNode.classList.add('is-session-touched');
 
       ensureStartOfDay();
+      if (block.type === 'code') {
+        block.variants[block.activeVariant] = codeText(editable);
+        refreshStatsAndLabIndicators();
+        scheduleSave();
+        return;
+      }
+      linkBareAddressAtCaret(editable, block, ev);
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
       applyLabMarkersToBlocks();
@@ -29119,12 +29750,14 @@ html.wo-mode-skim .wo-page-footer-actions {
         else if (/^#\s/.test(serialized)) prefixMatch = { type: 'h1', rest: serialized.slice(2) };
         else if (/^>\s/.test(serialized)) prefixMatch = { type: 'quote', rest: serialized.slice(2) };
         else if (/^[-*]\s/.test(serialized)) prefixMatch = { type: 'ul', rest: serialized.slice(2) };
-        else if (/^\d{1,9}\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.replace(/^\d{1,9}\.\s/, '') };
+        else if (/^\d{1,9}\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.replace(/^\d{1,9}\.\s/, ''), start: parseInt(serialized, 10) };
         else if (/^---\s*$/.test(serialized)) prefixMatch = { type: 'hr', rest: '---' };
 
         if (prefixMatch) {
           block.type = prefixMatch.type;
           block.variants[block.activeVariant] = prefixMatch.rest;
+          if (prefixMatch.start !== undefined) block.start = prefixMatch.start;
+          Formats.settleStarts(doc.blocks);
           if (prefixMatch.type === 'hr') {
             var idx = findBlockIndex(doc, blockId);
             var nextBlk = Core.createBlock('p', ['']);
@@ -29197,6 +29830,23 @@ html.wo-mode-skim .wo-page-footer-actions {
         }
       }
 
+      if (block.type === 'code' && ev.key === 'Enter' && !ev.ctrlKey && !ev.metaKey) {
+        ev.preventDefault();
+        codeEnter(editable, block, idx, ev.shiftKey);
+        return;
+      }
+
+      if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && Formats.isItem(block)) {
+        if (indentListItem(editable, idx, ev.shiftKey ? -1 : 1)) ev.preventDefault();
+        return;
+      }
+
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && Formats.codeTrigger(serializeEditableDom(editable))) {
+        ev.preventDefault();
+        startCodeBlock(block, Formats.codeTrigger(serializeEditableDom(editable)).lang);
+        return;
+      }
+
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
         ev.preventDefault();
         pushUndoSnapshot();
@@ -29219,13 +29869,16 @@ html.wo-mode-skim .wo-page-footer-actions {
           // fallback: create empty paragraph below
         }
         if ((block.type === 'ul' || block.type === 'ol') && block.variants[block.activeVariant].trim() === '' && tailText === '') {
-          block.type = 'p';
+          // An empty item: back a level, or, at the top, the list ends
+          if (!Formats.indent(doc.blocks, idx, -1)) Formats.retype(block, 'p');
+          Formats.settleStarts(doc.blocks);
           renderPageBlocks();
           focusBlock(block.id, false);
           scheduleSave();
           return;
         }
         var newBlk = Core.createBlock(nextType, [tailText]);
+        if (Formats.isItem(newBlk) && block.indent) newBlk.indent = block.indent;
         doc.blocks.splice(idx + 1, 0, newBlk);
         renderPageBlocks();
         focusBlock(newBlk.id, false);
@@ -29234,10 +29887,16 @@ html.wo-mode-skim .wo-page-footer-actions {
       }
 
       if (ev.key === 'Backspace' && isCaretAtStart(editable)) {
+        if (Formats.isItem(block) && Formats.levelOf(block) > 0) {
+          ev.preventDefault();
+          indentListItem(editable, idx, -1);
+          return;
+        }
         if (block.type !== 'p') {
           ev.preventDefault();
           pushUndoSnapshot();
-          block.type = 'p';
+          Formats.retype(block, 'p');
+          Formats.settleStarts(doc.blocks);
           renderPageBlocks();
           focusBlock(block.id, false);
           scheduleSave();
@@ -29442,13 +30101,12 @@ html.wo-mode-skim .wo-page-footer-actions {
     var mb = getMultiSelectedBlockRange();
     if (!mb || mb.blocks.length === 0) return '';
     var parts = [];
-    var olCounter = 0;
+    var nums = Formats.numbers(mb.blocks);
     for (var i = 0; i < mb.blocks.length; i += 1) {
       var b = mb.blocks[i];
-      if (b.type === 'ol') olCounter += 1;
-      else olCounter = 0;
-      if (b.type === 'hr') {
-        parts.push({ line: '---', isList: false });
+      if (b.type === 'hr' || b.type === 'code') {
+        var code = b.variants[b.activeVariant] || '';
+        parts.push({ line: b.type === 'hr' ? '---' : (asMarkdown ? Formats.fence(code, b.lang) : code), isList: false });
         continue;
       }
       var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '', { keepNotes: asMarkdown }).trim();
@@ -29459,8 +30117,8 @@ html.wo-mode-skim .wo-page-footer-actions {
         else if (b.type === 'h2') clean = '## ' + clean;
         else if (b.type === 'h3') clean = '### ' + clean;
         else if (b.type === 'quote') clean = '> ' + clean;
-        else if (b.type === 'ul') clean = '- ' + clean;
-        else if (b.type === 'ol') clean = olCounter + '. ' + clean;
+        else if (b.type === 'ul') clean = Formats.indentText(Formats.levelOf(b)) + '- ' + clean;
+        else if (b.type === 'ol') clean = Formats.indentText(Formats.levelOf(b)) + nums[i] + '. ' + clean;
       }
       parts.push({ line: clean, isList: b.type === 'ul' || b.type === 'ol' });
     }
@@ -29615,8 +30273,8 @@ html.wo-mode-skim .wo-page-footer-actions {
       }
     }
 
-    if (!editable) {
-      toolbar.classList.add('wo-hidden');
+    if (!editable || (!multiBlock && editable.classList.contains('wo-code'))) {
+      toolbar.classList.add('wo-hidden'); // code is code: no formats inside it
       return;
     }
 
@@ -30829,6 +31487,26 @@ html.wo-mode-skim .wo-page-footer-actions {
     renderPageBlocks();
     setMultiBlockSelection(anchorId, focusId);
     scheduleSave();
+    return true;
+  }
+
+  /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
+  function toggleStrike(explicitSelInfo) {
+    var selInfo = explicitSelInfo && explicitSelInfo.range ? explicitSelInfo : state.selectionState || expandCaretToWordIfCollapsed();
+    if (state.sourceMode || !selInfo || selInfo.multiBlock || !selInfo.editable || !selInfo.range || !selInfo.text.trim()) return false;
+    var blk = findBlock(activeDoc(), selInfo.blockId);
+    if (!blk || blk.type === 'code') return false;
+    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+    var ws = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    if (!ws[2]) return false;
+    var visStart = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.startContainer, parts.range.startOffset);
+    var visEnd = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.endContainer, parts.range.endOffset);
+    pushUndoSnapshot();
+    var combined = Core.joinMarkdownSegments(parts.beforeMd, ws[1] + Formats.toggleStrike(ws[2]) + ws[3]);
+    blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(combined, parts.afterMd);
+    renderSingleBlock(selInfo.blockId);
+    scheduleSave();
+    selectPlainOffsetRangeInEditable(blockEditable(selInfo.blockId), visStart, visEnd);
     return true;
   }
 
@@ -35528,7 +36206,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   /** Bold and Italic: in the page (or the source), never in another form field. */
   function canFormat() {
     var ae = document.activeElement;
-    if (inOtherFormField(ae)) return false;
+    if (inOtherFormField(ae) || (ae && ae.classList && ae.classList.contains('wo-code'))) return false;
     return Boolean(state.sourceMode || state.multiBlockSelection || inPageText(ae));
   }
 
@@ -35563,7 +36241,8 @@ html.wo-mode-skim .wo-page-footer-actions {
     var editable = blocks.length === 1 ? blockEditable(blocks[0].id) : null;
     var offset = editable ? caretOffsetIn(editable) : -1;
     pushUndoSnapshot();
-    blocks.forEach(function (b) { if (b.type !== 'hr') b.type = next; });
+    blocks.forEach(function (b) { if (b.type !== 'hr') Formats.retype(b, next); });
+    Formats.settleStarts(activeDoc().blocks);
     if (state.multiBlockSelection) clearMultiBlockSelection();
     renderPageBlocks();
     if (offset !== -1) placeCaretAt(blockEditable(blocks[0].id), offset);
@@ -36650,6 +37329,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     var hasWordOrSel = Boolean((selInfo && !selInfo.multiBlock) || wordInfo);
     el('ctxBoldBtn').disabled = !hasWordOrSel;
     el('ctxItalicBtn').disabled = !hasWordOrSel;
+    el('ctxStrikeBtn').disabled = !hasWordOrSel;
     el('ctxUndoBtn').disabled = state.undoStack.length === 0;
     el('ctxRedoBtn').disabled = state.redoStack.length === 0;
     el('ctxCutBtn').disabled = !hasSelection;
@@ -36846,6 +37526,11 @@ html.wo-mode-skim .wo-page-footer-actions {
       closeAllPopoversExcept(null);
       if (t) toggleFormatOnSelection('*', t.selectionInfo || t.wordInfo);
     });
+    el('ctxStrikeBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t) toggleStrike(t.selectionInfo || t.wordInfo);
+    });
     el('ctxQuoteBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
@@ -36887,7 +37572,7 @@ html.wo-mode-skim .wo-page-footer-actions {
         if (mb && mb.blocks.length >= 2) {
           pushUndoSnapshot();
           for (var b = 0; b < mb.blocks.length; b += 1) {
-            if (mb.blocks[b].type !== 'hr') mb.blocks[b].type = nextType;
+            if (mb.blocks[b].type !== 'hr') Formats.retype(mb.blocks[b], nextType);
           }
           clearMultiBlockSelection();
           renderPageBlocks();
@@ -36897,7 +37582,8 @@ html.wo-mode-skim .wo-page-footer-actions {
         var blk = findBlock(doc, t.blockId);
         if (blk) {
           pushUndoSnapshot();
-          blk.type = nextType;
+          Formats.retype(blk, nextType);
+          Formats.settleStarts(doc.blocks);
           renderPageBlocks();
           focusBlock(blk.id, true);
           saveToStorage();
@@ -39006,6 +39692,11 @@ html.wo-mode-skim .wo-page-footer-actions {
       toggleQuote();
     });
 
+    preventSelectionBlur(el('selStrikeBtn'));
+    el('selStrikeBtn').addEventListener('click', function () {
+      toggleStrike();
+    });
+
     preventSelectionBlur(el('selLinkBtn'));
     el('selLinkBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -39235,7 +39926,8 @@ html.wo-mode-skim .wo-page-footer-actions {
         var blk = findBlock(activeDoc(), bid);
         if (blk && nextType) {
           pushUndoSnapshot();
-          blk.type = nextType;
+          Formats.retype(blk, nextType);
+          Formats.settleStarts(activeDoc().blocks);
           renderPageBlocks();
           focusBlock(blk.id, true);
           saveToStorage();
