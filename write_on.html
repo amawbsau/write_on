@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light" data-font="serif" data-hl="squiggle" data-chrome="full" data-writeon="on">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -2265,9 +2265,13 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 }
 
 /* Floating Selection Toolbar */
+/* Slice T2: never wider than the viewport less its 12 px gutters; on a narrow screen it wraps. */
 .wo-float-toolbar {
   position: fixed;
   display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   align-items: center;
   gap: 3px;
   padding: 4px 6px;
@@ -2790,6 +2794,16 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   font-size: 12px;
   color: var(--wo-ink-muted);
   line-height: 1.45;
+}
+
+/*
+ * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
+ * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
+ * a hovered section. The rest of the page keeps Midnight blue's own.
+ */
+html[data-theme="jason-midnight"] .wo-settings-modal {
+  --wo-ink-muted: #958c96;
+  --wo-ink-soft: #958c96;
 }
 
 /* The glossary's note (issue #42, CM4): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
@@ -4993,6 +5007,7 @@ html[data-high-contrast="on"] select:focus-visible {
     min-height: 44px;
     max-width: 96px;
     padding: 0 4px;
+    font: 600 12px var(--wo-font-sans);
   }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
@@ -6445,6 +6460,112 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 }
 
+/* The hosted app's account (src/account.js, docs/adr/0006 W4a): one view at a time. */
+.wo-account-modal {
+  width: 460px;
+}
+
+.wo-account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wo-account-view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wo-account-view.wo-hidden,
+.wo-account-status:empty {
+  display: none;
+}
+
+.wo-account-view p,
+.wo-account-view h3,
+.wo-account-status {
+  margin: 0;
+}
+
+.wo-account-status {
+  font-size: 0.85rem;
+}
+
+.wo-account-recover summary {
+  cursor: pointer;
+}
+
+.wo-account-recover[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-account-codes {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+  font-family: var(--wo-mono, ui-monospace, monospace);
+  columns: 2;
+  column-gap: 1.5em;
+}
+
+.wo-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.wo-account-actions input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.wo-account-admin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border-strong);
+}
+
+.wo-account-admin.wo-hidden {
+  display: none;
+}
+
+.wo-account-invitations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.wo-account-invitations li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+#accountBtn {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  #accountBtn { max-width: 96px; min-height: 44px; flex-shrink: 0; }
+  .wo-account-codes { columns: 1; }
+}
+
   </style>
 </head>
 <body>
@@ -6570,6 +6691,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Focus mode: hide the toolbar" aria-label="Focus mode">
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 014.5 3H7M13 3h2.5A1.5 1.5 0 0117 4.5V7M17 13v2.5a1.5 1.5 0 01-1.5 1.5H13M7 17H4.5A1.5 1.5 0 013 15.5V13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>
         </button>
+
+        <!-- The hosted app only (src/account.js): shown when Write_On's own server serves the page. -->
+        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
 
         <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -6974,8 +7098,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <button id="selGhostBtn" class="wo-float-btn" type="button" title="Ghost selection (Ctrl+Shift+G)">Ghost</button>
       <button id="selOverflowBtn" class="wo-float-btn" type="button" title="Sweep to Overflow (Ctrl+Shift+O)">→ Overflow</button>
       <span class="wo-float-sep"></span>
-      <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
-      <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+      <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold"><strong>B</strong></button>
+      <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic"><em>I</em></button>
       <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
       <span class="wo-float-sep"></span>
       <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
@@ -7098,8 +7222,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
     <!-- Block Gutter Action Menu -->
     <div id="blockMenu" class="wo-menu wo-block-menu wo-hidden" role="menu">
-      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
-      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd>Alt+]</kbd></button>
+      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd></kbd></button>
+      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd></kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
       <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
       <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash Unused Takes</span></button>
@@ -7133,8 +7257,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <div id="ctxTokenSection" class="wo-ctx-section wo-hidden">
         <div id="ctxTokenLabel" class="wo-menu-section-label">Active Token</div>
         <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
-        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd>Alt+]</kbd></button>
-        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd>Ctrl+Enter</kbd></button>
+        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd></kbd></button>
+        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd></kbd></button>
         <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
         <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash Unused Takes</span></button>
         <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Link Chord</span></button>
@@ -7147,16 +7271,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
       <div class="wo-ctx-section">
         <div class="wo-menu-section-label">Write_On</div>
-        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd>Ctrl+/</kbd></button>
+        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd></kbd></button>
         <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest Phrasings</span></button>
-        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
-        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd>Ctrl+Shift+G</kbd></button>
-        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd>Ctrl+Shift+O</kbd></button>
+        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd></kbd></button>
+        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd></kbd></button>
+        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd></kbd></button>
         <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
         <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin Note</span></button>
         <div class="wo-ctx-format-bar" aria-label="Quick formatting">
-          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
-          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold"><strong>B</strong></button>
+          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>
@@ -7173,14 +7297,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <div class="wo-menu-divider"></div>
 
       <div class="wo-ctx-section">
-        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
-        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd></kbd></button>
+        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd></kbd></button>
         <div class="wo-menu-divider"></div>
-        <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd>Ctrl+X</kbd></button>
-        <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd>Ctrl+C</kbd></button>
-        <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd>Ctrl+V</kbd></button>
-        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd>Ctrl+Shift+V</kbd></button>
-        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd>Ctrl+A</kbd></button>
+        <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd></kbd></button>
+        <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd></kbd></button>
+        <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd></kbd></button>
+        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd></kbd></button>
+        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd></kbd></button>
         <div class="wo-menu-divider"></div>
         <button id="ctxSpellcheckToggleBtn" class="wo-menu-item" type="button">
           <span id="ctxSpellcheckToggleLabel">✓ Spellcheck</span>
@@ -7200,9 +7324,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <button id="ctxNativePassBtn" class="wo-menu-item js-native-ctx-passthrough" type="button">
             <span>Use Native Browser Right-Click</span><kbd>Shift+Right-Click</kbd>
           </button>
-          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd>Ctrl+P</kbd></button>
-          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd>F11</kbd></button>
-          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd>Ctrl+R</kbd></button>
+          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd></kbd></button>
+          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd></kbd></button>
+          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd></kbd></button>
           <button id="ctxInspectBtn" class="wo-menu-item wo-hidden" type="button"><span>Inspect Element</span></button>
         </div>
       </div>
@@ -7327,6 +7451,70 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- The hosted app's account (docs/adr/0006, W4a): sign in, register from an invitation, recovery codes, invitations -->
+    <div id="accountModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="accountHeading">
+      <div class="wo-modal wo-account-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="accountHeading">Your account</h2>
+            <span class="wo-setting-status">Your drafts stay on this device as well.</span>
+          </div>
+          <button id="closeAccountBtn" class="wo-icon-btn" type="button" aria-label="Close your account">×</button>
+        </div>
+        <div class="wo-modal-body wo-account-body">
+          <p id="accountStatus" class="wo-account-status" role="status" aria-live="polite"></p>
+
+          <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
+            <p>Sign in with the passkey you made when you joined.</p>
+            <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
+            <details class="wo-account-recover">
+              <summary>Lost your passkey? Use a recovery code</summary>
+              <div class="wo-setting-stack">
+                <label for="accountRecoveryCode">Recovery code</label>
+                <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              </div>
+              <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
+            </details>
+          </section>
+
+          <section data-account-view="register" class="wo-account-view wo-hidden" aria-label="Join from an invitation">
+            <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
+            <div class="wo-setting-stack">
+              <label for="accountName">Your name</label>
+              <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
+            </div>
+            <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
+          </section>
+
+          <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
+            <h3 id="accountCodesHeading">Your recovery codes</h3>
+            <p>Each code signs you in once if you lose your passkey. They’re shown only now: copy them somewhere safe, such as a password manager.</p>
+            <ol id="accountCodesList" class="wo-account-codes"></ol>
+            <div class="wo-account-actions">
+              <button id="accountCopyCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy the codes</button>
+              <button id="accountCodesDoneBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">I’ve kept them</button>
+            </div>
+          </section>
+
+          <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
+            <p>Signed in as <strong id="accountUserName"></strong>.</p>
+            <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+            <div id="accountAdmin" class="wo-account-admin wo-hidden">
+              <h3>Invitations</h3>
+              <p>Invite someone with a link. It works once, for seven days.</p>
+              <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
+              <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
+              <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
+                <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
+                <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
+              </div>
+              <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
 
@@ -14690,7 +14878,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * Write_On Toolbar
  * Pure decisions behind the toolbar (docs/reviews/2026-12-11-ui-slices.md, slice 3): what the
  * word pill says and how full its meter is towards the target, and whether the File menu offers
- * the system share sheet.
+ * the system share sheet; and (slice T2, issue #63) where a floating toolbar goes and how far the
+ * on-screen keyboard lifts the phone's bottom bar.
  */
 (function (root) {
   'use strict';
@@ -14718,7 +14907,51 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Boolean(nav) && typeof nav.share === 'function';
   }
 
-  var WriteOnToolbar = { wordPill: wordPill, canShare: canShare };
+  var GUTTER = 12;
+
+  /** A measured size, or `fallback` where it is missing or zero. */
+  function sizeOr(value, fallback) {
+    return Number(value) > 0 ? Number(value) : fallback;
+  }
+
+  /**
+   * Where a floating node of `size` ({ width, height }) goes beside `rect` (the selection or its
+   * anchor) in a viewport of `view` ({ width, height }): from the rect's left edge, kept inside the
+   * 12 px gutters; above it (by its own height) when `preferAbove` and there is room, else below,
+   * risen to stay on screen near the foot. Returns { left, top } in whole pixels.
+   */
+  function floatingPosition(rect, size, view, preferAbove) {
+    var s = size || {};
+    var v = view || {};
+    var width = sizeOr(s.width, 320);
+    var height = sizeOr(s.height, 34);
+    var vw = sizeOr(v.width, 1024);
+    var vh = sizeOr(v.height, 768);
+    var left = Math.max(GUTTER, Math.min(rect.left, vw - width - GUTTER));
+    var top = preferAbove ? rect.top - height - 8 : rect.bottom + 8;
+    if (top < 60) top = rect.bottom + 8;
+    if (top + 220 > vh && !preferAbove) top = Math.max(60, vh - 260);
+    return { left: Math.round(left), top: Math.round(top) };
+  }
+
+  /**
+   * How far the on-screen keyboard covers the layout viewport's foot: the window's height less the
+   * visual viewport's bottom edge. Where the keyboard resizes the page itself (Chromium on Android,
+   * with `interactive-widget=resizes-content`), the two match and nothing is added; iPad Safari
+   * shrinks only the visual viewport, so the bar rises by the keyboard's height.
+   */
+  function keyboardOffset(innerHeight, visualViewport) {
+    if (!visualViewport) return 0;
+    var bottom = (Number(visualViewport.height) || 0) + (Number(visualViewport.offsetTop) || 0);
+    return Math.max(0, Math.round((Number(innerHeight) || 0) - bottom));
+  }
+
+  var WriteOnToolbar = {
+    wordPill: wordPill,
+    canShare: canShare,
+    floatingPosition: floatingPosition,
+    keyboardOffset: keyboardOffset
+  };
 
   root.WriteOnToolbar = WriteOnToolbar;
   if (typeof module !== 'undefined' && module.exports) {
@@ -14876,7 +15109,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  *
  * An editing command names its action in `run` and, where it has one, its condition in `when`;
  * the app answers both. `palette: false` keeps a keyboard-only command out of the palette, and
- * `moreKeys` gives a command a second shortcut.
+ * `moreKeys` gives a command a second shortcut. `labels` names controls that show its shortcut
+ * without being clicked by it (the right-click and paragraph menus' items).
  */
 (function (root) {
   'use strict';
@@ -14931,17 +15165,32 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
     command('publish.ghost', 'Publish', 'Publish to gwilym.blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
-    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
-    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
-    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/' }),
-    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false }),
-    command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G' }),
-    command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O' }),
-    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false }),
-    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false }),
-    command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false }),
+    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
+    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
+    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
+    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false, labels: ['ctxParaAltBtn', 'blkAddAltBtn'] }),
+    command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G', labels: ['ctxGhostBtn'] }),
+    command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O', labels: ['ctxOverflowBtn'] }),
+    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false, labels: ['ctxBoldBtn', 'selBoldBtn'] }),
+    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['ctxItalicBtn', 'selItalicBtn'] }),
+    command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false, labels: ['ctxSettleAltBtn'] }),
     command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
-    command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false })
+    command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false, labels: ['ctxFlipAltBtn', 'blkFlipAltBtn'] })
+  ];
+
+  /**
+   * Keys the browser or the window answers itself (Cut, Paste, Print…): the right-click menu
+   * shows them, but they run no command and are not in Settings' list.
+   */
+  var BROWSER_KEYS = [
+    { label: 'Cut', keys: 'Mod+X', labels: ['ctxCutBtn'] },
+    { label: 'Copy', keys: 'Mod+C', labels: ['ctxCopyBtn'] },
+    { label: 'Paste', keys: 'Mod+V', labels: ['ctxPasteBtn'] },
+    { label: 'Paste as plain text', keys: 'Mod+Shift+V', labels: ['ctxPastePlainBtn'] },
+    { label: 'Select all', keys: 'Mod+A', labels: ['ctxSelectAllBtn'] },
+    { label: 'Print', keys: 'Mod+P', labels: ['ctxPrintBtn'] },
+    { label: 'Full screen', keys: 'F11', labels: ['ctxFullScreenBtn'] },
+    { label: 'Reload', keys: 'Mod+R', labels: ['ctxReloadBtn'] }
   ];
 
   var MAC_SYMBOLS = { Alt: '⌥', Shift: '⇧', Mod: '⌘' };
@@ -15010,6 +15259,21 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return list.filter(function (c) { return c.keys; }).map(function (c) {
       return { id: c.id, label: c.label, keys: allKeys(c) };
     });
+  }
+
+  /**
+   * Which control shows which shortcut: the controls a command clicks and those it only labels,
+   * then the browser's own keys. One entry per control, `{ control, keys }`.
+   */
+  function keyLabels(list) {
+    var out = [];
+    list.concat(BROWSER_KEYS).forEach(function (c) {
+      if (!c.keys) return;
+      (c.controls || []).concat(c.labels || []).forEach(function (id) {
+        out.push({ control: id, keys: c.keys });
+      });
+    });
+    return out;
   }
 
   function isPaletteKey(ev) {
@@ -15083,6 +15347,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var WriteOnCommands = {
     GROUPS: GROUPS,
     COMMANDS: COMMANDS,
+    BROWSER_KEYS: BROWSER_KEYS,
+    keyLabels: keyLabels,
     isMac: isMac,
     keyLabel: keyLabel,
     allKeys: allKeys,
@@ -15389,6 +15655,22 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return i === -1 ? 0 : i;
   }
 
+  /**
+   * Which match is current after the page changes under an open search: the one nearest the
+   * previous current match in its paragraph and take, else the next after it (wrapping to the
+   * first); 0 with no previous match, -1 when none are left.
+   */
+  function keep(matches, previous) {
+    if (!matches.length) return -1;
+    if (!previous) return 0;
+    var best = -1;
+    matches.forEach(function (m, i) {
+      if (m.blockId !== previous.blockId || m.variant !== previous.variant) return;
+      if (best === -1 || Math.abs(m.start - previous.start) < Math.abs(matches[best].start - previous.start)) best = i;
+    });
+    return best !== -1 ? best : indexAfter(matches, previous, 0);
+  }
+
   /** The next match after Next (+1) or Previous (-1), wrapping; -1 when there is none. */
   function step(index, delta, count) {
     if (!count) return -1;
@@ -15411,6 +15693,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     find: find,
     replace: replace,
     indexAfter: indexAfter,
+    keep: keep,
     step: step,
     countLabel: countLabel,
     pagePlace: pagePlace,
@@ -20067,6 +20350,318 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On Account
+ * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
+ * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
+ * CSRF check asks for), the passkey ceremonies, recovery codes, signing out, and an admin's
+ * invitations. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
+ * Opened as a file the page asks nothing (mayBeHosted), and it never names an origin: every call is
+ * to the page's own.
+ */
+(function (root) {
+  'use strict';
+
+  var INVITATION = /^#invite=([A-Za-z0-9_-]{16,200})$/;
+
+  var FAILURES = {
+    offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
+    too_many_requests: 'Too many tries. Wait a minute, then try again.',
+    ceremony_expired: 'That took too long. Try again.',
+    name_required: 'Give your name first.',
+    invitation_invalid: 'This invitation has been used, revoked or has expired. Ask for a new one.',
+    registration_failed: 'The passkey couldn’t be made. Try again.',
+    sign_in_failed: 'That passkey isn’t known here. Try another, or use a recovery code.',
+    recovery_failed: 'That recovery code doesn’t work. Check it, or try another.',
+    code_required: 'Type one of your recovery codes first.',
+    admin_only: 'Only an admin can do that.',
+    not_signed_in: 'You’ve been signed out. Sign in again.',
+    invitation_used: 'That invitation has been used, so it stays as the record of who joined.',
+    NotAllowedError: 'The passkey was cancelled or timed out.',
+    InvalidStateError: 'This device already has a passkey for this account.',
+    NotSupportedError: 'This browser can’t use passkeys here.',
+    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.'
+  };
+
+  /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
+  function mayBeHosted(protocol) {
+    return protocol === 'http:' || protocol === 'https:';
+  }
+
+  /** The invitation token in a link's fragment (`#invite=<token>`), or null. */
+  function invitationIn(hash) {
+    var match = INVITATION.exec(String(hash || ''));
+    return match ? match[1] : null;
+  }
+
+  function parseJson(text) {
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * The server's API through `fetchImpl`: each call resolves to { status, json }, status 0 when
+   * the server can't be reached and json null when the answer isn't JSON. Changes carry
+   * X-Write-On and a JSON object body, as the server's CSRF check and body reader ask.
+   */
+  function client(fetchImpl) {
+    function call(method, route, body) {
+      var init = { method: method, credentials: 'same-origin', cache: 'no-store', headers: {} };
+      if (method !== 'GET') {
+        init.headers = { 'Content-Type': 'application/json', 'X-Write-On': '1' };
+        init.body = JSON.stringify(body || {});
+      }
+      return Promise.resolve()
+        .then(function () { return fetchImpl(route, init); })
+        .then(function (res) {
+          return res.text().then(function (text) { return { status: res.status, json: parseJson(text) }; });
+        })
+        .catch(function () { return { status: 0, json: null }; });
+    }
+    return {
+      get: function (route) { return call('GET', route); },
+      post: function (route, body) { return call('POST', route, body); },
+      del: function (route, body) { return call('DELETE', route, body); }
+    };
+  }
+
+  function isHealth(result) {
+    return result.status === 200 && Boolean(result.json) && result.json.status === 'ok';
+  }
+
+  /** { hosted, user }: asks /api/health only over http(s), then who is signed in. */
+  function detect(api, protocol) {
+    if (!mayBeHosted(protocol)) return Promise.resolve({ hosted: false, user: null });
+    return api.get('/api/health').then(function (health) {
+      if (!isHealth(health)) return { hosted: false, user: null };
+      return api.get('/api/session').then(function (session) {
+        return { hosted: true, user: (session.json && session.json.user) || null };
+      });
+    });
+  }
+
+  /** What a failed call says to the person. */
+  function failure(result) {
+    if (result.status === 0) return FAILURES.offline;
+    if (result.status === 429) return FAILURES.too_many_requests;
+    var code = result.json && result.json.error;
+    return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
+  }
+
+  function failed(message) {
+    return { ok: false, message: message };
+  }
+
+  /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }. */
+  function outcome(result, want) {
+    if (result.status !== want || !result.json) return failed(failure(result));
+    return Object.assign({ ok: true }, result.json);
+  }
+
+  /** What a passkey failure from the browser says. */
+  function passkeyFailure(err) {
+    var name = err && err.name;
+    return failed(FAILURES[name] || FAILURES.passkey);
+  }
+
+  /** A ceremony: begin, use the passkey with the options, finish with the credential. */
+  function ceremony(api, route, beginBody, useKey, want) {
+    return api.post(route + '/begin', beginBody).then(function (begun) {
+      if (begun.status !== 200 || !begun.json) return failed(failure(begun));
+      return useKey(begun.json.options).then(function (credential) {
+        return api.post(route + '/finish', { ceremony: begun.json.ceremony, response: credential })
+          .then(function (finished) { return outcome(finished, want); });
+      }, passkeyFailure);
+    });
+  }
+
+  /** Registration from an invitation: { ok, user, recoveryCodes } (the codes shown once, never kept). */
+  function register(api, keys, invitation, name) {
+    var trimmed = String(name || '').trim();
+    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required));
+    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201);
+  }
+
+  /** Sign-in with a passkey: { ok, user }. */
+  function signIn(api, keys) {
+    return ceremony(api, '/api/auth/signin', {}, keys.get, 200);
+  }
+
+  /** Sign-in with a recovery code, which is spent: { ok, user, codesLeft }. */
+  function recover(api, code) {
+    var trimmed = String(code || '').trim();
+    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required));
+    return api.post('/api/auth/recover', { code: trimmed }).then(function (r) { return outcome(r, 200); });
+  }
+
+  function signOut(api) {
+    return api.post('/api/auth/signout').then(function (r) { return outcome(r, 200); });
+  }
+
+  /** An admin's new invitation: { ok, url, admin, expiresAt }. Only `true` makes an admin. */
+  function invite(api, admin) {
+    return api.post('/api/invitations', { admin: admin === true }).then(function (r) { return outcome(r, 201); });
+  }
+
+  function invitations(api) {
+    return api.get('/api/invitations').then(function (r) { return outcome(r, 200); });
+  }
+
+  function revoke(api, id) {
+    return api.del('/api/invitations/invitation?id=' + encodeURIComponent(id)).then(function (r) { return outcome(r, 200); });
+  }
+
+  function buttonLabel(user) {
+    return user ? user.name : 'Sign in';
+  }
+
+  /** The recovery codes as text to copy or keep. */
+  function codesText(codes) {
+    return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
+  }
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function day(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function invitationDetail(item) {
+    if (item.state === 'used') return 'used by ' + (item.usedBy || 'a deleted account') + ' on ' + day(item.usedAt);
+    if (item.state === 'expired') return 'expired ' + day(item.expiresAt);
+    return 'waiting; expires ' + day(item.expiresAt);
+  }
+
+  /** The admin's list: one row per invitation; a used one stays as the record of who joined. */
+  function invitationRows(list) {
+    return (list || []).map(function (item) {
+      return {
+        id: item.id,
+        label: item.admin ? 'Admin invitation' : 'Invitation',
+        detail: invitationDetail(item),
+        canRevoke: item.state !== 'used'
+      };
+    });
+  }
+
+  // WebAuthn's JSON forms. Browsers with PublicKeyCredential.parse*FromJSON and toJSON use them;
+  // for those without, the same conversion by hand (ADR 0006: no library in the page).
+
+  function toBase64url(buffer) {
+    var view = new Uint8Array(buffer);
+    var text = '';
+    for (var i = 0; i < view.length; i += 1) text += String.fromCharCode(view[i]);
+    return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function fromBase64url(text) {
+    var plain = atob(String(text).replace(/-/g, '+').replace(/_/g, '/'));
+    var view = new Uint8Array(plain.length);
+    for (var i = 0; i < plain.length; i += 1) view[i] = plain.charCodeAt(i);
+    return view.buffer;
+  }
+
+  function descriptors(list) {
+    if (!list) return undefined;
+    return list.map(function (d) { return Object.assign({}, d, { id: fromBase64url(d.id) }); });
+  }
+
+  function creationOptions(json, PKC) {
+    if (PKC && typeof PKC.parseCreationOptionsFromJSON === 'function') return PKC.parseCreationOptionsFromJSON(json);
+    return Object.assign({}, json, {
+      challenge: fromBase64url(json.challenge),
+      user: Object.assign({}, json.user, { id: fromBase64url(json.user.id) }),
+      excludeCredentials: descriptors(json.excludeCredentials)
+    });
+  }
+
+  function requestOptions(json, PKC) {
+    if (PKC && typeof PKC.parseRequestOptionsFromJSON === 'function') return PKC.parseRequestOptionsFromJSON(json);
+    return Object.assign({}, json, { challenge: fromBase64url(json.challenge), allowCredentials: descriptors(json.allowCredentials) });
+  }
+
+  function attestationJson(r) {
+    return {
+      clientDataJSON: toBase64url(r.clientDataJSON),
+      attestationObject: toBase64url(r.attestationObject),
+      transports: typeof r.getTransports === 'function' ? r.getTransports() : []
+    };
+  }
+
+  function assertionJson(r) {
+    return {
+      clientDataJSON: toBase64url(r.clientDataJSON),
+      authenticatorData: toBase64url(r.authenticatorData),
+      signature: toBase64url(r.signature),
+      userHandle: r.userHandle ? toBase64url(r.userHandle) : null
+    };
+  }
+
+  function credentialJson(cred) {
+    if (typeof cred.toJSON === 'function') return cred.toJSON();
+    var r = cred.response;
+    return {
+      id: cred.id,
+      rawId: toBase64url(cred.rawId),
+      type: cred.type,
+      authenticatorAttachment: cred.authenticatorAttachment || null,
+      clientExtensionResults: typeof cred.getClientExtensionResults === 'function' ? cred.getClientExtensionResults() : {},
+      response: r.attestationObject ? attestationJson(r) : assertionJson(r)
+    };
+  }
+
+  function unsupported() {
+    var err = new Error('Passkeys are not available');
+    err.name = 'NotSupportedError';
+    return Promise.reject(err);
+  }
+
+  /** The browser's passkeys as { create(optionsJSON), get(optionsJSON) }, each giving the credential's JSON. */
+  function passkeys(credentials, PKC) {
+    if (!credentials) return { create: unsupported, get: unsupported };
+    return {
+      create: function (json) { return credentials.create({ publicKey: creationOptions(json, PKC) }).then(credentialJson); },
+      get: function (json) { return credentials.get({ publicKey: requestOptions(json, PKC) }).then(credentialJson); }
+    };
+  }
+
+  var WriteOnAccount = {
+    mayBeHosted: mayBeHosted,
+    invitationIn: invitationIn,
+    client: client,
+    detect: detect,
+    failure: failure,
+    register: register,
+    signIn: signIn,
+    recover: recover,
+    signOut: signOut,
+    invite: invite,
+    invitations: invitations,
+    revoke: revoke,
+    buttonLabel: buttonLabel,
+    codesText: codesText,
+    invitationRows: invitationRows,
+    toBase64url: toBase64url,
+    fromBase64url: fromBase64url,
+    creationOptions: creationOptions,
+    requestOptions: requestOptions,
+    credentialJson: credentialJson,
+    passkeys: passkeys
+  };
+
+  root.WriteOnAccount = WriteOnAccount;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAccount;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -20575,6 +21170,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     syncFocusSaved();
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
+    scheduleFindRefresh();
   }
 
   function mergeLoadedSettings(parsedSettings) {
@@ -22868,15 +23464,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   function positionFloatingElement(node, rect, preferAbove) {
     if (!node || !rect) return;
-    var vw = window.innerWidth || 1024;
-    var vh = window.innerHeight || 768;
-    var width = node.offsetWidth || 320;
-    var left = Math.max(12, Math.min(rect.left, vw - width - 12));
-    var top = preferAbove ? rect.top - 42 : rect.bottom + 8;
-    if (top < 60) top = rect.bottom + 8;
-    if (top + 220 > vh && !preferAbove) top = Math.max(60, vh - 260);
-    node.style.left = Math.round(left) + 'px';
-    node.style.top = Math.round(top) + 'px';
+    // Measured from the left edge: a fixed node's shrink-to-fit width narrows where it was last put.
+    node.style.left = '0px';
+    var size = { width: node.offsetWidth, height: node.offsetHeight };
+    var view = { width: window.innerWidth, height: window.innerHeight };
+    var at = Toolbar.floatingPosition(rect, size, view, preferAbove);
+    node.style.left = at.left + 'px';
+    node.style.top = at.top + 'px';
   }
 
   function isRangeEndAtStartOfEditable(editable, range) {
@@ -28409,21 +29003,19 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /**
-   * Write each shortcut beside the controls that run it, from the registry: into a menu item's
-   * <kbd>, or at the end of a toolbar button's tooltip.
+   * Write each shortcut beside the controls that run or show it, from the registry (the browser's
+   * own keys included): into a menu item's <kbd>, or at the end of a button's tooltip.
    */
   function labelShortcuts() {
-    Commands.COMMANDS.forEach(function (cmd) {
-      if (!cmd.keys) return;
-      cmd.controls.forEach(function (id) {
-        var node = el(id);
-        if (!node) return;
-        var kbd = node.querySelector('kbd');
-        if (kbd) kbd.textContent = shortcutLabel(cmd.keys);
-        else if (node.title && node.title.indexOf('(' + shortcutLabel(cmd.keys) + ')') === -1) {
-          node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
-        }
-      });
+    Commands.keyLabels(Commands.COMMANDS).forEach(function (entry) {
+      var node = el(entry.control);
+      if (!node) return;
+      var label = shortcutLabel(entry.keys);
+      var kbd = node.querySelector('kbd');
+      if (kbd) kbd.textContent = label;
+      else if (node.title && node.title.indexOf('(' + label + ')') === -1) {
+        node.title = node.title + ' (' + label + ')';
+      }
     });
   }
 
@@ -28661,9 +29253,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   /**
    * Mark the current match's words, and the others more quietly, with the CSS Custom Highlight
-   * API; without it, select the current match's words.
+   * API; without it, select the current match's words (unless `stay`: the author is typing).
    */
-  function paintFindMatches() {
+  function paintFindMatches(stay) {
     var registry = window.CSS && window.CSS.highlights;
     var current = [];
     var others = [];
@@ -28677,25 +29269,44 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (!finder.matches.length) return;
       registry.set('wo-find-current', highlightOf(current));
       registry.set('wo-find-match', highlightOf(others));
-    } else if (current.length) {
+    } else if (current.length && !stay) {
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(current[0]);
     }
   }
 
-  /** Mark the current match and its block, bring it into view, and say which one it is. */
-  function showFindMatch() {
+  /** Mark the current match and its block, bring it into view (unless `stay`), and say which one it is. */
+  function showFindMatch(stay) {
     Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
       n.classList.remove('wo-find-current');
     });
     el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
-    paintFindMatches();
+    paintFindMatches(stay);
     var m = finder.matches[finder.index];
     var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
     if (!node) return;
     node.classList.add('wo-find-current');
-    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+    if (!stay && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  }
+
+  var FIND_REFRESH_MS = 250;
+
+  /** With the find bar open, search again once the author pauses: the count and highlights follow the page. */
+  function scheduleFindRefresh() {
+    if (el('findBar').classList.contains('wo-hidden')) return;
+    clearTimeout(finder.refreshTimer);
+    finder.refreshTimer = setTimeout(refreshFind, FIND_REFRESH_MS);
+  }
+
+  /** Search the changed page again, keeping the current match, without moving the page or the caret. */
+  function refreshFind() {
+    var doc = activeDoc();
+    if (!doc || el('findBar').classList.contains('wo-hidden')) return;
+    var previous = finder.matches[finder.index];
+    finder.matches = Find.find(doc.blocks, el('findInput').value, findOptions());
+    finder.index = Find.keep(finder.matches, previous);
+    showFindMatch(true);
   }
 
   /** Search the draft again; the current match is the first one in startBlockId, if given. */
@@ -31675,9 +32286,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
     if (typeof window !== 'undefined' && window.visualViewport) {
       var updateKeyboardOffset = function () {
-        var vv = window.visualViewport;
-        var winH = window.innerHeight || 0;
-        var kbOffset = Math.max(0, Math.round(winH - (vv.height + (vv.offsetTop || 0))));
+        var kbOffset = Toolbar.keyboardOffset(window.innerHeight, window.visualViewport);
         document.documentElement.style.setProperty('--wo-kb-offset', kbOffset + 'px');
       };
       window.visualViewport.addEventListener('resize', updateKeyboardOffset);
@@ -31812,6 +32421,210 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
   }
 
+  /* --------------------------------------------------------------------------
+   * The hosted app: sign-in, registration from an invitation, recovery codes,
+   * signing out and an admin's invitations (docs/adr/0006, W4a; logic in src/account.js).
+   * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and
+   * nothing is fetched.
+   * ------------------------------------------------------------------------*/
+
+  var Account = globalThis.WriteOnAccount;
+  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut' };
+
+  function accountKeys() {
+    var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
+    return Account.passkeys(creds, window.PublicKeyCredential);
+  }
+
+  function setAccountStatus(message) {
+    el('accountStatus').textContent = message || '';
+  }
+
+  function renderAccountButton() {
+    var btn = el('accountBtn');
+    btn.classList.toggle('wo-hidden', !account.hosted);
+    btn.textContent = Account.buttonLabel(account.user);
+  }
+
+  function showAccountView(view) {
+    account.view = view;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view]'), function (section) {
+      section.classList.toggle('wo-hidden', section.getAttribute('data-account-view') !== view);
+    });
+    el('accountUserName').textContent = account.user ? account.user.name : '';
+    var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
+    el('accountAdmin').classList.toggle('wo-hidden', !admin);
+    if (admin) loadInvitations();
+  }
+
+  function defaultAccountView() {
+    if (account.invitation) return 'register';
+    return account.user ? 'signedIn' : 'signedOut';
+  }
+
+  function openAccount() {
+    setAccountStatus('');
+    showAccountView(defaultAccountView());
+    openAccessibleModal('accountModal', el('accountBtn'));
+  }
+
+  /** Signed in (by passkey, registration or a code): the button and the view follow. */
+  function becomeSignedIn(user, view) {
+    account.user = user;
+    renderAccountButton();
+    showAccountView(view || 'signedIn');
+  }
+
+  function accountFailed(result) {
+    setAccountStatus(result.message);
+    return false;
+  }
+
+  function signInWithPasskey() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.signIn(account.api, accountKeys()).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('');
+      becomeSignedIn(r.user);
+      showToast('Signed in as ' + r.user.name);
+      return true;
+    });
+  }
+
+  function registerFromInvitation() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.invitation = null;
+      account.codes = r.recoveryCodes;
+      el('accountCodesList').innerHTML = '';
+      r.recoveryCodes.forEach(function (code) {
+        var li = document.createElement('li');
+        li.textContent = code;
+        el('accountCodesList').appendChild(li);
+      });
+      setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
+      becomeSignedIn(r.user, 'codes');
+      return true;
+    });
+  }
+
+  function forgetRecoveryCodes() {
+    if (state.internalClipboard === Account.codesText(account.codes)) state.internalClipboard = '';
+    account.codes = [];
+    el('accountCodesList').innerHTML = '';
+    setAccountStatus('');
+    showAccountView('signedIn');
+  }
+
+  function recoverWithCode() {
+    return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountRecoveryCode').value = '';
+      setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
+      becomeSignedIn(r.user);
+      return true;
+    });
+  }
+
+  function signOutOfAccount() {
+    return Account.signOut(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.user = null;
+      renderAccountButton();
+      setAccountStatus('Signed out. Your drafts are still here, on this device.');
+      showAccountView('signedOut');
+      return true;
+    });
+  }
+
+  function renderInvitations(list) {
+    var ul = el('accountInvitations');
+    ul.innerHTML = '';
+    Account.invitationRows(list).forEach(function (row) {
+      var li = document.createElement('li');
+      var text = document.createElement('span');
+      text.textContent = row.label + ': ' + row.detail;
+      li.appendChild(text);
+      if (row.canRevoke) {
+        var revoke = document.createElement('button');
+        revoke.type = 'button';
+        revoke.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        revoke.textContent = 'Revoke';
+        revoke.setAttribute('data-revoke', row.id);
+        revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
+        li.appendChild(revoke);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function loadInvitations() {
+    return Account.invitations(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      renderInvitations(r.invitations);
+      return true;
+    });
+  }
+
+  function makeInvitation() {
+    return Account.invite(account.api, el('accountInviteAdmin').checked).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountInviteLink').value = r.url;
+      el('accountInviteLinkRow').classList.remove('wo-hidden');
+      setAccountStatus((r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: send the link to the person you’re inviting.');
+      return loadInvitations();
+    });
+  }
+
+  function revokeInvitation(id) {
+    return Account.revoke(account.api, id).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('Revoked: that link no longer works.');
+      return loadInvitations();
+    });
+  }
+
+  function bindAccount() {
+    el('accountBtn').addEventListener('click', openAccount);
+    el('closeAccountBtn').addEventListener('click', function () { closeAccessibleModal('accountModal'); });
+    el('accountSignInBtn').addEventListener('click', signInWithPasskey);
+    el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
+    el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+    el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
+    el('accountCopyCodesBtn').addEventListener('click', function () {
+      writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
+    });
+    el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
+    el('accountInviteBtn').addEventListener('click', makeInvitation);
+    el('accountCopyInviteBtn').addEventListener('click', function () {
+      writeClipboard(el('accountInviteLink').value).then(function () { showToast('Invitation link copied'); });
+    });
+    el('accountInvitations').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-revoke]');
+      if (btn) revokeInvitation(btn.getAttribute('data-revoke'));
+    });
+  }
+
+  /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
+  function startAccount() {
+    if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+    bindAccount();
+    account.api = Account.client(fetch.bind(window));
+    return Account.detect(account.api, location.protocol).then(function (found) {
+      account.hosted = found.hosted;
+      account.user = found.user;
+      renderAccountButton();
+      if (!found.hosted) return found;
+      account.invitation = Account.invitationIn(location.hash);
+      if (account.invitation) {
+        history.replaceState(null, '', location.pathname + location.search);
+        openAccount();
+      }
+      return found;
+    });
+  }
+
   function init() {
     bindSettingsSections();
     buildAppearanceChoices();
@@ -31852,6 +32665,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
     }
+    state.accountReady = startAccount();
 
     if (
       typeof navigator !== 'undefined' &&

@@ -178,3 +178,30 @@ test('a flat list of the results gives each its place for the arrow keys', funct
   assert.equal(Commands.step(0, -1, 3), 2, 'Up from the first wraps to the last');
   assert.equal(Commands.step(0, 1, 0), -1, 'nothing to choose');
 });
+
+test('the right-click and paragraph menus take their key labels from the registry', function () {
+  var labels = Commands.keyLabels(Commands.COMMANDS);
+  function keysFor(control) {
+    return labels.filter(function (l) { return l.control === control; }).map(function (l) { return l.keys; });
+  }
+  assert.deepEqual(keysFor('ctxFlipAltBtn'), ['Alt+]'], 'a command it labels but does not click');
+  assert.deepEqual(keysFor('blkFlipAltBtn'), ['Alt+]']);
+  assert.deepEqual(keysFor('blkAddAltBtn'), ['Mod+Shift+/']);
+  assert.deepEqual(keysFor('ctxSettleAltBtn'), ['Mod+Enter']);
+  assert.deepEqual(keysFor('ctxUndoBtn'), ['Mod+Z'], 'its main key only');
+  assert.deepEqual(keysFor('menuSaveMdAs'), ['Mod+Shift+S'], 'a control it clicks');
+  assert.deepEqual(keysFor('ctxCopyBtn'), ['Mod+C'], "a key the browser answers itself");
+  assert.deepEqual(keysFor('ctxFullScreenBtn'), ['F11']);
+  assert.deepEqual(keysFor('settingsBtn'), [], 'a command with no key labels nothing');
+  var controls = labels.map(function (l) { return l.control; });
+  assert.equal(new Set(controls).size, controls.length, 'each control is labelled once');
+});
+
+test("the browser's own keys are labelled but run nothing and are not in Settings' list", function () {
+  Commands.BROWSER_KEYS.forEach(function (b) {
+    assert.ok(b.keys && b.label && b.labels.length > 0, b.label + ' has a key and controls');
+  });
+  var shortcuts = Commands.shortcuts(Commands.COMMANDS).map(function (s) { return s.label; });
+  assert.equal(shortcuts.indexOf('Copy'), -1);
+  assert.equal(Commands.forKey(Commands.COMMANDS, key('c', { ctrl: true })), null, 'Ctrl+C is left to the browser');
+});

@@ -373,6 +373,7 @@
     syncFocusSaved();
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
+    scheduleFindRefresh();
   }
 
   function mergeLoadedSettings(parsedSettings) {
@@ -2666,15 +2667,13 @@
 
   function positionFloatingElement(node, rect, preferAbove) {
     if (!node || !rect) return;
-    var vw = window.innerWidth || 1024;
-    var vh = window.innerHeight || 768;
-    var width = node.offsetWidth || 320;
-    var left = Math.max(12, Math.min(rect.left, vw - width - 12));
-    var top = preferAbove ? rect.top - 42 : rect.bottom + 8;
-    if (top < 60) top = rect.bottom + 8;
-    if (top + 220 > vh && !preferAbove) top = Math.max(60, vh - 260);
-    node.style.left = Math.round(left) + 'px';
-    node.style.top = Math.round(top) + 'px';
+    // Measured from the left edge: a fixed node's shrink-to-fit width narrows where it was last put.
+    node.style.left = '0px';
+    var size = { width: node.offsetWidth, height: node.offsetHeight };
+    var view = { width: window.innerWidth, height: window.innerHeight };
+    var at = Toolbar.floatingPosition(rect, size, view, preferAbove);
+    node.style.left = at.left + 'px';
+    node.style.top = at.top + 'px';
   }
 
   function isRangeEndAtStartOfEditable(editable, range) {
@@ -8207,21 +8206,19 @@
   }
 
   /**
-   * Write each shortcut beside the controls that run it, from the registry: into a menu item's
-   * <kbd>, or at the end of a toolbar button's tooltip.
+   * Write each shortcut beside the controls that run or show it, from the registry (the browser's
+   * own keys included): into a menu item's <kbd>, or at the end of a button's tooltip.
    */
   function labelShortcuts() {
-    Commands.COMMANDS.forEach(function (cmd) {
-      if (!cmd.keys) return;
-      cmd.controls.forEach(function (id) {
-        var node = el(id);
-        if (!node) return;
-        var kbd = node.querySelector('kbd');
-        if (kbd) kbd.textContent = shortcutLabel(cmd.keys);
-        else if (node.title && node.title.indexOf('(' + shortcutLabel(cmd.keys) + ')') === -1) {
-          node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
-        }
-      });
+    Commands.keyLabels(Commands.COMMANDS).forEach(function (entry) {
+      var node = el(entry.control);
+      if (!node) return;
+      var label = shortcutLabel(entry.keys);
+      var kbd = node.querySelector('kbd');
+      if (kbd) kbd.textContent = label;
+      else if (node.title && node.title.indexOf('(' + label + ')') === -1) {
+        node.title = node.title + ' (' + label + ')';
+      }
     });
   }
 
@@ -8459,9 +8456,9 @@
 
   /**
    * Mark the current match's words, and the others more quietly, with the CSS Custom Highlight
-   * API; without it, select the current match's words.
+   * API; without it, select the current match's words (unless `stay`: the author is typing).
    */
-  function paintFindMatches() {
+  function paintFindMatches(stay) {
     var registry = window.CSS && window.CSS.highlights;
     var current = [];
     var others = [];
@@ -8475,25 +8472,44 @@
       if (!finder.matches.length) return;
       registry.set('wo-find-current', highlightOf(current));
       registry.set('wo-find-match', highlightOf(others));
-    } else if (current.length) {
+    } else if (current.length && !stay) {
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(current[0]);
     }
   }
 
-  /** Mark the current match and its block, bring it into view, and say which one it is. */
-  function showFindMatch() {
+  /** Mark the current match and its block, bring it into view (unless `stay`), and say which one it is. */
+  function showFindMatch(stay) {
     Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
       n.classList.remove('wo-find-current');
     });
     el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
-    paintFindMatches();
+    paintFindMatches(stay);
     var m = finder.matches[finder.index];
     var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
     if (!node) return;
     node.classList.add('wo-find-current');
-    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+    if (!stay && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  }
+
+  var FIND_REFRESH_MS = 250;
+
+  /** With the find bar open, search again once the author pauses: the count and highlights follow the page. */
+  function scheduleFindRefresh() {
+    if (el('findBar').classList.contains('wo-hidden')) return;
+    clearTimeout(finder.refreshTimer);
+    finder.refreshTimer = setTimeout(refreshFind, FIND_REFRESH_MS);
+  }
+
+  /** Search the changed page again, keeping the current match, without moving the page or the caret. */
+  function refreshFind() {
+    var doc = activeDoc();
+    if (!doc || el('findBar').classList.contains('wo-hidden')) return;
+    var previous = finder.matches[finder.index];
+    finder.matches = Find.find(doc.blocks, el('findInput').value, findOptions());
+    finder.index = Find.keep(finder.matches, previous);
+    showFindMatch(true);
   }
 
   /** Search the draft again; the current match is the first one in startBlockId, if given. */
@@ -11473,9 +11489,7 @@
 
     if (typeof window !== 'undefined' && window.visualViewport) {
       var updateKeyboardOffset = function () {
-        var vv = window.visualViewport;
-        var winH = window.innerHeight || 0;
-        var kbOffset = Math.max(0, Math.round(winH - (vv.height + (vv.offsetTop || 0))));
+        var kbOffset = Toolbar.keyboardOffset(window.innerHeight, window.visualViewport);
         document.documentElement.style.setProperty('--wo-kb-offset', kbOffset + 'px');
       };
       window.visualViewport.addEventListener('resize', updateKeyboardOffset);
@@ -11610,6 +11624,210 @@
     }
   }
 
+  /* --------------------------------------------------------------------------
+   * The hosted app: sign-in, registration from an invitation, recovery codes,
+   * signing out and an admin's invitations (docs/adr/0006, W4a; logic in src/account.js).
+   * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and
+   * nothing is fetched.
+   * ------------------------------------------------------------------------*/
+
+  var Account = globalThis.WriteOnAccount;
+  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut' };
+
+  function accountKeys() {
+    var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
+    return Account.passkeys(creds, window.PublicKeyCredential);
+  }
+
+  function setAccountStatus(message) {
+    el('accountStatus').textContent = message || '';
+  }
+
+  function renderAccountButton() {
+    var btn = el('accountBtn');
+    btn.classList.toggle('wo-hidden', !account.hosted);
+    btn.textContent = Account.buttonLabel(account.user);
+  }
+
+  function showAccountView(view) {
+    account.view = view;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view]'), function (section) {
+      section.classList.toggle('wo-hidden', section.getAttribute('data-account-view') !== view);
+    });
+    el('accountUserName').textContent = account.user ? account.user.name : '';
+    var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
+    el('accountAdmin').classList.toggle('wo-hidden', !admin);
+    if (admin) loadInvitations();
+  }
+
+  function defaultAccountView() {
+    if (account.invitation) return 'register';
+    return account.user ? 'signedIn' : 'signedOut';
+  }
+
+  function openAccount() {
+    setAccountStatus('');
+    showAccountView(defaultAccountView());
+    openAccessibleModal('accountModal', el('accountBtn'));
+  }
+
+  /** Signed in (by passkey, registration or a code): the button and the view follow. */
+  function becomeSignedIn(user, view) {
+    account.user = user;
+    renderAccountButton();
+    showAccountView(view || 'signedIn');
+  }
+
+  function accountFailed(result) {
+    setAccountStatus(result.message);
+    return false;
+  }
+
+  function signInWithPasskey() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.signIn(account.api, accountKeys()).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('');
+      becomeSignedIn(r.user);
+      showToast('Signed in as ' + r.user.name);
+      return true;
+    });
+  }
+
+  function registerFromInvitation() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.invitation = null;
+      account.codes = r.recoveryCodes;
+      el('accountCodesList').innerHTML = '';
+      r.recoveryCodes.forEach(function (code) {
+        var li = document.createElement('li');
+        li.textContent = code;
+        el('accountCodesList').appendChild(li);
+      });
+      setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
+      becomeSignedIn(r.user, 'codes');
+      return true;
+    });
+  }
+
+  function forgetRecoveryCodes() {
+    if (state.internalClipboard === Account.codesText(account.codes)) state.internalClipboard = '';
+    account.codes = [];
+    el('accountCodesList').innerHTML = '';
+    setAccountStatus('');
+    showAccountView('signedIn');
+  }
+
+  function recoverWithCode() {
+    return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountRecoveryCode').value = '';
+      setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
+      becomeSignedIn(r.user);
+      return true;
+    });
+  }
+
+  function signOutOfAccount() {
+    return Account.signOut(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.user = null;
+      renderAccountButton();
+      setAccountStatus('Signed out. Your drafts are still here, on this device.');
+      showAccountView('signedOut');
+      return true;
+    });
+  }
+
+  function renderInvitations(list) {
+    var ul = el('accountInvitations');
+    ul.innerHTML = '';
+    Account.invitationRows(list).forEach(function (row) {
+      var li = document.createElement('li');
+      var text = document.createElement('span');
+      text.textContent = row.label + ': ' + row.detail;
+      li.appendChild(text);
+      if (row.canRevoke) {
+        var revoke = document.createElement('button');
+        revoke.type = 'button';
+        revoke.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        revoke.textContent = 'Revoke';
+        revoke.setAttribute('data-revoke', row.id);
+        revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
+        li.appendChild(revoke);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function loadInvitations() {
+    return Account.invitations(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      renderInvitations(r.invitations);
+      return true;
+    });
+  }
+
+  function makeInvitation() {
+    return Account.invite(account.api, el('accountInviteAdmin').checked).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountInviteLink').value = r.url;
+      el('accountInviteLinkRow').classList.remove('wo-hidden');
+      setAccountStatus((r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: send the link to the person you’re inviting.');
+      return loadInvitations();
+    });
+  }
+
+  function revokeInvitation(id) {
+    return Account.revoke(account.api, id).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('Revoked: that link no longer works.');
+      return loadInvitations();
+    });
+  }
+
+  function bindAccount() {
+    el('accountBtn').addEventListener('click', openAccount);
+    el('closeAccountBtn').addEventListener('click', function () { closeAccessibleModal('accountModal'); });
+    el('accountSignInBtn').addEventListener('click', signInWithPasskey);
+    el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
+    el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+    el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
+    el('accountCopyCodesBtn').addEventListener('click', function () {
+      writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
+    });
+    el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
+    el('accountInviteBtn').addEventListener('click', makeInvitation);
+    el('accountCopyInviteBtn').addEventListener('click', function () {
+      writeClipboard(el('accountInviteLink').value).then(function () { showToast('Invitation link copied'); });
+    });
+    el('accountInvitations').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-revoke]');
+      if (btn) revokeInvitation(btn.getAttribute('data-revoke'));
+    });
+  }
+
+  /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
+  function startAccount() {
+    if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+    bindAccount();
+    account.api = Account.client(fetch.bind(window));
+    return Account.detect(account.api, location.protocol).then(function (found) {
+      account.hosted = found.hosted;
+      account.user = found.user;
+      renderAccountButton();
+      if (!found.hosted) return found;
+      account.invitation = Account.invitationIn(location.hash);
+      if (account.invitation) {
+        history.replaceState(null, '', location.pathname + location.search);
+        openAccount();
+      }
+      return found;
+    });
+  }
+
   function init() {
     bindSettingsSections();
     buildAppearanceChoices();
@@ -11650,6 +11868,7 @@
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
     }
+    state.accountReady = startAccount();
 
     if (
       typeof navigator !== 'undefined' &&

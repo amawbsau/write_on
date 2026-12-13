@@ -5,6 +5,7 @@
 // after a verified passkey or an unspent recovery code, and replaces any session the browser had.
 //
 //   GET  /api/me                      the signed-in user, or 401
+//   GET  /api/session                 { user } or { user: null }, always 200 (the page's check)
 //   POST /api/auth/register/begin     { invitation, name }      -> { ceremony, options }
 //   POST /api/auth/register/finish    { ceremony, response }    -> { user, recoveryCodes } + session
 //   POST /api/auth/signin/begin                                 -> { ceremony, options }
@@ -52,6 +53,12 @@ function authRoutes(options) {
   return {
     '/api/me': {
       GET: function (req) { return { json: { user: publicUser(signedIn(req)) } }; }
+    },
+    '/api/session': {
+      GET: function (req) {
+        var user = sessions.user(req);
+        return { json: { user: user ? publicUser(user) : null } };
+      }
     },
     '/api/auth/register/begin': {
       POST: async function (req) {

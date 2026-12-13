@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light" data-font="serif" data-hl="squiggle" data-chrome="full" data-writeon="on">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -137,6 +137,9 @@
         <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Focus mode: hide the toolbar" aria-label="Focus mode">
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 014.5 3H7M13 3h2.5A1.5 1.5 0 0117 4.5V7M17 13v2.5a1.5 1.5 0 01-1.5 1.5H13M7 17H4.5A1.5 1.5 0 013 15.5V13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>
         </button>
+
+        <!-- The hosted app only (src/account.js): shown when Write_On's own server serves the page. -->
+        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
 
         <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -541,8 +544,8 @@
       <button id="selGhostBtn" class="wo-float-btn" type="button" title="Ghost selection (Ctrl+Shift+G)">Ghost</button>
       <button id="selOverflowBtn" class="wo-float-btn" type="button" title="Sweep to Overflow (Ctrl+Shift+O)">→ Overflow</button>
       <span class="wo-float-sep"></span>
-      <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
-      <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+      <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold"><strong>B</strong></button>
+      <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic"><em>I</em></button>
       <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
       <span class="wo-float-sep"></span>
       <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
@@ -665,8 +668,8 @@
 
     <!-- Block Gutter Action Menu -->
     <div id="blockMenu" class="wo-menu wo-block-menu wo-hidden" role="menu">
-      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
-      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd>Alt+]</kbd></button>
+      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd></kbd></button>
+      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd></kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
       <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
       <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash Unused Takes</span></button>
@@ -700,8 +703,8 @@
       <div id="ctxTokenSection" class="wo-ctx-section wo-hidden">
         <div id="ctxTokenLabel" class="wo-menu-section-label">Active Token</div>
         <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
-        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd>Alt+]</kbd></button>
-        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd>Ctrl+Enter</kbd></button>
+        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd></kbd></button>
+        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd></kbd></button>
         <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
         <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash Unused Takes</span></button>
         <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Link Chord</span></button>
@@ -714,16 +717,16 @@
 
       <div class="wo-ctx-section">
         <div class="wo-menu-section-label">Write_On</div>
-        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd>Ctrl+/</kbd></button>
+        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd></kbd></button>
         <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest Phrasings</span></button>
-        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
-        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd>Ctrl+Shift+G</kbd></button>
-        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd>Ctrl+Shift+O</kbd></button>
+        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd></kbd></button>
+        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd></kbd></button>
+        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd></kbd></button>
         <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
         <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin Note</span></button>
         <div class="wo-ctx-format-bar" aria-label="Quick formatting">
-          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
-          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold"><strong>B</strong></button>
+          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>
@@ -740,14 +743,14 @@
       <div class="wo-menu-divider"></div>
 
       <div class="wo-ctx-section">
-        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
-        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd></kbd></button>
+        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd></kbd></button>
         <div class="wo-menu-divider"></div>
-        <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd>Ctrl+X</kbd></button>
-        <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd>Ctrl+C</kbd></button>
-        <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd>Ctrl+V</kbd></button>
-        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd>Ctrl+Shift+V</kbd></button>
-        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd>Ctrl+A</kbd></button>
+        <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd></kbd></button>
+        <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd></kbd></button>
+        <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd></kbd></button>
+        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd></kbd></button>
+        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd></kbd></button>
         <div class="wo-menu-divider"></div>
         <button id="ctxSpellcheckToggleBtn" class="wo-menu-item" type="button">
           <span id="ctxSpellcheckToggleLabel">✓ Spellcheck</span>
@@ -767,9 +770,9 @@
           <button id="ctxNativePassBtn" class="wo-menu-item js-native-ctx-passthrough" type="button">
             <span>Use Native Browser Right-Click</span><kbd>Shift+Right-Click</kbd>
           </button>
-          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd>Ctrl+P</kbd></button>
-          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd>F11</kbd></button>
-          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd>Ctrl+R</kbd></button>
+          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd></kbd></button>
+          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd></kbd></button>
+          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd></kbd></button>
           <button id="ctxInspectBtn" class="wo-menu-item wo-hidden" type="button"><span>Inspect Element</span></button>
         </div>
       </div>
@@ -894,6 +897,70 @@
             <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- The hosted app's account (docs/adr/0006, W4a): sign in, register from an invitation, recovery codes, invitations -->
+    <div id="accountModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="accountHeading">
+      <div class="wo-modal wo-account-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="accountHeading">Your account</h2>
+            <span class="wo-setting-status">Your drafts stay on this device as well.</span>
+          </div>
+          <button id="closeAccountBtn" class="wo-icon-btn" type="button" aria-label="Close your account">×</button>
+        </div>
+        <div class="wo-modal-body wo-account-body">
+          <p id="accountStatus" class="wo-account-status" role="status" aria-live="polite"></p>
+
+          <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
+            <p>Sign in with the passkey you made when you joined.</p>
+            <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
+            <details class="wo-account-recover">
+              <summary>Lost your passkey? Use a recovery code</summary>
+              <div class="wo-setting-stack">
+                <label for="accountRecoveryCode">Recovery code</label>
+                <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              </div>
+              <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
+            </details>
+          </section>
+
+          <section data-account-view="register" class="wo-account-view wo-hidden" aria-label="Join from an invitation">
+            <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
+            <div class="wo-setting-stack">
+              <label for="accountName">Your name</label>
+              <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
+            </div>
+            <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
+          </section>
+
+          <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
+            <h3 id="accountCodesHeading">Your recovery codes</h3>
+            <p>Each code signs you in once if you lose your passkey. They’re shown only now: copy them somewhere safe, such as a password manager.</p>
+            <ol id="accountCodesList" class="wo-account-codes"></ol>
+            <div class="wo-account-actions">
+              <button id="accountCopyCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy the codes</button>
+              <button id="accountCodesDoneBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">I’ve kept them</button>
+            </div>
+          </section>
+
+          <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
+            <p>Signed in as <strong id="accountUserName"></strong>.</p>
+            <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+            <div id="accountAdmin" class="wo-account-admin wo-hidden">
+              <h3>Invitations</h3>
+              <p>Invite someone with a link. It works once, for seven days.</p>
+              <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
+              <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
+              <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
+                <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
+                <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
+              </div>
+              <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
 

@@ -1,0 +1,310 @@
+/*
+ * Write_On Account
+ * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
+ * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
+ * CSRF check asks for), the passkey ceremonies, recovery codes, signing out, and an admin's
+ * invitations. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
+ * Opened as a file the page asks nothing (mayBeHosted), and it never names an origin: every call is
+ * to the page's own.
+ */
+(function (root) {
+  'use strict';
+
+  var INVITATION = /^#invite=([A-Za-z0-9_-]{16,200})$/;
+
+  var FAILURES = {
+    offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
+    too_many_requests: 'Too many tries. Wait a minute, then try again.',
+    ceremony_expired: 'That took too long. Try again.',
+    name_required: 'Give your name first.',
+    invitation_invalid: 'This invitation has been used, revoked or has expired. Ask for a new one.',
+    registration_failed: 'The passkey couldn’t be made. Try again.',
+    sign_in_failed: 'That passkey isn’t known here. Try another, or use a recovery code.',
+    recovery_failed: 'That recovery code doesn’t work. Check it, or try another.',
+    code_required: 'Type one of your recovery codes first.',
+    admin_only: 'Only an admin can do that.',
+    not_signed_in: 'You’ve been signed out. Sign in again.',
+    invitation_used: 'That invitation has been used, so it stays as the record of who joined.',
+    NotAllowedError: 'The passkey was cancelled or timed out.',
+    InvalidStateError: 'This device already has a passkey for this account.',
+    NotSupportedError: 'This browser can’t use passkeys here.',
+    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.'
+  };
+
+  /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
+  function mayBeHosted(protocol) {
+    return protocol === 'http:' || protocol === 'https:';
+  }
+
+  /** The invitation token in a link's fragment (`#invite=<token>`), or null. */
+  function invitationIn(hash) {
+    var match = INVITATION.exec(String(hash || ''));
+    return match ? match[1] : null;
+  }
+
+  function parseJson(text) {
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * The server's API through `fetchImpl`: each call resolves to { status, json }, status 0 when
+   * the server can't be reached and json null when the answer isn't JSON. Changes carry
+   * X-Write-On and a JSON object body, as the server's CSRF check and body reader ask.
+   */
+  function client(fetchImpl) {
+    function call(method, route, body) {
+      var init = { method: method, credentials: 'same-origin', cache: 'no-store', headers: {} };
+      if (method !== 'GET') {
+        init.headers = { 'Content-Type': 'application/json', 'X-Write-On': '1' };
+        init.body = JSON.stringify(body || {});
+      }
+      return Promise.resolve()
+        .then(function () { return fetchImpl(route, init); })
+        .then(function (res) {
+          return res.text().then(function (text) { return { status: res.status, json: parseJson(text) }; });
+        })
+        .catch(function () { return { status: 0, json: null }; });
+    }
+    return {
+      get: function (route) { return call('GET', route); },
+      post: function (route, body) { return call('POST', route, body); },
+      del: function (route, body) { return call('DELETE', route, body); }
+    };
+  }
+
+  function isHealth(result) {
+    return result.status === 200 && Boolean(result.json) && result.json.status === 'ok';
+  }
+
+  /** { hosted, user }: asks /api/health only over http(s), then who is signed in. */
+  function detect(api, protocol) {
+    if (!mayBeHosted(protocol)) return Promise.resolve({ hosted: false, user: null });
+    return api.get('/api/health').then(function (health) {
+      if (!isHealth(health)) return { hosted: false, user: null };
+      return api.get('/api/session').then(function (session) {
+        return { hosted: true, user: (session.json && session.json.user) || null };
+      });
+    });
+  }
+
+  /** What a failed call says to the person. */
+  function failure(result) {
+    if (result.status === 0) return FAILURES.offline;
+    if (result.status === 429) return FAILURES.too_many_requests;
+    var code = result.json && result.json.error;
+    return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
+  }
+
+  function failed(message) {
+    return { ok: false, message: message };
+  }
+
+  /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }. */
+  function outcome(result, want) {
+    if (result.status !== want || !result.json) return failed(failure(result));
+    return Object.assign({ ok: true }, result.json);
+  }
+
+  /** What a passkey failure from the browser says. */
+  function passkeyFailure(err) {
+    var name = err && err.name;
+    return failed(FAILURES[name] || FAILURES.passkey);
+  }
+
+  /** A ceremony: begin, use the passkey with the options, finish with the credential. */
+  function ceremony(api, route, beginBody, useKey, want) {
+    return api.post(route + '/begin', beginBody).then(function (begun) {
+      if (begun.status !== 200 || !begun.json) return failed(failure(begun));
+      return useKey(begun.json.options).then(function (credential) {
+        return api.post(route + '/finish', { ceremony: begun.json.ceremony, response: credential })
+          .then(function (finished) { return outcome(finished, want); });
+      }, passkeyFailure);
+    });
+  }
+
+  /** Registration from an invitation: { ok, user, recoveryCodes } (the codes shown once, never kept). */
+  function register(api, keys, invitation, name) {
+    var trimmed = String(name || '').trim();
+    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required));
+    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201);
+  }
+
+  /** Sign-in with a passkey: { ok, user }. */
+  function signIn(api, keys) {
+    return ceremony(api, '/api/auth/signin', {}, keys.get, 200);
+  }
+
+  /** Sign-in with a recovery code, which is spent: { ok, user, codesLeft }. */
+  function recover(api, code) {
+    var trimmed = String(code || '').trim();
+    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required));
+    return api.post('/api/auth/recover', { code: trimmed }).then(function (r) { return outcome(r, 200); });
+  }
+
+  function signOut(api) {
+    return api.post('/api/auth/signout').then(function (r) { return outcome(r, 200); });
+  }
+
+  /** An admin's new invitation: { ok, url, admin, expiresAt }. Only `true` makes an admin. */
+  function invite(api, admin) {
+    return api.post('/api/invitations', { admin: admin === true }).then(function (r) { return outcome(r, 201); });
+  }
+
+  function invitations(api) {
+    return api.get('/api/invitations').then(function (r) { return outcome(r, 200); });
+  }
+
+  function revoke(api, id) {
+    return api.del('/api/invitations/invitation?id=' + encodeURIComponent(id)).then(function (r) { return outcome(r, 200); });
+  }
+
+  function buttonLabel(user) {
+    return user ? user.name : 'Sign in';
+  }
+
+  /** The recovery codes as text to copy or keep. */
+  function codesText(codes) {
+    return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
+  }
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function day(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function invitationDetail(item) {
+    if (item.state === 'used') return 'used by ' + (item.usedBy || 'a deleted account') + ' on ' + day(item.usedAt);
+    if (item.state === 'expired') return 'expired ' + day(item.expiresAt);
+    return 'waiting; expires ' + day(item.expiresAt);
+  }
+
+  /** The admin's list: one row per invitation; a used one stays as the record of who joined. */
+  function invitationRows(list) {
+    return (list || []).map(function (item) {
+      return {
+        id: item.id,
+        label: item.admin ? 'Admin invitation' : 'Invitation',
+        detail: invitationDetail(item),
+        canRevoke: item.state !== 'used'
+      };
+    });
+  }
+
+  // WebAuthn's JSON forms. Browsers with PublicKeyCredential.parse*FromJSON and toJSON use them;
+  // for those without, the same conversion by hand (ADR 0006: no library in the page).
+
+  function toBase64url(buffer) {
+    var view = new Uint8Array(buffer);
+    var text = '';
+    for (var i = 0; i < view.length; i += 1) text += String.fromCharCode(view[i]);
+    return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function fromBase64url(text) {
+    var plain = atob(String(text).replace(/-/g, '+').replace(/_/g, '/'));
+    var view = new Uint8Array(plain.length);
+    for (var i = 0; i < plain.length; i += 1) view[i] = plain.charCodeAt(i);
+    return view.buffer;
+  }
+
+  function descriptors(list) {
+    if (!list) return undefined;
+    return list.map(function (d) { return Object.assign({}, d, { id: fromBase64url(d.id) }); });
+  }
+
+  function creationOptions(json, PKC) {
+    if (PKC && typeof PKC.parseCreationOptionsFromJSON === 'function') return PKC.parseCreationOptionsFromJSON(json);
+    return Object.assign({}, json, {
+      challenge: fromBase64url(json.challenge),
+      user: Object.assign({}, json.user, { id: fromBase64url(json.user.id) }),
+      excludeCredentials: descriptors(json.excludeCredentials)
+    });
+  }
+
+  function requestOptions(json, PKC) {
+    if (PKC && typeof PKC.parseRequestOptionsFromJSON === 'function') return PKC.parseRequestOptionsFromJSON(json);
+    return Object.assign({}, json, { challenge: fromBase64url(json.challenge), allowCredentials: descriptors(json.allowCredentials) });
+  }
+
+  function attestationJson(r) {
+    return {
+      clientDataJSON: toBase64url(r.clientDataJSON),
+      attestationObject: toBase64url(r.attestationObject),
+      transports: typeof r.getTransports === 'function' ? r.getTransports() : []
+    };
+  }
+
+  function assertionJson(r) {
+    return {
+      clientDataJSON: toBase64url(r.clientDataJSON),
+      authenticatorData: toBase64url(r.authenticatorData),
+      signature: toBase64url(r.signature),
+      userHandle: r.userHandle ? toBase64url(r.userHandle) : null
+    };
+  }
+
+  function credentialJson(cred) {
+    if (typeof cred.toJSON === 'function') return cred.toJSON();
+    var r = cred.response;
+    return {
+      id: cred.id,
+      rawId: toBase64url(cred.rawId),
+      type: cred.type,
+      authenticatorAttachment: cred.authenticatorAttachment || null,
+      clientExtensionResults: typeof cred.getClientExtensionResults === 'function' ? cred.getClientExtensionResults() : {},
+      response: r.attestationObject ? attestationJson(r) : assertionJson(r)
+    };
+  }
+
+  function unsupported() {
+    var err = new Error('Passkeys are not available');
+    err.name = 'NotSupportedError';
+    return Promise.reject(err);
+  }
+
+  /** The browser's passkeys as { create(optionsJSON), get(optionsJSON) }, each giving the credential's JSON. */
+  function passkeys(credentials, PKC) {
+    if (!credentials) return { create: unsupported, get: unsupported };
+    return {
+      create: function (json) { return credentials.create({ publicKey: creationOptions(json, PKC) }).then(credentialJson); },
+      get: function (json) { return credentials.get({ publicKey: requestOptions(json, PKC) }).then(credentialJson); }
+    };
+  }
+
+  var WriteOnAccount = {
+    mayBeHosted: mayBeHosted,
+    invitationIn: invitationIn,
+    client: client,
+    detect: detect,
+    failure: failure,
+    register: register,
+    signIn: signIn,
+    recover: recover,
+    signOut: signOut,
+    invite: invite,
+    invitations: invitations,
+    revoke: revoke,
+    buttonLabel: buttonLabel,
+    codesText: codesText,
+    invitationRows: invitationRows,
+    toBase64url: toBase64url,
+    fromBase64url: fromBase64url,
+    creationOptions: creationOptions,
+    requestOptions: requestOptions,
+    credentialJson: credentialJson,
+    passkeys: passkeys
+  };
+
+  root.WriteOnAccount = WriteOnAccount;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAccount;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

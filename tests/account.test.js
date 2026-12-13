@@ -1,0 +1,304 @@
+'use strict';
+
+// The hosted app's sign-in, as the page does it (docs/adr/0006, W4a): whether this is Write_On's
+// server, the invitation in the link, the API's calls with the CSRF header, the passkey
+// ceremonies, recovery, sign-out, the admin's invitations, and what each failure says. Pure:
+// fetch and the browser's passkeys are passed in, so Node runs it all.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Account = require('../src/account.js');
+
+/** A fetch that answers from `routes` ("GET /api/health": { status, json | text }) and records calls. */
+function fakeFetch(routes) {
+  var calls = [];
+  function fetchImpl(route, init) {
+    var key = (init.method || 'GET') + ' ' + route;
+    calls.push({ key: key, init: init, body: init.body ? JSON.parse(init.body) : undefined });
+    var answer = routes[key];
+    if (answer instanceof Error) return Promise.reject(answer);
+    if (!answer) answer = { status: 404, json: { error: 'not_found' } };
+    var text = 'text' in answer ? answer.text : JSON.stringify(answer.json);
+    return Promise.resolve({ status: answer.status, text: function () { return Promise.resolve(text); } });
+  }
+  fetchImpl.calls = calls;
+  return fetchImpl;
+}
+
+/** Passkeys that hand back fixed credentials, or fail as the browser would. */
+function fakePasskeys(fail) {
+  var seen = [];
+  function act(kind) {
+    return function (options) {
+      seen.push({ kind: kind, options: options });
+      if (fail) return Promise.reject(Object.assign(new Error('nope'), { name: fail }));
+      return Promise.resolve({ id: kind + '-credential' });
+    };
+  }
+  return { create: act('create'), get: act('get'), seen: seen };
+}
+
+test('only an http or https page may be the hosted app; a file never is', function () {
+  assert.equal(Account.mayBeHosted('https:'), true);
+  assert.equal(Account.mayBeHosted('http:'), true);
+  assert.equal(Account.mayBeHosted('file:'), false);
+  assert.equal(Account.mayBeHosted('app:'), false);
+  assert.equal(Account.mayBeHosted(undefined), false);
+});
+
+test('the invitation is read from the link fragment, and nothing else counts as one', function () {
+  assert.equal(Account.invitationIn('#invite=Abc_def-1234567890xyz'), 'Abc_def-1234567890xyz');
+  assert.equal(Account.invitationIn('#invite='), null);
+  assert.equal(Account.invitationIn('#invite=short'), null);
+  assert.equal(Account.invitationIn('#invite=has spaces in it ok'), null);
+  assert.equal(Account.invitationIn('#other=Abc_def-1234567890xyz'), null);
+  assert.equal(Account.invitationIn(''), null);
+  assert.equal(Account.invitationIn(undefined), null);
+});
+
+test('the client sends JSON with X-Write-On on every change, and GETs plainly', async function () {
+  var fetchImpl = fakeFetch({ 'GET /api/me': { status: 200, json: { user: { id: 'u' } } }, 'POST /api/auth/signout': { status: 200, json: { signedOut: true } }, 'DELETE /api/x': { status: 200, json: {} } });
+  var api = Account.client(fetchImpl);
+  assert.deepEqual(await api.get('/api/me'), { status: 200, json: { user: { id: 'u' } } });
+  assert.deepEqual(await api.post('/api/auth/signout'), { status: 200, json: { signedOut: true } });
+  await api.del('/api/x');
+  var get = fetchImpl.calls[0].init;
+  assert.equal(get.method, 'GET');
+  assert.equal(get.credentials, 'same-origin');
+  assert.equal(get.cache, 'no-store');
+  assert.equal(get.body, undefined);
+  assert.equal(get.headers['X-Write-On'], undefined);
+  var post = fetchImpl.calls[1];
+  assert.equal(post.init.headers['X-Write-On'], '1');
+  assert.equal(post.init.headers['Content-Type'], 'application/json');
+  assert.deepEqual(post.body, {}, 'a JSON object body even with nothing to say');
+  assert.equal(fetchImpl.calls[2].init.method, 'DELETE');
+  assert.deepEqual(fetchImpl.calls[2].body, {});
+});
+
+test('the client turns a network failure into status 0, and a page that is not JSON into json null', async function () {
+  var api = Account.client(fakeFetch({ 'GET /a': new TypeError('Failed to fetch'), 'GET /b': { status: 200, text: '<!doctype html>' } }));
+  assert.deepEqual(await api.get('/a'), { status: 0, json: null });
+  assert.deepEqual(await api.get('/b'), { status: 200, json: null });
+});
+
+test('detect: as a file nothing is asked; elsewhere the health check decides, then the session', async function () {
+  var none = fakeFetch({});
+  assert.deepEqual(await Account.detect(Account.client(none), 'file:'), { hosted: false, user: null });
+  assert.equal(none.calls.length, 0, 'a file requests nothing');
+
+  var plain = fakeFetch({ 'GET /api/health': { status: 200, text: '<html>a static server</html>' } });
+  assert.deepEqual(await Account.detect(Account.client(plain), 'http:'), { hosted: false, user: null });
+  assert.deepEqual(plain.calls.map(function (c) { return c.key; }), ['GET /api/health']);
+
+  var other = fakeFetch({ 'GET /api/health': { status: 200, json: { status: 'down' } } });
+  assert.equal((await Account.detect(Account.client(other), 'https:')).hosted, false);
+
+  var out = fakeFetch({ 'GET /api/health': { status: 200, json: { status: 'ok', version: '1' } }, 'GET /api/session': { status: 200, json: { user: null } } });
+  assert.deepEqual(await Account.detect(Account.client(out), 'https:'), { hosted: true, user: null });
+
+  var me = { id: 'u1', name: 'Owner', admin: true };
+  var inside = fakeFetch({ 'GET /api/health': { status: 200, json: { status: 'ok' } }, 'GET /api/session': { status: 200, json: { user: me } } });
+  assert.deepEqual(await Account.detect(Account.client(inside), 'https:'), { hosted: true, user: me });
+
+  var lost = fakeFetch({ 'GET /api/health': { status: 200, json: { status: 'ok' } }, 'GET /api/session': new TypeError('offline') });
+  assert.deepEqual(await Account.detect(Account.client(lost), 'https:'), { hosted: true, user: null });
+});
+
+test('register: begin with the invitation and name, make the passkey, finish, and hand back the codes', async function () {
+  var user = { id: 'u1', name: 'Owner', admin: true };
+  var codes = ['AAAA-BBBB-CCCC', 'DDDD-EEEE-FFFF'];
+  var fetchImpl = fakeFetch({
+    'POST /api/auth/register/begin': { status: 200, json: { ceremony: 'c1', options: { challenge: 'x' } } },
+    'POST /api/auth/register/finish': { status: 201, json: { user: user, recoveryCodes: codes } }
+  });
+  var keys = fakePasskeys();
+  var done = await Account.register(Account.client(fetchImpl), keys, 'tok', '  Owner  ');
+  assert.deepEqual(done, { ok: true, user: user, recoveryCodes: codes });
+  assert.deepEqual(fetchImpl.calls[0].body, { invitation: 'tok', name: 'Owner' });
+  assert.deepEqual(keys.seen, [{ kind: 'create', options: { challenge: 'x' } }]);
+  assert.deepEqual(fetchImpl.calls[1].body, { ceremony: 'c1', response: { id: 'create-credential' } });
+});
+
+test('register: a missing name stops before the server; a used invitation says so; a cancelled passkey says so', async function () {
+  var none = fakeFetch({});
+  var noName = await Account.register(Account.client(none), fakePasskeys(), 'tok', '   ');
+  assert.equal(noName.ok, false);
+  assert.match(noName.message, /name/i);
+  assert.equal(none.calls.length, 0);
+
+  var used = await Account.register(Account.client(fakeFetch({ 'POST /api/auth/register/begin': { status: 400, json: { error: 'invitation_invalid' } } })), fakePasskeys(), 'tok', 'Me');
+  assert.equal(used.ok, false);
+  assert.match(used.message, /invitation/i);
+
+  var begun = { 'POST /api/auth/register/begin': { status: 200, json: { ceremony: 'c', options: {} } } };
+  var cancelled = await Account.register(Account.client(fakeFetch(begun)), fakePasskeys('NotAllowedError'), 'tok', 'Me');
+  assert.equal(cancelled.ok, false);
+  assert.match(cancelled.message, /cancelled|timed out/i);
+
+  var twice = await Account.register(Account.client(fakeFetch(begun)), fakePasskeys('InvalidStateError'), 'tok', 'Me');
+  assert.match(twice.message, /already/i);
+
+  var odd = await Account.register(Account.client(fakeFetch(begun)), fakePasskeys('SecurityError'), 'tok', 'Me');
+  assert.match(odd.message, /passkey/i);
+
+  var failed = await Account.register(Account.client(fakeFetch(Object.assign({ 'POST /api/auth/register/finish': { status: 400, json: { error: 'registration_failed' } } }, begun))), fakePasskeys(), 'tok', 'Me');
+  assert.match(failed.message, /couldn.t be made/i);
+});
+
+test('sign in: begin, use a passkey, finish; an unknown passkey and too many tries say what to do', async function () {
+  var user = { id: 'u1', name: 'Owner', admin: false };
+  var begun = { 'POST /api/auth/signin/begin': { status: 200, json: { ceremony: 'c2', options: { challenge: 'y' } } } };
+  var fetchImpl = fakeFetch(Object.assign({ 'POST /api/auth/signin/finish': { status: 200, json: { user: user } } }, begun));
+  var keys = fakePasskeys();
+  assert.deepEqual(await Account.signIn(Account.client(fetchImpl), keys), { ok: true, user: user });
+  assert.deepEqual(keys.seen[0], { kind: 'get', options: { challenge: 'y' } });
+  assert.deepEqual(fetchImpl.calls[1].body, { ceremony: 'c2', response: { id: 'get-credential' } });
+
+  var unknown = await Account.signIn(Account.client(fakeFetch(Object.assign({ 'POST /api/auth/signin/finish': { status: 401, json: { error: 'sign_in_failed' } } }, begun))), fakePasskeys());
+  assert.match(unknown.message, /recovery code/i);
+  var busy = await Account.signIn(Account.client(fakeFetch({ 'POST /api/auth/signin/begin': { status: 429, json: { error: 'too_many_requests' } } })), fakePasskeys());
+  assert.match(busy.message, /too many/i);
+  var away = await Account.signIn(Account.client(fakeFetch({ 'POST /api/auth/signin/begin': new TypeError('offline') })), fakePasskeys());
+  assert.match(away.message, /reach/i);
+});
+
+test('recover: a code signs in and says how many are left; a wrong or empty code does not', async function () {
+  var user = { id: 'u1', name: 'Owner', admin: false };
+  var fetchImpl = fakeFetch({ 'POST /api/auth/recover': { status: 200, json: { user: user, codesLeft: 9 } } });
+  assert.deepEqual(await Account.recover(Account.client(fetchImpl), ' abcd-efgh '), { ok: true, user: user, codesLeft: 9 });
+  assert.deepEqual(fetchImpl.calls[0].body, { code: 'abcd-efgh' });
+  var wrong = await Account.recover(Account.client(fakeFetch({ 'POST /api/auth/recover': { status: 401, json: { error: 'recovery_failed' } } })), 'x');
+  assert.match(wrong.message, /recovery code/i);
+  var none = fakeFetch({});
+  assert.equal((await Account.recover(Account.client(none), '  ')).ok, false);
+  assert.equal(none.calls.length, 0);
+});
+
+test('sign out, and the admin makes, lists and revokes invitations', async function () {
+  var list = [{ id: 'i1', admin: false, state: 'pending', expiresAt: Date.UTC(2026, 11, 20, 12) }];
+  var fetchImpl = fakeFetch({
+    'POST /api/auth/signout': { status: 200, json: { signedOut: true } },
+    'POST /api/invitations': { status: 201, json: { url: 'https://keepwriti.ng/#invite=t', admin: true, expiresAt: 1 } },
+    'GET /api/invitations': { status: 200, json: { invitations: list } },
+    'DELETE /api/invitations/invitation?id=a%2Fb': { status: 200, json: { revoked: true } }
+  });
+  var api = Account.client(fetchImpl);
+  assert.deepEqual(await Account.signOut(api), { ok: true, signedOut: true });
+  assert.deepEqual(await Account.invite(api, true), { ok: true, url: 'https://keepwriti.ng/#invite=t', admin: true, expiresAt: 1 });
+  assert.deepEqual(fetchImpl.calls[1].body, { admin: true });
+  await Account.invite(api, 'yes');
+  assert.deepEqual(fetchImpl.calls[2].body, { admin: false }, 'only true makes an admin');
+  assert.deepEqual(await Account.invitations(api), { ok: true, invitations: list });
+  assert.deepEqual(await Account.revoke(api, 'a/b'), { ok: true, revoked: true });
+
+  var refused = await Account.invite(Account.client(fakeFetch({ 'POST /api/invitations': { status: 403, json: { error: 'admin_only' } } })), false);
+  assert.match(refused.message, /admin/i);
+  var gone = await Account.invitations(Account.client(fakeFetch({ 'GET /api/invitations': { status: 401, json: { error: 'not_signed_in' } } })));
+  assert.match(gone.message, /signed out/i);
+  var kept = await Account.revoke(Account.client(fakeFetch({ 'DELETE /api/invitations/invitation?id=x': { status: 409, json: { error: 'invitation_used' } } })), 'x');
+  assert.match(kept.message, /used/i);
+});
+
+test('every failure has words: the server\'s codes, an unknown code, and an answer that is not JSON', function () {
+  ['ceremony_expired', 'name_required', 'invitation_invalid', 'sign_in_failed', 'recovery_failed', 'registration_failed', 'admin_only', 'not_signed_in', 'invitation_used', 'too_many_requests']
+    .forEach(function (code) { assert.ok(Account.failure({ status: 400, json: { error: code } }).length > 10, code); });
+  assert.match(Account.failure({ status: 429, json: null }), /too many/i);
+  assert.match(Account.failure({ status: 500, json: { error: 'internal' } }), /500/);
+  assert.match(Account.failure({ status: 502, json: null }), /502/);
+  assert.match(Account.failure({ status: 0, json: null }), /reach/i);
+});
+
+test('what the button says, the codes as text to copy, and the invitations as rows', function () {
+  assert.equal(Account.buttonLabel(null), 'Sign in');
+  assert.equal(Account.buttonLabel({ name: 'Owner' }), 'Owner');
+  assert.equal(Account.codesText(['A', 'B']), 'Write_On recovery codes (each works once)\n\nA\nB\n');
+  var at = new Date(2026, 11, 20, 12).getTime();
+  var rows = Account.invitationRows([
+    { id: 'p', admin: true, state: 'pending', expiresAt: at },
+    { id: 'u', admin: false, state: 'used', usedBy: 'Writer', usedAt: at },
+    { id: 'n', admin: false, state: 'used', usedBy: null, usedAt: at },
+    { id: 'e', admin: false, state: 'expired', expiresAt: at }
+  ]);
+  assert.deepEqual(rows, [
+    { id: 'p', label: 'Admin invitation', detail: 'waiting; expires 2026-12-20', canRevoke: true },
+    { id: 'u', label: 'Invitation', detail: 'used by Writer on 2026-12-20', canRevoke: false },
+    { id: 'n', label: 'Invitation', detail: 'used by a deleted account on 2026-12-20', canRevoke: false },
+    { id: 'e', label: 'Invitation', detail: 'expired 2026-12-20', canRevoke: true }
+  ]);
+  assert.deepEqual(Account.invitationRows(undefined), []);
+});
+
+// WebAuthn's JSON forms: the browser's own parse/toJSON when it has them, base64url by hand when not.
+function bytes(text) { return new Uint8Array(Array.from(text).map(function (c) { return c.charCodeAt(0); })); }
+
+test('base64url both ways, without padding', function () {
+  assert.equal(Account.toBase64url(bytes('hi?>').buffer), 'aGk_Pg');
+  assert.deepEqual(Array.from(new Uint8Array(Account.fromBase64url('aGk_Pg'))), Array.from(bytes('hi?>')));
+  assert.equal(Account.toBase64url(new Uint8Array([251, 255]).buffer), '-_8');
+});
+
+test('creation and request options use the browser\'s parsers when it has them', function () {
+  var PKC = {
+    parseCreationOptionsFromJSON: function (j) { return { parsed: 'create', j: j }; },
+    parseRequestOptionsFromJSON: function (j) { return { parsed: 'get', j: j }; }
+  };
+  assert.deepEqual(Account.creationOptions({ a: 1 }, PKC), { parsed: 'create', j: { a: 1 } });
+  assert.deepEqual(Account.requestOptions({ a: 2 }, PKC), { parsed: 'get', j: { a: 2 } });
+});
+
+test('without the parsers, the challenge, user id and credential ids become bytes', function () {
+  var made = Account.creationOptions({ challenge: 'aGk', rp: { id: 'localhost' }, user: { id: 'aGk_Pg', name: 'Owner' }, excludeCredentials: [{ id: 'aGk', type: 'public-key', transports: ['internal'] }] }, undefined);
+  assert.equal(new Uint8Array(made.challenge).length, 2);
+  assert.equal(made.user.name, 'Owner');
+  assert.equal(new Uint8Array(made.user.id).length, 4);
+  assert.deepEqual(made.excludeCredentials[0].transports, ['internal']);
+  assert.equal(new Uint8Array(made.excludeCredentials[0].id).length, 2);
+  assert.deepEqual(made.rp, { id: 'localhost' });
+
+  var asked = Account.requestOptions({ challenge: 'aGk', rpId: 'localhost', allowCredentials: [{ id: 'aGk', type: 'public-key' }] }, {});
+  assert.equal(new Uint8Array(asked.challenge).length, 2);
+  assert.equal(new Uint8Array(asked.allowCredentials[0].id).length, 2);
+  var bare = Account.requestOptions({ challenge: 'aGk' }, {});
+  assert.equal(bare.allowCredentials, undefined);
+});
+
+test('a credential becomes JSON through its own toJSON, or by hand for a new or a used passkey', function () {
+  assert.deepEqual(Account.credentialJson({ toJSON: function () { return { own: true }; } }), { own: true });
+  var b = bytes('hi').buffer;
+  var created = Account.credentialJson({
+    id: 'aGk', rawId: b, type: 'public-key', authenticatorAttachment: 'platform',
+    getClientExtensionResults: function () { return { credProps: { rk: true } }; },
+    response: { clientDataJSON: b, attestationObject: b, getTransports: function () { return ['internal']; } }
+  });
+  assert.deepEqual(created, {
+    id: 'aGk', rawId: 'aGk', type: 'public-key', authenticatorAttachment: 'platform', clientExtensionResults: { credProps: { rk: true } },
+    response: { clientDataJSON: 'aGk', attestationObject: 'aGk', transports: ['internal'] }
+  });
+  var used = Account.credentialJson({ id: 'aGk', rawId: b, type: 'public-key', response: { clientDataJSON: b, authenticatorData: b, signature: b, userHandle: null } });
+  assert.deepEqual(used.response, { clientDataJSON: 'aGk', authenticatorData: 'aGk', signature: 'aGk', userHandle: null });
+  assert.deepEqual(used.clientExtensionResults, {});
+  assert.equal(used.authenticatorAttachment, null);
+  var handled = Account.credentialJson({ id: 'x', rawId: b, type: 'public-key', response: { clientDataJSON: b, authenticatorData: b, signature: b, userHandle: b } });
+  assert.equal(handled.response.userHandle, 'aGk');
+  var noTransports = Account.credentialJson({ id: 'x', rawId: b, type: 'public-key', response: { clientDataJSON: b, attestationObject: b } });
+  assert.deepEqual(noTransports.response.transports, []);
+});
+
+test('passkeys(): the browser\'s credentials with the options parsed and the answer as JSON; none means a clear failure', async function () {
+  var asked = [];
+  var credentials = {
+    create: function (o) { asked.push(o); return Promise.resolve({ toJSON: function () { return { made: true }; } }); },
+    get: function (o) { asked.push(o); return Promise.resolve({ toJSON: function () { return { used: true }; } }); }
+  };
+  var PKC = { parseCreationOptionsFromJSON: function (j) { return { c: j }; }, parseRequestOptionsFromJSON: function (j) { return { r: j }; } };
+  var keys = Account.passkeys(credentials, PKC);
+  assert.deepEqual(await keys.create({ a: 1 }), { made: true });
+  assert.deepEqual(await keys.get({ b: 2 }), { used: true });
+  assert.deepEqual(asked, [{ publicKey: { c: { a: 1 } } }, { publicKey: { r: { b: 2 } } }]);
+
+  var none = Account.passkeys(undefined, undefined);
+  await assert.rejects(none.create({}), { name: 'NotSupportedError' });
+  await assert.rejects(none.get({}), { name: 'NotSupportedError' });
+  var result = await Account.signIn(Account.client(fakeFetch({ 'POST /api/auth/signin/begin': { status: 200, json: { ceremony: 'c', options: {} } } })), none);
+  assert.match(result.message, /can.t use passkeys/i);
+});

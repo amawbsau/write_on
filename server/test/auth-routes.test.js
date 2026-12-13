@@ -91,6 +91,21 @@ test('the first admin registers from an invitation, is signed in, and gets ten r
   } finally { await s.running.close(); }
 });
 
+test('GET /api/session says who is signed in, or null, always with 200, so the page asks without an error in the console', async function () {
+  var s = await server();
+  try {
+    var nobody = await call(s, 'GET', '/api/session');
+    assert.equal(nobody.status, 200);
+    assert.deepEqual(nobody.json, { user: null });
+    assert.equal(nobody.headers['cache-control'], 'no-store');
+    var made = await registerAdmin(s);
+    var someone = await call(s, 'GET', '/api/session', undefined, { cookie: made.cookie });
+    assert.deepEqual(someone.json, { user: made.json.user });
+    await call(s, 'POST', '/api/auth/signout', undefined, { cookie: made.cookie });
+    assert.deepEqual((await call(s, 'GET', '/api/session', undefined, { cookie: made.cookie })).json, { user: null });
+  } finally { await s.running.close(); }
+});
+
 test('an admin invites a writer, who registers, signs out and signs in again with the passkey', async function () {
   var s = await server();
   try {

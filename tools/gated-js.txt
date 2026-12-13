@@ -41,6 +41,7 @@ server/main.js
 server/pdf-worker.js
 server/rekey.js
 server/restore.js
+src/account.js
 src/alternatives.js
 src/brief.js
 src/claims.js

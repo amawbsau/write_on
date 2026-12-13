@@ -2051,9 +2051,13 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 }
 
 /* Floating Selection Toolbar */
+/* Slice T2: never wider than the viewport less its 12 px gutters; on a narrow screen it wraps. */
 .wo-float-toolbar {
   position: fixed;
   display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   align-items: center;
   gap: 3px;
   padding: 4px 6px;
@@ -2576,6 +2580,16 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   font-size: 12px;
   color: var(--wo-ink-muted);
   line-height: 1.45;
+}
+
+/*
+ * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
+ * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
+ * a hovered section. The rest of the page keeps Midnight blue's own.
+ */
+html[data-theme="jason-midnight"] .wo-settings-modal {
+  --wo-ink-muted: #958c96;
+  --wo-ink-soft: #958c96;
 }
 
 /* The glossary's note (issue #42, CM4): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
@@ -4779,6 +4793,7 @@ html[data-high-contrast="on"] select:focus-visible {
     min-height: 44px;
     max-width: 96px;
     padding: 0 4px;
+    font: 600 12px var(--wo-font-sans);
   }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
@@ -6229,4 +6244,110 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   .wo-block.is-fullwidth {
     margin-right: calc(-1 * var(--wo-note-reach));
   }
+}
+
+/* The hosted app's account (src/account.js, docs/adr/0006 W4a): one view at a time. */
+.wo-account-modal {
+  width: 460px;
+}
+
+.wo-account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wo-account-view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wo-account-view.wo-hidden,
+.wo-account-status:empty {
+  display: none;
+}
+
+.wo-account-view p,
+.wo-account-view h3,
+.wo-account-status {
+  margin: 0;
+}
+
+.wo-account-status {
+  font-size: 0.85rem;
+}
+
+.wo-account-recover summary {
+  cursor: pointer;
+}
+
+.wo-account-recover[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-account-codes {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+  font-family: var(--wo-mono, ui-monospace, monospace);
+  columns: 2;
+  column-gap: 1.5em;
+}
+
+.wo-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.wo-account-actions input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.wo-account-admin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border-strong);
+}
+
+.wo-account-admin.wo-hidden {
+  display: none;
+}
+
+.wo-account-invitations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.wo-account-invitations li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+#accountBtn {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  #accountBtn { max-width: 96px; min-height: 44px; flex-shrink: 0; }
+  .wo-account-codes { columns: 1; }
 }
