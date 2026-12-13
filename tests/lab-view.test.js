@@ -155,6 +155,11 @@ var LENS_INPUT = {
   ],
   consistency: [
     { id: 'ise-ize', blockId: 'p3', sides: [{ name: '-ise', count: 4 }, { name: '-ize', count: 2 }], question: '-ise 4 times, -ize twice: which?' }
+  ],
+  slips: [
+    { id: 'could-of', blockId: 'p2', index: 3, words: 'could of', question: '“could of”: did you mean “could have”?' },
+    { id: 'its', blockId: 'p2', index: 14, words: 'its a', question: '“its a”: did you mean “it’s a”?' },
+    { id: 'a-an', blockId: 'p3', index: 0, words: 'A apple', question: '“A apple”: did you mean “An apple”?' }
   ]
 };
 
@@ -162,7 +167,7 @@ test('each lens’s findings join the list in one shape, and the style guides re
   var all = Lab.collect(LENS_INPUT);
   var lenses = {};
   all.forEach(function (f) { lenses[f.lens] = (lenses[f.lens] || 0) + 1; });
-  assert.deepEqual(lenses, { lab: 8, style: 4, echo: 2, abstract: 1, consistency: 1 });
+  assert.deepEqual(lenses, { lab: 8, style: 4, echo: 2, abstract: 1, consistency: 1, slips: 3 });
   assert.ok(!all.some(function (f) { return f.lens === 'style' && f.kind === 'passive'; }), 'the Lab already has that passive');
   assert.ok(!all.some(function (f) { return f.lens === 'style' && f.kind === 'longSentence'; }), 'and that long sentence');
   assert.deepEqual(Lab.collect({}), [], 'no lens on, nothing to collect');
@@ -174,6 +179,8 @@ test('the ranked list mixes the lenses by importance, the Lab first among equals
     'lab:veryLongSentence ¶3',
     'lab:longSentence ¶4',
     'style:sentence ¶3',
+    'slips:slip ¶3',
+    'slips:slip ¶4',
     'lab:passive ¶3',
     'lab:filler ¶2',
     'lab:filler ¶4',
@@ -198,6 +205,7 @@ test('each kind has one remedy: a passive or a long sentence is never ghosted, w
   assert.deepEqual(byKind['echo:nearEcho'], { id: 'show', label: 'Show me' });
   assert.deepEqual(byKind['abstract:abstract'], { id: 'show', label: 'Show me' });
   assert.deepEqual(byKind['consistency:consistency'], { id: 'show', label: 'Show me' }, 'a clash is a question: never a fix');
+  assert.deepEqual(byKind['slips:slip'], { id: 'show', label: 'Show me' }, 'a slip is a question: never a fix');
   assert.equal(Lab.remedyFor('passive').label, 'Add an active alternative');
   assert.equal(Lab.remedyFor('longSentence').label, 'Try a shorter take');
   assert.equal(Lab.remedyFor('veryLongSentence').label, 'Try a shorter take');
@@ -212,6 +220,18 @@ test('the other lenses’ descriptions are plain and say where they come from', 
   assert.equal(text['echo:nearEcho'], 'Used again nearby: “harbour”, “boats”.');
   assert.equal(text['abstract:abstract'], 'Few concrete words: 0 concrete, 7 abstract. An example may help.');
   assert.equal(text['consistency:consistency'], '-ise 4 times, -ize twice: which?');
+});
+
+test('a paragraph’s likely slips are one card that asks each question, and one ignore sets it aside', function () {
+  var list = Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, {}).filter(function (f) { return f.lens === 'slips'; });
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0].matches, ['could of', 'its a']);
+  assert.equal(list[0].description, '“could of”: did you mean “could have”? “its a”: did you mean “it’s a”?');
+  assert.equal(list[1].description, '“A apple”: did you mean “An apple”?');
+  assert.equal(list[0].key, 'slips:slip|p2|could of,its a');
+  var ignored = {};
+  ignored[list[0].key] = true;
+  assert.equal(Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, ignored).filter(function (f) { return f.lens === 'slips'; }).length, 1);
 });
 
 test('a consistency clash is one card, keyed by the clash, and one ignore sets it aside', function () {
