@@ -8,3 +8,4 @@
 | [0004](0004-src-is-the-source.md) | `src/` is the source; a hand-edited build is imported back, not kept |
 | [0005](0005-slices-on-streams-and-merging-as-muam-does.md) | Development runs as slices on streams (GitHub issues); the orchestrating session merges every proved pull request, reading protected areas line by line |
 | [0006](0006-a-hosted-multi-user-write-on.md) | A hosted, multi-user Write_On: its own server, passkeys, drafts encrypted at rest, every save kept |
+| [0007](0007-run-each-check-once.md) | Each check runs once: Checks once per pull request head, the jsdom journeys once under coverage, a smoke set on the built page |

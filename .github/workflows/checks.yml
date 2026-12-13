@@ -5,7 +5,7 @@ name: Checks
 # proof runs (the Windows package and the packaged app, the visual suite) are not repeated here.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
