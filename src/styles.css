@@ -6232,6 +6232,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   font-size: 0.85rem;
 }
 
+/* What syncing last did (W4b), under who is signed in. */
+.wo-account-sync {
+  font-size: 0.85rem;
+  color: var(--wo-ink-soft);
+}
+
+.wo-account-sync:empty {
+  display: none;
+}
+
 .wo-account-recover summary {
   cursor: pointer;
 }
