@@ -162,6 +162,13 @@
     </nav>
 
     <nav id="mobileActions" class="wo-mobile-actions wo-hidden" aria-label="More writing tools">
+      <div class="wo-mobile-group-label">View</div>
+      <!-- The view modes' switch (slice 15f): the top bar's shows only from 1280 px and never by touch -->
+      <div id="mobileViewModeSwitch" class="wo-mobile-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+      </div>
       <div class="wo-mobile-group-label">Read &amp; review</div>
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
       <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
@@ -383,7 +390,7 @@
           <label for="overflowScratchpad" class="wo-lab-section-title">Open Margin Notes &amp; Outline</label>
           <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Type freeform notes, word ideas, or rough outlines here (saved with your draft)…"></textarea>
         </div>
-        <p class="wo-mid-hint">drag into the page to use</p>
+        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the margin notes">· notes</button></p>
       </aside>
 
       <!-- Place 3: The Lab & Editorial Desk Drawer -->

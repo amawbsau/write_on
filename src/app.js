@@ -1528,17 +1528,19 @@
         gutterBtn.textContent = '⋮';
       }
 
-      (function (bId) {
-        gutterBtn.addEventListener('click', function (ev) {
+      // The button is passed in: `gutterBtn` is reassigned for each block, so the click would
+      // otherwise anchor to the last block's gutter (found in slice 15f).
+      (function (bId, btn) {
+        btn.addEventListener('click', function (ev) {
           ev.stopPropagation();
           var blk = findBlock(activeDoc(), bId);
           if (blk && blk.variants.length > 1 && !ev.shiftKey) {
-            openBlockAltPopover(bId, gutterBtn);
+            openBlockAltPopover(bId, btn);
           } else {
-            openBlockMenu(bId, gutterBtn);
+            openBlockMenu(bId, btn);
           }
         });
-      })(block.id);
+      })(block.id, gutterBtn);
 
       gutter.appendChild(gutterBtn);
       renderBlockGutterDecorations(gutter, block);
@@ -4241,6 +4243,76 @@
    * Add takes to the open alternative. `isBotSource` is who suggested them ('ai' or 'offline'; true
    * reads as 'ai'), recorded in the draft so each take keeps its source; falsy for the author's own.
    */
+  /*
+   * A take typed in the takes list's last row (slice 15f). In Midnight blue the page shows it as
+   * it's typed, as the reference does; only the page's look changes, and the take is added on
+   * Return as before. A word's take fills the word's label; a paragraph's take shows in a copy
+   * of the paragraph laid over it, so nothing the editor reads from the page is touched.
+   */
+  var takePreview = null; // { span, label, html } or { editable, node }
+
+  function previewShowsWhileTyping() {
+    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+  }
+
+  function clearTakePreview() {
+    var p = takePreview;
+    takePreview = null;
+    if (!p) return;
+    if (p.span) {
+      p.span.classList.remove('is-previewing');
+      p.label.innerHTML = p.html;
+      return;
+    }
+    p.editable.classList.remove('is-previewed');
+    if (p.node.parentNode) p.node.parentNode.removeChild(p.node);
+  }
+
+  function startWordPreview(blockEl, altId) {
+    var span = blockEl.querySelector('.wo-alt[data-alt-id="' + altId + '"]');
+    var label = span ? span.querySelector('.wo-alt-label') : null;
+    if (!label) return null;
+    span.classList.add('is-previewing');
+    return { span: span, label: label, html: label.innerHTML };
+  }
+
+  function startParagraphPreview(blockEl) {
+    var editable = blockEl.querySelector('.wo-editable');
+    if (!editable) return null;
+    var node = editable.cloneNode(false);
+    ['contenteditable', 'id', 'data-block-id', 'spellcheck', 'role', 'tabindex', 'aria-label', 'aria-multiline'].forEach(function (name) {
+      node.removeAttribute(name);
+    });
+    node.classList.add('wo-take-preview');
+    node.setAttribute('aria-hidden', 'true');
+    editable.classList.add('is-previewed');
+    editable.parentNode.insertBefore(node, editable.nextSibling);
+    return { editable: editable, node: node };
+  }
+
+  function startTakePreview(target) {
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
+    if (!blockEl) return null;
+    return target.mode === 'inline' ? startWordPreview(blockEl, target.altId) : startParagraphPreview(blockEl);
+  }
+
+  /** The preview on the page, started afresh if a render has replaced the one there was. */
+  function livePreview() {
+    if (takePreview && !(takePreview.span || takePreview.editable).isConnected) clearTakePreview();
+    if (!takePreview) takePreview = startTakePreview(state.altTarget);
+    return takePreview;
+  }
+
+  function showTakePreview(typed) {
+    var text = previewShowsWhileTyping() && state.altTarget ? Alternatives.typedPreview(typed) : '';
+    if (!text) {
+      clearTakePreview();
+      return;
+    }
+    var preview = livePreview();
+    if (preview) (preview.label || preview.node).textContent = text;
+  }
+
   function appendAltOptions(newItems, activateFirstNew, isBotSource) {
     var target = state.altTarget;
     if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
@@ -6136,12 +6208,15 @@
     return ViewMode.resolve(state.settings.viewMode, state.settings.theme);
   }
 
-  /** One mode class on the page's root; the top bar's switch, the three dots and the count line follow. */
+  /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
+  var VIEW_MODE_RADIOS = '#viewModeSwitch [data-mode], #mobileViewModeSwitch [data-mode]';
+
+  /** One mode class on the page's root; both switches, the three dots and the count line follow. */
   function renderViewMode(mode) {
     var html = document.documentElement;
     ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
     html.classList.add(ViewMode.rootClass(mode));
-    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
     var title = ViewMode.switchTitle(mode);
@@ -6861,7 +6936,8 @@
     viewModeWrite: function () { setViewMode('write'); },
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
-    labGuide: function () { openLabGuideOverlay(true); }
+    labGuide: function () { openLabGuideOverlay(true); },
+    overflowExtras: function () { openOverflowExtras(true); }
   };
 
   /**
@@ -6899,7 +6975,7 @@
     // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
     // step through the view modes. It keeps its own text.
     el('minCountText').addEventListener('click', commandActions.viewModeNext);
-    Array.prototype.forEach.call(document.querySelectorAll('#viewModeSwitch [data-mode]'), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
@@ -8281,10 +8357,27 @@
       el('labToggleBtn').setAttribute('aria-pressed', 'false');
     }
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
+    if (!state.overflowOpen) setOverflowExtras(false);
     el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
     el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
+  }
+
+  /*
+   * Overflow's stash box and margin notes (slice 15f). Midnight blue's Overflow shows only the
+   * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
+   * until Overflow closes. Other themes always show them; the command takes you there.
+   */
+  function setOverflowExtras(open) {
+    el('overflowDrawer').classList.toggle('is-extras-open', open);
+    el('overflowExtrasBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function openOverflowExtras(open) {
+    if (!state.overflowOpen) toggleOverflowDrawer(true);
+    setOverflowExtras(open);
+    if (open) el('overflowInput').focus();
   }
 
   function toggleLabDrawer(force) {
@@ -9691,6 +9784,9 @@
     });
 
     // Overflow form & scratchpad
+    el('overflowExtrasBtn').addEventListener('click', function () {
+      openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
+    });
     el('overflowAddForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var txt = el('overflowInput').value.trim();
@@ -9911,8 +10007,14 @@
     if (el('altTabSentence')) el('altTabSentence').addEventListener('click', function () { switchAltGranularityTab('sentence'); });
     if (el('altTabParagraph')) el('altTabParagraph').addEventListener('click', function () { switchAltGranularityTab('paragraph'); });
 
+    el('altNewInput').addEventListener('input', function (ev) { showTakePreview(ev.target.value); });
+    el('altNewInput').addEventListener('blur', clearTakePreview);
+    el('altNewInput').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' || ev.key === 'Enter') clearTakePreview();
+    });
     el('altAddForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
+      clearTakePreview();
       var val = el('altNewInput').value.trim();
       if (!val) return;
       el('altNewInput').value = '';

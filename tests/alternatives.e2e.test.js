@@ -360,3 +360,108 @@ test('Blind A/B and Stash unused are on the paragraph menu of a paragraph with t
   assert.equal(JSON.stringify(draft.blocks[1].variants), JSON.stringify([showing]), 'the take showing is kept');
   assert.ok(JSON.stringify(draft.overflow || draft.meta).indexOf(other) !== -1, 'and the other goes to Overflow');
 });
+
+// Slice 15f: in Midnight blue a take typed in the list's last row shows on the page as it's
+// typed, as the reference's does, without becoming a take until Return. "??" previews nothing.
+function openMidnight(theme) {
+  var dom = appDom.openApp({
+    storage: { writeon_settings_v1: JSON.stringify({ theme: theme || 'jason-midnight', viewMode: 'edits' }) },
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      Object.defineProperty(win, 'innerWidth', { value: 1548, configurable: true });
+    }
+  });
+  var win = dom.window;
+  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+}
+
+function typeTake(ctx, value) {
+  var input = ctx.doc.getElementById('altNewInput');
+  input.value = value;
+  input.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+}
+
+function markdownOf(ctx) {
+  return ctx.win.WriteOnCore.serializeWorkingMarkdown(ctx.App.getDoc());
+}
+
+test('Midnight blue: a word\'s take previews on the page as it is typed, and is added only on Return', function () {
+  var ctx = openMidnight();
+  var doc = ctx.doc;
+  openDraft(ctx, '# Notes\n\nThe {bright || >gleaming} lamp.\n');
+  var before = markdownOf(ctx);
+  doc.querySelector('.wo-alt').click();
+  var label = function () { return doc.querySelector('.wo-block .wo-alt .wo-alt-label').textContent; };
+  assert.equal(label(), 'gleaming');
+
+  typeTake(ctx, 'glow');
+  assert.equal(label(), 'glow', 'the page shows the take being typed');
+  assert.ok(doc.querySelector('.wo-alt').classList.contains('is-previewing'));
+  typeTake(ctx, 'glowing  softly');
+  assert.equal(label(), 'glowing softly');
+  assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, 2, 'no take is added while typing');
+  assert.equal(markdownOf(ctx), before, 'the draft is unchanged while typing');
+
+  typeTake(ctx, '?? warmer');
+  assert.equal(label(), 'gleaming', '"??" asks for suggestions: nothing to preview');
+  assert.ok(!doc.querySelector('.wo-alt').classList.contains('is-previewing'));
+  typeTake(ctx, '');
+  assert.equal(label(), 'gleaming');
+
+  typeTake(ctx, 'glowing');
+  doc.getElementById('altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+  assert.deepEqual(sources(doc), ['bright:you', 'gleaming:you', 'glowing:you']);
+  assert.equal(label(), 'glowing', 'Return adds it, showing');
+  assert.equal(doc.querySelectorAll('.is-previewing').length, 0);
+  assert.match(markdownOf(ctx), /\{bright \|\| gleaming \|\| >glowing\}/);
+});
+
+test('Midnight blue: leaving the row or closing the takes puts the showing take back', function () {
+  var ctx = openMidnight();
+  var doc = ctx.doc;
+  openDraft(ctx, '# Notes\n\nThe {bright || >gleaming} lamp.\n');
+  doc.querySelector('.wo-alt').click();
+  typeTake(ctx, 'dim');
+  doc.getElementById('altNewInput').dispatchEvent(new ctx.win.Event('blur'));
+  assert.equal(doc.querySelector('.wo-block .wo-alt .wo-alt-label').textContent, 'gleaming', 'blur restores the page');
+
+  typeTake(ctx, 'dim');
+  press(ctx, doc.getElementById('altNewInput'), 'Escape');
+  assert.equal(doc.querySelector('.wo-block .wo-alt .wo-alt-label').textContent, 'gleaming', 'Esc restores the page');
+  assert.equal(doc.querySelectorAll('.is-previewing').length, 0);
+});
+
+test('Midnight blue: a paragraph\'s take previews in place of the paragraph, the draft untouched', function () {
+  var ctx = openMidnight();
+  var doc = ctx.doc;
+  var before = markdownOf(ctx);
+  var gutter = doc.querySelector('.wo-gutter-btn.has-alts');
+  var block = gutter.closest('.wo-block');
+  var editable = block.querySelector('.wo-editable');
+  var shownText = editable.textContent;
+  gutter.click();
+  assert.ok(block.classList.contains('is-alt-target'), 'the paragraph whose takes are open is the one set apart');
+  assert.equal(ctx.doc.querySelectorAll('.wo-block.is-alt-target').length, 1);
+  typeTake(ctx, 'A paragraph typed afresh.');
+  var preview = block.querySelector('.wo-take-preview');
+  assert.ok(preview, 'the paragraph shows a preview');
+  assert.equal(preview.textContent, 'A paragraph typed afresh.');
+  assert.equal(preview.getAttribute('aria-hidden'), 'true');
+  assert.ok(!preview.hasAttribute('contenteditable'));
+  assert.ok(editable.classList.contains('is-previewed'), 'the paragraph itself is hidden, not changed');
+  assert.equal(editable.textContent, shownText);
+  assert.equal(markdownOf(ctx), before);
+  typeTake(ctx, '');
+  assert.equal(block.querySelector('.wo-take-preview'), null);
+  assert.ok(!editable.classList.contains('is-previewed'));
+});
+
+test('other themes add a take on Return as before, with no preview while typing', function () {
+  var ctx = openMidnight('dark');
+  var doc = ctx.doc;
+  openDraft(ctx, '# Notes\n\nThe {bright || >gleaming} lamp.\n');
+  doc.querySelector('.wo-alt').click();
+  typeTake(ctx, 'glow');
+  assert.equal(doc.querySelector('.wo-block .wo-alt .wo-alt-label').textContent, 'gleaming');
+  assert.equal(doc.querySelectorAll('.is-previewing, .wo-take-preview').length, 0);
+});

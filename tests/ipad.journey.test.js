@@ -277,3 +277,40 @@ test('the page carries the home-screen app\'s status bar style, an embedded touc
     await s.context.close();
   }
 });
+
+// Slice 15f: the top bar's view switch shows only from 1280 px, so on a phone and an iPad in
+// More's widths the More sheet has it as a row: on screen, 44 px targets, and it sets the mode.
+[{ name: 'phone', width: 390, height: 844 }, IPAD[2], IPAD[5], IPAD[0]].forEach(function (vp) {
+  test('the More sheet\'s view switch at ' + vp.width + ' px (' + vp.name + '), by touch, sets the mode', async function () {
+    var s = await openIpad(vp, { touch: true });
+    try {
+      assert.equal(await s.page.evaluate(function () { return document.getElementById('viewModeSwitch').checkVisibility(); }), false, 'the top bar\'s switch is hidden');
+      await s.page.tap('#mobileMoreBtn');
+      var row = await s.page.evaluate(function () {
+        var W = window.innerWidth;
+        var H = window.innerHeight;
+        return Array.prototype.map.call(document.querySelectorAll('#mobileViewModeSwitch [role="radio"]'), function (b) {
+          var r = b.getBoundingClientRect();
+          return { mode: b.getAttribute('data-mode'), w: r.width, h: r.height, inside: r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H };
+        });
+      });
+      assert.deepEqual(row.map(function (b) { return b.mode; }), ['write', 'edits', 'review']);
+      row.forEach(function (b) {
+        assert.ok(b.w >= 44 && b.h >= 44, b.mode + ' is a 44 px target: ' + JSON.stringify(b));
+        assert.ok(b.inside, b.mode + ' is on screen');
+      });
+      await s.page.tap('#mobileViewModeSwitch [data-mode="write"]');
+      var after = await s.page.evaluate(function () {
+        return {
+          root: document.documentElement.classList.contains('wo-mode-write'),
+          checked: document.querySelector('#mobileViewModeSwitch [aria-checked="true"]').getAttribute('data-mode'),
+          stored: JSON.parse(localStorage.getItem('writeon_settings_v1') || '{}').viewMode
+        };
+      });
+      assert.deepEqual(after, { root: true, checked: 'write', stored: 'write' });
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
