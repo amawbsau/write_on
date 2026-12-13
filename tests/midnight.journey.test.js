@@ -498,6 +498,9 @@ async function openTakes(page) {
   });
   await page.click('.wo-alt');
   await page.waitForSelector('#altPopover:not(.wo-hidden)');
+  // The tabs are in Caveat, which loads on first use: its line is 2 px taller than the fallback's,
+  // so measure once it has loaded, or the list can move between two measurements (slice 15f).
+  await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
 }
 
 test('Midnight blue: the sidebar headings are handwritten, Caveat at 20 px, embedded', async function () {
