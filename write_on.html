@@ -726,7 +726,15 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
 }
 
 /* Buttons & Badges */
+/* Every button's words in the page's colours, never the browser's own: Safari draws a button with
+ * no colour set in its default, white on a dark theme (slice U7). A button takes its parent's ink
+ * unless a rule below gives it one; a .wo-btn the theme's ink, unless its kind gives another. */
+button {
+  color: inherit;
+}
+
 .wo-btn {
+  color: var(--wo-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2650,6 +2658,30 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 .wo-alt-option-row.is-multiline .wo-alt-prov,
 .wo-alt-option-row.is-multiline .wo-alt-radio {
   margin-top: 2px;
+}
+
+/* A paragraph's take runs the row's width after its mark; who wrote it and its remove button go on
+ * a line under it (slice U7): beside it, on a phone, they left three or four words a line. */
+.wo-alt-option-row.is-multiline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  row-gap: 2px;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-option-textarea {
+  grid-column: 2 / 4;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-prov {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+
+.wo-alt-option-row.is-multiline .wo-icon-btn {
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .wo-alt-option-textarea {
@@ -6527,6 +6559,27 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
  * and rgb(212–232, 193–215, 195–218)). */
 html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-option-input {
   color: var(--wo-ink-muted);
+}
+
+/* A paragraph's takes run to several lines (slice U7, the owner's iPad, 13 December). The 31.75 px
+ * row is a one-line take's: a paragraph's row grows to its lines, the mark on the first line,
+ * so a take is never drawn over the one under it or the tabs above. Its remove button is under it,
+ * at the right (above, for every theme): by touch the button is 44 px, and beside the take it
+ * left three or four words a line. */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline {
+  height: auto;
+  min-height: 31.75px;
+  align-items: start;
+  padding: 5px 0;
+}
+
+/* The mark's middle on the first line's: the textarea's 1 px padding and half its 21.75 px line. */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-radio {
+  margin-top: 10.4px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:not([data-source="you"]) .wo-alt-radio {
+  margin-top: 7.1px;
 }
 
 /* --------------------------------------------------------------------------

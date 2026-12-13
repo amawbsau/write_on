@@ -3366,3 +3366,158 @@ test('on a phone, the idea tools fit the screen, read in all five themes, and Es
     }
   }
 });
+
+// Slice U7 (issue #21), reported from an iPad in Midnight blue at 1180 px: "Try a shorter take" on
+// a long sentence with formatting in it opens the paragraph's takes, each a textarea that grows to
+// its lines. Midnight's take rows were a fixed 31.75 px, so the two takes' textareas stood centred
+// on rows a line and a half apart: the copies were drawn over each other and over the tabs.
+var LONG_TAKE = 'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.';
+
+/** Open the app in a theme with the one long paragraph, and choose its "Try a shorter take". */
+async function openShorterTake(theme, options) {
+  var context = await browser.newContext(options);
+  var page = await context.newPage();
+  var errors = [];
+  page.on('pageerror', function (err) { errors.push(err.message); });
+  await page.addInitScript(function (t) {
+    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
+  }, theme);
+  await page.goto(baseUrl);
+  await page.waitForSelector('.wo-editable');
+  await waitForBoot(page);
+  await page.evaluate(function (text) {
+    var doc = window.WriteOnApp.getDoc();
+    doc.blocks = [window.WriteOnCore.createBlock('p', [text])];
+    window.WriteOnApp.switchDraft(doc.id);
+  }, LONG_TAKE);
+  await clickById(page, 'labToggleBtn');
+  await page.waitForSelector('#labFindingsList .wo-finding-card');
+  await page.evaluate(function () {
+    Array.prototype.filter.call(document.querySelectorAll('#labFindingsList button'), function (b) {
+      return b.textContent === 'Try a shorter take';
+    })[0].click();
+  });
+  await page.waitForSelector('#altPopover:not(.wo-hidden) .wo-alt-option-textarea');
+  await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
+  return { context: context, page: page, errors: errors };
+}
+
+/** Where the takes sit: each row, its textarea and its lines, and the scope tabs above them. */
+function takesGeometry(page) {
+  return page.evaluate(function () {
+    function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
+    var tabs = document.querySelector('#altPopover .wo-alt-scope-tabs');
+    var tabsShown = tabs && getComputedStyle(tabs).display !== 'none';
+    var rows = Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-row'), function (row) {
+      var ta = row.querySelector('.wo-alt-option-textarea');
+      var cs = getComputedStyle(ta);
+      return {
+        row: box(row),
+        area: box(ta),
+        hidden: ta.scrollHeight - ta.clientHeight,
+        lines: Math.round(ta.clientHeight / parseFloat(cs.lineHeight)),
+        chars: ta.value.length
+      };
+    });
+    return {
+      tabsBottom: tabsShown ? box(tabs).bottom : null,
+      popover: box(document.getElementById('altPopover')),
+      rows: rows,
+      pageFits: document.documentElement.scrollWidth <= window.innerWidth
+    };
+  });
+}
+
+// By touch every control is a 44 px target: the iPad's case, where the takes wrapped at 3 or 4 words.
+var TAKE_SCREENS = [
+  { name: 'at 1180 px', options: { viewport: { width: 1180, height: 820 } } },
+  { name: 'on an iPad at 1180 px, by touch', options: { viewport: { width: 1180, height: 820 }, hasTouch: true } },
+  { name: 'on a phone, by touch', options: { viewport: PHONE, hasTouch: true, isMobile: true } }
+];
+
+test('a paragraph\'s shorter take shows each take once, whole and in its row, in every theme, on a desktop, an iPad and a phone', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    for (var s = 0; s < TAKE_SCREENS.length; s += 1) {
+      var where = themes[t] + ' ' + TAKE_SCREENS[s].name;
+      var app = await openShorterTake(themes[t], TAKE_SCREENS[s].options);
+      try {
+        var g = await takesGeometry(app.page);
+        assert.equal(g.rows.length, 2, where + ': the paragraph and its copy to rewrite');
+        g.rows.forEach(function (r, i) {
+          var name = where + ', take ' + (i + 1);
+          assert.ok(r.area.top >= r.row.top - 0.5 && r.area.bottom <= r.row.bottom + 0.5, name + ': the text is inside its row ' + JSON.stringify(r));
+          assert.ok(r.hidden <= 1, name + ': every line shows, none cut off (' + r.hidden + ' px hidden)');
+          assert.ok(r.area.left >= g.popover.left && r.area.right <= g.popover.right + 0.5, name + ': inside the panel');
+          assert.ok(r.chars / r.lines >= 24, name + ': wraps at a readable width, ' + Math.round(r.chars / r.lines) + ' characters a line');
+          if (g.tabsBottom !== null) assert.ok(r.row.top >= g.tabsBottom - 0.5, name + ': below the Word, Sentence, Paragraph tabs');
+          if (i > 0) assert.ok(r.row.top >= g.rows[i - 1].row.bottom - 0.5, name + ': below the take before it, not drawn over it');
+        });
+        assert.ok(g.pageFits, where + ': nothing is wider than the screen');
+        assert.deepEqual(app.errors, []);
+      } finally {
+        await app.context.close();
+      }
+    }
+  }
+});
+
+// Slice U7, Safari: a button with no colour of the page's own is drawn in the browser's (white on
+// Safari's dark themes, where Chromium showed the theme's ink). A rule that matches every button
+// with no weight at all, added first, is what the browser's own default would be: no button may
+// keep it. The colours chosen on purpose stay: the accent buttons' white, Midnight blue's muted top bar.
+test('every button takes its text colour from the theme, in every theme, keeping the accent and the top bar\'s own', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
+    try {
+      var look = await app.page.evaluate(function () {
+        var probe = document.createElement('style');
+        probe.textContent = ':where(button) { color: rgb(1, 2, 3); }';
+        document.head.insertBefore(probe, document.head.firstChild);
+        var css = getComputedStyle(document.documentElement);
+        function ink(name) {
+          var swatch = document.createElement('span');
+          swatch.style.color = css.getPropertyValue(name);
+          document.body.appendChild(swatch);
+          var c = getComputedStyle(swatch).color;
+          swatch.remove();
+          return c;
+        }
+        function plainButtonIn(parent) {
+          var b = document.createElement('button');
+          b.className = 'wo-btn wo-btn-xs';
+          b.textContent = 'Plain';
+          parent.appendChild(b);
+          var c = getComputedStyle(b).color;
+          b.remove();
+          return c;
+        }
+        var unset = Array.prototype.filter.call(document.querySelectorAll('button'), function (b) {
+          return getComputedStyle(b).color === 'rgb(1, 2, 3)';
+        }).map(function (b) { return b.id || b.className || b.textContent.trim(); });
+        var accent = Array.prototype.filter.call(document.querySelectorAll('.wo-btn-accent'), function (b) { return !b.closest('.wo-topbar'); });
+        return {
+          unset: unset,
+          ink: ink('--wo-ink'),
+          muted: ink('--wo-ink-muted'),
+          inDrawer: plainButtonIn(document.getElementById('labDrawer') || document.querySelector('.wo-drawer')),
+          inPopover: plainButtonIn(document.getElementById('altPopover')),
+          accent: accent.map(function (b) { return getComputedStyle(b).color; }),
+          topbar: Array.prototype.map.call(document.querySelectorAll('.wo-topbar .wo-btn:not(.wo-btn-accent):not(.is-active)'), function (b) { return getComputedStyle(b).color; })
+        };
+      });
+      var theme = themes[t];
+      assert.deepEqual(look.unset, [], theme + ': buttons left to the browser\'s own text colour');
+      assert.equal(look.inDrawer, look.ink, theme + ': a plain button in a drawer is in the theme\'s ink');
+      assert.equal(look.inPopover, look.ink, theme + ': a plain button in a popover is in the theme\'s ink');
+      assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === 'rgb(255, 255, 255)'; }), theme + ': accent buttons keep their white: ' + look.accent.join(', '));
+      if (theme === 'jason-midnight') {
+        assert.ok(look.topbar.length > 0 && look.topbar.every(function (c) { return c === look.muted; }), theme + ': the top bar\'s buttons keep the muted ink: ' + look.topbar.join(', '));
+      }
+      assert.deepEqual(app.errors, []);
+    } finally {
+      await app.context.close();
+    }
+  }
+});
