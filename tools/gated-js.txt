@@ -49,8 +49,8 @@ src/commands.js
 src/consistency.js
 src/drafts.js
 src/find.js
-src/history.js
 src/focus-view.js
+src/history.js
 src/jargon.js
 src/lab-view.js
 src/line-nav.js
