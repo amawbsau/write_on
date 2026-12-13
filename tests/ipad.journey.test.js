@@ -326,7 +326,8 @@ var TOOLBAR_TAPS = [
   ['selBoldBtn', 'B bolds it', function (o) { return o.text === 'Walking **clears** the head'; }],
   ['selItalicBtn', 'I italicises it', function (o) { return o.text === 'Walking *clears* the head'; }],
   ['selQuoteBtn', '“ makes the paragraph a quote', function (o) { return o.text === 'Walking clears the head' && o.type === 'quote'; }],
-  ['selMathBtn', '∑ makes it an equation', function (o) { return o.text === 'Walking $clears$ the head'; }],
+  // By touch ∑ is left off the toolbar (owner, 13 December, slice M1): ••• then the menu's ∑.
+  ['selMoreBtn', '••• then ∑ makes it an equation', function (o) { return o.text === 'Walking $clears$ the head'; }, '#ctxInsertMathBtn'],
   ['selMoreBtn', '••• opens the menu', function (o) { return o.text === 'Walking clears the head' && o.menu; }]
 ];
 
@@ -361,7 +362,9 @@ TAP_SIZES.forEach(function (vp) {
         var H = window.innerHeight;
         var bad = [];
         var bar = document.getElementById('selectionToolbar').getBoundingClientRect();
-        document.querySelectorAll('#selectionToolbar button').forEach(function (b) {
+        // The buttons shown: by touch the toolbar leaves ∑ off and adds the headings (slice M1).
+        var shown = Array.prototype.filter.call(document.querySelectorAll('#selectionToolbar button'), function (b) { return b.getClientRects().length > 0; });
+        shown.forEach(function (b) {
           var r = b.getBoundingClientRect();
           var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H) bad.push(b.id + ' off screen ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
@@ -369,9 +372,9 @@ TAP_SIZES.forEach(function (vp) {
         });
         var sel = window.getSelection().getRangeAt(0).getBoundingClientRect();
         var overlaps = bar.left < sel.right && sel.left < bar.right && bar.top < sel.bottom && sel.top < bar.bottom;
-        return { bad: bad, count: document.querySelectorAll('#selectionToolbar button').length, overlaps: overlaps };
+        return { bad: bad, count: shown.length, overlaps: overlaps };
       });
-      assert.deepEqual(out, { bad: [], count: 9, overlaps: false });
+      assert.deepEqual(out, { bad: [], count: 14, overlaps: false });
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
@@ -388,6 +391,10 @@ TAP_SIZES.forEach(function (vp) {
         await s.page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
         await s.page.tap('#' + t[0]);
         await s.page.waitForTimeout(150);
+        if (t[3]) {
+          await s.page.tap(t[3]);
+          await s.page.waitForTimeout(150);
+        }
         var after = await s.page.evaluate(function () {
           var doc = window.WriteOnApp.getDoc();
           return {
