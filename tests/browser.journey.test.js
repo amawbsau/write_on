@@ -3524,3 +3524,92 @@ test('every button takes its text colour from the theme, in every theme, keeping
     }
   }
 });
+
+// The owner's choice D (issue #21, 13 December): in Midnight blue, buttons in the drawers and
+// popovers are the body ink; an outline button sits on the accent wash with no outline, a ghost
+// button on nothing. The accent buttons keep theirs, the keyboard's focus ring stays, and the
+// other themes keep their outlined buttons.
+test('Midnight blue: drawer and popover buttons are ink on the accent wash, readable, with the focus ring', async function () {
+  var themes = ['jason-midnight', 'light', 'dark', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
+    try {
+      await app.page.keyboard.press('Escape');
+      await app.page.focus('#labFindingsList .wo-btn-outline');
+      await app.page.keyboard.press('Shift+Tab');
+      await app.page.keyboard.press('Tab');
+      var look = await app.page.evaluate(function () {
+        var css = getComputedStyle(document.documentElement);
+        function rgba(c) { var v = (c.match(/[\d.]+/g) || []).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; }
+        function over(top, under) {
+          return { r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 };
+        }
+        function lum(c) {
+          return [c.r, c.g, c.b].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function ground(node) {
+          var layers = [];
+          for (var n = node; n; n = n.parentElement) {
+            var bg = rgba(getComputedStyle(n).backgroundColor);
+            if (bg.a > 0) layers.push(bg);
+            if (bg.a === 1) break;
+          }
+          return layers.reverse().reduce(function (acc, layer) { return acc ? over(layer, acc) : layer; }, null);
+        }
+        function ink(name) {
+          var swatch = document.createElement('span');
+          swatch.style.color = css.getPropertyValue(name);
+          document.body.appendChild(swatch);
+          var c = getComputedStyle(swatch).color;
+          swatch.remove();
+          return c;
+        }
+        function read(b) {
+          var cs = getComputedStyle(b);
+          var fg = rgba(cs.color);
+          var x = lum(fg), y = lum(ground(b));
+          return { color: cs.color, background: cs.backgroundColor, border: cs.borderTopColor, ratio: (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) };
+        }
+        var outline = document.querySelectorAll('#labFindingsList .wo-btn-outline, #labDrawer .wo-btn-outline, #imagePopover .wo-btn-outline');
+        var ghost = document.querySelectorAll('#labFindingsList .wo-btn-ghost');
+        var accent = document.querySelectorAll('.wo-drawer .wo-btn-accent, .wo-popover .wo-btn-accent');
+        var focused = document.activeElement;
+        return {
+          ink: ink('--wo-ink'),
+          wash: ink('--wo-accent-wash'),
+          sheet: ink('--wo-sheet'),
+          outline: Array.prototype.map.call(outline, read),
+          ghost: Array.prototype.map.call(ghost, read),
+          accent: Array.prototype.map.call(accent, function (b) { return getComputedStyle(b).color; }),
+          ring: focused && focused.matches('.wo-btn-outline') ? getComputedStyle(focused).outlineStyle + ' ' + getComputedStyle(focused).outlineWidth : 'no outline button focused'
+        };
+      });
+      var theme = themes[t];
+      assert.ok(look.outline.length >= 3 && look.ghost.length > 0, theme + ': the Lab\'s and a popover\'s buttons were found');
+      if (theme === 'jason-midnight') {
+        look.outline.forEach(function (b) {
+          assert.equal(b.color, look.ink, theme + ': an outline button\'s words in the ink');
+          assert.equal(b.background, look.wash, theme + ': on the accent wash');
+          assert.equal(b.border, 'rgba(0, 0, 0, 0)', theme + ': with no outline');
+          assert.ok(b.ratio >= 4.5, theme + ': readable on the wash: ' + b.ratio.toFixed(2));
+        });
+        look.ghost.forEach(function (b) {
+          assert.equal(b.color, look.ink, theme + ': a ghost button\'s words in the ink');
+          assert.equal(b.background, 'rgba(0, 0, 0, 0)', theme + ': on nothing');
+          assert.ok(b.ratio >= 4.5, theme + ': readable: ' + b.ratio.toFixed(2));
+        });
+      } else {
+        look.outline.forEach(function (b) {
+          assert.equal(b.background, look.sheet, theme + ': outline buttons keep the sheet behind them');
+          assert.notEqual(b.border, 'rgba(0, 0, 0, 0)', theme + ': and their outline');
+        });
+      }
+      assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === 'rgb(255, 255, 255)'; }), theme + ': accent buttons keep their white: ' + look.accent.join(', '));
+      assert.equal(look.ring, 'solid 2px', theme + ': the keyboard\'s focus ring shows');
+      assert.deepEqual(app.errors, []);
+    } finally {
+      await app.context.close();
+    }
+  }
+});

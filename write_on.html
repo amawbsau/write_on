@@ -6054,6 +6054,27 @@ html[data-theme="jason-midnight"] .wo-popover input {
   font-weight: 400;
 }
 
+/* The drawers' and popovers' buttons in the body ink, an outline button on the accent wash with no
+ * outline, a ghost on nothing (the owner's choice D, slice U7, 13 December). The accent buttons
+ * keep their own; the keyboard's focus ring is the page's. */
+html[data-theme="jason-midnight"] .wo-drawer .wo-btn:not(.wo-btn-accent),
+html[data-theme="jason-midnight"] .wo-popover .wo-btn:not(.wo-btn-accent) {
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] .wo-drawer .wo-btn-outline,
+html[data-theme="jason-midnight"] .wo-popover .wo-btn-outline {
+  background: var(--wo-accent-wash);
+  border-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-drawer .wo-btn-outline:hover,
+  html[data-theme="jason-midnight"] .wo-popover .wo-btn-outline:hover {
+    background: var(--wo-accent-wash-strong);
+  }
+}
+
 /* --------------------------------------------------------------------------
  * Midnight blue, slice 15b: focus mode as the reference shows its page. The quiet line is
  * its count line (words and characters, or the selection's); the dock sits on the page with
