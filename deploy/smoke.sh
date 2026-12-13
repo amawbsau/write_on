@@ -82,6 +82,24 @@ compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep
 echo "smoke: the listening line says sealed"
 
 compose logs server | grep '"msg":"listening"' | grep -q '"pdf":"on"'
+
+# A second build that changes nothing, as `deploy.sh upgrade` makes when only the scripts changed:
+# Docker's containerd image store gives it a new id and Compose recreates nothing, so deploy.sh
+# looks for the platform image each container runs in the image just built (slice W10c). The
+# same check here, on real Docker.
+compose build --quiet
+for service in server pdf; do
+  cid=$(compose ps -q "$service")
+  running=$(docker inspect -f '{{.Image}}' "$cid")
+  if [ "$running" = "$(docker image inspect -f '{{.Id}}' "write_on-$service:local")" ]; then
+    echo "smoke: a rebuild that changed nothing kept write_on-$service:local's id"
+    continue
+  fi
+  manifest=$(docker inspect -f '{{with .ImageManifestDescriptor}}{{.Digest}}{{end}}' "$cid")
+  [ -n "$manifest" ] && curl -s --unix-socket /var/run/docker.sock "http://docker/images/write_on-$service:local/json?manifests=1" | grep -qF "\"ID\":\"$manifest\"" ||
+    { echo "smoke: after a rebuild that changed nothing, write_on-$service:local doesn't hold the platform image $service runs (${manifest:-none recorded})" >&2; exit 1; }
+  echo "smoke: a rebuild that changed nothing gave write_on-$service:local a new id holding the platform image $service runs"
+done
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep '^write_on-' | sed 's/^/smoke: image /'
 for image in write_on-server:local write_on-pdf:local; do
   echo "smoke: image $image is $(docker image inspect -f '{{.Size}}' "$image") bytes"

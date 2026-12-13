@@ -114,7 +114,9 @@ probe_health() {
 }
 
 probe_listening() {
-  if compose logs --since "$1" server 2>&1 | grep -q '"msg":"listening"'; then
+  if [ "$(compose ps -q server)" = "$server_before" ]; then
+    ok "The server didn't need restarting (its image is unchanged)"
+  elif compose logs --since "$1" server 2>&1 | grep -q '"msg":"listening"'; then
     ok "The server logged \"listening\" after the restart"
   else
     problem="The server logged no \"listening\" line since $1: $me logs says why."
@@ -145,13 +147,49 @@ probe_session() {
   ok "https://$domain/api/session answers 200"
 }
 
-# Confirms a service runs the image Compose has just built.
-check_image() {
+# The platform images (manifests) the image tagged $1 holds, as Docker's API lists them (curl, as
+# Docker's own CLI doesn't): {"ID":"sha256:…","Kind":"image",…}. Empty from a Docker without them.
+image_manifests() {
+  curl -s --max-time 10 --unix-socket "${DOCKER_SOCKET:-/var/run/docker.sock}" "http://docker/images/$1/json?manifests=1" 2>/dev/null || true
+}
+
+# Whether service $1 runs the image Compose has just built: prints ✓ and returns 0 if it runs that
+# image, or the same platform image under a new id, else returns 1. Docker's containerd image store
+# gives a rebuild that changed nothing a new id (its provenance attestation is new each time), and
+# Compose rightly recreates nothing; the old id can't then be inspected, but the container records
+# the platform image it runs, which the new image still holds (slice W10c).
+runs_built_image() {
   cid=$(compose ps -q "$1")
   [ -n "$cid" ] || return 1
   set -- "$1" $(docker inspect -f '{{.State.Running}} {{.Image}} {{.Config.Image}}' "$cid")
-  [ "$2" = true ] && [ "$3" = "$(docker image inspect -f '{{.Id}}' "$4")" ] || return 1
-  ok "$1 is running the image just built ($(printf '%s' "$3" | cut -c8-19))"
+  [ "${2:-}" = true ] || return 1
+  if [ "$3" = "$(docker image inspect -f '{{.Id}}' "$4")" ]; then
+    ok "$1 is running the image just built ($(printf '%s' "$3" | cut -c8-19))"
+    return
+  fi
+  manifest=$(docker inspect -f '{{with .ImageManifestDescriptor}}{{.Digest}}{{end}}' "$cid" 2>/dev/null || true)
+  [ -n "$manifest" ] && image_manifests "$4" | grep -qF "\"ID\":\"$manifest\"" || return 1
+  ok "$1 is running the current build (unchanged since the last start)"
+}
+
+# Waits for service $1 to be running (and healthy, if it has a health check).
+wait_running() {
+  tries=$((wait_seconds / 2))
+  while :; do
+    case "$(service_state "$1")" in "running healthy" | "running ") return ;; esac
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || return 1
+    sleep 2
+  done
+}
+
+# Confirms service $1 runs the image just built; a container left on an older one is recreated once.
+check_image() {
+  runs_built_image "$1" && return
+  note "$1 was running an older image: recreating it"
+  compose up -d --no-deps --force-recreate "$1" || fail_after_change "Recreating $1 failed (above)."
+  wait_running "$1" || fail_after_change "$1 isn't running and healthy $wait_seconds seconds after recreating it: $me logs, and sudo docker compose ps say more."
+  runs_built_image "$1" || fail_after_change "$1 isn't running the image just built, even after recreating it: sudo docker compose ps says more."
 }
 
 # --- The steps. ---
@@ -232,11 +270,11 @@ step_latest() {
 step_rebuild() {
   heading "$1" "Rebuild and restart"
   restarted_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # A container Compose recreates has a new id; one it leaves alone logs no new "listening" line.
+  server_before=$(compose ps -q server 2>/dev/null || true)
   compose up -d --build || fail_after_change "The rebuild or restart failed (above)."
   for service in $(compose config --services); do
-    case "$service" in
-      server | pdf) check_image "$service" || fail_after_change "$service isn't running the image just built: sudo docker compose ps says more." ;;
-    esac
+    case "$service" in server | pdf) check_image "$service" ;; esac
   done
 }
 

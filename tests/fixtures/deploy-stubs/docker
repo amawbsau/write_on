@@ -1,7 +1,16 @@
 #!/bin/sh
 # A stub `docker` for tests/deploy-script.test.js: answers the calls deploy/deploy.sh and
 # deploy/backup.sh make, as STUB_* says, and logs each call to $STUB_LOG.
+# STUB_IMAGES says what `compose up -d --build` does to the containers (slice W10c):
+#   recreated (the default)  recreates both on the image just built: the same id
+#   rebuilt                  a cached rebuild with new ids and the same platform image; nothing recreated
+#   stale                    nothing recreated though the content differs; --force-recreate fixes it
+#   stuck                    as stale, and still the older image after --force-recreate
+# What has been recreated is kept in $STUB_LOG.d, which the tests empty before each run.
 echo "docker $*" >> "$STUB_LOG"
+state="$STUB_LOG.d"
+mkdir -p "$state"
+images=${STUB_IMAGES:-recreated}
 if [ "$1" = compose ]; then
   shift
   project=.
@@ -35,20 +44,38 @@ if [ "$1" = compose ]; then
       if [ "${STUB_CHECK:-ok}" = bad ]; then echo "The backup could not be opened (wrong key or damaged)" >&2; exit 1; fi
       echo "$(basename "$6") opens with backup key \"b1\" and is a sound database (schema 9). Nothing was replaced." ;;
     "up -d --build")
-      echo " Container write_on-server-1  Recreated"
-      [ "${STUB_UP:-ok}" = ok ] || { echo "failed to solve: process did not complete successfully" >&2; exit 1; } ;;
+      [ "${STUB_UP:-ok}" = ok ] || { echo "failed to solve: process did not complete successfully" >&2; exit 1; }
+      for service in pdf server; do
+        if [ "$images" = recreated ]; then touch "$state/recreated-$service"; echo " Container write_on-$service-1  Recreated"; else echo " Container write_on-$service-1  Running"; fi
+      done ;;
+    "up -d --no-deps --force-recreate "*) touch "$state/recreated-$5"; echo " Container write_on-$5-1  Recreated" ;;
     "config --services") printf 'pdf\nserver\n'; [ -z "${STUB_CADDY:-}" ] || echo caddy ;;
-    "ps -q server") echo cid-server ;;
-    "ps -q pdf") echo cid-pdf ;;
-    "logs --since "*" server") echo 'server-1  | {"level":"info","msg":"listening","drafts":"sealed","version":"1.2.3"}' ;;
+    "ps -q "*) if [ -e "$state/recreated-$3" ]; then echo "cid-$3-new"; else echo "cid-$3"; fi ;;
+    "logs --since "*" server")
+      # A container that wasn't restarted logs nothing new.
+      [ ! -e "$state/recreated-server" ] || echo 'server-1  | {"level":"info","msg":"listening","drafts":"sealed","version":"1.2.3"}' ;;
     "logs --no-color --tail "*" server") i=0; while [ "$i" -lt "$4" ]; do i=$((i + 1)); echo "server-1  | log line $i"; done ;;
     *) echo "stub docker: unexpected: compose $*" >&2; exit 64 ;;
   esac
   exit
 fi
 case "$1 $2" in
-  "inspect -f") case "$4" in cid-server) echo "true sha256:aaaaaaaaaaaaaaaa write_on-server:local" ;; cid-pdf) echo "true sha256:bbbbbbbbbbbbbbbb write_on-pdf:local" ;; esac ;;
-  "image inspect") case "$5" in write_on-server:local) echo sha256:aaaaaaaaaaaaaaaa ;; write_on-pdf:local) echo sha256:bbbbbbbbbbbbbbbb ;; esac ;;
+  "inspect -f")
+    # A container: running, its image's id and the image it was made from; or the platform image
+    # (manifest) it runs, as Docker's containerd image store records it.
+    service=${4#cid-}; service=${service%-new}
+    case "$4" in
+      *-new) [ "$images" = stuck ] && id=old || id=new ;;
+      *) id=old ;;
+    esac
+    case "$3" in
+      *ImageManifestDescriptor*) if [ "$id" = old ] && [ "$images" != rebuilt ]; then echo "sha256:m0$service"; else echo "sha256:m1$service"; fi ;;
+      *) echo "true sha256:$id$service write_on-$service:local" ;;
+    esac ;;
+  "image inspect")
+    # The id of the image just built (a tag). A rebuild that changed nothing holds the same
+    # platform image, m1 (the curl stub lists it), under a new id.
+    case "$5" in write_on-*:local) service=${5#write_on-}; echo "sha256:new${service%:local}" ;; *) echo "Error: No such image: $5" >&2; exit 1 ;; esac ;;
   "image prune") printf 'Deleted Images:\ndeleted: sha256:cccc\n\nTotal reclaimed space: 1.2GB\n' ;;
   *) echo "stub docker: unexpected: $*" >&2; exit 64 ;;
 esac

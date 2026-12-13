@@ -490,6 +490,7 @@ and whether off-site copies are set up. It ends with "All well." or the number o
 | The off-site copy fails: "Host key verification failed" or "REMOTE HOST IDENTIFICATION HAS CHANGED" | Don't accept it blindly: compare the fingerprint with Hetzner's published ED25519 one (step 10). Only if they match, `sudo ssh-keygen -R '[<main>.your-storagebox.de]:23'` and connect again |
 | The nightly backup failed | `tail -50 /var/log/write_on-backup.log`; run `sudo sh /opt/write_on/deploy/backup.sh` by hand to see the error |
 | `deploy.sh` or `backup.sh` says: compose file "compose.yaml" set by COMPOSE_FILE environment variable is invalid: stat /opt/write_on/compose.yaml (or /root/compose.yaml) | A version of the scripts from before they worked from any folder: Compose looked for `COMPOSE_FILE`'s files in the folder you ran it from. Upgrade, from `deploy/` until then: `cd /opt/write_on/deploy && sudo sh deploy.sh upgrade`. Then check the nightly backups (step 10, "Nightly") |
+| `deploy.sh upgrade` stops at step 4: "pdf isn't running the image just built" (or server), though nothing was recreated | Before slice W10c (December 2026) a false alarm: Docker gave a rebuild that changed nothing new image ids, and the script compared ids, not content. Nothing is broken: `sudo sh /opt/write_on/deploy/deploy.sh status` confirms the site. Upgrade again once W10c is merged. From W10c on the script recreates a container left on an older image once; if it still says so, `sudo docker compose ps` and `deploy.sh logs` say why |
 | A restore says the backup was "made by a newer server" | Upgrade first (step 12), then restore |
 | A restore says it "could not be opened" | The backup key that sealed it is not in `WRITE_ON_BACKUP_KEYS`: add the old one from your password manager after the current one |
 | The disk is full | `df -h`; `sudo docker image prune -f` and `sudo docker builder prune -f` free space; the database and backups are small |
@@ -498,10 +499,12 @@ and whether off-site copies are set up. It ends with "All well." or the number o
 What is tested before each change merges: the server's own tests restore a backup into a fresh
 server and read a draft back (`server/test/backup-restore.test.js`), `tests/deploy-script.test.js` runs
 `deploy.sh` against stand-ins for Docker and the site (each command: a good upgrade, nothing new,
-local changes, a missing or unopenable backup, a failing check with the way back, rollback,
+local changes, a missing or unopenable backup, a failing check with the way back, a rebuild
+that changed nothing but the image ids, a container left on an older image, rollback,
 `--dry-run`, status with all well and with problems, backup, logs), and CI's "Deploy" job runs
 `deploy/smoke.sh`, which builds the image, starts Compose with Caddy, checks health over HTTPS
-and the `listening` line, makes the first admin invitation, backs up and restores; then starts
+and the `listening` line, rebuilds with nothing changed and checks the running images still match,
+makes the first admin invitation, backs up and restores; then starts
 it again behind a throwaway Traefik on the host network with `compose.traefik.yml`, as on the
 KVM4, and checks health there. Both times it checks that a client can't forge its address
 (`X-Forwarded-For`) to get round the sign-in limit: the server counts the address the proxy saw.

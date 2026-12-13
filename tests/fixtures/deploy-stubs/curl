@@ -1,6 +1,7 @@
 #!/bin/sh
 # A stub `curl` for tests/deploy-script.test.js: answers https://<domain>/, /api/health and
-# /api/session as STUB_* says, and logs each call to $STUB_LOG.
+# /api/session as STUB_* says, and Docker's API for an image's platform images (the docker stub's
+# m1 and an attestation), and logs each call to $STUB_LOG.
 echo "curl $*" >> "$STUB_LOG"
 out=""
 format=""
@@ -9,13 +10,16 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -o) out=$2; shift ;;
     -w) format=$2; shift ;;
-    --max-time) shift ;;
-    https://*) url=$1 ;;
+    --max-time | --unix-socket) shift ;;
+    https://* | http://docker/*) url=$1 ;;
   esac
   shift
 done
 reply() { if [ -n "$out" ]; then cat > "$out"; else cat; fi; }
 case "$url" in
+  "http://docker/images/write_on-"*":local/json?manifests=1")
+    service=${url#http://docker/images/write_on-}; service=${service%%:*}
+    printf '{"Id":"sha256:new%s","Manifests":[{"ID":"sha256:m1%s","Descriptor":{},"Available":true,"Kind":"image"},{"ID":"sha256:att%s","Kind":"attestation"}]}' "$service" "$service" "$service" ;;
   */api/health)
     if [ "${STUB_HEALTH:-ok}" = fail ]; then echo "curl: (22) The requested URL returned error: 502" >&2; exit 22; fi
     printf '{"status":"ok","version":"1.2.3"}' | reply ;;
