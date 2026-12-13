@@ -427,3 +427,27 @@ test('a figure on a claim card is asked “compared with what?” there, not on 
   assert.deepEqual(list[0].matches, ['0.3 ACH']);
   assert.equal(CLAIMS[1].question, '“0.3 ACH”: where is it from?', 'the claim itself is left as it was');
 });
+
+// Writing help, item 3 (issue #22): the rhythm view's repeated openers are Lab questions in their
+// own lens, one card a paragraph, Show me as the remedy.
+test('a paragraph’s repeated openers are one rhythm card that asks each question, with Show me and a legend line', function () {
+  var rhythm = [
+    { blockId: 'p2', words: 'I', from: 0, to: 2, question: '“I” opens 3 sentences in a row: is the repeat meant?' },
+    { blockId: 'p2', words: 'So', from: 4, to: 5, question: '“So” opens 2 sentences in a row: is the repeat meant?' },
+    { blockId: 'p3', words: 'The council', from: 0, to: 1, question: '“The council” opens 2 sentences in a row: is the repeat meant?' }
+  ];
+  var list = Lab.worthALook(Lab.collect({ rhythm: rhythm }), BLOCKS, {});
+  assert.equal(list.length, 2);
+  assert.equal(list[0].lens, 'rhythm');
+  assert.equal(list[0].kind, 'opener');
+  assert.equal(list[0].paragraph, 3);
+  assert.deepEqual(list[0].matches, ['I', 'So']);
+  assert.equal(list[0].description, '“I” opens 3 sentences in a row: is the repeat meant? “So” opens 2 sentences in a row: is the repeat meant?');
+  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'an opener is a question: never a rewrite');
+  assert.equal(list[0].key, 'rhythm:opener|p2|I,So');
+  assert.match(Lab.legend(['rhythm'])[0].text, /^Rhythm: /);
+  assert.equal(Lab.legend(['rhythm'])[0].className, 'wo-lens-rhythm');
+  var ignored = {};
+  ignored[list[0].key] = true;
+  assert.equal(Lab.worthALook(Lab.collect({ rhythm: rhythm }), BLOCKS, ignored).length, 1);
+});
