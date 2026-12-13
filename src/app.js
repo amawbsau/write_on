@@ -381,6 +381,8 @@
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
+  var SAVE_STATUS_EVERY_MS = 15000; // how often "Saved 5 minutes ago" is said again (slice U10)
+
   /**
    * The save status beside the title (slice U1, logic in Toolbar.saveStatus): calm while all is
    * well, one muted state whose words are still read out; forward only when the writer should act.
@@ -388,8 +390,8 @@
   function renderSaveStatus() {
     var statusEl = el('saveStatus');
     var save = state.saveShown;
-    var shown = Toolbar.saveStatus(save, state.syncShown);
-    statusEl.textContent = shown.text;
+    var shown = Toolbar.saveStatus(save, state.syncShown, Date.now());
+    if (statusEl.textContent !== shown.text) statusEl.textContent = shown.text;
     var tip = el('saveStatusTip');
     tip.innerHTML = '';
     shown.detail.forEach(function (line) {
@@ -406,8 +408,9 @@
     syncFocusSaved();
   }
 
-  function showSave(saveState, text, title) {
-    state.saveShown = { state: saveState, text: text, title: title || '' };
+  /** `more` adds to a save the status says in plain time (slice U10): { at, file }. */
+  function showSave(saveState, text, title, more) {
+    state.saveShown = Object.assign({ state: saveState, text: text, title: title || '' }, more);
     renderSaveStatus();
   }
 
@@ -442,7 +445,8 @@
       state.saveFailed = false;
       showSave(localOk ? 'saved' : 'recovery', doc && doc.filePath
         ? baseName(doc.filePath)
-        : (localOk ? 'Saved locally' : 'Saved to recovery store'), localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.');
+        : (localOk ? 'Saved locally' : 'Saved to recovery store'), localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.',
+      { at: Date.now(), file: doc && doc.filePath ? baseName(doc.filePath) : '' });
       syncScriptableState();
       syncSoon();
       return true;
@@ -5899,6 +5903,12 @@
         ev.stopPropagation();
         activateAltOptionInPlace(idx);
       });
+      // Return in a word's or a sentence's take opens the new take line (slice U10); a paragraph's
+      // take is a textarea, where Return still breaks the line.
+      if (target.mode !== 'block') {
+        input.addEventListener('keydown', returnToNewTake);
+        input.addEventListener('beforeinput', returnToNewTake);
+      }
       input.addEventListener('input', function () {
         if (target.mode === 'block') autoSizeAltTextarea(input);
         else input.size = Math.max(3, input.value.length + 1);
@@ -5970,6 +5980,36 @@
       autoSizeAllAltTextareas();
     }
     positionAltPopover();
+  }
+
+  /**
+   * Whether `ev`, in a take, is a Return (slice U10, Alternatives.isReturn). A held Enter's keydown
+   * is noted until its line break's beforeinput, which follows in the same task, has passed.
+   */
+  function takeReturn(ev) {
+    if (ev.type === 'keydown' && Alternatives.heldEnter(ev)) {
+      state.heldEnter = true;
+      setTimeout(function () { state.heldEnter = false; }, 0);
+    }
+    return Alternatives.isReturn(ev, state.heldEnter);
+  }
+
+  /** Return in a word's or a sentence's take: the caret goes to the new take line under the takes. */
+  function returnToNewTake(ev) {
+    if (!takeReturn(ev)) return;
+    ev.preventDefault();
+    el('altNewInput').focus();
+  }
+
+  /**
+   * Return on the new take line adds it (slice U10). Done here, not left to the form: Safari's
+   * on-screen keyboard may send only a beforeinput, and in Midnight blue the form's buttons are
+   * hidden, so the browser's own submit on Return can't be counted on.
+   */
+  function returnAddsTake(ev) {
+    if (!takeReturn(ev)) return;
+    ev.preventDefault();
+    el('altAddForm').dispatchEvent(new Event('submit', { cancelable: true }));
   }
 
   /** The words of the sentence either side of a take, read but not edited. */
@@ -14115,6 +14155,8 @@
     el('altNewInput').addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' || ev.key === 'Enter') clearTakePreview();
     });
+    el('altNewInput').addEventListener('keydown', returnAddsTake);
+    el('altNewInput').addEventListener('beforeinput', returnAddsTake);
     el('altAddForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       clearTakePreview();
@@ -15366,6 +15408,8 @@
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    // "Saved 5 minutes ago" moves on by itself (slice U10).
+    setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
     // After midnight the bar starts again: check the day whenever the page comes back.
     document.addEventListener('visibilitychange', renderGoalBar);
     window.addEventListener('focus', renderGoalBar);

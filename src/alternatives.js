@@ -143,6 +143,24 @@
     return ai || (offline || []).length > 0;
   }
 
+  var RETURN_INPUTS = { insertLineBreak: true, insertParagraph: true };
+
+  /** Enter with Shift, Mod or Alt held: a line break or Keep, not a Return (slice U10). */
+  function heldEnter(ev) {
+    return ev.key === 'Enter' && Boolean(ev.shiftKey || ev.metaKey || ev.ctrlKey || ev.altKey);
+  }
+
+  /**
+   * Whether an event is a Return in a take (slice U10): a plain Enter keydown, or, from Safari's
+   * on-screen keyboard, which may send no usable keydown, a beforeinput asking for a line break,
+   * unless `held` says it follows a held Enter's keydown. Never the Return that ends a composition.
+   */
+  function isReturn(ev, held) {
+    if (!ev || ev.isComposing) return false;
+    if (ev.type === 'beforeinput') return !held && RETURN_INPUTS[ev.inputType] === true;
+    return ev.key === 'Enter' && ev.keyCode !== 229 && !heldEnter(ev);
+  }
+
   var WriteOnAlternatives = {
     GAP: GAP,
     MARGIN: MARGIN,
@@ -156,7 +174,9 @@
     keepLabel: keepLabel,
     scopeTitle: scopeTitle,
     typedPreview: typedPreview,
-    canSuggest: canSuggest
+    canSuggest: canSuggest,
+    isReturn: isReturn,
+    heldEnter: heldEnter
   };
 
   root.WriteOnAlternatives = WriteOnAlternatives;

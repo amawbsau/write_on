@@ -86,13 +86,53 @@ test('where the keyboard resizes the page (Chromium on Android), the bar is not 
 test('while all is well the save status is calm, with its words kept for screen readers', function () {
   assert.deepEqual(Toolbar.saveStatus({ state: 'saving', text: 'Saving…', title: '' }, null),
     { tone: 'calm', text: 'Saving…', title: '', act: null, detail: ['Saving…'] });
-  assert.deepEqual(Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '' }, { status: 'ok', waiting: false, kept: [] }),
-    { tone: 'calm', text: 'Saved locally', title: '', act: null, detail: ['Saved locally', 'Synced to your account'] });
+  var now = new Date(2026, 11, 13, 21, 30).getTime();
+  assert.deepEqual(Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '', at: now - 5000 }, { status: 'ok', waiting: false, kept: [], at: new Date(now - 1000) }, now),
+    { tone: 'calm', text: 'Saved just now', title: '', act: null, detail: ['Saved just now'] }, 'signed in and synced, sync isn\'t mentioned (U10)');
   var syncFailedOnce = Toolbar.saveStatus({ state: 'saved', text: 'notes.md', title: '' }, { status: 'failed', waiting: true, kept: [] });
   assert.equal(syncFailedOnce.tone, 'calm', 'a sync that will try again by itself asks nothing of the writer');
   assert.equal(Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '' }, { status: 'offline', waiting: false, kept: [] }).tone, 'calm',
     'offline with nothing waiting is calm');
   assert.equal(Toolbar.saveStatus(undefined, undefined).tone, 'calm');
+});
+
+// Slice U10 (the owner, 13 December 2026): one short line in plain time, in every theme.
+test('the save status says when, in plain time: just now, minutes ago, at a time, on a day', function () {
+  var now = new Date(2026, 11, 13, 21, 30, 0).getTime();
+  var MIN = 60000;
+  function said(at) {
+    return Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '', at: at }, null, now);
+  }
+  assert.equal(said(now).text, 'Saved just now');
+  assert.equal(said(now - 59999).text, 'Saved just now', 'under a minute');
+  assert.equal(said(now - MIN).text, 'Saved 1 minute ago');
+  assert.equal(said(now - 5 * MIN - 30000).text, 'Saved 5 minutes ago');
+  assert.equal(said(now - 59 * MIN).text, 'Saved 59 minutes ago');
+  assert.equal(said(new Date(2026, 11, 13, 20, 20).getTime()).text, 'Saved at 20:20', 'an hour or more, the time');
+  assert.equal(said(new Date(2026, 11, 13, 8, 5).getTime()).text, 'Saved at 08:05');
+  assert.equal(said(new Date(2026, 11, 12, 21, 20).getTime()).text, 'Saved on 12 Dec at 21:20', 'another day, its date');
+  assert.equal(said(new Date(2026, 0, 3, 9, 0).getTime()).text, 'Saved on 3 Jan at 09:00');
+  assert.equal(said(now + 5 * MIN).text, 'Saved just now', 'a clock that ran ahead');
+  assert.deepEqual(said(now - 5 * MIN).detail, ['Saved 5 minutes ago'], 'the popout says the same one line');
+  assert.equal(Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '' }, null, now).text, 'Saved', 'no time known: just saved');
+});
+
+test('a draft kept in a file names it, in the same plain time', function () {
+  var now = new Date(2026, 11, 13, 21, 30).getTime();
+  var save = { state: 'saved', text: 'notes.md', title: '', at: now - 3 * 60000, file: 'notes.md' };
+  assert.equal(Toolbar.saveStatus(save, null, now).text, 'Saved to notes.md 3 minutes ago');
+});
+
+test('saved here but not yet synced says so, in one line', function () {
+  var now = new Date(2026, 11, 13, 21, 30).getTime();
+  var save = { state: 'saved', text: 'Saved locally', title: '', at: now - 2000 };
+  var pending = Toolbar.saveStatus(save, { status: 'ok', waiting: false, kept: [], at: new Date(now - 60000) }, now);
+  assert.deepEqual(pending, { tone: 'calm', text: 'Saved on this device, not yet synced', title: '', act: null, detail: ['Saved on this device, not yet synced'] },
+    'saved after the last pass: a sync pending');
+  assert.equal(Toolbar.saveStatus(save, { status: 'failed', waiting: true, kept: [], at: new Date(now) }, now).text, 'Saved on this device, not yet synced',
+    'a pass that failed and will try again');
+  assert.equal(Toolbar.saveStatus(save, { status: 'ok', waiting: false, kept: [], at: new Date(now - 1000) }, now).text, 'Saved just now', 'synced since');
+  assert.equal(Toolbar.saveStatus(save, { status: 'offline', waiting: false, kept: [], at: new Date(now) }, now).text, 'Saved just now', 'offline with nothing waiting');
 });
 
 test('a failed save or a full store comes forward, the failure first', function () {
@@ -138,16 +178,16 @@ test('the caret stays in view: scrolled just enough, with a margin, below the to
   assert.equal(Toolbar.caretScroll({ top: 100, bottom: 400 }, { top: 58, bottom: 200 }, 40), 240, 'too tall to fit: its foot wins');
 });
 
-test('the calm dot\'s popout says where the draft is saved and when it last synced (U1, the desktop as the phone)', function () {
-  var saved = { state: 'saved', text: 'Saved locally', title: '' };
-  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'ok', kept: [], at: new Date(2026, 11, 13, 9, 5) }).detail,
-    ['Saved locally', 'Synced to your account at 09:05']);
-  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'failed', kept: [] }).detail,
-    ['Saved locally', 'Not synced just now; it will try again by itself']);
-  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'offline', waiting: false, kept: [] }).detail,
-    ['Saved locally', 'Offline, with nothing waiting to sync']);
-  assert.deepEqual(Toolbar.saveStatus(saved, null).detail, ['Saved locally'], 'not signed in: no sync line');
-  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'odd', kept: [] }).detail, ['Saved locally']);
+test('the calm dot\'s popout says the same one line as the status (U1\'s popout, U10\'s one line, the desktop as the phone)', function () {
+  var now = new Date(2026, 11, 13, 9, 10).getTime();
+  var saved = { state: 'saved', text: 'Saved locally', title: '', at: new Date(2026, 11, 13, 9, 4).getTime() };
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'ok', kept: [], at: new Date(2026, 11, 13, 9, 5) }, now).detail,
+    ['Saved 6 minutes ago'], 'synced: sync isn\'t mentioned');
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'failed', kept: [] }, now).detail,
+    ['Saved on this device, not yet synced']);
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'offline', waiting: false, kept: [] }, now).detail, ['Saved 6 minutes ago']);
+  assert.deepEqual(Toolbar.saveStatus(saved, null, now).detail, ['Saved 6 minutes ago'], 'not signed in');
+  assert.deepEqual(Toolbar.saveStatus(saved, { status: 'odd', kept: [] }, now).detail, ['Saved 6 minutes ago']);
   var full = Toolbar.saveStatus({ state: 'recovery', text: 'Saved to recovery store', title: '' }, null);
   assert.deepEqual(full.detail, ['Saved to recovery store'], 'a needs-you state without a title explains itself');
 });

@@ -2951,7 +2951,7 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
     await s.page.click('.wo-block[data-type="p"] .wo-editable');
     await s.page.keyboard.press('End');
     await s.page.keyboard.type(' More.');
-    await s.page.waitForFunction(function () { return document.getElementById('saveStatus').textContent === 'Saved locally'; });
+    await s.page.waitForFunction(function () { return document.getElementById('saveStatus').textContent === 'Saved just now'; });
     var dot = await s.page.$eval('#saveStatus', function (n) {
       var r = n.getBoundingClientRect();
       return { w: r.width, h: r.height, size: getComputedStyle(n).fontSize, tip: getComputedStyle(document.getElementById('saveStatusTip')).display };
@@ -2966,7 +2966,7 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
         statusBottom: document.getElementById('saveStatus').getBoundingClientRect().bottom };
     });
     assert.equal(tip.shown, 'block');
-    assert.equal(tip.text, 'Saved locally');
+    assert.equal(tip.text, 'Saved just now');
     assert.ok(tip.left >= 0 && tip.right <= tip.vw && tip.top > tip.statusBottom, 'under the dot, on screen: ' + JSON.stringify(tip));
     await s.page.mouse.move(0, 500);
 
