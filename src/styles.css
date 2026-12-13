@@ -232,7 +232,6 @@ html[data-font="alegreya"] .wo-block[data-type="h2"] .wo-editable {
   letter-spacing: 0;
 }
 
-html[data-font="alegreya"] .wo-brand,
 html[data-font="alegreya"] .wo-places-group .wo-btn,
 html[data-font="alegreya"] .wo-stats-pill,
 html[data-font="alegreya"] .wo-drawer-header h2,
@@ -358,19 +357,52 @@ body {
   font-size: 11px;
 }
 
+/* The app's logo (slice U4): the nib in the ink, the cap band, wave and dots in the accent. */
 .wo-brand {
-  font-family: var(--wo-font-sans);
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
   color: var(--wo-ink);
   user-select: none;
   flex-shrink: 0;
-  padding-right: 2px;
+  padding: 0 2px;
 }
 
-.wo-brand-underscore {
-  color: var(--wo-accent);
+.wo-brand-mark {
+  display: block;
+  height: 24px;
+  width: auto;
+  aspect-ratio: 320 / 340;
+}
+
+.wo-brand-nib { fill: currentColor; }
+.wo-brand-accent { stroke: var(--wo-accent); }
+.wo-brand-dot { fill: var(--wo-accent); }
+
+/* In the dark themes the logo blends in, as the bar's icons do (owner, 13 December 2026): the
+ * muted ink and a quieter accent, between 3:1 and 5:1 against the bar. The plain colour first,
+ * for a browser without color-mix. */
+html[data-theme="dark"] .wo-brand,
+html[data-theme="gwilym-dark"] .wo-brand {
+  color: var(--wo-ink-muted);
+  color: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-accent,
+html[data-theme="gwilym-dark"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-dot,
+html[data-theme="gwilym-dark"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
 }
 
 .wo-title-input {
@@ -5558,7 +5590,6 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
 html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
 html[data-theme="jason-midnight"] .wo-mode-btn,
 html[data-theme="jason-midnight"] .wo-title-input,
-html[data-theme="jason-midnight"] .wo-brand,
 html[data-theme="jason-midnight"] .wo-menu-item,
 html[data-theme="jason-midnight"] .wo-menu-item kbd,
 html[data-theme="jason-midnight"] .wo-drawer,
@@ -5577,9 +5608,6 @@ html[data-theme="jason-midnight"] .wo-title-input {
 
 html[data-theme="jason-midnight"] .wo-brand {
   color: var(--wo-ink-muted);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0;
 }
 
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
