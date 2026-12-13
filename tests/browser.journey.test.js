@@ -1375,12 +1375,21 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
             .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
         }
         function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        // What is behind a node: its own and its ancestors' backgrounds down to the first opaque
+        // one, each see-through layer laid over the one under it (Midnight's accent wash is 14 %).
         function background(node) {
+          var layers = [];
           for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+            var v = (getComputedStyle(n).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+            var alpha = v.length > 3 ? v[3] : 1;
+            if (alpha > 0) layers.push({ rgb: v.slice(0, 3), a: alpha });
+            if (alpha === 1) break;
           }
-          return 'rgb(255, 255, 255)';
+          var under = [255, 255, 255];
+          for (var i = layers.length - 1; i >= 0; i -= 1) {
+            under = under.map(function (u, k) { return layers[i].rgb[k] * layers[i].a + u * (1 - layers[i].a); });
+          }
+          return 'rgb(' + under.join(', ') + ')';
         }
         function fits(node) {
           var r = node.getBoundingClientRect();
