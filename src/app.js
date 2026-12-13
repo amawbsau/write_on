@@ -55,6 +55,7 @@
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var ReadersReport = globalThis.WriteOnReadersReport;
+  var AiOptions = globalThis.WriteOnAiOptions;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -136,6 +137,8 @@
       snapshotKeepDays: 0,
       // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
       aiFeedbackOnly: false,
+      // AI options (issue #42, CM11): the proof shelf and customer words are sent only once turned on.
+      aiSendShelves: false,
       // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
       skimView: false,
       // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
@@ -202,6 +205,8 @@
     labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     readerReport: null, // the last reader's report, { docId, saying, comments } (not stored)
     readerAsking: false,
+    aiReaders: null, // the last sceptic's or persona's report, { docId, kind, saying, comments } (not stored)
+    aiAsking: false,
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -512,6 +517,7 @@
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
+    state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.skimView = state.settings.skimView === true;
     state.settings.reviewNotes = MarginNotes.style(state.settings.reviewNotes);
     state.settings.reviewPen = MarginNotes.pen(state.settings.reviewPen);
@@ -8078,6 +8084,166 @@
     return report;
   }
 
+  /* --------------------------------------------------------------------------
+   * AI-key options (issue #42, CM11; src/ai-options.js): more headline takes, a sceptic's
+   * objections and the brief's reader. Each is sent only when the author asks, only while the
+   * draft has the checks on and an AI provider is set up; the draft's shown words and its brief
+   * go, and the proof shelf and customer words only while Settings, AI says to send them. Answers
+   * are kept for this session only, never stored; nothing joins the draft until the author adds it.
+   * ------------------------------------------------------------------------*/
+
+  var aiTakes = { blockId: null, takes: [], asking: false };
+  var TAKES_FEEDBACK_ONLY = 'AI gives feedback only is on (Settings, AI), so the AI proposes no takes.';
+
+  function aiParams(maxTokens) {
+    return {
+      provider: state.settings.provider,
+      apiKey: aiKeyParam(),
+      model: state.settings.model,
+      baseUrl: state.settings.baseUrl,
+      maxTokens: maxTokens
+    };
+  }
+
+  /** The brief as the AI options read it, or null while the draft has the checks off. */
+  function aiBrief() {
+    return Brief.forChecks(ensureDocMeta(activeDoc()));
+  }
+
+  function aiTakeItem(text) {
+    var li = document.createElement('li');
+    li.className = 'wo-shelf-item';
+    var span = document.createElement('span');
+    span.textContent = text;
+    var add = ideaButton('Add as a take', 'wo-btn-ghost wo-btn-xs', function () {
+      addTake(text);
+      aiTakes.takes = aiTakes.takes.filter(function (t) { return t !== text; });
+      renderWorkshop();
+    });
+    add.setAttribute('aria-label', 'Add “' + text + '” as a take');
+    li.appendChild(span);
+    li.appendChild(add);
+    return li;
+  }
+
+  /** The AI's takes for this heading, each to add; while feedback only is on, it says why there are none. */
+  function renderAiTakes(blk) {
+    var list = el('ideasAiTakesList');
+    list.innerHTML = '';
+    var off = FeedbackOnly.isOn(state.settings);
+    el('ideasAiTakesBtn').disabled = off || aiTakes.asking;
+    var status = el('ideasAiTakesStatus');
+    if (off) {
+      status.textContent = TAKES_FEEDBACK_ONLY;
+      return;
+    }
+    if (status.textContent === TAKES_FEEDBACK_ONLY) status.textContent = '';
+    if (aiTakes.blockId !== blk.id) return;
+    aiTakes.takes.forEach(function (t) { list.appendChild(aiTakeItem(t)); });
+  }
+
+  /** Ask the author's AI provider for more takes on the workshop's heading. */
+  async function askAiTakes() {
+    var blk = workshopBlock();
+    var brief = aiBrief();
+    if (!blk || !brief || aiTakes.asking || FeedbackOnly.isOn(state.settings)) return null;
+    if (!aiReady()) {
+      el('ideasAiTakesStatus').textContent = 'Choose an AI provider and its key in Settings, AI: the takes come from your provider.';
+      return null;
+    }
+    var existing = blk.variants.map(function (v) { return Core.resolveInlineClean(v); });
+    var prompt = AiOptions.headlinePrompts({ takes: existing, brief: brief, paragraphs: plainParagraphs(activeDoc()) });
+    aiTakes.asking = true;
+    renderWorkshop();
+    el('ideasAiTakesStatus').textContent = 'Asking your AI provider…';
+    var res = null;
+    var failed = '';
+    try {
+      res = AiOptions.headlines(await Core.requestAiText(aiParams(600), prompt.system, prompt.user, aiTransport()),
+        existing, FeedbackOnly.isOn(state.settings));
+    } catch (err) {
+      failed = (err && err.message) || 'error';
+    }
+    aiTakes.asking = false;
+    if (res) Object.assign(aiTakes, { blockId: blk.id, takes: res.takes });
+    el('ideasAiTakesStatus').textContent = '';
+    renderWorkshop();
+    showToast(failed ? 'The AI didn’t answer (' + failed + ')' : AiOptions.headlinesNote(res));
+    return res;
+  }
+
+  var AI_READER_TITLES = { sceptic: 'A sceptic’s objections', persona: 'The brief’s reader: ' };
+
+  /** The sceptic's or persona's report on the active draft, found again in the draft as it is now. */
+  function renderAiReaders() {
+    var doc = activeDoc();
+    var r = state.aiReaders;
+    var mine = Boolean(doc && r && r.docId === doc.id);
+    var who = AiOptions.persona(aiBrief());
+    el('aiPersonaBtn').textContent = who ? 'Read as: ' + who : 'The brief’s reader';
+    el('aiScepticBtn').disabled = state.aiAsking;
+    el('aiPersonaBtn').disabled = state.aiAsking;
+    el('aiReadersBody').classList.toggle('wo-hidden', !mine);
+    var list = el('aiReadersList');
+    list.innerHTML = '';
+    if (!mine) return;
+    var placed = ReadersReport.place(r.comments, plainParagraphs(doc));
+    el('aiReadersTitle').textContent = AI_READER_TITLES[r.kind] + (r.kind === 'persona' ? r.persona : '');
+    el('aiReadersSaying').textContent = r.saying;
+    placed.comments.forEach(function (c) { list.appendChild(readerItem(c)); });
+  }
+
+  function aiReaderPrompts(kind, brief, paragraphs) {
+    var shelves = AiOptions.shelvesFor(state.settings);
+    var ctx = { brief: brief, paragraphs: paragraphs, shelves: shelves };
+    return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
+  }
+
+  function aiReaderBlocked(kind, brief) {
+    if (!aiReady()) return 'Choose an AI provider and its key in Settings, AI: the report comes from your provider.';
+    if (kind === 'persona' && !AiOptions.persona(brief)) return 'Say who it’s for in the brief first: the reader reads as them.';
+    return '';
+  }
+
+  /** Ask the author's AI provider to read the active draft as a sceptic or as the brief's reader. */
+  async function askAiReader(kind) {
+    var doc = activeDoc();
+    var brief = aiBrief();
+    if (!doc || !brief || state.aiAsking) return null;
+    var blocked = aiReaderBlocked(kind, brief);
+    el('aiReadersStatus').textContent = blocked;
+    if (blocked) return null;
+    var paragraphs = plainParagraphs(doc);
+    var prompt = aiReaderPrompts(kind, brief, paragraphs);
+    state.aiAsking = true;
+    renderAiReaders();
+    el('aiReadersStatus').textContent = 'Asking your AI provider…';
+    var report = null;
+    var failed = '';
+    try {
+      var parsed = ReadersReport.parse(await Core.requestAiText(aiParams(1500), prompt.system, prompt.user, aiTransport()));
+      var clean = parsed && FeedbackOnly.report(parsed);
+      report = clean && ReadersReport.pin(clean, paragraphs);
+      if (report) report.wordingCut += clean.dropped;
+    } catch (err) {
+      failed = (err && err.message) || 'error';
+    }
+    state.aiAsking = false;
+    if (report) {
+      state.aiReaders = { docId: doc.id, kind: kind, persona: AiOptions.persona(brief), saying: report.saying, comments: report.comments };
+    }
+    el('aiReadersStatus').textContent = '';
+    renderAiReaders();
+    showToast(failed ? 'The AI didn’t answer (' + failed + '): the report is as it was' : AiOptions.reportNote(kind, report));
+    return report;
+  }
+
+  function wireAiOptions() {
+    el('ideasAiTakesBtn').addEventListener('click', askAiTakes);
+    el('aiScepticBtn').addEventListener('click', function () { askAiReader('sceptic'); });
+    el('aiPersonaBtn').addEventListener('click', function () { askAiReader('persona'); });
+  }
+
   /** The palette's "Reader's report": the Lab opens at the fold, and the report is asked for. */
   function openReadersReport() {
     if (!state.labOpen) toggleLabDrawer(true);
@@ -8244,6 +8410,7 @@
     list.classList.toggle('wo-hidden', rows.length === 0);
     renderBackedClaims(meta, on);
     renderYouWeMeter(on);
+    if (on) renderAiReaders();
     el('labIdeasBtn').classList.toggle('wo-hidden', !on);
   }
 
@@ -8469,6 +8636,7 @@
     body.innerHTML = '';
     el('ideasTakesWrap').classList.toggle('wo-hidden', !blk);
     el('ideasTakeForm').classList.toggle('wo-hidden', !blk);
+    el('ideasAiTakes').classList.toggle('wo-hidden', !blk);
     if (!blk) {
       el('ideasWorkshopNote').textContent = 'Add a heading to the draft first: the workshop works on its takes.';
       return;
@@ -8477,6 +8645,7 @@
     var rows = PromptCards.takes(clean, blk.activeVariant, { claims: takeHasClaim });
     el('ideasWorkshopNote').textContent = PromptCards.workshopNote(rows.length);
     rows.forEach(function (r, i) { body.appendChild(takeRow(r, i)); });
+    renderAiTakes(blk);
   }
 
   function headingChanged(blk) {
@@ -8792,6 +8961,7 @@
       ev.preventDefault();
       if (addTake(el('ideasTakeInput').value)) el('ideasTakeInput').value = '';
     });
+    wireAiOptions();
     wireShelves();
   }
 
@@ -12682,6 +12852,7 @@
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
+    el('settingAiSendShelves').checked = state.settings.aiSendShelves;
     el('settingSkimView').checked = state.settings.skimView;
     el('settingReviewNotes').value = state.settings.reviewNotes;
     el('settingReviewPen').value = state.settings.reviewPen;
@@ -13896,6 +14067,10 @@
     });
     el('settingAiFeedbackOnly').addEventListener('change', function (e) {
       state.settings.aiFeedbackOnly = e.target.checked;
+      saveSettings();
+    });
+    el('settingAiSendShelves').addEventListener('change', function (e) {
+      state.settings.aiSendShelves = e.target.checked;
       saveSettings();
     });
     el('settingSkimView').addEventListener('change', function (e) {
@@ -15677,6 +15852,8 @@
     runCommand: runCommand,
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,
+    askAiTakes: askAiTakes,
+    askAiReader: askAiReader,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,

@@ -8154,3 +8154,33 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   right: 60px;
   transform: translateY(-50%);
 }
+
+/* AI-key options (issue #42, CM11): asked for only when the author chooses. The readers sit
+ * under the Marketing meter; the AI's takes under the author's own on the Headlines tab. */
+.wo-ai-readers {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-ai-readers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wo-ideas-ai-takes {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.wo-ideas-ai-takes > .wo-btn {
+  justify-self: start;
+}
+
+.wo-ideas-ai-takes .wo-ideas-small:empty {
+  display: none;
+}
