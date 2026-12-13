@@ -41,6 +41,7 @@
   var ViewMode = globalThis.WriteOnViewMode;
   var Skim = globalThis.WriteOnSkim;
   var MarginNotes = globalThis.WriteOnMarginNotes;
+  var ShowWords = globalThis.WriteOnShowWords;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
@@ -154,6 +155,8 @@
     craftRepeats: false,
     // Where each used-often card's Show me last went, by the card's key.
     usedOftenShown: {},
+    shownWords: null,
+    shownWordsTimer: null,
     // The sentences stumbled on while listening (writing help item 7), by draft, for this session.
     keptStumbles: {},
     activeLabLenses: [],
@@ -7137,10 +7140,16 @@
    * Place 3: The Lab, Style Guides Copy Desk, Lab Guide & Craft Lenses
    * ------------------------------------------------------------------------*/
 
-  function focusAndPulseBlock(blockId) {
+  /** A paragraph scrolled to the middle of the page; null when it isn't on the page. */
+  function scrollToBlock(blockId) {
     var blkEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    if (blkEl && typeof blkEl.scrollIntoView === 'function') blkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return blkEl;
+  }
+
+  function focusAndPulseBlock(blockId) {
+    var blkEl = scrollToBlock(blockId);
     if (!blkEl) return;
-    if (typeof blkEl.scrollIntoView === 'function') blkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     blkEl.classList.add('is-pulse');
     setTimeout(function () {
       blkEl.classList.remove('is-pulse');
@@ -7383,7 +7392,9 @@
         });
         acts.appendChild(synBtn);
       });
-      acts.appendChild(labButton('Show me', 'wo-btn-outline', function () { focusAndPulseBlock(ec.secondBlockId); }));
+      acts.appendChild(labButton('Show me', 'wo-btn-outline', function () {
+        showLabFinding({ kind: 'nearEcho', matches: [ec.word], blockId: ec.secondBlockId, alsoIn: [ec.firstBlockId] });
+      }));
 
       card.addEventListener('click', function () {
         focusAndPulseBlock(ec.secondBlockId);
@@ -7448,15 +7459,148 @@
     }).items;
   }
 
-  /** Show me: a finding's paragraph, or for one in several (used often), the next of them each time. */
+  /**
+   * Show me: a finding's paragraph, or for one in several (used often), the next of them each time.
+   * A finding about repeated words marks the words (slice U8); any other pulses the paragraph.
+   */
   function showLabFinding(f) {
-    if (!f.blockIds) {
-      focusAndPulseBlock(f.blockId);
-      return;
+    var target = f.blockId;
+    if (f.blockIds) {
+      target = Repeats.nextPlace(f, state.usedOftenShown[f.key]);
+      state.usedOftenShown[f.key] = target;
     }
-    var next = Repeats.nextPlace(f, state.usedOftenShown[f.key]);
-    state.usedOftenShown[f.key] = next;
-    focusAndPulseBlock(next);
+    if (markShownWords(f, target)) scrollToBlock(target);
+    else focusAndPulseBlock(target);
+  }
+
+  /* --------------------------------------------------------------------------
+   * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
+   * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
+   * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
+   * A where it hasn't (the fill alone). An overlay: the text and what is stored are untouched. The
+   * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
+   * ------------------------------------------------------------------------*/
+
+  /** Mark f's words, with target the paragraph shown; false when f names no words or none are on the page. */
+  function markShownWords(f, target) {
+    clearShownWords();
+    var words = ShowWords.wordsFor(f);
+    if (!words) return false;
+    state.shownWords = { finding: f, words: words, target: target };
+    if (!drawShownWords()) {
+      clearShownWords();
+      return false;
+    }
+    state.shownWordsTimer = setTimeout(clearShownWords, ShowWords.LASTS);
+    return true;
+  }
+
+  function clearShownWords() {
+    clearTimeout(state.shownWordsTimer);
+    state.shownWordsTimer = null;
+    state.shownWords = null;
+    el('shownWords').innerHTML = '';
+    el('shownWords').removeAttribute('data-layout');
+  }
+
+  /** Each occurrence's rects, a rect a line, relative to origin, in one paragraph's editable. */
+  function occurrenceRects(editable, words, origin) {
+    var nodes = textNodesOf(editable);
+    var texts = nodes.map(function (t) { return t.nodeValue; });
+    var text = texts.join('');
+    var found = [];
+    words.words.forEach(function (w) { found = found.concat(ShowWords.occurrences(text, w, words.opener)); });
+    return found.map(function (o) {
+      var start = ShowWords.point(texts, o.start, true);
+      var end = ShowWords.point(texts, o.end);
+      var range = document.createRange();
+      range.setStart(nodes[start.node], start.offset);
+      range.setEnd(nodes[end.node], end.offset);
+      return Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0; })
+        .map(function (r) { return relRect(r, origin); });
+    }).filter(function (rects) { return rects.length; });
+  }
+
+  /** The marked paragraphs on the page: each one's id, text left and occurrences' rects. */
+  function shownWordsPlaces(shown, origin) {
+    return ShowWords.places(shown.finding).map(function (id) {
+      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + id + '"] .wo-editable');
+      if (!editable || !editable.getClientRects().length) return null;
+      var box = editable.getBoundingClientRect();
+      var rails = editable.closest('.wo-block').querySelectorAll('.wo-cadence-rail');
+      var left = ShowWords.edge(box.left, Array.prototype.map.call(rails, function (r) { return r.getBoundingClientRect().left; }));
+      return { id: id, edge: left, left: left - origin.left, found: occurrenceRects(editable, shown.words, origin) };
+    }).filter(function (p) { return p && p.found.length; });
+  }
+
+  function svgRect(svg, r, className) {
+    var rect = document.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('x', String(r.left - 2));
+    rect.setAttribute('y', String(r.top));
+    rect.setAttribute('width', String(r.right - r.left + 4));
+    rect.setAttribute('height', String(r.bottom - r.top));
+    rect.setAttribute('rx', '3');
+    rect.setAttribute('class', className);
+    svg.appendChild(rect);
+  }
+
+  /** B's note, right-aligned before the bracket at the shown paragraph's first marked line. */
+  function shownWordsNote(box, text, span, room) {
+    var note = document.createElement('p');
+    note.className = 'wo-shown-note';
+    note.textContent = text;
+    note.style.left = (span.left - 30) + 'px';
+    note.style.top = (span.top - 4) + 'px';
+    note.style.maxWidth = Math.max(60, room - 34) + 'px';
+    box.appendChild(note);
+  }
+
+  /** Measure and draw the marks; false when none of the words are on the page. */
+  function drawShownWords() {
+    var box = el('shownWords');
+    var shown = state.shownWords;
+    box.innerHTML = '';
+    if (!shown) return false;
+    var origin = box.getBoundingClientRect();
+    var places = shownWordsPlaces(shown, origin);
+    if (!places.length) return false;
+    var current = places.filter(function (p) { return p.id === shown.target; })[0] || places[0];
+    var room = current.edge - Math.max(0, el('pageContainer').getBoundingClientRect().left);
+    var layout = ShowWords.layout(room);
+    box.setAttribute('data-layout', layout);
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'wo-shown-svg');
+    box.appendChild(svg);
+    var count = 0;
+    places.forEach(function (p) {
+      var rects = [].concat.apply([], p.found);
+      count += p.found.length;
+      rects.forEach(function (r) { svgRect(svg, r, 'wo-shown-fill'); });
+      if (layout === 'A') return;
+      rects.forEach(function (r, i) { svgPath(svg, MarginNotes.circle(r, i + 1), 'wo-shown-circle'); });
+      var span = ShowWords.span(rects, p.left - 6);
+      svgPath(svg, MarginNotes.bracket(span), 'wo-shown-bracket');
+      p.span = span;
+    });
+    if (layout === 'B') shownWordsNote(box, ShowWords.note(shown.words, count), current.span, room);
+    return true;
+  }
+
+  /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */
+  function bindShownWords() {
+    el('editorContainer').addEventListener('input', clearShownWords);
+    document.addEventListener('pointerdown', function () {
+      if (state.shownWords) clearShownWords();
+    }, true);
+    var queued = false;
+    window.addEventListener('resize', function () {
+      if (queued || !state.shownWords) return;
+      queued = true;
+      window.requestAnimationFrame(function () {
+        queued = false;
+        if (state.shownWords && !drawShownWords()) clearShownWords();
+      });
+    });
   }
 
   /** The plain paragraphs less the headings. */
@@ -13522,6 +13666,7 @@
     bindMilestones();
     bindLeftOff();
     bindHandInk();
+    bindShownWords();
     bindStarter();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
@@ -15265,6 +15410,7 @@
     },
     getDoc: activeDoc,
     runCommand: runCommand,
+    showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
