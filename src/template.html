@@ -48,7 +48,11 @@
           aria-label="Document title"
           placeholder="Document title…"
         />
-        <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite">Saved</span>
+        <!-- Slice U1: a quiet dot while all is well, words only when the writer should act; the popout says more. -->
+        <span class="wo-save-wrap">
+          <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite" tabindex="0" aria-describedby="saveStatusTip">Saved</span>
+          <span id="saveStatusTip" class="wo-save-tip" role="tooltip"></span>
+        </span>
       </div>
 
       <div class="wo-topbar-right">
@@ -129,6 +133,7 @@
             <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd></kbd></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
+            <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
             <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25 or 45 minutes"><span>Sprint…</span></button>
             <button id="menuStarter" class="wo-menu-item wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page"><span>Give me a starter…</span></button>
@@ -150,7 +155,8 @@
         </button>
 
         <!-- The hosted app only (src/account.js): shown when Write_On's own server serves the page. -->
-        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, account settings, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
+        <!-- Signed in it is a quiet person icon; the name is in its accessible name and title, and in the dialog (slice U1). -->
+        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, account settings, invitations" aria-haspopup="dialog" aria-controls="accountModal"><svg id="accountBtnIcon" class="wo-icon wo-account-icon wo-hidden" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 17c.8-3.2 3.3-5 6.2-5s5.4 1.8 6.2 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="accountBtnText">Sign in</span></button>
 
         <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -211,6 +217,7 @@
       <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
       <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Outline &amp; reorder</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Read aloud</button>
+      <button id="mobileTimelapseBtn" class="wo-btn wo-btn-ghost" type="button">Time-Lapse</button>
       <div class="wo-mobile-group-label">Insert</div>
       <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Image…</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Equation</button>
