@@ -169,6 +169,12 @@
         return 'Few concrete words: ' + f.concreteWords + ' concrete, ' + f.abstractWords + ' abstract. An example may help.';
       }
     },
+    stumble: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return 'You stumbled here when it was read aloud: ' + quoted(f.matches) + '. Read it again.'; }
+    },
     usedOften: {
       rank: 8,
       remedy: REMEDIES.show,
@@ -202,6 +208,7 @@
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
+    { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -298,6 +305,11 @@
     return { lens: 'repeats', kind: 'usedOften', blockId: r.blockIds[0], match: r.words, severity: 'info', count: r.count, blockIds: r.blockIds };
   }
 
+  /** A sentence the author stumbled on while listening (src/read-aloud.js, writing help item 7). */
+  function fromStumble(s) {
+    return { lens: 'stumbles', kind: 'stumble', blockId: s.blockId, match: s.text, severity: 'info' };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -316,7 +328,9 @@
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
    * about, whose question gains "compared with what?") and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
-   * used often (WriteOnRepeats.find, item 6: one card each). A lens left out adds nothing.
+   * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
+   * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
+   * nothing.
    */
   /** A lens's findings, each made by from; none for a lens left out. */
   function each(lenses, id, from) {
@@ -337,7 +351,7 @@
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat));
+      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];

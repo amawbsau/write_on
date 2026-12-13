@@ -25,6 +25,7 @@ var UNIT = [
   'tests/rhythm.test.js',
   'tests/readability.test.js',
   'tests/repeats.test.js',
+  'tests/read-aloud.test.js',
   'tests/preflight.test.js',
   'tests/notes.test.js',
   'tests/focus-view.test.js',
@@ -105,6 +106,7 @@ var DOM = [
   'tests/jargon.e2e.test.js',
   'tests/rhythm.e2e.test.js',
   'tests/repeats.e2e.test.js',
+  'tests/read-aloud.e2e.test.js',
   'tests/preflight.e2e.test.js',
   'tests/notes.e2e.test.js',
   'tests/readability.e2e.test.js',
@@ -126,7 +128,7 @@ module.exports = {
   // The built write_on.html in jsdom (npm run test:dom): a short smoke set, not the journeys again
   // (docs/adr/0007-run-each-check-once.md).
   SMOKE: ['tests/built-page.smoke.test.js'],
-  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js', 'tests/read-aloud.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']

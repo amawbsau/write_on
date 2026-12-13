@@ -43,6 +43,7 @@ test('Tools lists its tools by plain name first, brand name second', async funct
   assert.deepEqual(itemLabels(ctx.doc.getElementById('toolsMenu')), [
     'Outline & reorder Spine',
     'Read aloud Spoken Ear',
+    'Read from here', // writing help item 7
     'Chain calendar…', // shown only with the chain calendar on (Keep writing K2)
     'Sprint…', // shown only with sprints on (Keep writing K3)
     'Give me a starter…', // shown only with the starter on (Keep writing K6)
