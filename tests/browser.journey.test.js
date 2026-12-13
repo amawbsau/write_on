@@ -385,7 +385,7 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
 
 // Slice U4 (issue #21): the top bar's logo, the pen nib and wave of the app icon, sits in the bar
 // at 22 to 28 px tall in the theme's own colours, and its nib reaches 3:1 against the bar in every
-// theme. On a phone it gives way to the title, as the wordmark did.
+// theme; in the dark themes it is muted, as the bar's icons are, at no more than 5:1. On a phone it gives way to the title, as the wordmark did.
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
   test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all five themes', async function () {
     var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
@@ -402,7 +402,11 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
         await page.waitForSelector('.wo-editable');
         await waitForBoot(page);
         var look = await page.evaluate(function () {
-          function rgba(c) { var v = (c.match(/[\d.]+/g) || []).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; }
+          function rgba(c) {
+            var v = (c.replace(/^color\(srgb/, '').match(/[\d.]+/g) || []).map(Number);
+            var k = /^color\(srgb/.test(c) ? 255 : 1;
+            return [v[0] * k, v[1] * k, v[2] * k, v.length > 3 ? v[3] : 1];
+          }
           function over(top, under) { return top.slice(0, 3).map(function (v, i) { return v * top[3] + under[i] * (1 - top[3]); }).concat([1]); }
           function lum(c) {
             return c.slice(0, 3).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
@@ -426,6 +430,7 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
             height: box.height,
             inside: box.top >= bar.top && box.bottom <= bar.bottom,
             nib: contrast(rgba(getComputedStyle(nib).fill), bg),
+            wave: contrast(rgba(getComputedStyle(brand.querySelector('.wo-brand-accent')).stroke), bg),
             accent: getComputedStyle(brand.querySelector('.wo-brand-accent')).stroke,
             themeAccent: (function () {
               var probe = document.createElement('span');
@@ -445,7 +450,13 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
           assert.ok(look.height >= 22 && look.height <= 28, label + ': 22 to 28 px tall: ' + look.height);
           assert.ok(look.inside, label + ': inside the bar');
           assert.ok(look.nib >= 3, label + ': the nib reaches 3:1 against the bar: ' + look.nib.toFixed(2));
-          assert.equal(look.accent, look.themeAccent, label + ': the wave and cap band are drawn in the theme\'s accent');
+          if (/dark|midnight/.test(themes[t])) {
+            // The owner (13 December 2026): in the dark themes the logo blends in, as the bar's icons do.
+            assert.ok(look.nib <= 5, label + ': the nib is quiet, not bright: ' + look.nib.toFixed(2));
+            assert.ok(look.wave >= 3 && look.wave <= 5, label + ': the wave is the accent, muted: ' + look.wave.toFixed(2));
+          } else {
+            assert.equal(look.accent, look.themeAccent, label + ': the wave and cap band are drawn in the theme\'s accent');
+          }
         }
         assert.deepEqual(errors, []);
       } finally {

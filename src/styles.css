@@ -386,6 +386,33 @@ body {
 .wo-brand-accent { stroke: var(--wo-accent); }
 .wo-brand-dot { fill: var(--wo-accent); }
 
+/* In the dark themes the logo blends in, as the bar's icons do (owner, 13 December 2026): the
+ * muted ink and a quieter accent, between 3:1 and 5:1 against the bar. The plain colour first,
+ * for a browser without color-mix. */
+html[data-theme="dark"] .wo-brand,
+html[data-theme="gwilym-dark"] .wo-brand {
+  color: var(--wo-ink-muted);
+  color: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-accent,
+html[data-theme="gwilym-dark"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-dot,
+html[data-theme="gwilym-dark"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
+}
+
 .wo-title-input {
   border: 1px solid transparent;
   background: transparent;
