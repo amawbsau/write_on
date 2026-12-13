@@ -6,7 +6,9 @@
 // nothing and tells the page what the current version is (W4 keeps both copies). Everything is
 // kept unless the person sets a retention in days; then older versions go, never a draft's
 // current one. Ids are the server's own random tokens; an id that isn't the person's is simply
-// not found, whoever owns it.
+// not found, whoever owns it. A save may carry the draft's own data, `meta` (the page's doc.meta:
+// brief, clear-writing switch, backed claims, images), sealed with its title and text in the same
+// version; absent, it is {}, so older pages and versions stored before it read back unchanged.
 var tokens = require('./tokens.js');
 var HttpError = require('./http.js').HttpError;
 var encryption = require('./encryption.js');
@@ -14,6 +16,9 @@ var createDraftsDb = require('./drafts-db.js').createDraftsDb;
 
 var DAY_MS = 86400000;
 var TITLE_MAX = 1000;
+var MiB = 1024 * 1024;
+var TEXT_MAX = 8 * MiB;
+var META_MAX = 24 * MiB;
 var RETENTION_MAX_DAYS = 36500;
 var RESEAL_BATCH = 500;
 var ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -32,13 +37,28 @@ function checkId(id) {
   return id;
 }
 
-/** The title and text of a save, checked. */
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function tooLarge(value, max) {
+  return Buffer.byteLength(value, 'utf8') > max;
+}
+
+/** The title, text and meta of a save, checked: text up to 8 MiB, meta up to 24 MiB as JSON. */
 function contentOf(request) {
   var title = request.title === undefined ? '' : request.title;
-  if (typeof title !== 'string' || title.length > TITLE_MAX || typeof request.text !== 'string') {
+  var meta = request.meta === undefined ? {} : request.meta;
+  if (typeof title !== 'string' || title.length > TITLE_MAX || typeof request.text !== 'string' || !isObject(meta)) {
     throw new HttpError(400, 'bad_draft');
   }
-  return { title: title, text: request.text };
+  if (tooLarge(request.text, TEXT_MAX) || tooLarge(JSON.stringify(meta), META_MAX)) throw new HttpError(413, 'too_large');
+  return { title: title, text: request.text, meta: meta };
+}
+
+/** A stored version's meta: {} for one saved before drafts carried it. */
+function metaOf(content) {
+  return content.meta || {};
 }
 
 function checkRetention(days) {
@@ -96,7 +116,7 @@ function createDrafts(options) {
   }
 
   return {
-    /** Saves a new draft ({ title, text }) or a new version of one ({ id, base, title, text }). */
+    /** Saves a new draft ({ title, text, meta }) or a new version of one ({ id, base, title, text, meta }). */
     save: function (userId, request) {
       var content = contentOf(request);
       var now = clock();
@@ -112,23 +132,23 @@ function createDrafts(options) {
         return { id: d.id, title: open(userId, d.id, d.head, d.sealed).title, head: d.head, createdAt: d.createdAt, updatedAt: d.updatedAt };
       });
     },
-    /** A draft with its current text. */
+    /** A draft with its current text and meta. */
     read: function (userId, id) {
       var draft = ownDraft(userId, id);
       var content = open(userId, draft.id, draft.head, store.version(userId, draft.id, draft.head).sealed);
-      return { id: draft.id, title: content.title, text: content.text, head: draft.head, createdAt: draft.createdAt, updatedAt: draft.updatedAt };
+      return { id: draft.id, title: content.title, text: content.text, meta: metaOf(content), head: draft.head, createdAt: draft.createdAt, updatedAt: draft.updatedAt };
     },
     /** A draft's versions, newest first, without their text. */
     versions: function (userId, id) {
       return store.versions(userId, ownDraft(userId, id).id);
     },
-    /** One version with its text. */
+    /** One version with its text and meta. */
     version: function (userId, id, versionId) {
       var draft = ownDraft(userId, id);
       var version = store.version(userId, draft.id, checkId(versionId));
       if (!version) throw notFound();
       var content = open(userId, draft.id, version.id, version.sealed);
-      return { id: version.id, draftId: draft.id, parent: version.parent, createdAt: version.createdAt, title: content.title, text: content.text };
+      return { id: version.id, draftId: draft.id, parent: version.parent, createdAt: version.createdAt, title: content.title, text: content.text, meta: metaOf(content) };
     },
     /** Deletes a draft and every version of it. */
     remove: function (userId, id) {
@@ -172,4 +192,4 @@ function createDrafts(options) {
   };
 }
 
-module.exports = { createDrafts: createDrafts };
+module.exports = { createDrafts: createDrafts, BODY_MAX: TEXT_MAX + META_MAX + MiB };

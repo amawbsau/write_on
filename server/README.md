@@ -91,25 +91,37 @@ server's own random tokens and go in the query string, which is never logged.
 | Route | Body | Gives |
 |---|---|---|
 | `GET /api/drafts` | | `{ drafts: [{ id, title, head, createdAt, updatedAt }] }`, newest first, no text |
-| `POST /api/drafts` | `{ title, text }` | 201 `{ draft }`: a new draft, its first version `head` |
-| `POST /api/drafts` | `{ id, base, title, text }` | `{ draft }` with a new `head`; or 409 `{ error: 'conflict', draft }` when `base` isn't the current version, and nothing changes |
-| `GET /api/drafts/draft?id=` | | `{ draft: { id, title, text, head, createdAt, updatedAt } }` |
+| `POST /api/drafts` | `{ title, text, meta }` | 201 `{ draft }`: a new draft, its first version `head` |
+| `POST /api/drafts` | `{ id, base, title, text, meta }` | `{ draft }` with a new `head`; or 409 `{ error: 'conflict', draft }` when `base` isn't the current version, and nothing changes |
+| `GET /api/drafts/draft?id=` | | `{ draft: { id, title, text, meta, head, createdAt, updatedAt } }` |
 | `DELETE /api/drafts/draft?id=` | | `{ deleted: true }`: the draft and every version of it |
 | `GET /api/drafts/versions?id=` | | `{ versions: [{ id, parent, createdAt, chars }] }`, newest first, no text |
 | `DELETE /api/drafts/versions?id=` | | `{ deleted: n }`: every version but the current one |
-| `GET /api/drafts/version?id=&version=` | | `{ version: { id, draftId, parent, createdAt, title, text } }` |
+| `GET /api/drafts/version?id=&version=` | | `{ version: { id, draftId, parent, createdAt, title, text, meta } }` |
 | `DELETE /api/drafts/version?id=&version=` | | `{ deleted: 1 }`; 409 `current_version` for the current one |
 | `GET /api/settings/history` | | `{ retentionDays }`: `null` keeps everything (the default) |
 | `PUT /api/settings/history` | `{ retentionDays }` | `null`, or 1 to 36500 days; older versions go at once and on each save, never a draft's current one |
 
-A save body may be up to 8 MiB; a title up to 1,000 characters. Every save is a version, so to
-wind back the page saves an old version's text as a new one (W5). The rules, each held by a test
+`meta` is the draft's own data, as the page keeps it in `doc.meta` (the brief, the clear-writing
+switch, backed claims, images and later paragraph notes and takes): any JSON object, which the
+server stores and returns as it was given. Leave it out and it is `{}`; versions saved before it
+existed read back with `{}` too, so older pages work unchanged. It is a version's like its text:
+saved with each one, sealed with it, returned by read, version read and the export, and a
+conflict changes it no more than the text. The list leaves it out, as it leaves out the text.
+
+A title may be up to 1,000 characters, the text up to 8 MiB and `meta` up to 24 MiB as JSON
+(413 `too_large` beyond either; 400 `bad_draft` when `meta` isn't an object); the whole body up
+to 33 MiB, so both fit at their limits. `meta` is the larger because images live in it, as data
+URLs: 24 MiB holds a draft's worth of screenshots and photos the page has inserted. A save
+without `meta` stores `{}` for that version, so a page that keeps meta sends it with every save.
+Every save is a version, so to wind back the page saves an old version's text and meta as a new
+one (W5). The rules, each held by a test
 named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
 
 - **Scoped by user**: every query matches the signed-in person's id on the row itself
   (`lib/drafts-db.js`). Another person's draft or version, by its real id or a guess, is 404, the
   same as one that doesn't exist (an update to it is 404 too, never a conflict).
-- **No plain text on disk**: a version's title and text are sealed together; the database file,
+- **No plain text on disk**: a version's title, text and meta are sealed together; the database file,
   its write-ahead log and the logs never hold them.
 
 ## Account and admin
@@ -123,7 +135,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text }] }] }`, newest first |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }] }`, newest first |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
@@ -134,7 +146,7 @@ What they do, and why:
   removed, so nobody locks themselves out; add another first. Recovery codes stay a way back in.
 - **An invitation's id** is the hash the database keeps, never its token: a link can't be shown
   again, only revoked. Revoking deletes the row.
-- **The export** is written a version at a time, never held whole (a draft may be 8 MiB, with
+- **The export** is written a version at a time, never held whole (a draft may be 8 MiB of text and 24 MiB of meta, with
   every version), and is never cached. It holds the text in plain form: it is the person's copy.
 - **Deleting an account** deletes the user, and with them (`ON DELETE CASCADE`) their identities,
   recovery codes, sessions, drafts, versions and history settings; their passkeys are deleted in

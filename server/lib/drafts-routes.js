@@ -5,20 +5,20 @@
 // request log leaves out. Changes have passed app.js's CSRF check.
 //
 //   GET    /api/drafts                                  -> { drafts }   (no text)
-//   POST   /api/drafts  { title, text }                 -> 201 { draft }   a new draft
-//   POST   /api/drafts  { id, base, title, text }       -> { draft }, or 409 { error: 'conflict', draft }
-//   GET    /api/drafts/draft?id=                        -> { draft }    with its current text
+//   POST   /api/drafts  { title, text, meta }           -> 201 { draft }   a new draft
+//   POST   /api/drafts  { id, base, title, text, meta } -> { draft }, or 409 { error: 'conflict', draft }
+//   GET    /api/drafts/draft?id=                        -> { draft }    with its current text and meta
 //   DELETE /api/drafts/draft?id=                        -> { deleted: true }   with every version
 //   GET    /api/drafts/versions?id=                     -> { versions } newest first, no text
 //   DELETE /api/drafts/versions?id=                     -> { deleted: n }   all but the current one
-//   GET    /api/drafts/version?id=&version=             -> { version }  with its text
+//   GET    /api/drafts/version?id=&version=             -> { version }  with its text and meta
 //   DELETE /api/drafts/version?id=&version=             -> { deleted: 1 }  never the current one
 //   GET    /api/settings/history                        -> { retentionDays }   null: keep everything
 //   PUT    /api/settings/history  { retentionDays }     -> { retentionDays }
 var http = require('./http.js');
+var BODY_MAX = require('./drafts.js').BODY_MAX;
 
 var HttpError = http.HttpError;
-var DRAFT_LIMIT = 8 * 1024 * 1024;
 var SETTINGS_LIMIT = 1024;
 
 function param(req, name) {
@@ -45,7 +45,7 @@ function draftsRoutes(options) {
 
   async function save(req) {
     var userId = who(req);
-    var saved = drafts.save(userId, await http.readJson(req, DRAFT_LIMIT));
+    var saved = drafts.save(userId, await http.readJson(req, BODY_MAX));
     if (saved.conflict) return { status: 409, json: { error: 'conflict', draft: saved.draft } };
     return { status: saved.created ? 201 : 200, json: { draft: saved.draft } };
   }
