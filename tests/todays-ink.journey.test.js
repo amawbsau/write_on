@@ -35,7 +35,7 @@ test.after(async function () {
   if (server) server.close();
 });
 
-/** The app in this theme on a new draft (all today's ink) of a heading and three paragraphs, Today's Ink on. */
+/** The app in this theme on a new draft (all today's ink) of a heading, two paragraphs and a quote, Today's Ink on. */
 async function openInked(theme, viewport, reducedMotion) {
   var context = await browser.newContext({ viewport: viewport, reducedMotion: reducedMotion || 'no-preference' });
   await context.addInitScript(function (t) {
@@ -53,7 +53,7 @@ async function openInked(theme, viewport, reducedMotion) {
     var doc = App.getDoc();
     doc.blocks[1].variants[0] = 'The boats came in late, and the tide was already turning against them.';
     doc.blocks.push(window.WriteOnCore.createBlock('p', ['Nobody waited on the quay.']));
-    doc.blocks.push(window.WriteOnCore.createBlock('p', ['Gulls followed them in.']));
+    doc.blocks.push(window.WriteOnCore.createBlock('quote', ['Gulls followed them in.'])); // a quote's bar too (U5)
     App.switchDraft(doc.id);
     App.toggleTodaysInk(true);
   });
