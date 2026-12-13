@@ -1,0 +1,3 @@
+#!/bin/sh
+# A stub `id` for tests/deploy-script.test.js: root, unless STUB_UID says otherwise.
+[ "$1" = -u ] && echo "${STUB_UID:-0}"

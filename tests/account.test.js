@@ -419,3 +419,42 @@ test('the recovery codes left are said in words', function () {
   assert.equal(Account.codesLeftText(1), '1 recovery code left.');
   assert.equal(Account.codesLeftText(10), '10 recovery codes left.');
 });
+
+// Adding a passkey on this device (W8q): begin, make the passkey, finish, as registration does but
+// signed in. A cancel says nothing; every other failure is said in words, and a 401 signs the page out.
+
+test('a passkey is added: begin, make it with the options, finish with its JSON', async function () {
+  var fetchImpl = fakeFetch({
+    'POST /api/auth/passkeys/begin': { status: 200, json: { ceremony: 'c1', options: { challenge: 'x' } } },
+    'POST /api/auth/passkeys/finish': { status: 200, json: { passkeys: 3 } }
+  });
+  var keys = fakePasskeys();
+  var r = await Account.addPasskey(Account.client(fetchImpl), keys);
+  assert.deepEqual(r, { ok: true, passkeys: 3 });
+  assert.deepEqual(keys.seen, [{ kind: 'create', options: { challenge: 'x' } }]);
+  assert.deepEqual(fetchImpl.calls[1].body, { ceremony: 'c1', response: { id: 'create-credential' } });
+  assert.equal(fetchImpl.calls[0].init.headers['X-Write-On'], '1');
+});
+
+test('adding a passkey: a cancel shows nothing, and each other failure is said', async function () {
+  var begun = { 'POST /api/auth/passkeys/begin': { status: 200, json: { ceremony: 'c', options: {} } } };
+  var cancelled = await Account.addPasskey(Account.client(fakeFetch(begun)), fakePasskeys('NotAllowedError'));
+  assert.deepEqual(cancelled, { ok: false, message: '', cancelled: true, signedOut: false });
+
+  var none = await Account.addPasskey(Account.client(fakeFetch(begun)), Account.passkeys(undefined, undefined));
+  assert.match(none.message, /can.t use passkeys/i);
+  assert.equal(none.signedOut, false);
+
+  var here = await Account.addPasskey(Account.client(fakeFetch(begun)), fakePasskeys('InvalidStateError'));
+  assert.match(here.message, /already has a passkey/);
+
+  var late = await Account.addPasskey(Account.client(fakeFetch(Object.assign({ 'POST /api/auth/passkeys/finish': { status: 400, json: { error: 'ceremony_expired' } } }, begun))), fakePasskeys());
+  assert.deepEqual(late, { ok: false, message: 'That took too long. Try again.', signedOut: false });
+
+  var busy = await Account.addPasskey(Account.client(fakeFetch({ 'POST /api/auth/passkeys/begin': { status: 429, json: { error: 'too_many_requests' } } })), fakePasskeys());
+  assert.match(busy.message, /Too many tries/);
+
+  var gone = await Account.addPasskey(Account.client(fakeFetch({ 'POST /api/auth/passkeys/begin': { status: 401, json: { error: 'not_signed_in' } } })), fakePasskeys());
+  assert.equal(gone.signedOut, true);
+  assert.match(gone.message, /signed out/);
+});

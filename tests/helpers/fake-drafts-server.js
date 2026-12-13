@@ -6,7 +6,8 @@
 // the relay (server/README.md, "Stored AI keys", "The AI relay"): `aiKeys` holds what was saved,
 // by provider, and `relayReply` is what the stand-in provider answers. The account's settings
 // (server/README.md, "Account and admin"): `passkeys`, `codesLeft`, and `onlyAdmin` for the
-// account that can't be deleted; `deleted` once it is.
+// account that can't be deleted; `deleted` once it is. Adding a passkey (W8q) pushes onto `passkeys`
+// with the credential the page sent; a finish without the ceremony just begun is `ceremony_expired`.
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -105,6 +106,17 @@ function fakeServer(user) {
     },
     'GET /api/account': function () {
       return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
+    },
+    'POST /api/auth/passkeys/begin': function () {
+      s.ceremony = 'add-' + s.next;
+      s.next += 1;
+      return [200, { ceremony: s.ceremony, options: { challenge: 'Y2hhbGxlbmdl', user: { id: 'dQ', name: s.user.name } } }];
+    },
+    'POST /api/auth/passkeys/finish': function (body) {
+      if (!s.ceremony || body.ceremony !== s.ceremony) return [400, { error: 'ceremony_expired' }];
+      s.ceremony = null;
+      s.passkeys.push({ id: 'cred-added-' + s.passkeys.length, createdAt: s.clock, usedAt: null, response: body.response });
+      return [200, { passkeys: s.passkeys.length }];
     },
     'DELETE /api/account/passkey': function (body, route) {
       var left = s.passkeys.filter(function (p) { return p.id !== param(route, 'id'); });

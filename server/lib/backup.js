@@ -11,6 +11,7 @@
 // The header (MAGIC and key id) is bound in as associated data.
 var crypto = require('node:crypto');
 var fs = require('node:fs');
+var os = require('node:os');
 var path = require('node:path');
 var DatabaseSync = require('node:sqlite').DatabaseSync;
 var parseKeys = require('./encryption.js').parseKeys;
@@ -145,6 +146,25 @@ function check(file) {
   if (result.ok !== 'ok') throw new Error('The backup is not a sound database: ' + result.ok);
   var known = db.MIGRATIONS.length;
   if (result.schema > known) throw new Error('The backup was made by a newer server (schema ' + result.schema + ', this one knows ' + known + '): upgrade first');
+  return result.schema;
+}
+
+/**
+ * Opens a backup and checks it as a restore would, replacing nothing: { keyId, schema }. Safe
+ * while the server runs. The plain copy lives only in a private temporary folder, and only
+ * until it is checked.
+ */
+function verify(opts) {
+  var sealed = fs.readFileSync(opts.file);
+  var plain = open(sealed, opts.keys);
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write_on-check-'));
+  try {
+    var file = path.join(dir, 'check.sqlite');
+    fs.writeFileSync(file, plain, { mode: 0o600 });
+    return { keyId: readHeader(sealed).keyId, schema: check(file) };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Moves the database (and its journal) aside, keeping it; its new name, or null if none. */
@@ -185,6 +205,7 @@ module.exports = {
   make: make,
   prune: prune,
   restore: restore,
+  verify: verify,
   MAGIC: MAGIC,
   SETTING: SETTING
 };
