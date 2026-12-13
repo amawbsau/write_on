@@ -318,6 +318,30 @@ test('tabbing through the toolbar, every stop shows a focus ring', async functio
   }
 });
 
+test('the paragraph being written has no outline around it; with high contrast on it has a strong ring', async function () {
+  var s = await openApp();
+  try {
+    var ring = function () {
+      return s.page.evaluate(function () {
+        var e = document.activeElement;
+        var cs = getComputedStyle(e);
+        return { editable: e.classList.contains('wo-editable'), style: cs.outlineStyle, width: cs.outlineWidth };
+      });
+    };
+    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    await s.page.keyboard.type(' more');
+    var plain = await ring();
+    assert.ok(plain.editable, 'the caret is in a paragraph');
+    assert.equal(plain.style, 'none', 'the caret shows where you are; no box around the paragraph');
+    await s.page.evaluate(function () { document.documentElement.setAttribute('data-high-contrast', 'on'); });
+    var strong = await ring();
+    assert.equal(strong.style, 'solid');
+    assert.equal(strong.width, '3px');
+  } finally {
+    await s.context.close();
+  }
+});
+
 test('the title field shows a focus ring when reached from the keyboard', async function () {
   var s = await openApp();
   try {

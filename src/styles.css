@@ -4122,14 +4122,14 @@ html[data-high-contrast="on"] {
   --wo-ghost-opacity: 0.78;
 }
 /* One focus ring for every control, in the accent, shown when focus comes from the keyboard.
- * The writing surface gets a quieter ring, so it doesn't shout while someone types. */
+ * The writing surface has none: the caret shows where you are, and a box around the paragraph
+ * being written distracts (owner, 13 Dec 2026). High contrast keeps a strong ring, below. */
 :focus-visible {
   outline: 2px solid var(--wo-accent);
   outline-offset: 2px;
 }
 .wo-editable:focus-visible {
-  outline: 1px solid var(--wo-accent-wash-strong);
-  outline-offset: 4px;
+  outline: none;
 }
 
 html[data-high-contrast="on"] .wo-btn:focus-visible,
