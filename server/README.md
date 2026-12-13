@@ -59,6 +59,7 @@ the fragment, so it never reaches a server log.
 | Route | Body | Gives |
 |---|---|---|
 | `GET /api/me` | | `{ user }`, or 401 |
+| `GET /api/session` | | `{ user }`, or `{ user: null }`: always 200, so the page can ask without an error in the browser's console (W4a) |
 | `POST /api/auth/register/begin` | `{ invitation, name }` | `{ ceremony, options }` for `navigator.credentials.create` |
 | `POST /api/auth/register/finish` | `{ ceremony, response }` | `{ user, recoveryCodes }` (shown once) and a session |
 | `POST /api/auth/signin/begin` | | `{ ceremony, options }` for `navigator.credentials.get` |

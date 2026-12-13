@@ -11470,6 +11470,210 @@
     }
   }
 
+  /* --------------------------------------------------------------------------
+   * The hosted app: sign-in, registration from an invitation, recovery codes,
+   * signing out and an admin's invitations (docs/adr/0006, W4a; logic in src/account.js).
+   * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and
+   * nothing is fetched.
+   * ------------------------------------------------------------------------*/
+
+  var Account = globalThis.WriteOnAccount;
+  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut' };
+
+  function accountKeys() {
+    var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
+    return Account.passkeys(creds, window.PublicKeyCredential);
+  }
+
+  function setAccountStatus(message) {
+    el('accountStatus').textContent = message || '';
+  }
+
+  function renderAccountButton() {
+    var btn = el('accountBtn');
+    btn.classList.toggle('wo-hidden', !account.hosted);
+    btn.textContent = Account.buttonLabel(account.user);
+  }
+
+  function showAccountView(view) {
+    account.view = view;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view]'), function (section) {
+      section.classList.toggle('wo-hidden', section.getAttribute('data-account-view') !== view);
+    });
+    el('accountUserName').textContent = account.user ? account.user.name : '';
+    var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
+    el('accountAdmin').classList.toggle('wo-hidden', !admin);
+    if (admin) loadInvitations();
+  }
+
+  function defaultAccountView() {
+    if (account.invitation) return 'register';
+    return account.user ? 'signedIn' : 'signedOut';
+  }
+
+  function openAccount() {
+    setAccountStatus('');
+    showAccountView(defaultAccountView());
+    openAccessibleModal('accountModal', el('accountBtn'));
+  }
+
+  /** Signed in (by passkey, registration or a code): the button and the view follow. */
+  function becomeSignedIn(user, view) {
+    account.user = user;
+    renderAccountButton();
+    showAccountView(view || 'signedIn');
+  }
+
+  function accountFailed(result) {
+    setAccountStatus(result.message);
+    return false;
+  }
+
+  function signInWithPasskey() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.signIn(account.api, accountKeys()).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('');
+      becomeSignedIn(r.user);
+      showToast('Signed in as ' + r.user.name);
+      return true;
+    });
+  }
+
+  function registerFromInvitation() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.invitation = null;
+      account.codes = r.recoveryCodes;
+      el('accountCodesList').innerHTML = '';
+      r.recoveryCodes.forEach(function (code) {
+        var li = document.createElement('li');
+        li.textContent = code;
+        el('accountCodesList').appendChild(li);
+      });
+      setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
+      becomeSignedIn(r.user, 'codes');
+      return true;
+    });
+  }
+
+  function forgetRecoveryCodes() {
+    if (state.internalClipboard === Account.codesText(account.codes)) state.internalClipboard = '';
+    account.codes = [];
+    el('accountCodesList').innerHTML = '';
+    setAccountStatus('');
+    showAccountView('signedIn');
+  }
+
+  function recoverWithCode() {
+    return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountRecoveryCode').value = '';
+      setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
+      becomeSignedIn(r.user);
+      return true;
+    });
+  }
+
+  function signOutOfAccount() {
+    return Account.signOut(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.user = null;
+      renderAccountButton();
+      setAccountStatus('Signed out. Your drafts are still here, on this device.');
+      showAccountView('signedOut');
+      return true;
+    });
+  }
+
+  function renderInvitations(list) {
+    var ul = el('accountInvitations');
+    ul.innerHTML = '';
+    Account.invitationRows(list).forEach(function (row) {
+      var li = document.createElement('li');
+      var text = document.createElement('span');
+      text.textContent = row.label + ': ' + row.detail;
+      li.appendChild(text);
+      if (row.canRevoke) {
+        var revoke = document.createElement('button');
+        revoke.type = 'button';
+        revoke.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        revoke.textContent = 'Revoke';
+        revoke.setAttribute('data-revoke', row.id);
+        revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
+        li.appendChild(revoke);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function loadInvitations() {
+    return Account.invitations(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      renderInvitations(r.invitations);
+      return true;
+    });
+  }
+
+  function makeInvitation() {
+    return Account.invite(account.api, el('accountInviteAdmin').checked).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountInviteLink').value = r.url;
+      el('accountInviteLinkRow').classList.remove('wo-hidden');
+      setAccountStatus((r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: send the link to the person you’re inviting.');
+      return loadInvitations();
+    });
+  }
+
+  function revokeInvitation(id) {
+    return Account.revoke(account.api, id).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('Revoked: that link no longer works.');
+      return loadInvitations();
+    });
+  }
+
+  function bindAccount() {
+    el('accountBtn').addEventListener('click', openAccount);
+    el('closeAccountBtn').addEventListener('click', function () { closeAccessibleModal('accountModal'); });
+    el('accountSignInBtn').addEventListener('click', signInWithPasskey);
+    el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
+    el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+    el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
+    el('accountCopyCodesBtn').addEventListener('click', function () {
+      writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
+    });
+    el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
+    el('accountInviteBtn').addEventListener('click', makeInvitation);
+    el('accountCopyInviteBtn').addEventListener('click', function () {
+      writeClipboard(el('accountInviteLink').value).then(function () { showToast('Invitation link copied'); });
+    });
+    el('accountInvitations').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-revoke]');
+      if (btn) revokeInvitation(btn.getAttribute('data-revoke'));
+    });
+  }
+
+  /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
+  function startAccount() {
+    if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+    bindAccount();
+    account.api = Account.client(fetch.bind(window));
+    return Account.detect(account.api, location.protocol).then(function (found) {
+      account.hosted = found.hosted;
+      account.user = found.user;
+      renderAccountButton();
+      if (!found.hosted) return found;
+      account.invitation = Account.invitationIn(location.hash);
+      if (account.invitation) {
+        history.replaceState(null, '', location.pathname + location.search);
+        openAccount();
+      }
+      return found;
+    });
+  }
+
   function init() {
     bindSettingsSections();
     buildAppearanceChoices();
@@ -11510,6 +11714,7 @@
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
     }
+    state.accountReady = startAccount();
 
     if (
       typeof navigator !== 'undefined' &&
