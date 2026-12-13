@@ -726,7 +726,15 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
 }
 
 /* Buttons & Badges */
+/* Every button's words in the page's colours, never the browser's own: Safari draws a button with
+ * no colour set in its default, white on a dark theme (slice U7). A button takes its parent's ink
+ * unless a rule below gives it one; a .wo-btn the theme's ink, unless its kind gives another. */
+button {
+  color: inherit;
+}
+
 .wo-btn {
+  color: var(--wo-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2356,8 +2364,26 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 /* The Lab (slice 9): three plain scores, the findings worth a look, then the rest folded away. */
 .wo-lab-scores {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
+  container-type: inline-size;
+}
+
+.wo-lab-score {
+  grid-column: span 2;
+}
+
+/* A count on one line (slice U7): "1 of 1" broke over two in Midnight blue's 280 px sidebar. Where
+ * the three tiles can't hold "12 of 140", the long sentences take the row and the other two share
+ * the row under it. */
+@container (max-width: 380px) {
+  .wo-lab-score {
+    grid-column: span 3;
+  }
+
+  .wo-lab-score:first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .wo-lab-score {
@@ -2371,6 +2397,7 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 }
 
 .wo-lab-score-value {
+  white-space: nowrap;
   font-size: 20px;
   font-weight: 700;
   color: var(--wo-ink);
@@ -2650,6 +2677,30 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 .wo-alt-option-row.is-multiline .wo-alt-prov,
 .wo-alt-option-row.is-multiline .wo-alt-radio {
   margin-top: 2px;
+}
+
+/* A paragraph's take runs the row's width after its mark; who wrote it and its remove button go on
+ * a line under it (slice U7): beside it, on a phone, they left three or four words a line. */
+.wo-alt-option-row.is-multiline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  row-gap: 2px;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-option-textarea {
+  grid-column: 2 / 4;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-prov {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+
+.wo-alt-option-row.is-multiline .wo-icon-btn {
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .wo-alt-option-textarea {
@@ -6030,6 +6081,27 @@ html[data-theme="jason-midnight"] .wo-popover input {
   font-weight: 400;
 }
 
+/* The drawers' and popovers' buttons in the body ink, an outline button on the accent wash with no
+ * outline, a ghost on nothing (the owner's choice D, slice U7, 13 December). The accent buttons
+ * keep their own; the keyboard's focus ring is the page's. */
+html[data-theme="jason-midnight"] .wo-drawer .wo-btn:not(.wo-btn-accent),
+html[data-theme="jason-midnight"] .wo-popover .wo-btn:not(.wo-btn-accent) {
+  color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] .wo-drawer .wo-btn-outline,
+html[data-theme="jason-midnight"] .wo-popover .wo-btn-outline {
+  background: var(--wo-accent-wash);
+  border-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-drawer .wo-btn-outline:hover,
+  html[data-theme="jason-midnight"] .wo-popover .wo-btn-outline:hover {
+    background: var(--wo-accent-wash-strong);
+  }
+}
+
 /* --------------------------------------------------------------------------
  * Midnight blue, slice 15b: focus mode as the reference shows its page. The quiet line is
  * its count line (words and characters, or the selection's); the dock sits on the page with
@@ -6354,6 +6426,25 @@ html[data-theme="jason-midnight"] #closeLabBtn {
   right: 12px;
 }
 
+/* Under 961 px the takes are a popover, not a sidebar under the icons: its × sits level with the
+ * tabs, not on the first take's line, and the keys' hint follows the takes instead of being
+ * pinned over a long one (slice U7). */
+@media (max-width: 960px) {
+  html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head {
+    top: 8px;
+  }
+
+  html[data-theme="jason-midnight"] .wo-alt-popover .wo-mid-hint {
+    position: static;
+    margin-top: 8px;
+  }
+
+  /* The Lab's × beside its heading, clear of the Brief… button under it. */
+  html[data-theme="jason-midnight"] #closeLabBtn {
+    top: 12px;
+  }
+}
+
 html[data-theme="jason-midnight"] .wo-min-top-right {
   margin-right: 46px;
 }
@@ -6535,6 +6626,43 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
  * and rgb(212–232, 193–215, 195–218)). */
 html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-option-input {
   color: var(--wo-ink-muted);
+}
+
+/* A paragraph's takes run to several lines (slice U7, the owner's iPad, 13 December). The 31.75 px
+ * row is a one-line take's: a paragraph's row grows to its lines, the mark on the first line,
+ * so a take is never drawn over the one under it or the tabs above. Its remove button is under it,
+ * at the right (above, for every theme): by touch the button is 44 px, and beside the take it
+ * left three or four words a line. */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline {
+  height: auto;
+  min-height: 31.75px;
+  align-items: start;
+  padding: 5px 0;
+}
+
+/* The mark's middle on the first line's: the textarea's 1 px padding and half its 21.75 px line. */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-radio {
+  margin-top: 10.4px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:not([data-source="you"]) .wo-alt-radio {
+  margin-top: 7.1px;
+}
+
+/* Its remove button shows, on its line, only while the take is focused or pointed at, as a
+ * one-line take's does; until then no blank line is kept for it between the takes. */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-icon-btn {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .wo-icon-btn {
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:hover .wo-icon-btn {
+    display: inline-flex;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -34992,7 +35120,20 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
       return false;
     }
     state.shownWordsTimer = setTimeout(clearShownWords, ShowWords.LASTS);
+    redrawWhenHandLoads();
     return true;
+  }
+
+  /**
+   * Outside Midnight blue the note is the first thing in Caveat, so the font may still be loading
+   * when the marks are first drawn: draw them again once it is in, sized for it (U8 follow-up).
+   */
+  function redrawWhenHandLoads() {
+    var shown = state.shownWords;
+    if (!document.fonts || !document.fonts.load) return;
+    document.fonts.load('22px Caveat').then(function () {
+      if (state.shownWords === shown && !drawShownWords()) clearShownWords();
+    }, function () {});
   }
 
   function clearShownWords() {
@@ -35044,19 +35185,29 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     svg.appendChild(rect);
   }
 
-  /** B's note, right-aligned before the bracket at the shown paragraph's first marked line. */
+  /**
+   * B's note, right-aligned before the bracket at the shown paragraph's first marked line. It ends
+   * 36 px left of the text (the bracket's 6 and its own 30), so at its widest it starts at the
+   * page's edge (U8 follow-up: it was 2 px past it).
+   */
   function shownWordsNote(box, text, span, room) {
     var note = document.createElement('p');
     note.className = 'wo-shown-note';
     note.textContent = text;
     note.style.left = (span.left - 30) + 'px';
     note.style.top = (span.top - 4) + 'px';
-    note.style.maxWidth = Math.max(60, room - 34) + 'px';
+    note.style.maxWidth = Math.max(60, room - 36) + 'px';
     box.appendChild(note);
+    return note;
   }
 
-  /** Measure and draw the marks; false when none of the words are on the page. */
-  function drawShownWords() {
+  /** Whether a note is on the page: a word wider than the margin can push it past the edge. */
+  function noteOnPage(note, pageLeft) {
+    return note.getBoundingClientRect().left >= pageLeft - 0.5;
+  }
+
+  /** Measure and draw the marks, A when asked; false when none of the words are on the page. */
+  function drawShownWords(onlyA) {
     var box = el('shownWords');
     var shown = state.shownWords;
     box.innerHTML = '';
@@ -35065,8 +35216,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     var places = shownWordsPlaces(shown, origin);
     if (!places.length) return false;
     var current = places.filter(function (p) { return p.id === shown.target; })[0] || places[0];
-    var room = current.edge - Math.max(0, el('pageContainer').getBoundingClientRect().left);
-    var layout = ShowWords.layout(room);
+    var pageLeft = Math.max(0, el('pageContainer').getBoundingClientRect().left);
+    var room = current.edge - pageLeft;
+    var layout = onlyA ? 'A' : ShowWords.layout(room);
     box.setAttribute('data-layout', layout);
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'wo-shown-svg');
@@ -35082,8 +35234,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
       svgPath(svg, MarginNotes.bracket(span), 'wo-shown-bracket');
       p.span = span;
     });
-    if (layout === 'B') shownWordsNote(box, ShowWords.note(shown.words, count), current.span, room);
-    return true;
+    if (layout !== 'B') return true;
+    // A note that can't fit in the margin isn't drawn off the page: the marks are A instead.
+    return noteOnPage(shownWordsNote(box, ShowWords.note(shown.words, count), current.span, room), pageLeft) || drawShownWords(true);
   }
 
   /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */
