@@ -59,6 +59,9 @@ async function reload(page) {
 /** Add a paragraph through the app's own API and wait until the save has landed. */
 async function addParagraph(page, text) {
   await page.evaluate(function (t) {
+    // Cleared first, so the wait below is for this save: switchDraft saves without showing "Saving…",
+    // and the status left from the last save would otherwise end the wait before this one is done.
+    document.getElementById('saveStatus').textContent = '';
     var doc = window.WriteOnApp.getDoc();
     doc.blocks.push(window.WriteOnCore.createBlock('p', [t]));
     window.WriteOnApp.switchDraft(doc.id);
