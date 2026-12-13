@@ -10966,7 +10966,10 @@
     if (el('timelapseRestoreBtn')) el('timelapseRestoreBtn').addEventListener('click', restoreTimelapseState);
     if (el('timelapseCloseBtn')) el('timelapseCloseBtn').addEventListener('click', closeTimelapse);
 
-    // Floating Selection Toolbar actions (prevent mousedown AND touchstart from clearing selection on iPad)
+    // Floating Selection Toolbar actions. Cancelling mousedown and touchstart keeps the selection
+    // (on iPad a tap would otherwise clear it), but cancelling touchstart also cancels the tap's
+    // click, so a tap that ends on the button runs it here; cancelling touchend stops any later
+    // click, so a tap runs the action once.
     function preventSelectionBlur(btn) {
       if (!btn) return;
       btn.addEventListener('mousedown', function (ev) {
@@ -10974,6 +10977,12 @@
       });
       btn.addEventListener('touchstart', function (ev) {
         ev.preventDefault();
+      }, { passive: false });
+      btn.addEventListener('touchend', function (ev) {
+        ev.preventDefault();
+        var touch = ev.changedTouches && ev.changedTouches[0];
+        var under = touch ? document.elementFromPoint(touch.clientX, touch.clientY) : btn;
+        if (under && btn.contains(under)) btn.click();
       }, { passive: false });
     }
 

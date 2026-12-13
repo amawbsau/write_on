@@ -314,3 +314,158 @@ test('the page carries the home-screen app\'s status bar style, an embedded touc
     }
   });
 });
+
+// Slice T1 (issue #63): on an iPad, a tap on the floating selection toolbar runs the button once.
+// Each button keeps the selection by cancelling touchstart, which also cancels the tap's click.
+var TOOLBAR_TAPS = [
+  ['selAltBtn', '+ Alt makes an alternative', function (o) { return o.text === 'Walking {clears || clears} the head'; }],
+  ['selSuggestBtn', '?? suggests alternatives', function (o) { return /^Walking \{clears \|\| [^{}]+\} the head$/.test(o.text); }],
+  ['selGhostBtn', 'Ghost ghosts the selection', function (o) { return o.text === 'Walking {~~clears~~} the head'; }],
+  ['selOverflowBtn', '→ Overflow sweeps it to the overflow', function (o) { return o.text === 'Walking the head' && o.swept === 1; }],
+  ['selBoldBtn', 'B bolds it', function (o) { return o.text === 'Walking **clears** the head'; }],
+  ['selItalicBtn', 'I italicises it', function (o) { return o.text === 'Walking *clears* the head'; }],
+  ['selMathBtn', '∑ makes it an equation', function (o) { return o.text === 'Walking $clears$ the head'; }],
+  ['selMoreBtn', '••• opens the menu', function (o) { return o.text === 'Walking clears the head' && o.menu; }]
+];
+
+TOOLBAR_TAPS.forEach(function (t) {
+  test('by touch on an iPad, tapping the selection toolbar\'s ' + t[1] + ', once', async function () {
+    var s = await openIpad(IPAD[0], { touch: true });
+    try {
+      await s.page.evaluate(function () {
+        var doc = window.WriteOnApp.getDoc();
+        doc.blocks = [window.WriteOnCore.createBlock('p', ['Walking clears the head'])];
+        window.WriteOnApp.switchDraft(doc.id);
+        var ed = document.querySelector('.wo-editable');
+        ed.focus();
+        var r = document.createRange();
+        r.setStart(ed.firstChild, 8);
+        r.setEnd(ed.firstChild, 14);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(r);
+      });
+      await s.page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+      await s.page.tap('#' + t[0]);
+      await s.page.waitForTimeout(150);
+      var after = await s.page.evaluate(function () {
+        var doc = window.WriteOnApp.getDoc();
+        return {
+          text: doc.blocks.map(function (b) { return b.variants[0]; }).join('\n'),
+          swept: (doc.overflow || []).filter(function (o) { return o.text === 'clears'; }).length,
+          menu: !document.getElementById('contextMenu').classList.contains('wo-hidden')
+        };
+      });
+      assert.ok(t[2](after), t[1] + ': ' + JSON.stringify(after));
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+// Every button's label stays inside the button, in every place, by touch and with a mouse. By
+// touch the 44 px min-width replaced flex's own floor (never narrower than the label), so a button
+// in a crowded row shrank until its label spilled out, as "Return to Page View" did on an iPad.
+function clickIn(ids) {
+  return function (p) {
+    return p.evaluate(function (list) { list.forEach(function (i) { document.getElementById(i).click(); }); }, ids);
+  };
+}
+function evaluateIn(fn) { return function (p) { return p.evaluate(fn); }; }
+var LABEL_PLACES = [
+  ['the page', null],
+  ['the source view', clickIn(['sourceToggleBtn'])],
+  ['the drafts sidebar', clickIn(['draftsMenuBtn'])],
+  ['Tools', clickIn(['toolsMenuBtn'])],
+  ['File', clickIn(['fileMenuBtn'])],
+  ['More', clickIn(['mobileMoreBtn'])],
+  ['the statistics', clickIn(['statsPillBtn'])],
+  ['the Lab', clickIn(['labToggleBtn'])],
+  ['the brief', clickIn(['labToggleBtn', 'labBriefBtn'])],
+  ['Overflow', clickIn(['overflowToggleBtn'])],
+  ['Publish', clickIn(['publishModalBtn'])],
+  ['the writing chain', clickIn(['chainCalendarBtn'])],
+  ['the palette', evaluateIn(function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); })],
+  ['the find bar', evaluateIn(function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true })); })],
+  ['an alternative', evaluateIn(function () { document.querySelector('.wo-alt').click(); })],
+  ['a ghost', evaluateIn(function () { document.querySelector('.wo-ghost').click(); })],
+  ['a paragraph\'s menu', evaluateIn(function () { document.querySelector('.wo-gutter-btn').click(); })],
+  ['the right-click menu', evaluateIn(function () {
+    var ed = document.querySelector('.wo-editable');
+    var r = ed.getBoundingClientRect();
+    ed.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 }));
+  })],
+  ['the selection toolbar', evaluateIn(function () {
+    var ed = document.querySelector('.wo-editable');
+    ed.focus();
+    var r = document.createRange();
+    r.setStart(ed.firstChild, 0);
+    r.setEnd(ed.firstChild, 4);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(r);
+  })]
+].concat(['appearance', 'writing', 'ai', 'publishing', 'shortcuts', 'drafts'].map(function (tab) {
+  return ['Settings > ' + tab, clickIn(['settingsBtn', 'settingsTab-' + tab])];
+}));
+
+/** The shown buttons whose label runs outside them, as 'id "label"'. Text an inner box clips (an ellipsis) counts only where it shows. */
+function spilledLabels(page) {
+  return page.evaluate(function () {
+    function clipOf(node, button) {
+      var c = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+      for (var e = node.parentElement; e && e !== button; e = e.parentElement) {
+        var st = getComputedStyle(e);
+        if (!/hidden|clip|auto|scroll/.test(st.overflowX + st.overflowY)) continue;
+        var q = e.getBoundingClientRect();
+        c = { left: Math.max(c.left, q.left), right: Math.min(c.right, q.right), top: Math.max(c.top, q.top), bottom: Math.min(c.bottom, q.bottom) };
+      }
+      return c;
+    }
+    function spills(button) {
+      var b = button.getBoundingClientRect();
+      var walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      for (var t = walker.nextNode(); t; t = walker.nextNode()) {
+        if (!t.nodeValue.trim()) continue;
+        var c = clipOf(t, button);
+        var range = document.createRange();
+        range.selectNodeContents(t);
+        var out = Array.prototype.some.call(range.getClientRects(), function (q) {
+          var L = Math.max(q.left, c.left);
+          var R = Math.min(q.right, c.right);
+          var T = Math.max(q.top, c.top);
+          var B = Math.min(q.bottom, c.bottom);
+          return R - L > 0.5 && B - T > 0.5 && (L < b.left - 1 || R > b.right + 1 || T < b.top - 1 || B > b.bottom + 1);
+        });
+        if (out) return true;
+      }
+      return false;
+    }
+    var buttons = document.querySelectorAll('button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="radio"]');
+    return Array.prototype.filter.call(buttons, function (n) {
+      var r = n.getBoundingClientRect();
+      return n.checkVisibility({ visibilityProperty: true }) && r.width && r.height && spills(n);
+    }).map(function (n) { return (n.id || n.className) + ' "' + n.textContent.trim().replace(/\s+/g, ' ') + '"'; });
+  });
+}
+
+[
+  { vp: IPAD[7], touch: true }, { vp: { name: 'phone', width: 390, height: 844 }, touch: true }, { vp: IPAD[2], touch: true },
+  { vp: IPAD[1], touch: true }, { vp: { name: 'desktop', width: 1440, height: 900 }, touch: false }
+].forEach(function (c) {
+  test('at ' + c.vp.width + ' px (' + c.vp.name + ')' + (c.touch ? ', by touch' : ', with a mouse') + ', every button\'s label fits inside it, in ' + LABEL_PLACES.length + ' places', async function () {
+    var failures = [];
+    for (var i = 0; i < LABEL_PLACES.length; i += 1) {
+      var s = await openIpad(c.vp, { touch: c.touch });
+      try {
+        if (LABEL_PLACES[i][1]) await LABEL_PLACES[i][1](s.page);
+        await s.page.waitForTimeout(120);
+        var spilled = await spilledLabels(s.page);
+        if (spilled.length) failures.push(LABEL_PLACES[i][0] + ': ' + spilled.join('; '));
+        assert.deepEqual(s.errors, [], LABEL_PLACES[i][0]);
+      } finally {
+        await s.context.close();
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+});
