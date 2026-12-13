@@ -86,6 +86,8 @@ Open **Settings** (gear icon) to switch between:
 
 Settings › Writing has a **daily word goal**, off until you set one. Write_On counts the words you add each day, in any draft (a paste counts; cutting never takes words back off), by your local date, and keeps that log on this device only. Switch on a 2 px **progress bar** across the top of the page and, if you like, a short **confetti** shower when the goal is reached (once a day; never when the system asks for reduced motion).
 
+Turn on the **chain calendar** there too, and open it from the word count or the Tools menu. Each month shows a full mark on days you met your goal and a light mark on days you wrote anything. A day is judged against the goal it had, and the log keeps each day's goal with its words. Rest days (Saturday and Sunday unless you change them) are shown and never break the chain. One or two **freeze days** a month carry it over a missed day. Count the chain by day, or as **N days a week**; the calendar shows the current chain and the longest.
+
 ---
 
 ## Optional BYOK AI Configuration

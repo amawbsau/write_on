@@ -170,3 +170,50 @@ test('confetti: a shower of pieces across the page, each with its own fall, from
     assert.ok(p.delay + p.duration <= Log.CONFETTI_MS);
   });
 });
+
+// Slice K2: "a goal day" is judged against the goal as it was that day, so the day's goal is stored
+// in its entry when words are recorded (the owner's decision on storing the log, issue #26).
+test('recording with a goal keeps the day\'s goal in its entry, the last goal set that day', function () {
+  var log = Log.record(Log.empty(), 'doc-1', 12, at(13, 9), 500);
+  assert.deepEqual(log.days['2026-12-13'], { words: 12, drafts: { 'doc-1': 12 }, goal: 500 });
+  log = Log.record(log, 'doc-1', 3, at(13, 10), 300);
+  assert.equal(log.days['2026-12-13'].goal, 300, 'the goal when the day\'s last words were written');
+  log = Log.record(log, 'doc-1', 3, at(14, 10), 0);
+  assert.equal(log.days['2026-12-14'].goal, 0, 'no goal that day is kept as 0');
+  log = Log.record(log, 'doc-1', 3, at(14, 11));
+  assert.equal(log.days['2026-12-14'].goal, 0, 'recorded without a goal, the day keeps the one it has');
+  assert.equal(Log.goalOn(log, at(13, 12)), 300);
+  assert.equal(Log.goalOn(log, at(15, 12)), undefined, 'a day with no entry has no goal');
+});
+
+test('the day\'s goal survives a reload; a broken one is dropped and a day logged before K2 has none', function () {
+  var log = Log.record(Log.empty(), 'doc-1', 30, at(13, 10), 750);
+  assert.deepEqual(Log.parse(Log.serialize(log)), log);
+  var stored = JSON.stringify({
+    days: {
+      '2026-12-10': { words: 7, drafts: {} },
+      '2026-12-11': { words: 7, drafts: {}, goal: 'lots' },
+      '2026-12-12': { words: 7, drafts: {}, goal: -5 },
+      '2026-12-13': { words: 7, drafts: {}, goal: 0 }
+    }
+  });
+  var read = Log.parse(stored);
+  assert.equal('goal' in read.days['2026-12-10'], false);
+  assert.equal('goal' in read.days['2026-12-11'], false);
+  assert.equal(read.days['2026-12-12'].goal, 0);
+  assert.equal(read.days['2026-12-13'].goal, 0);
+});
+
+test('days logged before K2 take the goal of the moment they are first shown, once', function () {
+  var stored = JSON.stringify({
+    days: { '2026-12-10': { words: 700, drafts: {} }, '2026-12-11': { words: 90, drafts: {}, goal: 100 } },
+    celebrated: '2026-12-11'
+  });
+  var log = Log.parse(stored);
+  var stamped = Log.stampGoals(log, 500);
+  assert.equal(stamped.days['2026-12-10'].goal, 500);
+  assert.equal(stamped.days['2026-12-11'].goal, 100, 'a day that has its goal keeps it');
+  assert.equal(stamped.celebrated, '2026-12-11');
+  assert.equal(log.days['2026-12-10'].goal, undefined, 'the log given is unchanged');
+  assert.equal(Log.stampGoals(stamped, 900), stamped, 'nothing left to stamp returns the same log');
+});

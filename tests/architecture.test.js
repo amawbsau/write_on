@@ -34,6 +34,7 @@ var LOGIC_MODULES = {
   'src/line-nav.js': [],
   'src/view-mode.js': [],
   'src/writing-log.js': [],
+  'src/writing-chain.js': [],
   'electron/navigation.js': [],
   'electron/window-options.js': []
 };

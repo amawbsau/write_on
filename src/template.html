@@ -75,6 +75,7 @@
                 <div class="wo-session-btns">
                   <button id="todaysInkToggleBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Today’s Ink</button>
                   <button id="openTimelapseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Time-Lapse</button>
+                  <button id="chainCalendarBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal">Chain calendar</button>
                 </div>
               </div>
             </div>
@@ -104,6 +105,7 @@
           <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
             <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd></kbd></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
+            <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
             <div class="wo-menu-divider"></div>
             <div class="wo-menu-section-label">Insert</div>
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
@@ -721,6 +723,32 @@
     </div>
 
     <!-- Publish Studio Modal (gwilym.blog Ghost & LinkedIn) -->
+    <div id="chainModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="chainHeading">
+      <div class="wo-modal wo-chain-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="chainHeading">Writing chain</h2>
+            <span id="chainSummary" class="wo-setting-status"></span>
+          </div>
+          <button id="closeChainBtn" class="wo-icon-btn" type="button" aria-label="Close the chain calendar">×</button>
+        </div>
+        <div class="wo-modal-body">
+          <div class="wo-chain-nav">
+            <button id="chainPrevBtn" class="wo-icon-btn" type="button" aria-label="Previous month">‹</button>
+            <h3 id="chainMonthTitle" class="wo-chain-month" aria-live="polite"></h3>
+            <button id="chainNextBtn" class="wo-icon-btn" type="button" aria-label="Next month">›</button>
+          </div>
+          <table id="chainGrid" class="wo-chain-grid" aria-labelledby="chainMonthTitle"><thead></thead><tbody></tbody></table>
+          <ul class="wo-chain-legend">
+            <li><span class="wo-chain-swatch wo-chain-goal" aria-hidden="true"></span>Goal met</li>
+            <li><span class="wo-chain-swatch wo-chain-wrote" aria-hidden="true"></span>Some writing</li>
+            <li><span class="wo-chain-swatch wo-chain-rest" aria-hidden="true"></span>Rest day</li>
+            <li><span class="wo-chain-swatch wo-chain-frozen" aria-hidden="true"></span>Freeze day</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
     <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
       <div class="wo-modal wo-publish-modal">
         <div class="wo-modal-head">
@@ -990,6 +1018,42 @@
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingGoalConfetti" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingGoalConfetti">Confetti when the goal is reached (once a day; none with reduced motion)</label>
+            </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingChainCalendar" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingChainNote" />
+              <label for="settingChainCalendar">Chain calendar, from the word count and the Tools menu</label>
+            </div>
+            <p id="settingChainNote" class="wo-setting-note">A day keeps the chain when its goal is met, or with any writing on a day without one. Each day is judged against the goal it had.</p>
+            <fieldset class="wo-setting-fieldset">
+              <legend>Rest days: shown, and they don't break the chain</legend>
+              <div class="wo-chain-rest-days">
+                <label class="wo-chain-rest-day" title="Monday"><input id="settingChainRest1" type="checkbox" data-rest-day="1" /><span>Mon</span></label>
+                <label class="wo-chain-rest-day" title="Tuesday"><input id="settingChainRest2" type="checkbox" data-rest-day="2" /><span>Tue</span></label>
+                <label class="wo-chain-rest-day" title="Wednesday"><input id="settingChainRest3" type="checkbox" data-rest-day="3" /><span>Wed</span></label>
+                <label class="wo-chain-rest-day" title="Thursday"><input id="settingChainRest4" type="checkbox" data-rest-day="4" /><span>Thu</span></label>
+                <label class="wo-chain-rest-day" title="Friday"><input id="settingChainRest5" type="checkbox" data-rest-day="5" /><span>Fri</span></label>
+                <label class="wo-chain-rest-day" title="Saturday"><input id="settingChainRest6" type="checkbox" data-rest-day="6" /><span>Sat</span></label>
+                <label class="wo-chain-rest-day" title="Sunday"><input id="settingChainRest0" type="checkbox" data-rest-day="0" /><span>Sun</span></label>
+              </div>
+            </fieldset>
+            <div class="wo-setting-row">
+              <label for="settingChainFreezes">Freeze days a month, to keep the chain through a missed day</label>
+              <select id="settingChainFreezes" class="wo-select-short">
+                <option value="0">None</option>
+                <option value="1">One</option>
+                <option value="2">Two</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingChainBy">Count the chain</label>
+              <select id="settingChainBy" class="wo-select-short">
+                <option value="day">By day</option>
+                <option value="week">By week</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingChainWeekDays">Days a week, counting by week</label>
+              <input id="settingChainWeekDays" class="wo-input-goal" type="number" min="1" max="7" step="1" inputmode="numeric" />
             </div>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>

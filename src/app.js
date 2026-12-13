@@ -21,6 +21,7 @@
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
   var WritingLog = globalThis.WriteOnWritingLog;
+  var WritingChain = globalThis.WriteOnWritingChain;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -64,7 +65,13 @@
       // Keep writing (issue #26): all off until the author turns them on.
       dailyGoal: 0,
       goalBar: false,
-      goalConfetti: false
+      goalConfetti: false,
+      // The chain calendar (slice K2): off until turned on; rest days Saturday and Sunday.
+      chainCalendar: false,
+      chainRestDays: [0, 6],
+      chainFreezes: 1,
+      chainBy: 'day',
+      chainWeekDays: 5
     },
     writingLog: WritingLog.empty(),
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
@@ -363,6 +370,16 @@
     state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
     state.settings.goalBar = state.settings.goalBar === true;
     state.settings.goalConfetti = state.settings.goalConfetti === true;
+    state.settings.chainCalendar = state.settings.chainCalendar === true;
+    setChainOptions(WritingChain.options(state.settings));
+  }
+
+  /** The chain's settings, normalised (src/writing-chain.js), into the app's. */
+  function setChainOptions(opts) {
+    state.settings.chainRestDays = opts.restDays;
+    state.settings.chainFreezes = opts.freezes;
+    state.settings.chainBy = opts.by;
+    state.settings.chainWeekDays = opts.weekDays;
   }
 
   function loadFromStorage() {
@@ -462,7 +479,7 @@
   function logWordsWritten(docId, words) {
     var now = new Date();
     loadWritingLog(); // another window may have written since
-    var next = WritingLog.record(state.writingLog, docId, words, now);
+    var next = WritingLog.record(state.writingLog, docId, words, now, state.settings.dailyGoal);
     if (next === state.writingLog) return;
     state.writingLog = next;
     if (state.settings.goalConfetti && WritingLog.dueCelebration(next, state.settings.dailyGoal, now)) {
@@ -515,6 +532,129 @@
     });
     document.body.appendChild(shower);
     setTimeout(function () { shower.remove(); }, WritingLog.CONFETTI_MS + 200);
+  }
+
+  // The chain calendar (slice K2): the month shown, from this month when it opens.
+  var chainMonth = { year: 0, month: 0 };
+
+  /** The calendar's two ways in, the count popover and the Tools menu, shown only with it turned on. */
+  function renderChainEntryPoints() {
+    ['chainCalendarBtn', 'menuChainCalendar'].forEach(function (id) {
+      if (el(id)) el(id).classList.toggle('wo-hidden', !state.settings.chainCalendar);
+    });
+  }
+
+  function openChainCalendar(trigger) {
+    var now = new Date();
+    chainMonth = { year: now.getFullYear(), month: now.getMonth() };
+    closeAllPopoversExcept(null);
+    // Days logged before each day kept its goal take today's, once (the owner's choice, issue #26).
+    loadWritingLog();
+    var stamped = WritingLog.stampGoals(state.writingLog, state.settings.dailyGoal);
+    if (stamped !== state.writingLog) {
+      state.writingLog = stamped;
+      saveWritingLog();
+    }
+    renderChainCalendar();
+    openAccessibleModal('chainModal', trigger);
+  }
+
+  function moveChainMonth(delta) {
+    chainMonth = WritingChain.shiftMonth(chainMonth.year, chainMonth.month, delta);
+    renderChainCalendar();
+  }
+
+  function chainHeadRow() {
+    var row = document.createElement('tr');
+    WritingChain.WEEKDAYS.forEach(function (d) {
+      var th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = d.short;
+      th.title = d.name;
+      row.appendChild(th);
+    });
+    return row;
+  }
+
+  /** One day of the grid: its number, its mark, and whether it rested, was frozen or is today. */
+  function chainDayCell(day, h, todayKey) {
+    var td = document.createElement('td');
+    var info = h.days[day.key] || { mark: '', rest: false, frozen: false };
+    var dayOfWeek = new Date(day.key + 'T12:00:00').getDay();
+    var rest = info.rest || (!h.days[day.key] && state.settings.chainRestDays.indexOf(dayOfWeek) !== -1);
+    var span = document.createElement('span');
+    span.className = 'wo-chain-day';
+    span.setAttribute('data-day', day.key);
+    span.textContent = String(day.day);
+    span.classList.toggle('wo-chain-outside', !day.inMonth);
+    if (info.mark) span.classList.add('wo-chain-' + info.mark);
+    span.classList.toggle('wo-chain-rest', rest);
+    span.classList.toggle('wo-chain-frozen', info.frozen);
+    span.classList.toggle('wo-chain-today', day.key === todayKey);
+    if (day.key === todayKey) span.setAttribute('aria-current', 'date');
+    span.setAttribute('aria-label', WritingChain.describe(day.key, state.writingLog.days[day.key], { rest: rest, frozen: info.frozen }));
+    span.title = span.getAttribute('aria-label');
+    td.appendChild(span);
+    return td;
+  }
+
+  function renderChainCalendar() {
+    var now = new Date();
+    var h = WritingChain.history(state.writingLog, WritingChain.options(state.settings), now);
+    el('chainSummary').textContent = WritingChain.summary(h);
+    el('chainMonthTitle').textContent = WritingChain.monthTitle(chainMonth.year, chainMonth.month);
+    var grid = el('chainGrid');
+    grid.tHead.replaceChildren(chainHeadRow());
+    var body = grid.tBodies[0];
+    body.replaceChildren();
+    var todayKey = WritingLog.dayKey(now);
+    WritingChain.monthGrid(chainMonth.year, chainMonth.month).forEach(function (week) {
+      var row = document.createElement('tr');
+      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey)); });
+      body.appendChild(row);
+    });
+  }
+
+  function syncChainSettingsFields() {
+    el('settingChainCalendar').checked = state.settings.chainCalendar;
+    document.querySelectorAll('[data-rest-day]').forEach(function (box) {
+      box.checked = state.settings.chainRestDays.indexOf(Number(box.getAttribute('data-rest-day'))) !== -1;
+    });
+    el('settingChainFreezes').value = String(state.settings.chainFreezes);
+    el('settingChainBy').value = state.settings.chainBy;
+    el('settingChainWeekDays').value = String(state.settings.chainWeekDays);
+  }
+
+  /** A change to one of the chain's settings: normalised, saved, and the fields shown as kept. */
+  function changeChainSetting(name, value) {
+    state.settings[name] = value;
+    setChainOptions(WritingChain.options(state.settings));
+    syncChainSettingsFields();
+    saveSettings();
+  }
+
+  function restDaysChecked() {
+    return Array.prototype.filter.call(document.querySelectorAll('[data-rest-day]'), function (box) {
+      return box.checked;
+    }).map(function (box) { return Number(box.getAttribute('data-rest-day')); });
+  }
+
+  function bindChainCalendar() {
+    el('settingChainCalendar').addEventListener('change', function (e) {
+      state.settings.chainCalendar = Boolean(e.target.checked);
+      saveSettings();
+    });
+    document.querySelectorAll('[data-rest-day]').forEach(function (box) {
+      box.addEventListener('change', function () { changeChainSetting('chainRestDays', restDaysChecked()); });
+    });
+    el('settingChainFreezes').addEventListener('change', function (e) { changeChainSetting('chainFreezes', e.target.value); });
+    el('settingChainBy').addEventListener('change', function (e) { changeChainSetting('chainBy', e.target.value); });
+    el('settingChainWeekDays').addEventListener('change', function (e) { changeChainSetting('chainWeekDays', e.target.value); });
+    el('chainCalendarBtn').addEventListener('click', function () { openChainCalendar(el('statsPillBtn')); });
+    el('menuChainCalendar').addEventListener('click', function () { openChainCalendar(el('toolsMenuBtn')); });
+    el('chainPrevBtn').addEventListener('click', function () { moveChainMonth(-1); });
+    el('chainNextBtn').addEventListener('click', function () { moveChainMonth(1); });
+    el('closeChainBtn').addEventListener('click', function () { closeAccessibleModal('chainModal'); });
   }
 
   function saveSettings() {
@@ -671,6 +811,7 @@
     html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || 58) / 100))));
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     renderGoalBar();
+    renderChainEntryPoints();
     syncOpenDrawersLayout();
 
     if (el('pageView')) {
@@ -8610,6 +8751,7 @@
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
+    syncChainSettingsFields();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
     el('settingProvider').value = state.settings.provider || 'none';
@@ -9758,6 +9900,7 @@
       state.settings.goalConfetti = Boolean(e.target.checked);
       saveSettings();
     });
+    bindChainCalendar();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
         state.settings.smartTypography = Boolean(e.target.checked);

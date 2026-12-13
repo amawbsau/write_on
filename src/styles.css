@@ -4218,6 +4218,135 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 }
 
+/* The chain calendar (slice K2): a month of days, a full mark for the goal met, a light one for any
+   writing, rest days dashed and freeze days ringed, all in the theme's colours. */
+.wo-setting-fieldset {
+  margin: 4px 0;
+  padding: 6px 0;
+  border: 0;
+}
+
+.wo-setting-fieldset legend {
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.wo-chain-rest-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.wo-chain-rest-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.wo-setting-row select.wo-select-short {
+  width: 110px;
+}
+
+.wo-chain-modal {
+  width: 420px;
+}
+
+.wo-chain-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.wo-chain-month {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wo-chain-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.wo-chain-grid th {
+  padding: 4px 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--wo-ink-muted);
+}
+
+.wo-chain-grid td {
+  padding: 3px 0;
+  text-align: center;
+}
+
+.wo-chain-day,
+.wo-chain-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  max-width: 100%;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  font-size: 13px;
+  color: var(--wo-ink);
+  box-sizing: border-box;
+}
+
+.wo-chain-swatch {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.wo-chain-outside {
+  opacity: 0.4;
+}
+
+.wo-chain-rest {
+  border-style: dashed;
+  border-color: var(--wo-border-strong);
+}
+
+.wo-chain-wrote {
+  background: color-mix(in srgb, var(--wo-accent) 22%, transparent);
+}
+
+.wo-chain-goal {
+  background: var(--wo-accent);
+  color: var(--wo-bg);
+  font-weight: 600;
+}
+
+.wo-chain-frozen {
+  border-style: solid;
+  border-color: var(--wo-accent);
+}
+
+.wo-chain-today {
+  outline: 2px solid var(--wo-ink);
+  outline-offset: 1px;
+}
+
+.wo-chain-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--wo-ink-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
