@@ -4204,6 +4204,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-compare: #3f6f8f;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
+  --wo-lens-stumbles: #9c4a1c;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -4226,6 +4227,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-compare: #7fb4d8;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
+  --wo-lens-stumbles: #e8956a;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -4247,6 +4249,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
+.wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -7227,6 +7230,18 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   .wo-history-list { max-height: 30vh; }
 }
 
+/* Read aloud's voice picker in the Ear Pass bar (writing help item 7): a long voice name stays
+   short, and on a narrow screen the bar's controls wrap rather than run off it. */
+.wo-ear-voice {
+  min-width: 0;
+  max-width: 12rem;
+}
+
+#earPassBar .wo-walk-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 /* Channel previews (issue #42, CM8) in Publish Studio: each place's cut-off, with counts. Text in
    full ink: the muted ink is under 4.5:1 in Midnight. */
 .wo-preview-panel {
@@ -7407,6 +7422,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
             <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd></kbd></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
+            <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
             <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
             <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25 or 45 minutes"><span>Sprint…</span></button>
@@ -7684,6 +7700,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <option value="1.15">1.15x</option>
               <option value="1.3">1.3x</option>
             </select>
+            <select id="earVoiceSelect" aria-label="Voice (on this device)" class="wo-mini-select wo-ear-voice"></select>
             <button id="earStumbleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Stumble (Space)</button>
             <span id="earStumbleCount" class="wo-pill-tag">0 stumbles</span>
             <button id="earStopBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Stop</button>
@@ -8703,6 +8720,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingAudio">Typing sounds</label>
             </div>
+            <div class="wo-setting-row">
+              <label for="settingReadAloudVoice">Read aloud voice</label>
+              <select id="settingReadAloudVoice" aria-describedby="settingReadAloudVoiceNote"></select>
+            </div>
+            <p id="settingReadAloudVoiceNote" class="wo-setting-note">Only the voices on this device are offered, so reading aloud sends nothing over the network. Mark a stumble while listening and it stays in the Lab until you rewrite the sentence.</p>
             <div class="wo-setting-row">
               <label for="settingDailyGoal">Daily word goal</label>
               <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
@@ -16449,6 +16471,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
     command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { hint: 'Spine', keys: 'Mod+Shift+X' }),
     command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { hint: 'Spoken Ear', keys: 'Mod+Shift+P' }),
+    command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { hint: 'Spoken Ear', words: 'read aloud listen speak caret' }),
     command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
@@ -20234,6 +20257,127 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On read aloud (writing help, item 7, issue #22)
+ * Read aloud that leaves a list: the voices offered are the device's own (owner decision,
+ * 12 December 2026: on-device voices only, the chosen one kept as a setting), Read from here
+ * starts at the caret's paragraph, and the stumbles the author marks while listening are kept as
+ * Lab findings for the draft as it is now. Pure: the browser's speechSynthesis stays in
+ * src/app.js, which hands its voices and the Ear Pass's cues (WriteOnStyleGuides.buildEarScript)
+ * in here.
+ */
+(function (root) {
+  'use strict';
+
+  function voiceId(v) {
+    return v.voiceURI || v.name;
+  }
+
+  function label(name, lang) {
+    return lang ? name + ' (' + lang + ')' : name;
+  }
+
+  /** The voices on this device, never a network one, once each, by language then name. */
+  function localVoices(voices) {
+    var seen = {};
+    return (voices || []).filter(function (v) {
+      var id = voiceId(v);
+      var keep = v.localService === true && !seen[id];
+      seen[id] = true;
+      return keep;
+    }).sort(function (a, b) {
+      return String(a.lang).localeCompare(String(b.lang)) || String(a.name).localeCompare(String(b.name));
+    });
+  }
+
+  /** The on-device voices to offer: each with its id (what the setting keeps), name, language and label. */
+  function onDeviceVoices(voices) {
+    return localVoices(voices).map(function (v) {
+      var lang = v.lang || '';
+      return { id: voiceId(v), name: v.name, lang: lang, isDefault: v.default === true, label: label(v.name, lang) };
+    });
+  }
+
+  /**
+   * The voice to speak with, from the browser's list: the chosen one, else the device's default,
+   * else the first offered. Never a network voice; null when the device has none of its own.
+   */
+  function pickVoice(voices, chosenId) {
+    var local = localVoices(voices);
+    var chosen = local.filter(function (v) { return voiceId(v) === chosenId; })[0];
+    var fallback = local.filter(function (v) { return v.default === true; })[0] || local[0] || null;
+    return chosen || fallback;
+  }
+
+  /** The voice setting as kept: a voice's id, or '' for automatic. */
+  function storedVoice(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  /**
+   * Where Read from here starts: the first cue of the caret's paragraph, or of the next paragraph
+   * with something to read. From the start when the caret's paragraph isn't in the draft; -1 when
+   * nothing is left to read.
+   */
+  function startAt(cues, blockOrder, fromBlockId) {
+    var from = blockOrder.indexOf(fromBlockId);
+    if (from === -1) return cues.length ? 0 : -1;
+    for (var i = 0; i < cues.length; i += 1) {
+      if (blockOrder.indexOf(cues[i].blockId) >= from) return i;
+    }
+    return -1;
+  }
+
+  function sameStumble(a, b) {
+    return a.blockId === b.blockId && a.text === b.text;
+  }
+
+  /** The list with the cue's sentence kept as a stumble, once; the list given is left as it was. */
+  function withStumble(list, cue) {
+    var kept = list || [];
+    if (!cue) return kept;
+    var stumble = { blockId: cue.blockId, sentenceIndex: cue.sentenceIndex, text: cue.text };
+    if (kept.some(function (s) { return sameStumble(s, stumble); })) return kept;
+    return kept.concat([stumble]);
+  }
+
+  /** The stumbles whose paragraph is still in the draft and still holds the sentence. */
+  function stillThere(list, paragraphs) {
+    var texts = {};
+    paragraphs.forEach(function (p) { texts[p.id] = p.text; });
+    return (list || []).filter(function (s) {
+      return typeof texts[s.blockId] === 'string' && texts[s.blockId].indexOf(s.text) !== -1;
+    });
+  }
+
+  /** The Ear Pass bar's line: reading or paused, at which sentence of how many. */
+  function status(playing, index, total) {
+    var at = Math.min(total, index + 1);
+    return (playing ? 'Reading aloud (' : 'Paused (') + at + ' / ' + total + ')';
+  }
+
+  function stumbleCount(n) {
+    return n + (n === 1 ? ' stumble' : ' stumbles');
+  }
+
+  var WriteOnReadAloud = {
+    onDeviceVoices: onDeviceVoices,
+    pickVoice: pickVoice,
+    storedVoice: storedVoice,
+    startAt: startAt,
+    withStumble: withStumble,
+    stillThere: stillThere,
+    status: status,
+    stumbleCount: stumbleCount
+  };
+
+  root.WriteOnReadAloud = WriteOnReadAloud;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnReadAloud;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On check before export or publish (writing help, item 9, issue #22)
  * What is still open in a draft, each with its paragraph: a paragraph with more than one take,
  * inline alternatives still open, ghosted paragraphs and passages (they will be left out), TK, TODO
@@ -20546,6 +20690,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         return 'Few concrete words: ' + f.concreteWords + ' concrete, ' + f.abstractWords + ' abstract. An example may help.';
       }
     },
+    stumble: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return 'You stumbled here when it was read aloud: ' + quoted(f.matches) + '. Read it again.'; }
+    },
     usedOften: {
       rank: 8,
       remedy: REMEDIES.show,
@@ -20579,6 +20729,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
+    { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -20675,6 +20826,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return { lens: 'repeats', kind: 'usedOften', blockId: r.blockIds[0], match: r.words, severity: 'info', count: r.count, blockIds: r.blockIds };
   }
 
+  /** A sentence the author stumbled on while listening (src/read-aloud.js, writing help item 7). */
+  function fromStumble(s) {
+    return { lens: 'stumbles', kind: 'stumble', blockId: s.blockId, match: s.text, severity: 'info' };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -20693,7 +20849,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
    * about, whose question gains "compared with what?") and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
-   * used often (WriteOnRepeats.find, item 6: one card each). A lens left out adds nothing.
+   * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
+   * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
+   * nothing.
    */
   /** A lens's findings, each made by from; none for a lens left out. */
   function each(lenses, id, from) {
@@ -20714,7 +20872,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat));
+      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];
@@ -24125,6 +24283,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
+  var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
@@ -24208,7 +24367,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       phraseNeverCheck: [],
       phraseListsOff: [],
       // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
-      jargonGlossary: []
+      jargonGlossary: [],
+      // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
+      readAloudVoice: ''
     },
     writingLog: WritingLog.empty(),
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
@@ -24225,6 +24386,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     craftRepeats: false,
     // Where each used-often card's Show me last went, by the card's key.
     usedOftenShown: {},
+    // The sentences stumbled on while listening (writing help item 7), by draft, for this session.
+    keptStumbles: {},
     activeLabLenses: [],
     labLensReport: null,
     activeStyleGuides: ['orwell', 'economist', 'strunk'],
@@ -24542,6 +24705,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
+    state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
   }
 
   function phraseListIds() {
@@ -31258,6 +31422,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
       lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
     }
+    if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
   }
@@ -32345,20 +32510,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (!bar) return;
     bar.classList.toggle('wo-hidden', !state.earState.active);
     if (!state.earState.active) return;
-    var total = state.earState.cues.length;
-    var cur = Math.min(total, state.earState.currentIndex + 1);
     if (el('earPassStatus')) {
-      el('earPassStatus').textContent = state.earState.playing
-        ? 'Reading aloud (' + cur + ' / ' + total + ')'
-        : 'Paused (' + cur + ' / ' + total + ')';
+      el('earPassStatus').textContent = ReadAloud.status(state.earState.playing, state.earState.currentIndex, state.earState.cues.length);
     }
     if (el('earPlayPauseBtn')) {
       el('earPlayPauseBtn').textContent = state.earState.playing ? 'Pause' : 'Resume';
     }
-    if (el('earStumbleCount')) {
-      var stCount = state.earState.stumbles.length;
-      el('earStumbleCount').textContent = stCount + ' stumble' + (stCount === 1 ? '' : 's');
-    }
+    if (el('earStumbleCount')) el('earStumbleCount').textContent = ReadAloud.stumbleCount(state.earState.stumbles.length);
   }
 
   function scheduleEarCueStep() {
@@ -32379,6 +32537,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
         var utter = new window.SpeechSynthesisUtterance(cue.text);
         utter.rate = state.earState.speed || 1.0;
+        var voice = ReadAloud.pickVoice(speechVoices(), state.settings.readAloudVoice);
+        if (voice) utter.voice = voice;
         utter.onend = function () {
           if (state.earState.active && state.earState.playing) {
             state.earState.currentIndex += 1;
@@ -32400,12 +32560,18 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }, usedSpeech ? estMs + 2200 : estMs);
   }
 
-  function startEarPass(speed) {
+  /** Read aloud from the paragraph the caret is in (writing help item 7). */
+  function readFromHere() {
+    return startEarPass(undefined, state.activeBlockId);
+  }
+
+  function startEarPass(speed, fromBlockId) {
     var doc = activeDoc();
     if (!doc || !Core.buildEarScript) return false;
     var cues = Core.buildEarScript(doc);
-    if (!cues.length) {
-      showToast('Nothing active to read aloud');
+    var startIndex = fromBlockId ? ReadAloud.startAt(cues, doc.blocks.map(function (b) { return b.id; }), fromBlockId) : 0;
+    if (!cues.length || startIndex === -1) {
+      showToast(cues.length ? 'Nothing to read aloud from here' : 'Nothing active to read aloud');
       return false;
     }
     clearEarTimerAndSpeech();
@@ -32415,11 +32581,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       playing: true,
       speed: nextSpeed,
       cues: cues,
-      currentIndex: 0,
+      currentIndex: startIndex,
       stumbles: [],
       timerId: null
     };
     applySettingsToDom();
+    fillVoiceSelects();
     updateEarPassUi();
     scheduleEarCueStep();
     return true;
@@ -32451,9 +32618,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         text: cue.text
       });
     }
+    var doc = activeDoc();
+    state.keptStumbles[doc.id] = ReadAloud.withStumble(state.keptStumbles[doc.id], cue);
     if (Audio) Audio.playTick(2);
     updateEarPassUi();
     renderSingleBlock(cue.blockId);
+    refreshStatsAndLabIndicators();
     showToast('Dropped stumble tick — click Ear! badge later to open alternatives');
     return true;
   }
@@ -32473,6 +32643,46 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       );
     }
     return true;
+  }
+
+  /** The browser's voices, or none where it can't speak. */
+  function speechVoices() {
+    var synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+    return synth && typeof synth.getVoices === 'function' ? synth.getVoices() : [];
+  }
+
+  /**
+   * The voice pickers, in Settings and the Ear Pass bar: automatic, then the device's own voices
+   * only (owner decision, writing help item 7), the kept choice selected.
+   */
+  function fillVoiceSelects() {
+    var voices = ReadAloud.onDeviceVoices(speechVoices());
+    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
+      var select = el(id);
+      select.innerHTML = '';
+      select.appendChild(new Option('Automatic (the device’s own default)', ''));
+      voices.forEach(function (v) { select.appendChild(new Option(v.label, v.id)); });
+      select.value = state.settings.readAloudVoice;
+    });
+  }
+
+  /** A voice chosen in either picker: kept as a setting, shown in both, and the sentence read again in it. */
+  function chooseReadAloudVoice(id) {
+    state.settings.readAloudVoice = ReadAloud.storedVoice(id);
+    saveSettings();
+    fillVoiceSelects();
+    if (state.earState.active && state.earState.playing) scheduleEarCueStep();
+  }
+
+  /** The sentences stumbled on in this draft while listening, while each is still as it was heard. */
+  function stumblesFound(doc) {
+    var paragraphs = {};
+    Core.buildEarScript(doc).forEach(function (cue) {
+      paragraphs[cue.blockId] = (paragraphs[cue.blockId] ? paragraphs[cue.blockId] + ' ' : '') + cue.text;
+    });
+    return ReadAloud.stillThere(state.keptStumbles[doc.id], Object.keys(paragraphs).map(function (id) {
+      return { id: id, text: paragraphs[id] };
+    }));
   }
 
   function openTimelapse() {
@@ -34939,6 +35149,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     syncChainSettingsFields();
     syncSprintSettingsFields();
     syncPhraseSettingsFields();
+    fillVoiceSelects();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
     el('settingProvider').value = state.settings.provider || 'none';
@@ -36414,6 +36625,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       });
     }
     if (el('earStumbleBtn')) el('earStumbleBtn').addEventListener('click', dropEarStumble);
+    el('readFromHereBtn').addEventListener('click', readFromHere);
+    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
+      el(id).addEventListener('change', function (e) { chooseReadAloudVoice(e.target.value); });
+    });
+    if (window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', fillVoiceSelects);
+    }
+    fillVoiceSelects();
     if (el('earStopBtn')) el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
 
     // Time-Lapse controls
@@ -37926,6 +38145,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,
     startEarPass: startEarPass,
+    readFromHere: readFromHere,
     toggleEarPlayPause: toggleEarPlayPause,
     dropEarStumble: dropEarStumble,
     stopEarPass: stopEarPass,

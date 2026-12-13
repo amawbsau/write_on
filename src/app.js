@@ -31,6 +31,7 @@
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
+  var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
@@ -114,7 +115,9 @@
       phraseNeverCheck: [],
       phraseListsOff: [],
       // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
-      jargonGlossary: []
+      jargonGlossary: [],
+      // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
+      readAloudVoice: ''
     },
     writingLog: WritingLog.empty(),
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
@@ -131,6 +134,8 @@
     craftRepeats: false,
     // Where each used-often card's Show me last went, by the card's key.
     usedOftenShown: {},
+    // The sentences stumbled on while listening (writing help item 7), by draft, for this session.
+    keptStumbles: {},
     activeLabLenses: [],
     labLensReport: null,
     activeStyleGuides: ['orwell', 'economist', 'strunk'],
@@ -448,6 +453,7 @@
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
+    state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
   }
 
   function phraseListIds() {
@@ -7164,6 +7170,7 @@
       lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
       lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
     }
+    if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
   }
@@ -8251,20 +8258,13 @@
     if (!bar) return;
     bar.classList.toggle('wo-hidden', !state.earState.active);
     if (!state.earState.active) return;
-    var total = state.earState.cues.length;
-    var cur = Math.min(total, state.earState.currentIndex + 1);
     if (el('earPassStatus')) {
-      el('earPassStatus').textContent = state.earState.playing
-        ? 'Reading aloud (' + cur + ' / ' + total + ')'
-        : 'Paused (' + cur + ' / ' + total + ')';
+      el('earPassStatus').textContent = ReadAloud.status(state.earState.playing, state.earState.currentIndex, state.earState.cues.length);
     }
     if (el('earPlayPauseBtn')) {
       el('earPlayPauseBtn').textContent = state.earState.playing ? 'Pause' : 'Resume';
     }
-    if (el('earStumbleCount')) {
-      var stCount = state.earState.stumbles.length;
-      el('earStumbleCount').textContent = stCount + ' stumble' + (stCount === 1 ? '' : 's');
-    }
+    if (el('earStumbleCount')) el('earStumbleCount').textContent = ReadAloud.stumbleCount(state.earState.stumbles.length);
   }
 
   function scheduleEarCueStep() {
@@ -8285,6 +8285,8 @@
       if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
         var utter = new window.SpeechSynthesisUtterance(cue.text);
         utter.rate = state.earState.speed || 1.0;
+        var voice = ReadAloud.pickVoice(speechVoices(), state.settings.readAloudVoice);
+        if (voice) utter.voice = voice;
         utter.onend = function () {
           if (state.earState.active && state.earState.playing) {
             state.earState.currentIndex += 1;
@@ -8306,12 +8308,18 @@
     }, usedSpeech ? estMs + 2200 : estMs);
   }
 
-  function startEarPass(speed) {
+  /** Read aloud from the paragraph the caret is in (writing help item 7). */
+  function readFromHere() {
+    return startEarPass(undefined, state.activeBlockId);
+  }
+
+  function startEarPass(speed, fromBlockId) {
     var doc = activeDoc();
     if (!doc || !Core.buildEarScript) return false;
     var cues = Core.buildEarScript(doc);
-    if (!cues.length) {
-      showToast('Nothing active to read aloud');
+    var startIndex = fromBlockId ? ReadAloud.startAt(cues, doc.blocks.map(function (b) { return b.id; }), fromBlockId) : 0;
+    if (!cues.length || startIndex === -1) {
+      showToast(cues.length ? 'Nothing to read aloud from here' : 'Nothing active to read aloud');
       return false;
     }
     clearEarTimerAndSpeech();
@@ -8321,11 +8329,12 @@
       playing: true,
       speed: nextSpeed,
       cues: cues,
-      currentIndex: 0,
+      currentIndex: startIndex,
       stumbles: [],
       timerId: null
     };
     applySettingsToDom();
+    fillVoiceSelects();
     updateEarPassUi();
     scheduleEarCueStep();
     return true;
@@ -8357,9 +8366,12 @@
         text: cue.text
       });
     }
+    var doc = activeDoc();
+    state.keptStumbles[doc.id] = ReadAloud.withStumble(state.keptStumbles[doc.id], cue);
     if (Audio) Audio.playTick(2);
     updateEarPassUi();
     renderSingleBlock(cue.blockId);
+    refreshStatsAndLabIndicators();
     showToast('Dropped stumble tick — click Ear! badge later to open alternatives');
     return true;
   }
@@ -8379,6 +8391,46 @@
       );
     }
     return true;
+  }
+
+  /** The browser's voices, or none where it can't speak. */
+  function speechVoices() {
+    var synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+    return synth && typeof synth.getVoices === 'function' ? synth.getVoices() : [];
+  }
+
+  /**
+   * The voice pickers, in Settings and the Ear Pass bar: automatic, then the device's own voices
+   * only (owner decision, writing help item 7), the kept choice selected.
+   */
+  function fillVoiceSelects() {
+    var voices = ReadAloud.onDeviceVoices(speechVoices());
+    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
+      var select = el(id);
+      select.innerHTML = '';
+      select.appendChild(new Option('Automatic (the device’s own default)', ''));
+      voices.forEach(function (v) { select.appendChild(new Option(v.label, v.id)); });
+      select.value = state.settings.readAloudVoice;
+    });
+  }
+
+  /** A voice chosen in either picker: kept as a setting, shown in both, and the sentence read again in it. */
+  function chooseReadAloudVoice(id) {
+    state.settings.readAloudVoice = ReadAloud.storedVoice(id);
+    saveSettings();
+    fillVoiceSelects();
+    if (state.earState.active && state.earState.playing) scheduleEarCueStep();
+  }
+
+  /** The sentences stumbled on in this draft while listening, while each is still as it was heard. */
+  function stumblesFound(doc) {
+    var paragraphs = {};
+    Core.buildEarScript(doc).forEach(function (cue) {
+      paragraphs[cue.blockId] = (paragraphs[cue.blockId] ? paragraphs[cue.blockId] + ' ' : '') + cue.text;
+    });
+    return ReadAloud.stillThere(state.keptStumbles[doc.id], Object.keys(paragraphs).map(function (id) {
+      return { id: id, text: paragraphs[id] };
+    }));
   }
 
   function openTimelapse() {
@@ -10845,6 +10897,7 @@
     syncChainSettingsFields();
     syncSprintSettingsFields();
     syncPhraseSettingsFields();
+    fillVoiceSelects();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
     el('settingProvider').value = state.settings.provider || 'none';
@@ -12320,6 +12373,14 @@
       });
     }
     if (el('earStumbleBtn')) el('earStumbleBtn').addEventListener('click', dropEarStumble);
+    el('readFromHereBtn').addEventListener('click', readFromHere);
+    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
+      el(id).addEventListener('change', function (e) { chooseReadAloudVoice(e.target.value); });
+    });
+    if (window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', fillVoiceSelects);
+    }
+    fillVoiceSelects();
     if (el('earStopBtn')) el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
 
     // Time-Lapse controls
@@ -13832,6 +13893,7 @@
     toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,
     startEarPass: startEarPass,
+    readFromHere: readFromHere,
     toggleEarPlayPause: toggleEarPlayPause,
     dropEarStumble: dropEarStumble,
     stopEarPass: stopEarPass,
