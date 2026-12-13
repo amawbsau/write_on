@@ -289,3 +289,37 @@ test('the draft key changes with the text, the ghosting, the take shown and the 
   assert.notEqual(Lab.draftKey({ id: 'd2', blocks: [] }, []), Lab.draftKey({ id: 'd3', blocks: [] }, []));
   assert.equal(Lab.draftKey(null, []), '');
 });
+
+// Writing help, item 4a (issue #22): the phrase lists' findings, one card a paragraph, each a
+// question; nothing the Lab or a style guide already says at the same words is said again.
+
+var PHRASES = [
+  { id: 'wordy', list: 'wordy', blockId: 'p1', index: 0, words: 'In the event of', question: '“In the event of”: would “if” do?' },
+  { id: 'cliches', list: 'cliches', blockId: 'p1', index: 30, words: 'blessing in disguise', question: '“blessing in disguise”: a stock phrase. Can you say it your own way?' },
+  { id: 'hedges', list: 'hedges', blockId: 'p3', index: 0, words: 'I would argue that', question: '“I would argue that”: a hedge. Do you need it?' },
+  { id: 'wordy', list: 'wordy', blockId: 'p1', index: 60, words: 'at the end of the day', question: '“at the end of the day”: could it go?' },
+  { id: 'wordy', list: 'wordy', blockId: 'p1', index: 90, words: 'Really', question: '“Really”: could it go?' },
+  { id: 'wordy', list: 'wordy', blockId: 'p3', index: 40, words: 'in order to', question: '“in order to”: would “to” do?' }
+];
+
+test('a paragraph’s phrases are one card that asks each question, with a Show me and its legend line', function () {
+  var lenses = {
+    lab: [finding('filler', 'p1', 'really'), finding('filler', 'p3', 'in order to be')],
+    style: [styleFinding('cut', 'p1', 'At the end of the day', { guideId: 'orwell', guideName: 'George Orwell' })],
+    phrases: PHRASES
+  };
+  var list = Lab.worthALook(Lab.collect(lenses), BLOCKS, {}).filter(function (f) { return f.lens === 'phrases'; });
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0].matches, ['In the event of', 'blessing in disguise'], 'what the Lab and the style guide say is not said again');
+  assert.equal(list[0].description, '“In the event of”: would “if” do? “blessing in disguise”: a stock phrase. Can you say it your own way?');
+  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'a question, never a fix');
+  assert.equal(list[0].key, 'phrases:phrase|p1|In the event of,blessing in disguise');
+  assert.deepEqual(list[1].matches, ['I would argue that'], 'a phrase inside a Lab finding is not said again');
+  assert.equal(Lab.legend(['phrases'])[0].className, 'wo-lens-phrases');
+  assert.match(Lab.legend(['phrases'])[0].text, /wordy phrases, clichés, hedges/);
+});
+
+test('phrase cards rank with filler, after the Lab’s own and the style guides’', function () {
+  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], phrases: PHRASES.slice(0, 1) }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['lab:filler', 'phrases:phrase']);
+});

@@ -80,6 +80,12 @@
         return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
       }
     },
+    phrase: {
+      rank: 3,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     swap: {
       rank: 3,
       remedy: REMEDIES.suggestion,
@@ -142,6 +148,7 @@
     { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
+    { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies and zombie nouns' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -188,6 +195,17 @@
     return { lens: 'consistency', kind: 'consistency', blockId: c.blockId, match: c.id, severity: 'info', message: c.question, sides: c.sides };
   }
 
+  /** Whether a's words and b's are in the same paragraph and one holds the other, ignoring case. */
+  function overlaps(a, b) {
+    var x = String(a.match).toLowerCase();
+    var y = String(b.match).toLowerCase();
+    return a.blockId === b.blockId && x !== '' && y !== '' && (x.indexOf(y) !== -1 || y.indexOf(x) !== -1);
+  }
+
+  function fromPhrase(p) {
+    return { lens: 'phrases', kind: 'phrase', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -197,7 +215,8 @@
    * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's,
    * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
-   * one card a paragraph). A lens left out adds nothing.
+   * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
+   * less any whose words the Lab or a style guide already flags). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -208,7 +227,11 @@
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var consistency = (lenses.consistency || []).map(fromConsistency);
     var slips = (lenses.slips || []).map(fromSlip);
-    return lab.concat(style, echo, abstract, consistency, slips);
+    var said = lab.concat(style);
+    var phrases = (lenses.phrases || []).map(fromPhrase).filter(function (p) {
+      return !said.some(function (f) { return overlaps(f, p); });
+    });
+    return lab.concat(style, echo, abstract, consistency, slips, phrases);
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides'];

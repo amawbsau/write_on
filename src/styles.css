@@ -1913,6 +1913,30 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   background: var(--wo-danger);
 }
 
+.wo-lab-sources {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-lab-sources-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-lab-source-name {
+  overflow-wrap: anywhere;
+}
+
+.wo-lab-source-notice {
+  max-height: 8em;
+  overflow: auto;
+  margin: 2px 0 8px;
+  font-size: 10px;
+  white-space: pre-wrap;
+}
+
 .wo-lab-fold {
   border-top: 1px solid var(--wo-border);
   padding-top: 8px;
@@ -3653,6 +3677,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-abstract: #2a8a78;
   --wo-lens-consistency: #8a5a2b;
   --wo-lens-slips: #a83a6a;
+  --wo-lens-phrases: #5a6e1f;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3668,6 +3693,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-abstract: #5cc2ad;
   --wo-lens-consistency: #d0a070;
   --wo-lens-slips: #e07aa6;
+  --wo-lens-phrases: #a8c060;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3682,6 +3708,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-abstract { --wo-lens: var(--wo-lens-abstract); }
 .wo-lens-consistency { --wo-lens: var(--wo-lens-consistency); }
 .wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
+.wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
