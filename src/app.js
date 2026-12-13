@@ -1071,7 +1071,11 @@
     }
   }
 
-  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText) {
+  /**
+   * Wrap the first use of phrase in the paragraph. A check's finding (outsideQuotes) never marks
+   * words inside a quotation, which the checks leave alone.
+   */
+  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText, outsideQuotes) {
     if (!editable || !phrase || phrase.length < 2) return;
     var textNodes = [];
     function collect(node) {
@@ -1100,8 +1104,8 @@
     for (var i = 0; i < textNodes.length; i += 1) {
       var tn = textNodes[i];
       var val = tn.nodeValue || '';
-      var idx = val.indexOf(phrase);
-      if (idx === -1) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
+      var idx = outsideQuotes ? Core.unquotedIndexOf(val, phrase) : val.indexOf(phrase);
+      if (idx === -1 && !outsideQuotes) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
       if (idx !== -1 && tn.parentNode) {
         var before = val.slice(0, idx);
         var mid = val.slice(idx, idx + phrase.length);
@@ -1169,7 +1173,8 @@
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && state.labLensReport) {
       state.labLensReport.findings.forEach(function (f) {
         if (f.blockId === block.id) {
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark', f.lensName || '');
+          var lensLine = LabView.legend([f.lensId])[0];
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark ' + LabView.lensClass(f.lensId), lensLine ? lensLine.text + ': ' + f.message : f.message, true);
         }
       });
     }
@@ -1179,7 +1184,7 @@
       state.styleReport.findings.forEach(function (f) {
         if (f.blockId === block.id && f.phrase) {
           var tip = (f.guideName || 'Style') + ': ' + (f.message || f.ruleLabel || '') + (f.suggestion ? ' -> ' + f.suggestion : '');
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark', tip);
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark ' + LabView.lensClass('style'), tip, true);
         }
       });
     }
@@ -1669,7 +1674,7 @@
     if (absRow) {
       var pill = document.createElement('span');
       pill.className = 'wo-abstract-pill' + (absRow.isAbstractHeavy ? ' is-cool' : '');
-      pill.textContent = absRow.concretePct + '% concrete';
+      pill.textContent = absRow.label;
       rail.appendChild(pill);
     }
 
@@ -1706,11 +1711,7 @@
     } else {
       state.labLensReport = null;
     }
-    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && Core.analyzeStyleGuides) {
-      if (!state.styleReport) state.styleReport = Core.analyzeStyleGuides(doc, state.activeStyleGuides);
-    } else {
-      state.styleReport = null;
-    }
+    refreshStyleReport(doc);
 
     el('docTitleInput').value = doc.title || 'Untitled';
     var container = el('editorContainer');
@@ -1853,11 +1854,7 @@
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
       state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
     }
-    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && Core.analyzeStyleGuides) {
-      if (!state.styleReport) state.styleReport = Core.analyzeStyleGuides(doc, state.activeStyleGuides);
-    } else {
-      state.styleReport = null;
-    }
+    refreshStyleReport(doc);
 
     var editable = blockEl.querySelector('.wo-editable');
     if (editable && block.type !== 'hr') {
@@ -5595,6 +5592,34 @@
     return true;
   }
 
+  /**
+   * The style guides' report on this draft as it is now: made again whenever the draft, the take
+   * shown, the ghosting or the guides change, so the Lab never shows another draft's findings.
+   * An AI review stands only while the draft it read is unchanged.
+   */
+  function refreshStyleReport(doc) {
+    var ids = state.activeStyleGuides || [];
+    if (!doc || !ids.length || !Core.analyzeStyleGuides) {
+      state.styleReport = null;
+      return null;
+    }
+    var key = LabView.draftKey(doc, ids);
+    if (!state.styleReport || state.styleReport.draftKey !== key) {
+      state.styleReport = Core.analyzeStyleGuides(doc, ids);
+      state.styleReport.draftKey = key;
+    }
+    return state.styleReport;
+  }
+
+  /** A craft lens's report on this draft as it is now, made once per change of the draft. */
+  var lensReports = { key: null, reports: {} };
+  function craftLensReport(name, doc, make) {
+    var key = LabView.draftKey(doc, []);
+    if (lensReports.key !== key) lensReports = { key: key, reports: {} };
+    if (!lensReports.reports[name]) lensReports.reports[name] = make();
+    return lensReports.reports[name];
+  }
+
   function toggleStyleGuide(guideId, force) {
     var list = Array.isArray(state.activeStyleGuides) ? state.activeStyleGuides.slice() : [];
     var idx = list.indexOf(guideId);
@@ -5619,23 +5644,17 @@
       chips[i].classList.toggle('is-active', activeIds.indexOf(gid) !== -1);
     }
 
-    var report = state.styleReport;
-    if (!report && Core.analyzeStyleGuides) {
-      report = Core.analyzeStyleGuides(doc, activeIds);
-      state.styleReport = report;
-    }
-
+    var report = refreshStyleReport(doc) || { scorecard: {}, findings: [] };
     var scoreEl = el('styleScorecardGrid');
     var listEl = el('styleFindingsList');
-    if (!scoreEl || !listEl || !report) return;
+    if (!scoreEl || !listEl) return;
 
     scoreEl.innerHTML = '';
     var sc = report.scorecard || {};
     [
-      { label: 'Anglo-Saxon', val: (sc.angloSaxonPct || 0) + '%' },
-      { label: 'Active Voice', val: (sc.activeVoicePct || 0) + '%' },
-      { label: 'Clarity', val: (sc.clarityPct || 0) + '%' },
-      { label: 'Trim Savable', val: (sc.needlessWordsSavable || 0) + 'w' }
+      { label: 'Flags', val: sc.flags || 0 },
+      { label: 'Passive verbs', val: sc.passive || 0 },
+      { label: 'Words you could cut', val: sc.wordsToCut || 0 }
     ].forEach(function (item) {
       var chip = document.createElement('span');
       chip.className = 'wo-count-chip';
@@ -5644,68 +5663,18 @@
     });
 
     listEl.innerHTML = '';
-    if (!activeIds.length) {
-      var pickMsg = document.createElement('div');
-      pickMsg.className = 'wo-empty-state';
-      pickMsg.textContent = 'Select one or more Style Guides above (Orwell, Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway).';
-      listEl.appendChild(pickMsg);
+    var shown = labWorthALook().filter(function (f) { return f.lens === 'style'; });
+    if (!shown.length) {
+      var msg = document.createElement('div');
+      msg.className = 'wo-empty-state';
+      msg.textContent = activeIds.length
+        ? 'Nothing from the style guides that the Lab hasn’t said already.'
+        : 'Select one or more Style Guides above (Orwell, Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway).';
+      listEl.appendChild(msg);
       return;
     }
-
-    if (!report.findings || report.findings.length === 0) {
-      var cleanMsg = document.createElement('div');
-      cleanMsg.className = 'wo-empty-state';
-      cleanMsg.textContent = 'No style violations spotted by the active editorial desk.';
-      listEl.appendChild(cleanMsg);
-      return;
-    }
-
-    report.findings.forEach(function (f) {
-      var card = document.createElement('div');
-      card.className = 'wo-card wo-finding-card';
-      card.setAttribute('data-guide-id', f.guideId);
-
-      var badge = document.createElement('span');
-      badge.className = 'wo-finding-kind';
-      badge.textContent = f.guideName + ' · ' + f.ruleLabel;
-
-      var msg = document.createElement('p');
-      msg.className = 'wo-card-text';
-      msg.textContent = '"' + f.phrase + '"' + (f.suggestion ? ' → "' + f.suggestion + '"' : '') + ' — ' + f.message;
-
-      var acts = document.createElement('div');
-      acts.className = 'wo-card-actions';
-
-      if (f.suggestion) {
-        var altBtn = document.createElement('button');
-        altBtn.type = 'button';
-        altBtn.className = 'wo-btn wo-btn-accent wo-btn-xs';
-        altBtn.textContent = '+ Stack as Alt';
-        altBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          applyStyleFindingAsAlt(f.blockId, f.phrase, f.suggestion);
-        });
-        acts.appendChild(altBtn);
-      }
-
-      var ghostBtn = document.createElement('button');
-      ghostBtn.type = 'button';
-      ghostBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-      ghostBtn.textContent = 'Ghost';
-      ghostBtn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        applyStyleFindingAsGhost(f.blockId, f.phrase);
-      });
-      acts.appendChild(ghostBtn);
-
-      card.addEventListener('click', function () {
-        focusAndPulseBlock(f.blockId);
-      });
-
-      card.appendChild(badge);
-      card.appendChild(msg);
-      card.appendChild(acts);
-      listEl.appendChild(card);
+    shown.forEach(function (f) {
+      listEl.appendChild(labFindingCard(f));
     });
   }
 
@@ -5727,6 +5696,7 @@
         blocks: doc.blocks,
         guideIds: state.activeStyleGuides
       });
+      res.draftKey = LabView.draftKey(doc, state.activeStyleGuides);
       state.styleReport = res;
       renderStyleGuidesSection();
       renderPageBlocks();
@@ -5802,12 +5772,22 @@
     });
   }
 
-  /** The Lab's findings worth a look in the open draft, ranked, without those set aside. */
+  /**
+   * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
+   * and those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
+   * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
+   * writing help item 6 ("Used often") revisits repeats.
+   */
   function labWorthALook() {
     var doc = activeDoc();
     if (!doc || !state.labReport) return [];
+    var style = refreshStyleReport(doc);
+    var lenses = { lab: state.labReport.findings, style: style ? style.findings : [] };
+    if (state.craftAbstract && Core.analyzeAbstraction) {
+      lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
+    }
     var ids = doc.blocks.map(function (b) { return b.id; });
-    return LabView.worthALook(state.labReport.findings, ids, state.labIgnored);
+    return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
   }
 
   /** The Lab button's tooltip: how many findings it counts, and its shortcut from the registry. */
@@ -5828,7 +5808,7 @@
     return btn;
   }
 
-  /** Filler: ghost each word the finding names, in one undo step. */
+  /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
   function ghostLabFinding(f) {
     var blk = findBlock(activeDoc(), f.blockId);
     if (!blk) return;
@@ -5838,7 +5818,7 @@
       if (res.applied) blk.variants[blk.activeVariant] = res.text;
     });
     markSessionActivity(blk.id, 'ghosted');
-    recordHistorySnapshot('Ghosted filler');
+    recordHistorySnapshot('Ghosted from the Lab');
     renderSingleBlock(blk.id);
     saveToStorage();
     refreshStatsAndLabIndicators();
@@ -5873,21 +5853,32 @@
   var LAB_REMEDIES = {
     ghost: ghostLabFinding,
     alternative: alternativeForLabFinding,
+    suggestion: function (f) { applyStyleFindingAsAlt(f.blockId, f.matches[0], f.suggestion); },
     show: function (f) { focusAndPulseBlock(f.blockId); }
   };
+
+  function lensSwatch(lens) {
+    var swatch = document.createElement('span');
+    swatch.className = 'wo-lens-swatch ' + LabView.lensClass(lens);
+    swatch.setAttribute('aria-hidden', 'true');
+    return swatch;
+  }
 
   function labFindingCard(f) {
     var card = document.createElement('div');
     card.className = 'wo-card wo-finding-card';
+    card.setAttribute('data-lens', f.lens);
     var placeEl = document.createElement('span');
     placeEl.className = 'wo-finding-place' + (f.severity === 'high' ? ' is-high' : '');
-    placeEl.textContent = f.paragraph ? '¶ ' + f.paragraph : '¶';
+    placeEl.appendChild(lensSwatch(f.lens));
+    placeEl.appendChild(document.createTextNode(f.paragraph ? '¶ ' + f.paragraph : '¶'));
     var msg = document.createElement('p');
     msg.className = 'wo-card-text';
     msg.textContent = f.description;
     var acts = document.createElement('div');
     acts.className = 'wo-card-actions';
-    acts.appendChild(labButton(f.remedy.label, 'wo-btn-outline', function () { LAB_REMEDIES[f.remedy.id](f); }));
+    var remedyClass = f.remedy.id === 'suggestion' ? 'wo-btn-accent' : 'wo-btn-outline';
+    acts.appendChild(labButton(f.remedy.label, remedyClass, function () { LAB_REMEDIES[f.remedy.id](f); }));
     acts.appendChild(labButton('Ignore', 'wo-btn-ghost', function () {
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
@@ -5899,6 +5890,20 @@
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  /** A legend line, in its colour, for each lens with a finding in the list. */
+  function renderLensLegend(findings) {
+    var legendEl = el('labLensLegend');
+    legendEl.innerHTML = '';
+    LabView.legend(findings.map(function (f) { return f.lens; })).forEach(function (line) {
+      var item = document.createElement('li');
+      item.className = 'wo-lens-legend-line';
+      item.setAttribute('data-lens', line.id);
+      item.appendChild(lensSwatch(line.id));
+      item.appendChild(document.createTextNode(line.text));
+      legendEl.appendChild(item);
+    });
   }
 
   function renderLabDrawer() {
@@ -5934,6 +5939,7 @@
     findings.forEach(function (f) {
       listEl.appendChild(labFindingCard(f));
     });
+    renderLensLegend(findings);
 
     renderTrimProposals();
     renderStyleGuidesSection();

@@ -1599,70 +1599,59 @@
         }
       }
 
-      // Filler words & phrases
+      // Filler words & phrases, passive voice and repeated words, never inside a quotation
       for (var f = 0; f < fillerRegexes.length; f += 1) {
-        var fObj = fillerRegexes[f];
-        fObj.re.lastIndex = 0;
-        var fm;
-        while ((fm = fObj.re.exec(plain)) !== null) {
+        Guides.unquotedMatches(fillerRegexes[f].re, plain).forEach(function (hit) {
           counts.filler += 1;
           findings.push({
             id: nextId('lab'),
             blockId: b.id,
             kind: 'filler',
             severity: 'info',
-            match: fm[0],
-            message: 'Filler / hedge "' + fm[0] + '" — test if cutting sharpens it.'
+            match: hit.text,
+            message: 'Filler / hedge "' + hit.text + '" — test if cutting sharpens it.'
           });
-        }
+        });
       }
 
-      // Passive voice
-      PASSIVE_RE.lastIndex = 0;
-      var pm;
-      while ((pm = PASSIVE_RE.exec(plain)) !== null) {
+      Guides.unquotedMatches(PASSIVE_RE, plain).forEach(function (hit) {
         counts.passive += 1;
         findings.push({
           id: nextId('lab'),
           blockId: b.id,
           kind: 'passive',
           severity: 'info',
-          match: pm[0],
-          message: 'Passive construction "' + pm[0] + '" — try an active verb.'
+          match: hit.text,
+          message: 'Passive construction "' + hit.text + '" — try an active verb.'
         });
-      }
+      });
 
-      // Repeated adjacent words (echo)
-      var echoRe = /\b([A-Za-z']+)\s+\1\b/gi;
-      var em;
-      while ((em = echoRe.exec(plain)) !== null) {
+      Guides.unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
         counts.echo += 1;
         findings.push({
           id: nextId('lab'),
           blockId: b.id,
           kind: 'echo',
           severity: 'warn',
-          match: em[0],
-          message: 'Repeated word "' + em[0] + '".'
+          match: hit.text,
+          message: 'Repeated word "' + hit.text + '".'
         });
-      }
+      });
 
       // Heavy -ly adverbs (avoid double-counting ones already flagged as filler)
-      var advRe = /\b([A-Za-z]{4,}ly)\b/gi;
-      var am;
-      while ((am = advRe.exec(plain)) !== null) {
-        var lower = am[1].toLowerCase();
-        if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) continue;
+      Guides.unquotedMatches(/\b([A-Za-z]{4,}ly)\b/gi, plain).forEach(function (hit) {
+        var lower = hit.groups[1].toLowerCase();
+        if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) return;
         counts.adverbs += 1;
         findings.push({
           id: nextId('lab'),
           blockId: b.id,
           kind: 'adverb',
           severity: 'info',
-          match: am[0],
-          message: 'Adverb "' + am[0] + '" — check if a stronger verb works.'
+          match: hit.text,
+          message: 'Adverb "' + hit.text + '" — check if a stronger verb works.'
         });
-      }
+      });
     }
 
     var totalFindings = findings.length;
@@ -3059,6 +3048,9 @@
     },
     analyzeEchoRadar: function (doc, winWords) {
       return Guides ? Guides.analyzeEchoRadar(doc, winWords, WriteOnCore) : [];
+    },
+    unquotedIndexOf: function (text, phrase) {
+      return Guides.unquotedIndexOf(text, phrase);
     },
     analyzeAbstraction: function (doc) {
       return Guides ? Guides.analyzeAbstraction(doc, WriteOnCore) : [];

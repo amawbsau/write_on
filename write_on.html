@@ -3847,15 +3847,81 @@ html[data-spine="on"] .wo-spine-controls {
 }
 
 .wo-lens-mark {
-  border-bottom: 1.5px wavy var(--wo-danger);
+  --wo-lens: var(--wo-danger);
+  border-bottom: 1.5px wavy var(--wo-lens);
   background: var(--wo-warn-wash);
+  background: color-mix(in srgb, var(--wo-lens) 12%, transparent);
   border-radius: 2px;
 }
 
 .wo-style-mark {
-  border-bottom: 1.5px dotted var(--wo-accent);
-  background: var(--wo-accent-wash);
-  border-radius: 2px;
+  border-bottom-style: dotted;
+}
+
+/* A colour per lens (writing help, item 1): its marks on the page, its swatch on a card, in the
+   legend and beside its switch. A new lens is one line here and one entry in lab-view.js. */
+:root {
+  --wo-lens-lab: #b53d2c;
+  --wo-lens-style: #2f6aa8;
+  --wo-lens-echo: #8a4fb0;
+  --wo-lens-abstract: #2a8a78;
+  --wo-lens-grammar: #c0392b;
+  --wo-lens-weak: #a8641a;
+  --wo-lens-long: #c48a00;
+  --wo-lens-convoluted: #7d4cc2;
+  --wo-lens-tone: #1d7f99;
+  --wo-lens-filler: #6f8a1f;
+}
+
+html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+  --wo-lens-lab: #e26b5b;
+  --wo-lens-style: #6fa3dc;
+  --wo-lens-echo: #b98ad8;
+  --wo-lens-abstract: #5cc2ad;
+  --wo-lens-grammar: #ec7563;
+  --wo-lens-weak: #d99a52;
+  --wo-lens-long: #e3b544;
+  --wo-lens-convoluted: #a98ae6;
+  --wo-lens-tone: #5bb8d1;
+  --wo-lens-filler: #a9c25a;
+}
+
+.wo-lens-lab { --wo-lens: var(--wo-lens-lab); }
+.wo-lens-style { --wo-lens: var(--wo-lens-style); }
+.wo-lens-echo { --wo-lens: var(--wo-lens-echo); }
+.wo-lens-abstract { --wo-lens: var(--wo-lens-abstract); }
+.wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
+.wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
+.wo-lens-long { --wo-lens: var(--wo-lens-long); }
+.wo-lens-convoluted { --wo-lens: var(--wo-lens-convoluted); }
+.wo-lens-tone { --wo-lens: var(--wo-lens-tone); }
+.wo-lens-filler { --wo-lens: var(--wo-lens-filler); }
+
+.wo-lens-swatch {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--wo-lens, var(--wo-ink-muted));
+  vertical-align: 0;
+}
+
+.wo-guide-check .wo-lens-swatch {
+  margin: 0 0 0 6px;
+}
+
+.wo-lens-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-lens-legend-line {
+  margin: 2px 0;
 }
 
 .wo-ear-active {
@@ -6032,12 +6098,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide" aria-label="Close Lab guide">×</button>
           </div>
           <div class="wo-lab-guide-checks">
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span>Check grammar and typos</span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="weak" /><span>Mark the weakest sentences</span><span id="lensBadge-weak" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="long" /><span>Mark sentences that run long</span><span id="lensBadge-long" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="convoluted" /><span>Mark convoluted sentences</span><span id="lensBadge-convoluted" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="tone" /><span>Mark words that don’t fit the tone</span><span id="lensBadge-tone" class="wo-lens-count">0</span></label>
-            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="filler" /><span>Mark hedges and filler</span><span id="lensBadge-filler" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span>Check grammar and typos</span><span class="wo-lens-swatch wo-lens-grammar" aria-hidden="true"></span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="weak" /><span>Mark the weakest sentences</span><span class="wo-lens-swatch wo-lens-weak" aria-hidden="true"></span><span id="lensBadge-weak" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="long" /><span>Mark sentences that run long</span><span class="wo-lens-swatch wo-lens-long" aria-hidden="true"></span><span id="lensBadge-long" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="convoluted" /><span>Mark convoluted sentences</span><span class="wo-lens-swatch wo-lens-convoluted" aria-hidden="true"></span><span id="lensBadge-convoluted" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="tone" /><span>Mark words that don’t fit the tone</span><span class="wo-lens-swatch wo-lens-tone" aria-hidden="true"></span><span id="lensBadge-tone" class="wo-lens-count">0</span></label>
+            <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="filler" /><span>Mark hedges and filler</span><span class="wo-lens-swatch wo-lens-filler" aria-hidden="true"></span><span id="lensBadge-filler" class="wo-lens-count">0</span></label>
           </div>
           <div class="wo-lab-guide-trims">
             <button class="wo-guide-trim-btn js-guide-trim" data-pct="0" type="button" aria-pressed="true"><span class="wo-guide-trim-name">Original</span></button>
@@ -6155,6 +6221,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         <div class="wo-lab-section">
           <div class="wo-lab-section-title">Worth a look</div>
           <div id="labFindingsList" class="wo-drawer-list"></div>
+          <ul id="labLensLegend" class="wo-lens-legend" aria-label="Lenses"></ul>
           <p id="labLegend" class="wo-lab-legend"><span class="wo-lab-legend-bar is-high" aria-hidden="true"></span>A red bar beside a paragraph: a very long sentence. <span class="wo-lab-legend-bar is-warn" aria-hidden="true"></span>Amber: a long sentence or a word twice.</p>
         </div>
 
@@ -7661,6 +7728,67 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /* --------------------------------------------------------------------------
+   * Quoted words: a quotation is the point, not the writer's own wording, so no check flags
+   * words inside one (writing help, item 1). Curly and straight double quotes, and curly single
+   * quotes whose closing mark isn't an apostrophe.
+   * ------------------------------------------------------------------------*/
+
+  var QUOTE_RES = [
+    /\u201C[^\u201C\u201D]*\u201D/g,
+    /"[^"]*"/g,
+    /(^|[^A-Za-z])(\u2018(?:[^\u2018\u2019]|\u2019(?=[A-Za-z]))*\u2019)(?![A-Za-z])/g
+  ];
+
+  /** The [start, end) of every quotation in text, in order. */
+  function quotedRanges(text) {
+    var str = String(text == null ? '' : text);
+    var ranges = [];
+    QUOTE_RES.forEach(function (re) {
+      re.lastIndex = 0;
+      var m;
+      while ((m = re.exec(str)) !== null) {
+        var quote = m[2] || m[0];
+        var start = m.index + m[0].length - quote.length;
+        ranges.push([start, start + quote.length]);
+      }
+    });
+    return ranges.sort(function (a, b) { return a[0] - b[0]; });
+  }
+
+  /** Whether [start, end) lies wholly inside one of the quotations. */
+  function isInside(ranges, start, end) {
+    return ranges.some(function (r) { return start >= r[0] && end <= r[1]; });
+  }
+
+  /** Where phrase first appears in text, whatever its case, outside a quotation; -1 if nowhere. */
+  function unquotedIndexOf(text, phrase) {
+    var re = new RegExp(String(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    var hits = unquotedMatches(re, String(text));
+    return hits.length ? hits[0].index : -1;
+  }
+
+  /** The text with every quotation blanked to spaces, so it keeps its length. */
+  function withoutQuotes(text) {
+    var str = String(text == null ? '' : text);
+    quotedRanges(str).forEach(function (r) {
+      str = str.slice(0, r[0]) + new Array(r[1] - r[0] + 1).join(' ') + str.slice(r[1]);
+    });
+    return str;
+  }
+
+  /** Each match of a global re in text that isn't inside a quotation: { text, index, groups }. */
+  function unquotedMatches(re, text) {
+    var ranges = quotedRanges(text);
+    var out = [];
+    var m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null) {
+      if (!isInside(ranges, m.index, m.index + m[0].length)) out.push({ text: m[0], index: m.index, groups: m });
+    }
+    return out;
+  }
+
+  /* --------------------------------------------------------------------------
    * Phonetic Indefinite Article Engine (a <-> an) & Case Adaptation
    * ------------------------------------------------------------------------*/
 
@@ -7859,9 +7987,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       var sents = splitSentencesSimple(plain);
 
       if (active.grammar) {
-        var dupRe = /\b([A-Za-z']+)\s+\1\b/gi;
-        var dm;
-        while ((dm = dupRe.exec(plain)) !== null) {
+        unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
+          var dm = hit.groups;
           countsByLens.grammar += 1;
           findings.push({
             id: nextId('lg'),
@@ -7872,7 +7999,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             severity: 'warn',
             message: 'Repeated word "' + dm[0] + '".'
           });
-        }
+        });
         var artRe = /\b(a|an|A|An)\s+([A-Za-z0-9][A-Za-z0-9'-]*)/g;
         var am;
         while ((am = artRe.exec(plain)) !== null) {
@@ -7969,9 +8096,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
       if (active.tone) {
         JARGON_TONE_WORDS.forEach(function (entry) {
-          var re = new RegExp('\\b' + entry.word + '\\b', 'gi');
-          var tm;
-          while ((tm = re.exec(plain)) !== null) {
+          unquotedMatches(new RegExp('\\b' + entry.word + '\\b', 'gi'), plain).forEach(function (hit) {
+            var tm = hit.groups;
             if (docAvgLen < 6.0) {
               countsByLens.tone += 1;
               findings.push({
@@ -7984,16 +8110,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
                 message: 'Over-formal word "' + tm[0] + '" breaks plain voice — try "' + entry.alt + '".'
               });
             }
-          }
+          });
         });
       }
 
       if (active.filler) {
         LAB_FILLER_LIST.forEach(function (fp) {
           var esc = fp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-          var re = new RegExp('\\b' + esc + '\\b', 'gi');
-          var fm;
-          while ((fm = re.exec(plain)) !== null) {
+          unquotedMatches(new RegExp('\\b' + esc + '\\b', 'gi'), plain).forEach(function (hit) {
+            var fm = hit.groups;
             countsByLens.filler += 1;
             findings.push({
               id: nextId('lg'),
@@ -8004,7 +8129,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               severity: 'info',
               message: 'Hedge / filler "' + fm[0] + '" — test ghosting it out.'
             });
-          }
+          });
         });
       }
     });
@@ -8104,7 +8229,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       subtitle: 'Show evidence over weasel claims & acronym density',
       colorToken: 'red',
       rules: [
-        { re: /\b(?:many experts say|studies show|most people agree|research suggests)\b/gi, rule: 'Weasel Evidence', replacement: '', msg: 'Cite who, when, and how many rather than vague authority.' },
+        { re: /\b(?:many experts say|studies show|most people agree|research suggests)\b/gi, rule: 'Weasel Evidence', replacement: '', kind: 'question', msg: 'Cite who, when, and how many rather than vague authority.' },
         { re: /\bvast majority\b/gi, rule: 'Weasel Quantifier', replacement: 'most', msg: 'Either give the percentage/share or say plain "most".' },
         { re: /\bexponentially\b/gi, rule: 'Loose Quantity', replacement: 'rapidly', msg: 'Reserve "exponentially" for true power curves; try "rapidly".' },
         { re: /\bcountless times\b/gi, rule: 'Loose Quantity', replacement: 'often', msg: 'Say "often" or count a concrete case.' }
@@ -8158,26 +8283,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var guideIds = Array.isArray(activeGuideIds) && activeGuideIds.length ? activeGuideIds : ['orwell', 'economist', 'strunk'];
     var blocks = getDocActiveBlocks(doc, Core);
     var findings = [];
-    var totalWords = 0;
-    var shortWords = 0;
     var passiveCount = 0;
-    var sentenceCount = 0;
-    var acronymAlerts = 0;
     var buzzOrMetaphorCount = 0;
     var needlessWordsSavable = 0;
 
     blocks.forEach(function (b) {
       var plain = b.plain;
-      var tokens = plain.match(/[A-Za-z]{2,}/g) || [];
-      totalWords += tokens.length;
-      for (var w = 0; w < tokens.length; w += 1) {
-        if (tokens[w].length <= 6) shortWords += 1;
-      }
-
       var sents = splitSentencesSimple(plain);
-      sentenceCount += sents.length;
-      PASSIVE_VERBS_RE.lastIndex = 0;
-      var pMatches = plain.match(PASSIVE_VERBS_RE) || [];
+      var pMatches = unquotedMatches(PASSIVE_VERBS_RE, plain).map(function (hit) { return hit.text; });
       passiveCount += pMatches.length;
 
       guideIds.forEach(function (gid) {
@@ -8185,11 +8298,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         if (!guide) return;
 
         guide.rules.forEach(function (ruleSpec) {
-          ruleSpec.re.lastIndex = 0;
-          var rm;
-          while ((rm = ruleSpec.re.exec(plain)) !== null) {
-            var matched = rm[0].trim();
-            if (!matched) continue;
+          unquotedMatches(ruleSpec.re, plain).forEach(function (hit) {
+            var matched = hit.text.trim();
+            if (!matched) return;
             var rep = ruleSpec.replacement || '';
             if (rep && /^[A-Z]/.test(matched)) {
               rep = rep.charAt(0).toUpperCase() + rep.slice(1);
@@ -8207,6 +8318,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               guideName: guide.name,
               colorToken: guide.colorToken,
               ruleLabel: ruleSpec.rule,
+              kind: ruleSpec.kind || (rep ? 'swap' : 'cut'),
               blockId: b.id,
               phrase: matched,
               suggestion: rep,
@@ -8214,7 +8326,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               wordsSaved: Math.max(saved, rep === '' ? countWordsSimple(matched) : 1),
               message: ruleSpec.msg
             });
-          }
+          });
         });
 
         // Additional structural checks per guide
@@ -8226,6 +8338,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               guideName: guide.name,
               colorToken: guide.colorToken,
               ruleLabel: 'Rule 5 · Active Over Passive',
+              kind: 'passive',
               blockId: b.id,
               phrase: pmStr,
               suggestion: '',
@@ -8246,6 +8359,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Abstract Cluster',
+                kind: 'sentence',
                 blockId: b.id,
                 phrase: sent,
                 suggestion: '',
@@ -8261,13 +8375,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           sents.forEach(function (sent) {
             var ac = sent.match(/\b[A-Z]{3,6}\b/g) || [];
             if (ac.length >= 2) {
-              acronymAlerts += 1;
               findings.push({
                 id: nextId('sgf'),
                 guideId: guide.id,
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Acronym Crowd',
+                kind: 'question',
                 blockId: b.id,
                 phrase: ac.join(' / '),
                 suggestion: '',
@@ -8289,6 +8403,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Sentence Length > 25w',
+                kind: 'longSentence',
                 blockId: b.id,
                 phrase: sent,
                 suggestion: '',
@@ -8310,6 +8425,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
                 guideName: guide.name,
                 colorToken: guide.colorToken,
                 ruleLabel: 'Clause Chain',
+                kind: 'sentence',
                 blockId: b.id,
                 phrase: sent,
                 suggestion: '',
@@ -8333,19 +8449,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       uniqueFindings.push(findings[f]);
     }
 
-    var angloSaxonPct = totalWords ? Math.max(35, Math.min(100, Math.round((shortWords / totalWords) * 100))) : 100;
-    var activeVoicePct = sentenceCount ? Math.max(20, Math.min(100, Math.round(((sentenceCount - Math.min(sentenceCount, passiveCount)) / sentenceCount) * 100))) : 100;
-    var penaltyClarity = Math.min(45, uniqueFindings.length * 4 + acronymAlerts * 5);
-    var clarityPct = Math.max(40, 100 - penaltyClarity);
-
+    // Plain counts: the percentages that stood here were formulas, not measures (writing help, item 1).
     return {
       activeGuideIds: guideIds,
       findings: uniqueFindings,
       scorecard: {
-        angloSaxonPct: angloSaxonPct,
-        activeVoicePct: activeVoicePct,
-        clarityPct: clarityPct,
-        needlessWordsSavable: needlessWordsSavable,
+        flags: uniqueFindings.length,
+        passive: passiveCount,
+        wordsToCut: needlessWordsSavable,
         buzzOrMetaphorCount: buzzOrMetaphorCount,
         totalFlags: uniqueFindings.length
       }
@@ -8403,6 +8514,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         guideName: g.name,
         colorToken: g.colorToken,
         ruleLabel: item.ruleLabel ? String(item.ruleLabel) : 'AI Desk',
+        kind: sug ? 'swap' : 'question',
         blockId: String(item.blockId),
         phrase: String(item.phrase),
         suggestion: sug,
@@ -8514,7 +8626,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var globalPos = 0;
 
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(b.plain);
+      var sents = splitSentencesSimple(withoutQuotes(b.plain));
       sents.forEach(function (sent, sentIdx) {
         var words = sent.match(/[A-Za-z']+/g) || [];
         for (var wi = 0; wi < words.length; wi += 1) {
@@ -8584,42 +8696,51 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     capability: 1, context: 1, environment: 1, architecture: 1, quality: 1, structure: 1
   };
 
+  /** A capitalised word that starts its sentence says nothing about how concrete the prose is. */
+  function startsSentence(text, index) {
+    return /(^|[.!?]["\u201D\u2019)]*)\s*["\u201C\u2018(]*$/.test(text.slice(0, index));
+  }
+
+  function isConcreteWord(w, plain, index) {
+    if (/^\d+$/.test(w) || CONCRETE_HINTS[w.toLowerCase()]) return true;
+    return /^[A-Z][a-z]+$/.test(w) && !startsSentence(plain, index);
+  }
+
+  function isAbstractWord(w) {
+    var low = w.toLowerCase();
+    return /(?:tion|sion|ment|ness|ity|ism|ance|ence|ship|ology)s?$/.test(low) || Boolean(ABSTRACT_HINTS[low]);
+  }
+
+  /**
+   * The Abstraction Thermometer, as counts: per paragraph of ten words or more, its concrete
+   * words (figures, names that don't merely start a sentence, things you can touch, and each
+   * quotation) and its abstract ones. Abstract-heavy: three or more abstract words, and fewer than
+   * half as many concrete ones.
+   */
   function analyzeAbstraction(doc, Core) {
-    var blocks = getDocActiveBlocks(doc, Core);
     var results = [];
-    blocks.forEach(function (b) {
-      if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') return;
+    getDocActiveBlocks(doc, Core).forEach(function (b) {
+      if (/^h[1-6]$/.test(b.type)) return;
       var plain = b.plain;
-      var words = plain.match(/[A-Za-z0-9']+/g) || [];
-      if (words.length < 10) return;
-
-      var concreteScore = 0;
-      var abstractScore = 0;
-
-      for (var i = 0; i < words.length; i += 1) {
-        var w = words[i];
-        var low = w.toLowerCase();
-        if (/^\d+$/.test(w) || CONCRETE_HINTS[low]) {
-          concreteScore += 2;
-        } else if (i > 0 && /^[A-Z][a-z]+$/.test(w)) {
-          concreteScore += 1.5;
-        }
-        if (/(?:tion|sion|ment|ness|ity|ism|ance|ence|ship|ology)s?$/i.test(low) || ABSTRACT_HINTS[low]) {
-          abstractScore += 2;
-        }
+      var re = /[A-Za-z0-9']+/g;
+      var m;
+      var words = 0;
+      var concrete = quotedRanges(plain).length;
+      var abstract = 0;
+      while ((m = re.exec(plain)) !== null) {
+        words += 1;
+        if (isConcreteWord(m[0], plain, m.index)) concrete += 1;
+        if (isAbstractWord(m[0])) abstract += 1;
       }
-      if (/["\u201C][^"\u201D]{2,}["\u201D]/.test(plain)) {
-        concreteScore += 3;
-      }
-
-      var denom = concreteScore + abstractScore;
-      var concretePct = denom === 0 ? 52 : Math.max(8, Math.min(96, Math.round((concreteScore / denom) * 100)));
+      if (words < 10) return;
+      var heavy = abstract >= 3 && concrete * 2 < abstract;
       results.push({
         blockId: b.id,
-        concretePct: concretePct,
-        isAbstractHeavy: concretePct < 30 && words.length >= 16,
-        wordCount: words.length,
-        label: concretePct + '% concrete' + (concretePct < 30 && words.length >= 16 ? ' (add example)' : '')
+        concreteWords: concrete,
+        abstractWords: abstract,
+        isAbstractHeavy: heavy,
+        wordCount: words,
+        label: concrete + ' concrete · ' + abstract + ' abstract' + (heavy ? ' (add an example)' : '')
       });
     });
     return results;
@@ -8658,6 +8779,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     buildEarScript: buildEarScript,
     analyzeEchoRadar: analyzeEchoRadar,
     analyzeAbstraction: analyzeAbstraction,
+    quotedRanges: quotedRanges,
+    unquotedMatches: unquotedMatches,
+    withoutQuotes: withoutQuotes,
+    unquotedIndexOf: unquotedIndexOf,
     proposeBudgetTrims: proposeBudgetTrims
   };
 
@@ -11702,70 +11827,59 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         }
       }
 
-      // Filler words & phrases
+      // Filler words & phrases, passive voice and repeated words, never inside a quotation
       for (var f = 0; f < fillerRegexes.length; f += 1) {
-        var fObj = fillerRegexes[f];
-        fObj.re.lastIndex = 0;
-        var fm;
-        while ((fm = fObj.re.exec(plain)) !== null) {
+        Guides.unquotedMatches(fillerRegexes[f].re, plain).forEach(function (hit) {
           counts.filler += 1;
           findings.push({
             id: nextId('lab'),
             blockId: b.id,
             kind: 'filler',
             severity: 'info',
-            match: fm[0],
-            message: 'Filler / hedge "' + fm[0] + '" — test if cutting sharpens it.'
+            match: hit.text,
+            message: 'Filler / hedge "' + hit.text + '" — test if cutting sharpens it.'
           });
-        }
+        });
       }
 
-      // Passive voice
-      PASSIVE_RE.lastIndex = 0;
-      var pm;
-      while ((pm = PASSIVE_RE.exec(plain)) !== null) {
+      Guides.unquotedMatches(PASSIVE_RE, plain).forEach(function (hit) {
         counts.passive += 1;
         findings.push({
           id: nextId('lab'),
           blockId: b.id,
           kind: 'passive',
           severity: 'info',
-          match: pm[0],
-          message: 'Passive construction "' + pm[0] + '" — try an active verb.'
+          match: hit.text,
+          message: 'Passive construction "' + hit.text + '" — try an active verb.'
         });
-      }
+      });
 
-      // Repeated adjacent words (echo)
-      var echoRe = /\b([A-Za-z']+)\s+\1\b/gi;
-      var em;
-      while ((em = echoRe.exec(plain)) !== null) {
+      Guides.unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
         counts.echo += 1;
         findings.push({
           id: nextId('lab'),
           blockId: b.id,
           kind: 'echo',
           severity: 'warn',
-          match: em[0],
-          message: 'Repeated word "' + em[0] + '".'
+          match: hit.text,
+          message: 'Repeated word "' + hit.text + '".'
         });
-      }
+      });
 
       // Heavy -ly adverbs (avoid double-counting ones already flagged as filler)
-      var advRe = /\b([A-Za-z]{4,}ly)\b/gi;
-      var am;
-      while ((am = advRe.exec(plain)) !== null) {
-        var lower = am[1].toLowerCase();
-        if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) continue;
+      Guides.unquotedMatches(/\b([A-Za-z]{4,}ly)\b/gi, plain).forEach(function (hit) {
+        var lower = hit.groups[1].toLowerCase();
+        if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) return;
         counts.adverbs += 1;
         findings.push({
           id: nextId('lab'),
           blockId: b.id,
           kind: 'adverb',
           severity: 'info',
-          match: am[0],
-          message: 'Adverb "' + am[0] + '" — check if a stronger verb works.'
+          match: hit.text,
+          message: 'Adverb "' + hit.text + '" — check if a stronger verb works.'
         });
-      }
+      });
     }
 
     var totalFindings = findings.length;
@@ -13163,6 +13277,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     analyzeEchoRadar: function (doc, winWords) {
       return Guides ? Guides.analyzeEchoRadar(doc, winWords, WriteOnCore) : [];
     },
+    unquotedIndexOf: function (text, phrase) {
+      return Guides.unquotedIndexOf(text, phrase);
+    },
     analyzeAbstraction: function (doc) {
       return Guides ? Guides.analyzeAbstraction(doc, WriteOnCore) : [];
     },
@@ -14238,93 +14355,223 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 /*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
- * plain scores, then the findings most important first, each with its paragraph, a plain
+ * plain counts, then the findings most important first, each with its paragraph, a plain
  * description and the remedy that fits it (a long sentence gets a shorter take, filler is
- * ghosted, passive voice gets an active alternative). Pure: the findings come from
- * WriteOnCore.analyzeLab, and src/app.js draws them and runs the remedies.
+ * ghosted, passive voice gets an active alternative). The style guides' and craft lenses'
+ * findings rank into the same list, each lens with its colour and legend line (writing help,
+ * item 1). Pure: the findings come from WriteOnCore's analysers, and src/app.js draws them and
+ * runs the remedies.
  */
 (function (root) {
   'use strict';
 
-  var SHORTER = { id: 'alternative', label: 'Try a shorter take' };
-
-  /** Per kind of finding: its rank (most important first), its remedy, and its description. */
-  var KINDS = {
-    veryLongSentence: {
-      rank: 0,
-      remedy: SHORTER,
-      describe: function (f) { return 'A very long sentence: ' + f.wordCount + ' words. Readers may lose the thread.'; }
-    },
-    longSentence: {
-      rank: 1,
-      remedy: SHORTER,
-      describe: function (f) { return 'A long sentence: ' + f.wordCount + ' words.'; }
-    },
-    passive: {
-      rank: 2,
-      remedy: { id: 'alternative', label: 'Add an active alternative' },
-      describe: function (f) { return 'Passive voice: ' + quoted(f.matches) + '. Say who does it.'; }
-    },
-    filler: {
-      rank: 3,
-      remedy: { id: 'ghost', label: 'Ghost these' },
-      grouped: true,
-      describe: function (f) {
-        return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
-      }
-    },
-    echo: {
-      rank: 4,
-      remedy: { id: 'show', label: 'Show me' },
-      describe: function (f) { return 'The same word twice: ' + quoted(f.matches) + '.'; }
-    },
-    adverb: {
-      rank: 5,
-      remedy: { id: 'alternative', label: 'Try a stronger verb' },
-      describe: function (f) { return 'An adverb: ' + quoted(f.matches) + '. A stronger verb may do its work.'; }
-    }
+  /**
+   * The remedies, chosen here and nowhere else: a long sentence gets a shorter take, a passive an
+   * active alternative, a cut phrase is ghosted, a better word is stacked as an alternative, and
+   * whatever needs the writer's judgement (a weasel claim, a word used again nearby) is shown.
+   * A passive or a long sentence is never ghosted.
+   */
+  var REMEDIES = {
+    shorter: { id: 'alternative', label: 'Try a shorter take' },
+    active: { id: 'alternative', label: 'Add an active alternative' },
+    verb: { id: 'alternative', label: 'Try a stronger verb' },
+    another: { id: 'alternative', label: 'Try another take' },
+    ghostAll: { id: 'ghost', label: 'Ghost these' },
+    ghostOne: { id: 'ghost', label: 'Ghost it' },
+    suggestion: { id: 'suggestion', label: 'Stack as an alternative' },
+    show: { id: 'show', label: 'Show me' }
   };
 
   function quoted(words) {
     return words.map(function (w) { return '“' + w + '”'; }).join(', ');
   }
 
-  function percent(part, whole) {
-    if (!whole) return '100%';
-    return Math.max(0, Math.round((100 * (whole - part)) / whole)) + '%';
+  function fromGuide(f, text) {
+    return f.guideName + ': ' + text;
   }
 
-  /** The three scores at the top of the Lab, from analyzeLab's counts and the page's sentences. */
-  function scores(counts, sentences) {
-    var long = (counts.longSentences || 0) + (counts.veryLongSentences || 0);
-    return [
-      { id: 'clear', label: 'Clear sentences', value: percent(long, sentences) },
-      { id: 'active', label: 'Active voice', value: percent(counts.passive || 0, sentences) },
-      { id: 'long', label: 'Long sentences', value: String(long) }
-    ];
+  /**
+   * Per kind of finding: its rank (most important first), its remedy, whether a paragraph's
+   * findings of the kind are one card, and its description.
+   */
+  var KINDS = {
+    veryLongSentence: {
+      rank: 0,
+      remedy: REMEDIES.shorter,
+      describe: function (f) { return 'A very long sentence: ' + f.wordCount + ' words. Readers may lose the thread.'; }
+    },
+    longSentence: {
+      rank: 1,
+      remedy: REMEDIES.shorter,
+      describe: function (f) {
+        return f.guideName ? fromGuide(f, f.message) : 'A long sentence: ' + f.wordCount + ' words.';
+      }
+    },
+    sentence: {
+      rank: 1,
+      remedy: REMEDIES.another,
+      describe: function (f) { return fromGuide(f, f.message); }
+    },
+    passive: {
+      rank: 2,
+      remedy: REMEDIES.active,
+      grouped: true,
+      describe: function (f) {
+        return 'Passive voice: ' + quoted(f.matches) + '. Say who does ' + (f.matches.length > 1 ? 'each.' : 'it.');
+      }
+    },
+    filler: {
+      rank: 3,
+      remedy: REMEDIES.ghostAll,
+      grouped: true,
+      describe: function (f) {
+        return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
+      }
+    },
+    swap: {
+      rank: 3,
+      remedy: REMEDIES.suggestion,
+      describe: function (f) { return fromGuide(f, quoted(f.matches) + ' → ' + quoted([f.suggestion]) + '. ' + f.message); }
+    },
+    cut: {
+      rank: 3,
+      remedy: REMEDIES.ghostOne,
+      describe: function (f) { return fromGuide(f, quoted(f.matches) + '. ' + f.message); }
+    },
+    echo: {
+      rank: 4,
+      remedy: REMEDIES.show,
+      describe: function (f) { return 'The same word twice: ' + quoted(f.matches) + '.'; }
+    },
+    question: {
+      rank: 4,
+      remedy: REMEDIES.show,
+      describe: function (f) { return fromGuide(f, quoted(f.matches) + '. ' + f.message); }
+    },
+    nearEcho: {
+      rank: 5,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return 'Used again nearby: ' + quoted(f.matches) + '.'; }
+    },
+    adverb: {
+      rank: 6,
+      remedy: REMEDIES.verb,
+      describe: function (f) { return 'An adverb: ' + quoted(f.matches) + '. A stronger verb may do its work.'; }
+    },
+    abstract: {
+      rank: 7,
+      remedy: REMEDIES.show,
+      describe: function (f) {
+        return 'Few concrete words: ' + f.concreteWords + ' concrete, ' + f.abstractWords + ' abstract. An example may help.';
+      }
+    }
+  };
+
+  /** The remedy for a kind of finding, or null for a kind the Lab doesn't know. */
+  function remedyFor(kind) {
+    return KINDS[kind] ? KINDS[kind].remedy : null;
   }
 
-  /** Each finding as shown, before ignoring: filler grouped per paragraph, one per match otherwise. */
+  /**
+   * The lenses, in their order: those whose findings join the list worth a look, then the Lab
+   * guide's, which mark the page only. Each has a colour (styles.css, .wo-lens-<id>) and a legend
+   * line. A new lens is one entry here and one colour there.
+   */
+  var LENSES = [
+    { id: 'lab', legend: 'The Lab: long sentences, passive voice, filler and adverbs' },
+    { id: 'style', legend: 'Style guides: the guides you chose' },
+    { id: 'echo', legend: 'Echo Radar: a word used again within 60 words' },
+    { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
+    { id: 'grammar', legend: 'Grammar and typos' },
+    { id: 'weak', legend: 'The weakest sentences' },
+    { id: 'long', legend: 'Sentences that run long' },
+    { id: 'convoluted', legend: 'Convoluted sentences' },
+    { id: 'tone', legend: 'Words that don’t fit the tone' },
+    { id: 'filler', legend: 'Hedges and filler' }
+  ];
+  var LENS_IDS = LENSES.map(function (l) { return l.id; });
+
+  function lensClass(id) {
+    return 'wo-lens-' + id;
+  }
+
+  /** A legend line for each lens named, once each, in the lenses' order. */
+  function legend(ids) {
+    return LENSES.filter(function (l) { return ids.indexOf(l.id) !== -1; }).map(function (l) {
+      return { id: l.id, className: lensClass(l.id), text: l.legend };
+    });
+  }
+
+  function sameSpot(a, b) {
+    return a.blockId === b.blockId && String(a.match).toLowerCase() === String(b.match).toLowerCase();
+  }
+
+  function fromStyle(f) {
+    return {
+      lens: 'style', kind: f.kind, blockId: f.blockId, match: f.phrase, severity: 'info',
+      guideName: f.guideName, message: f.message, suggestion: f.suggestion
+    };
+  }
+
+  function fromEcho(e) {
+    return { lens: 'echo', kind: 'nearEcho', blockId: e.secondBlockId, match: e.word, severity: 'info' };
+  }
+
+  function fromAbstract(row) {
+    return {
+      lens: 'abstract', kind: 'abstract', blockId: row.blockId, match: '', severity: 'info',
+      concreteWords: row.concreteWords, abstractWords: row.abstractWords
+    };
+  }
+
+  /**
+   * Every lens's findings in one shape, ready to rank: the Lab's own (analyzeLab), the style
+   * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's
+   * and the Abstraction Thermometer's paragraphs with few concrete words. A lens left out adds
+   * nothing.
+   */
+  function collect(lenses) {
+    var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
+    var style = (lenses.style || []).map(fromStyle).filter(function (s) {
+      return !lab.some(function (f) { return sameSpot(f, s); });
+    });
+    var echo = (lenses.echo || []).map(fromEcho);
+    var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
+    return lab.concat(style, echo, abstract);
+  }
+
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords'];
+
+  function shownItem(f, kind, blockIds) {
+    var item = {
+      lens: f.lens || 'lab',
+      kind: f.kind,
+      blockId: f.blockId,
+      paragraph: blockIds.indexOf(f.blockId) + 1,
+      severity: f.severity,
+      matches: [f.match],
+      remedy: kind.remedy
+    };
+    CARRIED.forEach(function (k) {
+      if (f[k] !== undefined) item[k] = f[k];
+    });
+    return item;
+  }
+
+  /** Each finding as shown, before ignoring: a grouped kind is one card per paragraph and lens. */
   function gather(findings, blockIds) {
     var shown = [];
     var groups = {};
     findings.forEach(function (f) {
       var kind = KINDS[f.kind];
       if (!kind) return;
-      var group = kind.grouped ? f.kind + '|' + f.blockId : null;
+      var group = kind.grouped ? (f.lens || 'lab') + '|' + f.kind + '|' + f.blockId : null;
       if (group && groups[group]) {
         groups[group].matches.push(f.match);
         return;
       }
-      var item = {
-        kind: f.kind,
-        blockId: f.blockId,
-        paragraph: blockIds.indexOf(f.blockId) + 1,
-        severity: f.severity,
-        wordCount: f.wordCount,
-        matches: [f.match],
-        remedy: kind.remedy
-      };
+      var item = shownItem(f, kind, blockIds);
       if (group) groups[group] = item;
       shown.push(item);
     });
@@ -14335,22 +14582,51 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return f.paragraph || Infinity;
   }
 
+  function keyOf(f) {
+    var key = f.kind + '|' + f.blockId + '|' + f.matches.join(',');
+    return f.lens === 'lab' ? key : f.lens + ':' + key;
+  }
+
   /**
-   * The findings worth a look, most important first and then in the page's order: each with its
-   * key (what Ignore remembers), paragraph number (0 when the paragraph has gone), description
-   * and remedy. Findings whose key is in ignored are left out.
+   * The findings worth a look, most important first, the Lab's before another lens's of the same
+   * importance, then in the page's order: each with its key (what Ignore remembers), paragraph
+   * number (0 when the paragraph has gone), description and remedy. Findings whose key is in
+   * ignored are left out.
    */
   function worthALook(findings, blockIds, ignored) {
     return gather(findings, blockIds)
       .map(function (f) {
-        f.key = f.kind + '|' + f.blockId + '|' + f.matches.join(',');
+        f.key = keyOf(f);
         f.description = KINDS[f.kind].describe(f);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })
       .sort(function (a, b) {
-        return KINDS[a.kind].rank - KINDS[b.kind].rank || place(a) - place(b);
+        return KINDS[a.kind].rank - KINDS[b.kind].rank || LENS_IDS.indexOf(a.lens) - LENS_IDS.indexOf(b.lens) || place(a) - place(b);
       });
+  }
+
+  /** The three counts at the top of the Lab, from analyzeLab's counts and the page's sentences. */
+  function scores(counts, sentences) {
+    var long = (counts.longSentences || 0) + (counts.veryLongSentences || 0);
+    return [
+      { id: 'long', label: 'Long sentences', value: long + ' of ' + (sentences || 0) },
+      { id: 'passive', label: 'Passive verbs', value: String(counts.passive || 0) },
+      { id: 'filler', label: 'Filler words', value: String(counts.filler || 0) }
+    ];
+  }
+
+  /**
+   * What a report was made from: the draft, each paragraph's take shown and whether it's ghosted,
+   * and the lenses it was made with. A report whose key differs is another draft's, or stale.
+   */
+  function draftKey(doc, lensIds) {
+    if (!doc) return '';
+    var parts = [doc.id, (lensIds || []).join(',')];
+    (doc.blocks || []).forEach(function (b) {
+      parts.push(b.id + (b.ghosted ? '~' : ':') + b.activeVariant + ':' + b.variants[b.activeVariant]);
+    });
+    return parts.join('\n');
   }
 
   /** The Lab button's tooltip: how many findings its count is. */
@@ -14383,8 +14659,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   var WriteOnLabView = {
+    LENS_IDS: LENS_IDS,
     scores: scores,
+    collect: collect,
     worthALook: worthALook,
+    remedyFor: remedyFor,
+    lensClass: lensClass,
+    legend: legend,
+    draftKey: draftKey,
     buttonTitle: buttonTitle,
     withAlternative: withAlternative
   };
@@ -16446,7 +16728,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
   }
 
-  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText) {
+  /**
+   * Wrap the first use of phrase in the paragraph. A check's finding (outsideQuotes) never marks
+   * words inside a quotation, which the checks leave alone.
+   */
+  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText, outsideQuotes) {
     if (!editable || !phrase || phrase.length < 2) return;
     var textNodes = [];
     function collect(node) {
@@ -16475,8 +16761,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     for (var i = 0; i < textNodes.length; i += 1) {
       var tn = textNodes[i];
       var val = tn.nodeValue || '';
-      var idx = val.indexOf(phrase);
-      if (idx === -1) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
+      var idx = outsideQuotes ? Core.unquotedIndexOf(val, phrase) : val.indexOf(phrase);
+      if (idx === -1 && !outsideQuotes) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
       if (idx !== -1 && tn.parentNode) {
         var before = val.slice(0, idx);
         var mid = val.slice(idx, idx + phrase.length);
@@ -16544,7 +16830,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && state.labLensReport) {
       state.labLensReport.findings.forEach(function (f) {
         if (f.blockId === block.id) {
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark', f.lensName || '');
+          var lensLine = LabView.legend([f.lensId])[0];
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark ' + LabView.lensClass(f.lensId), lensLine ? lensLine.text + ': ' + f.message : f.message, true);
         }
       });
     }
@@ -16554,7 +16841,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       state.styleReport.findings.forEach(function (f) {
         if (f.blockId === block.id && f.phrase) {
           var tip = (f.guideName || 'Style') + ': ' + (f.message || f.ruleLabel || '') + (f.suggestion ? ' -> ' + f.suggestion : '');
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark', tip);
+          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark ' + LabView.lensClass('style'), tip, true);
         }
       });
     }
@@ -17044,7 +17331,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (absRow) {
       var pill = document.createElement('span');
       pill.className = 'wo-abstract-pill' + (absRow.isAbstractHeavy ? ' is-cool' : '');
-      pill.textContent = absRow.concretePct + '% concrete';
+      pill.textContent = absRow.label;
       rail.appendChild(pill);
     }
 
@@ -17081,11 +17368,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     } else {
       state.labLensReport = null;
     }
-    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && Core.analyzeStyleGuides) {
-      if (!state.styleReport) state.styleReport = Core.analyzeStyleGuides(doc, state.activeStyleGuides);
-    } else {
-      state.styleReport = null;
-    }
+    refreshStyleReport(doc);
 
     el('docTitleInput').value = doc.title || 'Untitled';
     var container = el('editorContainer');
@@ -17228,11 +17511,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
       state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
     }
-    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && Core.analyzeStyleGuides) {
-      if (!state.styleReport) state.styleReport = Core.analyzeStyleGuides(doc, state.activeStyleGuides);
-    } else {
-      state.styleReport = null;
-    }
+    refreshStyleReport(doc);
 
     var editable = blockEl.querySelector('.wo-editable');
     if (editable && block.type !== 'hr') {
@@ -20970,6 +21249,34 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return true;
   }
 
+  /**
+   * The style guides' report on this draft as it is now: made again whenever the draft, the take
+   * shown, the ghosting or the guides change, so the Lab never shows another draft's findings.
+   * An AI review stands only while the draft it read is unchanged.
+   */
+  function refreshStyleReport(doc) {
+    var ids = state.activeStyleGuides || [];
+    if (!doc || !ids.length || !Core.analyzeStyleGuides) {
+      state.styleReport = null;
+      return null;
+    }
+    var key = LabView.draftKey(doc, ids);
+    if (!state.styleReport || state.styleReport.draftKey !== key) {
+      state.styleReport = Core.analyzeStyleGuides(doc, ids);
+      state.styleReport.draftKey = key;
+    }
+    return state.styleReport;
+  }
+
+  /** A craft lens's report on this draft as it is now, made once per change of the draft. */
+  var lensReports = { key: null, reports: {} };
+  function craftLensReport(name, doc, make) {
+    var key = LabView.draftKey(doc, []);
+    if (lensReports.key !== key) lensReports = { key: key, reports: {} };
+    if (!lensReports.reports[name]) lensReports.reports[name] = make();
+    return lensReports.reports[name];
+  }
+
   function toggleStyleGuide(guideId, force) {
     var list = Array.isArray(state.activeStyleGuides) ? state.activeStyleGuides.slice() : [];
     var idx = list.indexOf(guideId);
@@ -20994,23 +21301,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       chips[i].classList.toggle('is-active', activeIds.indexOf(gid) !== -1);
     }
 
-    var report = state.styleReport;
-    if (!report && Core.analyzeStyleGuides) {
-      report = Core.analyzeStyleGuides(doc, activeIds);
-      state.styleReport = report;
-    }
-
+    var report = refreshStyleReport(doc) || { scorecard: {}, findings: [] };
     var scoreEl = el('styleScorecardGrid');
     var listEl = el('styleFindingsList');
-    if (!scoreEl || !listEl || !report) return;
+    if (!scoreEl || !listEl) return;
 
     scoreEl.innerHTML = '';
     var sc = report.scorecard || {};
     [
-      { label: 'Anglo-Saxon', val: (sc.angloSaxonPct || 0) + '%' },
-      { label: 'Active Voice', val: (sc.activeVoicePct || 0) + '%' },
-      { label: 'Clarity', val: (sc.clarityPct || 0) + '%' },
-      { label: 'Trim Savable', val: (sc.needlessWordsSavable || 0) + 'w' }
+      { label: 'Flags', val: sc.flags || 0 },
+      { label: 'Passive verbs', val: sc.passive || 0 },
+      { label: 'Words you could cut', val: sc.wordsToCut || 0 }
     ].forEach(function (item) {
       var chip = document.createElement('span');
       chip.className = 'wo-count-chip';
@@ -21019,68 +21320,18 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
 
     listEl.innerHTML = '';
-    if (!activeIds.length) {
-      var pickMsg = document.createElement('div');
-      pickMsg.className = 'wo-empty-state';
-      pickMsg.textContent = 'Select one or more Style Guides above (Orwell, Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway).';
-      listEl.appendChild(pickMsg);
+    var shown = labWorthALook().filter(function (f) { return f.lens === 'style'; });
+    if (!shown.length) {
+      var msg = document.createElement('div');
+      msg.className = 'wo-empty-state';
+      msg.textContent = activeIds.length
+        ? 'Nothing from the style guides that the Lab hasn’t said already.'
+        : 'Select one or more Style Guides above (Orwell, Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway).';
+      listEl.appendChild(msg);
       return;
     }
-
-    if (!report.findings || report.findings.length === 0) {
-      var cleanMsg = document.createElement('div');
-      cleanMsg.className = 'wo-empty-state';
-      cleanMsg.textContent = 'No style violations spotted by the active editorial desk.';
-      listEl.appendChild(cleanMsg);
-      return;
-    }
-
-    report.findings.forEach(function (f) {
-      var card = document.createElement('div');
-      card.className = 'wo-card wo-finding-card';
-      card.setAttribute('data-guide-id', f.guideId);
-
-      var badge = document.createElement('span');
-      badge.className = 'wo-finding-kind';
-      badge.textContent = f.guideName + ' · ' + f.ruleLabel;
-
-      var msg = document.createElement('p');
-      msg.className = 'wo-card-text';
-      msg.textContent = '"' + f.phrase + '"' + (f.suggestion ? ' → "' + f.suggestion + '"' : '') + ' — ' + f.message;
-
-      var acts = document.createElement('div');
-      acts.className = 'wo-card-actions';
-
-      if (f.suggestion) {
-        var altBtn = document.createElement('button');
-        altBtn.type = 'button';
-        altBtn.className = 'wo-btn wo-btn-accent wo-btn-xs';
-        altBtn.textContent = '+ Stack as Alt';
-        altBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          applyStyleFindingAsAlt(f.blockId, f.phrase, f.suggestion);
-        });
-        acts.appendChild(altBtn);
-      }
-
-      var ghostBtn = document.createElement('button');
-      ghostBtn.type = 'button';
-      ghostBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-      ghostBtn.textContent = 'Ghost';
-      ghostBtn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        applyStyleFindingAsGhost(f.blockId, f.phrase);
-      });
-      acts.appendChild(ghostBtn);
-
-      card.addEventListener('click', function () {
-        focusAndPulseBlock(f.blockId);
-      });
-
-      card.appendChild(badge);
-      card.appendChild(msg);
-      card.appendChild(acts);
-      listEl.appendChild(card);
+    shown.forEach(function (f) {
+      listEl.appendChild(labFindingCard(f));
     });
   }
 
@@ -21102,6 +21353,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         blocks: doc.blocks,
         guideIds: state.activeStyleGuides
       });
+      res.draftKey = LabView.draftKey(doc, state.activeStyleGuides);
       state.styleReport = res;
       renderStyleGuidesSection();
       renderPageBlocks();
@@ -21177,12 +21429,22 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
   }
 
-  /** The Lab's findings worth a look in the open draft, ranked, without those set aside. */
+  /**
+   * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
+   * and those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
+   * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
+   * writing help item 6 ("Used often") revisits repeats.
+   */
   function labWorthALook() {
     var doc = activeDoc();
     if (!doc || !state.labReport) return [];
+    var style = refreshStyleReport(doc);
+    var lenses = { lab: state.labReport.findings, style: style ? style.findings : [] };
+    if (state.craftAbstract && Core.analyzeAbstraction) {
+      lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
+    }
     var ids = doc.blocks.map(function (b) { return b.id; });
-    return LabView.worthALook(state.labReport.findings, ids, state.labIgnored);
+    return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
   }
 
   /** The Lab button's tooltip: how many findings it counts, and its shortcut from the registry. */
@@ -21203,7 +21465,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return btn;
   }
 
-  /** Filler: ghost each word the finding names, in one undo step. */
+  /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
   function ghostLabFinding(f) {
     var blk = findBlock(activeDoc(), f.blockId);
     if (!blk) return;
@@ -21213,7 +21475,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (res.applied) blk.variants[blk.activeVariant] = res.text;
     });
     markSessionActivity(blk.id, 'ghosted');
-    recordHistorySnapshot('Ghosted filler');
+    recordHistorySnapshot('Ghosted from the Lab');
     renderSingleBlock(blk.id);
     saveToStorage();
     refreshStatsAndLabIndicators();
@@ -21248,21 +21510,32 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var LAB_REMEDIES = {
     ghost: ghostLabFinding,
     alternative: alternativeForLabFinding,
+    suggestion: function (f) { applyStyleFindingAsAlt(f.blockId, f.matches[0], f.suggestion); },
     show: function (f) { focusAndPulseBlock(f.blockId); }
   };
+
+  function lensSwatch(lens) {
+    var swatch = document.createElement('span');
+    swatch.className = 'wo-lens-swatch ' + LabView.lensClass(lens);
+    swatch.setAttribute('aria-hidden', 'true');
+    return swatch;
+  }
 
   function labFindingCard(f) {
     var card = document.createElement('div');
     card.className = 'wo-card wo-finding-card';
+    card.setAttribute('data-lens', f.lens);
     var placeEl = document.createElement('span');
     placeEl.className = 'wo-finding-place' + (f.severity === 'high' ? ' is-high' : '');
-    placeEl.textContent = f.paragraph ? '¶ ' + f.paragraph : '¶';
+    placeEl.appendChild(lensSwatch(f.lens));
+    placeEl.appendChild(document.createTextNode(f.paragraph ? '¶ ' + f.paragraph : '¶'));
     var msg = document.createElement('p');
     msg.className = 'wo-card-text';
     msg.textContent = f.description;
     var acts = document.createElement('div');
     acts.className = 'wo-card-actions';
-    acts.appendChild(labButton(f.remedy.label, 'wo-btn-outline', function () { LAB_REMEDIES[f.remedy.id](f); }));
+    var remedyClass = f.remedy.id === 'suggestion' ? 'wo-btn-accent' : 'wo-btn-outline';
+    acts.appendChild(labButton(f.remedy.label, remedyClass, function () { LAB_REMEDIES[f.remedy.id](f); }));
     acts.appendChild(labButton('Ignore', 'wo-btn-ghost', function () {
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
@@ -21274,6 +21547,20 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  /** A legend line, in its colour, for each lens with a finding in the list. */
+  function renderLensLegend(findings) {
+    var legendEl = el('labLensLegend');
+    legendEl.innerHTML = '';
+    LabView.legend(findings.map(function (f) { return f.lens; })).forEach(function (line) {
+      var item = document.createElement('li');
+      item.className = 'wo-lens-legend-line';
+      item.setAttribute('data-lens', line.id);
+      item.appendChild(lensSwatch(line.id));
+      item.appendChild(document.createTextNode(line.text));
+      legendEl.appendChild(item);
+    });
   }
 
   function renderLabDrawer() {
@@ -21309,6 +21596,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     findings.forEach(function (f) {
       listEl.appendChild(labFindingCard(f));
     });
+    renderLensLegend(findings);
 
     renderTrimProposals();
     renderStyleGuidesSection();

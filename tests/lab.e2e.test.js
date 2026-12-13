@@ -53,11 +53,11 @@ function source(ctx, n) {
   return ctx.App.getDoc().blocks[n].variants[0];
 }
 
-test('the Lab opens on three plain scores, then the findings most important first', async function () {
+test('the Lab opens on three plain counts, then the findings most important first', async function () {
   var ctx = open();
   var doc = ctx.doc;
-  assert.deepEqual(texts(doc, '#labScores .wo-lab-score-label'), ['Clear sentences', 'Active voice', 'Long sentences']);
-  assert.deepEqual(texts(doc, '#labScores .wo-lab-score-value'), ['75%', '75%', '1']);
+  assert.deepEqual(texts(doc, '#labScores .wo-lab-score-label'), ['Long sentences', 'Passive verbs', 'Filler words']);
+  assert.deepEqual(texts(doc, '#labScores .wo-lab-score-value'), ['1 of 4', '1', '2'], 'counts, not invented percentages');
 
   var list = cards(doc);
   assert.equal(list.length, 3);
@@ -70,6 +70,7 @@ test('the Lab opens on three plain scores, then the findings most important firs
   assert.ok(button(list[1], 'Add an active alternative'));
   assert.equal(button(list[1], 'Ghost these'), undefined, 'passive voice is never ghosted');
   assert.ok(button(list[2], 'Ghost these'));
+  assert.ok(!list.some(function (c) { return c.getAttribute('data-lens') === 'echo'; }), 'Echo Radar keeps its repeats in its own list');
   assert.ok(list.every(function (c) { return button(c, 'Ignore'); }), 'every finding can be ignored');
   await appDom.closeApp(ctx.dom);
 });
@@ -170,4 +171,136 @@ test('a trim dims every cut it proposes without changing the text, and each can 
   var made = ctx.App.getState().trimProposals[ctx.App.getState().walkthroughIndex].phrase;
   doc.getElementById('trimWalkGhostBtn').click();
   assert.ok(ctx.App.getDoc().blocks.some(function (b) { return b.variants[0].indexOf('{~~' + made) !== -1; }), 'a cut made is ghosted, not deleted');
+});
+
+// Writing help, item 1 (issue #22): the Lab's findings are always this draft's; the style guides'
+// and craft lenses' findings rank into the same list with the remedy chosen in one place; each
+// lens has its colour and a legend line; quoted words aren't flagged.
+
+var WEAK = [
+  '# Notes',
+  '',
+  'We leverage the synergy. The plan was approved and the budget was reduced by the board.',
+  '',
+  'She called it “basically fine”, and we basically agreed.',
+  ''
+].join('\n');
+
+function openDraft(md) {
+  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
+  var win = dom.window;
+  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var state = ctx.App.getState();
+  state.docs.unshift(ctx.Core.parseWorkingMarkdown(md, { title: 'Notes' }));
+  ctx.App.switchDraft(state.docs[0].id);
+  ctx.doc.getElementById('labToggleBtn').click();
+  return ctx;
+}
+
+function cardFor(doc, pattern) {
+  return cards(doc).filter(function (c) { return pattern.test(c.textContent); })[0];
+}
+
+test('the style guides’ findings rank into the list, with their lens and the remedy chosen in one place', async function () {
+  var ctx = openDraft(WEAK);
+  var doc = ctx.doc;
+  var passive = cardFor(doc, /Passive voice/);
+  assert.match(passive.textContent, /“was approved”, “was reduced”/, 'two passives in a paragraph are one card');
+  assert.ok(button(passive, 'Add an active alternative'));
+  assert.equal(cards(doc).filter(function (c) { return /Passive|Active Over Passive/.test(c.textContent); }).length, 1,
+    'Orwell’s passives repeat nothing the Lab says');
+
+  var swap = cardFor(doc, /“leverage” → “use”/);
+  assert.ok(swap, 'a style guide’s finding is in the list worth a look');
+  assert.equal(swap.getAttribute('data-lens'), 'style');
+  assert.ok(swap.querySelector('.wo-lens-swatch.wo-lens-style'), 'with its lens’s colour');
+  assert.equal(button(swap, 'Ghost it'), undefined);
+  button(swap, 'Stack as an alternative').click();
+  assert.match(source(ctx, 1), /\{leverage \|\| >use\}/, 'the better word is stacked as an alternative');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the Style guides fold lists its findings with the same remedies: never Ghost for a passive or a long sentence', async function () {
+  var long = 'The committee met on Tuesday and decided after a long debate that ran well past midnight and into the small hours that the plan would go ahead as drafted.';
+  var ctx = openDraft('# Notes\n\n' + long + '\n\nThe plan was approved, and we utilize it.\n');
+  ctx.App.toggleStyleGuide('orwell', true);
+  ctx.App.toggleStyleGuide('plain', true);
+  var fold = Array.prototype.slice.call(ctx.doc.querySelectorAll('#styleFindingsList .wo-finding-card'));
+  assert.ok(fold.length >= 1);
+  fold.forEach(function (c) {
+    assert.equal(c.getAttribute('data-lens'), 'style');
+    assert.equal(button(c, 'Ghost'), undefined, 'no bare Ghost button');
+  });
+  var all = cards(ctx.doc).map(function (c) { return c.textContent; }).join('\n');
+  assert.ok(!/Plain English/.test(all), 'the long sentence is the Lab’s, said once');
+  assert.deepEqual(texts(ctx.doc, '#styleScorecardGrid .wo-count-chip').map(function (t) { return t.replace(/\d+/, 'N'); }),
+    ['Flags: N', 'Passive verbs: N', 'Words you could cut: N']);
+  assert.ok(!/%/.test(ctx.doc.getElementById('styleScorecardGrid').textContent), 'no invented percentages');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a lens legend names each lens in the list, in its colour', async function () {
+  var ctx = openDraft(WEAK);
+  var lines = Array.prototype.slice.call(ctx.doc.querySelectorAll('#labLensLegend .wo-lens-legend-line'));
+  var ids = lines.map(function (l) { return l.getAttribute('data-lens'); });
+  assert.deepEqual(ids, ['lab', 'style']);
+  lines.forEach(function (l) {
+    assert.ok(l.querySelector('.wo-lens-swatch.wo-lens-' + l.getAttribute('data-lens')));
+  });
+  await appDom.closeApp(ctx.dom);
+});
+
+test('quoted words are not flagged', async function () {
+  var ctx = openDraft(WEAK);
+  var filler = cardFor(ctx.doc, /Filler/);
+  assert.match(filler.textContent, /Filler: “basically”\./, 'only the one outside the quotation');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('after replacing the draft through Source, every finding is the new draft’s', async function () {
+  var ctx = openDraft(WEAK);
+  var doc = ctx.doc;
+  ctx.doc.querySelector('#labStyleGuidesSection').closest('details').open = true;
+  assert.ok(cardFor(doc, /leverage/));
+  ctx.App.toggleSourceMode();
+  doc.getElementById('sourceTextarea').value = '# Notes\n\nWe utilize the stakeholders.\n';
+  ctx.App.toggleSourceMode();
+  var shown = doc.getElementById('labDrawer').textContent;
+  assert.ok(!/leverage|synergy|approved/.test(shown), 'nothing from the replaced draft');
+  assert.ok(cardFor(doc, /“stakeholders”/), 'the new draft’s findings');
+  assert.ok(/stakeholders/.test(doc.getElementById('styleFindingsList').textContent));
+  var marks = Array.prototype.map.call(doc.querySelectorAll('#editorContainer .wo-style-mark'), function (m) { return m.textContent; });
+  assert.ok(marks.indexOf('leverage') === -1 && marks.indexOf('stakeholders') !== -1, 'and the marks on the page');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('each lens marks the page in its own colour', async function () {
+  var ctx = openDraft(WEAK);
+  ctx.App.toggleLabLens('filler', true);
+  ctx.App.toggleLabLens('tone', true);
+  var page = ctx.doc.getElementById('editorContainer');
+  assert.ok(page.querySelector('.wo-lens-mark.wo-lens-filler'), 'the filler lens has its class');
+  assert.ok(page.querySelector('.wo-style-mark.wo-lens-style'), 'the style guides have theirs');
+  assert.ok(page.querySelector('.wo-lens-mark.wo-lens-filler').title, 'and say which lens marked them');
+  var filler = page.querySelector('.wo-lens-mark.wo-lens-filler');
+  assert.match(filler.previousSibling.textContent, /and we $/, 'the word the lens found, not the one in the quotation');
+  var overlay = ctx.doc.getElementById('labGuideOverlay');
+  ['grammar', 'weak', 'long', 'convoluted', 'tone', 'filler'].forEach(function (id) {
+    assert.ok(overlay.querySelector('.wo-lens-swatch.wo-lens-' + id), id + ' has its colour beside its switch');
+  });
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with the Abstraction Thermometer on, a paragraph with few concrete words joins the list', async function () {
+  var ctx = openDraft('# Notes\n\nStrategy matters. Alignment drives value. Framework enables capability. Quality follows. Process wins out.\n');
+  assert.equal(cardFor(ctx.doc, /Few concrete words/), undefined, 'not while the lens is off');
+  var toggle = ctx.doc.getElementById('craftAbstractToggle');
+  toggle.checked = true;
+  toggle.dispatchEvent(new ctx.win.Event('change'));
+  var card = cardFor(ctx.doc, /Few concrete words: 0 concrete, 7 abstract/);
+  assert.ok(card);
+  assert.equal(card.getAttribute('data-lens'), 'abstract');
+  assert.ok(button(card, 'Show me'));
+  assert.match(ctx.doc.querySelector('#editorContainer .wo-abstract-pill').textContent, /^0 concrete · 7 abstract/);
+  await appDom.closeApp(ctx.dom);
 });

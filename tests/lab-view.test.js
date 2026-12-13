@@ -29,14 +29,13 @@ var REPORT = {
   ]
 };
 
-test('three plain scores: clear sentences, active voice, long sentences', function () {
+test('three plain counts: long sentences of all, passive verbs, filler words', function () {
   assert.deepEqual(Lab.scores(REPORT.counts, 10), [
-    { id: 'clear', label: 'Clear sentences', value: '80%' },
-    { id: 'active', label: 'Active voice', value: '90%' },
-    { id: 'long', label: 'Long sentences', value: '2' }
+    { id: 'long', label: 'Long sentences', value: '2 of 10' },
+    { id: 'passive', label: 'Passive verbs', value: '1' },
+    { id: 'filler', label: 'Filler words', value: '3' }
   ]);
-  assert.deepEqual(Lab.scores({}, 0).map(function (s) { return s.value; }), ['100%', '100%', '0'], 'an empty page');
-  assert.equal(Lab.scores({ passive: 9 }, 3)[1].value, '0%', 'never below nothing');
+  assert.deepEqual(Lab.scores({}, 0).map(function (s) { return s.value; }), ['0 of 0', '0', '0'], 'an empty page');
 });
 
 test('the findings come most important first, each with its paragraph', function () {
@@ -111,4 +110,146 @@ test('a phrase becomes an alternative of itself, in the first plain text that ho
   ]);
   assert.equal(Lab.withAlternative(tokens, 'not there'), null);
   assert.equal(Lab.withAlternative(tokens, ''), null);
+});
+
+// Writing help, item 1 (issue #22): several passives in a paragraph are one card; the style
+// guides' and craft lenses' findings rank into the same list, each lens with its colour and a
+// legend line; the remedy for every kind of finding is chosen in one table.
+
+test('several passives in one paragraph are one card, with an active alternative for the first', function () {
+  var list = Lab.worthALook([
+    finding('passive', 'p1', 'was written'),
+    finding('passive', 'p1', 'were seen'),
+    finding('passive', 'p2', 'is done')
+  ], BLOCKS, {});
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0].matches, ['was written', 'were seen']);
+  assert.equal(list[0].description, 'Passive voice: “was written”, “were seen”. Say who does each.');
+  assert.deepEqual(list[0].remedy, { id: 'alternative', label: 'Add an active alternative' });
+  assert.equal(list[1].description, 'Passive voice: “is done”. Say who does it.');
+});
+
+function styleFinding(kind, blockId, phrase, extra) {
+  var f = { guideId: 'economist', guideName: 'The Economist', ruleLabel: 'Rule', blockId: blockId, phrase: phrase, suggestion: '', message: 'Why.', kind: kind };
+  Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; });
+  return f;
+}
+
+var LENS_INPUT = {
+  lab: REPORT.findings,
+  style: [
+    styleFinding('swap', 'p1', 'leverage', { suggestion: 'use', message: 'Say "use".' }),
+    styleFinding('passive', 'p2', 'was written', { guideId: 'orwell', guideName: 'George Orwell' }),
+    styleFinding('longSentence', 'p3', 'A winding one.', { guideId: 'plain', guideName: 'Plain English' }),
+    styleFinding('cut', 'p1', 'at the end of the day', { guideId: 'orwell', guideName: 'George Orwell', message: 'Tired metaphor.' }),
+    styleFinding('question', 'p3', 'studies show', { guideId: 'tufte', guideName: 'Edward Tufte', message: 'Cite who.' }),
+    styleFinding('sentence', 'p2', 'A chain, of clauses, and more, and more.', { guideId: 'hemingway', guideName: 'Ernest Hemingway', message: 'Split it.' })
+  ],
+  echo: [
+    { word: 'harbour', firstBlockId: 'p1', secondBlockId: 'p3', distanceWords: 12 },
+    { word: 'boats', firstBlockId: 'p3', secondBlockId: 'p3', distanceWords: 9 }
+  ],
+  abstract: [
+    { blockId: 'p1', isAbstractHeavy: true, concreteWords: 0, abstractWords: 7 },
+    { blockId: 'p2', isAbstractHeavy: false, concreteWords: 4, abstractWords: 1 }
+  ]
+};
+
+test('each lens’s findings join the list in one shape, and the style guides repeat nothing the Lab says', function () {
+  var all = Lab.collect(LENS_INPUT);
+  var lenses = {};
+  all.forEach(function (f) { lenses[f.lens] = (lenses[f.lens] || 0) + 1; });
+  assert.deepEqual(lenses, { lab: 8, style: 4, echo: 2, abstract: 1 });
+  assert.ok(!all.some(function (f) { return f.lens === 'style' && f.kind === 'passive'; }), 'the Lab already has that passive');
+  assert.ok(!all.some(function (f) { return f.lens === 'style' && f.kind === 'longSentence'; }), 'and that long sentence');
+  assert.deepEqual(Lab.collect({}), [], 'no lens on, nothing to collect');
+});
+
+test('the ranked list mixes the lenses by importance, the Lab first among equals', function () {
+  var list = Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ' ¶' + f.paragraph; }), [
+    'lab:veryLongSentence ¶3',
+    'lab:longSentence ¶4',
+    'style:sentence ¶3',
+    'lab:passive ¶3',
+    'lab:filler ¶2',
+    'lab:filler ¶4',
+    'style:swap ¶2',
+    'style:cut ¶2',
+    'lab:echo ¶3',
+    'style:question ¶4',
+    'echo:nearEcho ¶4',
+    'lab:adverb ¶4',
+    'abstract:abstract ¶2'
+  ]);
+});
+
+test('each kind has one remedy: a passive or a long sentence is never ghosted, wherever it comes from', function () {
+  var byKind = {};
+  Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, {}).forEach(function (f) { byKind[f.lens + ':' + f.kind] = f.remedy; });
+  assert.deepEqual(byKind['style:swap'], { id: 'suggestion', label: 'Stack as an alternative' });
+  assert.deepEqual(byKind['style:cut'], { id: 'ghost', label: 'Ghost it' });
+  assert.deepEqual(byKind['style:question'], { id: 'show', label: 'Show me' });
+  assert.deepEqual(byKind['style:sentence'], { id: 'alternative', label: 'Try another take' });
+  assert.deepEqual(byKind['echo:nearEcho'], { id: 'show', label: 'Show me' });
+  assert.deepEqual(byKind['abstract:abstract'], { id: 'show', label: 'Show me' });
+  assert.equal(Lab.remedyFor('passive').label, 'Add an active alternative');
+  assert.equal(Lab.remedyFor('longSentence').label, 'Try a shorter take');
+  assert.equal(Lab.remedyFor('veryLongSentence').label, 'Try a shorter take');
+  assert.equal(Lab.remedyFor('no such kind'), null);
+});
+
+test('the other lenses’ descriptions are plain and say where they come from', function () {
+  var text = {};
+  Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, {}).forEach(function (f) { text[f.lens + ':' + f.kind] = f.description; });
+  assert.equal(text['style:swap'], 'The Economist: “leverage” → “use”. Say "use".');
+  assert.equal(text['style:cut'], 'George Orwell: “at the end of the day”. Tired metaphor.');
+  assert.equal(text['echo:nearEcho'], 'Used again nearby: “harbour”, “boats”.');
+  assert.equal(text['abstract:abstract'], 'Few concrete words: 0 concrete, 7 abstract. An example may help.');
+});
+
+test('echoes in one paragraph are one card; a style finding keeps what its remedy needs', function () {
+  var list = Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, {});
+  var swap = list.filter(function (f) { return f.kind === 'swap'; })[0];
+  assert.equal(swap.suggestion, 'use');
+  assert.deepEqual(swap.matches, ['leverage']);
+  assert.equal(swap.key, 'style:swap|p1|leverage');
+  assert.equal(list.filter(function (f) { return f.kind === 'nearEcho'; }).length, 1);
+  assert.equal(list.filter(function (f) { return f.kind === 'passive'; })[0].key, 'passive|p2|was written', 'the Lab’s own keys are unchanged');
+});
+
+test('every lens has its colour class and a legend line, in the lenses’ order', function () {
+  assert.equal(Lab.lensClass('style'), 'wo-lens-style');
+  assert.equal(Lab.lensClass('grammar'), 'wo-lens-grammar');
+  var lines = Lab.legend(['abstract', 'lab', 'style', 'lab', 'nonsense']);
+  assert.deepEqual(lines.map(function (l) { return l.id; }), ['lab', 'style', 'abstract']);
+  lines.forEach(function (l) {
+    assert.equal(l.className, 'wo-lens-' + l.id);
+    assert.ok(l.text.length > 10, l.id + ' has a legend line');
+  });
+  Lab.LENS_IDS.forEach(function (id) {
+    assert.equal(Lab.legend([id]).length, 1, id + ' is a lens with a legend line');
+  });
+  assert.deepEqual(Lab.LENS_IDS.slice(0, 4), ['lab', 'style', 'echo', 'abstract']);
+});
+
+test('a finding of a kind the Lab does not know is left out', function () {
+  assert.deepEqual(Lab.worthALook([finding('mystery', 'p1', 'x')], BLOCKS, {}), []);
+});
+
+test('the draft key changes with the text, the ghosting, the take shown and the guides, and only then', function () {
+  var doc = { id: 'd1', blocks: [{ id: 'a', variants: ['One.', 'Two.'], activeVariant: 0, ghosted: false }] };
+  var key = Lab.draftKey(doc, ['orwell']);
+  assert.equal(Lab.draftKey(doc, ['orwell']), key);
+  assert.notEqual(Lab.draftKey(doc, ['orwell', 'strunk']), key);
+  doc.blocks[0].activeVariant = 1;
+  assert.notEqual(Lab.draftKey(doc, ['orwell']), key);
+  doc.blocks[0].activeVariant = 0;
+  doc.blocks[0].ghosted = true;
+  assert.notEqual(Lab.draftKey(doc, ['orwell']), key);
+  doc.blocks[0].ghosted = false;
+  doc.blocks[0].variants[0] = 'One more.';
+  assert.notEqual(Lab.draftKey(doc, ['orwell']), key);
+  assert.notEqual(Lab.draftKey({ id: 'd2', blocks: [] }, []), Lab.draftKey({ id: 'd3', blocks: [] }, []));
+  assert.equal(Lab.draftKey(null, []), '');
 });
