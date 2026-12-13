@@ -1124,7 +1124,10 @@ test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typ
   ];
   App.switchDraft(curDoc.id);
 
-  // 1. Continuous Today's Ink bracket across contiguous blocks 1, 2, 3
+  // 1. Continuous Today's Ink bar across contiguous blocks 1, 2, 3. A draft created today is all
+  // today's ink (slice U3), so this one is made older, with no snapshot before today: the blocks
+  // touched in this session stand in.
+  delete curDoc.createdAt;
   var st = App.getState();
   st.sessionTouchedBlocks[curDoc.blocks[1].id] = true;
   st.sessionTouchedBlocks[curDoc.blocks[2].id] = true;

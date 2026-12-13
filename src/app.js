@@ -40,6 +40,7 @@
   var Sprints = globalThis.WriteOnSprints;
   var Milestones = globalThis.WriteOnMilestones;
   var LeftOff = globalThis.WriteOnLeftOff;
+  var TodaysInk = globalThis.WriteOnTodaysInk;
   var Starter = globalThis.WriteOnStarter;
   var Notes = globalThis.WriteOnNotes;
 
@@ -142,6 +143,7 @@
     timelapsePreviewBlocks: null,
     blindState: null,
     sessionTouchedBlocks: {},
+    startOfDayChecked: {},
     draggedOverflowId: null,
     multiBlockSelection: null,
     pointerDragAnchorBlockId: null,
@@ -1427,13 +1429,14 @@
     return doc.meta;
   }
 
-  function recordHistorySnapshot(label) {
+  /** A Time-Lapse snapshot of the draft; one that matches the last is skipped unless `keepSame`. */
+  function recordHistorySnapshot(label, keepSame) {
     var doc = activeDoc();
     if (!doc) return;
     var meta = ensureDocMeta(doc);
     var blocksJson = JSON.stringify(doc.blocks);
     var last = meta.historySnapshots.length ? meta.historySnapshots[meta.historySnapshots.length - 1] : null;
-    if (last && last.blocksJson === blocksJson) return;
+    if (!keepSame && last && last.blocksJson === blocksJson) return;
     meta.historySnapshots.push({
       id: Core.nextId('hist'),
       label: label || 'Edit milestone',
@@ -1442,6 +1445,35 @@
       blocksJson: blocksJson
     });
     if (meta.historySnapshots.length > 30) meta.historySnapshots.shift();
+  }
+
+  /**
+   * Before the first change of a new day, a "Start of day" snapshot of the draft as it stands, so
+   * Today's Ink can tell what changed today (slice U3). Kept even when it matches the last snapshot,
+   * since typing between snapshots leaves the last one behind. Checked once per draft per day.
+   */
+  function ensureStartOfDay() {
+    var doc = activeDoc();
+    if (!doc || state.timelapsePreviewBlocks) return;
+    var day = TodaysInk.dayStart(Date.now());
+    if (state.startOfDayChecked[doc.id] === day) return;
+    state.startOfDayChecked[doc.id] = day;
+    if (TodaysInk.needsStartOfDay(ensureDocMeta(doc).historySnapshots, day)) {
+      recordHistorySnapshot(TodaysInk.START_LABEL, true);
+    }
+  }
+
+  /** Today's Ink: { [blockId]: true } for each paragraph of the open draft changed today. */
+  function todaysInkBlocks() {
+    var doc = activeDoc();
+    if (!doc) return {};
+    return TodaysInk.todaysInk({
+      blocks: doc.blocks,
+      createdAt: doc.createdAt,
+      snapshots: ensureDocMeta(doc).historySnapshots,
+      sessionTouched: state.sessionTouchedBlocks,
+      now: Date.now()
+    });
   }
 
   function markSessionActivity(blockId, kind) {
@@ -2231,26 +2263,26 @@
       });
     }
     var nodes = container.querySelectorAll('.wo-block');
-    var touchedFlags = [];
+    var ink = todaysInkBlocks();
+    var inkFlags = [];
     for (var t = 0; t < nodes.length; t += 1) {
-      var tBid = nodes[t].getAttribute('data-block-id');
-      touchedFlags.push(Boolean(state.sessionTouchedBlocks[tBid]));
+      inkFlags.push(Boolean(ink[nodes[t].getAttribute('data-block-id')]));
     }
+    var inkRuns = TodaysInk.runs(inkFlags);
     for (var i = 0; i < nodes.length; i += 1) {
       var bid = nodes[i].getAttribute('data-block-id');
       var sev = severityByBlock[bid];
-      var touched = touchedFlags[i];
-      var prevTouched = i > 0 && touchedFlags[i - 1];
-      var nextTouched = i + 1 < nodes.length && touchedFlags[i + 1];
+      var run = inkRuns[i];
       nodes[i].classList.toggle('is-lab-high', sev === 'high');
       nodes[i].classList.toggle('is-lab-warn', sev === 'warn');
-      nodes[i].classList.toggle('is-session-touched', touched);
-      nodes[i].classList.toggle('is-ink-start', touched && !prevTouched);
-      nodes[i].classList.toggle('is-ink-mid', touched && prevTouched && nextTouched);
-      nodes[i].classList.toggle('is-ink-end', touched && !nextTouched);
+      nodes[i].classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[bid]));
+      nodes[i].classList.toggle('is-todays-ink', Boolean(run));
+      nodes[i].classList.toggle('is-ink-start', Boolean(run && run.start));
+      nodes[i].classList.toggle('is-ink-mid', Boolean(run && run.mid));
+      nodes[i].classList.toggle('is-ink-end', Boolean(run && run.end));
       if (
-        touched &&
-        nextTouched &&
+        run &&
+        !run.end &&
         typeof nodes[i].getBoundingClientRect === 'function' &&
         typeof nodes[i + 1].getBoundingClientRect === 'function'
       ) {
@@ -3003,10 +3035,11 @@
       state.sessionTouchedBlocks[blockId] = true;
       var blockNode = editable.closest ? editable.closest('.wo-block') : null;
       if (blockNode) blockNode.classList.add('is-session-touched');
-      applyLabMarkersToBlocks();
 
+      ensureStartOfDay();
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
+      applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
       if (block.type === 'p') {
@@ -3873,6 +3906,7 @@
   function pushUndoSnapshot() {
     var doc = activeDoc();
     if (!doc) return;
+    ensureStartOfDay();
     var snap = JSON.stringify(doc);
     var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
     if (last && last.docId === doc.id && last.json === snap) return;
@@ -8139,6 +8173,7 @@
       title: 'Untitled Draft',
       blocks: [Core.createBlock('h1', ['Untitled Draft']), Core.createBlock('p', [''])]
     });
+    newDoc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
     state.trimProposals = [];
