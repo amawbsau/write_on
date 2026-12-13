@@ -16,6 +16,7 @@ var UNIT = [
   'tests/focus-view.test.js',
   'tests/line-nav.test.js',
   'tests/view-mode.test.js',
+  'tests/writing-log.test.js',
   'tests/electron-navigation.test.js',
   'tests/window-options.test.js',
   'tests/architecture.test.js',
@@ -67,14 +68,15 @@ var DOM = [
   'tests/lab.e2e.test.js',
   'tests/focus.e2e.test.js',
   'tests/window.e2e.test.js',
-  'tests/view-mode.e2e.test.js'
+  'tests/view-mode.e2e.test.js',
+  'tests/writing-log.e2e.test.js'
 ];
 
 module.exports = {
   UNIT: UNIT,
   DOM: DOM,
   COVERED: UNIT.concat(DOM),
-  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']

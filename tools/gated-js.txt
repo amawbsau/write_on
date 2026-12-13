@@ -42,6 +42,7 @@ src/settings-view.js
 src/storage-policy.js
 src/toolbar.js
 src/view-mode.js
+src/writing-log.js
 tools/crap.mjs
 tools/gated.mjs
 tools/quality-baseline.mjs

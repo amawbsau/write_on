@@ -15,6 +15,7 @@
   </style>
 </head>
 <body>
+  <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="appRoot" class="wo-app">
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
@@ -976,6 +977,19 @@
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingAudio">Typing sounds</label>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingDailyGoal">Daily word goal</label>
+              <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
+            </div>
+            <p id="settingDailyGoalNote" class="wo-setting-note">Words written today, in any draft: what you add counts, and cutting never takes words back off. Kept on this device only.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingGoalBar" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingGoalBar">Progress bar across the top of the page</label>
+            </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingGoalConfetti" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingGoalConfetti">Confetti when the goal is reached (once a day; none with reduced motion)</label>
             </div>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>

@@ -82,6 +82,12 @@ Open **Settings** (gear icon) to switch between:
 
 ---
 
+## Keep Writing
+
+Settings › Writing has a **daily word goal**, off until you set one. Write_On counts the words you add each day, in any draft (a paste counts; cutting never takes words back off), by your local date, and keeps that log on this device only. Switch on a 2 px **progress bar** across the top of the page and, if you like, a short **confetti** shower when the goal is reached (once a day; never when the system asks for reduced motion).
+
+---
+
 ## Optional BYOK AI Configuration
 
 Open **Settings** (gear icon) to optionally configure **Anthropic (Claude)**, **OpenAI**, **Google Gemini**, or **Local Ollama** (`http://localhost:11434`) for `??` phrasing suggestions and Lab AI trims. Credentials are **session-only**: API keys, the Ghost Admin key and LinkedIn tokens are kept in memory for the open tab and never written to storage (**Forget credentials now** clears them at once). **Overflow cards and ghosted text are never transmitted**.

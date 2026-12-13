@@ -20,9 +20,12 @@
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
+  var WritingLog = globalThis.WriteOnWritingLog;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
+  // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
+  var STORAGE_LOG_KEY = 'writeon_log_v1';
 
   var state = {
     docs: [],
@@ -57,8 +60,13 @@
         authorName: '',
         proxyUrl: ''
       },
-      linkedinContacts: []
+      linkedinContacts: [],
+      // Keep writing (issue #26): all off until the author turns them on.
+      dailyGoal: 0,
+      goalBar: false,
+      goalConfetti: false
     },
+    writingLog: WritingLog.empty(),
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
@@ -256,7 +264,9 @@
   /** "Last edited" moves only when the draft's text (its working Markdown) differs from the text last seen. */
   function noteDraftEdit(doc) {
     var text = Core.serializeWorkingMarkdown(doc);
-    doc.editedAt = Drafts.editedAfterSave(doc, text, state.seenDrafts[doc.id], Date.now());
+    var seen = state.seenDrafts[doc.id];
+    logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
+    doc.editedAt = Drafts.editedAfterSave(doc, text, seen, Date.now());
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
@@ -350,6 +360,9 @@
     if (typeof state.settings.highContrast !== 'boolean') state.settings.highContrast = false;
     if (!Number.isFinite(Number(state.settings.ghostOpacity))) state.settings.ghostOpacity = 58;
     if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
+    state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
+    state.settings.goalBar = state.settings.goalBar === true;
+    state.settings.goalConfetti = state.settings.goalConfetti === true;
   }
 
   function loadFromStorage() {
@@ -363,6 +376,8 @@
     if (scriptBoot && scriptBoot.settings) {
       mergeLoadedSettings(scriptBoot.settings);
     }
+
+    loadWritingLog();
 
     try {
       var rawSettings = localStorage.getItem(STORAGE_SETTINGS_KEY);
@@ -425,6 +440,81 @@
       }
       return choice.source;
     });
+  }
+
+  function loadWritingLog() {
+    try {
+      state.writingLog = WritingLog.parse(localStorage.getItem(STORAGE_LOG_KEY));
+    } catch (_) {
+      state.writingLog = WritingLog.empty();
+    }
+  }
+
+  function saveWritingLog() {
+    try {
+      localStorage.setItem(STORAGE_LOG_KEY, WritingLog.serialize(state.writingLog));
+    } catch (_) {
+      // the day's words stay in this tab; the next save tries again
+    }
+  }
+
+  /** Add the words just written to today, then move the bar and, once a day, celebrate the goal. */
+  function logWordsWritten(docId, words) {
+    var now = new Date();
+    loadWritingLog(); // another window may have written since
+    var next = WritingLog.record(state.writingLog, docId, words, now);
+    if (next === state.writingLog) return;
+    state.writingLog = next;
+    if (state.settings.goalConfetti && WritingLog.dueCelebration(next, state.settings.dailyGoal, now)) {
+      state.writingLog = WritingLog.celebrate(next, now);
+      showConfetti();
+    }
+    saveWritingLog();
+    renderGoalBar();
+  }
+
+  /** The 2 px bar across the top of the page: today's words against the goal, shown only with a goal and the bar on. */
+  function renderGoalBar() {
+    var bar = el('goalBar');
+    if (!bar) return;
+    var goal = state.settings.dailyGoal;
+    var shown = goal > 0 && state.settings.goalBar;
+    bar.classList.toggle('wo-hidden', !shown);
+    if (!shown) return;
+    var words = WritingLog.wordsOn(state.writingLog, new Date());
+    var shownWords = Math.min(words, goal);
+    bar.setAttribute('aria-valuemax', String(goal));
+    bar.setAttribute('aria-valuenow', String(shownWords));
+    bar.setAttribute('aria-valuetext', words + ' of ' + goal + ' words today');
+    bar.title = 'Today: ' + words + ' of ' + goal + ' words';
+    el('goalBarFill').style.width = (WritingLog.progress(words, goal) * 100) + '%';
+  }
+
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /** A short shower of confetti over the page, in the theme's colours; none when the system asks for less motion. */
+  function showConfetti() {
+    if (prefersReducedMotion()) return;
+    var old = el('goalConfetti');
+    if (old) old.remove();
+    var shower = document.createElement('div');
+    shower.id = 'goalConfetti';
+    shower.className = 'wo-confetti';
+    shower.setAttribute('aria-hidden', 'true');
+    WritingLog.confettiPieces(48, Math.random).forEach(function (p) {
+      var piece = document.createElement('span');
+      piece.className = 'wo-confetti-piece wo-confetti-tone-' + p.tone;
+      piece.style.left = p.left + '%';
+      piece.style.animationDelay = p.delay + 'ms';
+      piece.style.animationDuration = p.duration + 'ms';
+      piece.style.setProperty('--wo-drift', p.drift + 'px');
+      piece.style.setProperty('--wo-spin', p.spin + 'turn');
+      shower.appendChild(piece);
+    });
+    document.body.appendChild(shower);
+    setTimeout(function () { shower.remove(); }, WritingLog.CONFETTI_MS + 200);
   }
 
   function saveSettings() {
@@ -580,6 +670,7 @@
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
     html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || 58) / 100))));
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
+    renderGoalBar();
     syncOpenDrawersLayout();
 
     if (el('pageView')) {
@@ -8516,6 +8607,9 @@
     if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || 58);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
+    el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
+    el('settingGoalBar').checked = state.settings.goalBar;
+    el('settingGoalConfetti').checked = state.settings.goalConfetti;
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
     el('settingProvider').value = state.settings.provider || 'none';
@@ -9651,6 +9745,19 @@
       state.settings.audio = e.target.checked;
       saveSettings();
     });
+    el('settingDailyGoal').addEventListener('change', function (e) {
+      state.settings.dailyGoal = WritingLog.normalizeGoal(e.target.value);
+      e.target.value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
+      saveSettings();
+    });
+    el('settingGoalBar').addEventListener('change', function (e) {
+      state.settings.goalBar = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('settingGoalConfetti').addEventListener('change', function (e) {
+      state.settings.goalConfetti = Boolean(e.target.checked);
+      saveSettings();
+    });
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
         state.settings.smartTypography = Boolean(e.target.checked);
@@ -10340,6 +10447,9 @@
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    // After midnight the bar starts again: check the day whenever the page comes back.
+    document.addEventListener('visibilitychange', renderGoalBar);
+    window.addEventListener('focus', renderGoalBar);
     labelShortcuts();
     renderShortcutsList();
     syncFaviconForColorScheme();
@@ -10402,6 +10512,7 @@
     runCommand: runCommand,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
+    getWritingLog: function () { return state.writingLog; },
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());
     },
