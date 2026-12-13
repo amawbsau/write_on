@@ -82,6 +82,19 @@ compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep
 echo "smoke: the listening line says sealed"
 
 compose logs server | grep '"msg":"listening"' | grep -q '"pdf":"on"'
+
+# A second build that changes nothing, as `deploy.sh upgrade` makes when only the scripts changed:
+# Docker may give it new image ids, and Compose recreates nothing, so deploy.sh compares the
+# running images' content (layers and configuration) with the images just built (slice W10c).
+image_content() { docker image inspect -f '{{json .RootFS.Layers}} {{json .Config}}' "$1"; }
+compose build --quiet
+for service in server pdf; do
+  running=$(docker inspect -f '{{.Image}}' "$(compose ps -q "$service")")
+  [ "$(image_content "$running")" = "$(image_content "write_on-$service:local")" ] ||
+    { echo "smoke: after a rebuild that changed nothing, $service's image has other content than write_on-$service:local" >&2; exit 1; }
+  if [ "$running" = "$(docker image inspect -f '{{.Id}}' "write_on-$service:local")" ]; then same="the same id"; else same="a new id"; fi
+  echo "smoke: a rebuild that changed nothing gave write_on-$service:local $same and the running $service's content"
+done
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep '^write_on-' | sed 's/^/smoke: image /'
 for image in write_on-server:local write_on-pdf:local; do
   echo "smoke: image $image is $(docker image inspect -f '{{.Size}}' "$image") bytes"

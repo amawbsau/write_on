@@ -114,7 +114,9 @@ probe_health() {
 }
 
 probe_listening() {
-  if compose logs --since "$1" server 2>&1 | grep -q '"msg":"listening"'; then
+  if [ "$(compose ps -q server)" = "$server_before" ]; then
+    ok "The server didn't need restarting (its image is unchanged)"
+  elif compose logs --since "$1" server 2>&1 | grep -q '"msg":"listening"'; then
     ok "The server logged \"listening\" after the restart"
   else
     problem="The server logged no \"listening\" line since $1: $me logs says why."
@@ -145,13 +147,44 @@ probe_session() {
   ok "https://$domain/api/session answers 200"
 }
 
-# Confirms a service runs the image Compose has just built.
-check_image() {
+# An image's content: its layers and its configuration. A rebuild that changed nothing has the same
+# content, though Docker may give it a new id (its containerd image store does, slice W10c).
+image_content() { docker image inspect -f '{{json .RootFS.Layers}} {{json .Config}}' "$1" 2>/dev/null; }
+
+# Whether service $1 runs the image Compose has just built: prints ✓ and returns 0 if it runs that
+# image, or one with the same content (Compose recreated nothing); else returns 1.
+runs_built_image() {
   cid=$(compose ps -q "$1")
   [ -n "$cid" ] || return 1
   set -- "$1" $(docker inspect -f '{{.State.Running}} {{.Image}} {{.Config.Image}}' "$cid")
-  [ "$2" = true ] && [ "$3" = "$(docker image inspect -f '{{.Id}}' "$4")" ] || return 1
-  ok "$1 is running the image just built ($(printf '%s' "$3" | cut -c8-19))"
+  [ "${2:-}" = true ] || return 1
+  if [ "$3" = "$(docker image inspect -f '{{.Id}}' "$4")" ]; then
+    ok "$1 is running the image just built ($(printf '%s' "$3" | cut -c8-19))"
+    return
+  fi
+  built=$(image_content "$4")
+  [ -n "$built" ] && [ "$(image_content "$3")" = "$built" ] || return 1
+  ok "$1 is running the current build (unchanged since the last start)"
+}
+
+# Waits for service $1 to be running (and healthy, if it has a health check).
+wait_running() {
+  tries=$((wait_seconds / 2))
+  while :; do
+    case "$(service_state "$1")" in "running healthy" | "running ") return ;; esac
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || return 1
+    sleep 2
+  done
+}
+
+# Confirms service $1 runs the image just built; a container left on an older one is recreated once.
+check_image() {
+  runs_built_image "$1" && return
+  note "$1 was running an older image: recreating it"
+  compose up -d --no-deps --force-recreate "$1" || fail_after_change "Recreating $1 failed (above)."
+  wait_running "$1" || fail_after_change "$1 isn't running and healthy $wait_seconds seconds after recreating it: $me logs, and sudo docker compose ps say more."
+  runs_built_image "$1" || fail_after_change "$1 isn't running the image just built, even after recreating it: sudo docker compose ps says more."
 }
 
 # --- The steps. ---
@@ -232,11 +265,11 @@ step_latest() {
 step_rebuild() {
   heading "$1" "Rebuild and restart"
   restarted_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # A container Compose recreates has a new id; one it leaves alone logs no new "listening" line.
+  server_before=$(compose ps -q server 2>/dev/null || true)
   compose up -d --build || fail_after_change "The rebuild or restart failed (above)."
   for service in $(compose config --services); do
-    case "$service" in
-      server | pdf) check_image "$service" || fail_after_change "$service isn't running the image just built: sudo docker compose ps says more." ;;
-    esac
+    case "$service" in server | pdf) check_image "$service" ;; esac
   done
 }
 
