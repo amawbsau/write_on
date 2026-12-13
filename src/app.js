@@ -11859,6 +11859,7 @@
     var btn = el('accountBtn');
     btn.classList.toggle('wo-hidden', !account.hosted);
     btn.textContent = Account.buttonLabel(account.user);
+    renderServerHistoryButton();
   }
 
   function showAccountView(view) {
@@ -12027,6 +12028,7 @@
   function startAccount() {
     if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
     bindAccount();
+    bindServerHistory();
     account.api = Account.client(fetch.bind(window));
     return Account.detect(account.api, location.protocol).then(function (found) {
       account.hosted = found.hosted;
@@ -12182,6 +12184,250 @@
   /** A draft deleted here goes from the server too, now or at the next pass. */
   function forgetSyncedDraft(docId) {
     if (Sync.forget(syncBooks(), docId)) keepSyncBooks();
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: the server's versions of the open draft (docs/adr/0006, W5; logic in
+   * src/history.js). Signed in, Time-Lapse offers them beside this device's own snapshots, which
+   * stay as they are: read one, compare it with now, copy it, restore it as a new version on top
+   * (through the sync, so another device's save in between is kept too), delete one or all but the
+   * current one, and set how long versions are kept. Signed out or opened as a file, nothing shows.
+   * ------------------------------------------------------------------------*/
+
+  var History = globalThis.WriteOnHistory;
+  var serverHistory = { localId: null, draftId: null, versions: [], version: null, view: 'text', confirmed: null };
+
+  function renderServerHistoryButton() {
+    el('timelapseServerBtn').classList.toggle('wo-hidden', !(account.hosted && account.user));
+  }
+
+  function setHistoryStatus(message) {
+    el('historyStatus').textContent = message || '';
+  }
+
+  /** Each change to the server's history leaves its promise here, for the journeys to wait on. */
+  function historyWork(promise) {
+    state.serverHistoryReady = promise;
+    return promise;
+  }
+
+  function historyFailed(result) {
+    setHistoryStatus(result.message);
+    if (result.signedOut && account.user) {
+      account.user = null;
+      stopSync();
+      renderAccountButton();
+    }
+    return false;
+  }
+
+  function showHistoryVersion(shown) {
+    el('historyVersion').classList.toggle('wo-hidden', !shown);
+    if (!shown) serverHistory.version = null;
+  }
+
+  function renderServerVersions() {
+    var list = el('historyList');
+    list.innerHTML = '';
+    var chosen = serverHistory.version && serverHistory.version.id;
+    History.rows(serverHistory.versions, new Date()).forEach(function (row) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.textContent = row.label;
+      btn.setAttribute('data-version', row.id);
+      if (row.id === chosen) btn.setAttribute('aria-current', 'true');
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  /** The list again, from the server; the open draft is synced first, so its newest edit is there. */
+  function loadServerVersions() {
+    var doc = activeDoc();
+    var entry = account.user && doc ? Sync.book(syncBooks(), account.user.id).map[doc.id] : null;
+    serverHistory.localId = doc ? doc.id : null;
+    serverHistory.draftId = entry ? entry.id : null;
+    serverHistory.versions = [];
+    renderServerVersions();
+    if (!entry) {
+      setHistoryStatus('This draft isn’t on the server yet: write in it and it’s sent at the next sync.');
+      return Promise.resolve(false);
+    }
+    return History.versions(account.api, entry.id).then(function (r) {
+      if (!r.ok) return historyFailed(r);
+      serverHistory.versions = r.versions;
+      renderServerVersions();
+      return true;
+    });
+  }
+
+  function loadRetention() {
+    return History.retention(account.api).then(function (r) {
+      if (!r.ok) return historyFailed(r);
+      el('historyRetentionDays').value = r.retentionDays === null ? '' : String(r.retentionDays);
+      el('historyRetentionText').textContent = History.retentionText(r.retentionDays);
+      return true;
+    });
+  }
+
+  function openServerHistory() {
+    closeTimelapse();
+    var doc = activeDoc();
+    el('historyDraftTitle').textContent = doc ? doc.title : '';
+    setHistoryStatus('');
+    hideHistoryConfirm();
+    showHistoryVersion(false);
+    // Time-Lapse's button is in the closed stats popover, so focus comes back to what opens it.
+    var back = ['statsPillBtn', 'mobileMoreBtn'].map(el).filter(function (b) { return b && b.offsetParent; })[0];
+    openAccessibleModal('historyModal', back || el('statsPillBtn'));
+    return historyWork(syncNow().then(loadServerVersions).then(function (ok) {
+      return ok && loadRetention();
+    }));
+  }
+
+  function currentServerText() {
+    var doc = activeDoc();
+    return doc ? syncBody(doc).text : '';
+  }
+
+  function renderHistoryCompare(text) {
+    var box = el('historyCompare');
+    box.innerHTML = '';
+    var tags = { same: 'span', del: 'del', add: 'ins' };
+    History.diff(text, currentServerText()).forEach(function (line) {
+      var node = document.createElement(tags[line.type]);
+      node.textContent = line.text;
+      box.appendChild(node);
+    });
+  }
+
+  function showHistoryView(view) {
+    serverHistory.view = view;
+    el('historyPreview').classList.toggle('wo-hidden', view !== 'text');
+    el('historyCompare').classList.toggle('wo-hidden', view !== 'compare');
+    el('historyTextBtn').setAttribute('aria-pressed', String(view === 'text'));
+    el('historyCompareBtn').setAttribute('aria-pressed', String(view === 'compare'));
+    if (view === 'compare' && serverHistory.version) renderHistoryCompare(serverHistory.version.text);
+  }
+
+  function chooseServerVersion(versionId) {
+    hideHistoryConfirm();
+    return historyWork(History.version(account.api, serverHistory.draftId, versionId).then(function (r) {
+      if (!r.ok) return historyFailed(r);
+      serverHistory.version = r.version;
+      var row = History.rows(serverHistory.versions, new Date()).filter(function (x) { return x.id === versionId; })[0];
+      var current = Boolean(row && row.current);
+      el('historyVersionHeading').textContent = row ? row.label : '';
+      el('historyPreview').textContent = r.version.text;
+      el('historyRestoreBtn').disabled = current;
+      el('historyDeleteBtn').disabled = current;
+      showHistoryVersion(true);
+      showHistoryView(serverHistory.view);
+      renderServerVersions();
+      return true;
+    }));
+  }
+
+  /** The chosen version becomes the draft here, then the sync saves it as a new version on top. */
+  function restoreServerVersion() {
+    var v = serverHistory.version;
+    var doc = activeDoc();
+    if (!v || !doc || doc.id !== serverHistory.localId) return Promise.resolve(false);
+    recordHistorySnapshot('Before restoring a server version');
+    var restored = draftFromServer({ title: v.title, text: v.text, meta: v.meta, updatedAt: Date.now() }, doc);
+    state.docs = state.docs.map(function (d) { return d.id === doc.id ? restored : d; });
+    renderPageBlocks();
+    saveToStorage();
+    return historyWork(syncNow().then(loadServerVersions).then(function (ok) {
+      showHistoryVersion(false);
+      if (ok) setHistoryStatus('Restored as a new version. Every version before it is still here.');
+      showToast('Restored a version from the server');
+      return ok;
+    }));
+  }
+
+  function copyServerVersion() {
+    if (!serverHistory.version) return Promise.resolve(false);
+    return writeClipboard(serverHistory.version.text).then(function () { showToast('Version text copied'); });
+  }
+
+  function askHistory(question, yes, action) {
+    serverHistory.confirmed = action;
+    el('historyConfirmText').textContent = question;
+    el('historyConfirmYesBtn').textContent = yes;
+    el('historyConfirm').classList.remove('wo-hidden');
+    el('historyConfirmNoBtn').focus();
+  }
+
+  function hideHistoryConfirm() {
+    serverHistory.confirmed = null;
+    el('historyConfirm').classList.add('wo-hidden');
+  }
+
+  function confirmHistory() {
+    var action = serverHistory.confirmed;
+    hideHistoryConfirm();
+    if (action) historyWork(action());
+  }
+
+  function deleteServerVersion() {
+    var v = serverHistory.version;
+    if (!v) return;
+    askHistory('Delete this version from the server? It can’t be brought back.', 'Delete the version', function () {
+      return History.removeVersion(account.api, serverHistory.draftId, v.id).then(function (r) {
+        if (!r.ok) return historyFailed(r);
+        showHistoryVersion(false);
+        setHistoryStatus('Version deleted.');
+        return loadServerVersions();
+      });
+    });
+  }
+
+  function deleteOlderServerVersions() {
+    if (!serverHistory.draftId) return;
+    askHistory('Delete every version of this draft but the current one from the server? They can’t be brought back.', 'Delete the older versions', function () {
+      return History.removeOlder(account.api, serverHistory.draftId).then(function (r) {
+        if (!r.ok) return historyFailed(r);
+        showHistoryVersion(false);
+        setHistoryStatus('Deleted ' + r.deleted + (r.deleted === 1 ? ' older version.' : ' older versions.'));
+        return loadServerVersions();
+      });
+    });
+  }
+
+  function saveRetention() {
+    var parsed = History.parseRetention(el('historyRetentionDays').value);
+    if (!parsed.ok) return setHistoryStatus(parsed.message);
+    function save() {
+      return History.setRetention(account.api, parsed.days).then(function (r) {
+        if (!r.ok) return historyFailed(r);
+        el('historyRetentionText').textContent = History.retentionText(r.retentionDays);
+        setHistoryStatus('Saved.');
+        return loadServerVersions();
+      });
+    }
+    if (parsed.days === null) return historyWork(save());
+    askHistory('Versions older than ' + parsed.days + ' days will be deleted from the server now, in every draft, and from then on. Each draft keeps its current version.', 'Keep ' + parsed.days + ' days', save);
+  }
+
+  function bindServerHistory() {
+    el('timelapseServerBtn').addEventListener('click', openServerHistory);
+    el('closeHistoryBtn').addEventListener('click', function () { closeAccessibleModal('historyModal'); });
+    el('historyList').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-version]');
+      if (btn) chooseServerVersion(btn.getAttribute('data-version'));
+    });
+    el('historyTextBtn').addEventListener('click', function () { showHistoryView('text'); });
+    el('historyCompareBtn').addEventListener('click', function () { showHistoryView('compare'); });
+    el('historyRestoreBtn').addEventListener('click', restoreServerVersion);
+    el('historyCopyBtn').addEventListener('click', copyServerVersion);
+    el('historyDeleteBtn').addEventListener('click', deleteServerVersion);
+    el('historyDeleteOlderBtn').addEventListener('click', deleteOlderServerVersions);
+    el('historyRetentionSaveBtn').addEventListener('click', saveRetention);
+    el('historyConfirmYesBtn').addEventListener('click', confirmHistory);
+    el('historyConfirmNoBtn').addEventListener('click', hideHistoryConfirm);
   }
 
   function init() {

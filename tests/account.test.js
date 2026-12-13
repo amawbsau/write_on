@@ -75,6 +75,16 @@ test('the client sends JSON with X-Write-On on every change, and GETs plainly', 
   assert.deepEqual(fetchImpl.calls[2].body, {});
 });
 
+test('the client PUTs JSON with X-Write-On too (the history setting, W5)', async function () {
+  var fetchImpl = fakeFetch({ 'PUT /api/settings/history': { status: 200, json: { retentionDays: 30 } } });
+  var api = Account.client(fetchImpl);
+  assert.deepEqual(await api.put('/api/settings/history', { retentionDays: 30 }), { status: 200, json: { retentionDays: 30 } });
+  var put = fetchImpl.calls[0];
+  assert.equal(put.init.method, 'PUT');
+  assert.equal(put.init.headers['X-Write-On'], '1');
+  assert.deepEqual(put.body, { retentionDays: 30 });
+});
+
 test('the client turns a network failure into status 0, and a page that is not JSON into json null', async function () {
   var api = Account.client(fakeFetch({ 'GET /a': new TypeError('Failed to fetch'), 'GET /b': { status: 200, text: '<!doctype html>' } }));
   assert.deepEqual(await api.get('/a'), { status: 0, json: null });

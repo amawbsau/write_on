@@ -3853,8 +3853,13 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   padding: 2px 5px;
 }
 
+.wo-timelapse-controls {
+  flex-wrap: wrap;
+}
+
 .wo-timelapse-controls input[type="range"] {
   width: 200px;
+  max-width: 100%;
 }
 
 /* Inline Craft Overlays: Cadence, Abstraction, Spine View, Lens Marks, Today's Ink */
@@ -6687,6 +6692,120 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   .wo-account-codes { columns: 1; }
 }
 
+/* The server's versions of a draft (W5): a list beside the chosen version's text or comparison. */
+.wo-history-modal {
+  width: 860px;
+}
+
+.wo-history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wo-history-body p {
+  margin: 0;
+}
+
+.wo-history-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 2fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.wo-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.wo-history-list button {
+  width: 100%;
+  text-align: left;
+}
+
+.wo-history-list button[aria-current="true"] {
+  background: var(--wo-accent-wash);
+}
+
+.wo-history-version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wo-history-version.wo-hidden,
+.wo-history-confirm.wo-hidden,
+.wo-history-compare.wo-hidden,
+.wo-history-preview.wo-hidden {
+  display: none;
+}
+
+.wo-history-version h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.wo-history-preview,
+.wo-history-compare {
+  margin: 0;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-mono, ui-monospace, monospace);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wo-history-compare ins,
+.wo-history-compare del,
+.wo-history-compare span {
+  display: block;
+  min-height: 1.2em;
+  text-decoration: none;
+}
+
+.wo-history-compare ins {
+  background: var(--wo-accent-wash);
+}
+
+.wo-history-compare del {
+  background: var(--wo-danger-wash);
+}
+
+.wo-history-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--wo-danger);
+  border-radius: 6px;
+}
+
+.wo-history-settings summary {
+  cursor: pointer;
+}
+
+.wo-history-settings[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .wo-history-layout { grid-template-columns: 1fr; }
+  .wo-history-list { max-height: 30vh; }
+}
+
   </style>
 </head>
 <body>
@@ -7054,6 +7173,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore This State</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Return Live</button>
+            <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
           </div>
         </div>
 
@@ -7646,6 +7766,58 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
             </div>
           </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="historyModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="historyHeading">
+      <div class="wo-modal wo-history-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="historyHeading">Versions on the server</h2>
+            <span id="historyDraftTitle" class="wo-setting-status"></span>
+          </div>
+          <button id="closeHistoryBtn" class="wo-icon-btn" type="button" aria-label="Close the versions on the server">×</button>
+        </div>
+        <div class="wo-modal-body wo-history-body">
+          <p class="wo-setting-status">Every sync saves a version of this draft on the server. This device’s own Time-Lapse snapshots stay as they are.</p>
+          <p id="historyStatus" class="wo-account-status" role="status" aria-live="polite"></p>
+          <div id="historyConfirm" class="wo-history-confirm wo-hidden" role="group" aria-labelledby="historyConfirmText">
+            <p id="historyConfirmText"></p>
+            <div class="wo-account-actions">
+              <button id="historyConfirmYesBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Delete</button>
+              <button id="historyConfirmNoBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Cancel</button>
+            </div>
+          </div>
+          <div class="wo-history-layout">
+            <ol id="historyList" class="wo-history-list" aria-label="Versions, newest first"></ol>
+            <section id="historyVersion" class="wo-history-version wo-hidden" aria-labelledby="historyVersionHeading">
+              <h3 id="historyVersionHeading"></h3>
+              <div class="wo-account-actions">
+                <button id="historyTextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-pressed="true">Its text</button>
+                <button id="historyCompareBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-pressed="false">Compare with now</button>
+              </div>
+              <pre id="historyPreview" class="wo-history-preview" tabindex="0" aria-label="The version’s text"></pre>
+              <div id="historyCompare" class="wo-history-compare wo-hidden" tabindex="0" aria-label="The version compared with the draft now: lines taken out since, then lines put in"></div>
+              <div class="wo-account-actions">
+                <button id="historyRestoreBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Restore as a new version</button>
+                <button id="historyCopyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy its text</button>
+                <button id="historyDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete this version</button>
+              </div>
+            </section>
+          </div>
+          <details class="wo-history-settings">
+            <summary>Keeping versions</summary>
+            <p id="historyRetentionText"></p>
+            <div class="wo-setting-stack">
+              <label for="historyRetentionDays">Keep versions for this many days (leave empty to keep everything)</label>
+              <input id="historyRetentionDays" class="wo-setting-textarea" type="text" inputmode="numeric" autocomplete="off" />
+            </div>
+            <div class="wo-account-actions">
+              <button id="historyRetentionSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Save</button>
+              <button id="historyDeleteOlderBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete this draft’s older versions</button>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -20967,6 +21139,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return {
       get: function (route) { return call('GET', route); },
       post: function (route, body) { return call('POST', route, body); },
+      put: function (route, body) { return call('PUT', route, body); },
       del: function (route, body) { return call('DELETE', route, body); }
     };
   }
@@ -21506,6 +21679,210 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   root.WriteOnSync = WriteOnSync;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnSync;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On History
+ * The server's history of a draft, as the page shows it on the hosted app (docs/adr/0006,
+ * decision 6; slice W5): every save there is a version, listed newest first, read back, compared
+ * with the text now, deleted one at a time or all but the current one, and the person's retention
+ * setting. Restoring is a save of an old version's text and meta on the current head, which the
+ * page does through its sync (src/sync.js), so nothing is lost. This device's own Time-Lapse is
+ * untouched. Pure: the page passes in the API client (WriteOnAccount.client), so Node runs it all.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_DAYS = 36500;
+  // Past this many cells the comparison doesn't look for kept lines in the middle (it would be slow).
+  var MAX_CELLS = 4000000;
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  var FAILURES = {
+    not_signed_in: 'You’ve been signed out, so the server’s history can’t be shown. Sign in again.',
+    not_found: 'That draft or version is no longer on the server.',
+    current_version: 'The current version can’t be deleted: it’s the draft as it is now.',
+    bad_retention: 'Keep versions for 1 to 36500 days, or leave it empty to keep everything.',
+    too_many_requests: 'Too many tries. Wait a minute, then try again.'
+  };
+
+  function failure(result) {
+    var code = result.json && result.json.error;
+    var message = FAILURES[code];
+    if (result.status === 0) message = 'Can’t reach Write_On’s server. Check the connection and try again.';
+    if (!message) message = 'Something went wrong (' + result.status + '). Try again.';
+    return { ok: false, signedOut: result.status === 401, message: message };
+  }
+
+  /** An answer of `status` 200 whose JSON has `field`, as { ok: true, <field> }; anything else, a failure. */
+  function expect(field) {
+    return function (result) {
+      if (result.status !== 200 || !result.json || !(field in result.json)) return failure(result);
+      var out = { ok: true };
+      out[field] = result.json[field];
+      return out;
+    };
+  }
+
+  function draftQuery(draftId) {
+    return '?id=' + encodeURIComponent(draftId);
+  }
+
+  function versionQuery(draftId, versionId) {
+    return draftQuery(draftId) + '&version=' + encodeURIComponent(versionId);
+  }
+
+  function versions(api, draftId) {
+    return api.get('/api/drafts/versions' + draftQuery(draftId)).then(expect('versions'));
+  }
+
+  function version(api, draftId, versionId) {
+    return api.get('/api/drafts/version' + versionQuery(draftId, versionId)).then(expect('version'));
+  }
+
+  function removeVersion(api, draftId, versionId) {
+    return api.del('/api/drafts/version' + versionQuery(draftId, versionId)).then(expect('deleted'));
+  }
+
+  /** Every version but the current one. */
+  function removeOlder(api, draftId) {
+    return api.del('/api/drafts/versions' + draftQuery(draftId)).then(expect('deleted'));
+  }
+
+  function retention(api) {
+    return api.get('/api/settings/history').then(expect('retentionDays'));
+  }
+
+  function setRetention(api, days) {
+    return api.put('/api/settings/history', { retentionDays: days }).then(expect('retentionDays'));
+  }
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function sameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+
+  function dayLabel(at, now) {
+    if (sameDay(at, now)) return 'Today';
+    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (sameDay(at, yesterday)) return 'Yesterday';
+    return at.getDate() + ' ' + MONTHS[at.getMonth()] + ' ' + at.getFullYear();
+  }
+
+  function grouped(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /** The list's rows: { id, day, time, current, label }, the newest (the first) the current one. */
+  function rows(list, now) {
+    return list.map(function (v, i) {
+      var at = new Date(v.createdAt);
+      var row = { id: v.id, day: dayLabel(at, now), time: pad(at.getHours()) + ':' + pad(at.getMinutes()), current: i === 0 };
+      var length = grouped(v.chars) + (v.chars === 1 ? ' character' : ' characters');
+      row.label = row.day + ', ' + row.time + ' · ' + length + (row.current ? ' (current)' : '');
+      return row;
+    });
+  }
+
+  function lines(text) {
+    return String(text == null ? '' : text).split('\n');
+  }
+
+  function marked(type, list) {
+    return list.map(function (text) { return { type: type, text: text }; });
+  }
+
+  /** The longest run of kept lines between a and b, as a table of suffix lengths. */
+  function lcsTable(a, b) {
+    var width = b.length + 1;
+    var table = new Uint32Array((a.length + 1) * width);
+    for (var i = a.length - 1; i >= 0; i -= 1) {
+      for (var j = b.length - 1; j >= 0; j -= 1) {
+        table[i * width + j] = a[i] === b[j]
+          ? table[(i + 1) * width + j + 1] + 1
+          : Math.max(table[(i + 1) * width + j], table[i * width + j + 1]);
+      }
+    }
+    return table;
+  }
+
+  function walk(a, b, table) {
+    var width = b.length + 1;
+    var out = [];
+    var i = 0;
+    var j = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) {
+        out.push({ type: 'same', text: a[i] });
+        i += 1;
+        j += 1;
+      } else if (table[(i + 1) * width + j] >= table[i * width + j + 1]) {
+        out.push({ type: 'del', text: a[i] });
+        i += 1;
+      } else {
+        out.push({ type: 'add', text: b[j] });
+        j += 1;
+      }
+    }
+    return out.concat(marked('del', a.slice(i)), marked('add', b.slice(j)));
+  }
+
+  function middle(a, b) {
+    if (a.length * b.length > MAX_CELLS) return marked('del', a).concat(marked('add', b));
+    return walk(a, b, lcsTable(a, b));
+  }
+
+  /** Line by line, `before` (a version) against `after` (the text now): [{ type: same|del|add, text }]. */
+  function diff(before, after) {
+    var a = lines(before);
+    var b = lines(after);
+    var start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+    var endA = a.length;
+    var endB = b.length;
+    while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+      endA -= 1;
+      endB -= 1;
+    }
+    return marked('same', a.slice(0, start))
+      .concat(middle(a.slice(start, endA), b.slice(start, endB)), marked('same', a.slice(endA)));
+  }
+
+  /** What the person typed for retention: empty keeps everything, else whole days from 1 to 36500. */
+  function parseRetention(input) {
+    var text = String(input == null ? '' : input).trim();
+    if (text === '') return { ok: true, days: null };
+    var days = /^\d+$/.test(text) ? Number(text) : NaN;
+    if (days >= 1 && days <= MAX_DAYS) return { ok: true, days: days };
+    return { ok: false, message: FAILURES.bad_retention };
+  }
+
+  function retentionText(days) {
+    if (days === null) return 'Every version is kept.';
+    return 'Versions older than ' + days + (days === 1 ? ' day' : ' days') + ' are deleted; each draft keeps its current one.';
+  }
+
+  var WriteOnHistory = {
+    versions: versions,
+    version: version,
+    removeVersion: removeVersion,
+    removeOlder: removeOlder,
+    retention: retention,
+    setRetention: setRetention,
+    rows: rows,
+    diff: diff,
+    parseRetention: parseRetention,
+    retentionText: retentionText
+  };
+
+  root.WriteOnHistory = WriteOnHistory;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnHistory;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -33505,6 +33882,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var btn = el('accountBtn');
     btn.classList.toggle('wo-hidden', !account.hosted);
     btn.textContent = Account.buttonLabel(account.user);
+    renderServerHistoryButton();
   }
 
   function showAccountView(view) {
@@ -33673,6 +34051,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   function startAccount() {
     if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
     bindAccount();
+    bindServerHistory();
     account.api = Account.client(fetch.bind(window));
     return Account.detect(account.api, location.protocol).then(function (found) {
       account.hosted = found.hosted;
@@ -33828,6 +34207,250 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   /** A draft deleted here goes from the server too, now or at the next pass. */
   function forgetSyncedDraft(docId) {
     if (Sync.forget(syncBooks(), docId)) keepSyncBooks();
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: the server's versions of the open draft (docs/adr/0006, W5; logic in
+   * src/history.js). Signed in, Time-Lapse offers them beside this device's own snapshots, which
+   * stay as they are: read one, compare it with now, copy it, restore it as a new version on top
+   * (through the sync, so another device's save in between is kept too), delete one or all but the
+   * current one, and set how long versions are kept. Signed out or opened as a file, nothing shows.
+   * ------------------------------------------------------------------------*/
+
+  var History = globalThis.WriteOnHistory;
+  var serverHistory = { localId: null, draftId: null, versions: [], version: null, view: 'text', confirmed: null };
+
+  function renderServerHistoryButton() {
+    el('timelapseServerBtn').classList.toggle('wo-hidden', !(account.hosted && account.user));
+  }
+
+  function setHistoryStatus(message) {
+    el('historyStatus').textContent = message || '';
+  }
+
+  /** Each change to the server's history leaves its promise here, for the journeys to wait on. */
+  function historyWork(promise) {
+    state.serverHistoryReady = promise;
+    return promise;
+  }
+
+  function historyFailed(result) {
+    setHistoryStatus(result.message);
+    if (result.signedOut && account.user) {
+      account.user = null;
+      stopSync();
+      renderAccountButton();
+    }
+    return false;
+  }
+
+  function showHistoryVersion(shown) {
+    el('historyVersion').classList.toggle('wo-hidden', !shown);
+    if (!shown) serverHistory.version = null;
+  }
+
+  function renderServerVersions() {
+    var list = el('historyList');
+    list.innerHTML = '';
+    var chosen = serverHistory.version && serverHistory.version.id;
+    History.rows(serverHistory.versions, new Date()).forEach(function (row) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.textContent = row.label;
+      btn.setAttribute('data-version', row.id);
+      if (row.id === chosen) btn.setAttribute('aria-current', 'true');
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  /** The list again, from the server; the open draft is synced first, so its newest edit is there. */
+  function loadServerVersions() {
+    var doc = activeDoc();
+    var entry = account.user && doc ? Sync.book(syncBooks(), account.user.id).map[doc.id] : null;
+    serverHistory.localId = doc ? doc.id : null;
+    serverHistory.draftId = entry ? entry.id : null;
+    serverHistory.versions = [];
+    renderServerVersions();
+    if (!entry) {
+      setHistoryStatus('This draft isn’t on the server yet: write in it and it’s sent at the next sync.');
+      return Promise.resolve(false);
+    }
+    return History.versions(account.api, entry.id).then(function (r) {
+      if (!r.ok) return historyFailed(r);
+      serverHistory.versions = r.versions;
+      renderServerVersions();
+      return true;
+    });
+  }
+
+  function loadRetention() {
+    return History.retention(account.api).then(function (r) {
+      if (!r.ok) return historyFailed(r);
+      el('historyRetentionDays').value = r.retentionDays === null ? '' : String(r.retentionDays);
+      el('historyRetentionText').textContent = History.retentionText(r.retentionDays);
+      return true;
+    });
+  }
+
+  function openServerHistory() {
+    closeTimelapse();
+    var doc = activeDoc();
+    el('historyDraftTitle').textContent = doc ? doc.title : '';
+    setHistoryStatus('');
+    hideHistoryConfirm();
+    showHistoryVersion(false);
+    // Time-Lapse's button is in the closed stats popover, so focus comes back to what opens it.
+    var back = ['statsPillBtn', 'mobileMoreBtn'].map(el).filter(function (b) { return b && b.offsetParent; })[0];
+    openAccessibleModal('historyModal', back || el('statsPillBtn'));
+    return historyWork(syncNow().then(loadServerVersions).then(function (ok) {
+      return ok && loadRetention();
+    }));
+  }
+
+  function currentServerText() {
+    var doc = activeDoc();
+    return doc ? syncBody(doc).text : '';
+  }
+
+  function renderHistoryCompare(text) {
+    var box = el('historyCompare');
+    box.innerHTML = '';
+    var tags = { same: 'span', del: 'del', add: 'ins' };
+    History.diff(text, currentServerText()).forEach(function (line) {
+      var node = document.createElement(tags[line.type]);
+      node.textContent = line.text;
+      box.appendChild(node);
+    });
+  }
+
+  function showHistoryView(view) {
+    serverHistory.view = view;
+    el('historyPreview').classList.toggle('wo-hidden', view !== 'text');
+    el('historyCompare').classList.toggle('wo-hidden', view !== 'compare');
+    el('historyTextBtn').setAttribute('aria-pressed', String(view === 'text'));
+    el('historyCompareBtn').setAttribute('aria-pressed', String(view === 'compare'));
+    if (view === 'compare' && serverHistory.version) renderHistoryCompare(serverHistory.version.text);
+  }
+
+  function chooseServerVersion(versionId) {
+    hideHistoryConfirm();
+    return historyWork(History.version(account.api, serverHistory.draftId, versionId).then(function (r) {
+      if (!r.ok) return historyFailed(r);
+      serverHistory.version = r.version;
+      var row = History.rows(serverHistory.versions, new Date()).filter(function (x) { return x.id === versionId; })[0];
+      var current = Boolean(row && row.current);
+      el('historyVersionHeading').textContent = row ? row.label : '';
+      el('historyPreview').textContent = r.version.text;
+      el('historyRestoreBtn').disabled = current;
+      el('historyDeleteBtn').disabled = current;
+      showHistoryVersion(true);
+      showHistoryView(serverHistory.view);
+      renderServerVersions();
+      return true;
+    }));
+  }
+
+  /** The chosen version becomes the draft here, then the sync saves it as a new version on top. */
+  function restoreServerVersion() {
+    var v = serverHistory.version;
+    var doc = activeDoc();
+    if (!v || !doc || doc.id !== serverHistory.localId) return Promise.resolve(false);
+    recordHistorySnapshot('Before restoring a server version');
+    var restored = draftFromServer({ title: v.title, text: v.text, meta: v.meta, updatedAt: Date.now() }, doc);
+    state.docs = state.docs.map(function (d) { return d.id === doc.id ? restored : d; });
+    renderPageBlocks();
+    saveToStorage();
+    return historyWork(syncNow().then(loadServerVersions).then(function (ok) {
+      showHistoryVersion(false);
+      if (ok) setHistoryStatus('Restored as a new version. Every version before it is still here.');
+      showToast('Restored a version from the server');
+      return ok;
+    }));
+  }
+
+  function copyServerVersion() {
+    if (!serverHistory.version) return Promise.resolve(false);
+    return writeClipboard(serverHistory.version.text).then(function () { showToast('Version text copied'); });
+  }
+
+  function askHistory(question, yes, action) {
+    serverHistory.confirmed = action;
+    el('historyConfirmText').textContent = question;
+    el('historyConfirmYesBtn').textContent = yes;
+    el('historyConfirm').classList.remove('wo-hidden');
+    el('historyConfirmNoBtn').focus();
+  }
+
+  function hideHistoryConfirm() {
+    serverHistory.confirmed = null;
+    el('historyConfirm').classList.add('wo-hidden');
+  }
+
+  function confirmHistory() {
+    var action = serverHistory.confirmed;
+    hideHistoryConfirm();
+    if (action) historyWork(action());
+  }
+
+  function deleteServerVersion() {
+    var v = serverHistory.version;
+    if (!v) return;
+    askHistory('Delete this version from the server? It can’t be brought back.', 'Delete the version', function () {
+      return History.removeVersion(account.api, serverHistory.draftId, v.id).then(function (r) {
+        if (!r.ok) return historyFailed(r);
+        showHistoryVersion(false);
+        setHistoryStatus('Version deleted.');
+        return loadServerVersions();
+      });
+    });
+  }
+
+  function deleteOlderServerVersions() {
+    if (!serverHistory.draftId) return;
+    askHistory('Delete every version of this draft but the current one from the server? They can’t be brought back.', 'Delete the older versions', function () {
+      return History.removeOlder(account.api, serverHistory.draftId).then(function (r) {
+        if (!r.ok) return historyFailed(r);
+        showHistoryVersion(false);
+        setHistoryStatus('Deleted ' + r.deleted + (r.deleted === 1 ? ' older version.' : ' older versions.'));
+        return loadServerVersions();
+      });
+    });
+  }
+
+  function saveRetention() {
+    var parsed = History.parseRetention(el('historyRetentionDays').value);
+    if (!parsed.ok) return setHistoryStatus(parsed.message);
+    function save() {
+      return History.setRetention(account.api, parsed.days).then(function (r) {
+        if (!r.ok) return historyFailed(r);
+        el('historyRetentionText').textContent = History.retentionText(r.retentionDays);
+        setHistoryStatus('Saved.');
+        return loadServerVersions();
+      });
+    }
+    if (parsed.days === null) return historyWork(save());
+    askHistory('Versions older than ' + parsed.days + ' days will be deleted from the server now, in every draft, and from then on. Each draft keeps its current version.', 'Keep ' + parsed.days + ' days', save);
+  }
+
+  function bindServerHistory() {
+    el('timelapseServerBtn').addEventListener('click', openServerHistory);
+    el('closeHistoryBtn').addEventListener('click', function () { closeAccessibleModal('historyModal'); });
+    el('historyList').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-version]');
+      if (btn) chooseServerVersion(btn.getAttribute('data-version'));
+    });
+    el('historyTextBtn').addEventListener('click', function () { showHistoryView('text'); });
+    el('historyCompareBtn').addEventListener('click', function () { showHistoryView('compare'); });
+    el('historyRestoreBtn').addEventListener('click', restoreServerVersion);
+    el('historyCopyBtn').addEventListener('click', copyServerVersion);
+    el('historyDeleteBtn').addEventListener('click', deleteServerVersion);
+    el('historyDeleteOlderBtn').addEventListener('click', deleteOlderServerVersions);
+    el('historyRetentionSaveBtn').addEventListener('click', saveRetention);
+    el('historyConfirmYesBtn').addEventListener('click', confirmHistory);
+    el('historyConfirmNoBtn').addEventListener('click', hideHistoryConfirm);
   }
 
   function init() {
