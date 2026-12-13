@@ -1240,3 +1240,22 @@ test('the CORS help names no one\'s blog', function () {
   assert.doesNotMatch(snippet, /gwilym/i);
   assert.match(snippet, /your blog/);
 });
+
+test('requestAiText asks the provider with the given prompts and gives back its text; with no key it sends nothing', async function () {
+  var sent = [];
+  async function transport(url, opts) {
+    sent.push({ url: url, body: JSON.parse(opts.body) });
+    return { ok: true, status: 200, text: JSON.stringify({ choices: [{ message: { content: '[{"title":"T"}]' } }] }) };
+  }
+  var text = await Core.requestAiText({ provider: 'openai', apiKey: 'test-key', model: '' }, 'SYSTEM', 'USER', transport);
+  assert.equal(text, '[{"title":"T"}]');
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].body.messages.map(function (m) { return m.content; }), ['SYSTEM', 'USER']);
+
+  sent = [];
+  assert.equal(await Core.requestAiText({ provider: 'openai', apiKey: '' }, 'S', 'U', transport), '');
+  assert.equal(await Core.requestAiText({ provider: 'none', apiKey: 'k' }, 'S', 'U', transport), '');
+  assert.equal(await Core.requestAiText(null, 'S', 'U', transport), '');
+  assert.equal(await Core.requestAiText({ provider: 'mystery', apiKey: 'k' }, 'S', 'U', transport), '', 'an unknown provider has no call');
+  assert.deepEqual(sent, []);
+});
