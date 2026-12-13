@@ -51,7 +51,6 @@ src/commands.js
 src/consistency.js
 src/drafts.js
 src/feedback-only.js
-src/readers-report.js
 src/find.js
 src/focus-view.js
 src/history.js
@@ -68,6 +67,7 @@ src/phrase-lists.js
 src/preflight.js
 src/read-aloud.js
 src/readability.js
+src/readers-report.js
 src/repeats.js
 src/rhythm.js
 src/settings-view.js
