@@ -28,6 +28,7 @@
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
+  var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -7416,6 +7417,73 @@
     return content;
   }
 
+  /**
+   * The check before export or publish (writing help, item 9): what is still open in the draft,
+   * each with its paragraph. It lists and asks; it never changes the draft or stops an export.
+   */
+  function preflightItems(doc) {
+    if (!doc) return [];
+    var clean = plainParagraphs(doc);
+    return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Guides.withoutQuotes) });
+  }
+
+  /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
+  function renderPreflightList(listId, items, modalId) {
+    var list = el(listId);
+    var ids = activeDoc().blocks.map(function (b) { return b.id; });
+    list.innerHTML = '';
+    items.forEach(function (item) {
+      var li = document.createElement('li');
+      li.className = 'wo-preflight-item';
+      var text = document.createElement('span');
+      text.className = 'wo-preflight-text';
+      text.textContent = Preflight.describe(item, ids);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.textContent = 'Show me';
+      btn.addEventListener('click', function () {
+        closeAccessibleModal(modalId);
+        focusAndPulseBlock(item.blockId);
+      });
+      li.appendChild(text);
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  var pendingExport = null;
+
+  /** An export that lists what is still open first, if anything is; "Export anyway" goes on. */
+  function exportAfterCheck(run) {
+    return function () {
+      if (state.sourceMode) toggleSourceMode();
+      var items = preflightItems(activeDoc());
+      if (!items.length) return run();
+      closeAllPopoversExcept(null);
+      pendingExport = run;
+      el('preflightSummary').textContent = Preflight.summary(items);
+      renderPreflightList('preflightList', items, 'preflightModal');
+      openAccessibleModal('preflightModal', document.activeElement);
+      return null;
+    };
+  }
+
+  function exportAnyway() {
+    var run = pendingExport;
+    pendingExport = null;
+    closeAccessibleModal('preflightModal');
+    if (run) run();
+  }
+
+  /** Publish Studio's list of what is still open, at its top, while anything is. */
+  function renderPublishPreflight(doc) {
+    var items = preflightItems(doc);
+    el('publishPreflight').classList.toggle('wo-hidden', !items.length);
+    el('publishPreflightSummary').textContent = Preflight.summary(items);
+    renderPreflightList('publishPreflightList', items, 'publishModal');
+  }
+
   async function exportCleanMarkdown() {
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
@@ -9502,6 +9570,7 @@
     if (el('liConnStatus')) el('liConnStatus').textContent = '';
     if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
 
+    renderPublishPreflight(doc);
     switchPublishTab(defaultTab === 'linkedin' ? 'linkedin' : 'ghost');
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
@@ -10292,23 +10361,29 @@
     el('menuSaveMdAs').addEventListener('click', function () {
       saveWorkingMarkdown(true);
     });
-    el('menuExportCleanMd').addEventListener('click', exportCleanMarkdown);
-    el('menuCopyCleanMd').addEventListener('click', function () {
+    el('menuExportCleanMd').addEventListener('click', exportAfterCheck(exportCleanMarkdown));
+    el('menuCopyCleanMd').addEventListener('click', exportAfterCheck(function () {
       closeAllPopoversExcept(null);
       var clean = Core.serializeCleanMarkdown(activeDoc());
       state.lastExport = { kind: 'clean-md-copy', filename: 'clipboard', data: clean };
       copyToClipboard(clean, 'Copied Clean Markdown');
+    }));
+    el('menuExportDocx').addEventListener('click', exportAfterCheck(exportDocxFile));
+    el('menuExportLatex').addEventListener('click', exportAfterCheck(exportLatexFile));
+    el('preflightGoBtn').addEventListener('click', exportAnyway);
+    el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
+    el('publishPreflightGoBtn').addEventListener('click', function () {
+      el('publishPreflight').classList.add('wo-hidden');
+      el('publishHeading').focus();
     });
-    el('menuExportDocx').addEventListener('click', exportDocxFile);
-    el('menuExportLatex').addEventListener('click', exportLatexFile);
     if (el('menuFormatTypography')) {
       el('menuFormatTypography').addEventListener('click', function () {
         closeAllPopoversExcept(null);
         formatDocumentTypography();
       });
     }
-    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', shareCleanMarkdown);
-    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', shareDocxFile);
+    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', exportAfterCheck(shareCleanMarkdown));
+    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', exportAfterCheck(shareDocxFile));
 
     if (el('imageFileInput')) {
       el('imageFileInput').addEventListener('change', function (ev) {
@@ -11094,9 +11169,9 @@
         else if (action === 'open-md') openWorkingMarkdown();
         else if (action === 'save-md') saveWorkingMarkdown(false);
         else if (action === 'save-md-as') saveWorkingMarkdown(true);
-        else if (action === 'export-clean-md') exportCleanMarkdown();
-        else if (action === 'export-docx') exportDocxFile();
-        else if (action === 'export-tex') exportLatexFile();
+        else if (action === 'export-clean-md') exportAfterCheck(exportCleanMarkdown)();
+        else if (action === 'export-docx') exportAfterCheck(exportDocxFile)();
+        else if (action === 'export-tex') exportAfterCheck(exportLatexFile)();
         else if (action === 'toggle-source') toggleSourceMode();
         else if (action === 'toggle-overflow') toggleOverflowDrawer();
         else if (action === 'toggle-lab') toggleLabDrawer();

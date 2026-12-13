@@ -6175,6 +6175,72 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   padding-bottom: 6px;
 }
 
+/* The check before export or publish (writing help, item 9): what is still open, each line with Show me. */
+.wo-preflight-modal {
+  width: 460px;
+}
+
+.wo-preflight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wo-preflight-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-item:last-child {
+  border-bottom: none;
+}
+
+.wo-preflight-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-item .wo-btn-ghost {
+  flex: 0 0 auto;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-panel h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.wo-preflight-panel p {
+  margin: 0;
+}
+
+.wo-preflight-panel .wo-preflight-list {
+  align-self: stretch;
+}
+
+/* The count of what is open in full ink: the muted status ink is under 4.5:1 in Midnight. */
+.wo-preflight-modal .wo-setting-status,
+.wo-preflight-panel .wo-setting-status {
+  color: var(--wo-ink);
+}
+
   </style>
 </head>
 <body>
@@ -7003,6 +7069,24 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       </div>
     </div>
 
+    <div id="preflightModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="preflightHeading">
+      <div class="wo-modal wo-preflight-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="preflightHeading">Before you export</h2>
+            <span id="preflightSummary" class="wo-setting-status"></span>
+          </div>
+          <button id="closePreflightBtn" class="wo-icon-btn" type="button" aria-label="Close the check without exporting">×</button>
+        </div>
+        <div class="wo-modal-body">
+          <ul id="preflightList" class="wo-preflight-list" aria-label="Still open"></ul>
+        </div>
+        <div class="wo-modal-foot">
+          <button id="preflightGoBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Export anyway</button>
+        </div>
+      </div>
+    </div>
+
     <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
       <div class="wo-modal wo-publish-modal">
         <div class="wo-modal-head">
@@ -7015,6 +7099,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
           </span>
         </div>
+
+        <section id="publishPreflight" class="wo-preflight-panel wo-hidden" aria-labelledby="publishPreflightHeading">
+          <h3 id="publishPreflightHeading">Before you publish</h3>
+          <p id="publishPreflightSummary" class="wo-setting-status"></p>
+          <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
+          <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
+        </section>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
           <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">gwilym.blog (Ghost)</button>
@@ -17382,6 +17473,141 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On check before export or publish (writing help, item 9, issue #22)
+ * What is still open in a draft, each with its paragraph: a paragraph with more than one take,
+ * inline alternatives still open, ghosted paragraphs and passages (they will be left out), TK, TODO
+ * and XXX markers, empty headings and likely slips. It lists and asks; it never changes the draft,
+ * and the author can always go on (the owner's decision of 13 December 2026: it never blocks).
+ * Rules only. Pure: the draft's blocks in, with the app's own inline parser (WriteOnCore's
+ * parseInlineTokens), its clean paragraphs and its likely slips (WriteOnSlips.slips); items out.
+ */
+(function (root) {
+  'use strict';
+
+  var MARKERS = /\b(TK|TODO|XXX)\b/g;
+  var HEADING = /^h[1-6]$/;
+
+  function activeText(block) {
+    var variants = block.variants || [];
+    var at = Math.max(0, Math.min(block.activeVariant || 0, variants.length - 1));
+    return variants[at] || '';
+  }
+
+  function countTokens(tokens, test) {
+    return tokens.filter(test).length;
+  }
+
+  function isOpenAlt(t) {
+    return t.kind === 'alt' && t.options.length > 1;
+  }
+
+  function isGhost(t) {
+    return t.kind === 'ghost';
+  }
+
+  /** Takes, open alternatives and ghosted passages in a shown block. */
+  function editsIn(block, tokens, out) {
+    var takes = (block.variants || []).length;
+    if (takes > 1) out.push({ kind: 'takes', blockId: block.id, count: takes });
+    var parsed = tokens(activeText(block));
+    var alts = countTokens(parsed, isOpenAlt);
+    if (alts) out.push({ kind: 'alts', blockId: block.id, count: alts });
+    var ghosts = countTokens(parsed, isGhost);
+    if (ghosts) out.push({ kind: 'ghosts', blockId: block.id, count: ghosts });
+  }
+
+  function markersIn(blockId, text, out) {
+    var counts = {};
+    var order = [];
+    var m;
+    MARKERS.lastIndex = 0;
+    while ((m = MARKERS.exec(text)) !== null) {
+      if (!counts[m[1]]) order.push(m[1]);
+      counts[m[1]] = (counts[m[1]] || 0) + 1;
+    }
+    order.forEach(function (word) {
+      out.push({ kind: 'marker', blockId: blockId, words: word, count: counts[word] });
+    });
+  }
+
+  function byBlock(list) {
+    var map = {};
+    list.forEach(function (x) {
+      (map[x.blockId || x.id] = map[x.blockId || x.id] || []).push(x);
+    });
+    return map;
+  }
+
+  /** A shown block's items: its edits, an empty heading, its markers and its slips. */
+  function shownItems(block, o, out) {
+    if (o.tokens) editsIn(block, o.tokens, out);
+    var plain = (o.clean[block.id] || [{ text: '' }])[0].text;
+    if (HEADING.test(block.type) && !plain.trim()) out.push({ kind: 'heading', blockId: block.id });
+    markersIn(block.id, plain, out);
+    (o.slips[block.id] || []).forEach(function (s) {
+      out.push({ kind: 'slip', blockId: block.id, words: s.words, question: s.question });
+    });
+  }
+
+  /**
+   * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
+   * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
+   * likely slips in them) }. Each item: { kind, blockId, and count, words or question }, in the
+   * page's order. kind is takes, alts, ghosted, ghosts, heading, marker or slip.
+   */
+  function find(opts) {
+    var o = opts || {};
+    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []) };
+    var out = [];
+    (o.blocks || []).forEach(function (block) {
+      if (block.ghosted) out.push({ kind: 'ghosted', blockId: block.id });
+      else shownItems(block, given, out);
+    });
+    return out;
+  }
+
+  function plural(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many);
+  }
+
+  var DESCRIBE = {
+    takes: function (i) { return i.count + ' takes still open'; },
+    alts: function (i) { return plural(i.count, 'alternative', 'alternatives') + ' still open'; },
+    ghosted: function () { return 'a ghosted paragraph, left out'; },
+    ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
+    heading: function () { return 'an empty heading'; },
+    marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
+    slip: function (i) { return i.question; }
+  };
+
+  /** One line for an item: "¶ 4: 3 takes still open". blockIds, in the page's order, number the paragraph. */
+  function describe(item, blockIds) {
+    var text = DESCRIBE[item.kind](item);
+    var at = (blockIds || []).indexOf(item.blockId);
+    if (at === -1) return text.charAt(0).toUpperCase() + text.slice(1);
+    return '¶ ' + (at + 1) + ': ' + text;
+  }
+
+  function summary(items) {
+    var n = items.length;
+    if (!n) return 'Nothing is still open in this draft.';
+    return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
+  }
+
+  var WriteOnPreflight = {
+    find: find,
+    describe: describe,
+    summary: summary
+  };
+
+  root.WriteOnPreflight = WriteOnPreflight;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPreflight;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
  * plain counts, then the findings most important first, each with its paragraph, a plain
@@ -18869,6 +19095,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
+  var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -26257,6 +26484,73 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return content;
   }
 
+  /**
+   * The check before export or publish (writing help, item 9): what is still open in the draft,
+   * each with its paragraph. It lists and asks; it never changes the draft or stops an export.
+   */
+  function preflightItems(doc) {
+    if (!doc) return [];
+    var clean = plainParagraphs(doc);
+    return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Guides.withoutQuotes) });
+  }
+
+  /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
+  function renderPreflightList(listId, items, modalId) {
+    var list = el(listId);
+    var ids = activeDoc().blocks.map(function (b) { return b.id; });
+    list.innerHTML = '';
+    items.forEach(function (item) {
+      var li = document.createElement('li');
+      li.className = 'wo-preflight-item';
+      var text = document.createElement('span');
+      text.className = 'wo-preflight-text';
+      text.textContent = Preflight.describe(item, ids);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.textContent = 'Show me';
+      btn.addEventListener('click', function () {
+        closeAccessibleModal(modalId);
+        focusAndPulseBlock(item.blockId);
+      });
+      li.appendChild(text);
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  var pendingExport = null;
+
+  /** An export that lists what is still open first, if anything is; "Export anyway" goes on. */
+  function exportAfterCheck(run) {
+    return function () {
+      if (state.sourceMode) toggleSourceMode();
+      var items = preflightItems(activeDoc());
+      if (!items.length) return run();
+      closeAllPopoversExcept(null);
+      pendingExport = run;
+      el('preflightSummary').textContent = Preflight.summary(items);
+      renderPreflightList('preflightList', items, 'preflightModal');
+      openAccessibleModal('preflightModal', document.activeElement);
+      return null;
+    };
+  }
+
+  function exportAnyway() {
+    var run = pendingExport;
+    pendingExport = null;
+    closeAccessibleModal('preflightModal');
+    if (run) run();
+  }
+
+  /** Publish Studio's list of what is still open, at its top, while anything is. */
+  function renderPublishPreflight(doc) {
+    var items = preflightItems(doc);
+    el('publishPreflight').classList.toggle('wo-hidden', !items.length);
+    el('publishPreflightSummary').textContent = Preflight.summary(items);
+    renderPreflightList('publishPreflightList', items, 'publishModal');
+  }
+
   async function exportCleanMarkdown() {
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
@@ -28343,6 +28637,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('liConnStatus')) el('liConnStatus').textContent = '';
     if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
 
+    renderPublishPreflight(doc);
     switchPublishTab(defaultTab === 'linkedin' ? 'linkedin' : 'ghost');
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
@@ -29133,23 +29428,29 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('menuSaveMdAs').addEventListener('click', function () {
       saveWorkingMarkdown(true);
     });
-    el('menuExportCleanMd').addEventListener('click', exportCleanMarkdown);
-    el('menuCopyCleanMd').addEventListener('click', function () {
+    el('menuExportCleanMd').addEventListener('click', exportAfterCheck(exportCleanMarkdown));
+    el('menuCopyCleanMd').addEventListener('click', exportAfterCheck(function () {
       closeAllPopoversExcept(null);
       var clean = Core.serializeCleanMarkdown(activeDoc());
       state.lastExport = { kind: 'clean-md-copy', filename: 'clipboard', data: clean };
       copyToClipboard(clean, 'Copied Clean Markdown');
+    }));
+    el('menuExportDocx').addEventListener('click', exportAfterCheck(exportDocxFile));
+    el('menuExportLatex').addEventListener('click', exportAfterCheck(exportLatexFile));
+    el('preflightGoBtn').addEventListener('click', exportAnyway);
+    el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
+    el('publishPreflightGoBtn').addEventListener('click', function () {
+      el('publishPreflight').classList.add('wo-hidden');
+      el('publishHeading').focus();
     });
-    el('menuExportDocx').addEventListener('click', exportDocxFile);
-    el('menuExportLatex').addEventListener('click', exportLatexFile);
     if (el('menuFormatTypography')) {
       el('menuFormatTypography').addEventListener('click', function () {
         closeAllPopoversExcept(null);
         formatDocumentTypography();
       });
     }
-    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', shareCleanMarkdown);
-    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', shareDocxFile);
+    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', exportAfterCheck(shareCleanMarkdown));
+    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', exportAfterCheck(shareDocxFile));
 
     if (el('imageFileInput')) {
       el('imageFileInput').addEventListener('change', function (ev) {
@@ -29935,9 +30236,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         else if (action === 'open-md') openWorkingMarkdown();
         else if (action === 'save-md') saveWorkingMarkdown(false);
         else if (action === 'save-md-as') saveWorkingMarkdown(true);
-        else if (action === 'export-clean-md') exportCleanMarkdown();
-        else if (action === 'export-docx') exportDocxFile();
-        else if (action === 'export-tex') exportLatexFile();
+        else if (action === 'export-clean-md') exportAfterCheck(exportCleanMarkdown)();
+        else if (action === 'export-docx') exportAfterCheck(exportDocxFile)();
+        else if (action === 'export-tex') exportAfterCheck(exportLatexFile)();
         else if (action === 'toggle-source') toggleSourceMode();
         else if (action === 'toggle-overflow') toggleOverflowDrawer();
         else if (action === 'toggle-lab') toggleLabDrawer();
