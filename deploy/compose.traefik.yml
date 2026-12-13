@@ -1,0 +1,25 @@
+# Write_On behind an existing Traefik (docs/adr/0006, decision 1 as amended; deploy/RUNBOOK.md,
+# step 2): on MUAM's KVM4, Traefik already holds ports 80 and 443 and gets the certificates, so
+# Caddy stays off and the server is found by its labels. Nothing is published on the host. The
+# runbook names this file in deploy/.env (COMPOSE_FILE=compose.yaml:compose.traefik.yml), so
+# plain `docker compose` commands use it. If Traefik is on a Docker network of its own rather
+# than the host's, add compose.traefik-network.yml too.
+#
+# The server trusts the last X-Forwarded-For entry (WRITE_ON_TRUST_PROXY in compose.yaml):
+# Traefik sets it to the address that reached it, as Caddy did, so rate limits count each
+# client, and a forged header from a client gets round none of them (deploy/smoke.sh checks).
+services:
+  caddy:
+    profiles:
+      - caddy
+
+  server:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.write_on.rule=Host(`${WRITE_ON_DOMAIN:?set WRITE_ON_DOMAIN in deploy/.env}`)"
+      - "traefik.http.routers.write_on.entrypoints=${WRITE_ON_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.write_on.tls=true"
+      - "traefik.http.routers.write_on.tls.certresolver=${WRITE_ON_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.routers.write_on.service=write_on"
+      - "traefik.http.services.write_on.loadbalancer.server.port=8080"
+      - "traefik.docker.network=${WRITE_ON_TRAEFIK_NETWORK:-write_on_default}"

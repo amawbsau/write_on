@@ -50,8 +50,9 @@ jobs:
 
   # The hosted app's deploy (ADR 0006, slice W7), run on the runner as the owner will run it:
   # builds the image, starts Compose with Caddy (its own certificate for localhost), checks
-  # health over HTTPS, makes the first admin invitation, backs up and restores. Nothing is
-  # deployed; keys are made in the job and removed with it.
+  # health over HTTPS, makes the first admin invitation, backs up and restores; then runs it
+  # behind a throwaway Traefik with compose.traefik.yml, as on MUAM's KVM4 (slice W7b). Nothing
+  # is deployed; keys are made in the job and removed with it.
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
