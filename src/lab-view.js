@@ -80,6 +80,18 @@
         return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
       }
     },
+    claim: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    greenClaim: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     phrase: {
       rank: 3,
       remedy: REMEDIES.show,
@@ -149,6 +161,7 @@
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
+    { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -206,6 +219,12 @@
     return { lens: 'phrases', kind: 'phrase', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
+  function fromClaim(c) {
+    var f = { lens: 'claims', kind: c.green ? 'greenClaim' : 'claim', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
+    if (c.note) f.note = c.note;
+    return f;
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -216,7 +235,9 @@
    * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
-   * less any whose words the Lab or a style guide already flags). A lens left out adds nothing.
+   * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
+   * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
+   * green claims, which carries their note). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -227,14 +248,15 @@
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var consistency = (lenses.consistency || []).map(fromConsistency);
     var slips = (lenses.slips || []).map(fromSlip);
-    var said = lab.concat(style);
+    var claims = (lenses.claims || []).map(fromClaim);
+    var said = lab.concat(style, claims);
     var phrases = (lenses.phrases || []).map(fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
-    return lab.concat(style, echo, abstract, consistency, slips, phrases);
+    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims);
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];
 
   function shownItem(f, kind, blockIds) {
     var item = {

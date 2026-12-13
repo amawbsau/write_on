@@ -22,6 +22,7 @@
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
+  var Claims = globalThis.WriteOnClaims;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -5812,6 +5813,14 @@
     return PhraseLists.find(plainParagraphs(doc), opts);
   }
 
+  /**
+   * The claims that need proof (src/claims.js, issue #42 CM2), asked of the same plain paragraphs,
+   * less those the author ticked as backed in this draft.
+   */
+  function claimsFound(doc) {
+    return Claims.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes, backed: doc.meta.backedClaims });
+  }
+
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
   function plainParagraphs(doc) {
     return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
@@ -5839,6 +5848,10 @@
     };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
+    }
+    if (Brief.checksOn(doc.meta)) {
+      var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
+      lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
     }
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
@@ -5938,13 +5951,61 @@
       refreshStatsAndLabIndicators();
     }));
     if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
+    if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     card.appendChild(placeEl);
     card.appendChild(msg);
+    if (f.note) card.appendChild(cardNote(f.note));
     card.appendChild(acts);
     card.addEventListener('click', function () {
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  function cardNote(text) {
+    var note = document.createElement('p');
+    note.className = 'wo-card-note';
+    note.textContent = text;
+    return note;
+  }
+
+  /** On a claim card, a tick for each claim to mark it as backed in this draft (issue #42, CM2). */
+  function appendBackedButtons(acts, matches) {
+    matches.forEach(function (words) {
+      var btn = labButton('✓ Backed: “' + words + '”', 'wo-btn-ghost', function () {
+        setBackedClaims(activeDoc(), Claims.withBacked(activeDoc().meta.backedClaims, words));
+      });
+      btn.title = 'I can show the evidence: stop asking about this claim in this draft';
+      acts.appendChild(btn);
+    });
+  }
+
+  /** Keep the draft's backed claims in its own record, only those ticked, and ask the Lab again. */
+  function setBackedClaims(doc, list) {
+    var meta = ensureDocMeta(doc);
+    var kept = Claims.backed(list);
+    if (kept.length) meta.backedClaims = kept;
+    else delete meta.backedClaims;
+    scheduleSave();
+    refreshStatsAndLabIndicators();
+  }
+
+  /** The Lab's list of the claims ticked as backed in this draft, each to untick, while the checks are on. */
+  function renderBackedClaims(meta, on) {
+    var list = on ? Claims.backed(meta.backedClaims) : [];
+    var holder = el('labBackedClaimsList');
+    holder.innerHTML = '';
+    list.forEach(function (words) {
+      var item = document.createElement('li');
+      var btn = labButton('✓ ' + words, 'wo-btn-ghost wo-backed-claim', function () {
+        setBackedClaims(activeDoc(), Claims.withoutBacked(activeDoc().meta.backedClaims, words));
+      });
+      btn.title = 'Untick: ask about this claim again';
+      btn.setAttribute('aria-label', 'Untick “' + words + '”');
+      item.appendChild(btn);
+      holder.appendChild(item);
+    });
+    el('labBackedClaims').classList.toggle('wo-hidden', list.length === 0);
   }
 
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
@@ -6077,6 +6138,7 @@
       list.appendChild(dd);
     });
     list.classList.toggle('wo-hidden', rows.length === 0);
+    renderBackedClaims(meta, on);
   }
 
   function briefFields() {
@@ -6105,13 +6167,13 @@
   function onBriefEdited() {
     syncBriefAudienceOwn();
     setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
-    if (state.labOpen) renderLabClearWriting();
+    refreshStatsAndLabIndicators();
   }
 
   function onChecksSwitched(checked) {
     var doc = activeDoc();
     setDraftBrief(doc, doc.meta.brief, checked);
-    if (state.labOpen) renderLabClearWriting();
+    refreshStatsAndLabIndicators();
   }
 
   function fillBriefChoices(select, list) {

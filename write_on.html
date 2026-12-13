@@ -3892,6 +3892,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-consistency: #8a5a2b;
   --wo-lens-slips: #a83a6a;
   --wo-lens-phrases: #5a6e1f;
+  --wo-lens-claims: #2e7d4f;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3908,6 +3909,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-consistency: #d0a070;
   --wo-lens-slips: #e07aa6;
   --wo-lens-phrases: #a8c060;
+  --wo-lens-claims: #6cc28f;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3923,6 +3925,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-consistency { --wo-lens: var(--wo-lens-consistency); }
 .wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
 .wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
+.wo-lens-claims { --wo-lens: var(--wo-lens-claims); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -5936,6 +5939,40 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   overflow-wrap: anywhere;
 }
 
+/* Claims that need proof (issue #42, CM2): a green claim's one-line note, and the claims ticked as backed. */
+.wo-card-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--wo-ink);
+}
+
+.wo-backed-claims {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+
+.wo-backed-claims-label {
+  color: var(--wo-ink);
+}
+
+.wo-backed-claims-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-backed-claim {
+  overflow-wrap: anywhere;
+}
+
 .wo-modal-head-actions {
   display: flex;
   align-items: center;
@@ -6355,6 +6392,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <button id="labBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
+          <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
+            <span class="wo-backed-claims-label">Backed in this draft</span>
+            <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
+          </div>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
@@ -15717,6 +15758,211 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On claims (clear writing and marketing, slice CM2, issue #42)
+ * Claims that need proof: superlatives and absolutes ("the best", "the only", "guaranteed"),
+ * figures with no source in their sentence ("0.3 ACH", "90%", "£1,200") and green claims
+ * (environmental ones such as "zero carbon" or "no heating bills", and certification ones such
+ * as "Passivhaus certified"). Each is asked as a question at the words; a green claim's card also
+ * carries one line naming the CMA's Green Claims Code and ASA practice. The phrase lists' matcher
+ * (WriteOnPhraseLists.find) does the matching, with this module's lists in its shape.
+ *
+ * A claim the author ticks as backed is asked no more in that draft: the draft keeps the ticked
+ * claims' words in its own record (doc.meta.backedClaims), only those ticked, absent when none.
+ * Pure: src/app.js reads the draft and draws the cards.
+ */
+(function (root) {
+  'use strict';
+
+  var PhraseLists = root.WriteOnPhraseLists || (typeof require === 'function' ? require('./phrase-lists.js') : null);
+
+  var MAX_LENGTH = 80;
+  var MAX_BACKED = 200;
+
+  /** One line on the cards of green claims: our own words, with no link out of the page. */
+  var GREEN_NOTE = 'The CMA’s Green Claims Code and ASA practice expect a green claim to be specific, ' +
+    'true over the whole life where that matters, and backed by evidence you could show.';
+
+  function quote(words) {
+    return '“' + words + '”';
+  }
+
+  var LISTS = [
+    {
+      id: 'absolute', label: 'Superlatives and absolutes', green: false,
+      ask: function (w) { return quote(w) + ': by what measure, against whom, and can you show it?'; },
+      entries: [{
+        source: 'write-on',
+        phrases: 'the best|the very best|best-in-class|best in class|the finest|the only|the only one|first ever|' +
+          'unique|unbeatable|unrivalled|unrivaled|unmatched|unbeaten|unparalleled|world-class|world class|' +
+          'world-leading|world leading|market-leading|market leading|industry-leading|industry leading|' +
+          'number one|guaranteed|guarantee|guarantees|always|never fails|perfect|perfectly|flawless|' +
+          'risk-free|risk free|no risk|zero risk|maintenance-free|maintenance free|future-proof|future proof|' +
+          'the lowest|the cheapest|the highest|most efficient|most comfortable|most sustainable|ultimate|proven'
+      }]
+    },
+    {
+      id: 'green', label: 'Environmental claims', green: true,
+      ask: function (w) {
+        return quote(w) + ': measured, modelled (in PHPP, say) or hoped for? ' +
+          'Does it count the whole life: materials and building as well as running?';
+      },
+      entries: [{
+        source: 'write-on',
+        phrases: 'zero carbon|zero-carbon|net zero|net-zero|net zero carbon|net-zero carbon|carbon neutral|' +
+          'carbon-neutral|carbon negative|carbon-negative|carbon positive|climate positive|climate neutral|' +
+          'climate-neutral|carbon free|carbon-free|zero emissions|zero-emissions|zero emission|zero-emission|' +
+          'low carbon|low-carbon|eco|eco-friendly|eco friendly|environmentally friendly|planet-friendly|' +
+          'kind to the planet|green|greener|greenest|sustainable|sustainably|no heating bills|no energy bills|' +
+          'zero bills|zero energy bills|energy-free|energy free|zero energy|zero-energy|fossil-free|fossil free|' +
+          '100% renewable|carbon offset|offsetting|non-toxic'
+      }]
+    },
+    {
+      id: 'certified', label: 'Certification claims', green: true,
+      ask: function (w) {
+        return quote(w) + ': certified, by whom and for which building? Or designed to the standard but not certified?';
+      },
+      entries: [{
+        source: 'write-on',
+        phrases: 'passivhaus certified|passivhaus-certified|certified passivhaus|passive house certified|' +
+          'passive house-certified|certified passive house|passivhaus standard|passivhaus quality|' +
+          'passivhaus principles|built to passivhaus|designed to passivhaus|enerphit certified|' +
+          'certified enerphit|enerphit standard|aecb standard'
+      }]
+    }
+  ];
+
+  /** "green" the colour or the thing: a green roof, wall or space is not a claim. */
+  var LITERAL_GREEN = /^green\s+(?:roofs?|walls?|spaces?|belt|field|lane|light|oak|paint)\b/i;
+
+  /** A figure: a sum of money, or a number with a unit (a share, energy, heat loss, air, carbon, heat). */
+  var FIGURE = new RegExp(
+    '£\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:k|m|bn|million|billion))?' +
+    '|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:%|per\\s?cent\\b|percent\\b' +
+    '|kWh\\/m[²2]\\.?a\\b|kWh\\/m[²2]\\/y(?:ea)?r\\b|kWh\\b|MWh\\b|W\\/m[²2]K\\b|W\\/mK\\b' +
+    '|ACH\\b|ach\\b|air changes\\b|m[³3]\\/h\\b|t\\s?CO2e?\\b|kg\\s?CO2e?(?:\\/m[²2])?|tonnes?\\b|°C|times\\b)', 'g');
+
+  /** Words that say where a figure in the same sentence comes from. */
+  var SOURCED = /\b(?:measured|tested|tests?|testing|monitored|monitoring|metered|modelled|modeled|PHPP|SAP|according to|sources?|survey|study|studies|report|data|certificate|verified|audited|EPC|calculated|predicted)\b|\[\d+\]|\(\d{4}\)/i;
+
+  function folded(words) {
+    return String(words).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
+  }
+
+  /** The backed claims as stored: folded, unique, each cut to length, at most MAX_BACKED of them. */
+  function backed(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function (item) {
+      if (typeof item !== 'string' && typeof item !== 'number') return;
+      var w = folded(item).slice(0, MAX_LENGTH);
+      if (w && out.indexOf(w) === -1 && out.length < MAX_BACKED) out.push(w);
+    });
+    return out;
+  }
+
+  function withBacked(list, words) {
+    return backed(backed(list).concat([words]));
+  }
+
+  function withoutBacked(list, words) {
+    var w = folded(words);
+    return backed(list).filter(function (b) { return b !== w; });
+  }
+
+  /** The sentence of text around index: from after the last stop before it to the next stop. */
+  function sentenceAt(text, index) {
+    var start = 0;
+    var re = /[.!?]+(?:\s+|$)/g;
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      var end = m.index + m[0].length;
+      if (end > index) return text.slice(start, end);
+      start = end;
+    }
+    return text.slice(start);
+  }
+
+  function figuresIn(para, text) {
+    var out = [];
+    var m;
+    FIGURE.lastIndex = 0;
+    while ((m = FIGURE.exec(text)) !== null) {
+      if (SOURCED.test(sentenceAt(text, m.index))) continue;
+      out.push({
+        kind: 'figure', green: false, blockId: para.id, index: m.index, words: m[0],
+        question: quote(m[0]) + ': where is it from: measured, modelled (in PHPP, say) or hoped for? Say so beside it.'
+      });
+    }
+    return out;
+  }
+
+  var BY_ID = {};
+  LISTS.forEach(function (l) { BY_ID[l.id] = l; });
+
+  function fromPhrase(p) {
+    var list = BY_ID[p.list];
+    var f = { kind: list.id, green: list.green, blockId: p.blockId, index: p.index, words: p.words, question: p.question };
+    if (list.green) f.note = GREEN_NOTE;
+    return f;
+  }
+
+  function isLiteral(p, text) {
+    return p.list === 'green' && LITERAL_GREEN.test(text.slice(p.index));
+  }
+
+  function overlapsAny(f, others) {
+    return others.some(function (o) { return f.index < o.index + o.words.length && o.index < f.index + f.words.length; });
+  }
+
+  function claimsIn(para, blank, done) {
+    var text = blank(String(para.text));
+    var phrases = PhraseLists.find([{ id: para.id, text: text }], { lists: LISTS })
+      .filter(function (p) { return !isLiteral(p, text); })
+      .map(fromPhrase);
+    var figures = figuresIn(para, text).filter(function (f) { return !overlapsAny(f, phrases); });
+    return phrases.concat(figures)
+      .filter(function (f) { return !done[folded(f.words)]; })
+      .sort(function (a, b) { return a.index - b.index; });
+  }
+
+  /**
+   * The claims in paragraphs ({ id, text }, plain text, in the page's order). options: unquote, a
+   * function that blanks quotations out of a paragraph's text; backed, the claims ticked as backed
+   * in this draft, not asked again. Each claim: { kind ('absolute', 'green', 'certified' or
+   * 'figure'), green, blockId, index, words (as written), question, and note on a green one }.
+   */
+  function find(paragraphs, options) {
+    var opts = options || {};
+    var blank = opts.unquote || function (t) { return t; };
+    var done = {};
+    backed(opts.backed).forEach(function (w) { done[w] = true; });
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(claimsIn(para, blank, done));
+    });
+    return out;
+  }
+
+  var WriteOnClaims = {
+    LISTS: LISTS,
+    GREEN_NOTE: GREEN_NOTE,
+    MAX_LENGTH: MAX_LENGTH,
+    MAX_BACKED: MAX_BACKED,
+    find: find,
+    backed: backed,
+    withBacked: withBacked,
+    withoutBacked: withoutBacked
+  };
+
+  root.WriteOnClaims = WriteOnClaims;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnClaims;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
  * plain counts, then the findings most important first, each with its paragraph, a plain
@@ -15798,6 +16044,18 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
       }
     },
+    claim: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    greenClaim: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     phrase: {
       rank: 3,
       remedy: REMEDIES.show,
@@ -15867,6 +16125,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
+    { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -15924,6 +16183,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return { lens: 'phrases', kind: 'phrase', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
+  function fromClaim(c) {
+    var f = { lens: 'claims', kind: c.green ? 'greenClaim' : 'claim', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
+    if (c.note) f.note = c.note;
+    return f;
+  }
+
   function fromSlip(s) {
     return { lens: 'slips', kind: 'slip', blockId: s.blockId, match: s.words, severity: 'info', question: s.question };
   }
@@ -15934,7 +16199,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
-   * less any whose words the Lab or a style guide already flags). A lens left out adds nothing.
+   * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
+   * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
+   * green claims, which carries their note). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -15945,14 +16212,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var consistency = (lenses.consistency || []).map(fromConsistency);
     var slips = (lenses.slips || []).map(fromSlip);
-    var said = lab.concat(style);
+    var claims = (lenses.claims || []).map(fromClaim);
+    var said = lab.concat(style, claims);
     var phrases = (lenses.phrases || []).map(fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
-    return lab.concat(style, echo, abstract, consistency, slips, phrases);
+    return lab.concat(style, echo, abstract, consistency, slips, phrases, claims);
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note'];
 
   function shownItem(f, kind, blockIds) {
     var item = {
@@ -17092,6 +17360,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
+  var Claims = globalThis.WriteOnClaims;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -22882,6 +23151,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return PhraseLists.find(plainParagraphs(doc), opts);
   }
 
+  /**
+   * The claims that need proof (src/claims.js, issue #42 CM2), asked of the same plain paragraphs,
+   * less those the author ticked as backed in this draft.
+   */
+  function claimsFound(doc) {
+    return Claims.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes, backed: doc.meta.backedClaims });
+  }
+
   /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
   function plainParagraphs(doc) {
     return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
@@ -22909,6 +23186,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
+    }
+    if (Brief.checksOn(doc.meta)) {
+      var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
+      lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
     }
     var ids = doc.blocks.map(function (b) { return b.id; });
     return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
@@ -23008,13 +23289,61 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       refreshStatsAndLabIndicators();
     }));
     if (f.lens === 'phrases') appendNeverCheckButtons(acts, f.matches);
+    if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     card.appendChild(placeEl);
     card.appendChild(msg);
+    if (f.note) card.appendChild(cardNote(f.note));
     card.appendChild(acts);
     card.addEventListener('click', function () {
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  function cardNote(text) {
+    var note = document.createElement('p');
+    note.className = 'wo-card-note';
+    note.textContent = text;
+    return note;
+  }
+
+  /** On a claim card, a tick for each claim to mark it as backed in this draft (issue #42, CM2). */
+  function appendBackedButtons(acts, matches) {
+    matches.forEach(function (words) {
+      var btn = labButton('✓ Backed: “' + words + '”', 'wo-btn-ghost', function () {
+        setBackedClaims(activeDoc(), Claims.withBacked(activeDoc().meta.backedClaims, words));
+      });
+      btn.title = 'I can show the evidence: stop asking about this claim in this draft';
+      acts.appendChild(btn);
+    });
+  }
+
+  /** Keep the draft's backed claims in its own record, only those ticked, and ask the Lab again. */
+  function setBackedClaims(doc, list) {
+    var meta = ensureDocMeta(doc);
+    var kept = Claims.backed(list);
+    if (kept.length) meta.backedClaims = kept;
+    else delete meta.backedClaims;
+    scheduleSave();
+    refreshStatsAndLabIndicators();
+  }
+
+  /** The Lab's list of the claims ticked as backed in this draft, each to untick, while the checks are on. */
+  function renderBackedClaims(meta, on) {
+    var list = on ? Claims.backed(meta.backedClaims) : [];
+    var holder = el('labBackedClaimsList');
+    holder.innerHTML = '';
+    list.forEach(function (words) {
+      var item = document.createElement('li');
+      var btn = labButton('✓ ' + words, 'wo-btn-ghost wo-backed-claim', function () {
+        setBackedClaims(activeDoc(), Claims.withoutBacked(activeDoc().meta.backedClaims, words));
+      });
+      btn.title = 'Untick: ask about this claim again';
+      btn.setAttribute('aria-label', 'Untick “' + words + '”');
+      item.appendChild(btn);
+      holder.appendChild(item);
+    });
+    el('labBackedClaims').classList.toggle('wo-hidden', list.length === 0);
   }
 
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
@@ -23147,6 +23476,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       list.appendChild(dd);
     });
     list.classList.toggle('wo-hidden', rows.length === 0);
+    renderBackedClaims(meta, on);
   }
 
   function briefFields() {
@@ -23175,13 +23505,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   function onBriefEdited() {
     syncBriefAudienceOwn();
     setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
-    if (state.labOpen) renderLabClearWriting();
+    refreshStatsAndLabIndicators();
   }
 
   function onChecksSwitched(checked) {
     var doc = activeDoc();
     setDraftBrief(doc, doc.meta.brief, checked);
-    if (state.labOpen) renderLabClearWriting();
+    refreshStatsAndLabIndicators();
   }
 
   function fillBriefChoices(select, list) {
