@@ -969,7 +969,7 @@ function clickById(page, id) {
 function settingsGeometry(page) {
   return page.evaluate(function () {
     function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
-    var tabs = Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]'), box);
+    var tabs = Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]:not(.wo-hidden)'), box); // the shown ones: Account only on the hosted app (U10)
     var switches = Array.prototype.filter.call(document.querySelectorAll('#settingsModal .wo-switch'), function (s) {
       return s.getBoundingClientRect().width > 0;
     }).map(function (s) {
@@ -989,7 +989,7 @@ function settingsGeometry(page) {
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
       assert.ok(g.modal.left >= 0 && g.modal.right <= g.vw, 'Settings fits the screen');
       var ids = await s.page.evaluate(function () {
-        return Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]'), function (t) { return [t.id, t.getAttribute('aria-controls')]; });
+        return Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]:not(.wo-hidden)'), function (t) { return [t.id, t.getAttribute('aria-controls')]; }); // Account only on the hosted app (U10)
       });
       for (var i = 0; i < ids.length; i += 1) {
         await s.page.click('#' + ids[i][0]);
@@ -2786,7 +2786,7 @@ test('in all five themes, every text in every section of Settings has a contrast
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
-      var tabs = await page.$$eval('#settingsSections [role="tab"]', function (ns) { return ns.map(function (n) { return n.id; }); });
+      var tabs = await page.$$eval('#settingsSections [role="tab"]:not(.wo-hidden)', function (ns) { return ns.map(function (n) { return n.id; }); });
       assert.ok(tabs.length >= 6, themes[t] + ': every section is visited');
       var low = [];
       var measured = 0;
@@ -2951,7 +2951,7 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
     await s.page.click('.wo-block[data-type="p"] .wo-editable');
     await s.page.keyboard.press('End');
     await s.page.keyboard.type(' More.');
-    await s.page.waitForFunction(function () { return document.getElementById('saveStatus').textContent === 'Saved locally'; });
+    await s.page.waitForFunction(function () { return document.getElementById('saveStatus').textContent === 'Saved just now'; });
     var dot = await s.page.$eval('#saveStatus', function (n) {
       var r = n.getBoundingClientRect();
       return { w: r.width, h: r.height, size: getComputedStyle(n).fontSize, tip: getComputedStyle(document.getElementById('saveStatusTip')).display };
@@ -2966,7 +2966,7 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
         statusBottom: document.getElementById('saveStatus').getBoundingClientRect().bottom };
     });
     assert.equal(tip.shown, 'block');
-    assert.equal(tip.text, 'Saved locally');
+    assert.equal(tip.text, 'Saved just now');
     assert.ok(tip.left >= 0 && tip.right <= tip.vw && tip.top > tip.statusBottom, 'under the dot, on screen: ' + JSON.stringify(tip));
     await s.page.mouse.move(0, 500);
 

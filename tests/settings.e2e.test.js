@@ -22,7 +22,8 @@ function shown(doc, node) {
 }
 
 function tabs(doc) {
-  return Array.prototype.slice.call(doc.querySelectorAll('#settingsSections [role="tab"]'));
+  // The tabs shown: Account is the last only on the hosted app (slice U10), not on this page.
+  return Array.prototype.slice.call(doc.querySelectorAll('#settingsSections [role="tab"]:not(.wo-hidden)'));
 }
 
 function shownPanels(doc) {

@@ -72,6 +72,8 @@ test('without fetch (a file, the iPad\'s and Electron\'s builds) the account nev
   var ctx = open(null);
   assert.equal(ctx.App.getState().accountReady, null);
   assert.equal(shown(ctx, 'accountBtn'), false);
+  assert.equal(shown(ctx, 'settingsTab-account'), false, 'no Account tab in Settings (U10)');
+  assert.equal(shown(ctx, 'mobileAccountBtn'), false);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -115,8 +117,9 @@ test('an invitation link opens registration, clears the link, and shows the reco
   assert.deepEqual(server.calls.filter(function (c) { return c.key === 'POST /api/auth/register/finish'; })[0].body, { ceremony: 'c1', response: { made: true } });
   assert.deepEqual(view(ctx), ['codes']);
   assert.deepEqual(Array.prototype.map.call(byId(ctx, 'accountCodesList').children, function (li) { return li.textContent; }), CODES);
-  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Owner');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
+  assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.', 'Settings\' Account says who (U10)');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
+  assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
 
   byId(ctx, 'accountCopyCodesBtn').click();
   await settle();
@@ -164,8 +167,9 @@ test('signed out, the person signs in with a passkey; signs out; and back in wit
   byId(ctx, 'accountSignInBtn').click();
   await settle();
   assert.deepEqual(view(ctx), ['signedIn']);
-  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Writer');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
+  assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Writer.', 'Settings\' Account says who (U10)');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
+  assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
   assert.equal(shown(ctx, 'accountAdmin'), false, 'a writer sees no invitations');
 
   byId(ctx, 'accountSignOutBtn').click();
@@ -200,8 +204,9 @@ test('an admin makes an invitation link, copies it, sees the list, and revokes o
   }));
   var ctx = open(server);
   await ready(ctx);
-  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Owner');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
+  assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.', 'Settings\' Account says who (U10)');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
+  assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
   byId(ctx, 'accountBtn').click();
   await settle();
   assert.deepEqual(view(ctx), ['signedIn']);
@@ -231,8 +236,9 @@ test('an admin makes an invitation link, copies it, sees the list, and revokes o
   byId(ctx, 'accountSignOutBtn').click();
   await settle();
   assert.match(byId(ctx, 'accountStatus').textContent, /500/, 'a failed sign-out says so and keeps the person signed in');
-  assert.equal(byId(ctx, 'accountBtn').getAttribute('aria-label'), 'Account: Owner');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), '', 'the top bar names no one (U1)');
+  assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.', 'Settings\' Account says who (U10)');
+  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
+  assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -278,4 +284,49 @@ test('a failed passkey sign-in is said, and the person stays signed out', async 
   assert.match(byId(ctx, 'accountStatus').textContent, /Too many tries/);
   assert.deepEqual(view(ctx), ['signedOut']);
   await appDom.closeApp(ctx.dom);
+});
+
+// Slice U10 (the owner, 13 December 2026): the account leaves the top bar for Settings, its last
+// tab on the hosted app; the dialog is the same, and the palette and More still open it.
+test('on the hosted app the account is Settings\' last tab: who is signed in, and a button that opens the account and gets the focus back', async function () {
+  var server = fakeServer(hostedRoutes(OWNER, { 'GET /api/invitations': { status: 200, json: { invitations: [] } } }));
+  var ctx = open(server);
+  await ready(ctx);
+  assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'not in the top bar');
+  var tabs = Array.prototype.filter.call(ctx.doc.querySelectorAll('#settingsSections [role="tab"]'), function (t) { return !t.classList.contains('wo-hidden'); });
+  assert.equal(tabs[tabs.length - 1].id, 'settingsTab-account', 'Account is the last tab');
+  assert.equal(tabs[tabs.length - 1].textContent, 'Account');
+
+  byId(ctx, 'settingsBtn').click();
+  byId(ctx, 'settingsTab-account').click();
+  assert.equal(shown(ctx, 'settingsPanel-account'), true);
+  assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.');
+  byId(ctx, 'accountBtn').focus();
+  byId(ctx, 'accountBtn').click();
+  assert.equal(shown(ctx, 'accountModal'), true, 'the same account dialog');
+  assert.equal(shown(ctx, 'settingsModal'), true, 'over Settings');
+  byId(ctx, 'closeAccountBtn').click();
+  assert.equal(shown(ctx, 'accountModal'), false);
+  assert.equal(ctx.doc.activeElement, byId(ctx, 'accountBtn'), 'the focus goes back to the button');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('on the hosted app the palette and the phone\'s More sheet open the account too', async function () {
+  var server = fakeServer(hostedRoutes(null));
+  var ctx = open(server);
+  await ready(ctx);
+  ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'account.open'; })[0]);
+  assert.equal(shown(ctx, 'accountModal'), true, 'from the palette');
+  byId(ctx, 'closeAccountBtn').click();
+  assert.equal(shown(ctx, 'mobileAccountBtn'), true, 'More has Account');
+  byId(ctx, 'mobileAccountBtn').click();
+  assert.equal(shown(ctx, 'accountModal'), true, 'from More');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the palette lists Account only on the hosted app', function () {
+  var Commands = require('../src/commands.js');
+  var ids = function (settings) { return Commands.paletteCommands(Commands.COMMANDS, settings).map(function (c) { return c.id; }); };
+  assert.equal(ids({ hosted: true }).indexOf('account.open') !== -1, true);
+  assert.equal(ids({ hosted: false }).indexOf('account.open'), -1);
 });
