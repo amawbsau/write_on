@@ -48,6 +48,7 @@ var LOGIC_MODULES = {
   'src/view-mode.js': [],
   'src/writing-log.js': [],
   'src/writing-chain.js': [],
+  'src/sprints.js': [],
   'electron/navigation.js': [],
   'electron/window-options.js': []
 };

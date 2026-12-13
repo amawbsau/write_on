@@ -44,6 +44,7 @@ test('Tools lists its tools by plain name first, brand name second', async funct
     'Outline & reorder Spine',
     'Read aloud Spoken Ear',
     'Chain calendar…', // shown only with the chain calendar on (Keep writing K2)
+    'Sprint…', // shown only with sprints on (Keep writing K3)
     'Image…',
     'Equation',
     'Format typography',
