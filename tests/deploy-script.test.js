@@ -68,6 +68,7 @@ function stubEnv(fx, stubs) {
 /** Runs `sh <script> <args>` from fx.cwd (root's home, as cron does, unless set): { code, out, calls }. */
 function runScript(fx, script, args, stubs) {
   fs.writeFileSync(fx.log, '');
+  fs.rmSync(fx.log + '.d', { recursive: true, force: true });
   var run = childProcess.spawnSync('sh', ['-c', 'sh "$0" "$@" 2>&1 </dev/null', path.join(fx.repo, 'deploy', script)].concat(args), { env: stubEnv(fx, stubs), cwd: fx.cwd, encoding: 'utf8' });
   return { code: run.status, out: run.stdout, calls: fs.readFileSync(fx.log, 'utf8') };
 }
@@ -225,6 +226,52 @@ test('a page that differs from the committed write_on.html, or a failed build, i
   assert.equal(build.code, 1);
   assert.match(build.out, /✗ The rebuild or restart failed/);
   assert.match(build.out, /deploy\.sh rollback /);
+});
+
+test('a cached rebuild with new image ids and the same content, recreating nothing, passes', function () {
+  // The owner's server (slice W10c): Docker gave a rebuild that changed nothing new image ids, so
+  // the tags no longer named the containers' images, and Compose rightly recreated nothing.
+  var fx = fixture();
+  newCommit(fx, 'Read aloud', 'second\n');
+  var run = upgrade(fx, [], { STUB_IMAGES: 'rebuilt' });
+  assert.equal(run.code, 0, run.out);
+  assert.match(run.out, /✓ pdf is running the current build \(unchanged since the last start\)/);
+  assert.match(run.out, /✓ server is running the current build \(unchanged since the last start\)/);
+  assert.match(run.out, /✓ The server didn't need restarting \(its image is unchanged\)/);
+  assert.match(run.out, /✓ https:\/\/write\.example\/api\/session answers 200/);
+  assert.match(run.out, /Upgrade complete\.\n$/);
+  assert.doesNotMatch(run.out, /✗/);
+  assert.doesNotMatch(run.calls, /--force-recreate/);
+  assert.match(run.calls, /^curl -s --max-time 10 --unix-socket \/var\/run\/docker\.sock http:\/\/docker\/images\/write_on-pdf:local\/json\?manifests=1$/m, 'the platform images, from Docker\'s API');
+  var forced = upgrade(fx, ['--force'], { STUB_IMAGES: 'rebuilt' });
+  assert.equal(forced.code, 0, forced.out);
+  assert.match(forced.out, /✓ The server didn't need restarting/);
+});
+
+test('a container left on an older image is recreated once, then checked again', function () {
+  var fx = fixture();
+  newCommit(fx, 'Read aloud', 'second\n');
+  var run = upgrade(fx, [], { STUB_IMAGES: 'stale' });
+  assert.equal(run.code, 0, run.out);
+  ['pdf', 'server'].forEach(function (service) {
+    assert.match(run.out, new RegExp('• ' + service + ' was running an older image: recreating it'));
+    assert.match(run.out, new RegExp('✓ ' + service + ' is running the image just built'));
+    assert.equal(run.calls.split('\n').filter(function (line) { return /up -d --no-deps --force-recreate /.test(line) && line.endsWith(' ' + service); }).length, 1, service + ' recreated once');
+  });
+  assert.match(run.out, /✓ The server logged "listening" after the restart/);
+  assert.match(run.out, /Upgrade complete\.\n$/);
+});
+
+test('a container still on an older image after recreating it is a failure with the way back', function () {
+  var fx = fixture();
+  newCommit(fx, 'Read aloud', 'second\n');
+  var run = upgrade(fx, [], { STUB_IMAGES: 'stuck' });
+  assert.equal(run.code, 1);
+  assert.match(run.out, /✗ pdf isn't running the image just built, even after recreating it: sudo docker compose ps says more\./);
+  assert.match(run.out, /deploy\.sh rollback /);
+  assert.match(run.out, new RegExp('sudo git -C \\S+/opt/write_on checkout ' + fx.first));
+  assert.equal((run.calls.match(/--force-recreate pdf$/gm) || []).length, 1, 'recreated once only');
+  assert.doesNotMatch(run.out, /^5\. Check it worked$/m);
 });
 
 test('--dry-run checks, fetches and lists what would change, and changes nothing', function () {
