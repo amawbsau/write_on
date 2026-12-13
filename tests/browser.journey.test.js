@@ -1224,6 +1224,81 @@ test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm li
   }
 });
 
+// Writing help, item 5 (issue #22): on a phone, the readability gauge in the word-count popover fits
+// the screen and reads well in every theme, and a hard paragraph's button takes you to it.
+test('on a phone, the readability gauge fits and reads well in all five themes, and goes to a hard paragraph', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'Notwithstanding considerable organisational complexity, the administration’s comprehensive ' +
+        'reconsideration of interdepartmental responsibilities necessitated substantial institutional realignment.');
+      await addParagraph(page, 'The dog ran to the shop. It got a bun. Then it went home to bed, tired out.');
+      await page.evaluate(function () { document.getElementById('mobileStatsBtn').click(); });
+      await page.waitForSelector('#statsPopover:not(.wo-hidden) #readabilityHardest button');
+      var look = await page.evaluate(function () {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
+        }
+        var texts = [
+          document.getElementById('readabilityTitle'),
+          document.getElementById('readEase'),
+          document.getElementById('readEaseBand'),
+          document.getElementById('readGrade'),
+          document.getElementById('readAverage'),
+          document.getElementById('readabilityHardestTitle'),
+          document.querySelector('#readabilityHardest button')
+        ];
+        return {
+          outside: texts.concat([document.getElementById('readabilityScores')]).filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.tagName; }),
+          contrasts: texts.map(function (n) { return { id: n.id || n.tagName, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
+          first: document.querySelector('#readabilityHardest button').textContent,
+          pageFits: document.documentElement.scrollWidth <= window.innerWidth
+        };
+      });
+      assert.deepEqual(look.outside, [], themes[t] + ': the gauge is inside the screen');
+      look.contrasts.forEach(function (c) {
+        assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+      });
+      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+      assert.match(look.first, /^¶ \d+: grade [\d.]+, /);
+      await page.click('#readabilityHardest button');
+      await page.waitForSelector('#statsPopover.wo-hidden', { state: 'attached' });
+      var focused = await page.evaluate(function () {
+        var block = document.activeElement && document.activeElement.closest('.wo-block');
+        return block ? block.querySelector('.wo-editable').textContent : '';
+      });
+      assert.match(focused, /^Notwithstanding/, themes[t] + ': the caret is in the hardest paragraph');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 // Clear writing and marketing, CM4 (issue #42): with the checks on, a jargon card and a "compared
 // with what?" card fit a phone and read well in every theme, and "Edit the gloss" opens the
 // glossary in Settings, focused, where its label, field and note fit and read well too.

@@ -910,6 +910,55 @@ body {
   line-height: 1.4;
 }
 
+/* Readability gauge (writing help, item 5): in the word-count popover */
+.wo-readability {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-readability-title,
+.wo-readability-subtitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-readability-subtitle {
+  margin: 10px 0 6px;
+}
+
+.wo-readability-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wo-readability-grid div {
+  padding: 6px 8px;
+}
+
+.wo-readability-grid span {
+  /* The page's own ink: the muted inks fall below 4.5:1 on Midnight's tiles. */
+  color: var(--wo-ink);
+}
+
+.wo-readability-hardest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wo-readability-hardest button {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  color: var(--wo-ink);
+}
+
 /* Main Workspace Shell */
 .wo-main-shell {
   display: flex;

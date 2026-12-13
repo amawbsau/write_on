@@ -44,6 +44,7 @@ src/lab-view.js
 src/line-nav.js
 src/marketing-checks.js
 src/phrase-lists.js
+src/readability.js
 src/rhythm.js
 src/settings-view.js
 src/slips.js

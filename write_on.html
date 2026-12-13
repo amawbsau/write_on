@@ -1124,6 +1124,55 @@ body {
   line-height: 1.4;
 }
 
+/* Readability gauge (writing help, item 5): in the word-count popover */
+.wo-readability {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-readability-title,
+.wo-readability-subtitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-readability-subtitle {
+  margin: 10px 0 6px;
+}
+
+.wo-readability-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wo-readability-grid div {
+  padding: 6px 8px;
+}
+
+.wo-readability-grid span {
+  /* The page's own ink: the muted inks fall below 4.5:1 on Midnight's tiles. */
+  color: var(--wo-ink);
+}
+
+.wo-readability-hardest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wo-readability-hardest button {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  color: var(--wo-ink);
+}
+
 /* Main Workspace Shell */
 .wo-main-shell {
   display: flex;
@@ -6167,6 +6216,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <div><strong id="statGhostedWords">0</strong><span>Ghosted (excluded)</span></div>
               <div><strong id="statAlternatives">0</strong><span>Open alternatives</span></div>
             </div>
+            <section class="wo-readability" aria-labelledby="readabilityTitle">
+              <h3 id="readabilityTitle" class="wo-readability-title">Readability</h3>
+              <p id="readabilityEmpty" class="wo-stats-note wo-hidden">Write a sentence or two to see how readable it is.</p>
+              <div id="readabilityScores" class="wo-stats-grid wo-readability-grid">
+                <div title="Flesch reading ease, headings left out: 100 is easiest, 0 hardest"><strong id="readEase">–</strong><span id="readEaseBand">Reading ease</span></div>
+                <div title="Flesch–Kincaid grade, headings left out: the US school year that could read it"><strong id="readGrade">–</strong><span>Grade</span></div>
+                <div title="Words a sentence, headings left out, counted as the rhythm view counts them"><strong id="readAverage">–</strong><span>Words a sentence</span></div>
+              </div>
+              <p id="readabilityHardestTitle" class="wo-readability-subtitle wo-hidden">Hardest paragraphs</p>
+              <ol id="readabilityHardest" class="wo-readability-hardest"></ol>
+            </section>
             <p class="wo-stats-note">Word counts and exports strictly ignore ghosted passages and Overflow cards.</p>
             <div class="wo-stats-tools">
               <div class="wo-budget-row">
@@ -16848,6 +16908,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return /^\s+$/.test(gap) ? words : words.slice(0, 1);
   }
 
+  /** The sentences of text as their words, those with none left out (the readability gauge splits as this view does). */
+  function sentenceWords(text) {
+    return split(String(text || '')).map(function (s) { return wordsIn(s.text); })
+      .filter(function (words) { return words.length > 0; });
+  }
+
   function sentencesOf(text, unquote) {
     var unquoted = unquote ? unquote(text) : text;
     return split(text).map(function (s) {
@@ -16993,6 +17059,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var WriteOnRhythm = {
     SHORT: SHORT,
     measure: measure,
+    sentenceWords: sentenceWords,
     forBlock: forBlock,
     summary: summary,
     barWidth: barWidth
@@ -17001,6 +17068,143 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   root.WriteOnRhythm = WriteOnRhythm;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnRhythm;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On readability gauge (writing help, item 5, issue #22)
+ * Flesch reading ease and Flesch–Kincaid grade for the draft and for each paragraph, with
+ * syllables counted by rule; the average sentence, split as the rhythm view splits it
+ * (src/rhythm.js); and the draft's three hardest paragraphs. It measures, never rewrites. Rules
+ * only. Pure: paragraphs in, a report out.
+ */
+(function (root) {
+  'use strict';
+
+  var Rhythm = root.WriteOnRhythm || (typeof require === 'function' ? require('./rhythm.js') : null);
+
+  /** How many hard paragraphs the gauge names, and how many words a paragraph needs to be judged fairly. */
+  var HARDEST = 3;
+  var MIN_WORDS = 8;
+
+  /** Common words the rules below miscount, with their syllables. */
+  var KNOWN = {
+    idea: 3, ideas: 3, area: 3, areas: 3, create: 2, created: 3, creates: 2, quiet: 2, science: 2,
+    poem: 2, poet: 2, lion: 2, being: 2, every: 2, business: 2, different: 3, evening: 2, family: 3,
+    interest: 3, real: 1, really: 2, people: 2, video: 3
+  };
+
+  /** Silent endings: -es after most consonants, -e (not -le after a consonant), -ed not after t or d. */
+  var SILENT_END = /([^laeiouysxzhgc])es$|([^laeiouy])e$|([^tdaeiouy])ed$/;
+  /** Pairs of vowels spoken as two: media, radio, giant (not special, nation); going, seeing. */
+  var SPLIT_PAIRS = /[^cts]i(?:a|o(?!n))|[aeiouy]ing$/g;
+
+  /** The syllables in a word, by rule: a figure is one, a word with no letters or figures none. */
+  function syllables(word) {
+    var w = String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!w) return 0;
+    if (!/[a-z]/.test(w)) return 1;
+    if (KNOWN[w]) return KNOWN[w];
+    if (w.length <= 3) return 1;
+    w = w.replace(/([^aeiouy])ely$/, '$1ly').replace(SILENT_END, '$1$2$3').replace(/^y/, '');
+    var count = (w.match(/[aeiouy]+/g) || []).length + (w.match(SPLIT_PAIRS) || []).length;
+    return Math.max(1, count);
+  }
+
+  function round(n, places) {
+    var f = Math.pow(10, places);
+    return Math.round(n * f) / f;
+  }
+
+  /** Flesch's reading ease (0 to 100) and Flesch–Kincaid's grade (0 or more) from counts; none for no words. */
+  function scores(c) {
+    if (!c.words) return { ease: null, grade: null };
+    var perSentence = c.words / c.sentences;
+    var perWord = c.syllables / c.words;
+    return {
+      ease: Math.max(0, Math.min(100, Math.round(206.835 - 1.015 * perSentence - 84.6 * perWord))),
+      grade: Math.max(0, round(0.39 * perSentence + 11.8 * perWord - 15.59, 1))
+    };
+  }
+
+  function countParagraph(p) {
+    var c = { id: p.id, words: 0, sentences: 0, syllables: 0 };
+    Rhythm.sentenceWords(p.text).forEach(function (words) {
+      c.sentences += 1;
+      c.words += words.length;
+      words.forEach(function (w) { c.syllables += syllables(w); });
+    });
+    var s = scores(c);
+    c.ease = s.ease;
+    c.grade = s.grade;
+    return c;
+  }
+
+  /** The paragraphs long enough to judge, hardest first: the higher grade, then the lower ease. */
+  function hardestOf(paragraphs) {
+    return paragraphs.filter(function (p) { return p.words >= MIN_WORDS; })
+      .sort(function (a, b) { return b.grade - a.grade || a.ease - b.ease; })
+      .slice(0, HARDEST)
+      .map(function (p) { return { id: p.id, ease: p.ease, grade: p.grade, words: p.words }; });
+  }
+
+  /** The readability of paragraphs ({ id, text } in page order, plain text, headings left out). */
+  function measure(paragraphs) {
+    var rows = (paragraphs || []).map(countParagraph);
+    var total = { words: 0, sentences: 0, syllables: 0 };
+    rows.forEach(function (p) {
+      total.words += p.words;
+      total.sentences += p.sentences;
+      total.syllables += p.syllables;
+    });
+    var s = scores(total);
+    return {
+      words: total.words,
+      sentences: total.sentences,
+      syllables: total.syllables,
+      ease: s.ease,
+      grade: s.grade,
+      average: total.sentences ? round(total.words / total.sentences, 1) : 0,
+      paragraphs: rows,
+      hardest: hardestOf(rows)
+    };
+  }
+
+  var BANDS = [[90, 'very easy'], [80, 'easy'], [70, 'fairly easy'], [60, 'plain English'], [50, 'fairly hard'], [30, 'hard'], [0, 'very hard']];
+
+  /** How hard a reading-ease score reads, in Flesch's bands. */
+  function band(ease) {
+    if (ease === null || ease === undefined) return '';
+    return BANDS.filter(function (b) { return ease >= b[0]; })[0][1];
+  }
+
+  /** The gauge's words: the scores, the average sentence, and each hard paragraph by its number among blockIds. */
+  function view(report, blockIds) {
+    if (!report.words) return { empty: true, ease: '–', easeBand: '', grade: '–', average: '–', hardest: [] };
+    return {
+      empty: false,
+      ease: String(report.ease),
+      easeBand: band(report.ease),
+      grade: String(report.grade),
+      average: String(report.average),
+      hardest: report.hardest.map(function (h) {
+        var number = blockIds.indexOf(h.id) + 1;
+        return { id: h.id, number: number, label: '¶ ' + number + ': grade ' + h.grade + ', ' + band(h.ease) };
+      })
+    };
+  }
+
+  var WriteOnReadability = {
+    syllables: syllables,
+    measure: measure,
+    band: band,
+    view: view
+  };
+
+  root.WriteOnReadability = WriteOnReadability;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnReadability;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -18475,6 +18679,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
   var Rhythm = globalThis.WriteOnRhythm;
+  var Readability = globalThis.WriteOnReadability;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
@@ -19846,6 +20051,39 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('wordMeterFill').style.width = (pill.fraction * 100).toFixed(2).replace(/\.?0+$/, '') + '%';
   }
 
+  /**
+   * The readability gauge in the word-count popover (src/readability.js, writing help item 5): reading
+   * ease, grade and the average sentence of the paragraphs less the headings, and the three hardest,
+   * each a button that shows it.
+   */
+  function renderReadability(doc) {
+    var v = Readability.view(Readability.measure(bodyParagraphs(doc)), doc.blocks.map(function (b) { return b.id; }));
+    el('readabilityEmpty').classList.toggle('wo-hidden', !v.empty);
+    el('readabilityScores').classList.toggle('wo-hidden', v.empty);
+    el('readEase').textContent = v.ease;
+    el('readEaseBand').textContent = v.easeBand ? 'Reading ease: ' + v.easeBand : 'Reading ease';
+    el('readGrade').textContent = v.grade;
+    el('readAverage').textContent = v.average;
+    el('readabilityHardestTitle').classList.toggle('wo-hidden', !v.hardest.length);
+    var list = el('readabilityHardest');
+    list.textContent = '';
+    v.hardest.forEach(function (h) {
+      var item = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.textContent = h.label;
+      btn.title = 'Show paragraph ' + h.number;
+      btn.addEventListener('click', function () {
+        closeAllPopoversExcept(null);
+        focusBlock(h.id);
+        focusAndPulseBlock(h.id);
+      });
+      item.appendChild(btn);
+      list.appendChild(item);
+    });
+  }
+
   function refreshStatsAndLabIndicators() {
     var doc = activeDoc();
     if (!doc) return;
@@ -19858,6 +20096,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('statGhostedWords').textContent = String(stats.ghostedWords);
     el('statAlternatives').textContent = String(stats.alternativeCount);
     el('overflowBadge').textContent = String(stats.overflowCount);
+    renderReadability(doc);
 
     updateBudgetAndSessionUi(doc, stats);
 

@@ -56,6 +56,12 @@
     return /^\s+$/.test(gap) ? words : words.slice(0, 1);
   }
 
+  /** The sentences of text as their words, those with none left out (the readability gauge splits as this view does). */
+  function sentenceWords(text) {
+    return split(String(text || '')).map(function (s) { return wordsIn(s.text); })
+      .filter(function (words) { return words.length > 0; });
+  }
+
   function sentencesOf(text, unquote) {
     var unquoted = unquote ? unquote(text) : text;
     return split(text).map(function (s) {
@@ -201,6 +207,7 @@
   var WriteOnRhythm = {
     SHORT: SHORT,
     measure: measure,
+    sentenceWords: sentenceWords,
     forBlock: forBlock,
     summary: summary,
     barWidth: barWidth
