@@ -335,3 +335,143 @@ test('turning it off puts the cards away and the ways in with them; a stored boo
   assert.equal(shown(ctx, 'starterBtn'), false);
   await appDom.closeApp(ctx.dom);
 });
+
+// K6b: the starter's other sources. A passage set aside in Overflow comes back as a card; with an
+// AI key set, a fourth card asks AI for three more, only when clicked, sending none of the
+// author's writing.
+
+var SET_ASIDE_MD = '# Harbour\n\nThe boats came in late.\n\n<!-- overflow -->\n\nThe quay smelt of *diesel* and rope, and nobody waited.\n';
+
+/** A provider reply with three starters, for a stubbed fetch. */
+var AI_REPLY = JSON.stringify({
+  choices: [{ message: { content: JSON.stringify([
+    { title: 'The site visit', topic: 'What a site visit shows that drawings don’t.', why: 'A scene sells.', angle: 'One visit.', first: 'We walked in and saw it.', shape: 'Arrive → see → learn', kind: 'work' },
+    { title: 'Slow tools', topic: 'Why slower tools make better work.', angle: 'Argue it.', first: 'Fast is overrated.', shape: 'Claim → case → doubt', kind: 'thinking' },
+    { title: 'Morning walk', topic: 'Your walk to work, in ten lines.', angle: 'Ten lines.', first: 'It was still dark.', shape: 'Ten lines', kind: 'warm-up' }
+  ]) } }]
+});
+
+/** The app's fetch stubbed: each request recorded in `sent`, answered by `reply` (a status and text). */
+function stubFetch(ctx, reply) {
+  var sent = [];
+  ctx.win.fetch = async function (url, opts) {
+    sent.push({ url: url, body: String(opts && opts.body) });
+    return { ok: reply.status === 200, status: reply.status, text: async function () { return reply.text; } };
+  };
+  return sent;
+}
+
+function withKey(ctx) {
+  var s = ctx.App.getState().settings;
+  s.provider = 'openai';
+  s.apiKey = 'test-key';
+}
+
+function toasts(ctx) {
+  return Array.prototype.map.call(ctx.doc.querySelectorAll('#toastContainer .wo-toast'), function (n) { return n.textContent; });
+}
+
+test('a passage set aside in Overflow comes back as a card; Title and first line start a new piece from it', async function () {
+  var ctx = await open(true);
+  ctx.App.getState().docs.length = 0;
+  var harbour = ctx.Core.parseWorkingMarkdown(SET_ASIDE_MD, { title: 'Harbour' });
+  ctx.App.getState().docs.unshift(harbour);
+  ctx.App.switchDraft(harbour.id);
+  await settle();
+  byId(ctx, 'starterBtn').click();
+  var passage = cards(ctx).filter(function (c) { return /set aside/.test(c.textContent); })[0];
+  assert.ok(passage, 'the deal has the passage set aside: ' + cards(ctx).map(function (c) { return c.textContent; }).join(' | '));
+  assert.match(passage.textContent, /“Harbour”/);
+  assert.doesNotMatch(passage.textContent, /\*/, 'the passage is shown as plain text');
+  passage.click();
+  assert.equal(byId(ctx, 'starterFirst').textContent, 'The quay smelt of diesel and rope, and nobody waited.');
+  byId(ctx, 'starterBothBtn').click();
+  await settle();
+  assert.notEqual(ctx.App.getState().activeDocId, harbour.id, 'a draft with words is left as it was');
+  assert.deepEqual(texts(activeDoc(ctx)), ['The quay smelt of diesel and rope, and nobody waited', 'The quay smelt of diesel and rope, and nobody waited.']);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with no AI key there is no card that asks AI, and nothing is sent', async function () {
+  var ctx = await open(true);
+  var sent = stubFetch(ctx, { status: 200, text: AI_REPLY });
+  await blankDraft(ctx);
+  byId(ctx, 'starterBtn').click();
+  assert.equal(byId(ctx, 'starterAskAi'), null);
+  assert.deepEqual(sent, []);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with a key set, a fourth card asks AI for three more, only when clicked; none of the author’s writing is sent', async function () {
+  var ctx = await open(true);
+  var sent = stubFetch(ctx, { status: 200, text: AI_REPLY });
+  withKey(ctx);
+  await harbourDraft(ctx);
+  await blankDraft(ctx);
+  byId(ctx, 'starterBtn').click();
+  var ask = byId(ctx, 'starterAskAi');
+  assert.ok(ask, 'the fourth card is there');
+  assert.match(ask.textContent, /Ask AI for three more/);
+  assert.equal(cards(ctx).filter(function (c) { return c !== ask; }).length, 3);
+  assert.deepEqual(sent, [], 'nothing is sent until the author asks');
+  ask.click();
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].url, /openai/);
+  ['Harbour', 'boats', 'quay'].forEach(function (mine) {
+    assert.equal(sent[0].body.indexOf(mine), -1, mine + ' is not sent');
+  });
+  var fromAi = cards(ctx).filter(function (c) { return /^ai-/.test(c.getAttribute('data-starter-id') || ''); });
+  assert.equal(fromAi.length, 3, 'three more on the page');
+  assert.match(fromAi[0].textContent, /Asked of AI · work/);
+  assert.equal(ctx.doc.activeElement, fromAi[0], 'the first of them has the focus');
+  fromAi[1].click();
+  assert.equal(byId(ctx, 'starterFirst').textContent, 'Fast is overrated.');
+  byId(ctx, 'starterUseBtn').click();
+  await settle();
+  assert.equal(activeDoc(ctx).title, 'Slow tools');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('asking again replaces the AI cards; a failed or empty answer changes nothing and says so', async function () {
+  var ctx = await open(true);
+  withKey(ctx);
+  stubFetch(ctx, { status: 200, text: AI_REPLY });
+  await blankDraft(ctx);
+  byId(ctx, 'starterBtn').click();
+  byId(ctx, 'starterAskAi').click();
+  await settle();
+  byId(ctx, 'starterAskAi').click();
+  await settle();
+  assert.equal(cards(ctx).filter(function (c) { return /^ai-/.test(c.getAttribute('data-starter-id') || ''); }).length, 3);
+
+  stubFetch(ctx, { status: 500, text: 'down' });
+  byId(ctx, 'starterAskAi').click();
+  await settle();
+  assert.equal(cards(ctx).filter(function (c) { return /^ai-/.test(c.getAttribute('data-starter-id') || ''); }).length, 3, 'the cards stay');
+  assert.ok(toasts(ctx).some(function (t) { return /AI didn’t answer/.test(t); }), toasts(ctx).join(' | '));
+  assert.equal(byId(ctx, 'starterAskAi').disabled, false);
+
+  stubFetch(ctx, { status: 200, text: JSON.stringify({ choices: [{ message: { content: 'Sorry.' } }] }) });
+  byId(ctx, 'starterAskAi').click();
+  await settle();
+  assert.ok(toasts(ctx).some(function (t) { return /nothing to use/.test(t); }), toasts(ctx).join(' | '));
+  await appDom.closeApp(ctx.dom);
+});
+
+test('cards put away while AI is asked stay away when it answers', async function () {
+  var ctx = await open(true);
+  withKey(ctx);
+  stubFetch(ctx, { status: 200, text: AI_REPLY });
+  await blankDraft(ctx);
+  byId(ctx, 'starterBtn').click();
+  byId(ctx, 'starterAskAi').click();
+  assert.equal(byId(ctx, 'starterAskAi').disabled, true, 'one question at a time');
+  assert.match(byId(ctx, 'starterAskAi').textContent, /Asking AI/);
+  press(ctx, ctx.doc.body, 'Escape');
+  await settle();
+  assert.equal(shown(ctx, 'starterDeal'), false);
+  byId(ctx, 'starterBtn').click();
+  assert.equal(cards(ctx).filter(function (c) { return /^ai-/.test(c.getAttribute('data-starter-id') || ''); }).length, 0);
+  await appDom.closeApp(ctx.dom);
+});
