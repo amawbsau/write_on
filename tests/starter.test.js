@@ -1,0 +1,247 @@
+'use strict';
+
+// The starter, slice K6 of Keep writing (issue #26): only when asked, three cards dealt from the
+// built-in list, the author's unfinished drafts, the time of year and a question for the author.
+// Rules (no AI) turn an answer into a starter of a fitting kind. Kept starters live in a short
+// book on the device. Pure: `today` and `random` are passed in.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Starter = require('../src/starter.js');
+
+var DEC = new Date(2026, 11, 13, 9, 0);
+var JUL = new Date(2026, 6, 2, 9, 0);
+
+/** A `random` that returns `values` in turn, then the last one for ever. */
+function sequence(values) {
+  var i = 0;
+  return function () {
+    var v = values[Math.min(i, values.length - 1)];
+    i += 1;
+    return v;
+  };
+}
+
+function ids(cards) {
+  return cards.map(function (c) { return c.id; });
+}
+
+test('the built-in list covers the four kinds, with no fiction, and every card is whole', function () {
+  assert.deepEqual(Starter.KINDS, ['work', 'thinking', 'personal', 'warm-up']);
+  Starter.KINDS.forEach(function (kind) {
+    var n = Starter.BUILT_IN.filter(function (c) { return c.kind === kind; }).length;
+    assert.ok(n >= 4, kind + ' has at least four cards');
+  });
+  var seen = {};
+  Starter.BUILT_IN.concat(Starter.QUESTIONS).forEach(function (c) {
+    assert.ok(!seen[c.id], 'ids are unique: ' + c.id);
+    seen[c.id] = true;
+    ['topic', 'why'].forEach(function (k) { assert.ok(c[k], c.id + ' has ' + k); });
+    assert.doesNotMatch(JSON.stringify(c), /\bstory about a character|once upon|fiction/i);
+  });
+  Starter.BUILT_IN.forEach(function (c) {
+    ['title', 'angle', 'first', 'shape'].forEach(function (k) { assert.ok(c[k], c.id + ' has ' + k); });
+  });
+});
+
+test('every question names the rule that turns its answer into a starter, and gives an example', function () {
+  Starter.QUESTIONS.forEach(function (q) {
+    assert.ok(Starter.RULES[q.rule], q.id + ' has a known rule');
+    assert.ok(q.example, q.id + ' has an example');
+    assert.equal(q.source, 'question');
+  });
+  var topics = Starter.QUESTIONS.map(function (q) { return q.topic; });
+  assert.ok(topics.indexOf('What did someone ask you this week?') !== -1);
+  assert.ok(topics.indexOf('What did you disagree with recently?') !== -1);
+  assert.ok(topics.indexOf('What do you know now that you wish a client had known a year ago?') !== -1);
+});
+
+test('a question becomes a post, a disagreement a thinking piece, a lesson a checklist or case study', function () {
+  var asked = Starter.QUESTIONS.filter(function (q) { return q.rule === 'asked'; })[0];
+  var post = Starter.fromAnswer(asked, '  “Will we need radiators upstairs?” ');
+  assert.equal(post.kind, 'work');
+  assert.equal(post.becomes, 'a post');
+  assert.equal(post.title, '“Will we need radiators upstairs?” The short answer, and why');
+  assert.equal(post.answer, '“Will we need radiators upstairs?”');
+  assert.equal(post.question, asked.topic);
+  assert.equal(post.source, 'answer');
+  assert.ok(post.first && post.shape && post.angle);
+
+  var bare = Starter.fromAnswer(asked, 'will we need radiators upstairs');
+  assert.equal(bare.title, '“Will we need radiators upstairs?” The short answer, and why', 'quoted, capitalised and asked');
+
+  var disagreed = Starter.QUESTIONS.filter(function (q) { return q.rule === 'disagreed'; })[0];
+  var piece = Starter.fromAnswer(disagreed, 'That Passivhaus is only for new builds.');
+  assert.equal(piece.kind, 'thinking');
+  assert.equal(piece.becomes, 'a thinking piece');
+  assert.equal(piece.title, 'Why I don’t agree that Passivhaus is only for new builds');
+
+  var learnt = Starter.QUESTIONS.filter(function (q) { return q.rule === 'learnt'; })[0];
+  var lesson = Starter.fromAnswer(learnt, 'decide the ventilation route before the stairs');
+  assert.equal(lesson.becomes, 'a checklist or case study');
+  assert.equal(lesson.title, 'Decide the ventilation route before the stairs: the lesson, and the story behind it');
+});
+
+test('every rule makes a whole starter; a blank answer makes none', function () {
+  Starter.QUESTIONS.forEach(function (q) {
+    var s = Starter.fromAnswer(q, 'the light in the kitchen at seven');
+    ['id', 'title', 'topic', 'angle', 'first', 'shape', 'becomes', 'tag'].forEach(function (k) {
+      assert.ok(s[k], q.id + ' gives ' + k);
+    });
+    assert.ok(Starter.KINDS.indexOf(s.kind) !== -1);
+    assert.equal(Starter.fromAnswer(q, '   '), null);
+    assert.equal(Starter.fromAnswer(q, null), null);
+  });
+  assert.equal(Starter.fromAnswer({ rule: 'nonsense' }, 'x'), null, 'an unknown rule makes nothing');
+});
+
+test('a long answer is cut at a word for the title', function () {
+  var learnt = Starter.QUESTIONS.filter(function (q) { return q.rule === 'learnt'; })[0];
+  var long = 'word '.repeat(60).trim();
+  var s = Starter.fromAnswer(learnt, long);
+  assert.ok(s.title.length < 160, 'title stays short');
+  assert.match(s.title, /word…: the lesson/);
+  assert.equal(s.answer, long, 'the answer itself is whole');
+});
+
+test('the time of year gives a card for every month, and the year end has its own', function () {
+  for (var m = 0; m < 12; m += 1) {
+    var cards = Starter.seasonal(new Date(2026, m, 5));
+    assert.ok(cards.length >= 1, 'month ' + m);
+    cards.forEach(function (c) {
+      assert.equal(c.source, 'season');
+      assert.match(c.tag, /^Time of year · /);
+    });
+  }
+  var early = ids(Starter.seasonal(new Date(2026, 11, 5)));
+  var late = ids(Starter.seasonal(new Date(2026, 11, 20)));
+  assert.ok(late.length > early.length, 'late December adds the year-end card');
+});
+
+test('unfinished drafts are the other drafts with words, latest first, at most three', function () {
+  var drafts = [
+    { id: 'a', title: 'Open one', words: 50, updatedAt: new Date(2026, 11, 12).getTime() },
+    { id: 'b', title: 'Cold back bedrooms', words: 340, updatedAt: new Date(2026, 10, 3).getTime() },
+    { id: 'c', title: 'Empty', words: 0, updatedAt: new Date(2026, 11, 1).getTime() },
+    { id: 'd', title: 'Older', words: 12, updatedAt: new Date(2026, 8, 1).getTime() },
+    { id: 'e', title: 'Newest', words: 900, updatedAt: new Date(2026, 11, 11).getTime() },
+    { id: 'f', title: '', words: 1, updatedAt: new Date(2026, 0, 1).getTime() }
+  ];
+  var cards = Starter.unfinished(drafts, 'a');
+  assert.deepEqual(ids(cards), ['y-e', 'y-b', 'y-d']);
+  assert.equal(cards[1].topic, 'Finish “Cold back bedrooms”: 340 words, last written 3 November.');
+  assert.equal(cards[1].draftId, 'b');
+  assert.equal(cards[1].source, 'yours');
+  assert.equal(cards[1].tag, 'Your writing · unfinished');
+  assert.equal(Starter.unfinished([{ id: 'x', title: 'One', words: 1, updatedAt: 0 }], 'y')[0].topic,
+    'Finish “One”: 1 word, last written 1 January.');
+  assert.equal(Starter.unfinished([{ id: 'x', title: '  ', words: 5 }], 'y')[0].topic, 'Finish “Untitled”: 5 words.');
+  assert.deepEqual(Starter.unfinished(null, 'a'), []);
+});
+
+test('a deal is three cards of different kinds, the question last', function () {
+  var hand = Starter.deal({ today: DEC, drafts: [], random: sequence([0.1, 0.9, 0.9, 0.3, 0.6, 0.2]) });
+  assert.equal(hand.length, 3);
+  assert.equal(hand[2].source, 'question', 'a low first draw puts a question in');
+  var kinds = hand.map(function (c) { return c.kind; });
+  assert.equal(new Set(kinds).size, 3, 'no two cards of a kind: ' + kinds);
+});
+
+test('a high first draw leaves the question out; the deal still has three', function () {
+  var hand = Starter.deal({ today: JUL, drafts: [], random: sequence([0.99, 0.5]) });
+  assert.equal(hand.length, 3);
+  assert.ok(hand.every(function (c) { return c.source !== 'question'; }));
+});
+
+test('a deal mixes sources: an unfinished draft and the time of year come in on low draws', function () {
+  var drafts = [{ id: 'b', title: 'Cold back bedrooms', words: 340, updatedAt: 0 }];
+  var hand = Starter.deal({ today: DEC, drafts: drafts, activeId: 'z', random: sequence([0.5, 0.1, 0.1, 0.0]) });
+  var sources = hand.map(function (c) { return c.source; });
+  assert.deepEqual(sources, ['yours', 'season', 'question']);
+});
+
+test('dealing again avoids the cards just shown while others are left', function () {
+  var first = Starter.deal({ today: DEC, drafts: [], random: sequence([0.1, 0.9, 0.9, 0.0]) });
+  var again = Starter.deal({ today: DEC, drafts: [], random: sequence([0.1, 0.9, 0.9, 0.0]), previous: ids(first) });
+  ids(again).forEach(function (id) {
+    assert.equal(ids(first).indexOf(id), -1, id + ' is not dealt twice running');
+  });
+});
+
+test('the time of year and the author’s drafts are not dealt again straight after being shown', function () {
+  var drafts = [{ id: 'b', title: 'Cold back bedrooms', words: 340, updatedAt: 0 }];
+  var shown = ['y-b', 's-jul'];
+  var hand = Starter.deal({ today: JUL, drafts: drafts, activeId: 'z', random: sequence([0.99, 0.0]), previous: shown });
+  hand.forEach(function (c) { assert.equal(shown.indexOf(c.id), -1, c.id); });
+  assert.equal(hand.length, 3);
+});
+
+test('with every card just shown, a deal still deals', function () {
+  var everything = ids(Starter.BUILT_IN).concat(ids(Starter.QUESTIONS));
+  var hand = Starter.deal({ today: JUL, drafts: [], random: sequence([0.1, 0.9, 0.9, 0.5]), previous: everything });
+  assert.equal(hand.length, 3);
+});
+
+test('a blank draft is one with nothing but its first heading', function () {
+  assert.equal(Starter.isBlank([{ type: 'h1', text: 'Untitled Draft' }, { type: 'p', text: '  ' }]), true);
+  assert.equal(Starter.isBlank([]), true);
+  assert.equal(Starter.isBlank([{ type: 'p', text: '' }]), true);
+  assert.equal(Starter.isBlank([{ type: 'h1', text: 'T' }, { type: 'p', text: 'Words.' }]), false);
+  assert.equal(Starter.isBlank([{ type: 'p', text: 'Words.' }]), false);
+  assert.equal(Starter.isBlank([{ type: 'h1', text: 'T' }, { type: 'h2', text: 'Part' }]), false);
+});
+
+test('kept starters: a short book, newest first, each once, with the answer only when there is one', function () {
+  var book = Starter.parse(null);
+  assert.deepEqual(book, { kept: [] });
+  var card = Starter.BUILT_IN[0];
+  var one = Starter.keep(book, card, DEC);
+  assert.equal(one.kept.length, 1);
+  assert.equal(one.kept[0].id, card.id);
+  assert.equal(one.kept[0].keptOn, '2026-12-13');
+  assert.equal(one.kept[0].answer, undefined, 'no answer, none kept');
+  assert.equal(Starter.keep(one, card, DEC), one, 'keeping it twice changes nothing');
+
+  var asked = Starter.QUESTIONS.filter(function (q) { return q.rule === 'asked'; })[0];
+  var two = Starter.keep(one, Starter.fromAnswer(asked, 'Is it worth it?'), DEC);
+  assert.equal(two.kept[0].answer, 'Is it worth it?');
+  assert.equal(two.kept[0].question, asked.topic);
+  assert.equal(two.kept[1].id, card.id, 'newest first');
+
+  var back = Starter.parse(Starter.serialize(two));
+  assert.deepEqual(back, two, 'survives a reload');
+  assert.deepEqual(Starter.remove(back, card.id).kept.map(function (k) { return k.id; }), [two.kept[0].id]);
+  assert.equal(Starter.remove(back, 'nope'), back, 'removing nothing is the same book');
+});
+
+test('the book keeps at most its limit, dropping the oldest', function () {
+  var book = Starter.parse(null);
+  Starter.BUILT_IN.slice(0, Starter.LIMIT + 2).forEach(function (c) { book = Starter.keep(book, c, DEC); });
+  assert.equal(book.kept.length, Math.min(Starter.LIMIT, Starter.BUILT_IN.length));
+  assert.equal(book.kept[0].id, Starter.BUILT_IN[Math.min(Starter.LIMIT + 1, Starter.BUILT_IN.length - 1)].id);
+});
+
+test('a stored book keeps only well-formed starters; anything unreadable is empty', function () {
+  assert.deepEqual(Starter.parse('not json'), { kept: [] });
+  assert.deepEqual(Starter.parse('[1,2]'), { kept: [] });
+  assert.deepEqual(Starter.parse('{"kept":"x"}'), { kept: [] });
+  var raw = JSON.stringify({ kept: [
+    { id: 'k1', title: 'A', topic: 'A topic', angle: 'a', first: 'f', shape: 's', kind: 'work', tag: 't', keptOn: '2026-12-01', answer: 'yes', question: 'Q?', extra: 'dropped' },
+    { id: '', title: 'no id' },
+    { id: 'k2', title: 7 },
+    null,
+    { id: 'k3', title: 'B', topic: 'B topic', kind: 'odd', draftId: 'd1' }
+  ] });
+  var book = Starter.parse(raw);
+  assert.deepEqual(book.kept.map(function (k) { return k.id; }), ['k1', 'k3']);
+  assert.equal(book.kept[0].extra, undefined);
+  assert.equal(book.kept[0].answer, 'yes');
+  assert.equal(book.kept[1].kind, 'work', 'an unknown kind reads as work');
+  assert.equal(book.kept[1].draftId, 'd1');
+  assert.equal(book.kept[1].angle, '');
+});
+
+test('a kept starter is found by id', function () {
+  var book = Starter.keep(Starter.parse(null), Starter.BUILT_IN[1], DEC);
+  assert.equal(Starter.find(book, Starter.BUILT_IN[1].id).title, Starter.BUILT_IN[1].title);
+  assert.equal(Starter.find(book, 'nope'), null);
+});

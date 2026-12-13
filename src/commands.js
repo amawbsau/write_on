@@ -6,9 +6,10 @@
  * key up in it; Settings lists its shortcuts; the menus and tooltips take their key labels from it.
  *
  * An editing command names its action in `run` and, where it has one, its condition in `when`;
- * the app answers both. `palette: false` keeps a keyboard-only command out of the palette, and
- * `moreKeys` gives a command a second shortcut. `labels` names controls that show its shortcut
- * without being clicked by it (the right-click and paragraph menus' items).
+ * the app answers both. `palette: false` keeps a keyboard-only command out of the palette;
+ * `needs` names the setting that must be on for the palette to list it; `moreKeys` gives a
+ * command a second shortcut. `labels` names controls that show its shortcut without being
+ * clicked by it (the right-click and paragraph menus' items).
  */
 (function (root) {
   'use strict';
@@ -30,6 +31,7 @@
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
     command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { hint: 'Spine', keys: 'Mod+Shift+X' }),
     command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { hint: 'Spoken Ear', keys: 'Mod+Shift+P' }),
+    command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
@@ -152,6 +154,13 @@
     return c.palette !== false;
   }
 
+  /** The palette's commands under `settings`: all but the keyboard-only ones and those whose setting (`needs`) is off. */
+  function paletteCommands(list, settings) {
+    return list.filter(function (c) {
+      return inPalette(c) && (!c.needs || Boolean(settings && settings[c.needs]));
+    });
+  }
+
   /** The Shortcuts list: every command with a shortcut, in registry order, with all its keys. */
   function shortcuts(list) {
     return list.filter(function (c) { return c.keys; }).map(function (c) {
@@ -252,6 +261,7 @@
     allKeys: allKeys,
     forKey: forKey,
     inPalette: inPalette,
+    paletteCommands: paletteCommands,
     shortcuts: shortcuts,
     isPaletteKey: isPaletteKey,
     score: score,

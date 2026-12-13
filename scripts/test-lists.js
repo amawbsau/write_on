@@ -35,6 +35,7 @@ var UNIT = [
   'tests/sprints.test.js',
   'tests/milestones.test.js',
   'tests/left-off.test.js',
+  'tests/starter.test.js',
   'tests/account.test.js',
   'tests/sync.test.js',
   'tests/electron-navigation.test.js',
@@ -111,6 +112,7 @@ var DOM = [
   'tests/view-mode.e2e.test.js',
   'tests/writing-log.e2e.test.js',
   'tests/left-off.e2e.test.js',
+  'tests/starter.e2e.test.js',
   'tests/account.e2e.test.js',
   'tests/sync.e2e.test.js'
 ];

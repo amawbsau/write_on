@@ -4714,6 +4714,202 @@ html[data-high-contrast="on"] select:focus-visible {
   transition: opacity 20s ease-in;
 }
 
+/* The starter (slice K6): three cards dealt on the page under the text, only when asked. The cards
+   are buttons; a question card is dashed; the picked card is outlined in the theme's accent. */
+.wo-starter {
+  margin: 28px 0 8px;
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--wo-border);
+  font-family: var(--wo-font-sans);
+  color: var(--wo-ink);
+}
+
+.wo-starter.wo-hidden {
+  display: none;
+}
+
+.wo-starter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.wo-starter-heading {
+  margin: 0;
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.wo-starter-hint,
+.wo-starter-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--wo-ink);
+}
+
+.wo-starter-head .wo-icon-btn {
+  margin-left: auto;
+}
+
+.wo-starter-cards {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.wo-starter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 150px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 12px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  box-shadow: var(--wo-shadow-sm);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+
+.wo-starter-card.is-question {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.wo-starter-card[aria-pressed="true"] {
+  border: 2px solid var(--wo-accent);
+  padding: 13px 15px 15px;
+  background: var(--wo-accent-wash);
+}
+
+.wo-starter-card:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-starter-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.wo-starter-topic {
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.wo-starter-why {
+  font-size: 13px;
+}
+
+.wo-starter-detail {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--wo-border);
+  border-radius: 12px;
+  background: var(--wo-chrome);
+}
+
+.wo-starter-question {
+  display: block;
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.wo-starter-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 8px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.wo-starter-answer {
+  margin-bottom: 14px;
+}
+
+.wo-starter-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.wo-starter-label {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.wo-starter-parts p {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
+.wo-starter-lead,
+.wo-starter-first {
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+}
+
+.wo-starter-first {
+  font-style: italic;
+}
+
+.wo-starter-row {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.wo-starter-kept {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-starter-kept li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--wo-border);
+  font-size: 14px;
+}
+
+.wo-starter-kept-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .wo-starter-cards,
+  .wo-starter-parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wo-starter-card {
+    min-height: 0;
+  }
+}
+
 /* Where you left off (slice K5): the last line written, faint, along the bottom of the window until
    the author writes again. It never takes a click or the focus. */
 .wo-left-off-note {

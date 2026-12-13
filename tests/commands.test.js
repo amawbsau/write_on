@@ -112,6 +112,19 @@ test('the palette lists the editing commands that make sense without the keyboar
   assert.equal(undo.group, 'Actions');
 });
 
+test('a command that needs a setting is in the palette only while that setting is on (the starter, K6)', function () {
+  var starter = Commands.COMMANDS.filter(function (c) { return c.id === 'tools.starter'; })[0];
+  assert.deepEqual(starter.controls, ['menuStarter']);
+  assert.equal(starter.needs, 'starter');
+  var off = Commands.paletteCommands(Commands.COMMANDS, { starter: false }).map(function (c) { return c.id; });
+  var on = Commands.paletteCommands(Commands.COMMANDS, { starter: true }).map(function (c) { return c.id; });
+  assert.equal(off.indexOf('tools.starter'), -1);
+  assert.ok(on.indexOf('tools.starter') !== -1);
+  assert.equal(on.indexOf('format.bold'), -1, 'keyboard-only commands stay out');
+  assert.equal(on.length, off.length + 1);
+  assert.equal(Commands.paletteCommands(Commands.COMMANDS).indexOf(starter), -1, 'no settings, no starter');
+});
+
 test('the shortcuts list has every registered command with a key, and its keys', function () {
   var list = [
     { id: 'a', label: 'Save', keys: 'Mod+S', controls: ['x'] },
