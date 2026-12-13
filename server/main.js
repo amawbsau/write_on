@@ -65,7 +65,7 @@ async function start(env, options) {
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
   await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
   var port = server.address().port;
-  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), aiKeys: sealedWith(config.aiKeys), version: version });
+  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), version: version });
   return {
     server: server,
     url: 'http://' + config.host + ':' + port,

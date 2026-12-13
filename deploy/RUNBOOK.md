@@ -197,7 +197,7 @@ try again (and see "If something breaks").
 sudo docker compose logs server | grep '"listening"'
 ```
 
-The line must say `"drafts":"sealed"`, `"aiKeys":"sealed"`, and `"origin":"https://keepwriti.ng"`. If it says
+The line must say `"drafts":"sealed"`, `"ai":"sealed"`, and `"origin":"https://keepwriti.ng"`. If it says
 anything else, stop the server (`sudo docker compose stop server`) and look at step 6 again.
 
 ## 9. Make the first admin invitation
@@ -405,7 +405,7 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 | Traefik answers "Bad Gateway" or "Gateway Timeout" | Traefik found the router but can't reach the server: the wrong network. If Traefik's NetworkMode isn't `host` (step 2), set `WRITE_ON_TRAEFIK_NETWORK` and add `compose.traefik-network.yml` to `COMPOSE_FILE` (step 5), then `sudo docker compose up -d`. The log line says which address it tried |
 | The server keeps restarting | `sudo docker compose logs server`: "The server's settings need fixing" lists every problem (a missing or malformed key in `secrets.env`, the domain in `.env`) |
 | `docker compose` says the secrets file is missing | Step 6, or recreate it from your password manager (step 11, "On a new server") |
-| The `listening` line doesn't say `"drafts":"sealed"` and `"aiKeys":"sealed"` | Stop the server and check `secrets.env` (step 8) |
+| The `listening` line doesn't say `"drafts":"sealed"` and `"ai":"sealed"` | Stop the server and check `secrets.env` (step 8) |
 | A draft won't open; the log says a draft "needs key …" | A drafts key was removed too soon: put it back (after the current one) from your password manager and recreate the server |
 | Passkey sign-in fails for everyone | The domain in `deploy/.env` must be exactly the one in the browser, with no `www.` |
 | You lost your passkey | Sign in with one of your recovery codes, add a new passkey, then remove the lost one in your account settings. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
