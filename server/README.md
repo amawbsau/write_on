@@ -339,7 +339,10 @@ backup's drafts needs both: the backup key, and the drafts keys in use when it w
 `restore.js <file>` opens a backup, checks it is a sound database no newer than this server's
 migrations, and moves it into place. It refuses to overwrite a database unless given
 `--replace`, and then keeps the old one as `write_on.sqlite.replaced-<time>`. Stop the server
-first. Deploying, the nightly schedule and off-site copies are in
+first. `restore.js <file> --check` only opens the backup and checks it the same way, replacing
+nothing (its plain copy lives in a private temporary folder until checked), so it may run while
+the server runs: `deploy/upgrade.sh`, the one-command upgrade, checks each backup it makes so.
+Deploying, the nightly schedule and off-site copies are in
 [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md).
 
 ### Rotating the drafts key

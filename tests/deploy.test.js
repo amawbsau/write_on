@@ -115,7 +115,7 @@ test('no key or secret is in the deploy files, and the secrets file is made mode
 });
 
 test('the shell scripts stop at the first failure', function () {
-  ['make-secrets.sh', 'backup.sh', 'smoke.sh'].forEach(function (name) {
+  ['make-secrets.sh', 'backup.sh', 'smoke.sh', 'upgrade.sh'].forEach(function (name) {
     var text = read(name);
     assert.match(text, /^#!\/bin\/sh\n/, name);
     assert.match(text, /^set -eu$/m, name);
@@ -126,7 +126,7 @@ test('the runbook covers each step the owner takes, with the commands the server
   var runbook = read('RUNBOOK.md');
   ['Dynadot', 'DNS', 'Install Docker', 'make-secrets.sh', 'docker compose up -d --build', '"listening"', '"drafts":"sealed"',
     'node invite.js --admin', 'node backup.js', 'node restore.js', 'node rekey.js', 'backup.sh', 'Storage Box', 'S3-compatible',
-    'rclone', 'rsync', 'password manager', 'Upgrading', 'Rotating', 'Deleted accounts and backups', 'If something breaks'].forEach(function (s) {
+    'rclone', 'rsync', 'password manager', 'Upgrading', 'sudo sh /opt/write_on/deploy/upgrade.sh', '--rollback', '--dry-run', 'By hand', 'Rotating', 'Deleted accounts and backups', 'If something breaks'].forEach(function (s) {
     assert.ok(runbook.indexOf(s) !== -1, 'the runbook says ' + s);
   });
   ['server/backup.js', 'server/restore.js', 'server/invite.js', 'server/rekey.js'].forEach(function (f) {
@@ -170,6 +170,8 @@ test('a second overlay joins the server to Traefik\'s own network, named in .env
 
 test('the scripts follow COMPOSE_FILE in deploy/.env, and the smoke test runs the Traefik variant too', function () {
   assert.doesNotMatch(read('backup.sh'), /-f "\$here\/compose\.yaml"/, 'backup.sh uses the files .env names');
+  assert.match(read('upgrade.sh'), /^compose\(\) \{ docker compose --project-directory "\$here" "\$@"; \}$/m, 'upgrade.sh uses them too');
+  assert.doesNotMatch(read('upgrade.sh'), /secrets\.env"|\bcat\b.*secrets/, 'upgrade.sh never reads the secrets');
   var smoke = read('smoke.sh');
   assert.match(smoke, /-f "\$here\/compose\.traefik\.yml"/);
   assert.match(smoke, /config --quiet/);

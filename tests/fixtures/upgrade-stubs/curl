@@ -1,0 +1,26 @@
+#!/bin/sh
+# A stub `curl` for tests/upgrade.test.js: answers https://<domain>/, /api/health and
+# /api/session as STUB_* says, and logs each call to $STUB_LOG.
+echo "curl $*" >> "$STUB_LOG"
+out=""
+format=""
+url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out=$2; shift ;;
+    -w) format=$2; shift ;;
+    --max-time) shift ;;
+    https://*) url=$1 ;;
+  esac
+  shift
+done
+reply() { if [ -n "$out" ]; then cat > "$out"; else cat; fi; }
+case "$url" in
+  */api/health)
+    if [ "${STUB_HEALTH:-ok}" = fail ]; then echo "curl: (22) The requested URL returned error: 502" >&2; exit 22; fi
+    printf '{"status":"ok","version":"1.2.3"}' | reply ;;
+  */api/session) printf '{"user":null}' | reply ;;
+  */) reply < "$STUB_PAGE" ;;
+  *) echo "stub curl: unexpected: $url" >&2; exit 64 ;;
+esac
+[ -z "$format" ] || printf '200'

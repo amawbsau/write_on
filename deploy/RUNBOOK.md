@@ -349,7 +349,49 @@ Then steps 7 and 8. Passkeys keep working if the domain is the same.
 ## 12. Upgrading
 
 The database's changes (migrations) run by themselves when the new server starts, so an upgrade
-is: back up, pull, rebuild, restart.
+is: back up, pull, rebuild, restart, check. One command does all of it:
+
+```bash
+sudo sh /opt/write_on/deploy/upgrade.sh --dry-run   # optional: what would change; changes nothing
+sudo sh /opt/write_on/deploy/upgrade.sh
+```
+
+It works in six numbered steps and ends each with a ✓ line saying what it confirmed:
+
+1. **Checks**: it runs as root, `/opt/write_on` has no local changes (if it has, it lists them and
+   stops), the server is running and healthy now; it notes the current commit and the domain.
+2. **Back up**: runs `backup.sh`, confirms a new, non-empty backup is in `/var/backups/write_on`
+   (its name and size), says whether the off-site copy ran or isn't set up, and checks the backup
+   opens (`node restore.js <backup> --check`, which replaces nothing).
+3. **Get the latest code**: `git pull --ff-only`, listing the commits it brings in, old → new. If
+   there is nothing new it says so and stops there (`--force` rebuilds anyway).
+4. **Rebuild and restart**: `docker compose up -d --build` (you see the build), then confirms the
+   server and the PDF worker are running the images just built.
+5. **Check it worked**: `https://<domain>/api/health` answers ok (it waits up to two minutes), the
+   server logged a new `"listening"` line, the page it serves is byte for byte the committed
+   `write_on.html`, and `/api/session` answers 200.
+6. **Tidy**: `docker image prune -f`, saying how much space it freed.
+
+It ends with the old and new commit, the backup's file name and **Upgrade complete**.
+
+If a step fails it prints ✗, what failed and what to do, and stops before anything further
+changes: a failure in steps 1 to 3 leaves the running server as it was. If the rebuild or the
+checks fail (steps 4 and 5), it prints the exact commands to go back, with the backup's file name
+for the database, and, when you run it at a terminal, offers to roll back the code and the
+containers for you (`[y/N]`). It never restores the database without you: do that only if the new
+version's database changes must be undone (step 11). To roll back later:
+
+```bash
+sudo sh /opt/write_on/deploy/upgrade.sh --rollback <previous commit>   # checks out, rebuilds, restarts, checks
+```
+
+A rollback leaves the checkout on that commit rather than on `main`; the next upgrade goes back to
+`main` by itself. `sudo sh /opt/write_on/deploy/upgrade.sh --help` lists the options.
+
+### By hand
+
+If the script can't run (it stops at step 1 when the server isn't healthy, for instance), the
+same steps by hand:
 
 ```bash
 sudo sh /opt/write_on/deploy/backup.sh
@@ -421,7 +463,10 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 | You think the server was broken into | Take Write_On offline (`sudo docker compose down`) and follow MUAM's own runbook for the KVM4; then set Write_On up again from step 2 on a clean machine (the KVM4 once it is clean, or a server of your own) with **new** keys, restore the last good backup (with the old keys), then rotate both keys (step 13) and invite people to add new passkeys |
 
 What is tested before each change merges: the server's own tests restore a backup into a fresh
-server and read a draft back (`server/test/backup-restore.test.js`), and CI's "Deploy" job runs
+server and read a draft back (`server/test/backup-restore.test.js`), `tests/upgrade.test.js` runs
+`upgrade.sh` against stand-ins for Docker and the site (a good upgrade, nothing new, local
+changes, a missing or unopenable backup, a failing check with the way back, `--rollback`,
+`--dry-run`), and CI's "Deploy" job runs
 `deploy/smoke.sh`, which builds the image, starts Compose with Caddy, checks health over HTTPS
 and the `listening` line, makes the first admin invitation, backs up and restores; then starts
 it again behind a throwaway Traefik on the host network with `compose.traefik.yml`, as on the
