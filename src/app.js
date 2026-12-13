@@ -2852,7 +2852,9 @@
       // Drag-drop Overflow card directly onto a draft block
       (function (bId, bNode) {
         bNode.addEventListener('dragover', function (ev) {
-          if (state.draggedOverflowId) ev.preventDefault();
+          if (!state.draggedOverflowId) return;
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
         });
         bNode.addEventListener('drop', function (ev) {
           var ovId = state.draggedOverflowId;
@@ -7037,6 +7039,8 @@
       state.draggedOverflowId = card.id;
       cardEl.classList.add('is-dragging');
       if (ev.dataTransfer) {
+        // A move, not a copy: iPadOS draws a green "+" on a copy (slice U10).
+        ev.dataTransfer.effectAllowed = 'move';
         try {
           ev.dataTransfer.setData('text/wo-overflow-id', card.id);
           ev.dataTransfer.setData('text/plain', card.text);

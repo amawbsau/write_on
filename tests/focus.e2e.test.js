@@ -518,3 +518,29 @@ test('Overflow: on a phone, Use closes Overflow so the card is seen landing; wid
   assert.ok(drawer.classList.contains('wo-hidden'), 'on a phone it closes');
   assert.equal(ctx.doc.getElementById('overflowToggleBtn').getAttribute('aria-pressed'), 'false');
 });
+
+// Slice U10 (the owner, 13 December 2026): a card dragged from Overflow into the draft is a move,
+// not a copy, so iPadOS draws no green "+" copy badge on it. The badge is the system's: only the
+// iPad can show it gone; this checks the effects the page asks for.
+test('Overflow: a card dragged into the draft is a move, not a copy', function () {
+  var ctx = open();
+  var docModel = ctx.App.getDoc();
+  overflowWith(ctx, ['Moved, not copied.']);
+  function withTransfer(type) {
+    var ev = new ctx.win.Event(type, { bubbles: true, cancelable: true });
+    var transfer = { effectAllowed: 'uninitialized', dropEffect: 'none', data: {}, setData: function (k, v) { this.data[k] = v; }, getData: function (k) { return this.data[k] || ''; } };
+    Object.defineProperty(ev, 'dataTransfer', { value: transfer });
+    return ev;
+  }
+  var start = withTransfer('dragstart');
+  ctx.doc.querySelector('#overflowList .wo-card').dispatchEvent(start);
+  assert.equal(start.dataTransfer.effectAllowed, 'move', 'the card offers only a move');
+  var over = withTransfer('dragover');
+  ctx.doc.querySelector('.wo-block[data-block-id="' + docModel.blocks[0].id + '"]').dispatchEvent(over);
+  assert.equal(over.defaultPrevented, true, 'the paragraph takes it');
+  assert.equal(over.dataTransfer.dropEffect, 'move', 'as a move');
+  var stray = withTransfer('dragover');
+  ctx.App.getState().draggedOverflowId = null;
+  ctx.doc.querySelector('.wo-block[data-block-id="' + docModel.blocks[0].id + '"]').dispatchEvent(stray);
+  assert.equal(stray.dataTransfer.dropEffect, 'none', 'other drags are left alone');
+});
