@@ -3383,14 +3383,15 @@ test('on a phone, the idea tools fit the screen, read in all five themes, and Es
 var LONG_TAKE = 'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.';
 
 /** Open the app in a theme with the one long paragraph, and choose its "Try a shorter take". */
-async function openShorterTake(theme, options) {
+async function openShorterTake(theme, options, font) {
   var context = await browser.newContext(options);
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  await page.addInitScript(function (t) {
-    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
-  }, theme);
+  await page.addInitScript(function (a) {
+    var settings = a.font ? { theme: a.theme, font: a.font } : { theme: a.theme };
+    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
+  }, { theme: theme, font: font || null });
   await page.goto(baseUrl);
   await page.waitForSelector('.wo-editable');
   await waitForBoot(page);
@@ -3674,6 +3675,69 @@ test('the Lab\'s counts each stay on one line inside their tile, in every theme,
           assert.equal(c.lines, 1, where + ': "' + c.text + '" on one line');
           assert.ok(c.inside, where + ': "' + c.text + '" inside its tile');
         });
+        assert.deepEqual(app.errors, []);
+      } finally {
+        await app.context.close();
+      }
+    }
+  }
+});
+
+// The Lab's × on a phone (slice U7): Midnight blue put it 56 px down, for the sidebar under focus
+// mode's icons, where on a phone it lay over the Brief… button. It covers no other control.
+test('on a phone, the Lab\'s close button covers no other control, in every theme', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var app = await openShorterTake(themes[t], TAKE_SCREENS[2].options);
+    try {
+      await app.page.keyboard.press('Escape');
+      var hits = await app.page.evaluate(function () {
+        var close = document.getElementById('closeLabBtn');
+        var c = close.getBoundingClientRect();
+        var drawer = close.closest('.wo-drawer');
+        return Array.prototype.filter.call(drawer.querySelectorAll('button, input, select, textarea, summary, a, label'), function (n) {
+          if (n === close) return false;
+          var r = n.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.left < c.right - 0.5 && r.right > c.left + 0.5 && r.top < c.bottom - 0.5 && r.bottom > c.top + 0.5;
+        }).map(function (n) { return n.id || n.className || n.textContent.trim(); });
+      });
+      assert.deepEqual(hits, [], themes[t] + ': controls under the Lab\'s ×');
+      assert.deepEqual(app.errors, []);
+    } finally {
+      await app.context.close();
+    }
+  }
+});
+
+// The takes' textareas in the page's own face (slice U7): Safari draws a textarea with no font of
+// the page's in its own. A rule matching every textarea with no weight at all, added first, is what
+// that default would be: a paragraph's take keeps the paragraph's face, never that, with the
+// default writing font and with Mono.
+test('a paragraph\'s takes are in the paragraph\'s own face, in every theme, with the default font and with Mono', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var fonts = [null, 'mono'];
+  for (var t = 0; t < themes.length; t += 1) {
+    for (var f = 0; f < fonts.length; f += 1) {
+      var where = themes[t] + (fonts[f] ? ', ' + fonts[f] : ', default font');
+      var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options, fonts[f]);
+      try {
+        var faces = await app.page.evaluate(function () {
+          var probe = document.createElement('style');
+          probe.textContent = ':where(textarea) { font-family: "Browser Default Stand-in"; }';
+          document.head.insertBefore(probe, document.head.firstChild);
+          var page = getComputedStyle(document.querySelector('.wo-block .wo-editable'));
+          return {
+            page: page.fontFamily,
+            takes: Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-textarea'), function (ta) {
+              return getComputedStyle(ta).fontFamily;
+            })
+          };
+        });
+        assert.equal(faces.takes.length, 2, where);
+        faces.takes.forEach(function (face) {
+          assert.equal(face, faces.page, where + ': a take in the paragraph\'s face');
+        });
+        if (fonts[f] === 'mono') assert.match(faces.page, /mono/i, where + ': the page is in a monospace face');
         assert.deepEqual(app.errors, []);
       } finally {
         await app.context.close();

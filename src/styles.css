@@ -6224,6 +6224,11 @@ html[data-theme="jason-midnight"] #closeLabBtn {
     position: static;
     margin-top: 8px;
   }
+
+  /* The Lab's × beside its heading, clear of the Brief… button under it. */
+  html[data-theme="jason-midnight"] #closeLabBtn {
+    top: 12px;
+  }
 }
 
 html[data-theme="jason-midnight"] .wo-min-top-right {
