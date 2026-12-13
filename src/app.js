@@ -37,6 +37,7 @@
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
+  var Milestones = globalThis.WriteOnMilestones;
   var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
@@ -92,6 +93,9 @@
       sprints: false,
       nudge: false,
       nudgeAfter: 60,
+      // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
+      milestones: false,
+      weeklyRecap: false,
       // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
       phraseWatchList: [],
       phraseNeverCheck: [],
@@ -408,6 +412,8 @@
     state.settings.sprints = state.settings.sprints === true;
     state.settings.nudge = state.settings.nudge === true;
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
+    state.settings.milestones = state.settings.milestones === true;
+    state.settings.weeklyRecap = state.settings.weeklyRecap === true;
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
@@ -621,8 +627,8 @@
     return row;
   }
 
-  /** One day of the grid: its number, its mark, and whether it rested, was frozen or is today. */
-  function chainDayCell(day, h, todayKey) {
+  /** One day of the grid: its number, its mark, whether it rested, was frozen or is today, and its milestones. */
+  function chainDayCell(day, h, todayKey, marks) {
     var td = document.createElement('td');
     var info = h.days[day.key] || { mark: '', rest: false, frozen: false };
     var dayOfWeek = new Date(day.key + 'T12:00:00').getDay();
@@ -637,7 +643,10 @@
     span.classList.toggle('wo-chain-frozen', info.frozen);
     span.classList.toggle('wo-chain-today', day.key === todayKey);
     if (day.key === todayKey) span.setAttribute('aria-current', 'date');
-    span.setAttribute('aria-label', WritingChain.describe(day.key, state.writingLog.days[day.key], { rest: rest, frozen: info.frozen }));
+    var label = WritingChain.describe(day.key, state.writingLog.days[day.key], { rest: rest, frozen: info.frozen });
+    var milestones = Milestones.describeMarks(marks[day.key], draftTitle);
+    span.classList.toggle('wo-chain-milestone', Boolean(milestones));
+    span.setAttribute('aria-label', milestones ? label + ' ' + milestones : label);
     span.title = span.getAttribute('aria-label');
     td.appendChild(span);
     return td;
@@ -653,9 +662,11 @@
     var body = grid.tBodies[0];
     body.replaceChildren();
     var todayKey = WritingLog.dayKey(now);
+    var marks = state.settings.milestones ? Milestones.marks(state.writingLog, h) : {};
+    el('chainMilestoneLegend').classList.toggle('wo-hidden', !state.settings.milestones);
     WritingChain.monthGrid(chainMonth.year, chainMonth.month).forEach(function (week) {
       var row = document.createElement('tr');
-      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey)); });
+      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey, marks)); });
       body.appendChild(row);
     });
   }
@@ -834,10 +845,65 @@
     });
   }
 
+  // Milestones and the weekly recap (slice K4).
+
+  /** A draft's title, for a milestone or the recap; '' for a draft no longer here. */
+  function draftTitle(docId) {
+    for (var i = 0; i < state.docs.length; i += 1) {
+      if (state.docs[i].id === docId) return state.docs[i].title || 'Untitled';
+    }
+    return '';
+  }
+
+  /** On the first open of a week, one recap card of last week, with the recap on and a week to show. */
+  function maybeShowRecap() {
+    if (!state.settings.weeklyRecap) return;
+    var now = new Date();
+    loadWritingLog(); // another window may have shown it since
+    if (!Milestones.recapDue(state.writingLog, now)) return;
+    var recap = Milestones.recap(state.writingLog, now);
+    if (!recap) return;
+    state.writingLog = WritingLog.recapShown(state.writingLog, now);
+    saveWritingLog();
+    el('recapWeek').textContent = Milestones.weekTitle(recap);
+    el('recapLines').replaceChildren.apply(el('recapLines'), Milestones.recapLines(recap, draftTitle).map(function (line) {
+      var li = document.createElement('li');
+      li.textContent = line;
+      return li;
+    }));
+    el('recapCard').classList.remove('wo-hidden');
+  }
+
+  function dismissRecap() {
+    var card = el('recapCard');
+    var hadFocus = card.contains(document.activeElement);
+    card.classList.add('wo-hidden');
+    if (hadFocus && el('pageView')) el('pageView').focus();
+  }
+
+  function bindMilestones() {
+    el('settingMilestones').addEventListener('change', function (e) {
+      state.settings.milestones = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('settingWeeklyRecap').addEventListener('change', function (e) {
+      state.settings.weeklyRecap = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('recapDismissBtn').addEventListener('click', dismissRecap);
+    el('recapCard').addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      dismissRecap();
+    });
+  }
+
   function syncSprintSettingsFields() {
     el('settingSprints').checked = state.settings.sprints;
     el('settingNudge').checked = state.settings.nudge;
     el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
+    el('settingMilestones').checked = state.settings.milestones;
+    el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
   }
 
   function saveSettings() {
@@ -10931,6 +10997,7 @@
     bindChainCalendar();
     bindSprints();
     bindNudge();
+    bindMilestones();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -11842,6 +11909,9 @@
     // After midnight the bar starts again: check the day whenever the page comes back.
     document.addEventListener('visibilitychange', renderGoalBar);
     window.addEventListener('focus', renderGoalBar);
+    // The first open of a week (or the page coming back in a new week) shows the recap.
+    maybeShowRecap();
+    document.addEventListener('visibilitychange', maybeShowRecap);
     labelShortcuts();
     renderShortcutsList();
     syncFaviconForColorScheme();

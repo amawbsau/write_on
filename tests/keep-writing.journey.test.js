@@ -436,3 +436,93 @@ test('with reduced motion asked for, the nudge and the sprint bar do not move: n
   assert.ok(parseFloat(fillTransition) < 0.001, 'no easing');
   await app.context.close();
 });
+
+// Slice K4: milestones in the calendar, and the weekly recap.
+
+/** The day `days` after the Monday `weeks` weeks before this week's, as YYYY-MM-DD, local. */
+function weekKey(weeks, days) {
+  var d = new Date();
+  d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) - weeks * 7 + days, 12);
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function recapLog() {
+  var log = { days: {}, celebrated: '' };
+  log.days[weekKey(1, 1)] = { words: 1200, drafts: { a: 1200 }, goal: 0, sprints: [{ minutes: 25, words: 400, endedAt: 1 }] };
+  return log;
+}
+
+function recapBox(page) {
+  return page.evaluate(function () {
+    var card = document.getElementById('recapCard');
+    var r = card.getBoundingClientRect();
+    var style = getComputedStyle(card);
+    return {
+      display: style.display, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      animation: style.animationDuration, border: style.borderTopColor, bg: style.backgroundColor,
+      bodyBg: getComputedStyle(document.body).backgroundColor, ink: style.color,
+      lines: document.querySelectorAll('#recapLines li').length,
+      focus: document.activeElement ? document.activeElement.id : '',
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth
+    };
+  });
+}
+
+THEMES.forEach(function (theme) {
+  test('in ' + theme + ', the weekly recap is one card in the corner, over the page, and the dismiss button puts it away', async function () {
+    var app = await openWith({ theme: theme, weeklyRecap: true }, { log: recapLog() });
+    var box = await recapBox(app.page);
+    assert.notEqual(box.display, 'none');
+    assert.equal(box.lines, 4);
+    assert.ok(box.right <= box.innerWidth && box.bottom <= box.innerHeight, 'on the screen: ' + JSON.stringify(box));
+    assert.notEqual(box.ink, box.bg, 'its text shows against it');
+    assert.notEqual(box.focus, 'recapDismissBtn', 'it does not take the focus');
+    await app.page.click('#recapDismissBtn');
+    assert.equal(await app.page.isVisible('#recapCard'), false);
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  });
+});
+
+test('on a phone, the recap fits the screen; Esc from inside puts it away', async function () {
+  var app = await openWith({ weeklyRecap: true }, { log: recapLog(), viewport: PHONE });
+  var box = await recapBox(app.page);
+  assert.ok(box.left >= 0 && box.right <= PHONE.width, 'within the screen: ' + JSON.stringify(box));
+  assert.ok(box.scrollWidth <= PHONE.width, 'no sideways scroll');
+  await app.page.focus('#recapDismissBtn');
+  await app.page.keyboard.press('Escape');
+  assert.equal(await app.page.isVisible('#recapCard'), false);
+  await app.context.close();
+});
+
+test('the recap fades in, and with reduced motion asked for it simply appears', async function () {
+  var moving = await openWith({ weeklyRecap: true }, { log: recapLog() });
+  assert.ok(parseFloat((await recapBox(moving.page)).animation) > 0.1, 'a short fade');
+  await moving.context.close();
+  var still = await openWith({ weeklyRecap: true }, { log: recapLog(), reducedMotion: 'reduce' });
+  assert.ok(parseFloat((await recapBox(still.page)).animation) < 0.001, 'no fade');
+  await still.context.close();
+});
+
+test('a milestone is a small dot at the corner of its day in the calendar', async function () {
+  var log = { days: {}, celebrated: '' };
+  for (var n = 7; n >= 1; n -= 1) log.days[localKey(n)] = { words: 200, drafts: {}, goal: 0 };
+  var app = await openWith({ chainCalendar: true, chainRestDays: [], chainFreezes: 0, milestones: true }, { log: log });
+  await openCalendar(app.page);
+  var dot = await app.page.evaluate(function (key) {
+    var day = document.querySelector('[data-day="' + key + '"]');
+    if (!day) return null;
+    var after = getComputedStyle(day, '::after');
+    return { content: after.content, width: after.width, bg: after.backgroundColor, label: day.getAttribute('aria-label') };
+  }, localKey(1));
+  if (dot) { // yesterday may sit in last month's page of the calendar
+    assert.notEqual(dot.content, 'none');
+    assert.equal(dot.width, '7px');
+    assert.notEqual(dot.bg, 'rgba(0, 0, 0, 0)');
+    assert.match(dot.label, /Milestone: a 7-day chain/);
+  }
+  assert.equal(await app.page.isVisible('#chainMilestoneLegend'), true);
+  await app.context.close();
+});
