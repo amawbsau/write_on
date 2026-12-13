@@ -16,6 +16,7 @@ var IV_BYTES = 12;
 var TAG_BYTES = 16;
 var KEY_ID = /^[A-Za-z0-9_-]{1,32}$/;
 var LOCAL_KEYS_FILE = 'local-draft-keys';
+var LOCAL_AI_KEYS_FILE = 'local-ai-keys';
 
 /** One "id:key" pair of the setting `name`, checked; the message never repeats the key. */
 function parsePair(name, pair, index) {
@@ -46,14 +47,15 @@ function parseKeys(text, setting) {
 }
 
 /**
- * Keys for running locally without WRITE_ON_DRAFT_KEYS: made once, kept beside the database
- * (mode 600). Never used in production, where the setting is required (config.js).
+ * Keys for running locally without WRITE_ON_DRAFT_KEYS (or, given `name` and `id`, another
+ * setting such as WRITE_ON_AI_KEYS): made once, kept beside the database (mode 600). Never used
+ * in production, where the settings are required (config.js).
  */
-function localKeys(dataDir) {
-  var file = path.join(dataDir, LOCAL_KEYS_FILE);
+function localKeys(dataDir, name, id) {
+  var file = path.join(dataDir, name || LOCAL_KEYS_FILE);
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   if (!fs.existsSync(file)) {
-    fs.writeFileSync(file, 'local:' + crypto.randomBytes(32).toString('base64') + '\n', { mode: 0o600, flag: 'wx' });
+    fs.writeFileSync(file, (id || 'local') + ':' + crypto.randomBytes(32).toString('base64') + '\n', { mode: 0o600, flag: 'wx' });
   }
   return parseKeys(fs.readFileSync(file, 'utf8'));
 }
@@ -61,6 +63,11 @@ function localKeys(dataDir) {
 /** The drafts keys a server or tool runs with: the configured ones, or locally its own. */
 function keysFor(config) {
   return config.draftKeys || localKeys(config.dataDir);
+}
+
+/** The keys stored AI keys are sealed with (ai-keys.js): never the drafts keys. */
+function aiKeysFor(config) {
+  return config.aiKeys || localKeys(config.dataDir, LOCAL_AI_KEYS_FILE, 'local-ai');
 }
 
 function createSealer(keys) {
@@ -97,4 +104,7 @@ function createSealer(keys) {
   };
 }
 
-module.exports = { parseKeys: parseKeys, createSealer: createSealer, localKeys: localKeys, keysFor: keysFor, LOCAL_KEYS_FILE: LOCAL_KEYS_FILE, SCHEME: SCHEME };
+module.exports = {
+  parseKeys: parseKeys, createSealer: createSealer, localKeys: localKeys, keysFor: keysFor, aiKeysFor: aiKeysFor,
+  LOCAL_KEYS_FILE: LOCAL_KEYS_FILE, LOCAL_AI_KEYS_FILE: LOCAL_AI_KEYS_FILE, SCHEME: SCHEME
+};

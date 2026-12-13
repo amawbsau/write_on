@@ -470,7 +470,8 @@ test('File shows open, save, save as and export, and share items only with a sha
   var s = await openApp();
   try {
     assert.deepEqual(await visibleFileMenu(s.page), ['menuOpenMd', 'menuSaveMd', 'menuSaveMdAs',
-      'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex']);
+      'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex',
+      'menuExportTufteBook', 'menuExportTufteHandout', 'menuExportHtml']);
   } finally {
     await s.context.close();
   }
@@ -1288,6 +1289,79 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
       await page.waitForSelector('.wo-block.is-pulse');
       var pulsed = await page.evaluate(function () { return document.querySelector('.wo-block.is-pulse').textContent; });
       assert.match(pulsed, /garden/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+// Writing help, item 9 (issue #22): on a phone, the check before export and the list in Publish
+// Studio fit the screen and read well in every theme, and the author can always go on.
+test('on a phone, the check before export and publish fits and reads well in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  function look(page, rootId) {
+    return page.evaluate(function (id) {
+      function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+      function lum(c) {
+        return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+          .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+      }
+      function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+      function background(node) {
+        for (var n = node; n; n = n.parentElement) {
+          var bg = getComputedStyle(n).backgroundColor;
+          if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+        }
+        return 'rgb(255, 255, 255)';
+      }
+      function fits(node) {
+        var r = node.getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+      }
+      var root = document.getElementById(id);
+      var nodes = Array.prototype.slice.call(root.querySelectorAll('h2, h3, .wo-setting-status, .wo-preflight-text, .wo-preflight-list button, #preflightGoBtn, #publishPreflightGoBtn'));
+      return {
+        outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.textContent; }),
+        contrasts: nodes.map(function (n) { return { id: n.textContent, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
+        lines: Array.prototype.map.call(root.querySelectorAll('.wo-preflight-text'), function (n) { return n.textContent; })
+      };
+    }, rootId);
+  }
+  function check(theme, seen, what) {
+    assert.deepEqual(seen.outside, [], theme + ': ' + what + ' is inside the screen');
+    seen.contrasts.forEach(function (c) {
+      assert.ok(c.ratio >= 4.5, theme + ': ' + what + ': “' + c.id + '” is readable: ' + c.ratio.toFixed(2));
+    });
+    assert.ok(seen.lines.some(function (l) { return /“TK” still in the text$/.test(l); }), theme + ': ' + what + ' lists the TK');
+    assert.ok(seen.lines.some(function (l) { return /“could of”: did you mean “could have”\?$/.test(l); }), theme + ': ' + what + ' lists the slip');
+  }
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'We could of gone on the day. The date is TK.');
+      await clickById(page, 'menuExportCleanMd');
+      assert.equal(await visible(page, 'preflightModal'), true, themes[t] + ': the check is shown before export');
+      check(themes[t], await look(page, 'preflightModal'), 'the check before export');
+      await page.click('#preflightGoBtn');
+      assert.equal(await visible(page, 'preflightModal'), false);
+      assert.equal(await page.evaluate(function () { return window.WriteOnApp.getLastExport().kind; }), 'clean-md', themes[t] + ': Export anyway exports');
+
+      await clickById(page, 'publishModalBtn');
+      assert.equal(await visible(page, 'publishPreflight'), true, themes[t] + ': Publish Studio lists what is open');
+      check(themes[t], await look(page, 'publishPreflight'), 'Publish Studio’s list');
+      await page.click('#publishPreflightGoBtn');
+      assert.equal(await visible(page, 'publishPreflight'), false);
+      assert.equal(await visible(page, 'publishModal'), true, themes[t] + ': Publish anyway leaves the studio open');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -2220,4 +2294,99 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
       await context.close();
     }
   });
+});
+
+// Writing help, item 14 (issue #22): Tufte side notes. On a wide screen a side note's and a margin
+// note's words sit in the right margin, outside the page, beside their line, without a sideways
+// scroll; on a phone they sit inline in the paragraph, inside the page. In all five themes the
+// note text and its number read at 4.5:1 or better.
+test('side and margin notes sit in the margin on a wide screen and inline on a phone, readable in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var screens = [{ name: 'wide', viewport: { width: 1440, height: 900 } }, { name: 'phone', viewport: PHONE }];
+  for (var t = 0; t < themes.length; t += 1) {
+    for (var v = 0; v < screens.length; v += 1) {
+      var label = themes[t] + ', ' + screens[v].name;
+      var context = await browser.newContext({ viewport: screens[v].viewport });
+      var page = await context.newPage();
+      var errors = [];
+      page.on('pageerror', function (err) { errors.push(err.message); });
+      await page.addInitScript(function (theme) {
+        if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+      }, themes[t]);
+      try {
+        await page.goto(baseUrl);
+        await page.waitForSelector('.wo-editable');
+        await waitForBoot(page);
+        await addParagraph(page, 'The margin held^[A side note that runs to a few words.] the notes[A margin note.]{.marginnote} and more words after them.');
+        await page.waitForSelector('.wo-note-margin');
+        var look = await page.evaluate(function () {
+          function rgba(c) {
+            var n = (c.match(/[\d.]+/g) || []).map(Number);
+            return { rgb: n.slice(0, 3), a: n.length > 3 ? n[3] : 1 };
+          }
+          function lum(rgb) {
+            return rgb.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); })
+              .reduce(function (sum, x, i) { return sum + x * [0.2126, 0.7152, 0.0722][i]; }, 0);
+          }
+          /** The colour behind a node: its own and its ancestors' backgrounds laid over each other. */
+          function background(node) {
+            var layers = [];
+            for (var n = node; n; n = n.parentElement) {
+              var c = rgba(getComputedStyle(n).backgroundColor);
+              if (c.a > 0) layers.push(c);
+              if (c.a >= 1) break;
+            }
+            var out = [255, 255, 255];
+            layers.reverse().forEach(function (l) { out = out.map(function (x, i) { return l.rgb[i] * l.a + x * (1 - l.a); }); });
+            return out;
+          }
+          function contrast(node) {
+            var x = lum(rgba(getComputedStyle(node).color).rgb);
+            var y = lum(background(node));
+            return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+          }
+          var sheet = document.querySelector('.wo-page-sheet').getBoundingClientRect();
+          var scroller = document.querySelector('.wo-page-scroll');
+          var above = null;
+          var notes = Array.prototype.map.call(document.querySelectorAll('.wo-note'), function (note) {
+            var body = note.querySelector('.wo-note-body').getBoundingClientRect();
+            var ref = note.querySelector('.wo-note-ref').getBoundingClientRect();
+            // Beside its line, or (two notes on one line) stacked straight under the one before.
+            var stacked = Boolean(above) && body.top >= above.bottom && body.top - above.bottom < 16;
+            above = body;
+            return {
+              inMargin: body.left >= sheet.right && body.right <= window.innerWidth,
+              inPage: body.left >= sheet.left && body.right <= sheet.right,
+              besideLine: Math.abs(body.top - ref.top) < 24 || stacked,
+              floated: getComputedStyle(note.querySelector('.wo-note-body')).float,
+              text: contrast(note.querySelector('.wo-note-body')),
+              number: contrast(note.querySelector('.wo-note-ref'))
+            };
+          });
+          return {
+            notes: notes,
+            pageFits: document.documentElement.scrollWidth <= window.innerWidth && scroller.scrollWidth <= scroller.clientWidth,
+            number: getComputedStyle(document.querySelector('.wo-note-side .wo-note-ref'), '::after').content
+          };
+        });
+        assert.equal(look.notes.length, 2, label);
+        look.notes.forEach(function (n, i) {
+          if (screens[v].name === 'wide') {
+            assert.ok(n.inMargin, label + ': note ' + i + ' is in the right margin');
+            assert.ok(n.besideLine, label + ': note ' + i + ' is beside its line');
+          } else {
+            assert.ok(n.inPage, label + ': note ' + i + ' is inline, inside the page');
+            assert.equal(n.floated, 'none', label);
+          }
+          assert.ok(n.text >= 4.5, label + ': note ' + i + ' reads well: ' + n.text.toFixed(2));
+          assert.ok(n.number >= 4.5, label + ': note ' + i + "'s mark reads well: " + n.number.toFixed(2));
+        });
+        assert.equal(look.number, 'counter(wo-sidenote)', label);
+        assert.ok(look.pageFits, label + ': nothing scrolls sideways');
+        assert.deepEqual(errors, [], label);
+      } finally {
+        await context.close();
+      }
+    }
+  }
 });

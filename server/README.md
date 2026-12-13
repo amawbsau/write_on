@@ -4,8 +4,9 @@ The hosted, multi-user Write_On ([ADR 0006](../docs/adr/0006-a-hosted-multi-user
 `write_on.html` at `/`, answers `/api/health`, and since slice W2 has accounts: invitations,
 passkey sign-in, recovery codes and sessions; since W3, drafts with every version kept, encrypted
 at rest; since W8, account settings (passkeys, recovery codes, signing out everywhere, export,
-deleting the account) and, for admins, invitations listed and revoked. The page uses them from W4
-onwards. It has its
+deleting the account) and, for admins, invitations listed and revoked; since W6s, stored AI keys,
+encrypted under a key of their own; since W9s, PDF from the page's LaTeX exports, compiled by a
+walled-off worker. The page uses them from W4 onwards. It has its
 own `package.json` and lockfile: the page and the desktop app ship nothing of it.
 
 ```bash
@@ -13,6 +14,7 @@ node server/main.js                     # http://localhost:8080, the repository'
 node server/invite.js --admin           # the first admin's invitation link (same settings)
 node server/backup.js                   # an encrypted backup (WRITE_ON_BACKUP_KEYS)
 node server/restore.js <file> --replace # restore one, with the server stopped
+WRITE_ON_PDF_SOCKET=/tmp/pdf.sock node server/pdf-worker.js  # the compile worker (needs TeX Live)
 cd server && npm test                   # its tests alone (the root's npm run check runs them too)
 ```
 
@@ -35,10 +37,12 @@ and exits 1.
 | `WRITE_ON_OIDC_ISSUER`, `WRITE_ON_OIDC_CLIENT_ID` | | Authentik's issuer URL (https) and client id, needed for `oidc` (`lib/provider-oidc.js` says how to set Authentik up) |
 | `WRITE_ON_TRUST_PROXY` | | `1` behind Caddy: rate limits key on the last `X-Forwarded-For` address instead of the socket's |
 | `WRITE_ON_DRAFT_KEYS` | local keys | The keys drafts are sealed with: `<id>:<32 bytes, base64>`, comma-separated, the first sealing new text ("Encryption at rest"). Required in production; locally, unset, the server makes `local-draft-keys` in the data directory |
-| `WRITE_ON_BACKUP_KEYS` | | Only for `backup.js` and `restore.js`: the keys backups are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` (the first seals, the rest open older backups). Never a drafts key |
+| `WRITE_ON_AI_KEYS` | local keys | The keys stored AI keys are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` ("Stored AI keys"). Never a drafts key. Required in production; locally, unset, the server makes `local-ai-keys` in the data directory |
+| `WRITE_ON_BACKUP_KEYS` | | Only for `backup.js` and `restore.js`: the keys backups are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` (the first seals, the rest open older backups). Never a drafts key or an AI keys key |
 | `WRITE_ON_BACKUP_DIR` | `backups` beside the data directory | Where `backup.js` writes (`/backups` in the container) |
 | `WRITE_ON_BACKUP_KEEP` | `14` | How many backups `backup.js` keeps there; `0` keeps every one |
-| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR` and `WRITE_ON_DRAFT_KEYS` required |
+| `WRITE_ON_PDF_SOCKET` | | The compile worker's Unix socket ("PDF from LaTeX"), for the server and for `pdf-worker.js`. Unset, the server offers no PDF (`GET /api/pdf` says `available: false`). The image sets `/run/write_on-pdf/pdf.sock` |
+| `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR`, `WRITE_ON_DRAFT_KEYS` and `WRITE_ON_AI_KEYS` required |
 
 Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
 
@@ -91,25 +95,37 @@ server's own random tokens and go in the query string, which is never logged.
 | Route | Body | Gives |
 |---|---|---|
 | `GET /api/drafts` | | `{ drafts: [{ id, title, head, createdAt, updatedAt }] }`, newest first, no text |
-| `POST /api/drafts` | `{ title, text }` | 201 `{ draft }`: a new draft, its first version `head` |
-| `POST /api/drafts` | `{ id, base, title, text }` | `{ draft }` with a new `head`; or 409 `{ error: 'conflict', draft }` when `base` isn't the current version, and nothing changes |
-| `GET /api/drafts/draft?id=` | | `{ draft: { id, title, text, head, createdAt, updatedAt } }` |
+| `POST /api/drafts` | `{ title, text, meta }` | 201 `{ draft }`: a new draft, its first version `head` |
+| `POST /api/drafts` | `{ id, base, title, text, meta }` | `{ draft }` with a new `head`; or 409 `{ error: 'conflict', draft }` when `base` isn't the current version, and nothing changes |
+| `GET /api/drafts/draft?id=` | | `{ draft: { id, title, text, meta, head, createdAt, updatedAt } }` |
 | `DELETE /api/drafts/draft?id=` | | `{ deleted: true }`: the draft and every version of it |
 | `GET /api/drafts/versions?id=` | | `{ versions: [{ id, parent, createdAt, chars }] }`, newest first, no text |
 | `DELETE /api/drafts/versions?id=` | | `{ deleted: n }`: every version but the current one |
-| `GET /api/drafts/version?id=&version=` | | `{ version: { id, draftId, parent, createdAt, title, text } }` |
+| `GET /api/drafts/version?id=&version=` | | `{ version: { id, draftId, parent, createdAt, title, text, meta } }` |
 | `DELETE /api/drafts/version?id=&version=` | | `{ deleted: 1 }`; 409 `current_version` for the current one |
 | `GET /api/settings/history` | | `{ retentionDays }`: `null` keeps everything (the default) |
 | `PUT /api/settings/history` | `{ retentionDays }` | `null`, or 1 to 36500 days; older versions go at once and on each save, never a draft's current one |
 
-A save body may be up to 8 MiB; a title up to 1,000 characters. Every save is a version, so to
-wind back the page saves an old version's text as a new one (W5). The rules, each held by a test
+`meta` is the draft's own data, as the page keeps it in `doc.meta` (the brief, the clear-writing
+switch, backed claims, images and later paragraph notes and takes): any JSON object, which the
+server stores and returns as it was given. Leave it out and it is `{}`; versions saved before it
+existed read back with `{}` too, so older pages work unchanged. It is a version's like its text:
+saved with each one, sealed with it, returned by read, version read and the export, and a
+conflict changes it no more than the text. The list leaves it out, as it leaves out the text.
+
+A title may be up to 1,000 characters, the text up to 8 MiB and `meta` up to 24 MiB as JSON
+(413 `too_large` beyond either; 400 `bad_draft` when `meta` isn't an object); the whole body up
+to 33 MiB, so both fit at their limits. `meta` is the larger because images live in it, as data
+URLs: 24 MiB holds a draft's worth of screenshots and photos the page has inserted. A save
+without `meta` stores `{}` for that version, so a page that keeps meta sends it with every save.
+Every save is a version, so to wind back the page saves an old version's text and meta as a new
+one (W5). The rules, each held by a test
 named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
 
 - **Scoped by user**: every query matches the signed-in person's id on the row itself
   (`lib/drafts-db.js`). Another person's draft or version, by its real id or a guess, is 404, the
   same as one that doesn't exist (an update to it is 404 too, never a conflict).
-- **No plain text on disk**: a version's title and text are sealed together; the database file,
+- **No plain text on disk**: a version's title, text and meta are sealed together; the database file,
   its write-ahead log and the logs never hold them.
 
 ## Account and admin
@@ -123,7 +139,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text }] }] }`, newest first |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }] }`, newest first |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
@@ -134,7 +150,7 @@ What they do, and why:
   removed, so nobody locks themselves out; add another first. Recovery codes stay a way back in.
 - **An invitation's id** is the hash the database keeps, never its token: a link can't be shown
   again, only revoked. Revoking deletes the row.
-- **The export** is written a version at a time, never held whole (a draft may be 8 MiB, with
+- **The export** is written a version at a time, never held whole (a draft may be 8 MiB of text and 24 MiB of meta, with
   every version), and is never cached. It holds the text in plain form: it is the person's copy.
 - **Deleting an account** deletes the user, and with them (`ON DELETE CASCADE`) their identities,
   recovery codes, sessions, drafts, versions and history settings; their passkeys are deleted in
@@ -149,6 +165,143 @@ What they do, and why:
   everywhere`, `drafts exported`, `account deleted`, `invitation revoked`) with the user's id,
   never a code, a passkey id, a session or any text. Tests named `security: ...` in
   `test/account-routes.test.js` hold these rules.
+
+## Stored AI keys
+
+A signed-in person may keep their AI provider keys on the server ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md),
+section 7), one per provider: `anthropic`, `gemini` or `openai`, the providers the page asks a key
+for (Ollama runs on the person's own machine and needs none). The offline page and the desktop app
+keep keys for the session only, as before. All JSON, every route signed in (401 `not_signed_in`
+otherwise), and changes need this origin and `X-Write-On: 1` like every other.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/ai-keys` | | `{ keys: [{ provider, savedAt }] }`, by provider; never a key |
+| `PUT /api/ai-keys` | `{ provider, key }` | `{ key: { provider, savedAt } }`: saved, replacing any key for that provider; 400 `bad_provider`, or `bad_key` unless 8 to 1,000 printable characters without spaces |
+| `DELETE /api/ai-keys/key?provider=` | | `{ deleted: true }`; 404 when none is saved |
+
+What they do, and why:
+
+- **No response ever carries a key**, not even to its owner: the hosted page's AI calls go
+  through the server ("The AI relay", below), which opens the key there (`lib/ai-keys.js`, `key`).
+- **Sealed at rest** with AES-256-GCM under `WRITE_ON_AI_KEYS`, a key of its own: never a drafts
+  key (the server refuses to start with one) nor a backup key. The owner's id and the provider
+  are bound in as associated data, so a sealed key copied into another row won't open.
+- **Saving and deleting are rate-limited** per client like sign-in: ten a minute (429 with
+  `Retry-After`). Listing isn't.
+- **Deleted with the account** (`ON DELETE CASCADE`, then overwritten by `secure_delete`), and
+  **left out of the export**, which holds only drafts.
+- **Never logged:** `ai key saved` and `ai key deleted` name the user's id and the provider,
+  nothing more. Tests named `security: ...` in `test/ai-keys-routes.test.js` hold these rules,
+  among them that a key never appears in the database file, the log or any response.
+
+Make the key like the drafts key, and keep a copy in the password manager with the others
+([`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md), step 6); losing it loses only the stored AI keys,
+which people can save again.
+
+```bash
+echo "WRITE_ON_AI_KEYS=a$(date +%Y%m):$(openssl rand -base64 32)"
+```
+
+## The AI relay
+
+Served from the app's origin, the page may talk only to that origin (`connect-src 'self'`), so its
+AI calls come here and the server makes them with the person's stored key ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md),
+sections 3 and 7; `lib/ai-relay.js`). The key never leaves the server. Signed in only, and, like
+every change, with this origin and `X-Write-On: 1`.
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/ai/relay` | `{ provider, call, model?, body? }` | `{ ok, status, text }`: the provider's own status and reply text |
+
+- **`call`** is `generate` (the page's prompt: `body` is the JSON object the page sends the
+  provider today, `src/core.js`'s `buildProviderHttpCall`) or `models` (the provider's model list:
+  no `body`). **`model`** is needed only for Gemini's `generate`, where it goes in the path: letters,
+  digits, `.`, `_` and `-`, at most 100 characters. Anthropic and OpenAI take the model in `body`.
+- **Fixed hosts and paths, nothing chosen by the request**: the server builds every URL itself.
+
+  | Provider | Host | `generate` | `models` | Key sent as |
+  |---|---|---|---|---|
+  | `anthropic` | `api.anthropic.com` | `POST /v1/messages` | `GET /v1/models` | `x-api-key`, with `anthropic-version: 2023-06-01` |
+  | `gemini` | `generativelanguage.googleapis.com` | `POST /v1beta/models/<model>:generateContent` | `GET /v1beta/models` | `x-goog-api-key` (never in the URL) |
+  | `openai` | `api.openai.com` | `POST /v1/chat/completions` | `GET /v1/models` | `Authorization: Bearer` |
+
+  Redirects are refused. **Ollama is not relayed**: it runs on the writer's own machine at a URL
+  they give, which the server can't reach and mustn't be told to fetch. What the hosted page does
+  about Ollama (`connect-src 'self'` refuses a direct call) is for W6's page slice and the owner.
+- **A provider's refusal is not the relay's**: a wrong key, an unknown model or a provider's rate
+  limit comes back as `200 { ok: false, status, text }`, so the page reads it as it reads a reply it
+  fetched itself. The relay's own answers are errors as elsewhere: 400 `bad_provider`, `bad_call`,
+  `bad_model` or `bad_body`; 409 `no_key` (no key saved for that provider); 413 `too_large` (a
+  body over 2 MiB); 429 with `Retry-After`; 502 `provider_unreachable` or `reply_too_large` (a reply
+  over 2 MiB); 504 `provider_timeout` (no whole reply within a minute).
+- **Rate-limited per person**: thirty calls a minute.
+- **Never logged**: `ai relayed` names the user's id, the provider, the call and the provider's
+  status; `ai relay failed` the same with the error. Never the key, the body or the reply. Tests
+  named `security: ...` in `test/ai-relay-routes.test.js` and `test/ai-relay.test.js` hold these
+  rules; the tests never reach a provider (the server's tests hand it a stub, and the test
+  helper refuses every outbound request otherwise).
+- **The server needs outbound HTTPS** to those three hosts, and nothing else does.
+
+## PDF from LaTeX
+
+The hosted app turns the page's LaTeX exports (the article, the Tufte handout and the Tufte book)
+into a PDF ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md), amendment "PDF from
+LaTeX"; the owner's decision of 13 December 2026). The offline page and the desktop app don't get
+it. The server hands the source to a **compile worker** (`pdf-worker.js`, `lib/pdf-worker.js`) over
+a Unix socket; in the deploy the worker runs in a container of its own (`deploy/compose.yaml`, the
+`pdf` service) with TeX Live from Debian's packages.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/pdf` | | `{ available }`: whether a worker answers. The page offers "Download PDF" only when it is `true` (and the person is signed in) |
+| `POST /api/pdf` | `{ tex }`: the `.tex` the page exported, as a string; or `{ zip }`: the page's LaTeX export as a zip (the `.tex` and an `images/` folder), in base64 | `200 application/pdf`, `Content-Disposition: attachment; filename="draft.pdf"`, `Cache-Control: no-store` |
+
+- **Signed in only**, and like every change with this origin and `X-Write-On: 1`.
+- **Errors**: 400 `bad_tex` (no `tex`, or only spaces); 400 `{ error: 'bad_zip', reason }` (the zip
+  breaks a rule below; `reason` says which, and is left out only when `zip` isn't base64); 401
+  `not_signed_in`; 413 `too_large` (a body over 33 MiB, or a source or zip over 24 MiB); **422 `{ error: 'latex_failed', lines: [{ line, message }] }`**: LaTeX's own
+  error messages, at most ten of 200 characters, each with its line in the `.tex` (or `null` when
+  the error is in a class or package), never the source around it, so the author can fix the draft;
+  422 `pdf_too_large` (a file past 32 MB); 429 `too_many_requests` with `Retry-After`; 503 `busy`
+  with `Retry-After: 5` (the queue is full); 503 `pdf_unavailable` (no worker, or it isn't
+  answering, or TeX isn't installed); 504 `compile_timeout` (past 30 seconds).
+- **Rate-limited per person**: six compiles a minute.
+- **The zip** (the owner's decision "images in exports", issue #22; the page's export from
+  WH14d): exactly one `.tex` at its top level (any name; it is compiled as `main.tex`) and PNG or
+  JPEG images in `images/`, which `\includegraphics{images/…}` names. Nothing else: no other
+  files, no subfolders of `images/`, no names starting with a dot. It is read by the worker,
+  inside its walls, and refused before anything is written (`lib/zip.js`) if any name is absolute,
+  has a drive, a backslash or a `.` or `..` segment (zip-slip), if it holds a link or an
+  encrypted file, a name twice, more than 100 files, a file over 16 MiB or more than 64 MiB in
+  all unpacked, or a file whose size or checksum doesn't match; inflating stops at the per-file
+  limit, so a bomb can't grow. Only stored and deflated files are read.
+
+**The walls** (`lib/latex-run.js`, `lib/latex.js`, `deploy/compose.yaml`). Each holds on its own:
+
+| Wall | How |
+|---|---|
+| No shell | `-no-shell-escape`, and `shell_escape=f` in the environment; `MKTEX*=0`, so pdfTeX starts no font makers either |
+| No file outside its folder | Each compile gets a fresh temporary folder, deleted afterwards whatever happens. `openin_any=p` and `openout_any=p` (kpathsea's paranoid mode): no absolute paths, no `..`, no dot files, for reading (`\input`, `\pdffiledump`, `\pdfximage`) and writing (`\openout`). Only the folder and the TeX tree can be read |
+| Nothing of the worker's | The compile's environment is built from nothing (`latex.texEnv`); the worker's container holds no keys, no data volume and no settings beyond the socket |
+| No network | The worker's container has `network_mode: none`: only loopback. TeX has no network primitives, and with no shell nothing could open one |
+| Not root | The container runs as `node`; a worker started as root (only in a test) hands each compile to `nobody` |
+| Time | 30 seconds for all of a compile's passes (up to three, when LaTeX asks to rerun); then the whole process group is killed |
+| Memory | 1 GiB of address space per compile (`prlimit --as`); TeX's own memory is fixed by its format; the container is capped at 1.5 GB, one CPU and 64 processes |
+| Output | 32 MB per file (`prlimit --fsize`), and 256 MB for the container's whole `/tmp` |
+| A zip can't reach out | Read in memory and checked whole before a byte is written; then each image is written by its checked name into the compile's own `images/` folder (`wx`: never over an existing file) |
+| One at a time | One compile runs; three may wait; a fourth is told `busy` at once |
+| Nothing kept or logged | The worker logs `compile` with the outcome, the time and the PDF's size; the server logs the request's path and status. Never the source, the log, the error lines or the PDF |
+
+The tests named `security: ...` in `test/latex-run.test.js` run the real pdfTeX against
+`\write18`, `\input{/etc/passwd}`, `\pdffiledump`, `\openout` to `/tmp` and to `..`, a runaway loop,
+runaway recursion and a huge output, and compile a zip with a PNG and a JPEG; `test/zip.test.js`
+and `test/pdf-worker.test.js` try zip-slip, links, bombs and the other archive attacks; they skip, saying why, where TeX Live isn't installed (the
+other tests there use a stand-in, `test/helpers/fake-tex.js`, so every path runs everywhere).
+CI's deploy smoke (`deploy/smoke.sh`) compiles a real Tufte handout and a zip with a PNG and a
+JPEG through the built images, refuses a zip-slip archive, and tries `\write18`, `\input{/etc/passwd}` and `\openout` against the real container. To run the
+real tests locally: `apt-get install texlive-latex-base texlive-latex-recommended
+texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal`.
 
 ## Encryption at rest
 
@@ -193,6 +346,9 @@ first. Deploying, the nightly schedule and off-site copies are in
 3. Once it reports none left under an older key, drop the old key from the setting and restart.
    Keep the old key with the backups made before the rotation, which still need it.
 
+`WRITE_ON_AI_KEYS` rotates the same way: new key first, restart, `node server/rekey.js` (it
+reseals the stored AI keys after the drafts, and says how many), then drop the old key.
+
 A row whose key is missing can't be opened: the request fails with 500 and the log names the key
 id it needs (never a key).
 
@@ -206,18 +362,24 @@ id it needs (never a key).
 | `lib/headers.js` | The security headers on every response |
 | `lib/log.js` | JSON logging with secrets redacted |
 | `lib/http.js` | Errors with an HTTP status, the JSON body reader (64 KiB), the client's address |
-| `lib/db.js` | The SQLite database (`node:sqlite`) and its migrations (`PRAGMA user_version`): users, identities, passkeys, recovery codes, invitations, sessions; drafts, versions and history settings |
+| `lib/db.js` | The SQLite database (`node:sqlite`) and its migrations (`PRAGMA user_version`): users, identities, passkeys, recovery codes, invitations, sessions; drafts, versions and history settings; stored AI keys |
 | `lib/tokens.js` | Random tokens, recovery codes, and their hashes |
 | `lib/sessions.js` | The session cookie |
 | `lib/rate-limit.js` | Per-client rate limits |
 | `lib/accounts.js` | Invitations, registration, sign-in, recovery, adding a passkey |
 | `lib/auth-routes.js` | The sign-in API |
 | `lib/providers.js`, `lib/provider-passkey.js`, `lib/provider-oidc.js` | The provider seam, passkeys (SimpleWebAuthn), the OIDC stub |
-| `lib/encryption.js` | The drafts keys, sealing and opening text (AES-256-GCM) |
+| `lib/encryption.js` | The drafts and AI keys keys, sealing and opening text (AES-256-GCM) |
 | `lib/drafts-db.js`, `lib/drafts.js`, `lib/drafts-routes.js` | The drafts' queries (each by user id), drafts and history, the drafts API |
 | `lib/account.js`, `lib/account-routes.js` | Account settings, export and deletion; listing and revoking invitations; their API |
+| `lib/ai-keys.js`, `lib/ai-keys-routes.js` | Stored AI keys, sealed under their own key; their API |
+| `lib/ai-relay.js`, `lib/ai-relay-routes.js` | The AI relay: a person's call to their provider's fixed host with their stored key; its API |
+| `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
+| `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
+| `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
+| `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |
-| `rekey.js` | Reseals every version under the current key, after a rotation |
+| `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |
 | `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |
 | `test/` | Its tests (`node:test`); `architecture.test.js` keeps the server standalone |
 

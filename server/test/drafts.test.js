@@ -25,7 +25,8 @@ function setup(spec) {
   db.createUser({ id: 'bo', name: 'Bo', admin: false, now: 1 });
   var time = { now: 10 * DAY };
   var clock = function () { return time.now; };
-  return { db: db, time: time, drafts: createDrafts({ db: db, keys: keys(spec), clock: clock }), clock: clock };
+  var used = keys(spec);
+  return { db: db, time: time, keysUsed: used, drafts: createDrafts({ db: db, keys: used, clock: clock }), clock: clock };
 }
 
 function rejects(fn, status, code) {
@@ -43,7 +44,7 @@ test('a new draft is saved as its first version and read back whole', function (
   assert.match(saved.draft.id, /^[A-Za-z0-9_-]{22}$/);
   assert.match(saved.draft.head, /^[A-Za-z0-9_-]{22}$/);
   assert.deepEqual(s.drafts.read('ada', saved.draft.id), {
-    id: saved.draft.id, title: 'Essay', text: 'First words.', head: saved.draft.head, createdAt: 10 * DAY, updatedAt: 10 * DAY
+    id: saved.draft.id, title: 'Essay', text: 'First words.', meta: {}, head: saved.draft.head, createdAt: 10 * DAY, updatedAt: 10 * DAY
   });
 });
 
@@ -84,6 +85,53 @@ test('saves are checked: text and title are strings, an update names its base', 
   var d = s.drafts.save('ada', { text: 'untitled' }).draft;
   assert.equal(s.drafts.read('ada', d.id).title, '');
   rejects(function () { s.drafts.save('ada', { id: d.id, text: 'x' }); }, 400, 'base_required');
+});
+
+test('a draft\'s own data (meta) is saved with each version and read back; absent, it is {}', function () {
+  var s = setup();
+  var meta = { brief: { audience: 'Board' }, clearWriting: true, backedClaims: ['most'], images: { img1: { id: 'img1', dataUri: 'data:image/png;base64,AAAA' } } };
+  var d = s.drafts.save('ada', { title: 'T', text: 'one', meta: meta }).draft;
+  assert.deepEqual(s.drafts.read('ada', d.id).meta, meta);
+  var next = s.drafts.save('ada', { id: d.id, base: d.head, title: 'T', text: 'one two', meta: { clearWriting: false } }).draft;
+  assert.deepEqual(s.drafts.read('ada', d.id).meta, { clearWriting: false });
+  assert.deepEqual(s.drafts.version('ada', d.id, d.head).meta, meta);
+  assert.deepEqual(s.drafts.version('ada', d.id, next.head).meta, { clearWriting: false });
+  var plain = s.drafts.save('ada', { id: d.id, base: next.head, title: 'T', text: 'no meta' }).draft;
+  assert.deepEqual(s.drafts.read('ada', d.id).meta, {});
+  assert.deepEqual(s.drafts.version('ada', d.id, plain.head).meta, {});
+  assert.equal(s.drafts.list('ada')[0].meta, undefined);
+});
+
+test('a version stored before meta existed reads back with meta {}', function () {
+  var s = setup();
+  var d = s.drafts.save('ada', { title: 'Old', text: 'stored by W3' }).draft;
+  var sealer = encryption.createSealer(s.keysUsed);
+  var ctx = 'ada/' + d.id + '/' + d.head;
+  var old = sealer.seal(JSON.stringify({ title: 'Old', text: 'stored by W3' }), ctx);
+  s.db.prepare('UPDATE versions SET scheme = ?, key_id = ?, body = ? WHERE id = ?').run(old.scheme, old.keyId, old.body, d.head);
+  assert.deepEqual(s.drafts.read('ada', d.id), { id: d.id, title: 'Old', text: 'stored by W3', meta: {}, head: d.head, createdAt: 10 * DAY, updatedAt: 10 * DAY });
+  assert.deepEqual(s.drafts.version('ada', d.id, d.head).meta, {});
+});
+
+test('meta is checked: an object, and within its size; text keeps its own limit', function () {
+  var s = setup();
+  [null, [], 'brief', 5, true].forEach(function (meta) {
+    rejects(function () { s.drafts.save('ada', { text: 'x', meta: meta }); }, 400, 'bad_draft');
+  });
+  rejects(function () { s.drafts.save('ada', { text: 'x', meta: { images: 'x'.repeat(24 * 1024 * 1024) } }); }, 413, 'too_large');
+  rejects(function () { s.drafts.save('ada', { text: 'é'.repeat(4 * 1024 * 1024 + 1) }); }, 413, 'too_large');
+  var d = s.drafts.save('ada', { text: 'x', meta: { images: 'x'.repeat(20 * 1024 * 1024) } }).draft;
+  assert.equal(s.drafts.read('ada', d.id).meta.images.length, 20 * 1024 * 1024);
+  assert.equal(s.drafts.list('ada').length, 1);
+});
+
+test('a conflict is unchanged by meta: a stale save changes neither text nor meta', function () {
+  var s = setup();
+  var d = s.drafts.save('ada', { text: 'v1', meta: { clearWriting: true } }).draft;
+  s.drafts.save('ada', { id: d.id, base: d.head, text: 'v2', meta: { clearWriting: false } });
+  var stale = s.drafts.save('ada', { id: d.id, base: d.head, text: 'v1', meta: { brief: { audience: 'x' } } });
+  assert.equal(stale.conflict, true);
+  assert.deepEqual(s.drafts.read('ada', d.id).meta, { clearWriting: false });
 });
 
 test('unknown drafts and versions are not found, whatever their ids look like', function () {

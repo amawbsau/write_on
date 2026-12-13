@@ -105,7 +105,8 @@ test('File holds only open, save, save as and export, without a share sheet', as
   var ctx = open(function (win) { delete win.navigator.share; });
   assert.deepEqual(visibleFileItems(ctx.doc), [
     'menuOpenMd', 'menuSaveMd', 'menuSaveMdAs',
-    'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex'
+    'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex',
+      'menuExportTufteBook', 'menuExportTufteHandout', 'menuExportHtml'
   ]);
   assert.equal(ctx.doc.getElementById('menuPublish'), null, 'Publish is the toolbar button, not a File item');
   await appDom.closeApp(ctx.dom);

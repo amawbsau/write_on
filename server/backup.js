@@ -23,7 +23,7 @@ function backupDir(env, config) {
 
 function run(env, write, now) {
   var config = loadConfig(env);
-  var keys = backup.backupKeys(env.WRITE_ON_BACKUP_KEYS, config.draftKeys);
+  var keys = backup.backupKeys(env.WRITE_ON_BACKUP_KEYS, config.draftKeys, config.aiKeys);
   var keep = keepCount(env.WRITE_ON_BACKUP_KEEP);
   var dir = backupDir(env, config);
   var made = backup.make({ config: config, keys: keys, dir: dir, now: now || new Date() });

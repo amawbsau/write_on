@@ -1718,6 +1718,7 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 
 .wo-source-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -4798,6 +4799,9 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-menu-item,
   .wo-drafts-search,
   .wo-draft-select { min-width: 44px; min-height: 44px; }
+  /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
+   * a button in a crowded row would shrink until its one-line label spilled out of it. */
+  .wo-btn { flex-shrink: 0; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
 }
 .wo-drawer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
@@ -5959,4 +5963,171 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-brief-switch {
   font-size: 13.5px;
   padding-bottom: 6px;
+}
+
+/* The check before export or publish (writing help, item 9): what is still open, each line with Show me. */
+.wo-preflight-modal {
+  width: 460px;
+}
+
+.wo-preflight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wo-preflight-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-item:last-child {
+  border-bottom: none;
+}
+
+.wo-preflight-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-item .wo-btn-ghost {
+  flex: 0 0 auto;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-panel h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.wo-preflight-panel p {
+  margin: 0;
+}
+
+.wo-preflight-panel .wo-preflight-list {
+  align-self: stretch;
+}
+
+/* The count of what is open in full ink: the muted status ink is under 4.5:1 in Midnight. */
+.wo-preflight-modal .wo-setting-status,
+.wo-preflight-panel .wo-setting-status {
+  color: var(--wo-ink);
+}
+
+/* Tufte side notes (writing help 14). A side note is numbered (a CSS counter, so the numbers follow
+   the page) and a margin note is not; on a wide screen their words sit in the right margin beside
+   the line, on a narrower one inline, small and washed. A new thought opens in small capitals; a
+   full-width block reaches into the margin. Notes are in the page's ink, for contrast in every theme. */
+.wo-editor-blocks {
+  counter-reset: wo-sidenote;
+  --wo-note-width: 210px;
+  --wo-note-reach: calc(var(--wo-note-width) + 64px + 28px);
+}
+
+.wo-note {
+  cursor: pointer;
+  white-space: normal;
+}
+
+.wo-note-side {
+  counter-increment: wo-sidenote;
+}
+
+.wo-block.is-ghosted .wo-note-side {
+  counter-increment: none;
+}
+
+.wo-note-ref {
+  font: 600 0.62em var(--wo-font-sans);
+  color: var(--wo-ink);
+  padding: 0 1px;
+}
+
+.wo-note-side > .wo-note-ref::after {
+  content: counter(wo-sidenote);
+}
+
+.wo-note-margin > .wo-note-ref::after {
+  content: "\2295";
+}
+
+.wo-note-body {
+  display: inline;
+  margin: 0 0.15em;
+  padding: 0 0.3em;
+  border-radius: 4px;
+  background: var(--wo-accent-wash);
+  color: var(--wo-ink);
+  font-size: 0.78em;
+  line-height: 1.45;
+}
+
+.wo-note-body:empty::after {
+  content: "Empty note";
+  font-style: italic;
+}
+
+.wo-note:focus-within .wo-note-body {
+  outline: 1px dotted var(--wo-border-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-note:hover .wo-note-body {
+    outline: 1px dotted var(--wo-border-strong);
+  }
+}
+
+.wo-newthought {
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+}
+
+.wo-block.is-fullwidth {
+  border-right: 2px dotted var(--wo-border-strong);
+}
+
+.wo-note-popover {
+  width: 340px;
+}
+
+.wo-note-popover .wo-math-popover-body textarea {
+  font-family: var(--wo-font-sans);
+}
+
+@media (min-width: 1300px) {
+  .wo-note-body {
+    float: right;
+    clear: right;
+    width: var(--wo-note-width);
+    margin: 0.15em calc(-1 * var(--wo-note-reach)) 0.4em 0;
+    padding: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .wo-note-side > .wo-note-body::before {
+    content: counter(wo-sidenote) " ";
+    font: 600 0.85em var(--wo-font-sans);
+  }
+
+  .wo-block.is-fullwidth {
+    margin-right: calc(-1 * var(--wo-note-reach));
+  }
 }

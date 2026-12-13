@@ -37,6 +37,7 @@ test('start serves the page it was given and reports where it listens', async fu
     assert.equal(lines[0].origin, 'http://localhost');
     assert.equal(lines[0].provider, 'passkey');
     assert.equal(lines[0].drafts, 'sealed with local keys (not for production)', 'no WRITE_ON_DRAFT_KEYS: local keys');
+    assert.equal(lines[0].pdf, 'off', 'no WRITE_ON_PDF_SOCKET: no PDF');
   } finally {
     await running.close();
   }
@@ -68,6 +69,9 @@ test('run as a program it logs JSON to stdout and stops cleanly on SIGTERM', asy
     child.on('exit', function (code) { reject(new Error('exited early: ' + code)); });
   });
   assert.equal(listening.msg, 'listening');
+  // Through the real logger, which redacts fields named like secrets: the field must survive it.
+  assert.equal(listening.drafts, 'sealed with local keys (not for production)');
+  assert.equal(listening.ai, 'sealed with local keys (not for production)', 'stored AI keys: local keys');
   var health = await fetch('http://127.0.0.1:' + listening.port + '/api/health');
   assert.equal(health.status, 200);
   var exit = new Promise(function (resolve) { child.on('exit', function (code) { resolve(code); }); });

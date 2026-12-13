@@ -28,12 +28,14 @@
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
+  var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
+  var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -1096,8 +1098,38 @@
         appendGhostDisplayRuns(gSpan, tok.text);
         editable.appendChild(gSpan);
         if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      } else if (tok.kind === 'note') {
+        editable.appendChild(noteSpan(tok));
+        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      } else if (tok.kind === 'newthought') {
+        var nt = document.createElement('span');
+        nt.className = 'wo-newthought';
+        appendFormattedRuns(nt, tok.text);
+        editable.appendChild(nt);
       }
     }
+  }
+
+  /**
+   * A side note (numbered) or margin note on the page (writing help 14): one piece the caret steps
+   * over, its words shown in the right margin, or inline under the line on a narrow screen. The
+   * numbers are CSS counters, so they follow the page's order. Clicking it opens the note's editor.
+   */
+  function noteSpan(tok) {
+    var span = document.createElement('span');
+    span.className = 'wo-note wo-note-' + tok.style;
+    span.setAttribute('contenteditable', 'false');
+    span.setAttribute('data-note-style', tok.style);
+    span.setAttribute('data-note-text', encodeURIComponent(tok.text));
+    span.title = (tok.style === 'side' ? 'Side note' : 'Margin note') + ': click to edit';
+    var ref = document.createElement('sup');
+    ref.className = 'wo-note-ref';
+    var body = document.createElement('span');
+    body.className = 'wo-note-body';
+    appendFormattedRuns(body, tok.text);
+    span.appendChild(ref);
+    span.appendChild(body);
+    return span;
   }
 
   /**
@@ -1117,6 +1149,7 @@
         node.classList &&
         (node.classList.contains('wo-alt') ||
           node.classList.contains('wo-ghost') ||
+          node.classList.contains('wo-note') ||
           node.classList.contains('wo-math') ||
           node.classList.contains('wo-inline-image') ||
           node.classList.contains('wo-lens-mark') ||
@@ -1254,6 +1287,9 @@
         var gText = decodeURIComponent(node.getAttribute('data-ghost-text') || '');
         return '{~~' + gText + '~~}';
       }
+      if (node.classList && node.classList.contains('wo-note')) {
+        return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
+      }
       if (node.classList && node.classList.contains('wo-math')) {
         var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
         var isDisp = node.getAttribute('data-math-display') === '1';
@@ -1285,6 +1321,7 @@
         if (!inner.trim()) return inner;
         return '`' + inner + '`';
       }
+      if (node.classList && node.classList.contains('wo-newthought') && inner.trim()) return '[' + inner + ']{.newthought}';
       return inner;
     }
 
@@ -1791,7 +1828,7 @@
       else olCounter = 0;
 
       var blockEl = document.createElement('div');
-      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '');
+      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '') + (block.fullwidth ? ' is-fullwidth' : '');
       if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
       blockEl.setAttribute('data-block-id', block.id);
       blockEl.setAttribute('data-type', block.type);
@@ -1941,6 +1978,7 @@
     if (gutter) renderBlockGutterDecorations(gutter, block);
     renderBlockCadenceRail(blockEl, block);
     blockEl.classList.toggle('is-ghosted', Boolean(block.ghosted));
+    blockEl.classList.toggle('is-fullwidth', Boolean(block.fullwidth));
     blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
     blockEl.setAttribute('data-type', block.type);
     refreshStatsAndLabIndicators();
@@ -2067,6 +2105,7 @@
           (curEl.classList.contains('wo-math') ||
             curEl.classList.contains('wo-alt') ||
             curEl.classList.contains('wo-ghost') ||
+            curEl.classList.contains('wo-note') ||
             curEl.classList.contains('wo-inline-image')))
       ) {
         return;
@@ -2404,6 +2443,13 @@
         return;
       }
 
+      var noteEl = ev.target && ev.target.closest ? ev.target.closest('.wo-note') : null;
+      if (noteEl) {
+        ev.stopPropagation();
+        openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
+        return;
+      }
+
       var mathSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-math') : null;
       if (mathSpan && typeof openMathPopover === 'function') {
         ev.stopPropagation();
@@ -2536,7 +2582,7 @@
         parts.push({ line: '---', isList: false });
         continue;
       }
-      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '').trim();
+      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '', { keepNotes: asMarkdown }).trim();
       if (!asMarkdown) {
         clean = Core.stripMarkdownFormatting(clean);
       } else {
@@ -3134,6 +3180,7 @@
         cur.classList &&
         (cur.classList.contains('wo-alt') ||
           cur.classList.contains('wo-ghost') ||
+          cur.classList.contains('wo-note') ||
           cur.classList.contains('wo-math') ||
           cur.classList.contains('wo-inline-image'))
       ) {
@@ -3351,7 +3398,7 @@
           // fall through to clean variant
         }
       }
-      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant]).trim();
+      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant], { keepNotes: true }).trim();
       if (clean) {
         if (blkItem.type === 'ul') chunks.push('- ' + clean);
         else if (blkItem.type === 'ol') chunks.push(olCount + '. ' + clean);
@@ -5417,7 +5464,7 @@
     if (idx === -1) return false;
     pushUndoSnapshot();
     var blk = doc.blocks[idx];
-    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant], { keepNotes: true });
     if (cleanText) {
       doc.overflow.unshift({
         id: Core.nextId('ov'),
@@ -7416,6 +7463,73 @@
     return content;
   }
 
+  /**
+   * The check before export or publish (writing help, item 9): what is still open in the draft,
+   * each with its paragraph. It lists and asks; it never changes the draft or stops an export.
+   */
+  function preflightItems(doc) {
+    if (!doc) return [];
+    var clean = plainParagraphs(doc);
+    return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Guides.withoutQuotes) });
+  }
+
+  /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
+  function renderPreflightList(listId, items, modalId) {
+    var list = el(listId);
+    var ids = activeDoc().blocks.map(function (b) { return b.id; });
+    list.innerHTML = '';
+    items.forEach(function (item) {
+      var li = document.createElement('li');
+      li.className = 'wo-preflight-item';
+      var text = document.createElement('span');
+      text.className = 'wo-preflight-text';
+      text.textContent = Preflight.describe(item, ids);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.textContent = 'Show me';
+      btn.addEventListener('click', function () {
+        closeAccessibleModal(modalId);
+        focusAndPulseBlock(item.blockId);
+      });
+      li.appendChild(text);
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  var pendingExport = null;
+
+  /** An export that lists what is still open first, if anything is; "Export anyway" goes on. */
+  function exportAfterCheck(run) {
+    return function () {
+      if (state.sourceMode) toggleSourceMode();
+      var items = preflightItems(activeDoc());
+      if (!items.length) return run();
+      closeAllPopoversExcept(null);
+      pendingExport = run;
+      el('preflightSummary').textContent = Preflight.summary(items);
+      renderPreflightList('preflightList', items, 'preflightModal');
+      openAccessibleModal('preflightModal', document.activeElement);
+      return null;
+    };
+  }
+
+  function exportAnyway() {
+    var run = pendingExport;
+    pendingExport = null;
+    closeAccessibleModal('preflightModal');
+    if (run) run();
+  }
+
+  /** Publish Studio's list of what is still open, at its top, while anything is. */
+  function renderPublishPreflight(doc) {
+    var items = preflightItems(doc);
+    el('publishPreflight').classList.toggle('wo-hidden', !items.length);
+    el('publishPreflightSummary').textContent = Preflight.summary(items);
+    renderPreflightList('publishPreflightList', items, 'publishModal');
+  }
+
   async function exportCleanMarkdown() {
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
@@ -7507,6 +7621,145 @@
       showToast('Exported LaTeX (' + filename + ')');
     }
     return tex;
+  }
+
+  /** Writes text out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
+  async function exportTextFile(file) {
+    state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({ format: file.format, defaultName: file.filename, content: file.data });
+      if (res && !res.canceled) showToast('Exported ' + file.label);
+    } else if (isStandaloneWebApp()) {
+      await shareFileOrDownload(file.filename, file.data, file.mime, false);
+    } else {
+      triggerBrowserDownload(file.filename, file.data, file.mime);
+      showToast('Exported ' + file.label + ' (' + file.filename + ')');
+    }
+    return file.data;
+  }
+
+  /** LaTeX for the Tufte book or handout class (writing help 14), beside the article. */
+  async function exportTufteLatexFile(kind) {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return '';
+    return exportTextFile({
+      kind: 'tex-tufte-' + kind, filename: safeFilename(doc.title, 'tex'), format: 'tex', mime: 'application/x-tex;charset=utf-8',
+      label: 'LaTeX, Tufte ' + kind, data: Notes.tufteLatex(doc, Core, kind)
+    });
+  }
+
+  /** One HTML page with the notes in its margin (writing help 14). */
+  async function exportHtmlFile() {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return '';
+    return exportTextFile({
+      kind: 'html', filename: safeFilename(doc.title, 'html'), format: 'html', mime: 'text/html;charset=utf-8',
+      label: 'HTML', data: Notes.html(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns)
+    });
+  }
+
+  var noteExports = {
+    'export-tufte-book': function () { return exportTufteLatexFile('book'); },
+    'export-tufte-handout': function () { return exportTufteLatexFile('handout'); },
+    'export-html': exportHtmlFile
+  };
+
+  /* Side and margin notes (writing help 14) ------------------------------------------------- */
+
+  function isNoteToken(t) {
+    return t.kind === 'note';
+  }
+
+  /** The notes in a block's showing take, in order, each with where it sits in the raw text. */
+  function noteTokensOf(blk) {
+    return Core.parseInlineTokens(blk.variants[blk.activeVariant] || '').filter(isNoteToken);
+  }
+
+  function noteSpansOf(blockId) {
+    return el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blockId + '"] .wo-editable .wo-note');
+  }
+
+  function openNotePopover(blockId, index) {
+    var blk = findBlock(activeDoc(), blockId);
+    var tok = blk ? noteTokensOf(blk)[index] : null;
+    if (!tok) return;
+    closeAllPopoversExcept('notePopover');
+    state.noteTarget = { blockId: blockId, index: index };
+    el('noteInput').value = tok.text;
+    el('noteMarginCheck').checked = tok.style === 'margin';
+    el('notePopover').classList.remove('wo-hidden');
+    var span = noteSpansOf(blockId)[index];
+    if (span) positionFloatingElement(el('notePopover'), span.getBoundingClientRect(), false);
+    el('noteInput').focus();
+  }
+
+  /** The note editor's words and kind written back into the draft, or the note taken out (remove). */
+  function applyNotePopover(remove) {
+    var target = state.noteTarget;
+    var blk = target ? findBlock(activeDoc(), target.blockId) : null;
+    var tok = blk ? noteTokensOf(blk)[target.index] : null;
+    if (!tok) return false;
+    var raw = blk.variants[blk.activeVariant] || '';
+    var note = remove ? '' : Notes.markup(el('noteMarginCheck').checked ? 'margin' : 'side', Notes.clean(el('noteInput').value));
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = raw.slice(0, tok.start) + note + raw.slice(tok.end);
+    closeAllPopoversExcept(null);
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    return true;
+  }
+
+  /** The block, the words before and after, and the words selected, where a note goes. */
+  function notePlace(blk, range) {
+    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
+    if (editable && range && editable.contains(range.startContainer)) return splitEditableSelectionMarkdown(editable, range);
+    return { beforeMd: blk.variants[blk.activeVariant] || '', selectedMd: '', afterMd: '' };
+  }
+
+  /**
+   * A side or margin note around the selected words, or an empty one at the caret (else at the
+   * paragraph's end), straight after the word before it; its editor opens.
+   */
+  function addNote(style, blockId, range) {
+    var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
+    if (!blk || blk.type === 'hr') return null;
+    var parts = notePlace(blk, range);
+    var lead = parts.beforeMd.replace(/\s+$/, '');
+    var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    clearBrowserSelection();
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    openNotePopover(blk.id, Core.parseInlineTokens(lead).filter(isNoteToken).length);
+    return blk.id;
+  }
+
+  function liveRange() {
+    var sel = window.getSelection();
+    return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  }
+
+  function addNoteFromContext(style) {
+    var t = state.contextTarget || {};
+    var range = t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo.range : t.caretRange;
+    closeAllPopoversExcept(null);
+    addNote(style, t.blockId, range);
+  }
+
+  /** A block set full width (the Tufte layouts' wide block) or back. */
+  function toggleFullWidth(blockId) {
+    var blk = findBlock(activeDoc(), blockId);
+    if (!blk) return;
+    pushUndoSnapshot();
+    if (blk.fullwidth) delete blk.fullwidth;
+    else blk.fullwidth = true;
+    renderSingleBlock(blk.id);
+    saveToStorage();
   }
 
   async function shareCleanMarkdown() {
@@ -7680,7 +7933,10 @@
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
-    overflowExtras: function () { openOverflowExtras(true); }
+    overflowExtras: function () { openOverflowExtras(true); },
+    sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
+    marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
+    fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); }
   };
 
   /**
@@ -7689,7 +7945,7 @@
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -7933,7 +8189,7 @@
     if (!node) return out;
     if (node.nodeType === 3) {
       if (node.nodeValue !== '\u200B') out.push(node);
-    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image')) {
+    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image, .wo-note')) {
       Array.prototype.forEach.call(node.childNodes, function (c) { shownTextNodes(c, out); });
     }
     return out;
@@ -8144,7 +8400,7 @@
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
@@ -8165,6 +8421,7 @@
     if (keepId !== 'ghostPopover') state.ghostTarget = null;
     if (keepId !== 'imagePopover') state.imageTarget = null;
     if (keepId !== 'mathPopover') state.mathTarget = null;
+    if (keepId !== 'notePopover') state.noteTarget = null;
     if (keepId !== 'blockMenu') state.blockMenuId = null;
     if (keepId !== 'contextMenu') state.contextTarget = null;
   }
@@ -9502,6 +9759,7 @@
     if (el('liConnStatus')) el('liConnStatus').textContent = '';
     if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
 
+    renderPublishPreflight(doc);
     switchPublishTab(defaultTab === 'linkedin' ? 'linkedin' : 'ghost');
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
@@ -10292,23 +10550,37 @@
     el('menuSaveMdAs').addEventListener('click', function () {
       saveWorkingMarkdown(true);
     });
-    el('menuExportCleanMd').addEventListener('click', exportCleanMarkdown);
-    el('menuCopyCleanMd').addEventListener('click', function () {
+    el('menuExportCleanMd').addEventListener('click', exportAfterCheck(exportCleanMarkdown));
+    el('menuCopyCleanMd').addEventListener('click', exportAfterCheck(function () {
       closeAllPopoversExcept(null);
       var clean = Core.serializeCleanMarkdown(activeDoc());
       state.lastExport = { kind: 'clean-md-copy', filename: 'clipboard', data: clean };
       copyToClipboard(clean, 'Copied Clean Markdown');
+    }));
+    el('menuExportDocx').addEventListener('click', exportAfterCheck(exportDocxFile));
+    el('menuExportLatex').addEventListener('click', exportAfterCheck(exportLatexFile));
+    el('menuExportTufteBook').addEventListener('click', exportAfterCheck(noteExports['export-tufte-book']));
+    el('menuExportTufteHandout').addEventListener('click', exportAfterCheck(noteExports['export-tufte-handout']));
+    el('menuExportHtml').addEventListener('click', exportAfterCheck(exportHtmlFile));
+    el('noteApplyBtn').addEventListener('click', function () { applyNotePopover(false); });
+    el('noteDeleteBtn').addEventListener('click', function () { applyNotePopover(true); });
+    el('noteCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
+    el('ctxSideNoteBtn').addEventListener('click', function () { addNoteFromContext('side'); });
+    el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
+    el('preflightGoBtn').addEventListener('click', exportAnyway);
+    el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
+    el('publishPreflightGoBtn').addEventListener('click', function () {
+      el('publishPreflight').classList.add('wo-hidden');
+      el('publishHeading').focus();
     });
-    el('menuExportDocx').addEventListener('click', exportDocxFile);
-    el('menuExportLatex').addEventListener('click', exportLatexFile);
     if (el('menuFormatTypography')) {
       el('menuFormatTypography').addEventListener('click', function () {
         closeAllPopoversExcept(null);
         formatDocumentTypography();
       });
     }
-    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', shareCleanMarkdown);
-    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', shareDocxFile);
+    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', exportAfterCheck(shareCleanMarkdown));
+    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', exportAfterCheck(shareDocxFile));
 
     if (el('imageFileInput')) {
       el('imageFileInput').addEventListener('change', function (ev) {
@@ -10694,7 +10966,10 @@
     if (el('timelapseRestoreBtn')) el('timelapseRestoreBtn').addEventListener('click', restoreTimelapseState);
     if (el('timelapseCloseBtn')) el('timelapseCloseBtn').addEventListener('click', closeTimelapse);
 
-    // Floating Selection Toolbar actions (prevent mousedown AND touchstart from clearing selection on iPad)
+    // Floating Selection Toolbar actions. Cancelling mousedown and touchstart keeps the selection
+    // (on iPad a tap would otherwise clear it), but cancelling touchstart also cancels the tap's
+    // click, so a tap that ends on the button runs it here; cancelling touchend stops any later
+    // click, so a tap runs the action once.
     function preventSelectionBlur(btn) {
       if (!btn) return;
       btn.addEventListener('mousedown', function (ev) {
@@ -10702,6 +10977,12 @@
       });
       btn.addEventListener('touchstart', function (ev) {
         ev.preventDefault();
+      }, { passive: false });
+      btn.addEventListener('touchend', function (ev) {
+        ev.preventDefault();
+        var touch = ev.changedTouches && ev.changedTouches[0];
+        var under = touch ? document.elementFromPoint(touch.clientX, touch.clientY) : btn;
+        if (under && btn.contains(under)) btn.click();
       }, { passive: false });
     }
 
@@ -10999,6 +11280,7 @@
         !t.closest('.wo-alt') &&
         !t.closest('.wo-ghost') &&
         !t.closest('.wo-math') &&
+        !t.closest('.wo-note') &&
         !t.closest('.wo-inline-image') &&
         !t.closest('.wo-lab-guide') &&
         !t.closest('.wo-min-chip') &&
@@ -11094,9 +11376,10 @@
         else if (action === 'open-md') openWorkingMarkdown();
         else if (action === 'save-md') saveWorkingMarkdown(false);
         else if (action === 'save-md-as') saveWorkingMarkdown(true);
-        else if (action === 'export-clean-md') exportCleanMarkdown();
-        else if (action === 'export-docx') exportDocxFile();
-        else if (action === 'export-tex') exportLatexFile();
+        else if (action === 'export-clean-md') exportAfterCheck(exportCleanMarkdown)();
+        else if (action === 'export-docx') exportAfterCheck(exportDocxFile)();
+        else if (action === 'export-tex') exportAfterCheck(exportLatexFile)();
+        else if (noteExports[action]) exportAfterCheck(noteExports[action])();
         else if (action === 'toggle-source') toggleSourceMode();
         else if (action === 'toggle-overflow') toggleOverflowDrawer();
         else if (action === 'toggle-lab') toggleLabDrawer();

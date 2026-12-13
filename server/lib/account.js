@@ -45,12 +45,12 @@ function checked(id, pattern) {
 /** A draft and every version of it, newest first, as export text: one version at a time. */
 function* draftChunks(drafts, userId, summary) {
   var draft = drafts.read(userId, summary.id);
-  var head = JSON.stringify({ id: draft.id, title: draft.title, text: draft.text, head: draft.head, createdAt: draft.createdAt, updatedAt: draft.updatedAt });
+  var head = JSON.stringify({ id: draft.id, title: draft.title, text: draft.text, meta: draft.meta, head: draft.head, createdAt: draft.createdAt, updatedAt: draft.updatedAt });
   yield head.slice(0, -1) + ',"versions":[';
   var versions = drafts.versions(userId, draft.id);
   for (var i = 0; i < versions.length; i += 1) {
     var v = drafts.version(userId, draft.id, versions[i].id);
-    yield (i ? ',' : '') + JSON.stringify({ id: v.id, parent: v.parent, createdAt: v.createdAt, title: v.title, text: v.text });
+    yield (i ? ',' : '') + JSON.stringify({ id: v.id, parent: v.parent, createdAt: v.createdAt, title: v.title, text: v.text, meta: v.meta });
   }
   yield ']}';
 }

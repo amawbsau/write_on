@@ -67,6 +67,31 @@ function parseDraftKeys(raw, production, problems) {
   }
 }
 
+/**
+ * The keys stored AI keys are sealed with (docs/adr/0006, section 7; ai-keys.js): required in
+ * production and never one of the drafts keys; locally, null, and keys of their own beside the
+ * database. A problem never repeats a key.
+ */
+function parseAiKeys(raw, production, draftKeys, problems) {
+  if (raw === undefined || raw === '') {
+    if (production) problems.push('WRITE_ON_AI_KEYS must be set in production (server/README.md, "Stored AI keys")');
+    return null;
+  }
+  try {
+    var keys = parseKeys(raw, 'WRITE_ON_AI_KEYS');
+    var drafts = draftKeys ? Object.values(draftKeys.byId) : [];
+    Object.keys(keys.byId).forEach(function (id) {
+      if (drafts.some(function (key) { return key.equals(keys.byId[id]); })) {
+        throw new Error('WRITE_ON_AI_KEYS key "' + id + '" is also a drafts key: give AI keys a key of their own');
+      }
+    });
+    return keys;
+  } catch (err) {
+    problems.push(err.message);
+    return null;
+  }
+}
+
 /** The sign-in provider (docs/adr/0006, decision 4) and, for OIDC, Authentik's settings. */
 function parseProvider(env, problems) {
   var name = env.WRITE_ON_AUTH_PROVIDER || 'passkey';
@@ -85,6 +110,7 @@ function loadConfig(env) {
   var port = parsePort(env.PORT, problems);
   var origin = parseOrigin(env.WRITE_ON_ORIGIN, port, production, problems);
   var provider = parseProvider(env, problems);
+  var draftKeys = parseDraftKeys(env.WRITE_ON_DRAFT_KEYS, production, problems);
   var config = {
     port: port,
     host: env.HOST || '127.0.0.1',
@@ -96,7 +122,10 @@ function loadConfig(env) {
     oidc: provider.oidc,
     trustProxy: env.WRITE_ON_TRUST_PROXY === '1',
     production: production,
-    draftKeys: parseDraftKeys(env.WRITE_ON_DRAFT_KEYS, production, problems)
+    draftKeys: draftKeys,
+    aiKeys: parseAiKeys(env.WRITE_ON_AI_KEYS, production, draftKeys, problems),
+    // The compile worker's socket (pdf-worker.js); without it the hosted app offers no PDF.
+    pdfSocket: env.WRITE_ON_PDF_SOCKET ? path.resolve(env.WRITE_ON_PDF_SOCKET) : null
   };
   if (problems.length) throw new Error('The server\'s settings need fixing:\n- ' + problems.join('\n- '));
   return config;

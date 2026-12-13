@@ -180,3 +180,42 @@ test('Format with no paragraph to format says where to put the caret', async fun
   assert.match(ctx.doc.getElementById('toastContainer').textContent, /Put the caret in a paragraph/);
   await appDom.closeApp(ctx.dom);
 });
+
+/** A finger lifted at (x, y), or with no touch point when x is undefined. */
+function touchEnd(ctx, node, x, y) {
+  var ev = new ctx.win.Event('touchend', { bubbles: true, cancelable: true });
+  Object.defineProperty(ev, 'changedTouches', { value: x === undefined ? [] : [{ clientX: x, clientY: y }] });
+  node.dispatchEvent(ev);
+  return ev;
+}
+
+// Slice T1 (issue #63): the selection toolbar cancels touchstart to keep the selection, which
+// cancels the tap's click, so the tap runs the button on touchend, and only if it ends there.
+test('a tap on a selection toolbar button runs it once; a finger slid off it does not', async function () {
+  var ctx = openPhoneWidthApp();
+  addParagraph(ctx, 'Walking clears the head');
+  caretIn(ctx, 'Walking clears', 10);
+  ctx.doc.getElementById('mobileFormatBtn').click();
+  var bold = ctx.doc.getElementById('selBoldBtn');
+  var under = ctx.doc.body;
+  ctx.doc.elementFromPoint = function () { return under; };
+  var start = new ctx.win.Event('touchstart', { bubbles: true, cancelable: true });
+  bold.dispatchEvent(start);
+  assert.equal(start.defaultPrevented, true, 'touchstart keeps the selection');
+  assert.equal(touchEnd(ctx, bold, 5, 5).defaultPrevented, true, 'no click follows');
+  assert.ok(JSON.stringify(ctx.App.getDoc().blocks).indexOf('**clears**') === -1, 'a finger slid off does nothing');
+  under = bold.firstChild;
+  touchEnd(ctx, bold, 5, 5);
+  assert.ok(JSON.stringify(ctx.App.getDoc().blocks).indexOf('**clears**') !== -1, 'a tap on the button bolds the word');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a touchend with no touch point still runs the button it ended on', async function () {
+  var ctx = openPhoneWidthApp();
+  addParagraph(ctx, 'Walking clears the head');
+  caretIn(ctx, 'Walking clears', 10);
+  ctx.doc.getElementById('mobileFormatBtn').click();
+  touchEnd(ctx, ctx.doc.getElementById('selItalicBtn'));
+  assert.ok(JSON.stringify(ctx.App.getDoc().blocks).indexOf('*clears*') !== -1, 'the word is italic');
+  await appDom.closeApp(ctx.dom);
+});

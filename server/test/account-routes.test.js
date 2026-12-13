@@ -112,7 +112,7 @@ test('an export is every draft with every version, as one JSON download that isn
   try {
     var c = (await h.twoPeople(s)).bo;
     var first = (await call(s, 'POST', '/api/drafts', { title: 'Essay', text: 'One.' }, { cookie: c })).json.draft;
-    var second = (await call(s, 'POST', '/api/drafts', { id: first.id, base: first.head, title: 'Essay', text: 'One. Two.' }, { cookie: c })).json.draft;
+    var second = (await call(s, 'POST', '/api/drafts', { id: first.id, base: first.head, title: 'Essay', text: 'One. Two.', meta: { clearWriting: true } }, { cookie: c })).json.draft;
     var other = (await call(s, 'POST', '/api/drafts', { title: 'Note', text: 'Ünïcode "quoted"\n' }, { cookie: c })).json.draft;
     var res = await call(s, 'GET', '/api/account/export', undefined, { cookie: c });
     assert.equal(res.status, 200);
@@ -126,6 +126,9 @@ test('an export is every draft with every version, as one JSON download that isn
       [[other.id, 'Note', 'Ünïcode "quoted"\n', other.head], [first.id, 'Essay', 'One. Two.', second.head]]);
     assert.deepEqual(res.json.drafts[1].versions.map(function (v) { return [v.id, v.parent, v.text]; }),
       [[second.head, first.head, 'One. Two.'], [first.head, null, 'One.']]);
+    assert.deepEqual(res.json.drafts[1].meta, { clearWriting: true });
+    assert.deepEqual(res.json.drafts[1].versions.map(function (v) { return v.meta; }), [{ clearWriting: true }, {}]);
+    assert.deepEqual(res.json.drafts[0].meta, {});
     var head = await call(s, 'HEAD', '/api/account/export', undefined, { cookie: c });
     assert.equal(head.status, 200);
     assert.equal(head.json, null);
