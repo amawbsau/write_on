@@ -1,8 +1,8 @@
 'use strict';
 
-// Keep writing, slice K1 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
+// Keep writing, slices K1 and K2 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
 // each theme, the confetti shower appearing once when the goal is reached, and none when the
-// system asks for reduced motion. The log and the settings' wiring are in
+// system asks for reduced motion; the chain calendar's layout, colours and focus. The log and the settings' wiring are in
 // tests/writing-log.e2e.test.js (jsdom).
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -39,12 +39,13 @@ test.after(async function () {
 async function openWith(settings, options) {
   var opts = options || {};
   var context = await browser.newContext({ viewport: opts.viewport || DESKTOP, reducedMotion: opts.reducedMotion || 'no-preference' });
-  await context.addInitScript(function (s) {
+  await context.addInitScript(function (seed) {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('writeon_settings_v1', s);
+      localStorage.setItem('writeon_settings_v1', seed.settings);
+      if (seed.log) localStorage.setItem('writeon_log_v1', seed.log);
       sessionStorage.setItem('seeded', '1');
     }
-  }, JSON.stringify(settings));
+  }, { settings: JSON.stringify(settings), log: opts.log ? JSON.stringify(opts.log) : '' });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
@@ -196,4 +197,106 @@ test('with reduced motion asked for, the goal is reached without confetti or the
   assert.ok(state.duration < 0.001, 'no easing');
   assert.ok(state.celebrated, 'the day is marked');
   await app.context.close();
+});
+
+// Slice K2: the chain calendar.
+
+/** Today and the day before, as YYYY-MM-DD, local. */
+function localKey(daysBack) {
+  var d = new Date();
+  d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysBack, 12);
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function chainLog() {
+  var log = { days: {}, celebrated: '' };
+  log.days[localKey(0)] = { words: 600, drafts: {}, goal: 500 };
+  log.days[localKey(1)] = { words: 40, drafts: {}, goal: 500 };
+  return log;
+}
+
+function calendarBox(page) {
+  return page.evaluate(function (keys) {
+    var modal = document.querySelector('#chainModal .wo-modal').getBoundingClientRect();
+    var grid = document.getElementById('chainGrid').getBoundingClientRect();
+    var goal = document.querySelector('[data-day="' + keys[0] + '"]');
+    var wrote = document.querySelector('[data-day="' + keys[1] + '"]');
+    var probe = document.createElement('span');
+    probe.style.color = 'var(--wo-accent)';
+    document.body.appendChild(probe);
+    var accent = getComputedStyle(probe).color;
+    probe.remove();
+    var cells = Array.prototype.map.call(document.querySelectorAll('#chainGrid tbody tr:first-child .wo-chain-day'), function (c) {
+      return c.getBoundingClientRect();
+    });
+    return {
+      modal: { left: modal.left, right: modal.right, top: modal.top, bottom: modal.bottom },
+      grid: { left: grid.left, right: grid.right },
+      cells: cells.map(function (r) { return { left: r.left, top: r.top, width: r.width, height: r.height }; }),
+      goalBg: getComputedStyle(goal).backgroundColor,
+      wroteBg: getComputedStyle(wrote).backgroundColor,
+      accent: accent,
+      focus: document.activeElement.id,
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth
+    };
+  }, [localKey(0), localKey(1)]);
+}
+
+async function openCalendar(page) {
+  await page.click('#statsPillBtn');
+  await page.click('#chainCalendarBtn');
+  await page.waitForSelector('#chainModal:not(.wo-hidden)');
+}
+
+THEMES.forEach(function (theme) {
+  test('in ' + theme + ', the chain calendar shows a month in a row of seven, goal days in the accent, writing days lighter', async function () {
+    var app = await openWith({ theme: theme, dailyGoal: 500, chainCalendar: true }, { log: chainLog() });
+    await openCalendar(app.page);
+    var box = await calendarBox(app.page);
+    assert.equal(box.focus, 'chainHeading', 'focus moves into the calendar');
+    assert.equal(box.cells.length, 7);
+    box.cells.forEach(function (c, i) {
+      assert.equal(c.top, box.cells[0].top, 'one row');
+      assert.ok(c.width >= 24 && c.height >= 24, 'a day big enough to see');
+      if (i) assert.ok(c.left > box.cells[i - 1].left, 'Monday to Sunday, left to right');
+    });
+    assert.equal(box.goalBg, box.accent, 'the goal met: a full mark in the accent');
+    assert.notEqual(box.wroteBg, box.goalBg, 'some writing: a lighter mark');
+    assert.notEqual(box.wroteBg, 'rgba(0, 0, 0, 0)');
+    await app.page.keyboard.press('Escape');
+    await app.page.waitForSelector('#chainModal.wo-hidden', { state: 'attached' });
+    assert.equal(await app.page.evaluate(function () { return document.activeElement.id; }), 'statsPillBtn', 'focus goes back to the word count');
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  });
+});
+
+test('on a phone, the chain calendar fits the screen', async function () {
+  var app = await openWith({ dailyGoal: 500, chainCalendar: true }, { viewport: PHONE, log: chainLog() });
+  await app.page.evaluate(function () { document.getElementById('chainCalendarBtn').click(); });
+  await app.page.waitForSelector('#chainModal:not(.wo-hidden)');
+  var box = await calendarBox(app.page);
+  assert.ok(box.modal.left >= 0 && box.modal.right <= PHONE.width, 'within the screen: ' + JSON.stringify(box.modal));
+  assert.ok(box.grid.right <= box.modal.right);
+  assert.ok(box.cells[6].left + box.cells[6].width <= PHONE.width, 'Sunday is on the screen');
+  assert.ok(box.scrollWidth <= PHONE.width, 'no sideways scroll');
+  await app.context.close();
+});
+
+test('the chain calendar is off until turned on: not in the count popover or the Tools menu', async function () {
+  var app = await openWith({ dailyGoal: 500 });
+  await app.page.click('#statsPillBtn');
+  assert.equal(await app.page.isVisible('#chainCalendarBtn'), false);
+  await app.page.click('#toolsMenuBtn');
+  assert.equal(await app.page.isVisible('#menuChainCalendar'), false);
+  await app.context.close();
+  var on = await openWith({ chainCalendar: true });
+  await on.page.click('#toolsMenuBtn');
+  await on.page.click('#menuChainCalendar');
+  await on.page.waitForSelector('#chainModal:not(.wo-hidden)');
+  await on.page.click('#closeChainBtn');
+  assert.equal(await on.page.evaluate(function () { return document.activeElement.id; }), 'toolsMenuBtn');
+  await on.context.close();
 });

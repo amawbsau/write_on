@@ -57,8 +57,12 @@
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   }
 
-  /** A new log with words added to the day of `date`, for the draft and in all. */
-  function record(log, docId, words, date) {
+  /**
+   * A new log with words added to the day of `date`, for the draft and in all. Given the daily goal
+   * of the moment (0 for none), the day keeps it, so the day is later judged against the goal it had
+   * (slice K2); without one, the day keeps the goal it has.
+   */
+  function record(log, docId, words, date, goal) {
     var add = count(words);
     if (!add) return log;
     var key = dayKey(date);
@@ -66,7 +70,33 @@
     var drafts = Object.assign({}, day.drafts);
     drafts[docId] = (drafts[docId] || 0) + add;
     var days = Object.assign({}, log.days);
-    days[key] = { words: day.words + add, drafts: drafts };
+    days[key] = withGoal({ words: day.words + add, drafts: drafts }, goal === undefined ? day.goal : goal);
+    return { days: days, celebrated: log.celebrated };
+  }
+
+  /** A day with its goal, normalised, when it has one (0 meaning no goal that day). */
+  function withGoal(day, goal) {
+    if (goal !== undefined) day.goal = normalizeGoal(goal);
+    return day;
+  }
+
+  /** The goal the day of `date` had: a number, 0 for none, undefined when unknown. */
+  function goalOn(log, date) {
+    var day = log.days[dayKey(date)];
+    return day ? day.goal : undefined;
+  }
+
+  /**
+   * Days logged before their goal was kept (before slice K2) take the goal of the moment they are
+   * first shown, once: the owner's choice. The same log comes back when every day has its goal.
+   */
+  function stampGoals(log, goal) {
+    var missing = Object.keys(log.days).filter(function (key) { return log.days[key].goal === undefined; });
+    if (!missing.length) return log;
+    var days = Object.assign({}, log.days);
+    missing.forEach(function (key) {
+      days[key] = withGoal(Object.assign({}, days[key]), goal);
+    });
     return { days: days, celebrated: log.celebrated };
   }
 
@@ -90,7 +120,12 @@
     Object.keys(stored).forEach(function (id) {
       if (count(stored[id])) drafts[id] = count(stored[id]);
     });
-    return { words: count(raw.words), drafts: drafts };
+    return withGoal({ words: count(raw.words), drafts: drafts }, readGoal(raw.goal));
+  }
+
+  /** A stored goal: a number of words (negative reads as none), or undefined when it isn't a number. */
+  function readGoal(value) {
+    return typeof value === 'number' ? normalizeGoal(value) : undefined;
   }
 
   function readJson(raw) {
@@ -169,6 +204,8 @@
     wordsAdded: wordsAdded,
     empty: empty,
     record: record,
+    goalOn: goalOn,
+    stampGoals: stampGoals,
     wordsOn: wordsOn,
     serialize: serialize,
     parse: parse,

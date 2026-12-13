@@ -1,6 +1,6 @@
 'use strict';
 
-// Keep writing, slice K1 (issue #26), in jsdom: the writing log as the author types, the daily
+// Keep writing, slices K1 and K2 (issue #26), in jsdom: the writing log as the author types, the daily
 // goal in Settings, the 2 px bar and the once-a-day confetti, all off until turned on. The bar's
 // layout in each theme, and the confetti in a real browser, are checked in Chromium
 // (tests/browser.journey.test.js).
@@ -101,7 +101,7 @@ test('everything is off until the author turns it on', async function () {
 test('typing logs the words added today, by draft; cutting takes none back off', async function () {
   var ctx = await open();
   await type(ctx, 'The boats came in late at dusk with gulls.');
-  assert.deepEqual(storedLog(ctx).days[today()], { words: 4, drafts: (function () { var d = {}; d[ctx.docId] = 4; return d; })() });
+  assert.deepEqual(storedLog(ctx).days[today()], { words: 4, drafts: (function () { var d = {}; d[ctx.docId] = 4; return d; })(), goal: 0 });
 
   await type(ctx, 'The boats came.', 'deleteContentBackward');
   assert.equal(storedLog(ctx).days[today()].words, 4, 'the cut takes nothing off');
@@ -228,5 +228,175 @@ test('the bar checks the day again when the page comes back', async function () 
   ctx.App.getState().writingLog = { days: {}, celebrated: '' }; // as if midnight had passed
   ctx.win.dispatchEvent(new ctx.win.Event('focus'));
   assert.equal(bar(ctx).getAttribute('aria-valuenow'), '0');
+  await appDom.closeApp(ctx.dom);
+});
+
+// Slice K2: the chain calendar.
+
+/** The local date `n` days before today, as YYYY-MM-DD. */
+function daysAgo(n) {
+  var d = new Date();
+  d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - n, 12);
+  var pad = function (x) { return (x < 10 ? '0' : '') + x; };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function chainModal(ctx) {
+  return ctx.doc.getElementById('chainModal');
+}
+
+/** The calendar's cell for a day, going back a month when the day is before the month shown. */
+function cell(ctx, key) {
+  var found = ctx.doc.querySelector('#chainGrid [data-day="' + key + '"]');
+  if (found) return found;
+  ctx.doc.getElementById('chainPrevBtn').click();
+  return ctx.doc.querySelector('#chainGrid [data-day="' + key + '"]');
+}
+
+function openFromCount(ctx) {
+  ctx.doc.getElementById('statsPillBtn').click();
+  ctx.doc.getElementById('chainCalendarBtn').click();
+}
+
+var EVERY_DAY = { chainCalendar: true, chainRestDays: [], chainFreezes: 0 };
+
+test('the chain calendar is off until turned on, beside the goal in Settings > Writing', async function () {
+  var ctx = await open();
+  var s = storedSettings(ctx);
+  assert.equal(s.chainCalendar, false);
+  assert.deepEqual(s.chainRestDays, [0, 6], 'rest days are Saturday and Sunday');
+  assert.equal(s.chainFreezes, 1);
+  assert.equal(s.chainBy, 'day');
+  assert.equal(s.chainWeekDays, 5);
+  assert.ok(ctx.doc.getElementById('chainCalendarBtn').classList.contains('wo-hidden'), 'not in the count popover');
+  assert.ok(ctx.doc.getElementById('menuChainCalendar').classList.contains('wo-hidden'), 'not in the Tools menu');
+  ctx.doc.getElementById('settingsBtn').click();
+  var writing = ctx.doc.getElementById('settingsPanel-writing');
+  assert.ok(writing.contains(ctx.doc.getElementById('settingChainCalendar')));
+  assert.equal(ctx.doc.getElementById('settingChainCalendar').checked, false);
+  var rest = Array.prototype.filter.call(writing.querySelectorAll('[data-rest-day]'), function (b) { return b.checked; });
+  assert.deepEqual(rest.map(function (b) { return b.getAttribute('data-rest-day'); }).sort(), ['0', '6']);
+  setSwitch(ctx, 'settingChainCalendar', true);
+  assert.equal(storedSettings(ctx).chainCalendar, true);
+  assert.ok(!ctx.doc.getElementById('chainCalendarBtn').classList.contains('wo-hidden'));
+  assert.ok(!ctx.doc.getElementById('menuChainCalendar').classList.contains('wo-hidden'));
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the day\'s goal is kept in its entry as words are written', async function () {
+  var ctx = await open({ settings: { dailyGoal: 500 } });
+  await type(ctx, 'The boats came in late at dusk with gulls.');
+  assert.equal(storedLog(ctx).days[today()].goal, 500);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the calendar from the word count: goal days full, writing days light, the current and longest chain', async function () {
+  var log = { days: {}, celebrated: '' };
+  log.days[daysAgo(5)] = { words: 600, drafts: {}, goal: 500 };
+  log.days[daysAgo(3)] = { words: 600, drafts: {}, goal: 500 };
+  log.days[daysAgo(2)] = { words: 40, drafts: {}, goal: 0 };
+  log.days[daysAgo(1)] = { words: 120, drafts: {}, goal: 500 };
+  var ctx = await open({ log: log, settings: Object.assign({ dailyGoal: 500 }, EVERY_DAY) });
+  openFromCount(ctx);
+  assert.ok(!chainModal(ctx).classList.contains('wo-hidden'), 'the calendar is open');
+  assert.equal(ctx.doc.activeElement.id, 'chainHeading');
+  assert.ok(ctx.doc.getElementById('statsPopover').classList.contains('wo-hidden'), 'the popover closes behind it');
+  assert.equal(ctx.doc.getElementById('chainSummary').textContent, 'Current chain: 0 days · Longest: 2 days');
+  assert.ok(cell(ctx, daysAgo(1)).classList.contains('wo-chain-wrote'), 'short of the goal: a light mark');
+  assert.ok(cell(ctx, daysAgo(2)).classList.contains('wo-chain-wrote'));
+  var goalDay = cell(ctx, daysAgo(3));
+  assert.ok(goalDay.classList.contains('wo-chain-goal'), 'the goal met: a full mark');
+  assert.match(goalDay.getAttribute('aria-label'), /600 words, goal of 500 met/);
+  ctx.doc.getElementById('closeChainBtn').click();
+  assert.ok(chainModal(ctx).classList.contains('wo-hidden'));
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the calendar from the Tools menu; months back and forth; Esc closes it', async function () {
+  var ctx = await open({ settings: EVERY_DAY });
+  ctx.doc.getElementById('toolsMenuBtn').click();
+  ctx.doc.getElementById('menuChainCalendar').click();
+  assert.ok(!chainModal(ctx).classList.contains('wo-hidden'));
+  var Chain = ctx.win.WriteOnWritingChain;
+  var now = new Date();
+  var title = ctx.doc.getElementById('chainMonthTitle');
+  assert.equal(title.textContent, Chain.monthTitle(now.getFullYear(), now.getMonth()));
+  var todayCell = ctx.doc.querySelector('#chainGrid [data-day="' + today() + '"]');
+  assert.ok(todayCell.classList.contains('wo-chain-today'));
+  assert.equal(todayCell.getAttribute('aria-current'), 'date');
+  ctx.doc.getElementById('chainPrevBtn').click();
+  var back = Chain.shiftMonth(now.getFullYear(), now.getMonth(), -1);
+  assert.equal(title.textContent, Chain.monthTitle(back.year, back.month));
+  ctx.doc.getElementById('chainNextBtn').click();
+  ctx.doc.getElementById('chainNextBtn').click();
+  var on = Chain.shiftMonth(now.getFullYear(), now.getMonth(), 1);
+  assert.equal(title.textContent, Chain.monthTitle(on.year, on.month));
+  assert.equal(ctx.doc.querySelectorAll('#chainGrid thead th').length, 7);
+  ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(chainModal(ctx).classList.contains('wo-hidden'));
+  ctx.doc.getElementById('toolsMenuBtn').click();
+  ctx.doc.getElementById('menuChainCalendar').click();
+  assert.equal(title.textContent, Chain.monthTitle(now.getFullYear(), now.getMonth()), 'it opens on this month again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('days logged before K2 are judged against the goal when first shown, and keep it', async function () {
+  var log = { days: {}, celebrated: '' };
+  log.days[daysAgo(2)] = { words: 300, drafts: {} };
+  log.days[daysAgo(1)] = { words: 300, drafts: {} };
+  var ctx = await open({ log: log, settings: Object.assign({ dailyGoal: 250 }, EVERY_DAY) });
+  assert.equal(storedLog(ctx).days[daysAgo(1)].goal, undefined, 'not before the calendar is shown');
+  openFromCount(ctx);
+  assert.equal(ctx.doc.getElementById('chainSummary').textContent, 'Current chain: 2 days · Longest: 2 days');
+  assert.equal(storedLog(ctx).days[daysAgo(1)].goal, 250);
+  assert.equal(storedLog(ctx).days[daysAgo(2)].goal, 250);
+  ctx.doc.getElementById('closeChainBtn').click();
+
+  ctx.doc.getElementById('settingsBtn').click();
+  setGoal(ctx, 1000);
+  ctx.doc.getElementById('closeSettingsBtn').click();
+  openFromCount(ctx);
+  assert.equal(ctx.doc.getElementById('chainSummary').textContent, 'Current chain: 2 days · Longest: 2 days', 'a later goal does not judge them again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('rest days, freezes and "N days a week" are set in Settings and change the chain', async function () {
+  var log = { days: {}, celebrated: '' };
+  log.days[daysAgo(3)] = { words: 50, drafts: {}, goal: 0 };
+  log.days[daysAgo(1)] = { words: 50, drafts: {}, goal: 0 };
+  var ctx = await open({ log: log, settings: EVERY_DAY });
+  openFromCount(ctx);
+  assert.equal(ctx.doc.getElementById('chainSummary').textContent, 'Current chain: 1 day · Longest: 1 day', 'the missed day between breaks it');
+  ctx.doc.getElementById('closeChainBtn').click();
+
+  ctx.doc.getElementById('settingsBtn').click();
+  var freezes = ctx.doc.getElementById('settingChainFreezes');
+  freezes.value = '1';
+  freezes.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.equal(storedSettings(ctx).chainFreezes, 1);
+  ctx.doc.getElementById('closeSettingsBtn').click();
+  openFromCount(ctx);
+  assert.equal(ctx.doc.getElementById('chainSummary').textContent, 'Current chain: 2 days · Longest: 2 days', 'a freeze day keeps it');
+  assert.ok(cell(ctx, daysAgo(2)).classList.contains('wo-chain-frozen'));
+  ctx.doc.getElementById('closeChainBtn').click();
+
+  ctx.doc.getElementById('settingsBtn').click();
+  var missed = new Date();
+  missed = new Date(missed.getFullYear(), missed.getMonth(), missed.getDate() - 2, 12).getDay();
+  setSwitch(ctx, 'settingChainRest' + missed, true);
+  assert.deepEqual(storedSettings(ctx).chainRestDays, [missed]);
+  var by = ctx.doc.getElementById('settingChainBy');
+  by.value = 'week';
+  by.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  var weekDays = ctx.doc.getElementById('settingChainWeekDays');
+  weekDays.value = '9';
+  weekDays.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.equal(weekDays.value, '7', 'at most seven days a week');
+  assert.equal(storedSettings(ctx).chainBy, 'week');
+  assert.equal(storedSettings(ctx).chainWeekDays, 7);
+  ctx.doc.getElementById('closeSettingsBtn').click();
+  openFromCount(ctx);
+  assert.match(ctx.doc.getElementById('chainSummary').textContent, /^Current chain: \d+ weeks? · Longest: \d+ weeks?$/);
+  assert.ok(cell(ctx, daysAgo(2)).classList.contains('wo-chain-rest'));
   await appDom.closeApp(ctx.dom);
 });
