@@ -383,6 +383,78 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
   }
 });
 
+// Slice U4 (issue #21): the top bar's logo, the pen nib and wave of the app icon, sits in the bar
+// at 22 to 28 px tall in the theme's own colours, and its nib reaches 3:1 against the bar in every
+// theme. On a phone it gives way to the title, as the wordmark did.
+[DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
+  test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all five themes', async function () {
+    var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+    for (var t = 0; t < themes.length; t += 1) {
+      var context = await browser.newContext({ viewport: viewport });
+      var page = await context.newPage();
+      var errors = [];
+      page.on('pageerror', function (err) { errors.push(err.message); });
+      await page.addInitScript(function (theme) {
+        if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+      }, themes[t]);
+      try {
+        await page.goto(baseUrl);
+        await page.waitForSelector('.wo-editable');
+        await waitForBoot(page);
+        var look = await page.evaluate(function () {
+          function rgba(c) { var v = (c.match(/[\d.]+/g) || []).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; }
+          function over(top, under) { return top.slice(0, 3).map(function (v, i) { return v * top[3] + under[i] * (1 - top[3]); }).concat([1]); }
+          function lum(c) {
+            return c.slice(0, 3).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+              .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+          }
+          function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+          function background(node) {
+            var layers = [];
+            for (var n = node; n; n = n.parentElement) layers.push(rgba(getComputedStyle(n).backgroundColor));
+            return layers.reverse().reduce(function (under, layer) { return over(layer, under); }, [255, 255, 255, 1]);
+          }
+          var brand = document.querySelector('.wo-topbar .wo-brand');
+          var bar = document.querySelector('.wo-topbar').getBoundingClientRect();
+          var nib = brand.querySelector('.wo-brand-nib');
+          var shown = brand.checkVisibility();
+          var box = brand.querySelector('svg').getBoundingClientRect();
+          var bg = background(brand);
+          return {
+            theme: document.documentElement.getAttribute('data-theme'),
+            shown: shown,
+            height: box.height,
+            inside: box.top >= bar.top && box.bottom <= bar.bottom,
+            nib: contrast(rgba(getComputedStyle(nib).fill), bg),
+            accent: getComputedStyle(brand.querySelector('.wo-brand-accent')).stroke,
+            themeAccent: (function () {
+              var probe = document.createElement('span');
+              probe.style.color = 'var(--wo-accent)';
+              brand.appendChild(probe);
+              var c = getComputedStyle(probe).color;
+              probe.remove();
+              return c;
+            })()
+          };
+        });
+        var label = themes[t] + ' at ' + viewport.width + ' px';
+        if (viewport.width <= 640) {
+          assert.equal(look.shown, false, label + ': the logo gives way to the title on a phone');
+        } else {
+          assert.equal(look.shown, true, label + ': the logo shows');
+          assert.ok(look.height >= 22 && look.height <= 28, label + ': 22 to 28 px tall: ' + look.height);
+          assert.ok(look.inside, label + ': inside the bar');
+          assert.ok(look.nib >= 3, label + ': the nib reaches 3:1 against the bar: ' + look.nib.toFixed(2));
+          assert.equal(look.accent, look.themeAccent, label + ': the wave and cap band are drawn in the theme\'s accent');
+        }
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+});
+
 /** The visible controls smaller than a 44 x 44 touch target, as "id width x height". */
 function smallControls(page) {
   return page.evaluate(function () {
