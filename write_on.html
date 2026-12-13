@@ -8473,6 +8473,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <label for="settingApiKey">API Key</label>
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
             </div>
+            <div id="aiStoredRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
+              <span id="aiStoredStatus" class="wo-setting-status" role="status"></span>
+              <div class="wo-model-select-row">
+                <button id="aiStoreKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep key on server</button>
+                <button id="aiDeleteStoredKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Delete key on server</button>
+              </div>
+            </div>
             <div id="aiModelRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
               <label for="settingModelSelect">Model</label>
               <div class="wo-model-controls">
@@ -22480,6 +22487,193 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On AI keys
+ * Stored AI keys and the relay, as the page uses them on the hosted app (docs/adr/0006, decision 7;
+ * slice W6). Signed in there, a person may keep a provider key on Write_On's server, encrypted;
+ * the page lists which providers have one (never the key), saves one and deletes one. While a key is
+ * kept for the chosen provider, the page's AI calls go through POST /api/ai/relay instead of to the
+ * provider: `transport` takes the call the page would have made (src/core.js, buildProviderHttpCall
+ * and fetchProviderModels) and posts { provider, call, model, body } to the relay, which answers
+ * { ok, status, text } as the page's own transport does, so the page's parsing is unchanged.
+ * The key never comes to the page. The offline page and the desktop app never use this: their keys
+ * stay session-only. Pure: the page passes in the API client (WriteOnAccount.client).
+ */
+(function (root) {
+  'use strict';
+
+  var PROVIDERS = ['anthropic', 'gemini', 'openai'];
+  var NAMES = { anthropic: 'Anthropic', gemini: 'Gemini', openai: 'OpenAI' };
+
+  // What the page passes as its key while the server holds the real one. It is never sent: the
+  // relay request carries only the provider, the call, the model and the body.
+  var STORED = 'stored-on-server';
+
+  // The provider calls the relay makes, by host and path: [provider, call, path pattern].
+  var ROUTES = {
+    'api.anthropic.com': [['anthropic', 'generate', /^\/v1\/messages$/], ['anthropic', 'models', /^\/v1\/models$/]],
+    'api.openai.com': [['openai', 'generate', /^\/v1\/chat\/completions$/], ['openai', 'models', /^\/v1\/models$/]],
+    'generativelanguage.googleapis.com': [
+      ['gemini', 'generate', /^\/v1beta\/models\/([^/:]+):generateContent$/],
+      ['gemini', 'models', /^\/v1beta\/models$/]
+    ]
+  };
+
+  var KEY_RULE = /^[\x21-\x7e]{8,1000}$/;
+
+  var FAILURES = {
+    not_signed_in: 'You’ve been signed out, so the keys on the server can’t be used. Sign in again.',
+    not_found: 'There’s no key for that provider on the server.',
+    bad_key: 'A key is 8 to 1,000 characters, with no spaces. Check it and try again.',
+    bad_provider: 'Only Anthropic, Gemini or OpenAI keys can be kept on the server.',
+    too_many_requests: 'Too many tries. Wait a minute, then try again.',
+    no_key: 'No key for this provider is kept on Write_On’s server. Keep one in Settings, AI, or choose another provider.',
+    provider_unreachable: 'Write_On’s server couldn’t reach the provider. Try again in a moment.',
+    provider_timeout: 'The provider didn’t answer within a minute. Try again, or with less text.',
+    reply_too_large: 'The provider’s reply was too large to pass on.',
+    too_large: 'That request is too large to send through Write_On’s server.',
+    bad_model: 'The server didn’t accept that model name. Choose a model from the list.',
+    bad_body: 'The server didn’t accept that request.',
+    bad_call: 'The server didn’t accept that request.'
+  };
+
+  var OFFLINE = 'Can’t reach Write_On’s server. Check the connection and try again.';
+
+  function message(result) {
+    if (result.status === 0) return OFFLINE;
+    var code = result.json && result.json.error;
+    if (result.status === 429) code = 'too_many_requests';
+    return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
+  }
+
+  function failure(result) {
+    return { ok: false, signedOut: result.status === 401, message: message(result) };
+  }
+
+  /** An answer of `status` 200 whose JSON has `field`, as { ok: true, <field> }; anything else, a failure. */
+  function expect(field) {
+    return function (result) {
+      if (result.status !== 200 || !result.json || !(field in result.json)) return failure(result);
+      var out = { ok: true };
+      out[field] = result.json[field];
+      return out;
+    };
+  }
+
+  function storable(provider) {
+    return PROVIDERS.indexOf(provider) !== -1;
+  }
+
+  function list(api) {
+    return api.get('/api/ai-keys').then(expect('keys'));
+  }
+
+  function refused(text) {
+    return Promise.resolve({ ok: false, signedOut: false, message: text });
+  }
+
+  /** Saves `key` for `provider`, replacing any; a key the server would refuse isn't sent. */
+  function save(api, provider, key) {
+    var clean = String(key || '').trim();
+    if (!storable(provider)) return refused(FAILURES.bad_provider);
+    if (!clean) return refused('Type the key in the API Key box first, then keep it on the server.');
+    if (!KEY_RULE.test(clean)) return refused(FAILURES.bad_key);
+    return api.put('/api/ai-keys', { provider: provider, key: clean }).then(expect('key'));
+  }
+
+  function remove(api, provider) {
+    return api.del('/api/ai-keys/key?provider=' + encodeURIComponent(provider)).then(expect('deleted'));
+  }
+
+  function has(keys, provider) {
+    return (keys || []).some(function (k) { return k.provider === provider; });
+  }
+
+  /** The line under the API key in Settings, AI: is this provider's key kept on the server? */
+  function statusText(keys, provider) {
+    var name = NAMES[provider];
+    if (has(keys, provider)) {
+      return 'A ' + name + ' key is kept on Write_On’s server, encrypted. AI calls go through the server with it; it never comes back to this page.';
+    }
+    return 'No ' + name + ' key is kept on Write_On’s server. Type one above to use it for this session only, or keep it on the server, encrypted, to use it whenever you’re signed in.';
+  }
+
+  function jsonObject(text) {
+    try {
+      var value = JSON.parse(text);
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function routeFor(url) {
+    var parts = /^https:\/\/([^/?#]+)([^?#]*)/.exec(String(url || ''));
+    if (!parts) return null;
+    var rules = ROUTES[parts[1]] || [];
+    for (var i = 0; i < rules.length; i += 1) {
+      var found = rules[i][2].exec(parts[2]);
+      if (found) return { provider: rules[i][0], call: rules[i][1], model: found[1] };
+    }
+    return null;
+  }
+
+  /** The relay request for a call the page would make to a provider, or null if it isn't one. */
+  function relayRequest(url, options) {
+    var route = routeFor(url);
+    if (!route) return null;
+    var req = { provider: route.provider, call: route.call };
+    if (route.call === 'models') return req;
+    var body = jsonObject((options || {}).body);
+    if (!body) return null;
+    if (route.model) req.model = decodeURIComponent(route.model);
+    req.body = body;
+    return req;
+  }
+
+  function relayed(result) {
+    var json = result.json;
+    if (result.status === 200 && json && typeof json.status === 'number') {
+      return { ok: Boolean(json.ok), status: json.status, text: String(json.text || '') };
+    }
+    return { ok: false, status: result.status, text: message(result) };
+  }
+
+  /**
+   * A transport for src/core.js's AI calls ((url, options) → { ok, status, text }) that sends each
+   * provider call through the relay. `onSignedOut` is called when the server says the session ended.
+   */
+  function transport(api, onSignedOut) {
+    return function (url, options) {
+      var req = relayRequest(url, options);
+      if (!req) return Promise.resolve({ ok: false, status: 0, text: 'This call can’t go through Write_On’s server.' });
+      return api.post('/api/ai/relay', req).then(function (result) {
+        if (result.status === 401 && onSignedOut) onSignedOut();
+        return relayed(result);
+      });
+    };
+  }
+
+  var WriteOnAiKeys = {
+    PROVIDERS: PROVIDERS,
+    STORED: STORED,
+    storable: storable,
+    list: list,
+    save: save,
+    remove: remove,
+    has: has,
+    statusText: statusText,
+    relayRequest: relayRequest,
+    transport: transport
+  };
+
+  root.WriteOnAiKeys = WriteOnAiKeys;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAiKeys;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -24123,7 +24317,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       var usingAi =
         state.settings.provider &&
         state.settings.provider !== 'none' &&
-        (state.settings.apiKey || state.settings.provider === 'ollama');
+        (aiKeyParam() || state.settings.provider === 'ollama');
       trimTag.textContent = usingAi ? state.settings.provider.toUpperCase() : 'Offline';
     }
   }
@@ -28492,7 +28686,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     try {
       var res = await Core.requestAiAlternatives({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         targetText: targetText,
@@ -28501,7 +28695,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         level: level,
         blockType: blockType,
         steer: steer || ''
-      });
+      }, aiTransport());
       var alts = Core.filterDistinctAlternatives(
         res && Array.isArray(res.alternatives) ? res.alternatives : [],
         targetText,
@@ -29045,12 +29239,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     try {
       var res = await Core.requestAiStyleReview({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         blocks: doc.blocks,
         guideIds: state.activeStyleGuides
-      });
+      }, aiTransport());
       res.draftKey = LabView.draftKey(doc, state.activeStyleGuides);
       state.styleReport = res;
       renderStyleGuidesSection();
@@ -29892,12 +30086,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     try {
       var res = await Core.requestAiTrims({
         provider: state.settings.provider,
-        apiKey: state.settings.apiKey,
+        apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         blocks: doc.blocks,
         targetPercent: pct
-      });
+      }, aiTransport());
       state.trimProposals = res.proposals || [];
       renderTrimProposals();
       if (state.trimProposals.length === 0) {
@@ -32855,6 +33049,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
     el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
     el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
+    renderStoredAiKeys();
   }
 
   /* --------------------------------------------------------------------------
@@ -34100,9 +34295,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       try {
         var models = await Core.fetchProviderModels({
           provider: prov,
-          apiKey: state.settings.apiKey,
+          apiKey: aiKeyParam(),
           baseUrl: state.settings.baseUrl
-        });
+        }, aiTransport());
         if (!models || models.length === 0) {
           st.textContent = 'No models returned for this account.';
           return;
@@ -34137,13 +34332,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       try {
         var r = await Core.requestAiAlternatives({
           provider: state.settings.provider,
-          apiKey: state.settings.apiKey,
+          apiKey: aiKeyParam(),
           model: state.settings.model,
           baseUrl: state.settings.baseUrl,
           targetText: 'clear',
           surroundingText: 'Write a clear sentence.',
           level: 'word'
-        });
+        }, aiTransport());
         if (r.model && r.model !== state.settings.model) {
           state.settings.model = r.model;
           el('settingModel').value = r.model;
@@ -34751,6 +34946,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     btn.classList.toggle('wo-hidden', !account.hosted);
     btn.textContent = Account.buttonLabel(account.user);
     renderServerHistoryButton();
+    renderAiKeysForAccount();
   }
 
   function showAccountView(view) {
@@ -34920,6 +35116,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
     bindAccount();
     bindServerHistory();
+    bindStoredAiKeys();
     account.api = Account.client(fetch.bind(window));
     return Account.detect(account.api, location.protocol).then(function (found) {
       account.hosted = found.hosted;
@@ -35319,6 +35516,116 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('historyRetentionSaveBtn').addEventListener('click', saveRetention);
     el('historyConfirmYesBtn').addEventListener('click', confirmHistory);
     el('historyConfirmNoBtn').addEventListener('click', hideHistoryConfirm);
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: AI keys kept on the server and the relay (docs/adr/0006, decision 7; W6;
+   * logic in src/ai-keys.js). Signed in, Settings, AI says whether the chosen provider's key is
+   * kept on the server, keeps the typed key there and deletes it; while one is kept, the page's AI
+   * calls go through POST /api/ai/relay and the key never comes to the page. A key typed in this
+   * session works as before. The hosted page doesn't offer Ollama (the owner's decision of
+   * 13 December 2026: its relay can't reach the writer's machine and the page talks only to its own
+   * origin). Opened as a file, as the desktop app or the iPad's build, nothing here changes anything.
+   * ------------------------------------------------------------------------*/
+
+  var AiKeys = globalThis.WriteOnAiKeys;
+  var aiKeys = { userId: null, keys: [] };
+
+  /** Is the chosen provider's key kept on the server, for the person signed in here? */
+  function aiRelayed() {
+    return Boolean(account.hosted && account.user) && AiKeys.has(aiKeys.keys, state.settings.provider);
+  }
+
+  /** The key the page's AI calls carry: a stand-in while the server holds it (it's never sent). */
+  function aiKeyParam() {
+    return aiRelayed() ? AiKeys.STORED : state.settings.apiKey;
+  }
+
+  /** The relay while the server holds the key; otherwise the page's own transport, as before. */
+  function aiTransport() {
+    return aiRelayed() ? AiKeys.transport(account.api, aiSignedOut) : undefined;
+  }
+
+  function aiSignedOut() {
+    if (!account.user) return;
+    account.user = null;
+    stopSync();
+    renderAccountButton();
+  }
+
+  function aiKeysWork(promise) {
+    state.aiKeysReady = promise;
+    return promise;
+  }
+
+  function renderStoredAiKeys() {
+    var prov = state.settings.provider;
+    var shown = Boolean(account.hosted && account.user) && AiKeys.storable(prov);
+    el('aiStoredRow').classList.toggle('wo-hidden', !shown);
+    if (!shown) return;
+    el('aiStoredStatus').textContent = AiKeys.statusText(aiKeys.keys, prov);
+    el('aiDeleteStoredKeyBtn').disabled = !AiKeys.has(aiKeys.keys, prov);
+  }
+
+  function storedAiKeysFailed(result) {
+    if (result.signedOut) aiSignedOut();
+    el('aiStoredStatus').textContent = result.message;
+    return false;
+  }
+
+  function loadStoredAiKeys() {
+    return AiKeys.list(account.api).then(function (r) {
+      if (!r.ok) return storedAiKeysFailed(r);
+      aiKeys.keys = r.keys;
+      renderStoredAiKeys();
+      applySettingsToDom(); // the Lab names the provider it will use
+      return true;
+    });
+  }
+
+  /** The hosted page offers no Ollama; a provider of Ollama kept from before becomes Offline. */
+  function withoutOllama() {
+    var option = el('settingProvider').querySelector('option[value="ollama"]');
+    if (option) option.remove();
+    if (state.settings.provider !== 'ollama') return;
+    state.settings.provider = 'none';
+    state.settings.model = '';
+    saveSettings();
+    syncSettingsModalFields();
+  }
+
+  /** Follows sign-in and sign-out (from renderAccountButton): the kept keys are loaded or forgotten. */
+  function renderAiKeysForAccount() {
+    if (account.hosted) withoutOllama();
+    var userId = account.user ? account.user.id : null;
+    if (userId === aiKeys.userId) return renderStoredAiKeys();
+    aiKeys.userId = userId;
+    aiKeys.keys = [];
+    renderStoredAiKeys();
+    applySettingsToDom();
+    if (userId) aiKeysWork(loadStoredAiKeys());
+  }
+
+  function storeAiKey() {
+    var prov = state.settings.provider;
+    return aiKeysWork(AiKeys.save(account.api, prov, state.settings.apiKey).then(function (r) {
+      if (!r.ok) return storedAiKeysFailed(r);
+      showToast('Key kept on Write_On’s server');
+      return loadStoredAiKeys();
+    }));
+  }
+
+  function deleteStoredAiKey() {
+    return aiKeysWork(AiKeys.remove(account.api, state.settings.provider).then(function (r) {
+      if (!r.ok) return storedAiKeysFailed(r);
+      showToast('Key deleted from Write_On’s server');
+      return loadStoredAiKeys();
+    }));
+  }
+
+  function bindStoredAiKeys() {
+    el('aiStoreKeyBtn').addEventListener('click', storeAiKey);
+    el('aiDeleteStoredKeyBtn').addEventListener('click', deleteStoredAiKey);
   }
 
   function init() {

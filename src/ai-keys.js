@@ -1,0 +1,185 @@
+/*
+ * Write_On AI keys
+ * Stored AI keys and the relay, as the page uses them on the hosted app (docs/adr/0006, decision 7;
+ * slice W6). Signed in there, a person may keep a provider key on Write_On's server, encrypted;
+ * the page lists which providers have one (never the key), saves one and deletes one. While a key is
+ * kept for the chosen provider, the page's AI calls go through POST /api/ai/relay instead of to the
+ * provider: `transport` takes the call the page would have made (src/core.js, buildProviderHttpCall
+ * and fetchProviderModels) and posts { provider, call, model, body } to the relay, which answers
+ * { ok, status, text } as the page's own transport does, so the page's parsing is unchanged.
+ * The key never comes to the page. The offline page and the desktop app never use this: their keys
+ * stay session-only. Pure: the page passes in the API client (WriteOnAccount.client).
+ */
+(function (root) {
+  'use strict';
+
+  var PROVIDERS = ['anthropic', 'gemini', 'openai'];
+  var NAMES = { anthropic: 'Anthropic', gemini: 'Gemini', openai: 'OpenAI' };
+
+  // What the page passes as its key while the server holds the real one. It is never sent: the
+  // relay request carries only the provider, the call, the model and the body.
+  var STORED = 'stored-on-server';
+
+  // The provider calls the relay makes, by host and path: [provider, call, path pattern].
+  var ROUTES = {
+    'api.anthropic.com': [['anthropic', 'generate', /^\/v1\/messages$/], ['anthropic', 'models', /^\/v1\/models$/]],
+    'api.openai.com': [['openai', 'generate', /^\/v1\/chat\/completions$/], ['openai', 'models', /^\/v1\/models$/]],
+    'generativelanguage.googleapis.com': [
+      ['gemini', 'generate', /^\/v1beta\/models\/([^/:]+):generateContent$/],
+      ['gemini', 'models', /^\/v1beta\/models$/]
+    ]
+  };
+
+  var KEY_RULE = /^[\x21-\x7e]{8,1000}$/;
+
+  var FAILURES = {
+    not_signed_in: 'You’ve been signed out, so the keys on the server can’t be used. Sign in again.',
+    not_found: 'There’s no key for that provider on the server.',
+    bad_key: 'A key is 8 to 1,000 characters, with no spaces. Check it and try again.',
+    bad_provider: 'Only Anthropic, Gemini or OpenAI keys can be kept on the server.',
+    too_many_requests: 'Too many tries. Wait a minute, then try again.',
+    no_key: 'No key for this provider is kept on Write_On’s server. Keep one in Settings, AI, or choose another provider.',
+    provider_unreachable: 'Write_On’s server couldn’t reach the provider. Try again in a moment.',
+    provider_timeout: 'The provider didn’t answer within a minute. Try again, or with less text.',
+    reply_too_large: 'The provider’s reply was too large to pass on.',
+    too_large: 'That request is too large to send through Write_On’s server.',
+    bad_model: 'The server didn’t accept that model name. Choose a model from the list.',
+    bad_body: 'The server didn’t accept that request.',
+    bad_call: 'The server didn’t accept that request.'
+  };
+
+  var OFFLINE = 'Can’t reach Write_On’s server. Check the connection and try again.';
+
+  function message(result) {
+    if (result.status === 0) return OFFLINE;
+    var code = result.json && result.json.error;
+    if (result.status === 429) code = 'too_many_requests';
+    return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
+  }
+
+  function failure(result) {
+    return { ok: false, signedOut: result.status === 401, message: message(result) };
+  }
+
+  /** An answer of `status` 200 whose JSON has `field`, as { ok: true, <field> }; anything else, a failure. */
+  function expect(field) {
+    return function (result) {
+      if (result.status !== 200 || !result.json || !(field in result.json)) return failure(result);
+      var out = { ok: true };
+      out[field] = result.json[field];
+      return out;
+    };
+  }
+
+  function storable(provider) {
+    return PROVIDERS.indexOf(provider) !== -1;
+  }
+
+  function list(api) {
+    return api.get('/api/ai-keys').then(expect('keys'));
+  }
+
+  function refused(text) {
+    return Promise.resolve({ ok: false, signedOut: false, message: text });
+  }
+
+  /** Saves `key` for `provider`, replacing any; a key the server would refuse isn't sent. */
+  function save(api, provider, key) {
+    var clean = String(key || '').trim();
+    if (!storable(provider)) return refused(FAILURES.bad_provider);
+    if (!clean) return refused('Type the key in the API Key box first, then keep it on the server.');
+    if (!KEY_RULE.test(clean)) return refused(FAILURES.bad_key);
+    return api.put('/api/ai-keys', { provider: provider, key: clean }).then(expect('key'));
+  }
+
+  function remove(api, provider) {
+    return api.del('/api/ai-keys/key?provider=' + encodeURIComponent(provider)).then(expect('deleted'));
+  }
+
+  function has(keys, provider) {
+    return (keys || []).some(function (k) { return k.provider === provider; });
+  }
+
+  /** The line under the API key in Settings, AI: is this provider's key kept on the server? */
+  function statusText(keys, provider) {
+    var name = NAMES[provider];
+    if (has(keys, provider)) {
+      return 'A ' + name + ' key is kept on Write_On’s server, encrypted. AI calls go through the server with it; it never comes back to this page.';
+    }
+    return 'No ' + name + ' key is kept on Write_On’s server. Type one above to use it for this session only, or keep it on the server, encrypted, to use it whenever you’re signed in.';
+  }
+
+  function jsonObject(text) {
+    try {
+      var value = JSON.parse(text);
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function routeFor(url) {
+    var parts = /^https:\/\/([^/?#]+)([^?#]*)/.exec(String(url || ''));
+    if (!parts) return null;
+    var rules = ROUTES[parts[1]] || [];
+    for (var i = 0; i < rules.length; i += 1) {
+      var found = rules[i][2].exec(parts[2]);
+      if (found) return { provider: rules[i][0], call: rules[i][1], model: found[1] };
+    }
+    return null;
+  }
+
+  /** The relay request for a call the page would make to a provider, or null if it isn't one. */
+  function relayRequest(url, options) {
+    var route = routeFor(url);
+    if (!route) return null;
+    var req = { provider: route.provider, call: route.call };
+    if (route.call === 'models') return req;
+    var body = jsonObject((options || {}).body);
+    if (!body) return null;
+    if (route.model) req.model = decodeURIComponent(route.model);
+    req.body = body;
+    return req;
+  }
+
+  function relayed(result) {
+    var json = result.json;
+    if (result.status === 200 && json && typeof json.status === 'number') {
+      return { ok: Boolean(json.ok), status: json.status, text: String(json.text || '') };
+    }
+    return { ok: false, status: result.status, text: message(result) };
+  }
+
+  /**
+   * A transport for src/core.js's AI calls ((url, options) → { ok, status, text }) that sends each
+   * provider call through the relay. `onSignedOut` is called when the server says the session ended.
+   */
+  function transport(api, onSignedOut) {
+    return function (url, options) {
+      var req = relayRequest(url, options);
+      if (!req) return Promise.resolve({ ok: false, status: 0, text: 'This call can’t go through Write_On’s server.' });
+      return api.post('/api/ai/relay', req).then(function (result) {
+        if (result.status === 401 && onSignedOut) onSignedOut();
+        return relayed(result);
+      });
+    };
+  }
+
+  var WriteOnAiKeys = {
+    PROVIDERS: PROVIDERS,
+    STORED: STORED,
+    storable: storable,
+    list: list,
+    save: save,
+    remove: remove,
+    has: has,
+    statusText: statusText,
+    relayRequest: relayRequest,
+    transport: transport
+  };
+
+  root.WriteOnAiKeys = WriteOnAiKeys;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAiKeys;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
