@@ -139,12 +139,12 @@ test('the leave button names Esc; the view modes and the Lab guide stay in the p
   assert.ok(!ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
 });
 
-test('Overflow\'s "Insert into Draft" is an outline button', function () {
+test('Overflow\'s Use (once "Insert into Draft") is an outline button', function () {
   var ctx = open();
   ctx.App.sweepBlockToOverflow(ctx.App.getDoc().blocks[1].id);
   ctx.doc.getElementById('overflowToggleBtn').click();
   var insert = Array.prototype.filter.call(ctx.doc.querySelectorAll('#overflowList .wo-card button'), function (b) {
-    return b.textContent === 'Insert into Draft';
+    return b.textContent === 'Use';
   })[0];
   assert.ok(insert.classList.contains('wo-btn-outline'));
   assert.ok(!insert.classList.contains('wo-btn-accent'));
@@ -368,4 +368,152 @@ test('the palette\'s "Overflow: new card and margin notes" opens them, in Midnig
   scratch.value = 'An outline, roughly.';
   scratch.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   assert.equal(ctx.App.getDoc().meta.overflowNotes, 'An outline, roughly.', 'the margin notes still keep');
+});
+
+// Slice U2 (issue #21): Overflow takes typing and works on a phone. "Write a note…" at the top
+// adds a card on Enter (Shift+Enter a new line); a card's text is edited in place by tapping or
+// clicking into it; each card's Use puts it into the page after the paragraph that last held the
+// caret (the end if none), through the same path as a drag, so the same undo and session stats.
+var STORAGE_DOCS_KEY = 'writeon_docs_v1';
+
+function overflowWith(ctx, texts) {
+  var docModel = ctx.App.getDoc();
+  docModel.overflow = texts.map(function (t, i) { return { id: 'ov_u2_' + i, text: t, createdAt: i }; });
+  ctx.App.toggleOverflowDrawer(true);
+  return docModel;
+}
+
+function keydown(ctx, target, key, opts) {
+  var o = opts || {};
+  var ev = new ctx.win.KeyboardEvent('keydown', {
+    key: key, shiftKey: Boolean(o.shiftKey), ctrlKey: Boolean(o.ctrlKey), isComposing: Boolean(o.isComposing),
+    bubbles: true, cancelable: true
+  });
+  target.dispatchEvent(ev);
+  return ev;
+}
+
+function cardButton(ctx, label, index) {
+  var card = ctx.doc.querySelectorAll('#overflowList .wo-card')[index || 0];
+  return Array.prototype.filter.call(card.querySelectorAll('button'), function (b) { return b.textContent === label; })[0];
+}
+
+test('Overflow: Enter in "Write a note…" adds a card and keeps the field ready; Shift+Enter is a new line', function () {
+  var ctx = open();
+  var docModel = overflowWith(ctx, []);
+  var input = ctx.doc.getElementById('overflowInput');
+  assert.equal(input.getAttribute('placeholder'), 'Write a note…');
+  input.focus();
+  input.value = 'A spare line about the harbour.';
+  var shift = keydown(ctx, input, 'Enter', { shiftKey: true });
+  assert.ok(!shift.defaultPrevented, 'Shift+Enter leaves the textarea to start a new line');
+  assert.equal(docModel.overflow.length, 0);
+  var composing = keydown(ctx, input, 'Enter', { isComposing: true });
+  assert.ok(!composing.defaultPrevented, 'Enter that ends an IME composition adds nothing');
+  assert.equal(docModel.overflow.length, 0);
+
+  var enter = keydown(ctx, input, 'Enter');
+  assert.ok(enter.defaultPrevented);
+  assert.equal(docModel.overflow.length, 1);
+  assert.equal(docModel.overflow[0].text, 'A spare line about the harbour.');
+  assert.equal(input.value, '', 'the field empties for the next note');
+  assert.equal(ctx.doc.activeElement, input, 'and keeps the caret');
+  assert.equal(ctx.doc.querySelectorAll('#overflowList .wo-card').length, 1, 'the card shows at once');
+  assert.equal(ctx.doc.getElementById('overflowBadge').textContent, '1');
+
+  keydown(ctx, input, 'Enter');
+  assert.equal(docModel.overflow.length, 1, 'an empty note adds nothing');
+});
+
+test('Overflow: when empty, it says you can write a note here as well as sweep', function () {
+  var ctx = open();
+  overflowWith(ctx, []);
+  var empty = ctx.doc.querySelector('#overflowList .wo-empty-state');
+  assert.match(empty.textContent, /Overflow is empty/);
+  assert.match(empty.textContent, /[Ww]rite a note/);
+  assert.match(empty.textContent, /sweep/);
+});
+
+test('Overflow: a card is edited in place by clicking into its text; Enter keeps it, Escape leaves it as it was', function () {
+  var ctx = open();
+  var docModel = overflowWith(ctx, ['The tide was out.', 'Gulls on the wall.']);
+  var card = ctx.doc.querySelector('#overflowList .wo-card');
+  card.querySelector('.wo-card-text').click();
+  var editor = card.querySelector('.wo-card-editor');
+  assert.ok(editor, 'clicking the text opens it for editing in the card');
+  assert.equal(ctx.doc.activeElement, editor);
+  assert.equal(editor.value, 'The tide was out.');
+  assert.equal(card.getAttribute('draggable'), 'false', 'no drag starts while its text is being edited');
+  editor.value = 'The tide was far out.';
+  var shift = keydown(ctx, editor, 'Enter', { shiftKey: true });
+  assert.ok(!shift.defaultPrevented, 'Shift+Enter is a new line in the card');
+  keydown(ctx, editor, 'Enter');
+  assert.equal(docModel.overflow[0].text, 'The tide was far out.');
+  assert.ok(!ctx.doc.querySelector('#overflowList .wo-card-editor'), 'the card shows its text again');
+  assert.match(ctx.win.localStorage.getItem(STORAGE_DOCS_KEY), /The tide was far out\./, 'saved as cards are');
+
+  var second = ctx.doc.querySelectorAll('#overflowList .wo-card')[1];
+  second.querySelector('.wo-card-text').click();
+  var ed2 = second.querySelector('.wo-card-editor');
+  ed2.value = 'Something else.';
+  keydown(ctx, ed2, 'Escape');
+  assert.equal(docModel.overflow[1].text, 'Gulls on the wall.', 'Escape keeps the card as it was');
+  assert.equal(ctx.doc.querySelectorAll('#overflowList .wo-card')[1].getAttribute('draggable'), 'true', 'and it drags again');
+
+  assert.ok(cardButton(ctx, 'Edit'), 'the Edit button is still there');
+});
+
+test('Overflow: Use puts the card after the paragraph that last held the caret, exactly as a drop there does', function () {
+  var ctx = open();
+  var docModel = ctx.App.getDoc();
+  docModel.blocks.push(ctx.Core.createBlock('p', ['The nets were drying.']));
+  ctx.App.switchDraft(docModel.id);
+  var firstId = docModel.blocks[0].id;
+  ctx.doc.querySelector('.wo-block[data-block-id="' + firstId + '"] .wo-editable').dispatchEvent(new ctx.win.FocusEvent('focus'));
+  overflowWith(ctx, ['Used from the phone.', 'Dropped by mouse.']);
+  var drafted = docModel.meta.sessionStats.drafted || 0;
+  var blocksBefore = docModel.blocks.length;
+
+  var use = cardButton(ctx, 'Use');
+  assert.ok(use, 'each card has Use');
+  assert.match(use.getAttribute('aria-label'), /^Use: put this card into the page/);
+  use.click();
+  assert.equal(docModel.blocks[1].variants[0], 'Used from the phone.');
+  assert.equal(docModel.overflow.length, 1, 'the card leaves Overflow');
+  assert.equal(docModel.meta.sessionStats.drafted, drafted + 1, 'counted as drafted, as a drag is');
+
+  // A drop of the other card on the same paragraph lands in the same place.
+  var target = ctx.doc.querySelector('.wo-block[data-block-id="' + firstId + '"]');
+  var dragged = ctx.doc.querySelector('#overflowList .wo-card');
+  dragged.dispatchEvent(new ctx.win.Event('dragstart', { bubbles: true }));
+  target.dispatchEvent(new ctx.win.Event('drop', { bubbles: true, cancelable: true }));
+  assert.equal(docModel.blocks[1].variants[0], 'Dropped by mouse.', 'drag and drop still work, to the same place');
+  assert.equal(docModel.blocks[2].variants[0], 'Used from the phone.');
+  assert.equal(docModel.meta.sessionStats.drafted, drafted + 2);
+
+  ctx.doc.getElementById('ctxUndoBtn').click();
+  ctx.doc.getElementById('ctxUndoBtn').click();
+  assert.equal(ctx.App.getDoc().overflow.length, 2, 'Undo puts both cards back in Overflow');
+  assert.equal(ctx.App.getDoc().blocks.length, blocksBefore);
+});
+
+test('Overflow: Use with no caret in the draft puts the card at the end', function () {
+  var ctx = open();
+  var docModel = ctx.App.getDoc();
+  ctx.App.getState().activeBlockId = null;
+  overflowWith(ctx, ['A closing line.']);
+  cardButton(ctx, 'Use').click();
+  assert.equal(docModel.blocks[docModel.blocks.length - 1].variants[0], 'A closing line.');
+});
+
+test('Overflow: on a phone, Use closes Overflow so the card is seen landing; wider, Overflow stays open', function () {
+  var ctx = open();
+  var drawer = ctx.doc.getElementById('overflowDrawer');
+  overflowWith(ctx, ['One.', 'Two.']);
+  cardButton(ctx, 'Use').click();
+  assert.ok(!drawer.classList.contains('wo-hidden'), 'on a wide screen Overflow stays open');
+  Object.defineProperty(ctx.win, 'innerWidth', { value: 390, configurable: true });
+  cardButton(ctx, 'Use').click();
+  assert.ok(drawer.classList.contains('wo-hidden'), 'on a phone it closes');
+  assert.equal(ctx.doc.getElementById('overflowToggleBtn').getAttribute('aria-pressed'), 'false');
 });

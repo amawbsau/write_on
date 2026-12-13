@@ -6189,108 +6189,142 @@
     if (doc.overflow.length === 0) {
       var empty = document.createElement('div');
       empty.className = 'wo-empty-state';
-      empty.textContent = 'Overflow is empty. Select lines or blocks and sweep them here to keep spare thoughts nearby.';
+      empty.textContent = 'Overflow is empty. Write a note to keep it here, or select lines or blocks and sweep them here to keep spare thoughts nearby.';
       list.appendChild(empty);
       return;
     }
 
     doc.overflow.forEach(function (card, idx) {
-      var cardEl = document.createElement('div');
-      cardEl.className = 'wo-card';
-      cardEl.setAttribute('data-overflow-id', card.id);
-      cardEl.setAttribute('draggable', 'true');
-      cardEl.addEventListener('dragstart', function (ev) {
-        state.draggedOverflowId = card.id;
-        cardEl.classList.add('is-dragging');
-        if (ev.dataTransfer) {
-          try {
-            ev.dataTransfer.setData('text/wo-overflow-id', card.id);
-            ev.dataTransfer.setData('text/plain', card.text);
-          } catch (_) {
-            // ignore
-          }
-        }
-      });
-      cardEl.addEventListener('dragend', function () {
-        state.draggedOverflowId = null;
-        cardEl.classList.remove('is-dragging');
-      });
-
-      var textEl = document.createElement('p');
-      textEl.className = 'wo-card-text';
-      textEl.title = 'Double-click or tap Edit · Drag into draft';
-      appendGhostDisplayRuns(textEl, card.text);
-
-      function beginOverflowCardEdit() {
-        if (cardEl.querySelector('.wo-card-editor')) return;
-        var ta = document.createElement('textarea');
-        ta.className = 'wo-card-editor';
-        ta.rows = 3;
-        ta.value = card.text;
-        cardEl.replaceChild(ta, textEl);
-        ta.focus();
-        function commitCardEdit() {
-          var nextVal = ta.value.trim();
-          if (nextVal) card.text = nextVal;
-          renderOverflowDrawer();
-          refreshStatsAndLabIndicators();
-          saveToStorage();
-        }
-        ta.addEventListener('blur', commitCardEdit);
-        ta.addEventListener('keydown', function (kev) {
-          if ((kev.ctrlKey || kev.metaKey) && kev.key === 'Enter') {
-            kev.preventDefault();
-            ta.blur();
-          }
-        });
-      }
-
-      textEl.addEventListener('dblclick', beginOverflowCardEdit);
-
-      var actions = document.createElement('div');
-      actions.className = 'wo-card-actions';
-
-      var insertBtn = document.createElement('button');
-      insertBtn.type = 'button';
-      insertBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-      insertBtn.textContent = 'Insert into Draft';
-      insertBtn.addEventListener('click', function () {
-        insertOverflowCard(card.id);
-      });
-
-      var editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-      editBtn.textContent = 'Edit';
-      editBtn.addEventListener('click', beginOverflowCardEdit);
-
-      var copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-      copyBtn.textContent = 'Copy';
-      copyBtn.addEventListener('click', function () {
-        copyToClipboard(card.text, 'Copied Overflow card');
-      });
-
-      var delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
-      delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', function () {
-        doc.overflow.splice(idx, 1);
-        refreshStatsAndLabIndicators();
-        saveToStorage();
-      });
-
-      actions.appendChild(insertBtn);
-      actions.appendChild(editBtn);
-      actions.appendChild(copyBtn);
-      actions.appendChild(delBtn);
-
-      cardEl.appendChild(textEl);
-      cardEl.appendChild(actions);
-      list.appendChild(cardEl);
+      list.appendChild(buildOverflowCard(doc, card, idx));
     });
+  }
+
+  /** A plain Enter adds or keeps (U2); Shift+Enter is a new line, and an IME's Enter ends its word. */
+  function isPlainEnter(ev) {
+    return ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.isComposing;
+  }
+
+  function overflowCardButton(label, ghost, onClick) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-btn ' + (ghost ? 'wo-btn-ghost' : 'wo-btn-outline') + ' wo-btn-xs';
+    btn.textContent = label;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function wireOverflowCardDrag(cardEl, card) {
+    cardEl.setAttribute('draggable', 'true');
+    cardEl.addEventListener('dragstart', function (ev) {
+      state.draggedOverflowId = card.id;
+      cardEl.classList.add('is-dragging');
+      if (ev.dataTransfer) {
+        try {
+          ev.dataTransfer.setData('text/wo-overflow-id', card.id);
+          ev.dataTransfer.setData('text/plain', card.text);
+        } catch (_) {
+          // ignore
+        }
+      }
+    });
+    cardEl.addEventListener('dragend', function () {
+      state.draggedOverflowId = null;
+      cardEl.classList.remove('is-dragging');
+    });
+  }
+
+  /**
+   * A card's text edited in place (U2): a tap, click or Edit turns it into a box with the caret at
+   * the end; Enter or leaving keeps it (Shift+Enter a new line, Ctrl+Enter as before), Escape
+   * leaves it as it was. The card doesn't drag while its text is being edited.
+   */
+  function beginOverflowCardEdit(cardEl, textEl, card) {
+    if (cardEl.querySelector('.wo-card-editor')) return;
+    var ta = document.createElement('textarea');
+    ta.className = 'wo-card-editor';
+    ta.rows = 3;
+    ta.value = card.text;
+    ta.setAttribute('aria-label', 'Edit this Overflow card');
+    cardEl.setAttribute('draggable', 'false');
+    cardEl.replaceChild(ta, textEl);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = ta.value.length;
+    var keep = true;
+    var done = false;
+    ta.addEventListener('blur', function () {
+      if (done) return;
+      done = true;
+      var nextVal = ta.value.trim();
+      if (keep && nextVal) card.text = nextVal;
+      renderOverflowDrawer();
+      refreshStatsAndLabIndicators();
+      saveToStorage();
+    });
+    ta.addEventListener('keydown', function (kev) {
+      if (kev.key === 'Escape') keep = false;
+      if (kev.key === 'Escape' || isPlainEnter(kev) || ((kev.ctrlKey || kev.metaKey) && kev.key === 'Enter')) {
+        kev.preventDefault();
+        kev.stopPropagation();
+        ta.blur();
+      }
+    });
+  }
+
+  function buildOverflowCard(doc, card, idx) {
+    var cardEl = document.createElement('div');
+    cardEl.className = 'wo-card';
+    cardEl.setAttribute('data-overflow-id', card.id);
+    wireOverflowCardDrag(cardEl, card);
+
+    var textEl = document.createElement('p');
+    textEl.className = 'wo-card-text';
+    textEl.title = 'Tap or click to edit · Use, or drag into the page';
+    appendGhostDisplayRuns(textEl, card.text);
+    function edit() {
+      beginOverflowCardEdit(cardEl, textEl, card);
+    }
+    textEl.addEventListener('click', edit);
+
+    var actions = document.createElement('div');
+    actions.className = 'wo-card-actions';
+    var useBtn = overflowCardButton('Use', false, function () {
+      useOverflowCard(card.id);
+    });
+    useBtn.classList.add('wo-card-use');
+    useBtn.setAttribute('aria-label', 'Use: put this card into the page at the caret');
+    actions.appendChild(useBtn);
+    actions.appendChild(overflowCardButton('Edit', false, edit));
+    actions.appendChild(overflowCardButton('Copy', false, function () {
+      copyToClipboard(card.text, 'Copied Overflow card');
+    }));
+    actions.appendChild(overflowCardButton('Delete', true, function () {
+      doc.overflow.splice(idx, 1);
+      refreshStatsAndLabIndicators();
+      saveToStorage();
+    }));
+
+    cardEl.appendChild(textEl);
+    cardEl.appendChild(actions);
+    return cardEl;
+  }
+
+  /** Use (U2): the card goes in as a drop on the caret's paragraph would; on a phone Overflow then closes. */
+  function useOverflowCard(cardId) {
+    if (!insertOverflowCard(cardId)) return;
+    if (window.innerWidth <= 640) toggleOverflowDrawer(false);
+  }
+
+  /** Stash the "Write a note…" field's text as a new card at the top; false when it was empty. */
+  function addOverflowNoteFromInput() {
+    var input = el('overflowInput');
+    var txt = input.value.trim();
+    if (!txt) return false;
+    activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: txt, createdAt: Date.now() });
+    input.value = '';
+    if (Audio) Audio.playSweep();
+    refreshStatsAndLabIndicators();
+    saveToStorage();
+    return true;
   }
 
   function insertOverflowCard(cardId) {
@@ -11629,13 +11663,13 @@
     });
     el('overflowAddForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var txt = el('overflowInput').value.trim();
-      if (!txt) return;
-      activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: txt, createdAt: Date.now() });
-      el('overflowInput').value = '';
-      if (Audio) Audio.playSweep();
-      refreshStatsAndLabIndicators();
-      saveToStorage();
+      addOverflowNoteFromInput();
+    });
+    el('overflowInput').addEventListener('keydown', function (ev) {
+      if (!isPlainEnter(ev) || ev.ctrlKey || ev.metaKey) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      addOverflowNoteFromInput();
     });
 
     if (el('overflowScratchpad')) {

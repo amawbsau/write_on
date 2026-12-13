@@ -93,7 +93,7 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
 
   // Insert top overflow card back
   Array.prototype.filter.call(doc.querySelectorAll('#overflowList .wo-card button'), function (b) {
-    return b.textContent === 'Insert into Draft';
+    return b.textContent === 'Use';
   })[0].click();
   assert.equal(doc.getElementById('overflowBadge').textContent, '3');
   assert.equal(App.getDoc().blocks.length, blockCountBeforeSweep);
