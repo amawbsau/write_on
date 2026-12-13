@@ -968,6 +968,13 @@ test('Midnight blue: a paragraph\'s take typed in the list shows in the paragrap
 test('The other themes keep the Lab guide and the takes\' buttons as they were', async function () {
   var s = await openSample('dark');
   try {
+    // "?? Suggest" is offered only when it has a take (writing help item 6, the owner's decision of
+    // 13 December 2026): offline there is no synonym for "cheapest", so an AI provider is set up.
+    await s.page.evaluate(function () {
+      var settings = window.WriteOnApp.getState().settings;
+      settings.provider = 'openai';
+      settings.apiKey = 'sk-takes-buttons-test';
+    });
     await openTakes(s.page);
     var kept = await box(s.page, '#altAddForm button, #altSettleBtn, #altBlindSettleBtn, #altMoreBtn');
     assert.deepEqual(kept.map(function (g) { return g.shown; }), [true, true, true, true, true]);

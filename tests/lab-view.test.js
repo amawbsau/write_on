@@ -451,3 +451,34 @@ test('a paragraph’s repeated openers are one rhythm card that asks each questi
   ignored[list[0].key] = true;
   assert.equal(Lab.worthALook(Lab.collect({ rhythm: rhythm }), BLOCKS, ignored).length, 1);
 });
+
+// Writing help, item 6 (issue #22): "Used often", the words and phrases used often across the
+// draft, are Lab questions in their own lens: one card each, placed at the first paragraph it is
+// in, carrying every paragraph so Show me can go to each, and never offering other words.
+test('each word or phrase used often is one card in its own lens, with Show me and every paragraph it is in', function () {
+  var repeats = [
+    { kind: 'word', words: 'garden', count: 3, blockIds: ['p2', 'p3'] },
+    { kind: 'phrase', words: 'net zero', count: 3, blockIds: ['p3'] }
+  ];
+  var list = Lab.worthALook(Lab.collect({ repeats: repeats }), BLOCKS, {});
+  assert.equal(list.length, 2);
+  assert.equal(list[0].lens, 'repeats');
+  assert.equal(list[0].kind, 'usedOften');
+  assert.equal(list[0].paragraph, 3);
+  assert.deepEqual(list[0].matches, ['garden']);
+  assert.deepEqual(list[0].blockIds, ['p2', 'p3']);
+  assert.equal(list[0].description, '“garden”: used 3 times, in ¶ 3 and 4. Is each one needed?');
+  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'used often is a question: never other words');
+  assert.equal(list[0].key, 'repeats:usedOften|p2|garden');
+  assert.match(Lab.legend(['repeats'])[0].text, /^Used often: /);
+  assert.equal(Lab.legend(['repeats'])[0].className, 'wo-lens-repeats');
+});
+
+test('used often ranks below every other question in the list', function () {
+  var list = Lab.worthALook(Lab.collect({
+    repeats: [{ kind: 'word', words: 'garden', count: 3, blockIds: ['p1'] }],
+    echo: [{ secondBlockId: 'p2', word: 'quiet' }],
+    lab: [{ kind: 'adverb', blockId: 'p3', match: 'quickly', severity: 'info' }]
+  }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens; }), ['echo', 'lab', 'repeats']);
+});
