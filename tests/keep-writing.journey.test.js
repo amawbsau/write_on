@@ -1,6 +1,6 @@
 'use strict';
 
-// Keep writing, slices K1 to K3 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
+// Keep writing, slices K1 to K5 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
 // each theme, the confetti shower appearing once when the goal is reached, and none when the
 // system asks for reduced motion; the chain calendar's layout, colours and focus. The log and the settings' wiring are in
 // tests/writing-log.e2e.test.js (jsdom).
@@ -525,4 +525,110 @@ test('a milestone is a small dot at the corner of its day in the calendar', asyn
   }
   assert.equal(await app.page.isVisible('#chainMilestoneLegend'), true);
   await app.context.close();
+});
+
+// Where you left off (slice K5): the caret back at the last edit, in focus, and the last line faint
+// along the bottom of the window, inside it on a phone, fading in unless reduced motion is asked for.
+
+/** Writes in a draft, opens another, then opens the first again. */
+async function leaveAndReturn(page, text) {
+  var first = await page.evaluate(function () { return window.WriteOnApp.getState().activeDocId; });
+  await write(page, text);
+  await page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
+  await saved(page);
+  await page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, first);
+}
+
+function leftOffBox(page) {
+  return page.evaluate(function () {
+    var note = document.getElementById('leftOffNote');
+    var r = note.getBoundingClientRect();
+    var active = document.activeElement;
+    var sel = window.getSelection();
+    var range = document.createRange();
+    if (active && active.classList.contains('wo-editable') && sel.rangeCount) {
+      range.selectNodeContents(active);
+      range.setEnd(sel.focusNode, sel.focusOffset);
+    }
+    var probe = document.createElement('span');
+    probe.style.color = 'var(--wo-ink)';
+    document.body.appendChild(probe);
+    var ink = getComputedStyle(probe).color;
+    probe.remove();
+    var s = getComputedStyle(note);
+    return {
+      display: s.display, opacity: Number(s.opacity), color: s.color, ink: ink,
+      transition: parseFloat(s.transitionDuration), pointerEvents: s.pointerEvents,
+      text: note.textContent,
+      left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+      focusInEditable: Boolean(active && active.classList.contains('wo-editable')),
+      caretOffset: range.toString().length, editableText: active ? active.textContent : ''
+    };
+  });
+}
+
+THEMES.forEach(function (theme) {
+  test('in ' + theme + ', a draft opens with the caret at the last edit and the last line faint in the ink colour', async function () {
+    var app = await openWith({ theme: theme, leftOff: true });
+    await leaveAndReturn(app.page, 'The tide turned. We rowed home');
+    await app.page.waitForTimeout(500);
+    var box = await leftOffBox(app.page);
+    assert.equal(box.focusInEditable, true, 'the caret is in the page, ready to write');
+    assert.equal(box.caretOffset, box.editableText.length, 'at the end of what was written');
+    assert.notEqual(box.display, 'none');
+    assert.match(box.text, /We rowed home/);
+    assert.equal(box.color, box.ink, 'the theme\'s ink');
+    assert.ok(box.opacity > 0.3 && box.opacity < 0.8, 'faint: ' + box.opacity);
+    assert.equal(box.pointerEvents, 'none', 'clicks go through it');
+    assert.ok(box.bottom <= box.innerHeight && box.left >= 0 && box.right <= box.innerWidth, 'inside the window');
+
+    await write(app.page, '.');
+    assert.equal((await leftOffBox(app.page)).display, 'none', 'writing puts it away');
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  });
+});
+
+test('on a phone, a long last line fits the screen', async function () {
+  var app = await openWith({ leftOff: true }, { viewport: PHONE });
+  await leaveAndReturn(app.page, 'Somewhere past the breakwater the long swell lifted the boat and set it down again and again until nobody spoke');
+  await app.page.waitForTimeout(500);
+  var box = await leftOffBox(app.page);
+  assert.notEqual(box.display, 'none');
+  assert.ok(box.left >= 16 - 0.5 && box.right <= box.innerWidth - 16 + 0.5, 'a 16 px gutter each side: ' + box.left + '..' + box.right);
+  assert.ok(box.bottom <= box.innerHeight);
+  await app.context.close();
+});
+
+test('after a reload the open draft starts at the last edit; off, it opens as before', async function () {
+  var app = await openWith({ leftOff: true });
+  await write(app.page, 'Rain on the slates');
+  await app.page.reload();
+  await app.page.waitForSelector('.wo-editable');
+  await app.page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  var box = await leftOffBox(app.page);
+  assert.equal(box.focusInEditable, true);
+  assert.equal(box.caretOffset, 'Rain on the slates'.length);
+  assert.match(box.text, /Rain on the slates/);
+  await app.context.close();
+
+  var off = await openWith({});
+  await leaveAndReturn(off.page, 'Rain on the slates');
+  var offBox = await leftOffBox(off.page);
+  assert.equal(offBox.display, 'none');
+  assert.equal(offBox.focusInEditable, false, 'opening a draft leaves the focus where it was, as before');
+  await off.context.close();
+});
+
+test('the last line fades in, and with reduced motion asked for it simply appears', async function () {
+  var moving = await openWith({ leftOff: true });
+  await leaveAndReturn(moving.page, 'Gulls');
+  assert.ok((await leftOffBox(moving.page)).transition > 0.1);
+  await moving.context.close();
+
+  var still = await openWith({ leftOff: true }, { reducedMotion: 'reduce' });
+  await leaveAndReturn(still.page, 'Gulls');
+  assert.ok((await leftOffBox(still.page)).transition < 0.001);
+  await still.context.close();
 });
