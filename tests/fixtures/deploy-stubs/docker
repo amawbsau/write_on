@@ -4,7 +4,20 @@
 echo "docker $*" >> "$STUB_LOG"
 if [ "$1" = compose ]; then
   shift
-  if [ "$1" = --project-directory ]; then shift 2; fi
+  project=.
+  if [ "$1" = --project-directory ]; then project=$2; shift 2; fi
+  # As real Compose does: COMPOSE_FILE comes from the environment, else from the project
+  # directory's .env, but its relative paths are resolved against the working directory.
+  files=${COMPOSE_FILE:-$(sed -n 's/^COMPOSE_FILE=//p' "$project/.env" 2>/dev/null | tail -n 1)}
+  oldifs=$IFS; IFS=:
+  for file in $files; do
+    case "$file" in /*) where=$file ;; *) where="$PWD/$file" ;; esac
+    if [ ! -e "$where" ]; then
+      echo "compose file \"$file\" set by COMPOSE_FILE environment variable is invalid: stat $where: no such file or directory" >&2
+      exit 1
+    fi
+  done
+  IFS=$oldifs
   case "$*" in
     "ps --format {{.State}} {{.Health}} server") echo "${STUB_STATE:-running healthy}" ;;
     "ps --format {{.State}} {{.Health}} pdf") echo "${STUB_STATE_PDF:-running healthy}" ;;
