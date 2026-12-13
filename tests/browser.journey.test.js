@@ -3613,3 +3613,46 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
     }
   }
 });
+
+// The Lab's counts (slice U7, the owner, 13 December): "1 of 1" broke over two lines in Midnight
+// blue's 280 px sidebar. A count stays on one line, inside its tile, in every theme and on a phone,
+// even a long one such as "12 of 140".
+test('the Lab\'s counts each stay on one line inside their tile, in every theme, on a desktop and a phone', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var screens = [TAKE_SCREENS[0], TAKE_SCREENS[2]];
+  for (var t = 0; t < themes.length; t += 1) {
+    for (var s = 0; s < screens.length; s += 1) {
+      var where = themes[t] + ' ' + screens[s].name;
+      var app = await openShorterTake(themes[t], screens[s].options);
+      try {
+        await app.page.keyboard.press('Escape');
+        var counts = await app.page.evaluate(function () {
+          function measure() {
+            return Array.prototype.map.call(document.querySelectorAll('.wo-lab-score'), function (tile) {
+              var value = tile.querySelector('.wo-lab-score-value');
+              var range = document.createRange();
+              range.selectNodeContents(value);
+              var lines = Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0; })
+                .map(function (r) { return Math.round(r.top); })
+                .filter(function (top, i, all) { return all.indexOf(top) === i; }).length;
+              var tileBox = tile.getBoundingClientRect();
+              var valueBox = range.getBoundingClientRect();
+              return { text: value.textContent, lines: lines, inside: valueBox.left >= tileBox.left - 0.5 && valueBox.right <= tileBox.right + 0.5 };
+            });
+          }
+          var shown = measure();
+          document.querySelector('.wo-lab-score-value').textContent = '12 of 140';
+          return shown.concat(measure().slice(0, 1));
+        });
+        assert.equal(counts[0].text, '1 of 1', where);
+        counts.forEach(function (c) {
+          assert.equal(c.lines, 1, where + ': "' + c.text + '" on one line');
+          assert.ok(c.inside, where + ': "' + c.text + '" inside its tile');
+        });
+        assert.deepEqual(app.errors, []);
+      } finally {
+        await app.context.close();
+      }
+    }
+  }
+});

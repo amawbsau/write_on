@@ -2150,8 +2150,26 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 /* The Lab (slice 9): three plain scores, the findings worth a look, then the rest folded away. */
 .wo-lab-scores {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
+  container-type: inline-size;
+}
+
+.wo-lab-score {
+  grid-column: span 2;
+}
+
+/* A count on one line (slice U7): "1 of 1" broke over two in Midnight blue's 280 px sidebar. Where
+ * the three tiles can't hold "12 of 140", the long sentences take the row and the other two share
+ * the row under it. */
+@container (max-width: 380px) {
+  .wo-lab-score {
+    grid-column: span 3;
+  }
+
+  .wo-lab-score:first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .wo-lab-score {
@@ -2165,6 +2183,7 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 }
 
 .wo-lab-score-value {
+  white-space: nowrap;
   font-size: 20px;
   font-weight: 700;
   color: var(--wo-ink);
