@@ -56,7 +56,6 @@ var M = {
   firstTakeMid: 50,
   cardSize: 15,
   cardLine: 22.5,
-  firstCardTop: 31.5,
   cardGap: 67.5, // three blank lines between Overflow cards
   lab: { width: 45, height: 25, centreX: 774, centreY: 950 },
   // Slice 15c, from the frames at 10, 80 and 236 s.
@@ -414,6 +413,9 @@ test('Midnight blue: Overflow cards are plain text, three blank lines apart, the
         size: parseFloat(cs.fontSize), line: parseFloat(cs.lineHeight), color: cs.color, cardTop: text.getBoundingClientRect().top,
         gap: cards[1].querySelector('.wo-card-text').getBoundingClientRect().top - text.getBoundingClientRect().bottom,
         headingMid: (hr.top + hr.bottom) / 2,
+        noteTop: document.getElementById('overflowAddForm').getBoundingClientRect().top,
+        noteBottom: document.getElementById('overflowAddForm').getBoundingClientRect().bottom,
+        headingBottom: hr.bottom,
         actions: visible(cards[0].querySelector('.wo-card-actions')),
         sub: visible(document.querySelector('#overflowDrawer .wo-drawer-sub')),
         squiggle: visible(document.querySelector('#overflowDrawer .wo-overflow-squiggle'))
@@ -422,7 +424,10 @@ test('Midnight blue: Overflow cards are plain text, three blank lines apart, the
     assert.equal(o.size, M.cardSize, 'card text size');
     near(o.line, M.cardLine, 0.1, 'card line');
     assert.equal(o.color, M.body, 'cards in the body ink');
-    near(o.cardTop - top, M.firstCardTop, 2, 'the first card just under the heading');
+    // U2: "Write a note…" sits between the heading and the cards (the owner types into Overflow here
+    // on the phone), so the first card is under the box rather than 31.5 px under the title line.
+    assert.ok(o.noteTop >= o.headingBottom && o.noteTop - o.headingBottom <= 24, '"Write a note…" just under the heading: ' + JSON.stringify(o));
+    assert.ok(o.cardTop >= o.noteBottom, 'the first card under it');
     near(o.gap, M.cardGap, 1, 'three blank lines between cards');
     near(o.headingMid - top, M.headingMid, 2, 'the heading level with the title');
     assert.equal(o.actions, false, 'a card\'s actions wait for the pointer');
@@ -442,7 +447,7 @@ test('Midnight blue: Overflow cards are plain text, three blank lines apart, the
   }
 });
 
-test('Midnight blue: Overflow is the cards only; "notes" on the hint line brings up the stash box and margin notes', async function () {
+test('Midnight blue: Overflow is "Write a note…" and the cards; "notes" on the hint line brings up the margin notes', async function () {
   var s = await openSample('jason-midnight');
   try {
     await focusMode(s.page);
@@ -454,7 +459,9 @@ test('Midnight blue: Overflow is the cards only; "notes" on the hint line brings
     });
     await s.page.waitForSelector('#overflowDrawer:not(.wo-hidden)');
     var parts = function () { return box(s.page, '#overflowAddForm, #overflowDrawer .wo-overflow-scratch-wrap'); };
-    assert.deepEqual((await parts()).map(function (p) { return p.shown; }), [false, false], 'neither shows at first');
+    var first = await parts();
+    assert.deepEqual(first.map(function (p) { return p.shown; }), [true, false], '"Write a note…" shows at first (U2), the margin notes wait');
+    assert.ok(first[0].bottom <= (await box(s.page, '#overflowList .wo-card'))[0].top, '"Write a note…" above the cards');
     var hint = await textBox(s.page, '#overflowDrawer .wo-mid-hint');
     near(hint.left, M.overflowHintLeft, 1, 'the hint stays where it was measured');
     var btn = (await box(s.page, '#overflowExtrasBtn'))[0];
@@ -464,9 +471,9 @@ test('Midnight blue: Overflow is the cards only; "notes" on the hint line brings
 
     await s.page.click('#overflowExtrasBtn');
     var shown = await parts();
-    assert.deepEqual(shown.map(function (p) { return p.shown; }), [true, true], '"notes" brings both up');
+    assert.deepEqual(shown.map(function (p) { return p.shown; }), [true, true], '"notes" brings the margin notes up');
     var card = (await box(s.page, '#overflowList .wo-card'))[0];
-    assert.ok(shown[0].top >= card.bottom, 'under the cards');
+    assert.ok(shown[1].top >= card.bottom, 'the margin notes under the cards');
     assert.equal((await box(s.page, '#overflowExtrasBtn'))[0].color, M.accent, 'lit while they are up');
     assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'overflowInput');
     await s.page.keyboard.type('Beans after the last frost.');
