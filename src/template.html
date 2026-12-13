@@ -131,6 +131,7 @@
           </button>
           <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
             <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd></kbd></button>
+            <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Outline panel: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Outline panel</span></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
             <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
@@ -607,6 +608,22 @@
             <div id="echoRadarList" class="wo-drawer-list"></div>
           </div>
         </details>
+      </aside>
+
+      <!-- Place 4: the outline beside the page (writing help item 10); the on-page Spine stays -->
+      <aside id="outlineDrawer" class="wo-drawer wo-hidden" aria-labelledby="outlineTitle">
+        <div class="wo-drawer-header">
+          <div>
+            <h2 id="outlineTitle">Outline</h2>
+            <p class="wo-drawer-sub">Each paragraph’s job: its first sentence. Flags ask a question; notes stay with this draft, not its .md file.</p>
+          </div>
+          <button id="closeOutlineBtn" class="wo-icon-btn" type="button" title="Close the outline" aria-label="Close the outline">×</button>
+        </div>
+        <ol id="outlineList" class="wo-outline-list" aria-label="Paragraphs and their jobs"></ol>
+        <div id="outlineOrphans" class="wo-outline-orphans wo-hidden">
+          <h3 class="wo-lab-section-title">Notes whose paragraph has gone</h3>
+          <ul id="outlineOrphanList" class="wo-outline-orphan-list"></ul>
+        </div>
       </aside>
     </div>
 
@@ -1615,6 +1632,11 @@
               <label for="settingBaseUrl">Ollama URL</label>
               <input id="settingBaseUrl" type="text" placeholder="http://localhost:11434" />
             </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingAiFeedbackOnly" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingAiFeedbackOnlyNote" />
+              <label for="settingAiFeedbackOnly">AI gives feedback only</label>
+            </div>
+            <p id="settingAiFeedbackOnlyNote" class="wo-setting-note">The AI points out and asks, and never offers wording: <code>??</code> gives only offline synonyms, the AI style review keeps its reasons without suggestions, and AI trims show what to cut and why.</p>
             <div id="aiTestRow" class="wo-setting-row wo-hidden">
               <button id="testAiBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
               <span id="testAiStatus" class="wo-setting-status"></span>

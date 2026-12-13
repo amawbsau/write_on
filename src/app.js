@@ -46,6 +46,8 @@
   var Snapshots = globalThis.WriteOnSnapshots;
   var Starter = globalThis.WriteOnStarter;
   var Notes = globalThis.WriteOnNotes;
+  var Outline = globalThis.WriteOnOutline;
+  var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -120,7 +122,9 @@
       // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
-      snapshotKeepDays: 0
+      snapshotKeepDays: 0,
+      // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
+      aiFeedbackOnly: false
     },
     writingLog: WritingLog.empty(),
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
@@ -172,6 +176,7 @@
     draftsOpen: false,
     overflowOpen: false,
     labOpen: false,
+    outlineOpen: false,
     labReport: null,
     labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     trimProposals: [],
@@ -480,6 +485,7 @@
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
+    state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
   }
 
   function phraseListIds() {
@@ -1663,7 +1669,7 @@
   }
 
   function syncOpenDrawersLayout() {
-    var openCount = (state.overflowOpen ? 1 : 0) + (state.labOpen ? 1 : 0);
+    var openCount = (state.overflowOpen ? 1 : 0) + (state.labOpen ? 1 : 0) + (state.outlineOpen ? 1 : 0);
     document.documentElement.setAttribute('data-open-drawers', String(openCount));
     if (el('minOverflowBtn')) {
       el('minOverflowBtn').classList.toggle('is-active', Boolean(state.overflowOpen));
@@ -2424,6 +2430,7 @@
     updateBudgetAndSessionUi(doc, stats);
 
     state.labReport = Core.analyzeLab(doc);
+    if (state.outlineOpen) renderOutlinePanel();
     var labCount = labWorthALook().length;
     el('labBadge').textContent = String(labCount);
     el('minLabCount').textContent = String(labCount);
@@ -6411,7 +6418,7 @@
   function suggestOffered(text, existing) {
     var clean = Core.stripMarkdownFormatting(String(text || '').trim());
     var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
-    return Alternatives.canSuggest(state.settings, offline);
+    return Alternatives.canSuggest(FeedbackOnly.wordingSettings(state.settings), offline);
   }
 
   async function triggerSuggestForCurrentAlt(steer, opts) {
@@ -6492,8 +6499,9 @@
     suggestBtn.disabled = true;
     suggestBtn.textContent = 'Thinking…';
     try {
-      var res = await Core.requestAiAlternatives({
-        provider: state.settings.provider,
+      var wording = FeedbackOnly.wordingSettings(state.settings);
+      var res = FeedbackOnly.alternatives(await Core.requestAiAlternatives({
+        provider: wording.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
@@ -6503,7 +6511,7 @@
         level: level,
         blockType: blockType,
         steer: steer || ''
-      }, aiTransport());
+      }, aiTransport()), state.settings);
       var alts = Core.filterDistinctAlternatives(
         res && Array.isArray(res.alternatives) ? res.alternatives : [],
         targetText,
@@ -7079,19 +7087,19 @@
       btn.textContent = 'Reviewing…';
     }
     try {
-      var res = await Core.requestAiStyleReview({
+      var res = FeedbackOnly.styleReview(await Core.requestAiStyleReview({
         provider: state.settings.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         blocks: doc.blocks,
         guideIds: state.activeStyleGuides
-      }, aiTransport());
+      }, aiTransport()), state.settings);
       res.draftKey = LabView.draftKey(doc, state.activeStyleGuides);
       state.styleReport = res;
       renderStyleGuidesSection();
       renderPageBlocks();
-      showToast('Editorial Desk refreshed (' + (res.source || 'offline') + ')');
+      showToast(['Editorial Desk refreshed (' + (res.source || 'offline') + ')', FeedbackOnly.droppedNote(res.dropped)].filter(Boolean).join('. '));
       return res;
     } catch (err) {
       showToast(err && err.message ? err.message : 'AI style review failed');
@@ -7932,20 +7940,20 @@
       return [];
     }
     try {
-      var res = await Core.requestAiTrims({
+      var res = FeedbackOnly.trims(await Core.requestAiTrims({
         provider: state.settings.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
         blocks: doc.blocks,
         targetPercent: pct
-      }, aiTransport());
+      }, aiTransport()), state.settings);
       state.trimProposals = res.proposals || [];
       renderTrimProposals();
       if (state.trimProposals.length === 0) {
         showToast('No trim candidates found for ' + pct + '% target');
       } else {
-        showToast('Prepared ' + state.trimProposals.length + ' trim cuts (' + res.source + ')');
+        showToast(['Prepared ' + state.trimProposals.length + ' trim cuts (' + res.source + ')', FeedbackOnly.droppedNote(res.dropped)].filter(Boolean).join('. '));
         if (openWalkthrough && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) markGuideTrim(pct);
       }
       return state.trimProposals;
@@ -8785,6 +8793,7 @@
         if (doc.meta.featureImageRef && !parsed.meta.featureImageRef) parsed.meta.featureImageRef = doc.meta.featureImageRef;
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
         Object.assign(parsed.meta, Brief.stored(doc.meta));
+        if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -10994,6 +11003,7 @@
       el('labToggleBtn').classList.remove('is-active');
       el('labToggleBtn').setAttribute('aria-pressed', 'false');
     }
+    if (state.overflowOpen) closeOutlineWhenNarrow();
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
     if (!state.overflowOpen) setOverflowExtras(false);
     el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
@@ -11027,6 +11037,7 @@
       el('overflowToggleBtn').classList.remove('is-active');
       el('overflowToggleBtn').setAttribute('aria-pressed', 'false');
     }
+    if (state.labOpen) closeOutlineWhenNarrow();
     el('labDrawer').classList.toggle('wo-hidden', !state.labOpen);
     el('labToggleBtn').classList.toggle('is-active', state.labOpen);
     el('labToggleBtn').setAttribute('aria-pressed', state.labOpen ? 'true' : 'false');
@@ -11036,6 +11047,147 @@
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
+  }
+
+  /*
+   * The outline beside the page (writing help item 10, src/outline.js): each paragraph's job, its
+   * flags and the author's one-line note. The on-page Spine view stays as it is (the owner's
+   * decision); this panel sits beside it. Notes live in doc.meta.paragraphNotes, which sync
+   * carries like the brief; they never go into the .md file.
+   */
+  function closeOutlineWhenNarrow() {
+    if (state.outlineOpen && window.innerWidth <= 960) toggleOutlineDrawer(false);
+  }
+
+  function toggleOutlineDrawer(force) {
+    state.outlineOpen = typeof force === 'boolean' ? force : !state.outlineOpen;
+    if (state.outlineOpen && window.innerWidth <= 960) {
+      if (state.labOpen) toggleLabDrawer(false);
+      if (state.overflowOpen) toggleOverflowDrawer(false);
+    }
+    el('outlineDrawer').classList.toggle('wo-hidden', !state.outlineOpen);
+    el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
+    syncOpenDrawersLayout();
+    if (state.outlineOpen) renderOutlinePanel();
+    return state.outlineOpen;
+  }
+
+  /** The outline of the active draft, with its notes relinked (and stored, when they moved). */
+  function draftOutline(doc) {
+    var blocks = Core.resolveCleanBlocks(doc).map(function (b) {
+      return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
+    });
+    var meta = ensureDocMeta(doc);
+    var out = Outline.build(blocks, meta.paragraphNotes);
+    if (out.changed) storeParagraphNotes(doc, out.notes);
+    return out;
+  }
+
+  function storeParagraphNotes(doc, notes) {
+    var meta = ensureDocMeta(doc);
+    if (notes.length) meta.paragraphNotes = notes;
+    else delete meta.paragraphNotes;
+    scheduleSave();
+  }
+
+  function outlineHeading(row) {
+    var li = document.createElement('li');
+    li.className = 'wo-outline-heading wo-outline-level-' + row.level;
+    li.textContent = row.text;
+    return li;
+  }
+
+  function showOutlineParagraph(blockId) {
+    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    if (!blockEl) return;
+    if (typeof blockEl.scrollIntoView === 'function') blockEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    focusBlock(blockId);
+  }
+
+  function outlineNoteInput(row) {
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'wo-outline-note';
+    input.maxLength = Outline.NOTE_LENGTH;
+    input.value = row.note;
+    input.placeholder = 'A one-line note…';
+    input.setAttribute('aria-label', 'Note for paragraph ' + row.number);
+    input.addEventListener('change', function () {
+      var doc = activeDoc();
+      storeParagraphNotes(doc, Outline.setNote(ensureDocMeta(doc).paragraphNotes, row, input.value));
+      input.value = Outline.cleanNote(input.value);
+    });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') input.blur();
+    });
+    return input;
+  }
+
+  function outlineParagraph(row) {
+    var li = document.createElement('li');
+    li.className = 'wo-outline-item' + (row.flags.length ? ' is-flagged' : '');
+    li.setAttribute('data-block-id', row.blockId);
+    var job = document.createElement('button');
+    job.type = 'button';
+    job.className = 'wo-outline-job';
+    job.title = 'Show this paragraph (' + row.words + ' words, ' + row.sentences + ' sentence' + (row.sentences === 1 ? '' : 's') + ')';
+    var num = document.createElement('span');
+    num.className = 'wo-outline-num';
+    num.textContent = '¶' + row.number;
+    job.appendChild(num);
+    job.appendChild(document.createTextNode(' ' + row.job));
+    job.addEventListener('click', function () { showOutlineParagraph(row.blockId); });
+    li.appendChild(job);
+    row.flags.forEach(function (f) {
+      var flag = document.createElement('p');
+      flag.className = 'wo-outline-flag';
+      flag.setAttribute('data-flag', f.id);
+      flag.textContent = f.text;
+      li.appendChild(flag);
+    });
+    li.appendChild(outlineNoteInput(row));
+    return li;
+  }
+
+  function outlineOrphan(note) {
+    var li = document.createElement('li');
+    li.className = 'wo-outline-orphan';
+    var text = document.createElement('span');
+    text.textContent = note.note;
+    var drop = document.createElement('button');
+    drop.type = 'button';
+    drop.className = 'wo-icon-btn';
+    drop.textContent = '×';
+    drop.setAttribute('aria-label', 'Remove the note “' + note.note + '”');
+    drop.addEventListener('click', function () {
+      var doc = activeDoc();
+      storeParagraphNotes(doc, Outline.removeNote(ensureDocMeta(doc).paragraphNotes, note));
+      renderOutlinePanel();
+    });
+    li.appendChild(text);
+    li.appendChild(drop);
+    return li;
+  }
+
+  /** The panel again; not while a note is being typed, which would lose the caret (its change redraws). */
+  function renderOutlinePanel() {
+    var doc = activeDoc();
+    var list = el('outlineList');
+    if (!doc || !state.outlineOpen || list.contains(document.activeElement)) return;
+    var out = draftOutline(doc);
+    list.innerHTML = '';
+    out.rows.forEach(function (row) {
+      list.appendChild(row.kind === 'heading' ? outlineHeading(row) : outlineParagraph(row));
+    });
+    if (!out.rows.some(function (r) { return r.kind === 'paragraph'; })) {
+      var empty = document.createElement('li');
+      empty.className = 'wo-empty-state';
+      empty.textContent = 'No paragraphs yet: the outline fills in as you write.';
+      list.appendChild(empty);
+    }
+    el('outlineOrphanList').innerHTML = '';
+    out.orphans.forEach(function (n) { el('outlineOrphanList').appendChild(outlineOrphan(n)); });
+    el('outlineOrphans').classList.toggle('wo-hidden', out.orphans.length === 0);
   }
 
   function populateModelSelect(provider) {
@@ -11156,6 +11308,7 @@
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
+    el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
@@ -12214,6 +12367,11 @@
     el('labToggleBtn').addEventListener('click', function () {
       toggleLabDrawer();
     });
+    el('outlinePanelBtn').addEventListener('click', function () { toggleOutlineDrawer(); });
+    el('closeOutlineBtn').addEventListener('click', function () { toggleOutlineDrawer(false); });
+    el('outlineList').addEventListener('focusout', function () {
+      setTimeout(function () { if (!el('outlineList').contains(document.activeElement)) renderOutlinePanel(); }, 0);
+    });
     el('closeLabBtn').addEventListener('click', function () {
       toggleLabDrawer(false);
     });
@@ -12358,6 +12516,10 @@
     });
     el('settingAudio').addEventListener('change', function (e) {
       state.settings.audio = e.target.checked;
+      saveSettings();
+    });
+    el('settingAiFeedbackOnly').addEventListener('change', function (e) {
+      state.settings.aiFeedbackOnly = e.target.checked;
       saveSettings();
     });
     el('settingSnapshotKeep').addEventListener('change', function (e) {
@@ -14167,6 +14329,8 @@
     toggleMinimalChrome: toggleMinimalChrome,
     toggleFramelessWindow: toggleFramelessWindow,
     toggleSpineView: toggleSpineView,
+    toggleOutlineDrawer: toggleOutlineDrawer,
+    refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,
     startEarPass: startEarPass,

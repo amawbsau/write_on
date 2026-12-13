@@ -7147,3 +7147,99 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-preview-part[data-over="true"] .wo-preview-count {
   font-weight: 600;
 }
+
+/* The outline beside the page (writing help item 10): each paragraph's job, its flags, its note */
+.wo-outline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-outline-heading {
+  font-weight: 700;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.wo-outline-level-3 {
+  font-weight: 600;
+  padding-left: 10px;
+}
+
+.wo-outline-item {
+  background: var(--wo-sheet);
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wo-outline-item.is-flagged {
+  border-left: 3px solid var(--wo-accent);
+}
+
+.wo-outline-job {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  font-family: var(--wo-editor-font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--wo-ink);
+  cursor: pointer;
+}
+
+.wo-outline-num {
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-outline-flag {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+}
+
+.wo-outline-note {
+  width: 100%;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+  font-size: 12.5px;
+  padding: 4px 8px;
+}
+
+.wo-outline-note:focus {
+  border-color: var(--wo-accent);
+}
+
+.wo-outline-orphan-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.wo-outline-orphan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-outline-job:hover {
+    color: var(--wo-accent);
+  }
+}
