@@ -1,6 +1,6 @@
 'use strict';
 
-// Keep writing, slices K1 to K5 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
+// Keep writing, slices K1 to K6 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
 // each theme, the confetti shower appearing once when the goal is reached, and none when the
 // system asks for reduced motion; the chain calendar's layout, colours and focus. The log and the settings' wiring are in
 // tests/writing-log.e2e.test.js (jsdom).
@@ -630,5 +630,96 @@ test('the last line fades in, and with reduced motion asked for it simply appear
   var still = await openWith({ leftOff: true }, { reducedMotion: 'reduce' });
   await leaveAndReturn(still.page, 'Gulls');
   assert.ok((await leftOffBox(still.page)).transition < 0.001);
+  await still.context.close();
+});
+
+// The starter (slice K6): three cards dealt on the page when asked, in a row on a desktop and one
+// above another on a phone, in the theme's colours; the first card takes the focus, and Esc gives
+// it back to the text.
+
+async function dealStarter(page) {
+  await page.click('#starterBtn');
+  await page.waitForSelector('#starterDeal:not(.wo-hidden)');
+}
+
+function starterBox(page) {
+  return page.evaluate(function () {
+    function colourOf(value) {
+      var probe = document.createElement('span');
+      probe.style.color = value;
+      document.body.appendChild(probe);
+      var c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    }
+    var deal = document.getElementById('starterDeal');
+    var cards = Array.prototype.map.call(document.querySelectorAll('#starterCards .wo-starter-card'), function (c) {
+      var r = c.getBoundingClientRect();
+      var s = getComputedStyle(c);
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, color: s.color, border: s.borderTopColor, transition: parseFloat(s.transitionDuration), pressed: c.getAttribute('aria-pressed') };
+    });
+    var active = document.activeElement;
+    return {
+      display: getComputedStyle(deal).display,
+      cards: cards,
+      ink: colourOf('var(--wo-ink)'),
+      accent: colourOf('var(--wo-accent)'),
+      hintColor: getComputedStyle(deal.querySelector('.wo-starter-hint')).color,
+      focusOnCard: Boolean(active && active.classList.contains('wo-starter-card')),
+      focusInEditable: Boolean(active && active.classList.contains('wo-editable')),
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth
+    };
+  });
+}
+
+THEMES.forEach(function (theme) {
+  test('in ' + theme + ', the starter deals three cards in a row in the ink colour; a picked card is outlined in the accent; Esc gives the focus back', async function () {
+    var app = await openWith({ theme: theme, starter: true });
+    await dealStarter(app.page);
+    var box = await starterBox(app.page);
+    assert.notEqual(box.display, 'none');
+    assert.equal(box.cards.length, 3);
+    assert.equal(box.focusOnCard, true, 'the first card has the focus');
+    assert.ok(Math.abs(box.cards[0].top - box.cards[2].top) < 1, 'in a row');
+    assert.ok(box.cards[0].right <= box.cards[1].left && box.cards[1].right <= box.cards[2].left);
+    box.cards.forEach(function (c) { assert.equal(c.color, box.ink, 'the theme\'s ink'); });
+    assert.equal(box.hintColor, box.ink, 'small text in the ink, for contrast');
+
+    await app.page.keyboard.press('Enter');
+    var picked = await starterBox(app.page);
+    assert.equal(picked.cards[0].pressed, 'true', 'Enter on a card picks it');
+    assert.equal(picked.cards[0].border, picked.accent);
+
+    await app.page.keyboard.press('Escape');
+    var away = await starterBox(app.page);
+    assert.equal(away.display, 'none');
+    assert.equal(away.focusInEditable, true, 'back in the text');
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  });
+});
+
+test('on a phone, the starter\'s cards stand one above another and fit the screen', async function () {
+  var app = await openWith({ starter: true }, { viewport: PHONE });
+  await app.page.evaluate(function () { document.getElementById('starterBtn').click(); });
+  await app.page.waitForSelector('#starterDeal:not(.wo-hidden)');
+  var box = await starterBox(app.page);
+  assert.equal(box.cards.length, 3);
+  assert.ok(box.cards[0].bottom <= box.cards[1].top && box.cards[1].bottom <= box.cards[2].top, 'stacked');
+  box.cards.forEach(function (c) { assert.ok(c.left >= 0 && c.right <= box.innerWidth, 'inside the screen'); });
+  assert.ok(box.scrollWidth <= box.innerWidth, 'no sideways scroll');
+  await app.context.close();
+});
+
+test('the starter\'s cards ease their outline, and with reduced motion asked for they do not', async function () {
+  var moving = await openWith({ starter: true });
+  await dealStarter(moving.page);
+  assert.ok((await starterBox(moving.page)).cards[0].transition > 0.1);
+  await moving.context.close();
+
+  var still = await openWith({ starter: true }, { reducedMotion: 'reduce' });
+  await dealStarter(still.page);
+  assert.ok((await starterBox(still.page)).cards[0].transition < 0.001);
   await still.context.close();
 });

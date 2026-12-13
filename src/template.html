@@ -130,6 +130,7 @@
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
             <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25 or 45 minutes"><span>Sprint…</span></button>
+            <button id="menuStarter" class="wo-menu-item wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page"><span>Give me a starter…</span></button>
             <div class="wo-menu-divider"></div>
             <div class="wo-menu-section-label">Insert</div>
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
@@ -300,8 +301,45 @@
         <div id="pageView" class="wo-page-sheet">
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
 
+          <!-- The starter (slice K6): three cards dealt on the page, only when asked -->
+          <section id="starterDeal" class="wo-starter wo-hidden" aria-labelledby="starterHeading">
+            <div class="wo-starter-head">
+              <h2 id="starterHeading" class="wo-starter-heading">Three to choose from. Pick one, or deal again.</h2>
+              <p class="wo-starter-hint">They go as soon as you type. Esc puts them away.</p>
+              <button id="starterCloseBtn" class="wo-icon-btn" type="button" aria-label="Put the starters away">×</button>
+            </div>
+            <div id="starterCards" class="wo-starter-cards" role="group" aria-label="Starters"></div>
+            <div id="starterDetail" class="wo-starter-detail wo-hidden">
+              <div id="starterAnswerBox" class="wo-starter-answer wo-hidden">
+                <label id="starterQuestion" for="starterAnswer" class="wo-starter-question"></label>
+                <input id="starterAnswer" class="wo-starter-input" type="text" autocomplete="off" />
+                <div class="wo-starter-row">
+                  <button id="starterTurnBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Turn my answer into a starter</button>
+                  <span id="starterAnswerNote" class="wo-starter-note">The example shows what an answer becomes; yours replaces it. Your answer is kept only if you keep the starter.</span>
+                </div>
+              </div>
+              <div class="wo-starter-parts">
+                <div><h3 id="starterLeadLabel" class="wo-starter-label">Angle</h3><p id="starterLead" class="wo-starter-lead"></p></div>
+                <div><h3 class="wo-starter-label">First line to rewrite</h3><p id="starterFirst" class="wo-starter-first"></p></div>
+                <div><h3 class="wo-starter-label">Shape</h3><p id="starterShape" class="wo-starter-shape"></p></div>
+              </div>
+              <div id="starterActions" class="wo-starter-row">
+                <button id="starterUseBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Use this: put the title in</button>
+                <button id="starterBothBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Title and first line</button>
+                <button id="starterKeepBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Keep for later</button>
+              </div>
+            </div>
+            <div class="wo-starter-row wo-starter-foot">
+              <button id="starterDealBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Deal again</button>
+              <button id="starterKeptBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-expanded="false" aria-controls="starterKeptList">Kept for later (0)</button>
+              <span class="wo-starter-note">Each deal mixes the built-in list, your unfinished drafts, the time of year and, usually, a question for you.</span>
+            </div>
+            <ul id="starterKeptList" class="wo-starter-kept wo-hidden" aria-label="Starters kept for later"></ul>
+          </section>
+
           <div class="wo-page-footer-actions">
             <button id="addParagraphBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">+ Add paragraph</button>
+            <button id="starterBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page">Starter</button>
             <span class="wo-hint-inline">
               Select text for <strong>+ Alt</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips options
             </span>
@@ -1394,6 +1432,11 @@
               <label for="settingLeftOff">Open drafts where you left off</label>
             </div>
             <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingStarter" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingStarterNote" />
+              <label for="settingStarter">Starter, from the page and the Tools menu</label>
+            </div>
+            <p id="settingStarterNote" class="wo-setting-note">Only when you ask: three things to write, from a built-in list, your unfinished drafts, the time of year and questions for you. Starters you keep stay on this device.</p>
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
               <legend>Ask about</legend>
