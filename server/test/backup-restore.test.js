@@ -113,3 +113,49 @@ test('restore.run with --replace keeps the database it replaced', function () {
   restoreProgram.run(env, [made.file, '--replace'], function (t) { out.push(t); });
   assert.match(out.join(''), /^Restored .*write_on\.sqlite from write_on-\d{8}T\d{6}Z\.wob; the database it replaced is kept as write_on\.sqlite\.replaced-\d{8}T\d{6}Z\. Start the server with the same drafts keys\.\n$/);
 });
+
+// The owner's upgrade and backup commands (deploy/deploy.sh) check each backup they make opens,
+// while the server runs: --check opens it and checks it as a restore would, replacing nothing.
+test('restore.run with --check opens a backup and checks it, and replaces nothing', function () {
+  var root = tempDir();
+  var dir = path.join(root, 'data');
+  var s = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
+  s.close();
+  var env = { WRITE_ON_DATA_DIR: dir, WRITE_ON_BACKUP_KEYS: h.newKey('b1'), WRITE_ON_BACKUP_DIR: path.join(root, 'b') };
+  var made = backupProgram.run(env, function () {}, new Date());
+  var before = fs.readdirSync(dir).sort();
+  var live = fs.readFileSync(path.join(dir, 'write_on.sqlite'));
+  var out = [];
+  var checked = restoreProgram.run(env, [made.file, '--check'], function (t) { out.push(t); });
+  assert.match(out.join(''), /^write_on-\d{8}T\d{6}Z\.wob opens with backup key "b1" and is a sound database \(schema \d+\)\. Nothing was replaced\.\n$/);
+  assert.ok(checked.schema > 0);
+  assert.deepEqual(fs.readdirSync(dir).sort(), before, 'nothing new in the data directory');
+  assert.ok(fs.readFileSync(path.join(dir, 'write_on.sqlite')).equals(live), 'the live database is untouched');
+});
+
+test('--check says why a backup does not open, and leaves no plain copy behind', async function () {
+  var root = tempDir();
+  var dir = path.join(root, 'data');
+  var s = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
+  s.close();
+  var env = { WRITE_ON_DATA_DIR: dir, WRITE_ON_BACKUP_KEYS: h.newKey('b1'), WRITE_ON_BACKUP_DIR: path.join(root, 'b') };
+  var made = backupProgram.run(env, function () {}, new Date());
+  var other = Object.assign({}, env, { WRITE_ON_BACKUP_KEYS: h.newKey('b1') });
+  var tmp = tempDir();
+  var wrongKey = await exec(RESTORE, [made.file, '--check'], Object.assign({ TMPDIR: tmp }, other));
+  assert.equal(wrongKey.code, 1);
+  assert.match(wrongKey.err, /could not be opened \(wrong key or damaged\)/);
+  var junk = path.join(root, 'junk.wob');
+  fs.writeFileSync(junk, 'not a backup');
+  var notBackup = await exec(RESTORE, [junk, '--check'], Object.assign({ TMPDIR: tmp }, env));
+  assert.equal(notBackup.code, 1);
+  assert.match(notBackup.err, /not a Write_On backup/);
+  var bytes = fs.readFileSync(made.file);
+  var unsound = require('../lib/backup.js').seal(Buffer.from('SQLite format 3\0 but nothing more'), require('../lib/encryption.js').parseKeys(env.WRITE_ON_BACKUP_KEYS, 'x'));
+  fs.writeFileSync(junk, unsound);
+  var damaged = await exec(RESTORE, [junk, '--check'], Object.assign({ TMPDIR: tmp }, env));
+  assert.equal(damaged.code, 1);
+  assert.match(damaged.err, /not a sound database/);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'no plain copy is left in the temporary folder');
+  assert.ok(bytes.length > 0);
+});
