@@ -58,6 +58,7 @@ async function openIpad(viewport, opts) {
     hasTouch: Boolean(o.touch),
     userAgent: o.ipados ? IPAD_UA : undefined
   });
+  if (o.init) await context.addInitScript(o.init);
   if (o.ipados) {
     await context.addInitScript(function () {
       Object.defineProperty(Navigator.prototype, 'platform', { get: function () { return 'MacIntel'; } });
@@ -328,38 +329,78 @@ var TOOLBAR_TAPS = [
   ['selMoreBtn', '••• opens the menu', function (o) { return o.text === 'Walking clears the head' && o.menu; }]
 ];
 
-TOOLBAR_TAPS.forEach(function (t) {
-  test('by touch on an iPad, tapping the selection toolbar\'s ' + t[1] + ', once', async function () {
-    var s = await openIpad(IPAD[0], { touch: true });
+// Slice T2: at Slide Over's 320 px and a phone's 390 px the toolbar wraps inside the viewport.
+var PHONE = { name: 'phone', width: 390, height: 844 };
+var TAP_SIZES = [IPAD[0], IPAD[7], PHONE];
+
+/** Select "clears" in "Walking clears the head", the only paragraph, so the toolbar shows. */
+function selectClears(page) {
+  return page.evaluate(function () {
+    var doc = window.WriteOnApp.getDoc();
+    doc.blocks = [window.WriteOnCore.createBlock('p', ['Walking clears the head'])];
+    window.WriteOnApp.switchDraft(doc.id);
+    var ed = document.querySelector('.wo-editable');
+    ed.focus();
+    var r = document.createRange();
+    r.setStart(ed.firstChild, 8);
+    r.setEnd(ed.firstChild, 14);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(r);
+  });
+}
+
+TAP_SIZES.forEach(function (vp) {
+  test('at ' + vp.width + ' px (' + vp.name + '), by touch, every selection toolbar button is on screen, on top and clear of the selection', async function () {
+    var s = await openIpad(vp, { touch: true });
     try {
-      await s.page.evaluate(function () {
-        var doc = window.WriteOnApp.getDoc();
-        doc.blocks = [window.WriteOnCore.createBlock('p', ['Walking clears the head'])];
-        window.WriteOnApp.switchDraft(doc.id);
-        var ed = document.querySelector('.wo-editable');
-        ed.focus();
-        var r = document.createRange();
-        r.setStart(ed.firstChild, 8);
-        r.setEnd(ed.firstChild, 14);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(r);
-      });
+      await selectClears(s.page);
       await s.page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
-      await s.page.tap('#' + t[0]);
-      await s.page.waitForTimeout(150);
-      var after = await s.page.evaluate(function () {
-        var doc = window.WriteOnApp.getDoc();
-        return {
-          text: doc.blocks.map(function (b) { return b.variants[0]; }).join('\n'),
-          swept: (doc.overflow || []).filter(function (o) { return o.text === 'clears'; }).length,
-          menu: !document.getElementById('contextMenu').classList.contains('wo-hidden')
-        };
+      var out = await s.page.evaluate(function () {
+        var W = window.innerWidth;
+        var H = window.innerHeight;
+        var bad = [];
+        var bar = document.getElementById('selectionToolbar').getBoundingClientRect();
+        document.querySelectorAll('#selectionToolbar button').forEach(function (b) {
+          var r = b.getBoundingClientRect();
+          var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H) bad.push(b.id + ' off screen ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
+          else if (!hit || hit.closest('button') !== b) bad.push(b.id + ' covered');
+        });
+        var sel = window.getSelection().getRangeAt(0).getBoundingClientRect();
+        var overlaps = bar.left < sel.right && sel.left < bar.right && bar.top < sel.bottom && sel.top < bar.bottom;
+        return { bad: bad, count: document.querySelectorAll('#selectionToolbar button').length, overlaps: overlaps };
       });
-      assert.ok(t[2](after), t[1] + ': ' + JSON.stringify(after));
+      assert.deepEqual(out, { bad: [], count: 8, overlaps: false });
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
     }
+  });
+});
+
+TAP_SIZES.forEach(function (vp) {
+  TOOLBAR_TAPS.forEach(function (t) {
+    test('by touch at ' + vp.width + ' px (' + vp.name + '), tapping the selection toolbar\'s ' + t[1] + ', once', async function () {
+        var s = await openIpad(vp, { touch: true });
+      try {
+        await selectClears(s.page);
+        await s.page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+        await s.page.tap('#' + t[0]);
+        await s.page.waitForTimeout(150);
+        var after = await s.page.evaluate(function () {
+          var doc = window.WriteOnApp.getDoc();
+          return {
+            text: doc.blocks.map(function (b) { return b.variants[0]; }).join('\n'),
+            swept: (doc.overflow || []).filter(function (o) { return o.text === 'clears'; }).length,
+            menu: !document.getElementById('contextMenu').classList.contains('wo-hidden')
+          };
+        });
+        assert.ok(t[2](after), t[1] + ': ' + JSON.stringify(after));
+        assert.deepEqual(s.errors, []);
+      } finally {
+        await s.context.close();
+      }
+    });
   });
 });
 
@@ -468,4 +509,80 @@ function spilledLabels(page) {
     }
     assert.deepEqual(failures, []);
   });
+});
+
+// Slice T2 (issue #63, the owner's Android screenshot of 13 December 2026): the phone's bottom bar
+// names its five places in one type, and sits directly on the on-screen keyboard.
+[IPAD[7], PHONE].forEach(function (vp) {
+  test('at ' + vp.width + ' px (' + vp.name + '), the bottom bar\'s five labels share one type', async function () {
+    var s = await openIpad(vp, { touch: true });
+    try {
+      var fonts = await s.page.evaluate(function () {
+        return Array.prototype.map.call(document.querySelectorAll('#mobileBar > button'), function (b) {
+          var cs = getComputedStyle(b);
+          return b.textContent.trim() + ': ' + [cs.fontSize, cs.fontWeight, cs.fontFamily].join(' ');
+        });
+      });
+      assert.equal(fonts.length, 5, fonts.join('; '));
+      var type = fonts[0].replace(/^[^:]*: /, '');
+      assert.deepEqual(fonts.filter(function (f) { return f.indexOf(': ' + type) === -1; }), [], 'all in ' + type);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('the viewport asks Chromium on Android to resize the page for the keyboard, so nothing else lifts the bar', async function () {
+  var s = await openIpad(PHONE, { touch: true });
+  try {
+    var content = await s.page.getAttribute('meta[name="viewport"]', 'content');
+    assert.match(content, /(^|,)\s*interactive-widget=resizes-content\s*(,|$)/);
+    assert.match(content, /viewport-fit=cover/);
+  } finally {
+    await s.context.close();
+  }
+});
+
+/** A stand-in visual viewport the test moves, as the keyboard would: Chromium's own can't be shrunk alone. */
+function fakeVisualViewport() {
+  var vv = new EventTarget();
+  vv.offsetTop = 0;
+  vv.scale = 1;
+  Object.defineProperty(vv, 'height', { get: function () { return vv.h === undefined ? window.innerHeight : vv.h; } });
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: function () { return vv; } });
+}
+
+/** Move the stand-in visual viewport to `h` px tall and report where the bar's foot is. */
+function keyboardTo(page, h) {
+  return page.evaluate(function (height) {
+    window.visualViewport.h = height === null ? undefined : height;
+    window.visualViewport.dispatchEvent(new Event('resize'));
+    var r = document.getElementById('mobileBar').getBoundingClientRect();
+    return { barBottom: Math.round(r.bottom), innerHeight: window.innerHeight };
+  }, h);
+}
+
+test('on an iPad in Slide Over, the bottom bar sits on the keyboard while it is open and at the foot once it closes', async function () {
+  var s = await openIpad(IPAD[7], { touch: true, init: fakeVisualViewport });
+  try {
+    assert.deepEqual(await keyboardTo(s.page, 1024 - 398), { barBottom: 626, innerHeight: 1024 });
+    assert.deepEqual(await keyboardTo(s.page, null), { barBottom: 1024, innerHeight: 1024 });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('on an Android phone, where the keyboard resizes the page, the bottom bar sits on it with no gap', async function () {
+  var s = await openIpad(PHONE, { touch: true, init: fakeVisualViewport });
+  try {
+    await s.page.setViewportSize({ width: 390, height: 844 - 300 });
+    assert.deepEqual(await keyboardTo(s.page, null), { barBottom: 544, innerHeight: 544 });
+    await s.page.setViewportSize({ width: 390, height: 844 });
+    assert.deepEqual(await keyboardTo(s.page, null), { barBottom: 844, innerHeight: 844 });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
 });

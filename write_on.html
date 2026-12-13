@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light" data-font="serif" data-hl="squiggle" data-chrome="full" data-writeon="on">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -2265,9 +2265,13 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 }
 
 /* Floating Selection Toolbar */
+/* Slice T2: never wider than the viewport less its 12 px gutters; on a narrow screen it wraps. */
 .wo-float-toolbar {
   position: fixed;
   display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   align-items: center;
   gap: 3px;
   padding: 4px 6px;
@@ -4946,6 +4950,7 @@ html[data-high-contrast="on"] select:focus-visible {
     min-height: 44px;
     max-width: 96px;
     padding: 0 4px;
+    font: 600 12px var(--wo-font-sans);
   }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
@@ -14541,7 +14546,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * Write_On Toolbar
  * Pure decisions behind the toolbar (docs/reviews/2026-12-11-ui-slices.md, slice 3): what the
  * word pill says and how full its meter is towards the target, and whether the File menu offers
- * the system share sheet.
+ * the system share sheet; and (slice T2, issue #63) where a floating toolbar goes and how far the
+ * on-screen keyboard lifts the phone's bottom bar.
  */
 (function (root) {
   'use strict';
@@ -14569,7 +14575,51 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Boolean(nav) && typeof nav.share === 'function';
   }
 
-  var WriteOnToolbar = { wordPill: wordPill, canShare: canShare };
+  var GUTTER = 12;
+
+  /** A measured size, or `fallback` where it is missing or zero. */
+  function sizeOr(value, fallback) {
+    return Number(value) > 0 ? Number(value) : fallback;
+  }
+
+  /**
+   * Where a floating node of `size` ({ width, height }) goes beside `rect` (the selection or its
+   * anchor) in a viewport of `view` ({ width, height }): from the rect's left edge, kept inside the
+   * 12 px gutters; above it (by its own height) when `preferAbove` and there is room, else below,
+   * risen to stay on screen near the foot. Returns { left, top } in whole pixels.
+   */
+  function floatingPosition(rect, size, view, preferAbove) {
+    var s = size || {};
+    var v = view || {};
+    var width = sizeOr(s.width, 320);
+    var height = sizeOr(s.height, 34);
+    var vw = sizeOr(v.width, 1024);
+    var vh = sizeOr(v.height, 768);
+    var left = Math.max(GUTTER, Math.min(rect.left, vw - width - GUTTER));
+    var top = preferAbove ? rect.top - height - 8 : rect.bottom + 8;
+    if (top < 60) top = rect.bottom + 8;
+    if (top + 220 > vh && !preferAbove) top = Math.max(60, vh - 260);
+    return { left: Math.round(left), top: Math.round(top) };
+  }
+
+  /**
+   * How far the on-screen keyboard covers the layout viewport's foot: the window's height less the
+   * visual viewport's bottom edge. Where the keyboard resizes the page itself (Chromium on Android,
+   * with `interactive-widget=resizes-content`), the two match and nothing is added; iPad Safari
+   * shrinks only the visual viewport, so the bar rises by the keyboard's height.
+   */
+  function keyboardOffset(innerHeight, visualViewport) {
+    if (!visualViewport) return 0;
+    var bottom = (Number(visualViewport.height) || 0) + (Number(visualViewport.offsetTop) || 0);
+    return Math.max(0, Math.round((Number(innerHeight) || 0) - bottom));
+  }
+
+  var WriteOnToolbar = {
+    wordPill: wordPill,
+    canShare: canShare,
+    floatingPosition: floatingPosition,
+    keyboardOffset: keyboardOffset
+  };
 
   root.WriteOnToolbar = WriteOnToolbar;
   if (typeof module !== 'undefined' && module.exports) {
@@ -22236,15 +22286,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   function positionFloatingElement(node, rect, preferAbove) {
     if (!node || !rect) return;
-    var vw = window.innerWidth || 1024;
-    var vh = window.innerHeight || 768;
-    var width = node.offsetWidth || 320;
-    var left = Math.max(12, Math.min(rect.left, vw - width - 12));
-    var top = preferAbove ? rect.top - 42 : rect.bottom + 8;
-    if (top < 60) top = rect.bottom + 8;
-    if (top + 220 > vh && !preferAbove) top = Math.max(60, vh - 260);
-    node.style.left = Math.round(left) + 'px';
-    node.style.top = Math.round(top) + 'px';
+    // Measured from the left edge: a fixed node's shrink-to-fit width narrows where it was last put.
+    node.style.left = '0px';
+    var size = { width: node.offsetWidth, height: node.offsetHeight };
+    var view = { width: window.innerWidth, height: window.innerHeight };
+    var at = Toolbar.floatingPosition(rect, size, view, preferAbove);
+    node.style.left = at.left + 'px';
+    node.style.top = at.top + 'px';
   }
 
   function isRangeEndAtStartOfEditable(editable, range) {
@@ -30977,9 +31025,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
     if (typeof window !== 'undefined' && window.visualViewport) {
       var updateKeyboardOffset = function () {
-        var vv = window.visualViewport;
-        var winH = window.innerHeight || 0;
-        var kbOffset = Math.max(0, Math.round(winH - (vv.height + (vv.offsetTop || 0))));
+        var kbOffset = Toolbar.keyboardOffset(window.innerHeight, window.visualViewport);
         document.documentElement.style.setProperty('--wo-kb-offset', kbOffset + 'px');
       };
       window.visualViewport.addEventListener('resize', updateKeyboardOffset);

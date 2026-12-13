@@ -2514,15 +2514,13 @@
 
   function positionFloatingElement(node, rect, preferAbove) {
     if (!node || !rect) return;
-    var vw = window.innerWidth || 1024;
-    var vh = window.innerHeight || 768;
-    var width = node.offsetWidth || 320;
-    var left = Math.max(12, Math.min(rect.left, vw - width - 12));
-    var top = preferAbove ? rect.top - 42 : rect.bottom + 8;
-    if (top < 60) top = rect.bottom + 8;
-    if (top + 220 > vh && !preferAbove) top = Math.max(60, vh - 260);
-    node.style.left = Math.round(left) + 'px';
-    node.style.top = Math.round(top) + 'px';
+    // Measured from the left edge: a fixed node's shrink-to-fit width narrows where it was last put.
+    node.style.left = '0px';
+    var size = { width: node.offsetWidth, height: node.offsetHeight };
+    var view = { width: window.innerWidth, height: window.innerHeight };
+    var at = Toolbar.floatingPosition(rect, size, view, preferAbove);
+    node.style.left = at.left + 'px';
+    node.style.top = at.top + 'px';
   }
 
   function isRangeEndAtStartOfEditable(editable, range) {
@@ -11255,9 +11253,7 @@
 
     if (typeof window !== 'undefined' && window.visualViewport) {
       var updateKeyboardOffset = function () {
-        var vv = window.visualViewport;
-        var winH = window.innerHeight || 0;
-        var kbOffset = Math.max(0, Math.round(winH - (vv.height + (vv.offsetTop || 0))));
+        var kbOffset = Toolbar.keyboardOffset(window.innerHeight, window.visualViewport);
         document.documentElement.style.setProperty('--wo-kb-offset', kbOffset + 'px');
       };
       window.visualViewport.addEventListener('resize', updateKeyboardOffset);

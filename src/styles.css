@@ -2051,9 +2051,13 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 }
 
 /* Floating Selection Toolbar */
+/* Slice T2: never wider than the viewport less its 12 px gutters; on a narrow screen it wraps. */
 .wo-float-toolbar {
   position: fixed;
   display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   align-items: center;
   gap: 3px;
   padding: 4px 6px;
@@ -4732,6 +4736,7 @@ html[data-high-contrast="on"] select:focus-visible {
     min-height: 44px;
     max-width: 96px;
     padding: 0 4px;
+    font: 600 12px var(--wo-font-sans);
   }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
