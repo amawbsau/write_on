@@ -3409,7 +3409,15 @@ async function openShorterTake(theme, options, font) {
   });
   await page.waitForSelector('#altPopover:not(.wo-hidden) .wo-alt-option-textarea');
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
+  await settled(page);
   return { context: context, page: page, errors: errors };
+}
+
+/** Wait until no transition is running: colours read mid-fade (the theme fades in at load) are neither. */
+function settled(page) {
+  return page.evaluate(function () {
+    return Promise.all(document.getAnimations().map(function (a) { return a.finished.catch(function () {}); })).then(function () { return true; });
+  });
 }
 
 /** Where the takes sit: each row, its textarea and its lines, and the scope tabs above them. */
@@ -3500,6 +3508,7 @@ test('every button takes its text colour from the theme, in every theme, keeping
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {
+      await settled(app.page);
       var look = await app.page.evaluate(function () {
         var probe = document.createElement('style');
         probe.textContent = ':where(button) { color: rgb(1, 2, 3); }';
@@ -3564,6 +3573,7 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
       await app.page.focus('#labFindingsList .wo-btn-outline');
       await app.page.keyboard.press('Shift+Tab');
       await app.page.keyboard.press('Tab');
+      await settled(app.page);
       var look = await app.page.evaluate(function () {
         var css = getComputedStyle(document.documentElement);
         function rgba(c) { var v = (c.match(/[\d.]+/g) || []).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; }
