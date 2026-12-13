@@ -10,3 +10,4 @@
 | [0006](0006-a-hosted-multi-user-write-on.md) | A hosted, multi-user Write_On: its own server, passkeys, drafts encrypted at rest, every save kept |
 | [0007](0007-run-each-check-once.md) | Each check runs once: Checks once per pull request head, the jsdom journeys once under coverage, a smoke set on the built page |
 | [0008](0008-notes-in-pandoc-markdown.md) | Side notes, margin notes, new thoughts and full-width blocks live in the working .md as Pandoc Markdown; older files read exactly as before |
+| [0009](0009-every-snapshot-kept-older-ones-in-indexeddb.md) | Every Time-Lapse snapshot is kept: the recent thirty with the draft, older ones in an IndexedDB archive; an optional time limit; a warning before storage is full |

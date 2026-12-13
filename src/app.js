@@ -43,6 +43,7 @@
   var Milestones = globalThis.WriteOnMilestones;
   var LeftOff = globalThis.WriteOnLeftOff;
   var TodaysInk = globalThis.WriteOnTodaysInk;
+  var Snapshots = globalThis.WriteOnSnapshots;
   var Starter = globalThis.WriteOnStarter;
   var Notes = globalThis.WriteOnNotes;
 
@@ -117,7 +118,9 @@
       // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
       jargonGlossary: [],
       // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
-      readAloudVoice: ''
+      readAloudVoice: '',
+      // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
+      snapshotKeepDays: 0
     },
     writingLog: WritingLog.empty(),
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
@@ -147,6 +150,15 @@
     walkthroughLabel: '',
     earState: { active: false, playing: false, speed: 1.0, cues: [], currentIndex: 0, stumbles: [], timerId: null },
     timelapsePreviewBlocks: null,
+    // Compare with an earlier snapshot (writing help item 8, ADR 0009): each draft's archive of
+    // older snapshots as read (a promise), one archive write at a time, the storage warnings
+    // given this session, the drafts with a Start of session snapshot, and whether Compare is on.
+    snapshotArchives: {},
+    snapshotQueue: Promise.resolve(),
+    storageWarned: {},
+    sessionStarted: {},
+    timelapseSnapshots: [],
+    timelapseCompare: false,
     blindState: null,
     sessionTouchedBlocks: {},
     startOfDayChecked: {},
@@ -294,6 +306,18 @@
     });
   }
 
+  function idbDelete(key) {
+    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
+    return openIdb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('IndexedDB delete failed')); };
+      });
+    });
+  }
+
   function settingsForPersistence() {
     var safe = JSON.parse(JSON.stringify(state.settings || {}));
     safe.apiKey = '';
@@ -378,6 +402,7 @@
       showSave('failed', 'Save failed — click to retry', 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.');
       return false;
     }
+    warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
     var localOk = false;
     var idbOk = false;
@@ -454,6 +479,7 @@
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
+    state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
   }
 
   function phraseListIds() {
@@ -1436,22 +1462,127 @@
     return doc.meta;
   }
 
-  /** A Time-Lapse snapshot of the draft; one that matches the last is skipped unless `keepSame`. */
+  /**
+   * A Time-Lapse snapshot of the draft as it is live (not a snapshot being previewed); one that
+   * matches the last is skipped unless `keepSame`. Every snapshot is kept (writing help item 8,
+   * ADR 0009): past the recent ones, the oldest move to this device's archive.
+   */
   function recordHistorySnapshot(label, keepSame) {
     var doc = activeDoc();
     if (!doc) return;
     var meta = ensureDocMeta(doc);
-    var blocksJson = JSON.stringify(doc.blocks);
+    var live = state.timelapsePreviewBlocks || doc.blocks;
+    var blocksJson = JSON.stringify(live);
     var last = meta.historySnapshots.length ? meta.historySnapshots[meta.historySnapshots.length - 1] : null;
     if (!keepSame && last && last.blocksJson === blocksJson) return;
     meta.historySnapshots.push({
       id: Core.nextId('hist'),
       label: label || 'Edit milestone',
       timestamp: Date.now(),
-      words: Core.computeDocumentStats(doc).activeWords,
+      words: Core.computeDocumentStats({ blocks: live, meta: meta }).activeWords,
       blocksJson: blocksJson
     });
-    if (meta.historySnapshots.length > 30) meta.historySnapshots.shift();
+    archiveOldSnapshots(doc);
+  }
+
+  /* Each draft's archive of older snapshots, in IndexedDB beside the recovery copy (ADR 0009). */
+
+  function snapshotArchiveRead(docId) {
+    return idbGet(Snapshots.archiveKey(docId)).then(Snapshots.parse);
+  }
+
+  /** The draft's archived snapshots, read once and then kept in memory. */
+  function loadSnapshotArchive(docId) {
+    if (!state.snapshotArchives[docId]) {
+      state.snapshotArchives[docId] = snapshotArchiveRead(docId);
+    }
+    return state.snapshotArchives[docId];
+  }
+
+  /** One archive write at a time, so two never read the same old list. */
+  function queueSnapshotWork(work) {
+    state.snapshotQueue = state.snapshotQueue.then(work, work);
+    return state.snapshotQueue;
+  }
+
+  function writeSnapshotArchive(docId, list) {
+    return idbPut(Snapshots.archiveKey(docId), Snapshots.serialize(list)).then(function () {
+      state.snapshotArchives[docId] = Promise.resolve(list);
+      return list;
+    });
+  }
+
+  /**
+   * Snapshots past the recent ones go to the archive, and leave the draft only once written there.
+   * Where the archive can't be written they stay with the draft: none is dropped, and the writer is told once.
+   */
+  function archiveOldSnapshots(doc) {
+    if (!Snapshots.overflow(doc.meta.historySnapshots).archive.length) return state.snapshotQueue;
+    return queueSnapshotWork(function () {
+      var moving = Snapshots.overflow(doc.meta.historySnapshots).archive;
+      if (!moving.length) return null;
+      return loadSnapshotArchive(doc.id).then(function (archived) {
+        return writeSnapshotArchive(doc.id, Snapshots.merge(archived, moving));
+      }).then(function () {
+        doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, moving);
+        scheduleSave();
+        checkStorageSpace();
+      }, function () {
+        state.snapshotArchives[doc.id] = null;
+        warnOnce('archive', 'Older snapshots can’t be moved to this device’s database, so they stay with the draft. Nothing is dropped, but storage may fill: you can set a time limit for snapshots in Settings.');
+      });
+    });
+  }
+
+  /** Every snapshot of the draft, archived and recent, oldest first. */
+  function allSnapshotsOf(doc, archived) {
+    return Snapshots.merge(archived, ensureDocMeta(doc).historySnapshots);
+  }
+
+  function warnOnce(kind, message) {
+    if (!message || state.storageWarned[kind]) return;
+    state.storageWarned[kind] = true;
+    showToast(message);
+  }
+
+  /** A warning before the browser's storage for the page is full, where the browser can say how full it is. */
+  function checkStorageSpace() {
+    var storage = typeof navigator !== 'undefined' ? navigator.storage : null;
+    if (!storage || typeof storage.estimate !== 'function') return Promise.resolve(0);
+    return storage.estimate().then(function (est) {
+      var percent = Snapshots.fullness(est.usage, est.quota);
+      warnOnce('device', Snapshots.fullWarning(percent, 'device'));
+      return percent;
+    }, function () { return 0; });
+  }
+
+  /** The optional time limit (Settings): older snapshots go, from the draft and its archive; the newest stays. */
+  function applySnapshotLimit() {
+    var days = state.settings.snapshotKeepDays;
+    if (!days) return Promise.resolve(false);
+    var now = Date.now();
+    return Promise.all(state.docs.map(function (doc) {
+      return queueSnapshotWork(function () {
+        return loadSnapshotArchive(doc.id).then(function (archived) {
+          var kept = Snapshots.prune(allSnapshotsOf(doc, archived), days, now);
+          var gone = Snapshots.without(allSnapshotsOf(doc, archived), kept);
+          if (!gone.length) return false;
+          doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, gone);
+          var left = Snapshots.without(archived, gone);
+          return (left.length === archived.length ? Promise.resolve() : writeSnapshotArchive(doc.id, left)).then(function () { return true; });
+        });
+      });
+    })).then(function (changed) {
+      if (changed.indexOf(true) !== -1) saveToStorage();
+      return changed.indexOf(true) !== -1;
+    });
+  }
+
+  function forgetSnapshotArchive(docId) {
+    delete state.snapshotArchives[docId];
+    return queueSnapshotWork(function () {
+      return idbDelete(Snapshots.archiveKey(docId)).catch(function () {});
+    });
   }
 
   /**
@@ -1467,7 +1598,20 @@
     state.startOfDayChecked[doc.id] = day;
     if (TodaysInk.needsStartOfDay(ensureDocMeta(doc).historySnapshots, day)) {
       recordHistorySnapshot(TodaysInk.START_LABEL, true);
+      state.sessionStarted[doc.id] = true;
     }
+    ensureStartOfSession(doc);
+  }
+
+  /**
+   * Before the first change in each writing session (this page's life), a "Start of session"
+   * snapshot, so the session's work can be compared (writing help item 8). A Start of day taken
+   * at the same change stands for it.
+   */
+  function ensureStartOfSession(doc) {
+    if (state.sessionStarted[doc.id]) return;
+    state.sessionStarted[doc.id] = true;
+    recordHistorySnapshot(Snapshots.SESSION_LABEL, true);
   }
 
   /** Today's Ink: { [blockId]: true } for each paragraph of the open draft changed today. */
@@ -8450,26 +8594,36 @@
     var doc = activeDoc();
     if (!doc) return false;
     recordHistorySnapshot('Current milestone');
-    var meta = ensureDocMeta(doc);
     state.timelapsePreviewBlocks = JSON.parse(JSON.stringify(doc.blocks));
-    var snaps = meta.historySnapshots;
-    var bar = el('timelapseBar');
-    var range = el('timelapseRange');
-    if (bar && range) {
-      range.min = '0';
-      range.max = String(Math.max(0, snaps.length - 1));
-      range.value = String(Math.max(0, snaps.length - 1));
-      bar.classList.remove('wo-hidden');
-      previewTimelapseAt(snaps.length - 1);
-    }
+    state.timelapseSnapshots = allSnapshotsOf(doc, []);
+    el('timelapseBar').classList.remove('wo-hidden');
+    showTimelapseSnapshots(null);
+    state.timelapseReady = loadSnapshotArchive(doc.id).then(function (archived) {
+      if (!state.timelapsePreviewBlocks || activeDoc() !== doc) return false;
+      var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
+      state.timelapseSnapshots = allSnapshotsOf(doc, archived);
+      showTimelapseSnapshots(shown);
+      return true;
+    }, function () { return false; });
     return true;
+  }
+
+  /** The scrubber over every snapshot, on `shown` (or the newest). */
+  function showTimelapseSnapshots(shown) {
+    var snaps = state.timelapseSnapshots;
+    var at = shown ? snaps.indexOf(shown) : -1;
+    var index = at === -1 ? snaps.length - 1 : at;
+    var range = el('timelapseRange');
+    range.min = '0';
+    range.max = String(Math.max(0, snaps.length - 1));
+    range.value = String(Math.max(0, index));
+    previewTimelapseAt(index);
   }
 
   function previewTimelapseAt(index) {
     var doc = activeDoc();
-    if (!doc) return false;
-    var meta = ensureDocMeta(doc);
-    var snaps = meta.historySnapshots || [];
+    if (!doc || !state.timelapsePreviewBlocks) return false;
+    var snaps = state.timelapseSnapshots;
     if (!snaps.length) return false;
     var idx = Math.max(0, Math.min(Number(index) || 0, snaps.length - 1));
     var snap = snaps[idx];
@@ -8478,11 +8632,100 @@
     } catch (_) {
       return false;
     }
-    if (el('timelapseLabel')) {
-      el('timelapseLabel').textContent =
-        'Snapshot ' + (idx + 1) + '/' + snaps.length + ': ' + snap.label + ' (' + snap.words + 'w)';
-    }
+    el('timelapseRange').value = String(idx);
+    el('timelapseLabel').textContent = Snapshots.caption(snap, idx, snaps.length, Date.now());
     renderPageBlocks();
+    if (state.timelapseCompare) renderTimelapseCompare();
+    return true;
+  }
+
+  /** The measures the then-and-now table shows, of the draft with `blocks`. */
+  function draftMeasures(doc, blocks) {
+    var draft = { id: doc.id, blocks: blocks, meta: doc.meta, overflow: [] };
+    var stats = Core.computeDocumentStats(draft);
+    var reading = Readability.measure(bodyParagraphs(draft));
+    return {
+      words: stats.activeWords,
+      sentences: reading.sentences,
+      average: reading.average,
+      ease: reading.sentences ? reading.ease : null,
+      findings: Core.analyzeLab(draft).findings.length
+    };
+  }
+
+  /** A paragraph's text as it reads: its shown take, alternatives settled, ghosts and notes left out. */
+  function compareText(block) {
+    return Core.stripMarkdownFormatting(Core.resolveInlineClean(Snapshots.shownText(block)));
+  }
+
+  /**
+   * Compare (writing help item 8): the snapshot shown against the draft now, a then-and-now table
+   * and each paragraph word by word, words taken out struck through and words put in marked.
+   */
+  function renderTimelapseCompare() {
+    var doc = activeDoc();
+    var now = state.timelapsePreviewBlocks;
+    var rows = Snapshots.compareBlocks(doc.blocks, now, compareText);
+    el('timelapseCompareSummary').textContent = Snapshots.summary(rows);
+    var body = el('timelapseCompareTable');
+    body.innerHTML = '';
+    Snapshots.thenAndNow(draftMeasures(doc, doc.blocks), draftMeasures(doc, now)).forEach(function (r) {
+      var tr = document.createElement('tr');
+      var th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = r.label;
+      tr.appendChild(th);
+      [r.then, r.now, r.change].forEach(function (text) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    var list = el('timelapseCompareText');
+    list.innerHTML = '';
+    var tags = { same: 'span', del: 'del', add: 'ins' };
+    rows.filter(function (r) { return r.status !== 'same'; }).forEach(function (r) {
+      var p = document.createElement('p');
+      p.className = 'wo-compare-' + r.status;
+      r.parts.forEach(function (part, i) {
+        if (i) p.appendChild(document.createTextNode(' '));
+        var node = document.createElement(tags[part.type]);
+        node.textContent = part.text;
+        p.appendChild(node);
+      });
+      list.appendChild(p);
+    });
+  }
+
+  function setTimelapseCompare(on) {
+    state.timelapseCompare = Boolean(on);
+    el('timelapseCompareBtn').setAttribute('aria-pressed', String(state.timelapseCompare));
+    el('timelapseCompare').classList.toggle('wo-hidden', !state.timelapseCompare);
+    if (state.timelapseCompare && state.timelapsePreviewBlocks) renderTimelapseCompare();
+  }
+
+  /** A revision pass starts with a named snapshot of the draft as it is now (writing help item 8). */
+  function openRevisionPass() {
+    if (!state.timelapsePreviewBlocks && !openTimelapse()) return false;
+    el('timelapseNameForm').classList.remove('wo-hidden');
+    el('timelapseNameInput').value = '';
+    el('timelapseNameInput').focus();
+    return true;
+  }
+
+  function startRevisionPass(name) {
+    var doc = activeDoc();
+    if (!doc) return false;
+    recordHistorySnapshot(Snapshots.revisionLabel(name), true);
+    el('timelapseNameForm').classList.add('wo-hidden');
+    saveToStorage();
+    if (state.timelapsePreviewBlocks) {
+      var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
+      state.timelapseSnapshots = allSnapshotsOf(doc, state.timelapseSnapshots);
+      showTimelapseSnapshots(shown);
+    }
+    showToast('Snapshot kept: ' + Snapshots.revisionLabel(name));
     return true;
   }
 
@@ -8490,12 +8733,17 @@
     var doc = activeDoc();
     if (!doc) return false;
     state.timelapsePreviewBlocks = null;
-    if (el('timelapseBar')) el('timelapseBar').classList.add('wo-hidden');
+    hideTimelapseBar();
     recordHistorySnapshot('Restored snapshot');
     renderPageBlocks();
     saveToStorage();
     showToast('Restored draft snapshot');
     return true;
+  }
+
+  function hideTimelapseBar() {
+    el('timelapseBar').classList.add('wo-hidden');
+    el('timelapseNameForm').classList.add('wo-hidden');
   }
 
   function closeTimelapse() {
@@ -8504,7 +8752,7 @@
       doc.blocks = state.timelapsePreviewBlocks;
     }
     state.timelapsePreviewBlocks = null;
-    if (el('timelapseBar')) el('timelapseBar').classList.add('wo-hidden');
+    hideTimelapseBar();
     renderPageBlocks();
   }
 
@@ -8578,6 +8826,7 @@
     if (state.docs.length <= 1) return;
     forgetSyncedDraft(docId);
     forgetPlace(docId);
+    forgetSnapshotArchive(docId);
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
     });
@@ -9275,7 +9524,8 @@
     overflowExtras: function () { openOverflowExtras(true); },
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
-    fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); }
+    fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
+    revisionPass: openRevisionPass
   };
 
   /**
@@ -10905,6 +11155,7 @@
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
+    el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
@@ -12109,6 +12360,11 @@
       state.settings.audio = e.target.checked;
       saveSettings();
     });
+    el('settingSnapshotKeep').addEventListener('change', function (e) {
+      state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
+      saveSettings();
+      applySnapshotLimit();
+    });
     el('settingDailyGoal').addEventListener('change', function (e) {
       state.settings.dailyGoal = WritingLog.normalizeGoal(e.target.value);
       e.target.value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
@@ -12404,6 +12660,13 @@
     }
     if (el('timelapseRestoreBtn')) el('timelapseRestoreBtn').addEventListener('click', restoreTimelapseState);
     if (el('timelapseCloseBtn')) el('timelapseCloseBtn').addEventListener('click', closeTimelapse);
+    el('timelapseCompareBtn').addEventListener('click', function () { setTimelapseCompare(!state.timelapseCompare); });
+    el('timelapseNameBtn').addEventListener('click', openRevisionPass);
+    el('timelapseNameForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      startRevisionPass(el('timelapseNameInput').value);
+    });
+    el('timelapseNameCancel').addEventListener('click', function () { el('timelapseNameForm').classList.add('wo-hidden'); });
 
     // Floating Selection Toolbar actions. Cancelling mousedown and touchstart keeps the selection
     // (on iPad a tap would otherwise clear it), but cancelling touchstart also cancels the tap's
@@ -13819,6 +14082,7 @@
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
     }
+    state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = startAccount();
 
     if (
@@ -13915,6 +14179,10 @@
     restoreTimelapseState: restoreTimelapseState,
     closeTimelapse: closeTimelapse,
     recordHistorySnapshot: recordHistorySnapshot,
+    startRevisionPass: startRevisionPass,
+    setTimelapseCompare: setTimelapseCompare,
+    applySnapshotLimit: applySnapshotLimit,
+    checkStorageSpace: checkStorageSpace,
     toggleSourceMode: toggleSourceMode,
     createNewDraft: createNewDraft,
     switchDraft: switchDraft,

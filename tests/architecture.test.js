@@ -59,6 +59,7 @@ var LOGIC_MODULES = {
   'src/account.js': [], // fetch and the browser's passkeys are passed in (the hosted app's sign-in, ADR 0006)
   'src/sync.js': [], // the API client is passed in (the hosted app's drafts sync, ADR 0006)
   'src/history.js': [], // the API client is passed in (the hosted app's history, ADR 0006)
+  'src/snapshots.js': [],
   'src/ai-keys.js': [], // the API client is passed in (the hosted app's stored AI keys and relay, ADR 0006)
   'electron/navigation.js': [],
   'electron/window-options.js': []
