@@ -118,3 +118,63 @@ test('the meter reads its counts as a share and a plain verdict', function () {
   });
   assert.deepEqual(Marketing.meter(), { you: 0, we: 0, youShare: 0, text: 'No “you” or “we” yet.' });
 });
+
+// "Compared with what?" (issue #42, slice CM4): a bare figure with a unit and nothing nearby to
+// measure it against. A comparison in the sentence, or the sentence either side in the same
+// paragraph, answers it; prices and "times" (itself a comparison) are not asked.
+function compared(text, options) {
+  return Marketing.comparisons(paras([text]), options).map(function (f) { return f.words; });
+}
+
+test('a bare figure with a unit is asked “compared with what?”', function () {
+  assert.deepEqual(compared('The house reaches 0.3 ACH.'), ['0.3 ACH']);
+  assert.deepEqual(compared('Heating demand is 15 kWh/m²a and the MVHR recovers 90%.'), ['15 kWh/m²a', '90%']);
+  var f = Marketing.comparisons(paras(['The house reaches 0.3 ACH.']))[0];
+  assert.deepEqual(f, {
+    kind: 'compare', blockId: 'p1', index: 18, words: '0.3 ACH',
+    question: Marketing.compareQuestion('0.3 ACH')
+  });
+  assert.equal(Marketing.compareQuestion('0.3 ACH'),
+    '“0.3 ACH”: compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?');
+});
+
+test('a comparison nearby answers it: than, limits, averages, from and to, a share of', function () {
+  [
+    'Tested to 0.6 ACH, a third of the Passivhaus limit.',
+    'It uses 15 kWh/m²a, against about 140 for a typical UK home.',
+    'Airtightness of 0.4 ACH is five times better than the regulations ask.',
+    'Bills fell from 1,800 kWh to 600 kWh a year.',
+    'The walls lose 80% less heat than before.',
+    'The house reaches 0.3 ACH. That is well under the 0.6 that Passivhaus requires.',
+    'Compared with the old house, it needs 15 kWh/m²a.',
+    'The average home needs 140 kWh/m²a. Ours needs 15 kWh/m²a.'
+  ].forEach(function (text) {
+    assert.deepEqual(compared(text), [], text);
+  });
+});
+
+test('prices and “times” are not asked; a figure in another paragraph doesn’t answer', function () {
+  assert.deepEqual(compared('Our fee is £4,500.'), []);
+  assert.deepEqual(compared('It is 3 times as warm.'), []);
+  var found = Marketing.comparisons(paras(['That is less than half.', 'It reaches 0.3 ACH.']));
+  assert.deepEqual(found.map(function (f) { return f.blockId + ' ' + f.words; }), ['p2 0.3 ACH']);
+});
+
+test('comparisons: quotations are blanked out, and no paragraphs means none', function () {
+  var unquote = function (t) { return t.replace(/“[^”]*”/g, function (q) { return ' '.repeat(q.length); }); };
+  assert.deepEqual(compared('They said “it reaches 0.3 ACH”.', { unquote: unquote }), []);
+  assert.deepEqual(Marketing.comparisons(), []);
+});
+
+test('false alarms: a change by a share, a share of something, a range and a temperature are not asked', function () {
+  [
+    'We will reduce your heating bills by 90%.',
+    'The MVHR unit recovers 92% of the heat.',
+    'Room temperatures stay between 20°C and 25°C all year.',
+    'The rooms stay at 21°C.',
+    'It increases comfort by 40%.'
+  ].forEach(function (text) {
+    assert.deepEqual(compared(text), [], text);
+  });
+  assert.deepEqual(compared('Measured airtightness was 0.42 ACH at completion.'), ['0.42 ACH'], 'a measured figure still needs a yardstick');
+});

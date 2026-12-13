@@ -6,6 +6,8 @@
  * benefit in the sentence itself, or in the sentence before or after it in the same paragraph,
  * answers it ("0.3 ACH, so there are no draughts"), which keeps false alarms low.
  *
+ * Compared with what? (CM4): a figure with a unit and nothing nearby to measure it against.
+ *
  * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
  *
  * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
@@ -120,6 +122,52 @@
     return out;
   }
 
+  /** Words that measure a figure against something: a limit, an average, what was there before. */
+  var COMPARED = new RegExp('\\b(?:than|compared|comparison|compare|against|versus|vs|average|typical|typically|' +
+    'usual|usually|normal|limits?|targets?|requires?|required|requirement|regulations?|benchmark|baseline|half|' +
+    'third|quarter|twice|double|times|less|more|lower|higher|fewer|better|worse|under|below|above|over|within|' +
+    'at most|at least|no more than|instead of|equivalent|equal to|same as|reduced|reduction|cut|fell|falls?|' +
+    'dropped|rose|from|before|previously|used to|existing|old|beats?|exceeds?|meets?|between|' +
+    'reduces?|reducing|increases?|increased|increasing|improves?|improved|improving|savings?)\\b', 'i');
+
+  /** The question for a figure with nothing to measure it against. */
+  function compareQuestion(words) {
+    return '“' + words + '”: compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
+  }
+
+  /** A figure that needs a yardstick: not a price, "3 times", a temperature, or a share of something ("92% of the heat"). */
+  function needsYardstick(f, text) {
+    if (f.words.charAt(0) === '£' || /(?:times|°C)$/.test(f.words)) return false;
+    return !(/%$/.test(f.words) && /^\s*of\b/.test(text.slice(f.index + f.words.length)));
+  }
+
+  function comparisonsIn(para, blank) {
+    var text = blank(String(para.text));
+    var list = sentences(text);
+    return Claims.figures(text).filter(function (f) { return needsYardstick(f, text); }).filter(function (f) {
+      var i = list.findIndex(function (s) { return f.index >= s.start && f.index < s.end; });
+      return ![list[i - 1], list[i], list[i + 1]].some(function (s) { return s && COMPARED.test(s.text); });
+    }).map(function (f) {
+      return { kind: 'compare', blockId: para.id, index: f.index, words: f.words, question: compareQuestion(f.words) };
+    });
+  }
+
+  /**
+   * The figures with a unit (CM2's, less prices) that nothing nearby measures against, in
+   * paragraphs ({ id, text }, plain text, in the page's order), less temperatures and shares of
+ * something: a comparison in the figure's
+   * sentence or the sentence either side answers it (issue #42, CM4). options: unquote, a function
+   * that blanks quotations out. Each: { kind: 'compare', blockId, index, words, question }.
+   */
+  function comparisons(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(comparisonsIn(para, blank));
+    });
+    return out;
+  }
+
   var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
   var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
 
@@ -157,6 +205,8 @@
     LISTS: LISTS,
     question: question,
     benefits: benefits,
+    comparisons: comparisons,
+    compareQuestion: compareQuestion,
     youAndWe: youAndWe,
     meter: meter
   };

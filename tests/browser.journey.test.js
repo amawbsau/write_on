@@ -59,6 +59,9 @@ async function reload(page) {
 /** Add a paragraph through the app's own API and wait until the save has landed. */
 async function addParagraph(page, text) {
   await page.evaluate(function (t) {
+    // Cleared first, so the wait below is for this save: switchDraft saves without showing "Saving…",
+    // and the status left from the last save would otherwise end the wait before this one is done.
+    document.getElementById('saveStatus').textContent = '';
     var doc = window.WriteOnApp.getDoc();
     doc.blocks.push(window.WriteOnCore.createBlock('p', [t]));
     window.WriteOnApp.switchDraft(doc.id);
@@ -1117,6 +1120,79 @@ test('on a phone, the benefit card and the you-vs-we meter fit and read well in 
       });
       assert.match(look.asked, /“MVHR”: so what does that let them do or feel\?/);
       assert.match(look.counts, /^you \d+ · we [1-9]\d*$/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+// Clear writing and marketing, CM4 (issue #42): with the checks on, a jargon card and a "compared
+// with what?" card fit a phone and read well in every theme, and "Edit the gloss" opens the
+// glossary in Settings, focused, where its label, field and note fit and read well too.
+test('on a phone, the jargon and comparison cards and the glossary fit and read well in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'Every home has MVHR and was tested to 0.3 ACH by an independent tester.');
+      await clickById(page, 'labToggleBtn');
+      await page.check('#labClearWritingToggle');
+      await page.waitForSelector('#labFindingsList [data-lens="jargon"]');
+      await page.waitForSelector('#labFindingsList [data-lens="compare"]');
+      var measure = function (ids) {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var nodes = ids.map(function (sel) { return document.querySelector(sel); });
+        return {
+          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
+          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+          contrasts: nodes.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
+          focused: document.activeElement && document.activeElement.id
+        };
+      };
+      var cardsLook = await page.evaluate(measure, [
+        '#labFindingsList [data-lens="jargon"] .wo-card-text',
+        '#labFindingsList [data-lens="compare"] .wo-card-text'
+      ]);
+      var asked = await page.textContent('#labFindingsList [data-lens="jargon"] .wo-card-text');
+      assert.match(asked, /“MVHR”: will your reader know it\? In plain English: Mechanical ventilation with heat recovery/);
+      await page.click('#labFindingsList [data-lens="jargon"] button:has-text("Edit the gloss of “MVHR”")');
+      await page.waitForSelector('#settingsModal:not(.wo-hidden) #settingJargonGlossary');
+      var glossaryLook = await page.evaluate(measure, ['label[for="settingJargonGlossary"]', '#settingJargonGlossary', '#settingJargonNote']);
+      [cardsLook, glossaryLook].forEach(function (look) {
+        assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
+        assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+        look.contrasts.forEach(function (c) {
+          assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+        });
+      });
+      assert.equal(glossaryLook.focused, 'settingJargonGlossary', themes[t] + ': the glossary has the focus');
+      assert.match(await page.inputValue('#settingJargonGlossary'), /^MVHR = Mechanical ventilation with heat recovery/);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
