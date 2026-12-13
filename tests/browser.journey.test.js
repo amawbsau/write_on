@@ -1522,3 +1522,134 @@ test('Shift+Down extends to the start of the next line, and from the last line i
     }
   });
 });
+
+// Slice 15g: from 320 px up exactly one view switch is on screen. From 1280 px it is the top bar's;
+// below, More's row. Between 1100 and 1279 px (an iPad Air on its side, a small laptop window) the
+// top bar has no room for the switch beside the title, so More shows there too, its sheet holding
+// only the View row, opened under the button.
+var VIEW_BAND = [1099, 1100, 1180, 1279, 1280];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+
+/** The view switches a person can see now: the top bar's and More's row. */
+function shownSwitches(page) {
+  return page.evaluate(function () {
+    return ['viewModeSwitch', 'mobileViewModeSwitch'].filter(function (id) {
+      var n = document.getElementById(id);
+      return n.checkVisibility() && !n.closest('.wo-hidden');
+    });
+  });
+}
+
+VIEW_BAND.forEach(function (width) {
+  test('at ' + width + ' px one view switch shows, sets the whole app\'s mode, and is reached in order', async function () {
+    var s = await openApp({ width: width, height: 820 });
+    try {
+      var wide = width >= 1280;
+      assert.equal(await visible(s.page, 'mobileMoreBtn'), !wide, wide ? 'no More from 1280 px' : 'More is in the top bar');
+      assert.deepEqual(await shownSwitches(s.page), wide ? ['viewModeSwitch'] : [], 'closed, More shows no switch');
+      var group = wide ? '#viewModeSwitch' : '#mobileViewModeSwitch';
+      if (!wide) {
+        await s.page.focus('#statsPillBtn');
+        await s.page.keyboard.press('Tab');
+        assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'mobileMoreBtn', 'More comes after the word count');
+        await s.page.keyboard.press('Enter');
+        assert.deepEqual(await shownSwitches(s.page), ['mobileViewModeSwitch'], 'open, More shows its row and only that');
+      } else {
+        await s.page.focus('#docTitleInput');
+        await s.page.keyboard.press('Tab');
+      }
+      var order = [];
+      for (var i = 0; i < 3; i += 1) {
+        order.push(await s.page.evaluate(function () {
+          var a = document.activeElement;
+          return a.closest('[role="radiogroup"]') ? a.getAttribute('data-mode') : a.id;
+        }));
+        await s.page.keyboard.press('Tab');
+      }
+      assert.deepEqual(order, ['write', 'edits', 'review'], 'focus goes Write, Edits, Review');
+      var row = await s.page.evaluate(function (sel) {
+        var W = window.innerWidth;
+        var H = window.innerHeight;
+        return Array.prototype.map.call(document.querySelectorAll(sel + ' [role="radio"]'), function (b) {
+          var r = b.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H;
+        });
+      }, group);
+      assert.deepEqual(row, [true, true, true], 'all three are on screen');
+      await s.page.click(group + ' [data-mode="write"]');
+      var after = await s.page.evaluate(function () {
+        return {
+          root: Array.prototype.filter.call(document.documentElement.classList, function (c) { return /^wo-mode-/.test(c); }),
+          checked: Array.prototype.map.call(document.querySelectorAll('[role="radio"][aria-checked="true"]'), function (b) { return b.getAttribute('data-mode'); }),
+          stored: JSON.parse(localStorage.getItem('writeon_settings_v1') || '{}').viewMode
+        };
+      });
+      assert.deepEqual(after, { root: ['wo-mode-write'], checked: ['write', 'write'], stored: 'write' }, 'the whole app is in Write');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+test('between 1100 and 1279 px More\'s sheet holds only the View row, opened under the button', async function () {
+  var s = await openApp({ width: 1180, height: 820 });
+  try {
+    await s.page.click('#mobileMoreBtn');
+    var sheet = await s.page.evaluate(function () {
+      var shown = Array.prototype.filter.call(document.querySelectorAll('#mobileActions button'), function (b) { return b.checkVisibility(); });
+      var more = document.getElementById('mobileMoreBtn').getBoundingClientRect();
+      var panel = document.getElementById('mobileActions').getBoundingClientRect();
+      return {
+        buttons: shown.map(function (b) { return b.getAttribute('data-mode') || b.id; }),
+        under: panel.top >= more.bottom && panel.left <= more.left + 1 && panel.right >= more.right,
+        bar: document.querySelector('.wo-topbar').getBoundingClientRect().bottom <= panel.top
+      };
+    });
+    assert.deepEqual(sheet.buttons, ['write', 'edits', 'review'], 'only the View row: the rest is in the top bar');
+    assert.ok(sheet.under, 'the sheet opens under More');
+    assert.ok(sheet.bar, 'below the top bar');
+    await s.page.click('#mobileViewModeSwitch [data-mode="edits"]');
+    assert.equal(await visible(s.page, 'mobileActions'), true, 'the sheet stays open to try another mode');
+    await s.page.click('.wo-page-sheet');
+    assert.equal(await visible(s.page, 'mobileActions'), false, 'a click elsewhere closes it');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+[1100, 1180, 1279].forEach(function (width) {
+  test('at ' + width + ' px More fits the top bar in all five themes without crowding the title', async function () {
+    for (var t = 0; t < THEMES.length; t += 1) {
+      var context = await browser.newContext({ viewport: { width: width, height: 820 } });
+      var page = await context.newPage();
+      await page.addInitScript(function (theme) {
+        localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+      }, THEMES[t]);
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      var bar = await page.evaluate(function () {
+        var top = document.querySelector('.wo-topbar');
+        var items = Array.prototype.filter.call(document.querySelectorAll('.wo-topbar-left > *, .wo-topbar-right > *'), function (n) {
+          return n.checkVisibility();
+        }).map(function (n) { var r = n.getBoundingClientRect(); return { id: n.id || n.className, left: r.left, right: r.right }; });
+        var overlaps = [];
+        for (var i = 1; i < items.length; i += 1) {
+          if (items[i].left < items[i - 1].right - 0.5) overlaps.push(items[i - 1].id + ' / ' + items[i].id);
+        }
+        return {
+          fits: top.scrollWidth <= top.clientWidth,
+          title: document.getElementById('docTitleInput').getBoundingClientRect().width,
+          overlaps: overlaps,
+          more: document.getElementById('mobileMoreBtn').checkVisibility()
+        };
+      });
+      assert.ok(bar.more, THEMES[t] + ': More shows');
+      assert.ok(bar.fits, THEMES[t] + ': the bar does not scroll');
+      assert.deepEqual(bar.overlaps, [], THEMES[t] + ': nothing overlaps');
+      assert.ok(bar.title >= 130, THEMES[t] + ': the title keeps room: ' + bar.title);
+      await context.close();
+    }
+  });
+});

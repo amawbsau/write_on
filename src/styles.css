@@ -624,7 +624,7 @@ body {
   font-size: 13px;
 }
 
-/* Under 1280 px the title needs the room: the shortcut, the palette and Midnight's dots remain. */
+/* Under 1280 px the title needs the room: More's row is the switch there (slices 15f and 15g). */
 @media (max-width: 1279px) {
   .wo-mode-switch { display: none; }
 }
@@ -4451,6 +4451,20 @@ html[data-high-contrast="on"] select:focus-visible {
 
 @media (min-width: 641px) and (max-width: 1099px) {
   .wo-mobile-group-label { display: block; }
+}
+
+/* From 1100 to 1279 px (slice 15g) the top bar keeps everything but the view switch, which would
+ * squeeze the title. More shows there, and its sheet is the View row alone, opened under More
+ * (app.js records the button's left edge as --wo-more-left when it opens). */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-actions {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    left: var(--wo-more-left, auto);
+    right: auto;
+    width: 260px;
+  }
+  .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
 }
 
 @media (max-width: 640px) {

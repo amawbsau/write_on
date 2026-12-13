@@ -227,3 +227,16 @@ test('the More sheet\'s switch is there in Midnight blue, starting on Write', fu
   assert.equal(stored(ctx), 'review');
   assert.equal(ctx.doc.getElementById('minMarksBtn').getAttribute('data-mode'), 'review', 'the three dots follow');
 });
+
+// Slice 15g: between 1100 and 1279 px More stays in the top bar and its sheet opens under it, so
+// opening More records where the button is for the stylesheet to place the sheet.
+test('opening More records its left edge for the sheet to open under it', function () {
+  var ctx = open();
+  var more = ctx.doc.getElementById('mobileMoreBtn');
+  more.getBoundingClientRect = function () { return { left: 512.4, right: 566, top: 10, bottom: 44, width: 54, height: 34 }; };
+  more.click();
+  var sheet = ctx.doc.getElementById('mobileActions');
+  assert.ok(!sheet.classList.contains('wo-hidden'));
+  assert.equal(sheet.style.getPropertyValue('--wo-more-left'), '512px');
+  assert.equal(ctx.doc.activeElement.getAttribute('data-mode'), 'write', 'focus goes to the View row first');
+});
