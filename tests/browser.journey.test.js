@@ -2127,6 +2127,124 @@ test('on a phone, the words and target open on screen from More', async function
   }
 });
 
+// Slice U2 (issue #21): on a phone, by touch, a note is typed straight into Overflow, a card's
+// text is edited by tapping it, and Use puts a card into the page where the caret was, with no
+// drag; its actions are 44 px targets, and nothing is wider than the screen.
+test('on a phone, by touch, Overflow takes a typed note, edits a card in place, and Use puts it into the page', async function () {
+  var context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+  var page = await context.newPage();
+  var errors = [];
+  page.on('pageerror', function (err) { errors.push(err.message); });
+  try {
+    await page.goto(baseUrl);
+    await page.waitForSelector('.wo-editable');
+    await waitForBoot(page);
+    await addParagraph(page, 'The harbour wall was warm');
+    await page.evaluate(function () {
+      var doc = window.WriteOnApp.getDoc();
+      doc.overflow = [];
+      window.WriteOnApp.switchDraft(doc.id);
+    });
+    await page.locator('.wo-editable', { hasText: 'The harbour wall was warm' }).tap();
+    await page.tap('#mobileBarOverflowBtn');
+    assert.equal(await visible(page, 'overflowDrawer'), true);
+    assert.match(await page.textContent('#overflowList .wo-empty-state'), /[Ww]rite a note/);
+
+    await page.tap('#overflowInput');
+    await page.keyboard.type('Gulls on the slipway');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.inputValue('#overflowInput'), '', 'Enter adds the note and empties the field');
+    assert.equal(await page.textContent('#overflowList .wo-card .wo-card-text'), 'Gulls on the slipway');
+
+    await page.tap('#overflowList .wo-card .wo-card-text');
+    assert.equal(await page.evaluate(function () {
+      return document.activeElement.classList.contains('wo-card-editor');
+    }), true, 'a tap on the text opens it for editing');
+    await page.keyboard.type(' at noon');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.textContent('#overflowList .wo-card .wo-card-text'), 'Gulls on the slipway at noon');
+
+    var sizes = await page.evaluate(function () {
+      var vw = document.documentElement.clientWidth;
+      return Array.prototype.map.call(document.querySelectorAll('#overflowList .wo-card-actions .wo-btn'), function (b) {
+        var r = b.getBoundingClientRect();
+        return { label: b.textContent, width: r.width, height: r.height, right: r.right, vw: vw };
+      });
+    });
+    assert.deepEqual(sizes.map(function (x) { return x.label; }), ['Use', 'Edit', 'Copy', 'Delete']);
+    sizes.forEach(function (x) {
+      assert.ok(x.width >= 44 && x.height >= 44 && x.right <= x.vw, x.label + ' is a 44 px target on screen: ' + JSON.stringify(x));
+    });
+
+    await page.tap('#overflowList .wo-card-use');
+    assert.equal(await visible(page, 'overflowDrawer'), false, 'Overflow closes so the card is seen landing');
+    var texts = await page.evaluate(function () {
+      return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant]; });
+    });
+    var at = texts.indexOf('The harbour wall was warm');
+    assert.equal(texts[at + 1], 'Gulls on the slipway at noon', 'the card lands after the paragraph with the caret');
+    assert.equal(await page.evaluate(function () { return window.WriteOnApp.getDoc().overflow.length; }), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+// U2, from the orchestrating session's answer (13 December): the owner writes in Midnight blue on
+// the phone, so "Write a note…" shows at the top of Overflow there too, painted and clear of the ×;
+// "· notes" still brings up only the margin notes.
+[{ name: 'a phone, by touch', opts: { viewport: PHONE, hasTouch: true, isMobile: true } },
+  { name: 'a desktop', opts: { viewport: DESKTOP } }].forEach(function (where) {
+  test('in Midnight blue on ' + where.name + ', Overflow shows "Write a note…" above the cards, and · notes still brings the margin notes', async function () {
+    var context = await browser.newContext(where.opts);
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function () {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'jason-midnight' }));
+    });
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await page.evaluate(function () {
+        window.WriteOnApp.getDoc().overflow = [{ id: 'ov_mid', text: 'A card already here.', createdAt: 1 }];
+        window.WriteOnApp.toggleOverflowDrawer(true);
+      });
+      var box = await page.evaluate(function () {
+        var input = document.getElementById('overflowInput');
+        var r = input.getBoundingClientRect();
+        var card = document.querySelector('#overflowList .wo-card').getBoundingClientRect();
+        var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return {
+          shown: input.checkVisibility(), top: r.top, bottom: r.bottom, left: r.left, right: r.right,
+          vw: document.documentElement.clientWidth, cardTop: card.top, hit: hit === input,
+          placeholder: input.getAttribute('placeholder'),
+          notesShown: document.getElementById('overflowScratchpad').checkVisibility()
+        };
+      });
+      assert.ok(box.shown && box.hit, 'the box is painted and not covered: ' + JSON.stringify(box));
+      assert.equal(box.placeholder, 'Write a note…');
+      assert.ok(box.bottom <= box.cardTop, 'it sits above the cards: ' + JSON.stringify(box));
+      assert.ok(box.left >= 0 && box.right <= box.vw, 'within the screen');
+      assert.equal(box.notesShown, false, 'the margin notes wait for · notes');
+
+      await page.click('#overflowInput');
+      await page.keyboard.type('Typed in Midnight blue');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.textContent('#overflowList .wo-card .wo-card-text'), 'Typed in Midnight blue');
+
+      await page.click('#overflowExtrasBtn');
+      assert.equal(await page.evaluate(function () {
+        return document.getElementById('overflowScratchpad').checkVisibility();
+      }), true, '· notes brings the margin notes');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 test('on a phone, Format opens bold, italic, ghost and alternative for the word at the caret', async function () {
   var s = await openApp(PHONE);
   try {
