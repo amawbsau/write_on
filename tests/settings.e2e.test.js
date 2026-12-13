@@ -161,7 +161,7 @@ test('Theme is a group of five swatches named by look; choosing one applies and 
   var list = radios(ctx.doc, 'settingTheme');
   assert.equal(list.length, 5);
   assert.deepEqual(list.map(function (r) { return r.closest('label').textContent.trim(); }),
-    ['Warm paper', 'Dark paper', 'Midnight blue', 'Ivory', 'Charcoal']);
+    ['Light, warm paper', 'Dark, warm paper', 'Dark, midnight blue', 'Light, ivory with red', 'Dark, charcoal with rose']);
   assert.doesNotMatch(group.textContent, SOURCES);
   list.forEach(function (r) { assert.ok(r.closest('label').querySelector('.wo-swatch'), r.value + ' has a swatch'); });
   assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'light');
@@ -205,4 +205,106 @@ test('a theme that brings its own marker checks that marker', async function () 
   assert.equal(checkedValue(ctx.doc, 'settingHighlight'), 'dotted');
   assert.equal(stored(ctx.win).highlight, 'dotted');
   await appDom.closeApp(ctx.dom);
+});
+
+// Slice L2: nothing a person sees names the owner, the owner's blog or anyone else; publishing
+// names the person's own blog by its host, or "your blog" until they enter one.
+var PEOPLE = /gwilym|jason|fried/i;
+
+function visibleText(doc) {
+  var parts = [doc.title];
+  var walker = doc.createTreeWalker(doc.body, 4);
+  for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement.closest('script, style, template')) parts.push(node.nodeValue);
+  }
+  Array.prototype.forEach.call(doc.querySelectorAll('[title], [placeholder], [aria-label], [alt]'), function (n) {
+    ['title', 'placeholder', 'aria-label', 'alt'].forEach(function (a) { if (n.hasAttribute(a)) parts.push(n.getAttribute(a)); });
+  });
+  return parts.join('\n');
+}
+
+function stubBlog(calls, siteTitle) {
+  return function (win) {
+    appDom.stubBrowserServices(win);
+    win.scriptableAPI = {
+      httpRequest: async function (url) {
+        calls.push(url);
+        if (url.indexOf('/images/upload/') !== -1) return { ok: true, status: 200, text: '{"images":[{"url":"https://x/i.png"}]}' };
+        if (url.indexOf('/site/') !== -1) return { ok: true, status: 200, text: JSON.stringify({ site: { title: siteTitle, url: 'https://notes.example.com' } }) };
+        return { ok: true, status: 201, text: JSON.stringify({ posts: [{ id: 'p1', updated_at: '2026-12-13T00:00:00Z', status: 'draft', url: 'https://notes.example.com/p1/' }] }) };
+      }
+    };
+  };
+}
+
+test('no visible text in the page names the owner, their blog or anyone else', async function () {
+  var ctx = open();
+  ctx.App.openPublishModal('ghost');
+  ctx.doc.getElementById('ghostCorsDetails').open = true;
+  var text = visibleText(ctx.doc);
+  assert.doesNotMatch(text, PEOPLE);
+  assert.doesNotMatch(Array.prototype.map.call(ctx.doc.querySelectorAll('#settingFont option'), function (o) { return o.textContent; }).join(' '), SOURCES);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a new person\'s Blog URL is empty and its example neutral; Send asks for a URL and sends nothing', async function () {
+  var calls = [];
+  var dom = appDom.openApp({ beforeParse: stubBlog(calls, 'Notes') });
+  var doc = dom.window.document;
+  dom.window.WriteOnApp.openPublishModal('ghost');
+  var url = doc.getElementById('ghostSiteUrlInput');
+  assert.equal(url.value, '');
+  assert.equal(url.placeholder, 'https://your-blog.example');
+  assert.equal(doc.getElementById('pubTabGhost').textContent, 'Your blog (Ghost)');
+  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to your blog');
+  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Save as Draft on your blog (Default)');
+  assert.match(doc.getElementById('publishModalBtn').title, /^Publish to your blog or LinkedIn/);
+
+  doc.getElementById('ghostApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
+  doc.getElementById('sendGhostBtn').click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  assert.deepEqual(calls, [], 'nothing sent');
+  var result = doc.getElementById('ghostPublishResult');
+  assert.equal(result.classList.contains('wo-hidden'), false);
+  assert.match(result.textContent, /your blog's Ghost URL/);
+  assert.equal(doc.activeElement, url, 'the Blog URL field asks for it');
+  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to your blog');
+
+  doc.getElementById('testGhostBtn').click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  assert.deepEqual(calls, []);
+  assert.match(doc.getElementById('ghostConnStatus').textContent, /your blog's Ghost URL/);
+  await appDom.closeApp(dom);
+});
+
+test('a saved Blog URL keeps working, and the studio and its toast name the blog by its host', async function () {
+  var calls = [];
+  var dom = appDom.openApp({
+    beforeParse: stubBlog(calls, 'Notes'),
+    storage: { writeon_settings_v1: JSON.stringify({ ghost: { siteUrl: 'https://notes.example.com', adminApiKey: '', proxyUrl: '' } }) }
+  });
+  var doc = dom.window.document;
+  dom.window.WriteOnApp.openPublishModal('ghost');
+  assert.equal(doc.getElementById('ghostSiteUrlInput').value, 'https://notes.example.com');
+  assert.equal(doc.getElementById('pubTabGhost').textContent, 'notes.example.com (Ghost)');
+  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to notes.example.com');
+  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Save as Draft on notes.example.com (Default)');
+
+  doc.getElementById('ghostApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
+  doc.getElementById('sendGhostBtn').click();
+  await new Promise(function (r) { setTimeout(r, 50); });
+  assert.ok(calls.length > 0 && calls.every(function (u) { return u.indexOf('https://notes.example.com/ghost/api/admin/') === 0; }), 'sent to the saved blog');
+  assert.match(doc.getElementById('ghostPublishResult').textContent, /Saved Draft on notes\.example\.com!/);
+  assert.match(doc.getElementById('toastContainer').textContent, /Saved Ghost draft/);
+  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to notes.example.com');
+
+  var url = doc.getElementById('ghostSiteUrlInput');
+  url.value = 'blog.example.org';
+  url.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to blog.example.org');
+  assert.equal(doc.getElementById('pubTabGhost').textContent, 'blog.example.org (Ghost)');
+  url.value = '';
+  url.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to your blog');
+  await appDom.closeApp(dom);
 });

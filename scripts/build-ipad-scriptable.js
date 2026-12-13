@@ -178,7 +178,7 @@ function buildReadmeContent() {
   return [
     '# Running Write_On Standalone on iPad (Zero Web Server Needed)',
     '',
-    'Because iPadOS Files opens local `.html` files in a restricted Quick Look preview that disables storage, **Scriptable** (free on the iPadOS App Store) runs `write_on.html` directly from iCloud Drive as a full-screen offline app — with drafts saved straight to **`iCloud Drive/Scriptable/Write_On/write_on_state.json`** and direct publishing to `gwilym.blog` & LinkedIn without CORS limits.',
+    'Because iPadOS Files opens local `.html` files in a restricted Quick Look preview that disables storage, **Scriptable** (free on the iPadOS App Store) runs `write_on.html` directly from iCloud Drive as a full-screen offline app — with drafts saved straight to **`iCloud Drive/Scriptable/Write_On/write_on_state.json`** and direct publishing to your Ghost blog & LinkedIn without CORS limits.',
     '',
     '---',
     '',

@@ -23,20 +23,23 @@
     return (index + step + count) % count;
   }
 
-  /** The themes, in the order shown: the stored id, the name, and the swatch's colours. */
+  /**
+   * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
+   * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
+   */
   var THEMES = [
-    { id: 'light', name: 'Warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
-    { id: 'dark', name: 'Dark paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
-    { id: 'jason-midnight', name: 'Midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf' },
-    { id: 'gwilym-light', name: 'Ivory', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
-    { id: 'gwilym-dark', name: 'Charcoal', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
+    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
+    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
+    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf' },
+    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
+    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
   ];
 
   /**
    * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
    * while it is dark. Its swatch is the one paper with the other's ink.
    */
-  var SYSTEM_THEME = { id: 'system', name: 'System', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+  var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
 
   /** The theme the page shows for the one chosen: "System" by the system's scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
