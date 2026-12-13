@@ -1,0 +1,16 @@
+# Only when the KVM4's Traefik runs on a Docker network of its own, not the host's network
+# (deploy/RUNBOOK.md, step 2 says how to tell): the server joins that network too, so Traefik
+# can reach it, and keeps its own default network. Name the network in deploy/.env:
+#   WRITE_ON_TRAEFIK_NETWORK=<the network>
+#   COMPOSE_FILE=compose.yaml:compose.traefik.yml:compose.traefik-network.yml
+# Nothing else of MUAM's is shared: no container, volume or data.
+services:
+  server:
+    networks:
+      - default
+      - traefik
+
+networks:
+  traefik:
+    external: true
+    name: ${WRITE_ON_TRAEFIK_NETWORK:?set WRITE_ON_TRAEFIK_NETWORK in deploy/.env}

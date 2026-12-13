@@ -1,35 +1,47 @@
-# Running Write_On on your own server
+# Running Write_On on the KVM4
 
 This is the owner's guide to putting the hosted Write_On on the internet at `keepwriti.ng`, and
-looking after it. It follows [ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md): one
-small server of its own, Docker Compose running **Caddy** (HTTPS) in front of **the Node
-server**, which keeps everything in one SQLite file. Nothing here has been bought or deployed
-yet; each step says what it costs.
+looking after it. It follows [ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md) as
+amended: no new server. Write_On runs on **MUAM's KVM4** as a Docker Compose project of its own
+(`write_on`, in `/opt/write_on`), behind the KVM4's **existing Traefik**, which answers on ports
+80 and 443 and gets the HTTPS certificate. **The Node server** keeps everything in one SQLite
+file. It shares no container, volume, network or data with MUAM, so it can move to a server of
+its own later. Nothing here has been deployed yet; each step says what it costs.
 
-You will need: a computer with a terminal and SSH, a password manager, a card for the server's
-bill and the domain's yearly fee, and access to MUAM's Hetzner Storage Box (for the off-site
-copies). About an hour.
+**Never run Write_On on muam-build or the KVM2.** muam-build runs pull requests' code in CI, so
+anything kept there should be thought of as exposed: no drafts, keys or backups. The KVM2 is the
+watcher: it has to stay up and unburdened when the KVM4 isn't, to notice.
 
-In the commands, `<…>` is something you fill in. Lines starting with `sudo` run on the server.
+**On a server of your own instead** (nothing else on ports 80 and 443): leave `COMPOSE_FILE`
+out of `deploy/.env` (step 5), and Compose runs **Caddy** in front of the server, which gets the
+certificate itself; open TCP 80, 443 and UDP 443 in that server's firewall, and install Docker
+(step 4). Everything else is the same.
+
+You will need: a computer with a terminal and SSH, log-in to the KVM4 as `deploy`, a password
+manager, a card for the domain's yearly fee, and access to MUAM's Hetzner Storage Box (for the
+off-site copies). About an hour.
+
+In the commands, `<…>` is something you fill in. Lines starting with `sudo` run on the KVM4.
 
 ## What runs where
 
 | Piece | What it is | Where it keeps things |
 |---|---|---|
-| Caddy | Answers on ports 80 and 443, gets and renews the HTTPS certificate from Let's Encrypt, passes requests to the server | the `caddy_data` volume (certificates) |
-| The server | `server/` in this repository, built into an image by `deploy/Dockerfile`; serves the page and the API | the `data` volume: `/data/write_on.sqlite` |
-| The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the server, mode 600, and your password manager |
+| Traefik | MUAM's, already on the KVM4 (`traefik-traefik-1`): answers on ports 80 and 443, gets and renews the HTTPS certificate from Let's Encrypt, finds the server by its labels (`deploy/compose.traefik.yml`) and passes requests to it | its own; Write_On adds nothing to it |
+| The server | `server/` in this repository, built into an image by `deploy/Dockerfile`; serves the page and the API; publishes no port on the host | the `data` volume: `/data/write_on.sqlite` |
+| The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the KVM4, mode 600, and your password manager |
 | Backups | Encrypted copies of the database, made nightly | `/var/backups/write_on` (the newest 14), and off-site |
+| (Caddy) | Only on a server of your own: does Traefik's job there (`deploy/Caddyfile`) | the `caddy_data` volume (certificates) |
 
 ## Costs, roughly (December 2026: check at purchase)
 
 | Item | About |
 |---|---|
-| The server: a Hostinger **KVM 1** (1 vCPU, 4 GB, 50 GB NVMe) | about €5–10 a month, less on a longer term; **check the renewal price**, which is higher than the first term's |
+| The server: MUAM's KVM4 (Hostinger, 4 vCPUs, 16 GB) | nothing new; Write_On is small beside what runs there |
 | Off-site copies: a sub-account on MUAM's existing Hetzner Storage Box | nothing extra; the backups count against that box's space (a few MB) |
 | (or, instead, an S3-compatible bucket) | a few cents a month; some have a monthly minimum |
-| `keepwriti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check first |
-| Let's Encrypt, Caddy, Node, SQLite | free |
+| `keepwriti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check first. **The only new cost** |
+| Let's Encrypt, Traefik, Node, SQLite | free |
 
 ## 1. Buy the domain at Dynadot
 
@@ -38,56 +50,42 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
    Turn on auto-renew, so it can't lapse.
 3. Leave its DNS on Dynadot's own name servers: you set the records in step 3.
 
-## 2. Create the server
+## 2. Prepare the KVM4
 
-Write_On gets a small server of its own, a Hostinger **KVM 1** named `write-on`. Not MUAM's
-KVM 4: its Traefik already holds ports 80 and 443, which Caddy needs here, and keeping the two
-apart means either can move or go without touching the other.
-
-1. Make an SSH key on your own computer if you have none: `ssh-keygen -t ed25519`.
-2. In Hostinger's **hPanel**, buy a **KVM 1** VPS (1 vCPU, 4 GB): a data centre near you, the
-   operating system **Ubuntu 24.04** (the plain one, no control panel), the hostname
-   **`write-on`**. Add your SSH public key (`~/.ssh/id_ed25519.pub`) and set a long root
-   password; keep it in your password manager.
-3. In hPanel, **VPS → Security → Firewall**: make a firewall for `write-on` that accepts
-   inbound TCP 22 (SSH), TCP 80, TCP 443 and UDP 443 (HTTP/3), and drops the rest. Activate it
-   for the server. (Use hPanel's firewall rather than `ufw`: Docker's ports pass around `ufw`.)
-4. Note the server's IPv4 address, and its IPv6 address if the VPS overview shows one. Log in
-   once as root: `ssh root@<IPv4>`.
-5. Keep it patched, and restart it when an update needs it:
+1. Sign in as `deploy` (the KVM4's own user with `sudo`; never root): `ssh deploy@<KVM4>`.
+   Write_On lives in `/opt/write_on`, owned by root as everything under `/opt` is (step 5).
+2. Check Docker and Compose are there (they run MUAM):
 
    ```bash
-   apt-get update && apt-get -y upgrade
-   apt-get install -y unattended-upgrades git rsync openssl
-   dpkg-reconfigure -plow unattended-upgrades     # answer Yes
+   sudo docker version --format '{{.Server.Version}}'
+   sudo docker compose version                    # 2.24 or later
    ```
 
-6. Make the `deploy` user, who can use `sudo`, and give it your SSH key:
+3. Find Traefik and how it is set up. It was set up by hand, so look rather than assume:
 
    ```bash
-   adduser deploy                                 # choose a password; sudo asks for it
-   usermod -aG sudo deploy
-   install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
-   install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+   sudo docker ps --format '{{.Names}}' | grep -i traefik             # traefik-traefik-1
+   sudo docker inspect traefik-traefik-1 --format '{{.HostConfig.NetworkMode}}'
+   sudo docker inspect traefik-traefik-1 --format '{{range .Args}}{{println .}}{{end}}' | grep -E 'entrypoints|certificatesresolvers|providers.docker'
+   sudo docker inspect traefik-traefik-1 --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
    ```
 
-7. **Keep the root session open**, and in a second terminal check `deploy` can log in and use
-   `sudo`: `ssh deploy@<IPv4>`, then `sudo true` (it asks for deploy's password). Go on only
-   when that works.
-8. Turn off root log-in and password log-in. The file's name starts `00-` so it is read before
-   any other in that folder (sshd keeps the first value it reads, and Ubuntu's images can bring
-   a later file that turns passwords back on):
+   - **NetworkMode**: `host` (most likely) means Traefik reaches the server on Write_On's own
+     network and nothing more is needed. A network's name (say `proxy`) means the server must
+     join that network too: note the name for step 5.
+   - **The HTTPS entrypoint** is the one whose address is `:443` (`--entrypoints.<name>.address=:443`).
+     Write_On assumes `websecure`.
+   - **The certificate resolver** (a router's `certresolver`) is `--certificatesresolvers.<name>.acme…`. Write_On assumes
+     `letsencrypt`.
+   - If the arguments show none of these, Traefik reads a file instead: the mounts show where
+     (often a `traefik.yml`); `sudo grep -nE 'entryPoints|address|certificatesResolvers|network' <that file>`.
 
-   ```bash
-   printf 'PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /etc/ssh/sshd_config.d/00-write-on.conf
-   sshd -t && systemctl reload ssh
-   sshd -T | grep -E '^(permitrootlogin|passwordauthentication) '   # "no" and "no"
-   ```
-
-   Check once more from the second terminal that `ssh deploy@<IPv4>` still works, and that
-   `ssh root@<IPv4>` is refused. Then close the root session. From here on, log in as
-   `deploy`; lines starting with `sudo` run as root. (If you ever shut yourself out, hPanel's
-   **Browser terminal** still lets you in.)
+   Note any that differ from the defaults for step 5. Nothing of Traefik's changes: Write_On
+   only adds labels to its own container.
+4. Nothing to open: ports 80 and 443 are already open for Traefik, and Write_On publishes no
+   port of its own. The KVM4's own updates and firewall stay MUAM's to look after.
+5. (Optional, your choice.) Uptime Kuma on the KVM2 can watch Write_On: an HTTP(s) – Keyword
+   monitor on `https://keepwriti.ng/api/health` with the keyword `"ok"`, once step 7 is done.
 
 ## 3. Point the domain at the server
 
@@ -95,18 +93,23 @@ In Dynadot: **My Domains → keepwriti.ng → DNS Settings**, choose **Dynadot D
 
 | Type | Host | Value |
 |---|---|---|
-| A | (blank, the domain itself) | the server's IPv4 |
-| AAAA | (blank) | the server's IPv6, if it has one |
+| A | (blank, the domain itself) | the KVM4's IPv4 |
+| AAAA | (blank) | the KVM4's IPv6 |
 
 Remove any parking records Dynadot added. Wait until both answer with your addresses (minutes,
-sometimes an hour) before step 7, or Caddy can't get the certificate:
+sometimes an hour) before step 7, or Traefik can't get the certificate. (`ip -br addr` on the KVM4,
+or hPanel's overview, gives its addresses.)
 
 ```bash
 dig +short A keepwriti.ng
-dig +short AAAA keepwriti.ng                   # only if you added an AAAA record
+dig +short AAAA keepwriti.ng
 ```
 
-## 4. Install Docker
+## 4. Docker
+
+On the KVM4, Docker is there already (step 2): go on to step 5.
+
+### On a server of your own: Install Docker
 
 Docker's own packages (from docs.docker.com, "Install Docker Engine on Ubuntu"):
 
@@ -127,7 +130,21 @@ sudo docker compose version      # 2.24 or later
 sudo git clone https://github.com/amawbsau/write_on.git /opt/write_on
 cd /opt/write_on/deploy
 sudo cp env.example .env         # holds WRITE_ON_DOMAIN=keepwriti.ng; nothing secret
+echo 'COMPOSE_FILE=compose.yaml:compose.traefik.yml' | sudo tee -a .env
 ```
+
+The `COMPOSE_FILE` line makes every plain `docker compose` command here (and `backup.sh`) use
+`compose.traefik.yml`: Caddy stays off, and the server carries Traefik's labels. Then add what
+step 2 found, only where it differs:
+
+| Step 2 found | Add to `.env` |
+|---|---|
+| An HTTPS entrypoint not named `websecure` | `WRITE_ON_ENTRYPOINT=<name>` |
+| A certificate resolver not named `letsencrypt` | `WRITE_ON_CERTRESOLVER=<name>` |
+| Traefik on a Docker network, not `host` | `WRITE_ON_TRAEFIK_NETWORK=<network>`, and change the `COMPOSE_FILE` line to `COMPOSE_FILE=compose.yaml:compose.traefik.yml:compose.traefik-network.yml` |
+
+(`sudo nano .env` edits it.) Check what Compose will run: `sudo docker compose config --services`
+must say only `server`, and `sudo docker compose config | grep traefik` shows the labels.
 
 If the repository is private, give the server read-only access first: on the server,
 `ssh-keygen -t ed25519 -f /root/.ssh/write_on_deploy -N ''`, add the `.pub` file's contents on
@@ -158,12 +175,13 @@ by the server's user (uid 1000) in its container.
 ```bash
 cd /opt/write_on/deploy
 sudo docker compose up -d --build
-sudo docker compose ps                         # both "running"; the server "healthy"
+sudo docker compose ps                         # the server "healthy" (and Caddy, on your own server)
 curl -s https://keepwriti.ng/api/health        # {"status":"ok","version":"…"}
 ```
 
-The first build takes a few minutes. Caddy gets the certificate on the first request; if `curl`
-complains about the certificate, wait a minute and try again (and see "If something breaks").
+The first build takes a few minutes. Traefik sees the server's labels at once and gets the
+certificate on the first request; if `curl` complains about the certificate, wait a minute and
+try again (and see "If something breaks").
 
 ## 8. Check the drafts are sealed
 
@@ -340,8 +358,8 @@ just made (step 11).
 The base images (Node and Caddy) are pinned to a version and a digest in `deploy/Dockerfile` and
 `deploy/compose.yaml`, so a rebuild never changes them by surprise. Moving them is a change to
 the repository, made and proved like any other (`docker buildx imagetools inspect
-node:<version>-bookworm-slim` gives the digest). Ubuntu's own updates arrive by themselves
-(step 2).
+node:<version>-bookworm-slim` gives the digest). The KVM4's own updates, and Traefik's, are
+MUAM's to look after (step 2).
 
 ## 13. Rotating keys
 
@@ -369,23 +387,27 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 
 | What you see | What to do |
 |---|---|
-| The site doesn't load, or a certificate warning | `dig +short A keepwriti.ng` must give the server's address (step 3); hPanel's firewall must accept TCP 80 and 443 and UDP 443 (step 2); `sudo docker compose logs caddy` says why a certificate failed. Let's Encrypt limits retries, so fix DNS before restarting again and again |
+| The site doesn't load, or a certificate warning | `dig +short A keepwriti.ng` must give the KVM4's address (step 3); `sudo docker logs traefik-traefik-1 2>&1 \| grep -iE 'write_on\|acme\|keepwriti'` says why a certificate failed (on a server of your own, `sudo docker compose logs caddy`, and its firewall must allow TCP 80, 443 and UDP 443). Let's Encrypt limits retries, so fix DNS before restarting again and again |
+| Traefik answers "404 page not found" | Traefik has no router for the domain. `sudo docker compose config --services` must say only `server` and `sudo docker inspect write_on-server-1 --format '{{json .Config.Labels}}'` must show the `traefik.…` labels: if not, the `COMPOSE_FILE` line is missing from `deploy/.env` (step 5); then `sudo docker compose up -d`. If the labels are there, check `WRITE_ON_DOMAIN`, `WRITE_ON_ENTRYPOINT` and `WRITE_ON_CERTRESOLVER` against step 2; `sudo docker logs traefik-traefik-1` names a router or resolver it rejected |
+| Traefik answers "Bad Gateway" or "Gateway Timeout" | Traefik found the router but can't reach the server: the wrong network. If Traefik's NetworkMode isn't `host` (step 2), set `WRITE_ON_TRAEFIK_NETWORK` and add `compose.traefik-network.yml` to `COMPOSE_FILE` (step 5), then `sudo docker compose up -d`. The log line says which address it tried |
 | The server keeps restarting | `sudo docker compose logs server`: "The server's settings need fixing" lists every problem (a missing or malformed key in `secrets.env`, the domain in `.env`) |
 | `docker compose` says the secrets file is missing | Step 6, or recreate it from your password manager (step 11, "On a new server") |
 | The `listening` line doesn't say `"drafts":"sealed"` | Stop the server and check `secrets.env` (step 8) |
 | A draft won't open; the log says a draft "needs key …" | A drafts key was removed too soon: put it back (after the current one) from your password manager and recreate the server |
 | Passkey sign-in fails for everyone | The domain in `deploy/.env` must be exactly the one in the browser, with no `www.` |
 | You lost your passkey | Sign in with one of your recovery codes, add a new passkey, then remove the lost one in your account settings. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
-| You can't log in over SSH | Log in as `deploy`, not root (step 2). If that fails too, use hPanel's **Browser terminal**, fix `/etc/ssh/sshd_config.d/00-write-on.conf` or `/home/deploy/.ssh/authorized_keys`, then `sshd -t && systemctl reload ssh` |
 | The off-site copy fails: "Permission denied" or a password prompt | `sudo ssh <main>.your-storagebox.de ls` shows why. Check the `Host` entry in `/root/.ssh/config`, that the sub-account has SSH support and External reachability on, and install the key again with `ssh-copy-id -s` (step 10) |
 | The off-site copy fails: "Host key verification failed" or "REMOTE HOST IDENTIFICATION HAS CHANGED" | Don't accept it blindly: compare the fingerprint with Hetzner's published ED25519 one (step 10). Only if they match, `sudo ssh-keygen -R '[<main>.your-storagebox.de]:23'` and connect again |
 | The nightly backup failed | `tail -50 /var/log/write_on-backup.log`; run `sudo sh /opt/write_on/deploy/backup.sh` by hand to see the error |
 | A restore says the backup was "made by a newer server" | Upgrade first (step 12), then restore |
 | A restore says it "could not be opened" | The backup key that sealed it is not in `WRITE_ON_BACKUP_KEYS`: add the old one from your password manager after the current one |
 | The disk is full | `df -h`; `sudo docker image prune -f` and `sudo docker builder prune -f` free space; the database and backups are small |
-| You think the server was broken into | Take it offline (`sudo docker compose down`), make a new server from step 2 with **new** keys, restore the last good backup (with the old keys), then rotate both keys (step 13) and invite people to add new passkeys |
+| You think the server was broken into | Take Write_On offline (`sudo docker compose down`) and follow MUAM's own runbook for the KVM4; then set Write_On up again from step 2 on a clean machine (the KVM4 once it is clean, or a server of your own) with **new** keys, restore the last good backup (with the old keys), then rotate both keys (step 13) and invite people to add new passkeys |
 
 What is tested before each change merges: the server's own tests restore a backup into a fresh
 server and read a draft back (`server/test/backup-restore.test.js`), and CI's "Deploy" job runs
 `deploy/smoke.sh`, which builds the image, starts Compose with Caddy, checks health over HTTPS
-and the `listening` line, makes the first admin invitation, backs up and restores.
+and the `listening` line, makes the first admin invitation, backs up and restores; then starts
+it again behind a throwaway Traefik on the host network with `compose.traefik.yml`, as on the
+KVM4, and checks health there. Both times it checks that a client can't forge its address
+(`X-Forwarded-For`) to get round the sign-in limit: the server counts the address the proxy saw.

@@ -16,7 +16,8 @@ OFFSITE=""
 OFFSITE_SSH_PORT=23
 if [ -r "$conf" ]; then . "$conf"; fi
 
-docker compose --project-directory "$here" -f "$here/compose.yaml" exec -T server node backup.js
+# No -f: Compose reads deploy/.env, whose COMPOSE_FILE names the overlay on the KVM4.
+docker compose --project-directory "$here" exec -T server node backup.js
 
 case "$OFFSITE" in
   "") echo "No off-site copy: set OFFSITE in $conf (RUNBOOK.md, \"Off-site copies\")." ;;

@@ -102,18 +102,62 @@ test('the runbook covers each step the owner takes, with the commands the server
   });
 });
 
-// The owner's hosting (issue #23, slice W7b): a Hostinger KVM 1 of its own, not MUAM's KVM 4,
-// whose Traefik holds ports 80 and 443; off-site copies on a sub-account of MUAM's existing
-// Hetzner Storage Box, reached through a Host entry in root's SSH config.
-test('the runbook creates the server the owner chose: a Hostinger KVM 1 with a deploy user and no root or password log-in', function () {
+// The owner's hosting (issue #23, "Owner decisions", "Hosting"; slice W7b): MUAM's KVM4, as a
+// Compose project of its own behind the KVM4's existing Traefik (deploy/compose.traefik.yml),
+// publishing no ports; Caddy stays the default for a server of one's own. Off-site copies go to
+// a sub-account of MUAM's existing Hetzner Storage Box, through a Host entry in root's SSH config.
+test('the Traefik overlay turns Caddy off, publishes nothing and labels the server for Traefik', function () {
+  var overlay = read('compose.traefik.yml');
+  var caddy = block(overlay, 'caddy', '  ');
+  var server = block(overlay, 'server', '  ');
+  assert.match(caddy, /profiles:\n\s+- caddy$/m, 'Caddy starts only when asked for');
+  assert.doesNotMatch(overlay, /ports:|image:|build:/, 'the overlay adds no port and no image');
+  ['traefik.enable=true',
+    'traefik.http.routers.write_on.rule=Host(`${WRITE_ON_DOMAIN:?set WRITE_ON_DOMAIN in deploy/.env}`)',
+    'traefik.http.routers.write_on.entrypoints=${WRITE_ON_ENTRYPOINT:-websecure}',
+    'traefik.http.routers.write_on.tls=true',
+    'traefik.http.routers.write_on.tls.certresolver=${WRITE_ON_CERTRESOLVER:-letsencrypt}',
+    'traefik.http.routers.write_on.service=write_on',
+    'traefik.http.services.write_on.loadbalancer.server.port=8080',
+    'traefik.docker.network=${WRITE_ON_TRAEFIK_NETWORK:-write_on_default}'].forEach(function (label) {
+    assert.ok(server.indexOf('- "' + label + '"') !== -1, 'the server is labelled ' + label);
+  });
+  // The server already trusts the proxy in front of it: X-Forwarded-For's last entry, which
+  // Traefik sets, as Caddy did. The overlay keeps that.
+  assert.match(block(read('compose.yaml'), 'server', '  '), /WRITE_ON_TRUST_PROXY: "1"/);
+  assert.doesNotMatch(server, /WRITE_ON_TRUST_PROXY/, "the overlay doesn't change it");
+});
+
+test('a second overlay joins the server to Traefik\'s own network, named in .env, when Traefik is not on the host network', function () {
+  var overlay = read('compose.traefik-network.yml');
+  assert.match(block(overlay, 'server', '  '), /networks:\n\s+- default\n\s+- traefik$/m);
+  var networks = block(overlay, 'networks', '');
+  assert.match(networks, /traefik:\n\s+external: true\n\s+name: \$\{WRITE_ON_TRAEFIK_NETWORK:\?[^}]+\}/);
+  assert.doesNotMatch(overlay, /ports:/);
+});
+
+test('the scripts follow COMPOSE_FILE in deploy/.env, and the smoke test runs the Traefik variant too', function () {
+  assert.doesNotMatch(read('backup.sh'), /-f "\$here\/compose\.yaml"/, 'backup.sh uses the files .env names');
+  var smoke = read('smoke.sh');
+  assert.match(smoke, /-f "\$here\/compose\.traefik\.yml"/);
+  assert.match(smoke, /config --quiet/);
+  assert.match(smoke, /traefik:v3\.6\.\d+@sha256:[0-9a-f]{64}/, 'the throwaway Traefik is pinned');
+  assert.match(smoke, /--network host/);
+  assert.match(smoke, /X-Forwarded-For/, 'it checks a forged client address gets round no rate limit');
+  assert.match(fs.readFileSync(path.join(ROOT, '.github/workflows/checks.yml'), 'utf8'), /run: sh deploy\/smoke\.sh/);
+});
+
+test('the runbook prepares MUAM\'s KVM4 behind its Traefik, and never the build server or the KVM2', function () {
   var runbook = read('RUNBOOK.md');
-  ['Hostinger', 'KVM 1', 'hPanel', 'Ubuntu 24.04', '`write-on`', 'TCP 22', 'TCP 80', 'TCP 443', 'UDP 443', 'KVM 4', 'Traefik',
-    'adduser deploy', 'usermod -aG sudo deploy', 'ssh deploy@', '/etc/ssh/sshd_config.d/00-write-on.conf',
-    'PermitRootLogin no', 'PasswordAuthentication no', 'sshd -t'].forEach(function (s) {
+  ['Prepare the KVM4', 'deploy', 'traefik-traefik-1', 'docker inspect', 'NetworkMode', 'entrypoint', 'certresolver',
+    'COMPOSE_FILE=compose.yaml:compose.traefik.yml', 'compose.traefik-network.yml', 'WRITE_ON_ENTRYPOINT', 'WRITE_ON_CERTRESOLVER',
+    'WRITE_ON_TRAEFIK_NETWORK', 'muam-build', 'KVM2', 'Uptime Kuma', '/api/health', 'docker logs traefik-traefik-1',
+    'Caddy', 'Install Docker'].forEach(function (s) {
     assert.ok(runbook.indexOf(s) !== -1, 'the runbook says ' + s);
   });
-  assert.ok(runbook.indexOf('ssh deploy@') < runbook.indexOf('PermitRootLogin no'), 'it checks deploy can log in before turning root log-in off');
-  assert.doesNotMatch(runbook, /CX22|Hetzner Cloud/, 'the old server choice is gone');
+  assert.doesNotMatch(runbook, /CX22|Hetzner Cloud|KVM 1\b|hPanel's firewall|adduser deploy/, 'no new server');
+  var adr = fs.readFileSync(path.join(ROOT, 'docs/adr/0006-a-hosted-multi-user-write-on.md'), 'utf8');
+  assert.match(adr, /\*\*Amended \d+ December 2026[^*]*\*\*[^\n]*KVM4[^\n]*Traefik/, 'ADR 0006 records the change, dated');
 });
 
 test('the runbook copies backups off-site to a sub-account of the existing Storage Box, keyed in root\'s SSH config', function () {
