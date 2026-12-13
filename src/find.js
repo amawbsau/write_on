@@ -103,27 +103,36 @@
   // keeps the two the same): code, equations, images, bold and italic.
   var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
 
-  /** How many characters of mark a run's token has at each end; -1 for an equation or image, which shows no words. */
+  // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
+  // a new thought ([words]{.newthought}) shows its words without its marks (writing help 14).
+  var NOTE_RUNS = /\^\[[^\]\n]*\]|\[[^\]\n]*\]\{\.(?:marginnote|newthought)\}/.source;
+  var NEW_THOUGHT_END = ']{.newthought}';
+
+  /** How many characters of mark a run's token has at each end; -1 for an equation, image or note, which shows no words. */
   function markLength(token) {
-    if (token[0] === '$' || token[0] === '!') return -1;
+    if (token[0] === '$' || token[0] === '!' || token[0] === '^' || token[0] === '[') return -1;
     return /^(\*\*\*|\*\*|\*|__|_|`)/.exec(token)[0].length;
   }
 
+  function hiddenRun(s, e, token) {
+    if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    var d = markLength(token);
+    if (d < 0) return [{ start: s, end: e, atom: true }];
+    return [{ start: s, end: s + d }, { start: e - d, end: e }];
+  }
+
   /**
-   * What the page does not show as words in text[from..to): equations and images (atoms, which
-   * are not searched) and the marks around code, bold and italic.
+   * What the page does not show as words in text[from..to): equations, images and notes (atoms,
+   * which are not searched) and the marks around code, bold, italic and a new thought.
    */
   function hiddenIn(text, from, to) {
-    var re = new RegExp(INLINE_RUNS, 'g');
+    var re = new RegExp(NOTE_RUNS + '|' + INLINE_RUNS, 'g');
     var part = text.slice(from, to);
     var out = [];
     var m;
     while ((m = re.exec(part)) !== null) {
       var s = from + m.index;
-      var e = s + m[0].length;
-      var d = markLength(m[0]);
-      if (d < 0) out.push({ start: s, end: e, atom: true });
-      else out.push({ start: s, end: s + d }, { start: e - d, end: e });
+      out = out.concat(hiddenRun(s, s + m[0].length, m[0]));
     }
     return out;
   }

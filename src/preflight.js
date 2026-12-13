@@ -31,6 +31,10 @@
     return t.kind === 'ghost';
   }
 
+  function isEmptyNote(t) {
+    return t.kind === 'note' && !t.text.trim();
+  }
+
   /** Takes, open alternatives and ghosted passages in a shown block. */
   function editsIn(block, tokens, out) {
     var takes = (block.variants || []).length;
@@ -40,6 +44,8 @@
     if (alts) out.push({ kind: 'alts', blockId: block.id, count: alts });
     var ghosts = countTokens(parsed, isGhost);
     if (ghosts) out.push({ kind: 'ghosts', blockId: block.id, count: ghosts });
+    var notes = countTokens(parsed, isEmptyNote);
+    if (notes) out.push({ kind: 'notes', blockId: block.id, count: notes });
   }
 
   function markersIn(blockId, text, out) {
@@ -79,7 +85,7 @@
    * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
    * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
    * likely slips in them) }. Each item: { kind, blockId, and count, words or question }, in the
-   * page's order. kind is takes, alts, ghosted, ghosts, heading, marker or slip.
+   * page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, marker or slip.
    */
   function find(opts) {
     var o = opts || {};
@@ -102,6 +108,7 @@
     ghosted: function () { return 'a ghosted paragraph, left out'; },
     ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
     heading: function () { return 'an empty heading'; },
+    notes: function (i) { return i.count === 1 ? 'an empty note' : i.count + ' empty notes'; },
     marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
     slip: function (i) { return i.question; }
   };

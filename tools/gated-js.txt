@@ -43,6 +43,7 @@ src/jargon.js
 src/lab-view.js
 src/line-nav.js
 src/marketing-checks.js
+src/notes.js
 src/phrase-lists.js
 src/preflight.js
 src/readability.js

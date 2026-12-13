@@ -2294,3 +2294,98 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
     }
   });
 });
+
+// Writing help, item 14 (issue #22): Tufte side notes. On a wide screen a side note's and a margin
+// note's words sit in the right margin, outside the page, beside their line, without a sideways
+// scroll; on a phone they sit inline in the paragraph, inside the page. In all five themes the
+// note text and its number read at 4.5:1 or better.
+test('side and margin notes sit in the margin on a wide screen and inline on a phone, readable in all five themes', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var screens = [{ name: 'wide', viewport: { width: 1440, height: 900 } }, { name: 'phone', viewport: PHONE }];
+  for (var t = 0; t < themes.length; t += 1) {
+    for (var v = 0; v < screens.length; v += 1) {
+      var label = themes[t] + ', ' + screens[v].name;
+      var context = await browser.newContext({ viewport: screens[v].viewport });
+      var page = await context.newPage();
+      var errors = [];
+      page.on('pageerror', function (err) { errors.push(err.message); });
+      await page.addInitScript(function (theme) {
+        if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+      }, themes[t]);
+      try {
+        await page.goto(baseUrl);
+        await page.waitForSelector('.wo-editable');
+        await waitForBoot(page);
+        await addParagraph(page, 'The margin held^[A side note that runs to a few words.] the notes[A margin note.]{.marginnote} and more words after them.');
+        await page.waitForSelector('.wo-note-margin');
+        var look = await page.evaluate(function () {
+          function rgba(c) {
+            var n = (c.match(/[\d.]+/g) || []).map(Number);
+            return { rgb: n.slice(0, 3), a: n.length > 3 ? n[3] : 1 };
+          }
+          function lum(rgb) {
+            return rgb.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); })
+              .reduce(function (sum, x, i) { return sum + x * [0.2126, 0.7152, 0.0722][i]; }, 0);
+          }
+          /** The colour behind a node: its own and its ancestors' backgrounds laid over each other. */
+          function background(node) {
+            var layers = [];
+            for (var n = node; n; n = n.parentElement) {
+              var c = rgba(getComputedStyle(n).backgroundColor);
+              if (c.a > 0) layers.push(c);
+              if (c.a >= 1) break;
+            }
+            var out = [255, 255, 255];
+            layers.reverse().forEach(function (l) { out = out.map(function (x, i) { return l.rgb[i] * l.a + x * (1 - l.a); }); });
+            return out;
+          }
+          function contrast(node) {
+            var x = lum(rgba(getComputedStyle(node).color).rgb);
+            var y = lum(background(node));
+            return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+          }
+          var sheet = document.querySelector('.wo-page-sheet').getBoundingClientRect();
+          var scroller = document.querySelector('.wo-page-scroll');
+          var above = null;
+          var notes = Array.prototype.map.call(document.querySelectorAll('.wo-note'), function (note) {
+            var body = note.querySelector('.wo-note-body').getBoundingClientRect();
+            var ref = note.querySelector('.wo-note-ref').getBoundingClientRect();
+            // Beside its line, or (two notes on one line) stacked straight under the one before.
+            var stacked = Boolean(above) && body.top >= above.bottom && body.top - above.bottom < 16;
+            above = body;
+            return {
+              inMargin: body.left >= sheet.right && body.right <= window.innerWidth,
+              inPage: body.left >= sheet.left && body.right <= sheet.right,
+              besideLine: Math.abs(body.top - ref.top) < 24 || stacked,
+              floated: getComputedStyle(note.querySelector('.wo-note-body')).float,
+              text: contrast(note.querySelector('.wo-note-body')),
+              number: contrast(note.querySelector('.wo-note-ref'))
+            };
+          });
+          return {
+            notes: notes,
+            pageFits: document.documentElement.scrollWidth <= window.innerWidth && scroller.scrollWidth <= scroller.clientWidth,
+            number: getComputedStyle(document.querySelector('.wo-note-side .wo-note-ref'), '::after').content
+          };
+        });
+        assert.equal(look.notes.length, 2, label);
+        look.notes.forEach(function (n, i) {
+          if (screens[v].name === 'wide') {
+            assert.ok(n.inMargin, label + ': note ' + i + ' is in the right margin');
+            assert.ok(n.besideLine, label + ': note ' + i + ' is beside its line');
+          } else {
+            assert.ok(n.inPage, label + ': note ' + i + ' is inline, inside the page');
+            assert.equal(n.floated, 'none', label);
+          }
+          assert.ok(n.text >= 4.5, label + ': note ' + i + ' reads well: ' + n.text.toFixed(2));
+          assert.ok(n.number >= 4.5, label + ': note ' + i + "'s mark reads well: " + n.number.toFixed(2));
+        });
+        assert.equal(look.number, 'counter(wo-sidenote)', label);
+        assert.ok(look.pageFits, label + ': nothing scrolls sideways');
+        assert.deepEqual(errors, [], label);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+});

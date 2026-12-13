@@ -6241,6 +6241,102 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   color: var(--wo-ink);
 }
 
+/* Tufte side notes (writing help 14). A side note is numbered (a CSS counter, so the numbers follow
+   the page) and a margin note is not; on a wide screen their words sit in the right margin beside
+   the line, on a narrower one inline, small and washed. A new thought opens in small capitals; a
+   full-width block reaches into the margin. Notes are in the page's ink, for contrast in every theme. */
+.wo-editor-blocks {
+  counter-reset: wo-sidenote;
+  --wo-note-width: 210px;
+  --wo-note-reach: calc(var(--wo-note-width) + 64px + 28px);
+}
+
+.wo-note {
+  cursor: pointer;
+  white-space: normal;
+}
+
+.wo-note-side {
+  counter-increment: wo-sidenote;
+}
+
+.wo-block.is-ghosted .wo-note-side {
+  counter-increment: none;
+}
+
+.wo-note-ref {
+  font: 600 0.62em var(--wo-font-sans);
+  color: var(--wo-ink);
+  padding: 0 1px;
+}
+
+.wo-note-side > .wo-note-ref::after {
+  content: counter(wo-sidenote);
+}
+
+.wo-note-margin > .wo-note-ref::after {
+  content: "\2295";
+}
+
+.wo-note-body {
+  display: inline;
+  margin: 0 0.15em;
+  padding: 0 0.3em;
+  border-radius: 4px;
+  background: var(--wo-accent-wash);
+  color: var(--wo-ink);
+  font-size: 0.78em;
+  line-height: 1.45;
+}
+
+.wo-note-body:empty::after {
+  content: "Empty note";
+  font-style: italic;
+}
+
+.wo-note:hover .wo-note-body,
+.wo-note:focus-within .wo-note-body {
+  outline: 1px dotted var(--wo-border-strong);
+}
+
+.wo-newthought {
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+}
+
+.wo-block.is-fullwidth {
+  border-right: 2px dotted var(--wo-border-strong);
+}
+
+.wo-note-popover {
+  width: 340px;
+}
+
+.wo-note-popover .wo-math-popover-body textarea {
+  font-family: var(--wo-font-sans);
+}
+
+@media (min-width: 1300px) {
+  .wo-note-body {
+    float: right;
+    clear: right;
+    width: var(--wo-note-width);
+    margin: 0.15em calc(-1 * var(--wo-note-reach)) 0.4em 0;
+    padding: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .wo-note-side > .wo-note-body::before {
+    content: counter(wo-sidenote) " ";
+    font: 600 0.85em var(--wo-font-sans);
+  }
+
+  .wo-block.is-fullwidth {
+    margin-right: calc(-1 * var(--wo-note-reach));
+  }
+}
+
   </style>
 </head>
 <body>
@@ -6382,6 +6478,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy as Markdown</span></button>
             <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Word (.docx)</span></button>
             <button id="menuExportLatex" class="wo-menu-item" type="button"><span>LaTeX (.tex)</span></button>
+            <button id="menuExportTufteBook" class="wo-menu-item" type="button"><span>LaTeX, Tufte book (.tex)</span></button>
+            <button id="menuExportTufteHandout" class="wo-menu-item" type="button"><span>LaTeX, Tufte handout (.tex)</span></button>
+            <button id="menuExportHtml" class="wo-menu-item" type="button"><span>HTML with margin notes (.html)</span></button>
             <div id="fileShareSection" class="wo-hidden">
               <div class="wo-menu-divider"></div>
               <div class="wo-menu-section-label">Share</div>
@@ -6843,6 +6942,25 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       </div>
     </div>
 
+    <!-- Side and margin note editor (writing help 14) -->
+    <div id="notePopover" class="wo-popover wo-note-popover wo-hidden" role="dialog" aria-label="Note">
+      <div class="wo-popover-head">
+        <span>Note</span>
+        <button id="noteCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="wo-math-popover-body">
+        <textarea id="noteInput" rows="3" aria-label="The note's words" placeholder="The note, shown in the margin"></textarea>
+        <label class="wo-craft-check">
+          <input id="noteMarginCheck" type="checkbox" />
+          <span>Margin note (no number)</span>
+        </label>
+      </div>
+      <div class="wo-popover-foot">
+        <button id="noteApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
+        <button id="noteDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+      </div>
+    </div>
+
     <!-- Ghost Span Popover -->
     <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
       <div class="wo-popover-head">
@@ -6913,6 +7031,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
         <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd>Ctrl+Shift+G</kbd></button>
         <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd>Ctrl+Shift+O</kbd></button>
+        <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
+        <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin Note</span></button>
         <div class="wo-ctx-format-bar" aria-label="Quick formatting">
           <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
           <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
@@ -10764,6 +10884,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     createGhostAdminJwt: createGhostAdminJwt,
     testGhostConnection: testGhostConnection,
     buildGhostPostHtml: buildGhostPostHtml,
+    renderHtmlRuns: renderHtmlRunsForGhost,
     publishToGhost: publishToGhost,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
@@ -10783,6 +10904,393 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On side notes (writing help, item 14, issue #22)
+ * Tufte side notes in the working .md, in Pandoc Markdown's syntax so files stay portable:
+ * ^[note] is a numbered side note, [text]{.marginnote} an unnumbered margin note,
+ * [words]{.newthought} a paragraph's opening words and ::: {.fullwidth} … ::: a full-width block.
+ * Pure: reads and writes that syntax, and writes the exports that know about notes (Tufte LaTeX,
+ * HTML, Word footnotes). The draft's clean blocks and the inline formatters come in from
+ * WriteOnCore and WriteOnPublish; nothing here touches the page.
+ */
+(function (root) {
+  'use strict';
+
+  var SPAN = /^\{\.(marginnote|newthought)\}/;
+  var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
+  var NESTED_OPEN = /^:::\s*\S/;
+
+  /** The index of the ] that closes the [ at open, or -1; a backslash escapes the next character. */
+  function closingBracket(str, open) {
+    var depth = 0;
+    for (var i = open; i < str.length; i += 1) {
+      var ch = str[i];
+      if (ch === '\\') i += 1;
+      else if (ch === '[') depth += 1;
+      else if (ch === ']' && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  function readSideNote(str, i) {
+    var close = closingBracket(str, i + 1);
+    if (close === -1) return null;
+    return { token: { kind: 'note', style: 'side', text: str.slice(i + 2, close) }, end: close + 1 };
+  }
+
+  function readSpan(str, i) {
+    var close = closingBracket(str, i);
+    var attr = close === -1 ? null : SPAN.exec(str.slice(close + 1));
+    if (!attr) return null;
+    var text = str.slice(i + 1, close);
+    var token = attr[1] === 'newthought' ? { kind: 'newthought', text: text } : { kind: 'note', style: 'margin', text: text };
+    return { token: token, end: close + 1 + attr[0].length };
+  }
+
+  /** The note or new thought that starts at i, with the index after it; null if none starts there. */
+  function readAt(str, i) {
+    if (str[i] === '^' && str[i + 1] === '[') return readSideNote(str, i);
+    if (str[i] === '[') return readSpan(str, i);
+    return null;
+  }
+
+  /** A note's words on one line, its brackets turned to parentheses when they don't pair up. */
+  function clean(text) {
+    var one = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    return closingBracket('[' + one + ']', 0) === one.length + 1 ? one : one.replace(/\[/g, '(').replace(/\]/g, ')');
+  }
+
+  function markup(style, text) {
+    return style === 'margin' ? '[' + text + ']{.marginnote}' : '^[' + text + ']';
+  }
+
+  function serialize(token) {
+    return token.kind === 'newthought' ? '[' + token.text + ']{.newthought}' : markup(token.style, token.text);
+  }
+
+  /** Text cut into { kind: 'text', value } runs and the notes and new thoughts between them. */
+  function split(text) {
+    var str = String(text == null ? '' : text);
+    var out = [];
+    var buf = '';
+    var i = 0;
+    while (i < str.length) {
+      var hit = readAt(str, i);
+      if (hit) {
+        if (buf) out.push({ kind: 'text', value: buf });
+        buf = '';
+        out.push(hit.token);
+        i = hit.end;
+      } else {
+        buf += str[i];
+        i += 1;
+      }
+    }
+    if (buf) out.push({ kind: 'text', value: buf });
+    return out;
+  }
+
+  function isFenceOpen(trimmedLine) {
+    return FENCE_OPEN.test(trimmedLine);
+  }
+
+  /**
+   * The lines inside the ::: {.fullwidth} fence that opens at start, and the index after its
+   * closing :::. Fences inside it (:::ghost, :::alt) close with their own :::.
+   */
+  function collectFence(lines, start) {
+    var inner = [];
+    var depth = 0;
+    for (var i = start + 1; i < lines.length; i += 1) {
+      var t = lines[i].trim();
+      if (t === ':::' && depth === 0) return { inner: inner, next: i + 1 };
+      if (t === ':::') depth -= 1;
+      else if (NESTED_OPEN.test(t)) depth += 1;
+      inner.push(lines[i]);
+    }
+    return { inner: inner, next: lines.length };
+  }
+
+  /** Chunks ({ text, fullwidth }) joined by blank lines, each run of full-width ones in one fence. */
+  function joinFenced(items) {
+    var out = [];
+    var run = null;
+    items.forEach(function (item) {
+      if (!item.fullwidth) {
+        run = null;
+        out.push(item.text);
+      } else if (run) {
+        run.push(item.text);
+      } else {
+        run = [item.text];
+        out.push(run);
+      }
+    });
+    return out.map(function (chunk) {
+      return Array.isArray(chunk) ? '::: {.fullwidth}\n' + chunk.join('\n\n') + '\n:::' : chunk;
+    }).join('\n\n');
+  }
+
+  /* LaTeX ------------------------------------------------------------------ */
+
+  var ARTICLE = { side: 'footnote', margin: 'marginpar', newthought: 'textsc', marginPrefix: '\\footnotesize ' };
+  var TUFTE = { side: 'sidenote', margin: 'marginnote', newthought: 'newthought', marginPrefix: '' };
+  var HEADINGS = {
+    book: { h1: 'chapter', h2: 'section', h3: 'subsection' },
+    handout: { h1: 'section', h2: 'subsection', h3: 'paragraph' }
+  };
+
+  /** LaTeX for text with notes in it: formatRuns does the words, commands name each note's macro. */
+  function latex(text, formatRuns, commands) {
+    var c = commands || ARTICLE;
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return formatRuns(seg.value);
+      if (seg.kind === 'newthought') return '\\' + c.newthought + '{' + formatRuns(seg.text) + '}';
+      var prefix = seg.style === 'margin' ? c.marginPrefix : '';
+      return '\\' + c[seg.style] + '{' + prefix + formatRuns(seg.text) + '}';
+    }).join('');
+  }
+
+  function latexBlock(b, run, headings) {
+    if (b.type === 'hr') return ['\\bigskip', ''];
+    if (headings[b.type]) return ['\\' + headings[b.type] + '{' + run(b.text) + '}', ''];
+    if (b.type === 'quote') return ['\\begin{quote}', run(b.text), '\\end{quote}', ''];
+    return [run(b.text), ''];
+  }
+
+  function latexList(blocks, i, run) {
+    var env = blocks[i].type === 'ul' ? 'itemize' : 'enumerate';
+    var lines = ['\\begin{' + env + '}'];
+    var j = i;
+    while (j < blocks.length && blocks[j].type === blocks[i].type && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
+      lines.push('  \\item ' + run(blocks[j].text));
+      j += 1;
+    }
+    lines.push('\\end{' + env + '}', '');
+    return { lines: lines, next: j };
+  }
+
+  function docTitle(doc, blocks, plain) {
+    var title = String((doc && doc.title) || '').trim();
+    if (title === 'Untitled') title = '';
+    var skipLead = Boolean(title) && blocks.length > 0 && blocks[0].type === 'h1' && plain(blocks[0].text).trim() === title;
+    return { text: title, start: skipLead ? 1 : 0 };
+  }
+
+  function usesMath(blocks, Core) {
+    return blocks.some(function (b) {
+      return Core.parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
+    });
+  }
+
+  function latexPreamble(kind, title, math, escape) {
+    var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
+    if (math) lines.push('\\usepackage{amsmath,amssymb}');
+    lines.push('');
+    if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
+    lines.push('\\begin{document}');
+    if (title) lines.push('\\maketitle');
+    lines.push('');
+    return lines;
+  }
+
+  /** Fence edges between i-1 and i: \begin{fullwidth} or \end{fullwidth} when the run starts or ends. */
+  function fenceEdge(blocks, i, open, close) {
+    var was = i > 0 && Boolean(blocks[i - 1].fullwidth);
+    var is = i < blocks.length && Boolean(blocks[i].fullwidth);
+    if (is && !was) return [open];
+    if (was && !is) return [close, ''];
+    return [];
+  }
+
+  /** The draft as a Tufte LaTeX book or handout (kind 'book' or 'handout'), rules only. */
+  function tufteLatex(doc, Core, kind) {
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
+    var title = docTitle(doc, blocks, plain);
+    blocks = blocks.slice(title.start);
+    var run = function (t) { return latex(t, Core.formatLatexRuns, TUFTE); };
+    var headings = HEADINGS[kind] || HEADINGS.handout;
+    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, usesMath(blocks, Core), Core.escapeLatex);
+    var i = 0;
+    while (i < blocks.length) {
+      lines = lines.concat(fenceEdge(blocks, i, '\\begin{fullwidth}', '\\end{fullwidth}'));
+      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
+        var list = latexList(blocks, i, run);
+        lines = lines.concat(list.lines);
+        i = list.next;
+      } else {
+        lines = lines.concat(latexBlock(blocks[i], run, headings));
+        i += 1;
+      }
+    }
+    lines = lines.concat(fenceEdge(blocks, blocks.length, '', '\\end{fullwidth}'));
+    lines.push('\\end{document}');
+    return lines.join('\n');
+  }
+
+  /* HTML ------------------------------------------------------------------- */
+
+  var CSS = [
+    'body{margin:0;background:#fffff8;color:#111;font:1.2rem/1.6 Georgia,"Palatino Linotype",serif;counter-reset:sidenote}',
+    'article{width:87.5%;max-width:1400px;margin:0 auto;padding:4rem 0}',
+    'article>*:not(.fullwidth),.fullwidth>*{max-width:55%}',
+    '.fullwidth,.fullwidth>*{max-width:none;width:90%}',
+    'h1{font-weight:400;font-size:2.6rem;line-height:1.1}',
+    'blockquote{margin-left:1.5rem;font-style:italic}',
+    'img{max-width:100%}',
+    '.newthought{font-variant:small-caps;font-size:1.15em;letter-spacing:.03em}',
+    '.sidenote,.marginnote{float:right;clear:right;margin-right:-60%;width:50%;margin-top:.3rem;margin-bottom:0;font-size:1rem;line-height:1.3;vertical-align:baseline;position:relative}',
+    '.sidenote-number{counter-increment:sidenote}',
+    '.sidenote-number:after,.sidenote:before{content:counter(sidenote);font-size:.8rem;position:relative;vertical-align:baseline;top:-.5rem;left:.1rem}',
+    '.sidenote:before{content:counter(sidenote) " ";left:0}',
+    'input.margin-toggle,label.margin-toggle:not(.sidenote-number){display:none}',
+    '@media (max-width:760px){article{width:90%}article>*:not(.fullwidth){max-width:100%}',
+    'label.margin-toggle:not(.sidenote-number){display:inline;cursor:pointer}',
+    '.sidenote,.marginnote{display:none}',
+    '.margin-toggle:checked+.sidenote,.margin-toggle:checked+.marginnote{display:block;float:left;clear:both;width:95%;margin:1rem 2.5%}}'
+  ].join('\n');
+
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function htmlNote(seg, n, words) {
+    if (seg.style === 'margin') {
+      return '<label for="mn-' + n + '" class="margin-toggle">&#8853;</label><input type="checkbox" id="mn-' + n +
+        '" class="margin-toggle"/><span class="marginnote">' + words + '</span>';
+    }
+    return '<label for="sn-' + n + '" class="margin-toggle sidenote-number"></label><input type="checkbox" id="sn-' + n +
+      '" class="margin-toggle"/><span class="sidenote">' + words + '</span>';
+  }
+
+  function htmlInline(text, runs, counter) {
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return runs(seg.value);
+      if (seg.kind === 'newthought') return '<span class="newthought">' + runs(seg.text) + '</span>';
+      counter.n += 1;
+      return htmlNote(seg, counter.n, runs(seg.text));
+    }).join('');
+  }
+
+  var HTML_TAGS = { h1: 'h1', h2: 'h2', h3: 'h3', p: 'p' };
+
+  function htmlBlock(b, inline) {
+    if (b.type === 'hr') return '<hr />';
+    if (b.type === 'quote') return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
+    var tag = HTML_TAGS[b.type] || 'p';
+    return '<' + tag + '>' + inline(b.text) + '</' + tag + '>';
+  }
+
+  function htmlList(blocks, i, inline) {
+    var tag = blocks[i].type;
+    var lines = ['<' + tag + '>'];
+    var j = i;
+    while (j < blocks.length && blocks[j].type === tag && Boolean(blocks[j].fullwidth) === Boolean(blocks[i].fullwidth)) {
+      lines.push('<li>' + inline(blocks[j].text) + '</li>');
+      j += 1;
+    }
+    lines.push('</' + tag + '>');
+    return { lines: lines, next: j };
+  }
+
+  function imageMap(doc) {
+    var images = (doc && doc.meta && doc.meta.images) || {};
+    var map = {};
+    Object.keys(images).forEach(function (id) {
+      if (images[id] && images[id].dataUri) map['wo-img://' + id] = images[id].dataUri;
+    });
+    return map;
+  }
+
+  /**
+   * The draft as one HTML page with its notes in the margin (inline, behind a toggle, on a narrow
+   * screen). renderRuns is WriteOnPublish.renderHtmlRuns; the page loads nothing from the network.
+   */
+  function html(doc, Core, renderRuns) {
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
+    var title = docTitle(doc, blocks, plain);
+    blocks = blocks.slice(title.start);
+    var opts = { imageUrlMap: imageMap(doc), parseInlineRuns: Core.parseInlineRuns };
+    var runs = function (t) { return renderRuns(t, opts).html; };
+    var counter = { n: 0 };
+    var inline = function (t) { return htmlInline(t, runs, counter); };
+    var body = title.text ? ['<h1>' + escapeHtml(title.text) + '</h1>'] : [];
+    var i = 0;
+    while (i < blocks.length) {
+      body = body.concat(fenceEdge(blocks, i, '<div class="fullwidth">', '</div>').filter(Boolean));
+      if (blocks[i].type === 'ul' || blocks[i].type === 'ol') {
+        var list = htmlList(blocks, i, inline);
+        body = body.concat(list.lines);
+        i = list.next;
+      } else {
+        body.push(htmlBlock(blocks[i], inline));
+        i += 1;
+      }
+    }
+    body = body.concat(fenceEdge(blocks, blocks.length, '', '</div>').filter(Boolean));
+    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>' + escapeHtml(title.text || 'Untitled') +
+      '</title>\n<style>\n' + CSS + '\n</style>\n</head>\n<body>\n<article>\n' + body.join('\n') + '\n</article>\n</body>\n</html>\n';
+  }
+
+  /* Word ------------------------------------------------------------------- */
+
+  var W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  var SUPER = '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>';
+
+  /** Word runs for text with notes: each note becomes a footnote reference, its runs kept in footnotes. */
+  function docxRuns(text, renderRuns, footnotes) {
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return renderRuns(seg.value);
+      if (seg.kind === 'newthought') return renderRuns(seg.text);
+      footnotes.push(renderRuns(seg.text));
+      return '<w:r>' + SUPER + '<w:footnoteReference w:id="' + footnotes.length + '"/></w:r>';
+    }).join('');
+  }
+
+  function docxFootnotesXml(footnotes) {
+    var notes = footnotes.map(function (runs, i) {
+      return '<w:footnote w:id="' + (i + 1) + '"><w:p><w:r>' + SUPER + '<w:footnoteRef/></w:r>' +
+        '<w:r><w:t xml:space="preserve"> </w:t></w:r>' + runs + '</w:p></w:footnote>';
+    }).join('');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes ' + W + '>' +
+      '<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>' +
+      '<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>' +
+      notes + '</w:footnotes>';
+  }
+
+  var DOCX_PART = {
+    path: 'word/footnotes.xml',
+    contentType: '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>',
+    relationship: '<Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>'
+  };
+
+  var WriteOnNotes = {
+    readAt: readAt,
+    serialize: serialize,
+    markup: markup,
+    clean: clean,
+    split: split,
+    isFenceOpen: isFenceOpen,
+    collectFence: collectFence,
+    joinFenced: joinFenced,
+    latex: latex,
+    tufteLatex: tufteLatex,
+    html: html,
+    docxRuns: docxRuns,
+    docxFootnotesXml: docxFootnotesXml,
+    DOCX_PART: DOCX_PART
+  };
+
+  root.WriteOnNotes = WriteOnNotes;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnNotes;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
  * live stats, offline Lab & Trim engine, OOXML (.docx) & LaTeX (.tex) exporters,
@@ -10793,6 +11301,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   var Guides = root.WriteOnGuides || (typeof require === 'function' ? require('./style-guides.js') : null);
   var Publish = root.WriteOnPublish || (typeof require === 'function' ? require('./publishing.js') : null);
+  var Notes = root.WriteOnNotes || require('./notes.js');
 
   var ID_SEQ = 0;
   function nextId(prefix) {
@@ -10841,6 +11350,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           i = ghostEnd + 3;
           continue;
         }
+      }
+
+      var noteHit = Notes.readAt(str, i);
+      if (noteHit) {
+        flushText();
+        tokens.push(Object.assign({ start: i, end: noteHit.end }, noteHit.token));
+        i = noteHit.end;
+        continue;
       }
 
       if (str[i] === '{') {
@@ -10970,22 +11487,25 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return merged;
   }
 
+  function serializeAltToken(tok) {
+    var active = Math.max(0, Math.min(tok.active || 0, tok.options.length - 1));
+    var inner = tok.options
+      .map(function (opt, idx) {
+        return idx > 0 && idx === active ? '>' + opt : opt;
+      })
+      .join(' || ');
+    var prefix = tok.chordGroup ? '#' + tok.chordGroup + ':' : '';
+    return '{' + prefix + inner + '}';
+  }
+
   function serializeInlineTokens(tokens) {
     if (!Array.isArray(tokens)) return '';
     return mergeAdjacentTextTokens(tokens)
       .map(function (tok) {
         if (tok.kind === 'text') return tok.value;
         if (tok.kind === 'ghost') return '{~~' + tok.text + '~~}';
-        if (tok.kind === 'alt') {
-          var active = Math.max(0, Math.min(tok.active || 0, tok.options.length - 1));
-          var inner = tok.options
-            .map(function (opt, idx) {
-              return idx > 0 && idx === active ? '>' + opt : opt;
-            })
-            .join(' || ');
-          var prefix = tok.chordGroup ? '#' + tok.chordGroup + ':' : '';
-          return '{' + prefix + inner + '}';
-        }
+        if (tok.kind === 'note' || tok.kind === 'newthought') return Notes.serialize(tok);
+        if (tok.kind === 'alt') return serializeAltToken(tok);
         return '';
       })
       .join('');
@@ -10995,13 +11515,23 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * Resolve a raw inline variant string to settled clean Markdown text:
    * - picks only the active option from inline alternatives
    * - strips ghosted spans cleanly without leaving doubled spaces or stray space before punctuation
+   * - leaves side and margin notes out, and keeps a new thought's words (opts.keepNotes keeps both
+   *   in their Pandoc syntax, for the exports that show notes)
    */
-  function resolveInlineClean(rawVariantStr) {
+  function resolveNoteToken(tok, keepNotes) {
+    if (keepNotes) return Notes.serialize(tok);
+    return tok.kind === 'newthought' ? tok.text : '';
+  }
+
+  function resolveInlineClean(rawVariantStr, opts) {
+    var keepNotes = Boolean(opts && opts.keepNotes);
     var tokens = parseInlineTokens(rawVariantStr);
     var out = '';
     for (var i = 0; i < tokens.length; i += 1) {
       var tok = tokens[i];
-      if (tok.kind === 'text') {
+      if (tok.kind === 'note' || tok.kind === 'newthought') {
+        out = joinMarkdownSegments(out, resolveNoteToken(tok, keepNotes));
+      } else if (tok.kind === 'text') {
         out = joinMarkdownSegments(out, tok.value);
       } else if (tok.kind === 'alt') {
         var idx = Math.max(0, Math.min(tok.active || 0, tok.options.length - 1));
@@ -11252,6 +11782,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (titleMatch) {
         explicitTitle = titleMatch[1];
         i += 1;
+        continue;
+      }
+
+      // Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts)
+      if (Notes.isFenceOpen(trimmed)) {
+        var fence = Notes.collectFence(lines, i);
+        var wide = parseBodyBlocks(fence.inner.join('\n')).blocks;
+        if (wide.length === 0) wide = [createBlock('p', [''])];
+        wide.forEach(function (wb) { wb.fullwidth = true; blocks.push(wb); });
+        i = fence.next;
         continue;
       }
 
@@ -11508,7 +12048,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var inferredTitle = inferTitleFromBlocks(doc.blocks);
     var docTitle = (doc.title || '').trim();
     if (docTitle && docTitle !== 'Untitled' && docTitle !== inferredTitle) {
-      chunks.push('<!-- title: ' + docTitle + ' -->');
+      chunks.push({ text: '<!-- title: ' + docTitle + ' -->' });
     }
 
     var olCounter = 0;
@@ -11519,10 +12059,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       } else if (b.type !== 'ol') {
         olCounter = 0;
       }
-      chunks.push(serializeBlockWorking(b, olCounter || 1));
+      chunks.push({ text: serializeBlockWorking(b, olCounter || 1), fullwidth: Boolean(b.fullwidth) });
     }
 
-    var out = chunks.join('\n\n');
+    var out = Notes.joinFenced(chunks);
     if (Array.isArray(doc.overflow) && doc.overflow.length > 0) {
       var cardsText = doc.overflow
         .map(function (card) {
@@ -11561,28 +12101,37 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * Clean Settled Resolution & Document Stats
    * ------------------------------------------------------------------------*/
 
-  function resolveCleanBlocks(doc) {
+  /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
+  function cleanBlockOf(b, opts) {
+    var text = '---';
+    if (b.type !== 'hr') {
+      var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
+      text = resolveInlineClean(b.variants[idx] || '', opts);
+    }
+    if (text.length === 0) return null;
+    var cb = { id: b.id, type: b.type || 'p', text: text };
+    if (b.fullwidth) cb.fullwidth = true;
+    return cb;
+  }
+
+  function resolveCleanBlocks(doc, opts) {
     var clean = [];
     if (!doc || !Array.isArray(doc.blocks)) return clean;
 
     for (var i = 0; i < doc.blocks.length; i += 1) {
-      var b = doc.blocks[i];
-      if (b.ghosted) continue;
-      if (b.type === 'hr') {
-        clean.push({ id: b.id, type: 'hr', text: '---' });
-        continue;
-      }
-      var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-      var raw = b.variants[idx] || '';
-      var text = resolveInlineClean(raw);
-      if (text.length === 0) continue;
-      clean.push({ id: b.id, type: b.type || 'p', text: text });
+      var cb = doc.blocks[i].ghosted ? null : cleanBlockOf(doc.blocks[i], opts);
+      if (cb) clean.push(cb);
     }
     return clean;
   }
 
+  /** True when b is the next item of the same list as prev (same kind, both wide or both not). */
+  function continuesList(prev, b) {
+    return Boolean(prev) && (b.type === 'ul' || b.type === 'ol') && prev.type === b.type && Boolean(prev.fullwidth) === Boolean(b.fullwidth);
+  }
+
   function serializeCleanMarkdown(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc);
+    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
     var lines = [];
     var olIndex = 0;
     for (var i = 0; i < cleanBlocks.length; i += 1) {
@@ -11594,14 +12143,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       }
       var formatted = formatBlockWithPrefix(b.type, b.text, olIndex || 1);
       // Group consecutive ul or ol items with single newlines
-      var prev = i > 0 ? cleanBlocks[i - 1] : null;
-      if (prev && (b.type === 'ul' || b.type === 'ol') && prev.type === b.type) {
-        lines[lines.length - 1] += '\n' + formatted;
+      if (continuesList(i > 0 ? cleanBlocks[i - 1] : null, b)) {
+        lines[lines.length - 1].text += '\n' + formatted;
       } else {
-        lines.push(formatted);
+        lines.push({ text: formatted, fullwidth: Boolean(b.fullwidth) });
       }
     }
-    return lines.join('\n\n') + (lines.length ? '\n' : '');
+    return Notes.joinFenced(lines) + (lines.length ? '\n' : '');
   }
 
   function countWords(text) {
@@ -11921,9 +12469,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   function exportDocxBytes(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc);
+    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
     var docImagesMap = (doc && doc.meta && doc.meta.images) || {};
     var mediaCollector = { items: [], exts: {} };
+    var footnotes = [];
+    function runsFor(text) {
+      return Notes.docxRuns(text, function (t) { return renderDocxRuns(t, mediaCollector, docImagesMap); }, footnotes);
+    }
     var bodyParagraphs = [];
     var olGroupIndex = 0;
     var inOl = false;
@@ -11944,14 +12496,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') {
         var styleId = b.type === 'h1' ? 'Heading1' : b.type === 'h2' ? 'Heading2' : 'Heading3';
         bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="' + styleId + '"/></w:pPr>' + renderDocxRuns(b.text, mediaCollector, docImagesMap) + '</w:p>'
+          '<w:p><w:pPr><w:pStyle w:val="' + styleId + '"/></w:pPr>' + runsFor(b.text) + '</w:p>'
         );
         continue;
       }
 
       if (b.type === 'quote') {
         bodyParagraphs.push(
-          '<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>' + renderDocxRuns(b.text, mediaCollector, docImagesMap) + '</w:p>'
+          '<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>' + runsFor(b.text) + '</w:p>'
         );
         continue;
       }
@@ -11959,7 +12511,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (b.type === 'ul') {
         bodyParagraphs.push(
           '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>' +
-            renderDocxRuns(b.text, mediaCollector, docImagesMap) +
+            runsFor(b.text) +
             '</w:p>'
         );
         continue;
@@ -11976,13 +12528,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="' +
             numId +
             '"/></w:numPr></w:pPr>' +
-            renderDocxRuns(b.text, mediaCollector, docImagesMap) +
+            runsFor(b.text) +
             '</w:p>'
         );
         continue;
       }
 
-      bodyParagraphs.push('<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr>' + renderDocxRuns(b.text, mediaCollector, docImagesMap) + '</w:p>');
+      bodyParagraphs.push('<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr>' + runsFor(b.text) + '</w:p>');
     }
 
     if (bodyParagraphs.length === 0) {
@@ -12004,6 +12556,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
+      (footnotes.length ? Notes.DOCX_PART.contentType : '') +
       '</Types>';
 
     var rootRelsXml =
@@ -12030,6 +12583,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' +
       imageRels +
+      (footnotes.length ? Notes.DOCX_PART.relationship : '') +
       '</Relationships>';
 
     var stylesXml =
@@ -12096,6 +12650,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     mediaCollector.items.forEach(function (mItem) {
       zipEntries.push({ name: mItem.path, data: mItem.data });
     });
+    if (footnotes.length) zipEntries.push({ name: Notes.DOCX_PART.path, data: Notes.docxFootnotesXml(footnotes) });
 
     return buildStoredZip(zipEntries);
   }
@@ -12146,8 +12701,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       .join('');
   }
 
+  /** The article's LaTeX for text with notes: side notes as footnotes, margin notes in \\marginpar. */
+  function formatLatexWithNotes(text) {
+    return Notes.latex(text, formatLatexRuns);
+  }
+
   function exportLatex(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc);
+    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
+    var formatLatexRuns = formatLatexWithNotes;
     var titleText = (doc && doc.title ? doc.title : '').trim();
     var hasLeadingH1 = cleanBlocks.length > 0 && cleanBlocks[0].type === 'h1';
     if (!titleText || titleText === 'Untitled') {
@@ -13779,6 +14340,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     buildStoredZip: buildStoredZip,
     exportDocxBytes: exportDocxBytes,
     exportLatex: exportLatex,
+    escapeLatex: escapeLatex,
+    formatLatexRuns: formatLatexRuns,
     analyzeLab: analyzeLab,
     proposeOfflineTrims: proposeOfflineTrims,
     applyTrimToVariant: applyTrimToVariant,
@@ -14186,6 +14749,12 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
     command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx']),
     command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex']),
+    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin' }),
+    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin' }),
+    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes' }),
+    command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
+    command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
+    command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),
     command('drafts.show', 'Drafts', 'Show drafts', ['draftsMenuBtn'], { words: 'sidebar search switch' }),
     command('drafts.new', 'Drafts', 'New draft', ['newDraftBtn']),
     command('drafts.backup', 'Drafts', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
@@ -14474,27 +15043,36 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   // keeps the two the same): code, equations, images, bold and italic.
   var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
 
-  /** How many characters of mark a run's token has at each end; -1 for an equation or image, which shows no words. */
+  // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
+  // a new thought ([words]{.newthought}) shows its words without its marks (writing help 14).
+  var NOTE_RUNS = /\^\[[^\]\n]*\]|\[[^\]\n]*\]\{\.(?:marginnote|newthought)\}/.source;
+  var NEW_THOUGHT_END = ']{.newthought}';
+
+  /** How many characters of mark a run's token has at each end; -1 for an equation, image or note, which shows no words. */
   function markLength(token) {
-    if (token[0] === '$' || token[0] === '!') return -1;
+    if (token[0] === '$' || token[0] === '!' || token[0] === '^' || token[0] === '[') return -1;
     return /^(\*\*\*|\*\*|\*|__|_|`)/.exec(token)[0].length;
   }
 
+  function hiddenRun(s, e, token) {
+    if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    var d = markLength(token);
+    if (d < 0) return [{ start: s, end: e, atom: true }];
+    return [{ start: s, end: s + d }, { start: e - d, end: e }];
+  }
+
   /**
-   * What the page does not show as words in text[from..to): equations and images (atoms, which
-   * are not searched) and the marks around code, bold and italic.
+   * What the page does not show as words in text[from..to): equations, images and notes (atoms,
+   * which are not searched) and the marks around code, bold, italic and a new thought.
    */
   function hiddenIn(text, from, to) {
-    var re = new RegExp(INLINE_RUNS, 'g');
+    var re = new RegExp(NOTE_RUNS + '|' + INLINE_RUNS, 'g');
     var part = text.slice(from, to);
     var out = [];
     var m;
     while ((m = re.exec(part)) !== null) {
       var s = from + m.index;
-      var e = s + m[0].length;
-      var d = markLength(m[0]);
-      if (d < 0) out.push({ start: s, end: e, atom: true });
-      else out.push({ start: s, end: s + d }, { start: e - d, end: e });
+      out = out.concat(hiddenRun(s, s + m[0].length, m[0]));
     }
     return out;
   }
@@ -17505,6 +18083,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return t.kind === 'ghost';
   }
 
+  function isEmptyNote(t) {
+    return t.kind === 'note' && !t.text.trim();
+  }
+
   /** Takes, open alternatives and ghosted passages in a shown block. */
   function editsIn(block, tokens, out) {
     var takes = (block.variants || []).length;
@@ -17514,6 +18096,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (alts) out.push({ kind: 'alts', blockId: block.id, count: alts });
     var ghosts = countTokens(parsed, isGhost);
     if (ghosts) out.push({ kind: 'ghosts', blockId: block.id, count: ghosts });
+    var notes = countTokens(parsed, isEmptyNote);
+    if (notes) out.push({ kind: 'notes', blockId: block.id, count: notes });
   }
 
   function markersIn(blockId, text, out) {
@@ -17553,7 +18137,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
    * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
    * likely slips in them) }. Each item: { kind, blockId, and count, words or question }, in the
-   * page's order. kind is takes, alts, ghosted, ghosts, heading, marker or slip.
+   * page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, marker or slip.
    */
   function find(opts) {
     var o = opts || {};
@@ -17576,6 +18160,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     ghosted: function () { return 'a ghosted paragraph, left out'; },
     ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
     heading: function () { return 'an empty heading'; },
+    notes: function (i) { return i.count === 1 ? 'an empty note' : i.count + ' empty notes'; },
     marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
     slip: function (i) { return i.question; }
   };
@@ -19102,6 +19687,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var ViewMode = globalThis.WriteOnViewMode;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
+  var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -20164,8 +20750,38 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         appendGhostDisplayRuns(gSpan, tok.text);
         editable.appendChild(gSpan);
         if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      } else if (tok.kind === 'note') {
+        editable.appendChild(noteSpan(tok));
+        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
+      } else if (tok.kind === 'newthought') {
+        var nt = document.createElement('span');
+        nt.className = 'wo-newthought';
+        appendFormattedRuns(nt, tok.text);
+        editable.appendChild(nt);
       }
     }
+  }
+
+  /**
+   * A side note (numbered) or margin note on the page (writing help 14): one piece the caret steps
+   * over, its words shown in the right margin, or inline under the line on a narrow screen. The
+   * numbers are CSS counters, so they follow the page's order. Clicking it opens the note's editor.
+   */
+  function noteSpan(tok) {
+    var span = document.createElement('span');
+    span.className = 'wo-note wo-note-' + tok.style;
+    span.setAttribute('contenteditable', 'false');
+    span.setAttribute('data-note-style', tok.style);
+    span.setAttribute('data-note-text', encodeURIComponent(tok.text));
+    span.title = (tok.style === 'side' ? 'Side note' : 'Margin note') + ': click to edit';
+    var ref = document.createElement('sup');
+    ref.className = 'wo-note-ref';
+    var body = document.createElement('span');
+    body.className = 'wo-note-body';
+    appendFormattedRuns(body, tok.text);
+    span.appendChild(ref);
+    span.appendChild(body);
+    return span;
   }
 
   /**
@@ -20185,6 +20801,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         node.classList &&
         (node.classList.contains('wo-alt') ||
           node.classList.contains('wo-ghost') ||
+          node.classList.contains('wo-note') ||
           node.classList.contains('wo-math') ||
           node.classList.contains('wo-inline-image') ||
           node.classList.contains('wo-lens-mark') ||
@@ -20322,6 +20939,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         var gText = decodeURIComponent(node.getAttribute('data-ghost-text') || '');
         return '{~~' + gText + '~~}';
       }
+      if (node.classList && node.classList.contains('wo-note')) {
+        return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
+      }
       if (node.classList && node.classList.contains('wo-math')) {
         var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
         var isDisp = node.getAttribute('data-math-display') === '1';
@@ -20353,6 +20973,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         if (!inner.trim()) return inner;
         return '`' + inner + '`';
       }
+      if (node.classList && node.classList.contains('wo-newthought') && inner.trim()) return '[' + inner + ']{.newthought}';
       return inner;
     }
 
@@ -20859,7 +21480,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       else olCounter = 0;
 
       var blockEl = document.createElement('div');
-      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '');
+      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '') + (block.fullwidth ? ' is-fullwidth' : '');
       if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
       blockEl.setAttribute('data-block-id', block.id);
       blockEl.setAttribute('data-type', block.type);
@@ -21009,6 +21630,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (gutter) renderBlockGutterDecorations(gutter, block);
     renderBlockCadenceRail(blockEl, block);
     blockEl.classList.toggle('is-ghosted', Boolean(block.ghosted));
+    blockEl.classList.toggle('is-fullwidth', Boolean(block.fullwidth));
     blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
     blockEl.setAttribute('data-type', block.type);
     refreshStatsAndLabIndicators();
@@ -21135,6 +21757,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           (curEl.classList.contains('wo-math') ||
             curEl.classList.contains('wo-alt') ||
             curEl.classList.contains('wo-ghost') ||
+            curEl.classList.contains('wo-note') ||
             curEl.classList.contains('wo-inline-image')))
       ) {
         return;
@@ -21472,6 +22095,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         return;
       }
 
+      var noteEl = ev.target && ev.target.closest ? ev.target.closest('.wo-note') : null;
+      if (noteEl) {
+        ev.stopPropagation();
+        openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
+        return;
+      }
+
       var mathSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-math') : null;
       if (mathSpan && typeof openMathPopover === 'function') {
         ev.stopPropagation();
@@ -21604,7 +22234,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         parts.push({ line: '---', isList: false });
         continue;
       }
-      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '').trim();
+      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '', { keepNotes: asMarkdown }).trim();
       if (!asMarkdown) {
         clean = Core.stripMarkdownFormatting(clean);
       } else {
@@ -22202,6 +22832,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         cur.classList &&
         (cur.classList.contains('wo-alt') ||
           cur.classList.contains('wo-ghost') ||
+          cur.classList.contains('wo-note') ||
           cur.classList.contains('wo-math') ||
           cur.classList.contains('wo-inline-image'))
       ) {
@@ -22419,7 +23050,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           // fall through to clean variant
         }
       }
-      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant]).trim();
+      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant], { keepNotes: true }).trim();
       if (clean) {
         if (blkItem.type === 'ul') chunks.push('- ' + clean);
         else if (blkItem.type === 'ol') chunks.push(olCount + '. ' + clean);
@@ -24485,7 +25116,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (idx === -1) return false;
     pushUndoSnapshot();
     var blk = doc.blocks[idx];
-    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant], { keepNotes: true });
     if (cleanText) {
       doc.overflow.unshift({
         id: Core.nextId('ov'),
@@ -26644,6 +27275,145 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return tex;
   }
 
+  /** Writes text out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
+  async function exportTextFile(file) {
+    state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
+    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var res = await window.electronAPI.exportFile({ format: file.format, defaultName: file.filename, content: file.data });
+      if (res && !res.canceled) showToast('Exported ' + file.label);
+    } else if (isStandaloneWebApp()) {
+      await shareFileOrDownload(file.filename, file.data, file.mime, false);
+    } else {
+      triggerBrowserDownload(file.filename, file.data, file.mime);
+      showToast('Exported ' + file.label + ' (' + file.filename + ')');
+    }
+    return file.data;
+  }
+
+  /** LaTeX for the Tufte book or handout class (writing help 14), beside the article. */
+  async function exportTufteLatexFile(kind) {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return '';
+    return exportTextFile({
+      kind: 'tex-tufte-' + kind, filename: safeFilename(doc.title, 'tex'), format: 'tex', mime: 'application/x-tex;charset=utf-8',
+      label: 'LaTeX, Tufte ' + kind, data: Notes.tufteLatex(doc, Core, kind)
+    });
+  }
+
+  /** One HTML page with the notes in its margin (writing help 14). */
+  async function exportHtmlFile() {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return '';
+    return exportTextFile({
+      kind: 'html', filename: safeFilename(doc.title, 'html'), format: 'html', mime: 'text/html;charset=utf-8',
+      label: 'HTML', data: Notes.html(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns)
+    });
+  }
+
+  var noteExports = {
+    'export-tufte-book': function () { return exportTufteLatexFile('book'); },
+    'export-tufte-handout': function () { return exportTufteLatexFile('handout'); },
+    'export-html': exportHtmlFile
+  };
+
+  /* Side and margin notes (writing help 14) ------------------------------------------------- */
+
+  function isNoteToken(t) {
+    return t.kind === 'note';
+  }
+
+  /** The notes in a block's showing take, in order, each with where it sits in the raw text. */
+  function noteTokensOf(blk) {
+    return Core.parseInlineTokens(blk.variants[blk.activeVariant] || '').filter(isNoteToken);
+  }
+
+  function noteSpansOf(blockId) {
+    return el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blockId + '"] .wo-editable .wo-note');
+  }
+
+  function openNotePopover(blockId, index) {
+    var blk = findBlock(activeDoc(), blockId);
+    var tok = blk ? noteTokensOf(blk)[index] : null;
+    if (!tok) return;
+    closeAllPopoversExcept('notePopover');
+    state.noteTarget = { blockId: blockId, index: index };
+    el('noteInput').value = tok.text;
+    el('noteMarginCheck').checked = tok.style === 'margin';
+    el('notePopover').classList.remove('wo-hidden');
+    var span = noteSpansOf(blockId)[index];
+    if (span) positionFloatingElement(el('notePopover'), span.getBoundingClientRect(), false);
+    el('noteInput').focus();
+  }
+
+  /** The note editor's words and kind written back into the draft, or the note taken out (remove). */
+  function applyNotePopover(remove) {
+    var target = state.noteTarget;
+    var blk = target ? findBlock(activeDoc(), target.blockId) : null;
+    var tok = blk ? noteTokensOf(blk)[target.index] : null;
+    if (!tok) return false;
+    var raw = blk.variants[blk.activeVariant] || '';
+    var note = remove ? '' : Notes.markup(el('noteMarginCheck').checked ? 'margin' : 'side', Notes.clean(el('noteInput').value));
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = raw.slice(0, tok.start) + note + raw.slice(tok.end);
+    closeAllPopoversExcept(null);
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    return true;
+  }
+
+  /** The block, the words before and after, and the words selected, where a note goes. */
+  function notePlace(blk, range) {
+    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
+    if (editable && range && editable.contains(range.startContainer)) return splitEditableSelectionMarkdown(editable, range);
+    return { beforeMd: blk.variants[blk.activeVariant] || '', selectedMd: '', afterMd: '' };
+  }
+
+  /**
+   * A side or margin note around the selected words, or an empty one at the caret (else at the
+   * paragraph's end), straight after the word before it; its editor opens.
+   */
+  function addNote(style, blockId, range) {
+    var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
+    if (!blk || blk.type === 'hr') return null;
+    var parts = notePlace(blk, range);
+    var lead = parts.beforeMd.replace(/\s+$/, '');
+    var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
+    pushUndoSnapshot();
+    blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    clearBrowserSelection();
+    renderSingleBlock(blk.id);
+    saveToStorage();
+    openNotePopover(blk.id, Core.parseInlineTokens(lead).filter(isNoteToken).length);
+    return blk.id;
+  }
+
+  function liveRange() {
+    var sel = window.getSelection();
+    return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  }
+
+  function addNoteFromContext(style) {
+    var t = state.contextTarget || {};
+    var range = t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo.range : t.caretRange;
+    closeAllPopoversExcept(null);
+    addNote(style, t.blockId, range);
+  }
+
+  /** A block set full width (the Tufte layouts' wide block) or back. */
+  function toggleFullWidth(blockId) {
+    var blk = findBlock(activeDoc(), blockId);
+    if (!blk) return;
+    pushUndoSnapshot();
+    if (blk.fullwidth) delete blk.fullwidth;
+    else blk.fullwidth = true;
+    renderSingleBlock(blk.id);
+    saveToStorage();
+  }
+
   async function shareCleanMarkdown() {
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
@@ -26815,7 +27585,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
-    overflowExtras: function () { openOverflowExtras(true); }
+    overflowExtras: function () { openOverflowExtras(true); },
+    sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
+    marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
+    fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); }
   };
 
   /**
@@ -26824,7 +27597,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -27068,7 +27841,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (!node) return out;
     if (node.nodeType === 3) {
       if (node.nodeValue !== '\u200B') out.push(node);
-    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image')) {
+    } else if (node.nodeType === 1 && !node.matches('.wo-math, .wo-inline-image, .wo-note')) {
       Array.prototype.forEach.call(node.childNodes, function (c) { shownTextNodes(c, out); });
     }
     return out;
@@ -27279,7 +28052,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   function closeAllPopoversExcept(keepId) {
-    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
+    ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'].forEach(
       function (id) {
         if (id !== keepId) {
           var node = el(id);
@@ -27300,6 +28073,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (keepId !== 'ghostPopover') state.ghostTarget = null;
     if (keepId !== 'imagePopover') state.imageTarget = null;
     if (keepId !== 'mathPopover') state.mathTarget = null;
+    if (keepId !== 'notePopover') state.noteTarget = null;
     if (keepId !== 'blockMenu') state.blockMenuId = null;
     if (keepId !== 'contextMenu') state.contextTarget = null;
   }
@@ -29437,6 +30211,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }));
     el('menuExportDocx').addEventListener('click', exportAfterCheck(exportDocxFile));
     el('menuExportLatex').addEventListener('click', exportAfterCheck(exportLatexFile));
+    el('menuExportTufteBook').addEventListener('click', exportAfterCheck(noteExports['export-tufte-book']));
+    el('menuExportTufteHandout').addEventListener('click', exportAfterCheck(noteExports['export-tufte-handout']));
+    el('menuExportHtml').addEventListener('click', exportAfterCheck(exportHtmlFile));
+    el('noteApplyBtn').addEventListener('click', function () { applyNotePopover(false); });
+    el('noteDeleteBtn').addEventListener('click', function () { applyNotePopover(true); });
+    el('noteCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
+    el('ctxSideNoteBtn').addEventListener('click', function () { addNoteFromContext('side'); });
+    el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
     el('publishPreflightGoBtn').addEventListener('click', function () {
@@ -30141,6 +30923,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         !t.closest('.wo-alt') &&
         !t.closest('.wo-ghost') &&
         !t.closest('.wo-math') &&
+        !t.closest('.wo-note') &&
         !t.closest('.wo-inline-image') &&
         !t.closest('.wo-lab-guide') &&
         !t.closest('.wo-min-chip') &&
@@ -30239,6 +31022,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         else if (action === 'export-clean-md') exportAfterCheck(exportCleanMarkdown)();
         else if (action === 'export-docx') exportAfterCheck(exportDocxFile)();
         else if (action === 'export-tex') exportAfterCheck(exportLatexFile)();
+        else if (noteExports[action]) exportAfterCheck(noteExports[action])();
         else if (action === 'toggle-source') toggleSourceMode();
         else if (action === 'toggle-overflow') toggleOverflowDrawer();
         else if (action === 'toggle-lab') toggleLabDrawer();
