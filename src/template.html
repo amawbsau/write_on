@@ -1014,11 +1014,13 @@
             </div>
           </section>
 
-          <!-- Account settings (W8p): passkeys, new recovery codes, the export, signing out everywhere, deleting the account -->
+          <!-- Account settings (W8p): passkeys (adding one, W8q), new recovery codes, the export, signing out everywhere, deleting the account -->
           <section data-account-view="settings" class="wo-account-view wo-hidden" aria-labelledby="accountSettingsHeading">
             <h3 id="accountSettingsHeading" tabindex="-1">Account settings</h3>
             <h4>Passkeys</h4>
             <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
+            <p>Add one for another device or password manager, so you’re never down to one.</p>
+            <button id="accountAddPasskeyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Add a passkey</button>
             <h4>Recovery codes</h4>
             <p id="accountCodesLeft"></p>
             <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>

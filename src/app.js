@@ -12384,7 +12384,7 @@
     });
   }
 
-  /* Account settings (W8p; logic in src/account.js): the person's passkeys, new recovery codes,
+  /* Account settings (W8p; logic in src/account.js): the person's passkeys (adding one, W8q), new recovery codes,
    * the export, signing out everywhere and deleting the account. Each change that can't be undone
    * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
 
@@ -12444,6 +12444,19 @@
     return Account.removePasskey(account.api, id).then(function (r) {
       if (!r.ok) return settingsFailed(r);
       setAccountStatus('Passkey removed: it no longer signs you in.');
+      return loadAccountSettings();
+    });
+  }
+
+  /** Another passkey on this device (W8q): a cancel by the person says nothing. */
+  function addAccountPasskey() {
+    var btn = el('accountAddPasskeyBtn');
+    btn.disabled = true;
+    setAccountStatus('Waiting for your passkey…');
+    return Account.addPasskey(account.api, accountKeys()).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) return settingsFailed(r);
+      setAccountStatus('Passkey added: it signs you in too.');
       return loadAccountSettings();
     });
   }
@@ -12522,6 +12535,7 @@
       var btn = ev.target.closest('[data-remove-passkey]');
       if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
     });
+    el('accountAddPasskeyBtn').addEventListener('click', addAccountPasskey);
     el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
     el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
     el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
