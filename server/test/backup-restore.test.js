@@ -114,8 +114,8 @@ test('restore.run with --replace keeps the database it replaced', function () {
   assert.match(out.join(''), /^Restored .*write_on\.sqlite from write_on-\d{8}T\d{6}Z\.wob; the database it replaced is kept as write_on\.sqlite\.replaced-\d{8}T\d{6}Z\. Start the server with the same drafts keys\.\n$/);
 });
 
-// The one-command upgrade (deploy/upgrade.sh) checks the backup it has just made opens, while the
-// server runs: --check opens it and checks it as a restore would, and replaces nothing.
+// The owner's upgrade and backup commands (deploy/deploy.sh) check each backup they make opens,
+// while the server runs: --check opens it and checks it as a restore would, replacing nothing.
 test('restore.run with --check opens a backup and checks it, and replaces nothing', function () {
   var root = tempDir();
   var dir = path.join(root, 'data');

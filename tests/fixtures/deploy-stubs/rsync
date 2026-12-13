@@ -1,0 +1,3 @@
+#!/bin/sh
+# A stub `rsync` for tests/deploy-script.test.js: the off-site copy succeeds, and is logged.
+echo "rsync $*" >> "$STUB_LOG"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# A stub `docker` for tests/upgrade.test.js: answers the calls deploy/upgrade.sh and
+# A stub `docker` for tests/deploy-script.test.js: answers the calls deploy/deploy.sh and
 # deploy/backup.sh make, as STUB_* says, and logs each call to $STUB_LOG.
 echo "docker $*" >> "$STUB_LOG"
 if [ "$1" = compose ]; then
@@ -7,6 +7,8 @@ if [ "$1" = compose ]; then
   if [ "$1" = --project-directory ]; then shift 2; fi
   case "$*" in
     "ps --format {{.State}} {{.Health}} server") echo "${STUB_STATE:-running healthy}" ;;
+    "ps --format {{.State}} {{.Health}} pdf") echo "${STUB_STATE_PDF:-running healthy}" ;;
+    "ps --format {{.State}} {{.Health}} caddy") echo "running " ;;
     "exec -T server node backup.js")
       name="write_on-$(date -u +%Y%m%dT%H%M%SZ).wob"
       case "${STUB_BACKUP:-ok}" in
@@ -22,10 +24,11 @@ if [ "$1" = compose ]; then
     "up -d --build")
       echo " Container write_on-server-1  Recreated"
       [ "${STUB_UP:-ok}" = ok ] || { echo "failed to solve: process did not complete successfully" >&2; exit 1; } ;;
-    "config --services") printf 'pdf\nserver\n' ;;
+    "config --services") printf 'pdf\nserver\n'; [ -z "${STUB_CADDY:-}" ] || echo caddy ;;
     "ps -q server") echo cid-server ;;
     "ps -q pdf") echo cid-pdf ;;
     "logs --since "*" server") echo 'server-1  | {"level":"info","msg":"listening","drafts":"sealed","version":"1.2.3"}' ;;
+    "logs --no-color --tail "*" server") i=0; while [ "$i" -lt "$4" ]; do i=$((i + 1)); echo "server-1  | log line $i"; done ;;
     *) echo "stub docker: unexpected: compose $*" >&2; exit 64 ;;
   esac
   exit

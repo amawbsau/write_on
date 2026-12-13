@@ -295,7 +295,11 @@ Then run `sudo sh /opt/write_on/deploy/backup.sh` once more: it ends with "Copie
 off-site copy keeps every backup (nothing is deleted there); once in a while, delete the
 oldest by hand.
 
-**Check now and then** that last night's backup is there: `tail /var/log/write_on-backup.log`.
+**Check now and then** that last night's backup is there: `sudo sh /opt/write_on/deploy/deploy.sh
+status` names the newest backup and its age (a ✗ if it is more than 26 hours old), the disk space
+left and whether off-site copies are set up; `tail /var/log/write_on-backup.log` says why a night
+failed. To back up now and have it checked (the new file, its size, that it opens, the off-site
+copy), run `sudo sh /opt/write_on/deploy/deploy.sh backup`; cron keeps running `backup.sh`.
 
 ### Deleted accounts and backups
 
@@ -352,8 +356,8 @@ The database's changes (migrations) run by themselves when the new server starts
 is: back up, pull, rebuild, restart, check. One command does all of it:
 
 ```bash
-sudo sh /opt/write_on/deploy/upgrade.sh --dry-run   # optional: what would change; changes nothing
-sudo sh /opt/write_on/deploy/upgrade.sh
+sudo sh /opt/write_on/deploy/deploy.sh upgrade --dry-run   # optional: what would change; changes nothing
+sudo sh /opt/write_on/deploy/deploy.sh upgrade
 ```
 
 It works in six numbered steps and ends each with a ✓ line saying what it confirmed:
@@ -364,7 +368,7 @@ It works in six numbered steps and ends each with a ✓ line saying what it conf
    (its name and size), says whether the off-site copy ran or isn't set up, and checks the backup
    opens (`node restore.js <backup> --check`, which replaces nothing).
 3. **Get the latest code**: `git pull --ff-only`, listing the commits it brings in, old → new. If
-   there is nothing new it says so and stops there (`--force` rebuilds anyway).
+   there is nothing new it says so and stops there (`upgrade --force` rebuilds anyway).
 4. **Rebuild and restart**: `docker compose up -d --build` (you see the build), then confirms the
    server and the PDF worker are running the images just built.
 5. **Check it worked**: `https://<domain>/api/health` answers ok (it waits up to two minutes), the
@@ -382,16 +386,17 @@ containers for you (`[y/N]`). It never restores the database without you: do tha
 version's database changes must be undone (step 11). To roll back later:
 
 ```bash
-sudo sh /opt/write_on/deploy/upgrade.sh --rollback <previous commit>   # checks out, rebuilds, restarts, checks
+sudo sh /opt/write_on/deploy/deploy.sh rollback <previous commit>   # checks out, rebuilds, restarts, checks
 ```
 
 A rollback leaves the checkout on that commit rather than on `main`; the next upgrade goes back to
-`main` by itself. `sudo sh /opt/write_on/deploy/upgrade.sh --help` lists the options.
+`main` by itself. It prints the restore commands with the newest backup's name, in case the
+database must go back too.
 
 ### By hand
 
-If the script can't run (it stops at step 1 when the server isn't healthy, for instance), the
-same steps by hand:
+If `deploy.sh upgrade` can't run (it stops at step 1 when the server isn't healthy, for instance),
+the same steps by hand:
 
 ```bash
 sudo sh /opt/write_on/deploy/backup.sh
@@ -440,6 +445,26 @@ before still need the old key to open their stored AI keys; it can go once they 
 backups use the new key; older ones still open with the old key while it is listed. Remove it
 once no backup sealed with it is left anywhere, and keep it in your password manager until then.
 
+## Everyday commands
+
+One script, `deploy/deploy.sh`, for what you do from time to time. Each prints numbered steps, a
+✓ for each thing it confirmed and a ✗ with what to do when something is wrong, and never prints a
+key.
+
+```bash
+sudo sh /opt/write_on/deploy/deploy.sh status              # is all well? changes nothing
+sudo sh /opt/write_on/deploy/deploy.sh upgrade             # step 12
+sudo sh /opt/write_on/deploy/deploy.sh backup              # back up now, checked (step 10)
+sudo sh /opt/write_on/deploy/deploy.sh rollback <commit>   # go back to an earlier version (step 12)
+sudo sh /opt/write_on/deploy/deploy.sh logs 200            # the server's last 200 log lines
+sudo sh /opt/write_on/deploy/deploy.sh help                # this list
+```
+
+`status` checks the commit checked out and whether `main` has newer ones (it fetches, never
+pulls), that every container is running and healthy, that the site answers (health, the page,
+`/api/session`), the newest backup's name, size and age, the disk space where the backups are,
+and whether off-site copies are set up. It ends with "All well." or the number of problems.
+
 ## If something breaks
 
 | What you see | What to do |
@@ -463,10 +488,10 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 | You think the server was broken into | Take Write_On offline (`sudo docker compose down`) and follow MUAM's own runbook for the KVM4; then set Write_On up again from step 2 on a clean machine (the KVM4 once it is clean, or a server of your own) with **new** keys, restore the last good backup (with the old keys), then rotate both keys (step 13) and invite people to add new passkeys |
 
 What is tested before each change merges: the server's own tests restore a backup into a fresh
-server and read a draft back (`server/test/backup-restore.test.js`), `tests/upgrade.test.js` runs
-`upgrade.sh` against stand-ins for Docker and the site (a good upgrade, nothing new, local
-changes, a missing or unopenable backup, a failing check with the way back, `--rollback`,
-`--dry-run`), and CI's "Deploy" job runs
+server and read a draft back (`server/test/backup-restore.test.js`), `tests/deploy-script.test.js` runs
+`deploy.sh` against stand-ins for Docker and the site (each command: a good upgrade, nothing new,
+local changes, a missing or unopenable backup, a failing check with the way back, rollback,
+`--dry-run`, status with all well and with problems, backup, logs), and CI's "Deploy" job runs
 `deploy/smoke.sh`, which builds the image, starts Compose with Caddy, checks health over HTTPS
 and the `listening` line, makes the first admin invitation, backs up and restores; then starts
 it again behind a throwaway Traefik on the host network with `compose.traefik.yml`, as on the

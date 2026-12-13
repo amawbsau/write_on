@@ -1,3 +1,0 @@
-#!/bin/sh
-# A stub `sleep` for tests/upgrade.test.js: the waits take no time.
-exit 0

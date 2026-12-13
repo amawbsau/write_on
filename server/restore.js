@@ -7,7 +7,7 @@
 // existing database is replaced only with --replace, and is then kept beside the restored one.
 // The drafts inside stay sealed: start the server with the drafts keys the backup was made with.
 // With --check it only opens the backup and checks it as a restore would, replacing nothing, so
-// it may run while the server runs (deploy/upgrade.sh checks each backup it makes this way).
+// it may run while the server runs (deploy/deploy.sh checks each backup it makes this way).
 var path = require('node:path');
 var loadConfig = require('./lib/config.js').loadConfig;
 var backup = require('./lib/backup.js');

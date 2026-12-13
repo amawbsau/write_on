@@ -1,5 +1,5 @@
 #!/bin/sh
-# A stub `curl` for tests/upgrade.test.js: answers https://<domain>/, /api/health and
+# A stub `curl` for tests/deploy-script.test.js: answers https://<domain>/, /api/health and
 # /api/session as STUB_* says, and logs each call to $STUB_LOG.
 echo "curl $*" >> "$STUB_LOG"
 out=""

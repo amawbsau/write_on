@@ -84,7 +84,7 @@ var UNIT = [
   'server/test/backup-restore.test.js',
   // The deploy files (deploy/): pinned images, no secret, the runbook's commands.
   'tests/deploy.test.js',
-  'tests/upgrade.test.js'
+  'tests/deploy-script.test.js'
 ];
 
 // The jsdom journeys: run once, under coverage, on the source files (npm run coverage).
