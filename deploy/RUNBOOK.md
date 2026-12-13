@@ -29,7 +29,7 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 |---|---|---|
 | Traefik | MUAM's, already on the KVM4 (`traefik-traefik-1`): answers on ports 80 and 443, gets and renews the HTTPS certificate from Let's Encrypt, finds the server by its labels (`deploy/compose.traefik.yml`) and passes requests to it | its own; Write_On adds nothing to it |
 | The server | `server/` in this repository, built into an image by `deploy/Dockerfile`; serves the page and the API; publishes no port on the host | the `data` volume: `/data/write_on.sqlite` |
-| The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the KVM4, mode 600, and your password manager |
+| The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts), `WRITE_ON_AI_KEYS` (seal people's stored AI keys) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the KVM4, mode 600, and your password manager |
 | Backups | Encrypted copies of the database, made nightly | `/var/backups/write_on` (the newest 14), and off-site |
 | (Caddy) | Only on a server of your own: does Traefik's job there (`deploy/Caddyfile`) | the `caddy_data` volume (certificates) |
 
@@ -158,16 +158,24 @@ sudo sh /opt/write_on/deploy/make-secrets.sh
 sudo install -d -m 700 -o 1000 -g 1000 /var/backups/write_on
 ```
 
-`make-secrets.sh` writes `/etc/write_on/secrets.env` (mode 600, readable only by root) with two
-new keys, and never prints them: `WRITE_ON_DRAFT_KEYS`, which seals every draft, and
+`make-secrets.sh` writes `/etc/write_on/secrets.env` (mode 600, readable only by root) with three
+new keys, and never prints them: `WRITE_ON_DRAFT_KEYS`, which seals every draft,
+`WRITE_ON_AI_KEYS`, which seals the AI provider keys people choose to store, and
 `WRITE_ON_BACKUP_KEYS`, which seals the backups. They are different keys on purpose: someone
-holding a backup and one key still can't read the drafts. It refuses to overwrite an existing
-file.
+holding a backup and one key still can't read the drafts, and the drafts key opens no one's AI
+key. It refuses to overwrite an existing file.
+
+**A `secrets.env` made before the AI keys key existed** (before W6s) has only the other two, and
+the server won't start without it. Add it, without printing it:
+`echo "WRITE_ON_AI_KEYS=a$(date -u +%Y%m):$(openssl rand -base64 32)" | sudo tee -a /etc/write_on/secrets.env >/dev/null`,
+then save the new line in your password manager with the others and recreate the server
+(`sudo docker compose up -d --force-recreate server`).
 
 **Now copy the file's contents into your password manager**, as a note named "Write_On keys"
 (`sudo cat /etc/write_on/secrets.env`). Without the drafts keys, no backup's drafts can be read,
-ever; without the backup keys, no backup can be opened. Never put them in the repository, an
-email, a chat or the off-site backup folder. The second command makes the backups folder, owned
+ever; without the backup keys, no backup can be opened; without the AI keys key, people's stored
+AI keys are lost (they can save them again). Never put them in the repository, an email, a chat
+or the off-site backup folder. The second command makes the backups folder, owned
 by the server's user (uid 1000) in its container.
 
 ## 7. First start
@@ -189,7 +197,7 @@ try again (and see "If something breaks").
 sudo docker compose logs server | grep '"listening"'
 ```
 
-The line must say `"drafts":"sealed"`, and `"origin":"https://keepwriti.ng"`. If it says
+The line must say `"drafts":"sealed"`, `"aiKeys":"sealed"`, and `"origin":"https://keepwriti.ng"`. If it says
 anything else, stop the server (`sudo docker compose stop server`) and look at step 6 again.
 
 ## 9. Make the first admin invitation
@@ -379,6 +387,11 @@ names each key; put the new one **first**.
    password manager** for as long as any backup made before the rotation exists (off-site
    copies included): those backups need it.
 
+**The AI keys key:** the same way, `WRITE_ON_AI_KEYS=<new>,<old>`, recreate the server, and
+`sudo docker compose exec server node rekey.js` reseals the stored AI keys after the drafts (its
+second line says how many). Then remove the old key and recreate the server again. Backups made
+before still need the old key to open their stored AI keys; it can go once they have.
+
 **The backup key:** the same way, `WRITE_ON_BACKUP_KEYS=<new>,<old>`, recreate the server. New
 backups use the new key; older ones still open with the old key while it is listed. Remove it
 once no backup sealed with it is left anywhere, and keep it in your password manager until then.
@@ -392,7 +405,7 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 | Traefik answers "Bad Gateway" or "Gateway Timeout" | Traefik found the router but can't reach the server: the wrong network. If Traefik's NetworkMode isn't `host` (step 2), set `WRITE_ON_TRAEFIK_NETWORK` and add `compose.traefik-network.yml` to `COMPOSE_FILE` (step 5), then `sudo docker compose up -d`. The log line says which address it tried |
 | The server keeps restarting | `sudo docker compose logs server`: "The server's settings need fixing" lists every problem (a missing or malformed key in `secrets.env`, the domain in `.env`) |
 | `docker compose` says the secrets file is missing | Step 6, or recreate it from your password manager (step 11, "On a new server") |
-| The `listening` line doesn't say `"drafts":"sealed"` | Stop the server and check `secrets.env` (step 8) |
+| The `listening` line doesn't say `"drafts":"sealed"` and `"aiKeys":"sealed"` | Stop the server and check `secrets.env` (step 8) |
 | A draft won't open; the log says a draft "needs key …" | A drafts key was removed too soon: put it back (after the current one) from your password manager and recreate the server |
 | Passkey sign-in fails for everyone | The domain in `deploy/.env` must be exactly the one in the browser, with no `www.` |
 | You lost your passkey | Sign in with one of your recovery codes, add a new passkey, then remove the lost one in your account settings. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |

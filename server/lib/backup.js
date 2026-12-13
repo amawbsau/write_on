@@ -23,15 +23,21 @@ var IV_BYTES = 12;
 var TAG_BYTES = 16;
 var NAME = /^write_on-\d{8}T\d{6}Z\.wob$/;
 
-/** The backup keys from WRITE_ON_BACKUP_KEYS: required, and none of them a drafts key. */
-function backupKeys(raw, draftKeys) {
+/** Throws if any of `keys` is also one of `others` (named `what`), never naming the key itself. */
+function refuseShared(keys, others, what) {
+  var theirs = others ? Object.values(others.byId) : [];
+  Object.keys(keys.byId).forEach(function (id) {
+    var shared = theirs.some(function (key) { return key.equals(keys.byId[id]); });
+    if (shared) throw new Error(SETTING + ' key "' + id + '" is also ' + what + ': give backups a key of their own');
+  });
+}
+
+/** The backup keys from WRITE_ON_BACKUP_KEYS: required, and none of them a drafts or AI keys key. */
+function backupKeys(raw, draftKeys, aiKeys) {
   if (!raw) throw new Error(SETTING + ' must be set to make or restore a backup (deploy/RUNBOOK.md, "Secrets")');
   var keys = parseKeys(raw, SETTING);
-  var drafts = draftKeys ? Object.values(draftKeys.byId) : [];
-  Object.keys(keys.byId).forEach(function (id) {
-    var shared = drafts.some(function (key) { return key.equals(keys.byId[id]); });
-    if (shared) throw new Error(SETTING + ' key "' + id + '" is also a drafts key: give backups a key of their own');
-  });
+  refuseShared(keys, draftKeys, 'a drafts key');
+  refuseShared(keys, aiKeys, 'an AI keys key');
   return keys;
 }
 

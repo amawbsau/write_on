@@ -31,7 +31,14 @@ var V2_DRAFTS = [
   'CREATE TABLE history_settings (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, retention_days INTEGER)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS];
+// Stored AI keys (section 7, ai-keys.js): one per person and provider, sealed under keys of
+// their own, never the drafts keys; deleted with the person.
+var V3_AI_KEYS = [
+  'CREATE TABLE ai_keys (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, provider TEXT NOT NULL, saved_at INTEGER NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL, PRIMARY KEY (user_id, provider))',
+  'CREATE INDEX ai_keys_key ON ai_keys (key_id)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

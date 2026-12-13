@@ -13,7 +13,7 @@ function run(env, args, write, now) {
   var file = args.filter(function (a) { return a !== '--replace'; })[0];
   if (!file) throw new Error('Usage: node restore.js <backup file> [--replace] (stop the server first)');
   var config = loadConfig(env);
-  var keys = backup.backupKeys(env.WRITE_ON_BACKUP_KEYS, config.draftKeys);
+  var keys = backup.backupKeys(env.WRITE_ON_BACKUP_KEYS, config.draftKeys, config.aiKeys);
   var done = backup.restore({ config: config, keys: keys, file: path.resolve(file), replace: args.indexOf('--replace') !== -1, now: now || new Date() });
   var kept = done.replaced ? '; the database it replaced is kept as ' + path.basename(done.replaced) : '';
   write('Restored ' + done.file + ' from ' + path.basename(file) + kept + '. Start the server with the same drafts keys.\n');

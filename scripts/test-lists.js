@@ -60,6 +60,8 @@ var UNIT = [
   'server/test/drafts.test.js',
   'server/test/drafts-routes.test.js',
   'server/test/account-routes.test.js',
+  'server/test/ai-keys.test.js',
+  'server/test/ai-keys-routes.test.js',
   'server/test/rekey.test.js',
   'server/test/backup.test.js',
   'server/test/backup-restore.test.js',
