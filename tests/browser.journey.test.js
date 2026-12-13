@@ -983,6 +983,79 @@ test('on a phone, the brief card fits the screen in all five themes, and is kept
   }
 });
 
+// Clear writing and marketing, CM2 (issue #42): with the checks on, a Passivhaus claim's card
+// and its green note fit a phone and are readable in every theme; a tick moves the claim to the
+// Lab's "Backed in this draft" list, which fits too, and the tick is kept across a reload.
+test('on a phone, the claim cards and the backed list fit and read well in all five themes, and a tick is kept', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await addParagraph(page, 'Our net zero carbon homes are Passivhaus certified, with an airtightness of 0.3 ACH and no heating bills.');
+      await clickById(page, 'labToggleBtn');
+      await page.check('#labClearWritingToggle');
+      await page.waitForSelector('#labFindingsList [data-lens="claims"] .wo-card-note');
+      await page.click('#labFindingsList [data-lens="claims"] button:has-text("Backed: “net zero carbon”")');
+      await page.waitForSelector('#labBackedClaims:not(.wo-hidden)');
+      var look = await page.evaluate(function () {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var card = document.querySelector('#labFindingsList [data-lens="claims"] .wo-card-note').closest('.wo-finding-card');
+        var note = card.querySelector('.wo-card-note');
+        var question = card.querySelector('.wo-card-text');
+        var backed = document.getElementById('labBackedClaims');
+        var parts = [card, note].concat(Array.prototype.slice.call(card.querySelectorAll('button')), [backed],
+          Array.prototype.slice.call(backed.querySelectorAll('button')));
+        return {
+          outside: parts.filter(function (n) { return !fits(n); }).map(function (n) { return n.className || n.id; }),
+          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+          noteContrast: contrast(getComputedStyle(note).color, background(note)),
+          questionContrast: contrast(getComputedStyle(question).color, background(question)),
+          backedText: backed.textContent,
+          asked: question.textContent
+        };
+      });
+      assert.deepEqual(look.outside, [], themes[t] + ': the card, its note, its ticks and the backed list are inside the screen');
+      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+      assert.ok(look.noteContrast >= 4.5, themes[t] + ': the green note is readable: ' + look.noteContrast.toFixed(2));
+      assert.ok(look.questionContrast >= 4.5, themes[t] + ': the questions are readable: ' + look.questionContrast.toFixed(2));
+      assert.match(look.backedText, /net zero carbon/);
+      assert.doesNotMatch(look.asked, /“net zero carbon”/, themes[t] + ': a backed claim is asked no more');
+      await page.waitForTimeout(300);
+      await reload(page);
+      var kept = await page.evaluate(function () { return window.WriteOnApp.getDoc().meta.backedClaims; });
+      assert.deepEqual(kept, ['net zero carbon'], themes[t] + ': the tick is kept across a reload');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 /** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
 function appearanceLooks(page) {
   return page.evaluate(function () {

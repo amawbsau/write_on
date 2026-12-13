@@ -327,3 +327,37 @@ test('phrase cards rank with filler, after the Lab’s own and the style guides�
   var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], phrases: PHRASES.slice(0, 1) }), BLOCKS, {});
   assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['lab:filler', 'phrases:phrase']);
 });
+
+// Clear writing and marketing, slice CM2 (issue #42): claims that need proof are a lens of their
+// own, one card a paragraph and kind (the green ones with their note), asked before filler.
+
+var CLAIMS = [
+  { kind: 'absolute', green: false, blockId: 'p1', index: 0, words: 'the best', question: '“the best”: by what measure?' },
+  { kind: 'figure', green: false, blockId: 'p1', index: 20, words: '0.3 ACH', question: '“0.3 ACH”: where is it from?' },
+  { kind: 'green', green: true, blockId: 'p1', index: 40, words: 'zero carbon', question: '“zero carbon”: measured?', note: 'The note.' },
+  { kind: 'certified', green: true, blockId: 'p1', index: 60, words: 'Passivhaus certified', question: '“Passivhaus certified”: by whom?', note: 'The note.' }
+];
+
+test('a paragraph’s claims are a card for the claims and a card for the green ones, which carries the note', function () {
+  var list = Lab.worthALook(Lab.collect({ claims: CLAIMS }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['claims:claim', 'claims:greenClaim']);
+  assert.deepEqual(list[0].matches, ['the best', '0.3 ACH']);
+  assert.equal(list[0].description, '“the best”: by what measure? “0.3 ACH”: where is it from?');
+  assert.equal(list[0].note, undefined);
+  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'a question, never a fix');
+  assert.equal(list[0].key, 'claims:claim|p1|the best,0.3 ACH');
+  assert.deepEqual(list[1].matches, ['zero carbon', 'Passivhaus certified']);
+  assert.equal(list[1].description, '“zero carbon”: measured? “Passivhaus certified”: by whom?');
+  assert.equal(list[1].note, 'The note.');
+  assert.equal(Lab.legend(['claims'])[0].className, 'wo-lens-claims');
+  assert.match(Lab.legend(['claims'])[0].text, /^Claims that need proof/);
+});
+
+test('claims rank before filler and phrases, and a phrase inside a claim is not asked twice', function () {
+  var phrases = [{ id: 'wordy', list: 'wordy', blockId: 'p1', index: 0, words: 'the best', question: '“the best”: could it go?' }];
+  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], phrases: phrases, claims: CLAIMS.slice(0, 1) }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['claims:claim', 'lab:filler']);
+  var style = [styleFinding('cut', 'p1', 'The best', { guideId: 'orwell', guideName: 'George Orwell' })];
+  var said = Lab.worthALook(Lab.collect({ style: style, claims: CLAIMS.slice(0, 1) }), BLOCKS, {});
+  assert.deepEqual(said.map(function (f) { return f.lens; }), ['claims', 'style'], 'a claim is asked even where a guide flags the words');
+});

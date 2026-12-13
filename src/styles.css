@@ -3678,6 +3678,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-consistency: #8a5a2b;
   --wo-lens-slips: #a83a6a;
   --wo-lens-phrases: #5a6e1f;
+  --wo-lens-claims: #2e7d4f;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3694,6 +3695,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-consistency: #d0a070;
   --wo-lens-slips: #e07aa6;
   --wo-lens-phrases: #a8c060;
+  --wo-lens-claims: #6cc28f;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3709,6 +3711,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-consistency { --wo-lens: var(--wo-lens-consistency); }
 .wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
 .wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
+.wo-lens-claims { --wo-lens: var(--wo-lens-claims); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -5719,6 +5722,40 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-brief-summary dd {
   margin: 0;
   color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Claims that need proof (issue #42, CM2): a green claim's one-line note, and the claims ticked as backed. */
+.wo-card-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--wo-ink);
+}
+
+.wo-backed-claims {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+
+.wo-backed-claims-label {
+  color: var(--wo-ink);
+}
+
+.wo-backed-claims-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-backed-claim {
   overflow-wrap: anywhere;
 }
 

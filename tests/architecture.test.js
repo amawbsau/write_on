@@ -34,6 +34,7 @@ var LOGIC_MODULES = {
   'src/phrase-lists.js': [],
   'src/watch-list.js': [],
   'src/brief.js': [],
+  'src/claims.js': [],
   'src/lab-view.js': [],
   'src/focus-view.js': [],
   'src/line-nav.js': [],
