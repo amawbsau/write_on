@@ -131,3 +131,15 @@ test('the preview of a take being typed: the words, spaces folded; nothing for "
   assert.equal(Alt.typedPreview(' ?? warmer'), '');
   assert.equal(Alt.typedPreview('what?'), 'what?');
 });
+
+// Writing help, item 6 (owner's decision, 13 December 2026): ?? is offered only when it has
+// something to offer: an AI provider is set up, or the offline generator has a take for the words.
+test('?? is offered with an AI provider set up, or when the offline generator has a take', function () {
+  assert.equal(Alt.canSuggest({ provider: 'openai', apiKey: 'sk-x' }, []), true);
+  assert.equal(Alt.canSuggest({ provider: 'ollama' }, []), true, 'Ollama needs no key');
+  assert.equal(Alt.canSuggest({ provider: 'openai' }, []), false, 'a provider without its key is offline');
+  assert.equal(Alt.canSuggest({ provider: 'none', apiKey: 'sk-x' }, []), false);
+  assert.equal(Alt.canSuggest({}, []), false, 'offline, a word with no synonym gets no ??');
+  assert.equal(Alt.canSuggest(null, null), false);
+  assert.equal(Alt.canSuggest({}, ['calm']), true, 'offline, a word with a synonym keeps its ??');
+});

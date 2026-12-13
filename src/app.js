@@ -2721,6 +2721,7 @@
       editable: editable
     };
 
+    el('selSuggestBtn').classList.toggle('wo-hidden', !multiBlock && !suggestOffered(text));
     toolbar.classList.remove('wo-hidden');
     var rect = typeof rawRange.getBoundingClientRect === 'function'
       ? rawRange.getBoundingClientRect()
@@ -4437,6 +4438,8 @@
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
     }
+    var takes = target.mode === 'inline' ? options : options.map(function (v) { return Core.resolveInlineClean(v); });
+    el('altAiSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(takes[active] || takes[0], takes));
     var chordBtn = el('altChordBtn');
     if (chordBtn) {
       chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
@@ -5123,6 +5126,17 @@
     return true;
   }
 
+  /**
+   * Whether ?? has a take to offer for text (writing help item 6, the owner's decision of 13
+   * December 2026: nothing is shown that isn't available): an AI provider is set up, or the
+   * offline generator has a take not already among existing.
+   */
+  function suggestOffered(text, existing) {
+    var clean = Core.stripMarkdownFormatting(String(text || '').trim());
+    var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+    return Alternatives.canSuggest(state.settings, offline);
+  }
+
   async function triggerSuggestForCurrentAlt(steer, opts) {
     var target = state.altTarget;
     if (!target) return [];
@@ -5233,7 +5247,11 @@
       if (added.length === 0) {
         collapseUntouchedPlaceholderIfNeeded();
         if (res && res.source === 'offline') {
-          showToast('Offline, ?? only tightens a phrase — connect AI in Settings or type your own');
+          showToast(
+            'No offline synonyms for "' +
+              Core.stripMarkdownFormatting(targetText) +
+              '" — connect AI in Settings or type your own'
+          );
         } else {
           showToast('No new distinct alternatives found');
         }
@@ -5811,9 +5829,20 @@
       msg.className = 'wo-card-text';
       msg.textContent = '"' + ec.word + '" repeats nearby.';
 
-      // It shows the repeat; it never offers other words (writing help item 6).
       var acts = document.createElement('div');
       acts.className = 'wo-card-actions';
+      // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
+      (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
+        var synBtn = document.createElement('button');
+        synBtn.type = 'button';
+        synBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
+        synBtn.textContent = '+ Alt: ' + syn;
+        synBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
+        });
+        acts.appendChild(synBtn);
+      });
       acts.appendChild(labButton('Show me', 'wo-btn-outline', function () { focusAndPulseBlock(ec.secondBlockId); }));
 
       card.addEventListener('click', function () {
@@ -8432,6 +8461,14 @@
     }
   }
 
+  /** The words the right-click menu's ?? would ask about: the alternative's take, the selection, the word, or the paragraph. */
+  function contextSuggestText(altSpan, selInfo, wordInfo, blk) {
+    if (altSpan) return altSpan.querySelector('.wo-alt-label').textContent;
+    if (selInfo && !selInfo.multiBlock) return selInfo.text;
+    if (wordInfo) return wordInfo.text;
+    return Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+  }
+
   function openContextMenu(ev) {
     var hasNativeMenuApi = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
     if (ev.shiftKey) {
@@ -8586,6 +8623,7 @@
     };
 
     renderContextSpellSection(state.contextTarget);
+    el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
 
     // Contextual token section (.wo-alt or .wo-ghost)
     var tokenSec = el('ctxTokenSection');

@@ -64,14 +64,10 @@ test('a word\'s takes are read in their sentence beside the word, not docked at 
   assert.equal(doc.getElementById('altSettleBtn').textContent, 'Keep “older”');
 });
 
-// Offline, ?? only tightens a phrase (writing help item 6: no synonyms for a single word), so
-// these suggestions are asked of a phrase with filler in it.
 test('suggested takes are marked as suggested', async function () {
   var ctx = open(1400);
   var doc = ctx.doc;
-  openDraft(ctx, '# Notes\n\nWe {need the scope || really just need the whole scope || >truly need the scope} now.\n');
   doc.querySelector('.wo-alt').click();
-  doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
   doc.getElementById('altNewInput').value = '??';
   doc.getElementById('altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
   await new Promise(function (r) { setTimeout(r, 10); });
@@ -187,16 +183,16 @@ function sources(doc) {
 test('AI alternatives for a selection, from the right-click menu, open in the takes list marked as suggested', async function () {
   var ctx = open(1400);
   var doc = ctx.doc;
-  var draft = openDraft(ctx, '# Notes\n\nThe problem is really just the whole scope.\n');
+  var draft = openDraft(ctx, '# Notes\n\nThe real problem is the scope.\n');
   var editable = doc.querySelectorAll('.wo-block .wo-editable')[1];
-  selectWord(ctx, editable, 'really just the whole scope');
+  selectWord(ctx, editable, 'problem');
   rightClick(ctx, editable);
   doc.getElementById('ctxSuggestBtn').click();
   await new Promise(function (r) { setTimeout(r, 10); });
 
   assert.ok(shown(doc, 'altPopover'), 'the takes list opens');
   var rows = sources(doc);
-  assert.equal(rows[0], 'really just the whole scope:you', 'the words written are the author\'s');
+  assert.equal(rows[0], 'problem:you', 'the word written is the author\'s');
   assert.ok(rows.length > 1, rows.join(', '));
   rows.slice(1).forEach(function (r) { assert.match(r, /:offline$/); });
   assert.match(texts(doc, '#altOptionsList .wo-alt-prov')[1], /^suggested offline/);

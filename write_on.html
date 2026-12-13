@@ -9125,13 +9125,18 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           var pairKey = cur.stem + ':' + prev.globalPos + ':' + cur.globalPos;
           if (!seenPair[pairKey]) {
             seenPair[pairKey] = true;
+            var sugs =
+              Core && typeof Core.suggestOfflineAlternatives === 'function'
+                ? Core.suggestOfflineAlternatives(cur.word, '', '').alternatives
+                : [];
             echoes.push({
               id: nextId('echo'),
               word: cur.word,
               stem: cur.stem,
               firstBlockId: prev.blockId,
               secondBlockId: cur.blockId,
-              distanceWords: dist
+              distanceWords: dist,
+              suggestions: sugs
             });
           }
         }
@@ -12537,8 +12542,169 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /* --------------------------------------------------------------------------
-   * Offline ?? tightening + BYOK AI Adapters
+   * Offline ?? Dictionary + BYOK AI Adapters
    * ------------------------------------------------------------------------*/
+
+  var OFFLINE_ALT_DICT = {
+    good: ['sharp', 'solid', 'clear'],
+    great: ['remarkable', 'vivid', 'decisive'],
+    bad: ['clumsy', 'flat', 'weak'],
+    big: ['sweeping', 'substantial', 'weighty'],
+    small: ['modest', 'lean', 'compact'],
+    fast: ['brisk', 'snappy', 'immediate'],
+    slow: ['unhurried', 'deliberate', 'sluggish'],
+    important: ['vital', 'essential', 'pivotal'],
+    interesting: ['compelling', 'curious', 'telling'],
+    thing: ['detail', 'piece', 'element'],
+    things: ['details', 'pieces', 'parts'],
+    make: ['craft', 'build', 'shape'],
+    makes: ['shapes', 'turns', 'keeps'],
+    use: ['lean on', 'reach for', 'apply'],
+    used: ['relied on', 'chosen', 'applied'],
+    help: ['serve', 'steady', 'unlock'],
+    show: ['reveal', 'surface', 'prove'],
+    shows: ['reveals', 'signals', 'proves'],
+    think: ['reckon', 'sense', 'believe'],
+    feel: ['sense', 'notice', 'suspect'],
+    want: ['aim for', 'crave', 'seek'],
+    need: ['require', 'call for', 'depend on'],
+    work: ['hold up', 'land', 'click'],
+    write: ['draft', 'sketch', 'put down'],
+    writing: ['drafting', 'prose', 'shaping words'],
+    change: ['shift', 'reshape', 'swap'],
+    better: ['cleaner', 'truer', 'sharper'],
+    best: ['truest', 'cleanest', 'sharpest'],
+    hard: ['stubborn', 'knotty', 'demanding'],
+    easy: ['effortless', 'light', 'direct'],
+    simple: ['clean', 'plain', 'uncluttered'],
+    clear: ['crisp', 'plain', 'unmistakable'],
+    right: ['exact', 'fitting', 'true'],
+    wrong: ['off-key', 'forced', 'clumsy'],
+    start: ['open', 'begin', 'kick off'],
+    stop: ['pause', 'drop', 'cut'],
+    keep: ['hold onto', 'preserve', 'save'],
+    remove: ['strip out', 'cut', 'drop'],
+    delete: ['cut', 'sweep away', 'drop'],
+    hide: ['tuck away', 'dim', 'set aside'],
+    idea: ['notion', 'thread', 'angle'],
+    ideas: ['threads', 'hunches', 'angles'],
+    tool: ['instrument', 'workbench', 'system'],
+    tools: ['instruments', 'utilities', 'systems'],
+    feature: ['affordance', 'capability', 'control'],
+    features: ['affordances', 'controls', 'places'],
+    really: ['genuinely', 'truly', 'plainly'],
+    actually: ['in truth', 'quietly', 'honestly'],
+    just: ['merely', 'simply', 'only'],
+    very: ['remarkably', 'deeply', 'keenly'],
+    many: ['dozens of', 'plenty of', 'a handful of'],
+    often: ['routinely', 'regularly', 'time and again'],
+    always: ['invariably', 'consistently', 'at every turn'],
+    never: ['rarely', 'at no point', 'not once'],
+    problem: ['snag', 'friction', 'knot'],
+    solution: ['answer', 'way through', 'fix'],
+    place: ['spot', 'room', 'corner'],
+    places: ['spots', 'corners', 'rooms'],
+    way: ['path', 'manner', 'habit'],
+    process: ['rhythm', 'workflow', 'routine'],
+    moment: ['beat', 'breath', 'instant'],
+    draft: ['sketch', 'pass', 'cut'],
+    version: ['take', 'cut', 'pass'],
+    versions: ['takes', 'cuts', 'variations'],
+    alternative: ['take', 'option', 'angle'],
+    alternatives: ['takes', 'variations', 'options'],
+    sentence: ['line', 'clause', 'phrasing'],
+    paragraph: ['passage', 'block', 'section'],
+    word: ['term', 'phrase', 'note'],
+    words: ['phrasing', 'language', 'lines'],
+    dim: ['fade', 'quiet', 'ghost'],
+    quiet: ['calm', 'muted', 'still'],
+    loud: ['blunt', 'heavy', 'insistent'],
+    focus: ['attention', 'clarity', 'sightline'],
+    try: ['test', 'sample', 'attempt'],
+    play: ['experiment', 'tinker', 'explore'],
+    settle: ['land', 'lock in', 'arrive'],
+    settled: ['chosen', 'locked in', 'final'],
+    rough: ['raw', 'unpolished', 'early'],
+    polish: ['sharpen', 'tighten', 'refine'],
+    cut: ['trim', 'prune', 'pare back'],
+    story: ['arc', 'thread', 'narrative'],
+    reader: ['audience', 'person on the other side', 'listener'],
+    readers: ['audience', 'folks reading', 'subscribers'],
+    people: ['folks', 'writers', 'readers'],
+    time: ['space', 'stretch', 'afternoon'],
+    new: ['fresh', 'untried', 'latest'],
+    old: ['earlier', 'stale', 'worn'],
+    clutter: ['noise', 'distraction', 'excess'],
+    noise: ['static', 'chatter', 'din'],
+    unique: ['distinctive', 'singular', 'original'],
+    honest: ['candid', 'frank', 'forthright'],
+    unusual: ['uncommon', 'unexpected', 'striking'],
+    vintage: ['classic', 'timeworn', 'prior'],
+    earlier: ['prior', 'previous', 'older'],
+    older: ['earlier', 'prior', 'former'],
+    previous: ['prior', 'earlier', 'preceding'],
+    linear: ['straight-line', 'sequential', 'tidy'],
+    beat: ['cadence', 'pulse', 'moment'],
+    note: ['tone', 'chord', 'phrase'],
+    take: ['angle', 'cut', 'pass'],
+    stays: ['lingers', 'holds', 'endures'],
+    rings: ['resonates', 'lands', 'echoes'],
+    calm: ['quiet', 'unhurried', 'steady'],
+    spare: ['extra', 'stray', 'unused'],
+    safe: ['secure', 'quiet', 'protected'],
+    pocket: ['corner', 'drawer', 'alcove'],
+    nearby: ['close at hand', 'within reach', 'beside you'],
+    page: ['canvas', 'sheet', 'draft'],
+    prose: ['writing', 'copy', 'text'],
+    lines: ['sentences', 'phrases', 'passages'],
+    line: ['sentence', 'phrase', 'clause'],
+    system: ['workbench', 'tool', 'setup'],
+    momentum: ['pace', 'rhythm', 'flow'],
+    hesitate: ['pause', 'linger', 'waver'],
+    winding: ['rambling', 'meandering', 'sprawling'],
+    wander: ['drift', 'stray', 'meander'],
+    haste: ['a rush', 'hurry', 'speed'],
+    strong: ['firm', 'solid', 'decisive'],
+    sharp: ['keen', 'crisp', 'pointed'],
+    clean: ['trim', 'lean', 'uncluttered'],
+    brief: ['short', 'tight', 'spare'],
+    short: ['tight', 'terse', 'concise'],
+    long: ['wordy', 'sprawling', 'extended'],
+    deep: ['thorough', 'quiet', 'settled'],
+    true: ['honest', 'exact', 'fitting'],
+    open: ['begin', 'unlock', 'start'],
+    close: ['finish', 'wrap up', 'seal'],
+    move: ['shift', 'push', 'carry'],
+    turn: ['shift', 'bend', 'twist'],
+    build: ['shape', 'craft', 'frame'],
+    find: ['spot', 'uncover', 'catch'],
+    give: ['offer', 'lend', 'hand'],
+    look: ['glimpse', 'view', 'glance'],
+    seem: ['feel', 'sound', 'appear'],
+    point: ['claim', 'thread', 'idea'],
+    part: ['piece', 'section', 'bit'],
+    space: ['room', 'margin', 'stretch'],
+    room: ['space', 'margin', 'breathing room'],
+    voice: ['tone', 'cadence', 'register'],
+    tone: ['register', 'mood', 'edge'],
+    style: ['grain', 'manner', 'voice'],
+    choice: ['pick', 'option', 'selection'],
+    sense: ['feel', 'intuition', 'grasp'],
+    thought: ['hunch', 'notion', 'idea'],
+    chapter: ['part', 'section', 'act'],
+    section: ['part', 'passage', 'beat'],
+    opening: ['lead', 'start', 'entry'],
+    ending: ['close', 'finish', 'sign-off']
+  };
+
+  function matchCase(source, replacement) {
+    if (!source) return replacement;
+    if (source === source.toUpperCase() && source.length > 1) return replacement.toUpperCase();
+    if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
+      return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+    }
+    return replacement;
+  }
 
   function unwrapTrivialAltDecorator(raw) {
     var s = stripMarkdownFormatting(String(raw || '')).trim();
@@ -12653,6 +12819,65 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return out;
   }
 
+  function lookupOfflineWordSynonyms(lowerWord) {
+    if (!lowerWord) return null;
+    if (OFFLINE_ALT_DICT[lowerWord]) return OFFLINE_ALT_DICT[lowerWord];
+
+    if (lowerWord.length > 4 && /ies$/.test(lowerWord)) {
+      var singularY = lowerWord.slice(0, -3) + 'y';
+      if (OFFLINE_ALT_DICT[singularY]) {
+        return OFFLINE_ALT_DICT[singularY].map(function (w) {
+          if (w.indexOf(' ') !== -1) return w;
+          if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ies';
+          if (/(?:s|sh|ch|x|z)$/.test(w)) return w + 'es';
+          return w + 's';
+        });
+      }
+    }
+
+    if (lowerWord.length > 3 && /s$/.test(lowerWord) && !/ss$/.test(lowerWord)) {
+      var baseEs = /es$/.test(lowerWord) ? lowerWord.slice(0, -2) : '';
+      var baseS = lowerWord.slice(0, -1);
+      var matchedPluralBase = OFFLINE_ALT_DICT[baseS] ? baseS : (baseEs && OFFLINE_ALT_DICT[baseEs] ? baseEs : '');
+      if (matchedPluralBase) {
+        return OFFLINE_ALT_DICT[matchedPluralBase].map(function (w) {
+          if (w.indexOf(' ') !== -1) return w;
+          if (/(?:s|sh|ch|x|z)$/.test(w)) return w + 'es';
+          return w + 's';
+        });
+      }
+    }
+
+    if (lowerWord.length > 5 && /ly$/.test(lowerWord)) {
+      var adjBase = lowerWord.slice(0, -2);
+      if (!OFFLINE_ALT_DICT[adjBase] && OFFLINE_ALT_DICT[adjBase + 'e']) adjBase = adjBase + 'e';
+      if (OFFLINE_ALT_DICT[adjBase]) {
+        return OFFLINE_ALT_DICT[adjBase]
+          .filter(function (w) { return w.indexOf(' ') === -1; })
+          .map(function (w) {
+            if (/y$/.test(w)) return w.slice(0, -1) + 'ily';
+            if (/le$/.test(w)) return w.slice(0, -1) + 'y';
+            return w + 'ly';
+          });
+      }
+    }
+
+    if (lowerWord.length > 5 && /ed$/.test(lowerWord)) {
+      var edBase = OFFLINE_ALT_DICT[lowerWord.slice(0, -1)]
+        ? lowerWord.slice(0, -1)
+        : (OFFLINE_ALT_DICT[lowerWord.slice(0, -2)] ? lowerWord.slice(0, -2) : '');
+      if (edBase) {
+        return OFFLINE_ALT_DICT[edBase]
+          .filter(function (w) { return w.indexOf(' ') === -1 && /^[a-z]+$/i.test(w); })
+          .map(function (w) {
+            return /e$/.test(w) ? w + 'd' : w + 'ed';
+          });
+      }
+    }
+
+    return null;
+  }
+
   function suggestOfflineAlternatives(targetText, contextText, steer, existingOptions) {
     var clean = stripMarkdownFormatting(String(targetText || '').trim());
     if (!clean) {
@@ -12660,21 +12885,53 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
 
     var words = clean.split(/\s+/);
+    var lower = clean.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '');
     var punctTailMatch = clean.match(/([.,!?;:]+)$/);
     var punctTail = punctTailMatch ? punctTailMatch[1] : '';
 
-    // A single word offline gets nothing: the app offers no synonyms (writing help item 6)
+    // 1. Single-word dictionary lookup (zero replica fallbacks)
     if (words.length === 1) {
-      return { alternatives: [], source: 'offline' };
+      var dictHits = lookupOfflineWordSynonyms(lower);
+      if (!dictHits || !dictHits.length) {
+        return { alternatives: [], source: 'offline' };
+      }
+      var alts = dictHits.map(function (w) {
+        return matchCase(clean, w) + punctTail;
+      });
+      return {
+        alternatives: filterDistinctAlternatives(alts, clean, existingOptions, 3),
+        source: 'offline'
+      };
     }
 
-    // A phrase or sentence is only tightened: wordy phrases, filler and empty openers go
+    // 2. Multi-word phrase / sentence tightening variations (strictly genuine edits only)
     var tightened = clean
       .replace(/\b(?:in order to)\b/gi, 'to')
       .replace(/\b(?:due to the fact that)\b/gi, 'because')
       .replace(/\b(?:just|really|very|actually|basically|literally|simply|quite)\b\s*/gi, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
+
+    var swapped = clean.replace(/\b([A-Za-z]+)\b/g, function (w) {
+      var hits = lookupOfflineWordSynonyms(w.toLowerCase());
+      if (hits && hits.length) {
+        return matchCase(w, hits[0]);
+      }
+      return w;
+    });
+
+    var secondaryUsed = false;
+    var swappedSecondary = clean.replace(/\b([A-Za-z]+)\b/g, function (w) {
+      var hits = lookupOfflineWordSynonyms(w.toLowerCase());
+      if (hits && hits.length > 1) {
+        if (!secondaryUsed) {
+          secondaryUsed = true;
+          return matchCase(w, hits[1]);
+        }
+        return matchCase(w, hits[0]);
+      }
+      return w;
+    });
 
     var direct = clean
       .replace(/^It is (?:worth noting|important to note) that\s+/i, '')
@@ -12684,7 +12941,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       direct = direct.charAt(0).toUpperCase() + direct.slice(1);
     }
 
-    var pool = [tightened, direct];
+    var pool = [tightened, direct, swapped, swappedSecondary];
     if (words.length >= 4 && !steer) {
       var half = Math.ceil(words.length * 0.72);
       var shorter = words.slice(0, half).join(' ').replace(/[,;:\s]+$/, '') + (punctTail || '.');
@@ -14466,6 +14723,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return text;
   }
 
+  /**
+   * Whether ?? has anything to offer (writing help item 6, the owner's decision of 13 December
+   * 2026: nothing is shown that isn't available): an AI provider is set up (a key, or Ollama,
+   * which needs none), or the offline generator has a take for the words.
+   */
+  function canSuggest(settings, offline) {
+    var s = settings || {};
+    var ai = Boolean(s.provider) && s.provider !== 'none' && (Boolean(s.apiKey) || s.provider === 'ollama');
+    return ai || (offline || []).length > 0;
+  }
+
   var WriteOnAlternatives = {
     GAP: GAP,
     MARGIN: MARGIN,
@@ -14478,7 +14746,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     takeTitle: takeTitle,
     keepLabel: keepLabel,
     scopeTitle: scopeTitle,
-    typedPreview: typedPreview
+    typedPreview: typedPreview,
+    canSuggest: canSuggest
   };
 
   root.WriteOnAlternatives = WriteOnAlternatives;
@@ -21293,6 +21562,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       editable: editable
     };
 
+    el('selSuggestBtn').classList.toggle('wo-hidden', !multiBlock && !suggestOffered(text));
     toolbar.classList.remove('wo-hidden');
     var rect = typeof rawRange.getBoundingClientRect === 'function'
       ? rawRange.getBoundingClientRect()
@@ -23009,6 +23279,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
     }
+    var takes = target.mode === 'inline' ? options : options.map(function (v) { return Core.resolveInlineClean(v); });
+    el('altAiSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(takes[active] || takes[0], takes));
     var chordBtn = el('altChordBtn');
     if (chordBtn) {
       chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
@@ -23695,6 +23967,17 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return true;
   }
 
+  /**
+   * Whether ?? has a take to offer for text (writing help item 6, the owner's decision of 13
+   * December 2026: nothing is shown that isn't available): an AI provider is set up, or the
+   * offline generator has a take not already among existing.
+   */
+  function suggestOffered(text, existing) {
+    var clean = Core.stripMarkdownFormatting(String(text || '').trim());
+    var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+    return Alternatives.canSuggest(state.settings, offline);
+  }
+
   async function triggerSuggestForCurrentAlt(steer, opts) {
     var target = state.altTarget;
     if (!target) return [];
@@ -23805,7 +24088,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (added.length === 0) {
         collapseUntouchedPlaceholderIfNeeded();
         if (res && res.source === 'offline') {
-          showToast('Offline, ?? only tightens a phrase — connect AI in Settings or type your own');
+          showToast(
+            'No offline synonyms for "' +
+              Core.stripMarkdownFormatting(targetText) +
+              '" — connect AI in Settings or type your own'
+          );
         } else {
           showToast('No new distinct alternatives found');
         }
@@ -24383,9 +24670,20 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       msg.className = 'wo-card-text';
       msg.textContent = '"' + ec.word + '" repeats nearby.';
 
-      // It shows the repeat; it never offers other words (writing help item 6).
       var acts = document.createElement('div');
       acts.className = 'wo-card-actions';
+      // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
+      (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
+        var synBtn = document.createElement('button');
+        synBtn.type = 'button';
+        synBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
+        synBtn.textContent = '+ Alt: ' + syn;
+        synBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
+        });
+        acts.appendChild(synBtn);
+      });
       acts.appendChild(labButton('Show me', 'wo-btn-outline', function () { focusAndPulseBlock(ec.secondBlockId); }));
 
       card.addEventListener('click', function () {
@@ -27004,6 +27302,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
   }
 
+  /** The words the right-click menu's ?? would ask about: the alternative's take, the selection, the word, or the paragraph. */
+  function contextSuggestText(altSpan, selInfo, wordInfo, blk) {
+    if (altSpan) return altSpan.querySelector('.wo-alt-label').textContent;
+    if (selInfo && !selInfo.multiBlock) return selInfo.text;
+    if (wordInfo) return wordInfo.text;
+    return Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+  }
+
   function openContextMenu(ev) {
     var hasNativeMenuApi = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
     if (ev.shiftKey) {
@@ -27158,6 +27464,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     };
 
     renderContextSpellSection(state.contextTarget);
+    el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
 
     // Contextual token section (.wo-alt or .wo-ghost)
     var tokenSec = el('ctxTokenSection');

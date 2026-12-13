@@ -125,18 +125,81 @@ test('the list follows the draft: a change, another draft, and off again', funct
   assert.deepEqual(usedOften(ctx), []);
 });
 
-test('neither a used-often card nor an Echo Radar card offers other words', function () {
-  var ctx = open([draft('doc-a', TEXTS)]);
+// The owner's decision of 13 December 2026: the offline synonyms stay, and nothing is shown that
+// isn't available. An Echo Radar card has a "+ Alt" chip only for a word with a synonym; ??, in the
+// selection toolbar, the right-click menu and the takes list, is offered offline only for words the
+// offline generator has a take for, and always once an AI provider is set up.
+var SYNONYMS = [['p', 'The garden was quiet. Then the garden grew quiet again, and so on.']];
+
+function selectWord(ctx, editable, word) {
+  var walker = ctx.doc.createTreeWalker(editable, ctx.win.NodeFilter.SHOW_TEXT);
+  var node = walker.nextNode();
+  while (node && node.nodeValue.indexOf(word) === -1) node = walker.nextNode();
+  var at = node.nodeValue.indexOf(word);
+  var range = ctx.doc.createRange();
+  range.setStart(node, at);
+  range.setEnd(node, at + word.length);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+}
+
+function rightClick(ctx, target) {
+  target.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+}
+
+function offered(ctx, id) {
+  return !byId(ctx, id).classList.contains('wo-hidden');
+}
+
+function setUpAi(ctx) {
+  var settings = ctx.App.getState().settings;
+  settings.provider = 'openai';
+  settings.apiKey = 'sk-offered-test';
+}
+
+test('an Echo Radar card has a “+ Alt” chip only for a word with a synonym, and Show me beside it', function () {
+  var ctx = open([draft('doc-a', SYNONYMS)]);
   openLab(ctx);
-  tick(ctx, 'craftRepeatsToggle', true);
-  var echoCards = Array.prototype.slice.call(byId(ctx, 'echoRadarList').querySelectorAll('.wo-finding-card'));
-  assert.ok(echoCards.length >= 1, 'Echo Radar, on by default, finds “garden” used again nearby');
-  echoCards.concat(usedOften(ctx)).forEach(function (card) {
-    buttons(card).forEach(function (label) {
-      assert.ok(['Show me', 'Ignore'].indexOf(label) !== -1 || /^Never check /.test(label), 'only questions and Show me: ' + label);
-    });
-    assert.doesNotMatch(card.textContent, /\+ Alt|synonym/i);
-  });
-  button(echoCards[0], 'Show me').click();
-  assert.equal(pulsed(ctx).length, 1, 'Echo Radar’s Show me goes to the paragraph');
+  var cards = Array.prototype.slice.call(byId(ctx, 'echoRadarList').querySelectorAll('.wo-finding-card'));
+  var garden = cards.filter(function (c) { return /“?"?garden"? repeats/.test(c.textContent); })[0];
+  var quiet = cards.filter(function (c) { return /"quiet" repeats/.test(c.textContent); })[0];
+  assert.ok(garden && quiet, cards.map(function (c) { return c.textContent; }).join(' | '));
+  assert.deepEqual(buttons(garden), ['Show me'], 'no synonym for “garden”, so no chip');
+  assert.deepEqual(buttons(quiet), ['+ Alt: calm', '+ Alt: muted', '+ Alt: still', 'Show me']);
+  button(garden, 'Show me').click();
+  assert.deepEqual(pulsed(ctx), ['doc-a-b0']);
+});
+
+test('offline, ?? is offered in the selection toolbar and the right-click menu only for a word with a take', function () {
+  var ctx = open([draft('doc-a', SYNONYMS)]);
+  var editable = ctx.doc.querySelector('.wo-block .wo-editable');
+  selectWord(ctx, editable, 'garden');
+  assert.equal(offered(ctx, 'selectionToolbar'), true);
+  assert.equal(offered(ctx, 'selSuggestBtn'), false, 'no synonym for “garden”');
+  rightClick(ctx, editable);
+  assert.equal(offered(ctx, 'ctxSuggestBtn'), false);
+  selectWord(ctx, editable, 'quiet');
+  assert.equal(offered(ctx, 'selSuggestBtn'), true, '“quiet” has synonyms');
+  rightClick(ctx, editable);
+  assert.equal(offered(ctx, 'ctxSuggestBtn'), true);
+  setUpAi(ctx);
+  selectWord(ctx, editable, 'garden');
+  assert.equal(offered(ctx, 'selSuggestBtn'), true, 'with AI set up, ?? is always offered');
+  rightClick(ctx, editable);
+  assert.equal(offered(ctx, 'ctxSuggestBtn'), true);
+});
+
+test('offline, the takes list offers ?? Suggest only when the offline generator has a take', function () {
+  var ctx = open([draft('doc-a', [['p', 'The {lawn || >garden} was {hushed || >quiet}.']])]);
+  var alts = ctx.doc.querySelectorAll('.wo-alt');
+  alts[0].click();
+  assert.equal(offered(ctx, 'altPopover'), true);
+  assert.equal(offered(ctx, 'altAiSuggestBtn'), false, 'no synonym for “garden”');
+  ctx.doc.querySelectorAll('.wo-alt')[1].click();
+  assert.equal(offered(ctx, 'altAiSuggestBtn'), true, '“quiet” has synonyms');
+  setUpAi(ctx);
+  ctx.doc.querySelectorAll('.wo-alt')[0].click();
+  assert.equal(offered(ctx, 'altAiSuggestBtn'), true, 'with AI set up, ?? is always offered');
 });
