@@ -36719,11 +36719,24 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     aiTakes.takes.forEach(function (t) { list.appendChild(aiTakeItem(t)); });
   }
 
+  /** Runs `ask`, as { value } or, when it throws, { failed: its message }. */
+  async function aiAttempt(ask) {
+    try {
+      return { value: await ask(), failed: '' };
+    } catch (err) {
+      return { value: null, failed: (err && err.message) || 'error' };
+    }
+  }
+
+  function aiTakesOpen(blk, brief) {
+    return Boolean(blk && brief) && !aiTakes.asking && !FeedbackOnly.isOn(state.settings);
+  }
+
   /** Ask the author's AI provider for more takes on the workshop's heading. */
   async function askAiTakes() {
     var blk = workshopBlock();
     var brief = aiBrief();
-    if (!blk || !brief || aiTakes.asking || FeedbackOnly.isOn(state.settings)) return null;
+    if (!aiTakesOpen(blk, brief)) return null;
     if (!aiReady()) {
       el('ideasAiTakesStatus').textContent = 'Choose an AI provider and its key in Settings, AI: the takes come from your provider.';
       return null;
@@ -36733,14 +36746,12 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     aiTakes.asking = true;
     renderWorkshop();
     el('ideasAiTakesStatus').textContent = 'Asking your AI provider…';
-    var res = null;
-    var failed = '';
-    try {
-      res = AiOptions.headlines(await Core.requestAiText(aiParams(600), prompt.system, prompt.user, aiTransport()),
+    var got = await aiAttempt(async function () {
+      return AiOptions.headlines(await Core.requestAiText(aiParams(600), prompt.system, prompt.user, aiTransport()),
         existing, FeedbackOnly.isOn(state.settings));
-    } catch (err) {
-      failed = (err && err.message) || 'error';
-    }
+    });
+    var res = got.value;
+    var failed = got.failed;
     aiTakes.asking = false;
     if (res) Object.assign(aiTakes, { blockId: blk.id, takes: res.takes });
     el('ideasAiTakesStatus').textContent = '';
@@ -36782,6 +36793,16 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return '';
   }
 
+  /** The provider's report for `prompt`, read as a reader's report is: pinned, wording cut; null when it sent none. */
+  async function fetchAiReport(prompt, paragraphs) {
+    var parsed = ReadersReport.parse(await Core.requestAiText(aiParams(1500), prompt.system, prompt.user, aiTransport()));
+    if (!parsed) return null;
+    var clean = FeedbackOnly.report(parsed);
+    var report = ReadersReport.pin(clean, paragraphs);
+    report.wordingCut += clean.dropped;
+    return report;
+  }
+
   /** Ask the author's AI provider to read the active draft as a sceptic or as the brief's reader. */
   async function askAiReader(kind) {
     var doc = activeDoc();
@@ -36795,16 +36816,9 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     state.aiAsking = true;
     renderAiReaders();
     el('aiReadersStatus').textContent = 'Asking your AI provider…';
-    var report = null;
-    var failed = '';
-    try {
-      var parsed = ReadersReport.parse(await Core.requestAiText(aiParams(1500), prompt.system, prompt.user, aiTransport()));
-      var clean = parsed && FeedbackOnly.report(parsed);
-      report = clean && ReadersReport.pin(clean, paragraphs);
-      if (report) report.wordingCut += clean.dropped;
-    } catch (err) {
-      failed = (err && err.message) || 'error';
-    }
+    var got = await aiAttempt(function () { return fetchAiReport(prompt, paragraphs); });
+    var report = got.value;
+    var failed = got.failed;
     state.aiAsking = false;
     if (report) {
       state.aiReaders = { docId: doc.id, kind: kind, persona: AiOptions.persona(brief), saying: report.saying, comments: report.comments };
