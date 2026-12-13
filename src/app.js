@@ -23,6 +23,7 @@
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
   var Claims = globalThis.WriteOnClaims;
+  var Spell = globalThis.WriteOnSpellcheck;
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
   var Rhythm = globalThis.WriteOnRhythm;
@@ -6221,6 +6222,68 @@
   }
 
   /**
+   * The things to verify in the open draft (src/claims.js, writing help item 11): numbers, dates,
+   * names, quotations and absolutes in its paragraphs less the headings, each ticked when the draft
+   * keeps it with its backed claims. Found once per change of the draft; the ticks read each time.
+   */
+  function thingsToVerify(doc) {
+    var items = craftLensReport('verify ' + headingKey(doc), doc, function () {
+      return Claims.toVerify(bodyParagraphs(doc), {
+        unquote: Guides.withoutQuotes, quotedRanges: Guides.quotedRanges, isWord: Spell.isKnownWord
+      });
+    });
+    return Claims.verifyList(items, doc.meta.backedClaims);
+  }
+
+  /** Tick or untick a thing to verify: kept with the draft's backed claims, so its claim card goes too. */
+  function setVerified(words, checked) {
+    var doc = activeDoc();
+    var list = doc.meta.backedClaims;
+    setBackedClaims(doc, checked ? Claims.withBacked(list, words) : Claims.withoutBacked(list, words));
+  }
+
+  function verifyRow(thing) {
+    var row = document.createElement('li');
+    row.className = 'wo-verify-item' + (thing.checked ? ' is-checked' : '');
+    row.setAttribute('data-verify-key', thing.key);
+    var label = document.createElement('label');
+    var box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = thing.checked;
+    box.addEventListener('change', function () { setVerified(thing.words, box.checked); });
+    var kind = document.createElement('span');
+    kind.className = 'wo-verify-kind';
+    kind.textContent = Claims.VERIFY_KINDS[thing.kind];
+    var words = document.createElement('span');
+    words.className = 'wo-verify-words';
+    words.textContent = thing.words + (thing.count > 1 ? ' (×' + thing.count + ')' : '');
+    label.appendChild(box);
+    label.appendChild(kind);
+    label.appendChild(words);
+    var show = labButton('Show me', 'wo-btn-ghost', function () { showLabFinding(thing); });
+    show.setAttribute('aria-label', 'Show me ' + Claims.VERIFY_KINDS[thing.kind].toLowerCase() + ' “' + thing.words + '”');
+    row.appendChild(label);
+    row.appendChild(show);
+    return row;
+  }
+
+  /** The Lab's list of things to verify, its count, and the tick that had focus kept focused. */
+  function renderThingsToVerify() {
+    var list = thingsToVerify(activeDoc());
+    var holder = el('labVerifyList');
+    var focused = document.activeElement && holder.contains(document.activeElement) &&
+      document.activeElement.closest('[data-verify-key]');
+    var focusKey = focused ? focused.getAttribute('data-verify-key') : null;
+    holder.innerHTML = '';
+    list.items.forEach(function (thing) { holder.appendChild(verifyRow(thing)); });
+    el('labVerifyCount').textContent = String(list.total - list.checked);
+    el('labVerifySummary').textContent = Claims.verifySummary(list);
+    Array.prototype.forEach.call(holder.children, function (row) {
+      if (row.getAttribute('data-verify-key') === focusKey) row.querySelector('input').focus();
+    });
+  }
+
+  /**
    * On a jargon card, a button for each term to edit its gloss (issue #42, CM4): the term and the
    * gloss shown are copied into the author's glossary, unless it has the term, and Settings opens
    * there.
@@ -6495,6 +6558,7 @@
     renderStyleGuidesSection();
     renderEchoRadarList();
     renderRhythmSummary();
+    renderThingsToVerify();
   }
 
   function renderTrimProposals() {

@@ -1713,6 +1713,54 @@ function publishGeometry(page) {
   });
 });
 
+// Writing help item 11 (WH11): things to verify, folded in the Lab. Opened, each line is on screen
+// with its Show me; a tick from the keyboard keeps focus and survives a reload.
+[DESKTOP, PHONE].forEach(function (viewport) {
+  test('at ' + viewport.width + ' px things to verify fit the Lab, and a tick from the keyboard keeps focus and is kept', async function () {
+    var s = await openApp(viewport);
+    var quote = '“' + new Array(25).join('a long quoted remark ') + 'ends here”';
+    try {
+      await addParagraph(s.page, 'On 12 December 2026 Margaret Thatcher-Hilditch wrote ' + quote + ' about £1,200,000.');
+      await s.page.evaluate(function () { window.WriteOnApp.toggleLabDrawer(true); });
+      await s.page.click('#labVerify > summary');
+      var rowsFit = function () {
+        return s.page.evaluate(function () {
+          var drawer = document.getElementById('labDrawer');
+          return {
+            rows: Array.prototype.map.call(document.querySelectorAll('#labVerifyList .wo-verify-item'), function (r) {
+              var box = r.getBoundingClientRect();
+              var show = r.querySelector('button').getBoundingClientRect();
+              return { right: box.right, showRight: show.right, showWidth: show.width };
+            }),
+            scrolls: drawer.scrollWidth > drawer.clientWidth + 1
+          };
+        });
+      };
+      var g = await rowsFit();
+      assert.ok(g.rows.length >= 4, 'the date, the name, the quotation and the sum, beside the starter draft’s');
+      g.rows.forEach(function (r) {
+        assert.ok(r.right <= viewport.width && r.showRight <= viewport.width && r.showWidth > 0, 'on screen: ' + JSON.stringify(r));
+      });
+      assert.equal(g.scrolls, false, 'nothing wider than the Lab');
+      var date = '#labVerifyList [data-verify-key="date:12 december 2026"] input';
+      await s.page.focus(date);
+      await s.page.keyboard.press('Space');
+      var after = await s.page.evaluate(function (sel) {
+        var box = document.querySelector(sel);
+        return { checked: box.checked, focused: document.activeElement === box, summary: document.getElementById('labVerifySummary').textContent };
+      }, date);
+      assert.deepEqual(after, { checked: true, focused: true, summary: '1 of ' + g.rows.length + ' checked' });
+      await s.page.waitForTimeout(400);
+      await reload(s.page);
+      var meta = await s.page.evaluate(function () { return window.WriteOnApp.getDoc().meta.backedClaims; });
+      assert.deepEqual(meta, ['12 december 2026']);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
 /* Slice 10: focus mode (docs/reviews/2026-12-11-ui-slices.md, mockup 8). */
 
 [DESKTOP, PHONE].forEach(function (viewport) {
