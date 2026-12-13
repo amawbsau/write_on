@@ -33,6 +33,7 @@
     command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { hint: 'Spoken Ear', keys: 'Mod+Shift+P' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { hint: 'Spoken Ear', words: 'read aloud listen speak caret' }),
     command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
+    command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),

@@ -69,6 +69,7 @@ src/repeats.js
 src/rhythm.js
 src/settings-view.js
 src/slips.js
+src/snapshots.js
 src/sprints.js
 src/starter.js
 src/storage-policy.js
