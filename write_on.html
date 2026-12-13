@@ -21431,16 +21431,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   /**
    * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
-   * and those of the style guides and craft lenses that are on.
+   * and those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
+   * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
+   * writing help item 6 ("Used often") revisits repeats.
    */
   function labWorthALook() {
     var doc = activeDoc();
     if (!doc || !state.labReport) return [];
     var style = refreshStyleReport(doc);
     var lenses = { lab: state.labReport.findings, style: style ? style.findings : [] };
-    if (state.craftEcho && Core.analyzeEchoRadar) {
-      lenses.echo = craftLensReport('echo', doc, function () { return Core.analyzeEchoRadar(doc, 60); });
-    }
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
     }

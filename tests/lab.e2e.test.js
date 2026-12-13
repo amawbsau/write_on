@@ -60,8 +60,8 @@ test('the Lab opens on three plain counts, then the findings most important firs
   assert.deepEqual(texts(doc, '#labScores .wo-lab-score-value'), ['1 of 4', '1', '2'], 'counts, not invented percentages');
 
   var list = cards(doc);
-  assert.equal(list.length, 4);
-  assert.deepEqual(list.map(function (c) { return c.querySelector('.wo-finding-place').textContent; }), ['¶ 4', '¶ 2', '¶ 3', '¶ 4']);
+  assert.equal(list.length, 3);
+  assert.deepEqual(list.map(function (c) { return c.querySelector('.wo-finding-place').textContent; }), ['¶ 4', '¶ 2', '¶ 3']);
   assert.match(list[0].textContent, /A very long sentence: 38 words/);
   assert.match(list[1].textContent, /Passive voice: “was written”/);
   assert.match(list[2].textContent, /Filler: “just”, “really”/);
@@ -70,9 +70,7 @@ test('the Lab opens on three plain counts, then the findings most important firs
   assert.ok(button(list[1], 'Add an active alternative'));
   assert.equal(button(list[1], 'Ghost these'), undefined, 'passive voice is never ghosted');
   assert.ok(button(list[2], 'Ghost these'));
-  assert.match(list[3].textContent, /Used again nearby: “harbour”, “came”/, 'Echo Radar, which is on, ranks in too');
-  assert.equal(list[3].getAttribute('data-lens'), 'echo');
-  assert.ok(button(list[3], 'Show me'));
+  assert.ok(!list.some(function (c) { return c.getAttribute('data-lens') === 'echo'; }), 'Echo Radar keeps its repeats in its own list');
   assert.ok(list.every(function (c) { return button(c, 'Ignore'); }), 'every finding can be ignored');
   await appDom.closeApp(ctx.dom);
 });
@@ -80,13 +78,13 @@ test('the Lab opens on three plain counts, then the findings most important firs
 test('the Lab button counts the findings, and its tooltip says so', async function () {
   var ctx = open();
   var btn = ctx.doc.getElementById('labToggleBtn');
-  assert.equal(ctx.doc.getElementById('labBadge').textContent, '4');
-  assert.match(btn.title, /^Lab: 4 findings worth a look \(Ctrl\+Shift\+L\)$/);
+  assert.equal(ctx.doc.getElementById('labBadge').textContent, '3');
+  assert.match(btn.title, /^Lab: 3 findings worth a look \(Ctrl\+Shift\+L\)$/);
 
   button(cards(ctx.doc)[2], 'Ignore').click();
-  assert.equal(cards(ctx.doc).length, 3, 'an ignored finding leaves the list');
-  assert.equal(ctx.doc.getElementById('labBadge').textContent, '3');
-  assert.match(btn.title, /^Lab: 3 findings worth a look /);
+  assert.equal(cards(ctx.doc).length, 2, 'an ignored finding leaves the list');
+  assert.equal(ctx.doc.getElementById('labBadge').textContent, '2');
+  assert.match(btn.title, /^Lab: 2 findings worth a look /);
   assert.match(source(ctx, 2), /just really/, 'ignoring changes nothing on the page');
   await appDom.closeApp(ctx.dom);
 });
@@ -95,7 +93,7 @@ test('Ghost these ghosts the filler, and the finding goes', async function () {
   var ctx = open();
   button(cards(ctx.doc)[2], 'Ghost these').click();
   assert.equal(source(ctx, 2), 'We {~~just~~} {~~really~~} wanted to finish.');
-  assert.equal(cards(ctx.doc).length, 3);
+  assert.equal(cards(ctx.doc).length, 2);
   ctx.App.performUndo();
   assert.equal(source(ctx, 2), 'We just really wanted to finish.', 'one undo brings the words back');
   await appDom.closeApp(ctx.dom);
@@ -290,5 +288,19 @@ test('each lens marks the page in its own colour', async function () {
   ['grammar', 'weak', 'long', 'convoluted', 'tone', 'filler'].forEach(function (id) {
     assert.ok(overlay.querySelector('.wo-lens-swatch.wo-lens-' + id), id + ' has its colour beside its switch');
   });
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with the Abstraction Thermometer on, a paragraph with few concrete words joins the list', async function () {
+  var ctx = openDraft('# Notes\n\nStrategy matters. Alignment drives value. Framework enables capability. Quality follows. Process wins out.\n');
+  assert.equal(cardFor(ctx.doc, /Few concrete words/), undefined, 'not while the lens is off');
+  var toggle = ctx.doc.getElementById('craftAbstractToggle');
+  toggle.checked = true;
+  toggle.dispatchEvent(new ctx.win.Event('change'));
+  var card = cardFor(ctx.doc, /Few concrete words: 0 concrete, 7 abstract/);
+  assert.ok(card);
+  assert.equal(card.getAttribute('data-lens'), 'abstract');
+  assert.ok(button(card, 'Show me'));
+  assert.match(ctx.doc.querySelector('#editorContainer .wo-abstract-pill').textContent, /^0 concrete · 7 abstract/);
   await appDom.closeApp(ctx.dom);
 });
