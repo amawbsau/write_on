@@ -62,7 +62,7 @@ test('the editing shortcuts are registered, each key once, with what they run', 
   var expected = {
     'Mod+Z': 'edit.undo', 'Mod+Y': 'edit.redo', 'Mod+Shift+Z': 'edit.redo',
     'Mod+/': 'alt.inline', 'Mod+Shift+/': 'alt.paragraph', 'Mod+Shift+G': 'edit.ghost',
-    'Mod+Shift+O': 'edit.sweep', 'Mod+B': 'format.bold', 'Mod+I': 'format.italic',
+    'Mod+Shift+O': 'edit.sweep', 'Mod+B': 'format.bold', 'Mod+I': 'format.italic', "Mod+'": 'format.quote',
     'Mod+Enter': 'alt.settle', 'Alt+[': 'alt.previous', 'Alt+]': 'alt.next'
   };
   Object.keys(expected).forEach(function (k) {
@@ -105,7 +105,7 @@ test('the palette lists the editing commands that make sense without the keyboar
   ['edit.undo', 'edit.redo', 'edit.ghost', 'edit.sweep', 'alt.inline', 'file.save'].forEach(function (id) {
     assert.ok(listed.indexOf(id) !== -1, id + ' is in the palette');
   });
-  ['alt.paragraph', 'format.bold', 'format.italic', 'alt.settle', 'alt.next', 'alt.previous'].forEach(function (id) {
+  ['alt.paragraph', 'format.bold', 'format.italic', 'format.quote', 'alt.settle', 'alt.next', 'alt.previous'].forEach(function (id) {
     assert.equal(listed.indexOf(id), -1, id + ' is keyboard only');
   });
   var undo = Commands.COMMANDS.filter(function (c) { return c.id === 'edit.undo'; })[0];
@@ -217,4 +217,22 @@ test("the browser's own keys are labelled but run nothing and are not in Setting
   var shortcuts = Commands.shortcuts(Commands.COMMANDS).map(function (s) { return s.label; });
   assert.equal(shortcuts.indexOf('Copy'), -1);
   assert.equal(Commands.forKey(Commands.COMMANDS, key('c', { ctrl: true })), null, 'Ctrl+C is left to the browser');
+});
+
+test('Quote has its own shortcut, Mod+\', free of the browser\'s keys, and labels its buttons (U5)', function () {
+  var quote = Commands.COMMANDS.filter(function (c) { return c.id === 'format.quote'; })[0];
+  assert.equal(quote.run, 'quote');
+  assert.equal(quote.when, 'canQuote', 'in the page, not the source view or a form field');
+  assert.equal(quote.keys, "Mod+'");
+  assert.deepEqual(quote.labels, ['ctxQuoteBtn', 'selQuoteBtn']);
+  assert.equal(Commands.BROWSER_KEYS.filter(function (k) { return k.keys === quote.keys; }).length, 0);
+  var open = function () { return true; };
+  assert.equal(Commands.forKey(Commands.COMMANDS, key("'", { ctrl: true }), open).id, 'format.quote');
+  assert.equal(Commands.forKey(Commands.COMMANDS, key("'", { meta: true }), open).id, 'format.quote');
+  assert.equal(Commands.keyLabel("Mod+'", true), "\u2318'");
+  assert.equal(Commands.keyLabel("Mod+'", false), "Ctrl+'");
+  var listed = Commands.shortcuts(Commands.COMMANDS).filter(function (s) { return s.id === 'format.quote'; });
+  assert.deepEqual(listed, [{ id: 'format.quote', label: 'Quote', keys: ["Mod+'"] }], 'shown in Settings\' Shortcuts');
+  var labels = Commands.keyLabels(Commands.COMMANDS).filter(function (l) { return /QuoteBtn$/.test(l.control); });
+  assert.deepEqual(labels, [{ control: 'ctxQuoteBtn', keys: "Mod+'" }, { control: 'selQuoteBtn', keys: "Mod+'" }]);
 });

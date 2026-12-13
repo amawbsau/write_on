@@ -325,6 +325,7 @@ var TOOLBAR_TAPS = [
   ['selOverflowBtn', '→ Overflow sweeps it to the overflow', function (o) { return o.text === 'Walking the head' && o.swept === 1; }],
   ['selBoldBtn', 'B bolds it', function (o) { return o.text === 'Walking **clears** the head'; }],
   ['selItalicBtn', 'I italicises it', function (o) { return o.text === 'Walking *clears* the head'; }],
+  ['selQuoteBtn', '“ makes the paragraph a quote', function (o) { return o.text === 'Walking clears the head' && o.type === 'quote'; }],
   ['selMathBtn', '∑ makes it an equation', function (o) { return o.text === 'Walking $clears$ the head'; }],
   ['selMoreBtn', '••• opens the menu', function (o) { return o.text === 'Walking clears the head' && o.menu; }]
 ];
@@ -370,7 +371,7 @@ TAP_SIZES.forEach(function (vp) {
         var overlaps = bar.left < sel.right && sel.left < bar.right && bar.top < sel.bottom && sel.top < bar.bottom;
         return { bad: bad, count: document.querySelectorAll('#selectionToolbar button').length, overlaps: overlaps };
       });
-      assert.deepEqual(out, { bad: [], count: 8, overlaps: false });
+      assert.deepEqual(out, { bad: [], count: 9, overlaps: false });
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
@@ -391,6 +392,7 @@ TAP_SIZES.forEach(function (vp) {
           var doc = window.WriteOnApp.getDoc();
           return {
             text: doc.blocks.map(function (b) { return b.variants[0]; }).join('\n'),
+            type: doc.blocks[0].type,
             swept: (doc.overflow || []).filter(function (o) { return o.text === 'clears'; }).length,
             menu: !document.getElementById('contextMenu').classList.contains('wo-hidden')
           };

@@ -16,8 +16,10 @@ OFFSITE=""
 OFFSITE_SSH_PORT=23
 if [ -r "$conf" ]; then . "$conf"; fi
 
-# No -f: Compose reads deploy/.env, whose COMPOSE_FILE names the overlay on the KVM4.
-docker compose --project-directory "$here" exec -T server node backup.js
+# No -f: Compose reads deploy/.env, whose COMPOSE_FILE names the overlay on the KVM4. From deploy/,
+# as cron runs this from root's home: Compose resolves COMPOSE_FILE's relative paths against the
+# working directory, not --project-directory.
+(cd "$here" && docker compose --project-directory "$here" exec -T server node backup.js)
 
 case "$OFFSITE" in
   "") echo "No off-site copy: set OFFSITE in $conf (RUNBOOK.md, \"Off-site copies\")." ;;

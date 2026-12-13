@@ -195,14 +195,6 @@ html[data-theme="gwilym-dark"] .wo-page-sheet {
   padding-top: 36px;
 }
 
-html[data-theme="gwilym-light"] .wo-block[data-type="quote"] .wo-editable,
-html[data-theme="gwilym-dark"] .wo-block[data-type="quote"] .wo-editable {
-  border-left: none;
-  padding-left: 2.2em;
-  color: var(--wo-ink);
-  font-style: italic;
-}
-
 html[data-font="sans"] {
   --wo-editor-font: var(--wo-font-sans);
 }
@@ -1344,11 +1336,33 @@ html .wo-editable .wo-ghost::spelling-error {
   line-height: 1.38;
 }
 
+/* Slice U5 (the owner, 13 December 2026): a quote is indented from both sides, italic, in the
+ * page's own ink (never muted, so it can't pass for a ghosted passage), with no side bar (the
+ * margin is for the margin marks). A large opening mark in the accent colour starts its first
+ * line, inside the column: drawn by CSS, so it is not part of the text, copied or exported. Its
+ * colour is left to the paragraph rules, so a ghosted quote still reads as ghosted. */
 .wo-block[data-type="quote"] .wo-editable {
-  border-left: 3px solid var(--wo-accent);
-  padding-left: 16px;
-  color: var(--wo-ink-muted);
+  padding: 0 1.5em;
   font-style: italic;
+}
+
+.wo-block[data-type="quote"] .wo-editable::before {
+  content: "\201C";
+  content: "\201C" / "";
+  color: var(--wo-accent);
+  font-size: 1.9em;
+  font-style: normal;
+  line-height: 0;
+  vertical-align: -0.32em;
+  margin-right: 0.06em;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 600px) {
+  .wo-block[data-type="quote"] .wo-editable {
+    padding: 0 0.75em;
+  }
 }
 
 .wo-hr-line {
@@ -2129,6 +2143,14 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   border-radius: 8px;
   box-shadow: var(--wo-shadow-lg);
   z-index: 80;
+}
+
+/* Quote's button (U5): the opening mark, large enough to read as the quote it makes. */
+.wo-float-btn.wo-quote-glyph,
+.wo-type-chip.wo-quote-glyph {
+  font-family: var(--wo-font-serif, Georgia, serif);
+  font-size: 1.3em;
+  line-height: 1;
 }
 
 .wo-float-btn {
