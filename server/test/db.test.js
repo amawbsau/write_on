@@ -124,7 +124,7 @@ test('rows that point at a user need that user', function () {
   assert.throws(function () { db.createSession({ idHash: 's', userId: 'ghost', now: 1, expiresAt: 2 }); }, /FOREIGN KEY/);
 });
 
-test('migrations: a version 1 database (accounts only) gains drafts and keeps its users', function () {
+test('migrations: a version 1 database (accounts only) gains drafts and AI keys, and keeps its users', function () {
   var DatabaseSync = require('node:sqlite').DatabaseSync;
   var MIGRATIONS = require('../lib/db.js').MIGRATIONS;
   var file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-migrate-')), 'write_on.sqlite');
@@ -145,8 +145,8 @@ test('migrations: a version 1 database (accounts only) gains drafts and keeps it
   assert.equal(v2.user('u1').name, 'Ada');
   v2.close();
   var after = inspect();
-  assert.equal(after.version, 2);
-  ['drafts', 'versions', 'history_settings'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
+  assert.equal(after.version, 3);
+  ['drafts', 'versions', 'history_settings', 'ai_keys'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
   openDatabase(file).close();
-  assert.equal(inspect().version, 2, 'opening again changes nothing');
+  assert.equal(inspect().version, 3, 'opening again changes nothing');
 });

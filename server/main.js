@@ -16,6 +16,8 @@ var createRateLimiter = require('./lib/rate-limit.js').createRateLimiter;
 var authRoutes = require('./lib/auth-routes.js').authRoutes;
 var draftsRoutes = require('./lib/drafts-routes.js').draftsRoutes;
 var accountRoutes = require('./lib/account-routes.js').accountRoutes;
+var aiKeysRoutes = require('./lib/ai-keys-routes.js').aiKeysRoutes;
+var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
 var createAccount = require('./lib/account.js').createAccount;
 var createDrafts = require('./lib/drafts.js').createDrafts;
 var encryption = require('./lib/encryption.js');
@@ -23,6 +25,8 @@ var version = require('./package.json').version;
 
 // Per client: ten sign-in or registration attempts a minute; five recovery codes a quarter hour.
 var LIMITS = { signin: { max: 10, windowMs: 60000 }, recover: { max: 5, windowMs: 15 * 60000 } };
+// Saving or deleting stored AI keys: limited like sign-in, ten a minute per client.
+var AI_KEYS_LIMIT = { max: 10, windowMs: 60000 };
 
 /** Route tables combined; a path in more than one gets the methods of each. */
 function combine(tables) {
@@ -41,7 +45,13 @@ function routesFor(config, store, log, limits) {
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover) },
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
-  accountRoutes({ account: createAccount({ db: store, drafts: drafts, log: log }), sessions: sessions })]);
+  accountRoutes({ account: createAccount({ db: store, drafts: drafts, log: log }), sessions: sessions }),
+  aiKeysRoutes({ aiKeys: createAiKeys({ db: store, keys: encryption.aiKeysFor(config) }), sessions: sessions, log: log,
+    limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy })]);
+}
+
+function sealedWith(keys) {
+  return keys ? 'sealed' : 'sealed with local keys (not for production)';
 }
 
 /** Starts the server; resolves to { server, url, close } once it listens. */
@@ -51,11 +61,11 @@ async function start(env, options) {
   var config = loadConfig(env);
   var page = await fs.promises.readFile(config.page);
   var store = db.openDatabase(db.databaseFile(config));
-  var routes = routesFor(config, store, log, opts.limits || LIMITS);
+  var routes = routesFor(config, store, log, Object.assign({}, LIMITS, opts.limits));
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
   await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
   var port = server.address().port;
-  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: config.draftKeys ? 'sealed' : 'sealed with local keys (not for production)', version: version });
+  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), version: version });
   return {
     server: server,
     url: 'http://' + config.host + ':' + port,
@@ -82,4 +92,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start: start, LIMITS: LIMITS };
+module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT };

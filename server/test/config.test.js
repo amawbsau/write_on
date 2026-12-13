@@ -24,12 +24,15 @@ test('with nothing set it runs locally on port 8080, serving the committed build
   assert.equal(config.authProvider, 'passkey');
   assert.equal(config.trustProxy, false);
   assert.equal(config.draftKeys, null, 'locally, keys beside the database (encryption.localKeys)');
+  assert.equal(config.aiKeys, null, 'locally, AI keys\' own key beside the database too');
 });
 
 test('reads each setting from its variable', function () {
   var keys = draftKey('k2') + ',' + draftKey('k1');
+  var aiKeys = draftKey('a1');
   var config = loadConfig({
     WRITE_ON_DRAFT_KEYS: keys,
+    WRITE_ON_AI_KEYS: aiKeys,
     PORT: '3000',
     HOST: '0.0.0.0',
     WRITE_ON_ORIGIN: 'https://keepwriti.ng',
@@ -49,7 +52,8 @@ test('reads each setting from its variable', function () {
     oidc: { issuer: '', clientId: '' },
     trustProxy: true,
     production: true,
-    draftKeys: require('../lib/encryption.js').parseKeys(keys)
+    draftKeys: require('../lib/encryption.js').parseKeys(keys),
+    aiKeys: require('../lib/encryption.js').parseKeys(aiKeys, 'WRITE_ON_AI_KEYS')
   });
 });
 
@@ -122,4 +126,22 @@ test('every problem is reported at once', function () {
     assert.match(err.message, /WRITE_ON_ORIGIN/);
     return true;
   });
+});
+
+test('in production the AI keys\' own key must be set; it is checked and never a drafts key', function () {
+  var base = { NODE_ENV: 'production', WRITE_ON_ORIGIN: 'https://keepwriti.ng', WRITE_ON_DATA_DIR: '/var/lib/write_on', WRITE_ON_DRAFT_KEYS: draftKey('d1') };
+  assert.throws(function () { loadConfig(base); }, /WRITE_ON_AI_KEYS must be set in production/);
+  var short = Buffer.alloc(8).toString('base64');
+  assert.throws(function () { loadConfig(Object.assign({}, base, { WRITE_ON_AI_KEYS: 'a1:' + short })); }, function (err) {
+    assert.match(err.message, /WRITE_ON_AI_KEYS key "a1" must be 32 bytes/);
+    assert.equal(err.message.indexOf(short), -1, 'the key is never repeated');
+    return true;
+  });
+  var shared = 'a1:' + base.WRITE_ON_DRAFT_KEYS.split(':')[1];
+  assert.throws(function () { loadConfig(Object.assign({}, base, { WRITE_ON_AI_KEYS: shared })); }, function (err) {
+    assert.match(err.message, /WRITE_ON_AI_KEYS key "a1" is also a drafts key: give AI keys a key of their own/);
+    assert.equal(err.message.indexOf(shared.split(':')[1]), -1);
+    return true;
+  });
+  assert.equal(loadConfig(Object.assign({}, base, { WRITE_ON_AI_KEYS: draftKey('a1') })).aiKeys.current, 'a1');
 });

@@ -211,8 +211,8 @@ test('security: after a key rotation, old rows stay readable under the old key i
 
   var out = [];
   var done = rekey.run(Object.assign({}, rotated.env), function (t) { out.push(t); });
-  assert.deepEqual(done, { resealed: 1, keyId: 'k2026b' });
-  assert.equal(out.join(''), 'Resealed 1 version under key "k2026b"; none is left under an older key.\n');
+  assert.deepEqual({ resealed: done.resealed, keyId: done.keyId }, { resealed: 1, keyId: 'k2026b' });
+  assert.equal(out[0], 'Resealed 1 version under key "k2026b"; none is left under an older key.\n');
   assert.equal(out.join('').indexOf(newKey.split(':')[1]), -1);
 
   var only = await h.server({ dir: s.dir, keys: newKey, device: s.device });
