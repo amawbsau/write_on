@@ -3539,7 +3539,7 @@
           toolbar.classList.remove('wo-hidden');
           if (firstBlkEl) {
             var mbRect = firstBlkEl.getBoundingClientRect ? firstBlkEl.getBoundingClientRect() : null;
-            if (mbRect) positionFloatingElement(toolbar, mbRect, !isTouchDevice());
+            if (mbRect) placeSelectionToolbar(toolbar, mbRect);
           }
           return;
         }
@@ -3616,7 +3616,31 @@
     var rect = typeof rawRange.getBoundingClientRect === 'function'
       ? rawRange.getBoundingClientRect()
       : editable.getBoundingClientRect();
-    positionFloatingElement(toolbar, rect.width ? rect : editable.getBoundingClientRect(), !isTouchDevice());
+    placeSelectionToolbar(toolbar, rect.width ? rect : editable.getBoundingClientRect());
+  }
+
+  /** Was the last touch, click or pen a finger? Before any, whether the device is a touch one. */
+  function touchMode() {
+    return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
+  }
+
+  /**
+   * Show the selection toolbar by the selection. By touch (slice M1) it is the compact one, formats
+   * first, above the selection (below when there is no room) inside what the keyboard leaves.
+   */
+  function placeSelectionToolbar(toolbar, rect) {
+    var touch = touchMode();
+    toolbar.classList.toggle('is-touch', touch);
+    if (!touch) {
+      positionFloatingElement(toolbar, rect, true);
+      return;
+    }
+    toolbar.style.left = '0px';
+    var vv = window.visualViewport;
+    var view = vv ? { width: vv.width, height: vv.height, top: vv.offsetTop } : { width: window.innerWidth, height: window.innerHeight, top: 0 };
+    var at = Toolbar.touchPosition(rect, { width: toolbar.offsetWidth, height: toolbar.offsetHeight }, view);
+    toolbar.style.left = at.left + 'px';
+    toolbar.style.top = at.top + 'px';
   }
 
   /* --------------------------------------------------------------------------
@@ -10007,6 +10031,15 @@
       closeAllPopoversExcept(null);
       return;
     }
+    if (touchMode() && !ev.fromMore) {
+      // A long-press (slice M1): the compact selection toolbar, not the full menu over the words.
+      ev.preventDefault();
+      closeAllPopoversExcept(null);
+      updateSelectionToolbar();
+      setTimeout(updateSelectionToolbar, 0);
+      return;
+    }
+    el('contextMenu').classList.toggle('is-touch', touchMode());
     if (state.bypassNextContextMenu) {
       state.bypassNextContextMenu = false;
       if (hasNativeMenuApi) {
@@ -12364,6 +12397,11 @@
       ev.stopPropagation();
       startLink();
     });
+    ['h1', 'h2', 'h3'].forEach(function (kind) {
+      var btn = el('sel' + kind.toUpperCase() + 'Btn');
+      preventSelectionBlur(btn);
+      btn.addEventListener('click', function () { toggleBlockType(kind); });
+    });
     preventSelectionBlur(el('selBulletBtn'));
     el('selBulletBtn').addEventListener('click', function () {
       toggleBlockType('ul');
@@ -12390,6 +12428,7 @@
           ? state.selectionState.editable
           : el('editorContainer');
         openContextMenu({
+          fromMore: true,
           preventDefault: function () {},
           target: targetNode,
           clientX: rect && rect.left ? rect.left : 140,
@@ -12593,6 +12632,11 @@
     bindContextMenu();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
+
+    // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
+    document.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType) state.lastPointerType = ev.pointerType;
+    }, true);
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);

@@ -270,3 +270,67 @@ test('a link: a click shows its box, Open and Ctrl+click open it in a new tab', 
   assert.deepEqual(app.errors, []);
   await app.context.close();
 });
+
+// The owner's phone (13 December): a long-press on a word opened the whole right-click menu over
+// the words, the selection handles and the keyboard. By touch it is now the compact toolbar,
+// formats first, above the selection; ••• opens the full menu, its key hints left out.
+// A long-press is a real tap (Chromium records a touch pointer) and then the contextmenu event
+// Android sends; Playwright has no long-press of its own.
+test('on a phone, a long-press on a word shows the compact toolbar above it, formats first, no Σ; ••• opens the full menu without key hints', async function () {
+  var app = await openApp(PHONE);
+  var page = app.page;
+  await paragraph(page, 'gulls').tap();
+  await selectWords(page, 'gulls');
+  await page.evaluate(function () {
+    var ed = Array.prototype.filter.call(document.querySelectorAll('.wo-editable'), function (e) { return e.textContent.indexOf('gulls') !== -1; })[0];
+    var r = getSelection().getRangeAt(0).getBoundingClientRect();
+    ed.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4 }));
+  });
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('#contextMenu').isVisible(), false, 'no full menu over the words');
+  assertOnScreen(await boxOf(page, '#selectionToolbar'), 'the toolbar');
+  var layout = await page.evaluate(function () {
+    var shown = Array.prototype.filter.call(document.querySelectorAll('#selectionToolbar button'), function (b) { return b.getClientRects().length > 0; });
+    shown.sort(function (a, b) {
+      var ra = a.getBoundingClientRect();
+      var rb = b.getBoundingClientRect();
+      return Math.round(ra.top) - Math.round(rb.top) || ra.left - rb.left;
+    });
+    var bar = document.getElementById('selectionToolbar').getBoundingClientRect();
+    var sel = getSelection().getRangeAt(0).getBoundingClientRect();
+    return { order: shown.map(function (b) { return b.id; }), above: bar.bottom <= sel.top, selected: getSelection().toString(), kbd: Array.prototype.some.call(document.querySelectorAll('#selectionToolbar kbd'), function (k) { return k.getClientRects().length > 0; }) };
+  });
+  assert.deepEqual(layout.order.slice(0, 10), ['selBoldBtn', 'selItalicBtn', 'selQuoteBtn', 'selBulletBtn', 'selNumberBtn', 'selLinkBtn', 'selH1Btn', 'selH2Btn', 'selH3Btn', 'selAltBtn'], 'formats first');
+  assert.equal(layout.order[layout.order.length - 1], 'selMoreBtn', '••• last');
+  assert.equal(layout.order.indexOf('selMathBtn'), -1, 'no Σ by touch (owner, 13 December)');
+  assert.equal(layout.above, true, 'above the selection, clear of the handles below it');
+  assert.equal(layout.selected, 'gulls', 'the selection is kept');
+  assert.equal(layout.kbd, false);
+
+  await page.locator('#selH1Btn').tap();
+  assert.equal((await blockText(page, 'gulls')).type, 'h1');
+  await paragraph(page, 'gulls').tap();
+  await selectWords(page, 'gulls');
+  await page.waitForSelector('#selectionToolbar:not(.wo-hidden)');
+  await page.locator('#selMoreBtn').tap();
+  await page.waitForSelector('#contextMenu:not(.wo-hidden)');
+  var menu = await page.evaluate(function () {
+    var shownKbd = Array.prototype.filter.call(document.querySelectorAll('#contextMenu kbd'), function (k) { return k.getClientRects().length > 0 && k.textContent; });
+    return { kbd: shownKbd.length, math: document.getElementById('ctxInsertMathBtn').getClientRects().length > 0, ghost: document.getElementById('ctxGhostBtn').getClientRects().length > 0 };
+  });
+  assert.deepEqual(menu, { kbd: 0, math: true, ghost: true }, 'the full menu: every action, ∑ included, no key hints');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('with a mouse, right-click still opens the full menu with its key hints', async function () {
+  var app = await openApp(DESKTOP);
+  var page = app.page;
+  await paragraph(page, 'gulls').click({ button: 'right' });
+  await page.waitForSelector('#contextMenu:not(.wo-hidden)');
+  var kbd = await page.evaluate(function () {
+    return Array.prototype.filter.call(document.querySelectorAll('#contextMenu kbd'), function (k) { return k.getClientRects().length > 0 && k.textContent; }).length;
+  });
+  assert.ok(kbd > 0, 'key hints shown');
+  await app.context.close();
+});

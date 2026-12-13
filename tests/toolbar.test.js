@@ -174,3 +174,15 @@ test('a list button makes the paragraphs that list, or paragraphs again when all
   assert.equal(Toolbar.blockToggle([], 'ol'), null);
   assert.equal(Toolbar.blockToggle(['quote'], 'quote'), Toolbar.quoteToggle(['quote']));
 });
+
+// Slice M1: by touch the selection toolbar goes above the selection, clear of the phone's own
+// selection handles below it, inside the visual viewport (what the keyboard leaves).
+test('by touch, the toolbar sits above the selection, or below it clear of the handles when there is no room', function () {
+  var view = { width: 390, height: 500, top: 0 };
+  var size = { width: 300, height: 100 };
+  assert.deepEqual(Toolbar.touchPosition({ left: 100, top: 300, bottom: 320 }, size, view), { left: 78, top: 190 });
+  assert.deepEqual(Toolbar.touchPosition({ left: 100, top: 80, bottom: 100 }, size, view), { left: 78, top: 132 }, 'below, 32 px clear for the handles');
+  assert.deepEqual(Toolbar.touchPosition({ left: 10, top: 80, bottom: 100 }, size, { width: 390, height: 200, top: 0 }), { left: 12, top: 88 }, 'no room either way: inside the viewport, at its foot');
+  assert.deepEqual(Toolbar.touchPosition({ left: 100, top: 700, bottom: 720 }, size, { width: 390, height: 300, top: 500 }), { left: 78, top: 590 }, 'a scrolled visual viewport');
+  assert.deepEqual(Toolbar.touchPosition({ left: 0, top: 300, bottom: 320 }, null, null), { left: 12, top: 256 });
+});

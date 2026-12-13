@@ -60,6 +60,26 @@
   }
 
   /**
+   * Where the selection toolbar goes by touch (slice M1): above the selection, starting a little
+   * left of it; when there is no room above, below it, 32 px down to clear the phone's selection
+   * handles; kept inside the visual viewport ({ width, height, top }), which the keyboard shrinks.
+   */
+  function touchPosition(rect, size, view) {
+    var s = size || {};
+    var v = view || {};
+    var width = sizeOr(s.width, 320);
+    var height = sizeOr(s.height, 34);
+    var vw = sizeOr(v.width, 1024);
+    var vTop = Number(v.top) || 0;
+    var vBottom = vTop + sizeOr(v.height, 768);
+    var left = Math.max(GUTTER, Math.min(rect.left - 22, vw - width - GUTTER));
+    var top = rect.top - height - 10;
+    if (top < vTop + GUTTER) top = rect.bottom + 32;
+    if (top + height > vBottom - GUTTER) top = Math.max(vTop + GUTTER, vBottom - height - GUTTER);
+    return { left: Math.round(left), top: Math.round(top) };
+  }
+
+  /**
    * How far the on-screen keyboard covers the layout viewport's foot: the window's height less the
    * visual viewport's bottom edge. Where the keyboard resizes the page itself (Chromium on Android,
    * with `interactive-widget=resizes-content`), the two match and nothing is added; iPad Safari
@@ -174,6 +194,7 @@
     wordPill: wordPill,
     canShare: canShare,
     floatingPosition: floatingPosition,
+    touchPosition: touchPosition,
     keyboardOffset: keyboardOffset,
     saveStatus: saveStatus,
     caretScroll: caretScroll

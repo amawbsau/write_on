@@ -458,3 +458,53 @@ test('a link inside bold or italic words keeps its Markdown when the paragraph i
   assert.equal(variants(ctx)[0], '**go [here](https://x.example) now** and *see [there](https://y.example)* and ***[both](https://z.example)*** ends');
   await appDom.closeApp(ctx.dom);
 });
+
+// ---------------------------------------------------------------------------------------------
+// By touch (the owner's phone, 13 December): a long-press shows the compact toolbar, not the menu.
+
+function pointer(ctx, type) {
+  var ev = new ctx.win.Event('pointerdown', { bubbles: true });
+  ev.pointerType = type;
+  ctx.doc.body.dispatchEvent(ev);
+}
+
+test('by touch, a long-press on a selection shows the selection toolbar, not the full menu; ••• still opens the menu, without key hints', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  pointer(ctx, 'touch');
+  var ed = place(ctx, 'gulls', true);
+  var ev = new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  ed.dispatchEvent(ev);
+  assert.equal(ev.defaultPrevented, true, 'the browser\'s own menu stays shut too');
+  assert.equal(shown(ctx, 'contextMenu'), false, 'no full menu over the words');
+  assert.equal(shown(ctx, 'selectionToolbar'), true, 'the toolbar instead');
+  var bar = ctx.doc.getElementById('selectionToolbar');
+  assert.equal(bar.classList.contains('is-touch'), true, 'laid out for touch');
+  ['selH1Btn', 'selH2Btn', 'selH3Btn'].forEach(function (id, i) {
+    assert.equal(ctx.doc.getElementById(id).getAttribute('aria-label'), 'Heading ' + (i + 1));
+  });
+  ctx.doc.getElementById('selH2Btn').click();
+  assert.equal(types(ctx)[1], 'h2', 'H2 makes the paragraph a heading');
+  place(ctx, 'gulls', true);
+  ctx.doc.getElementById('selH2Btn').click();
+  assert.equal(types(ctx)[1], 'p', 'and back');
+
+  place(ctx, 'gulls', true);
+  ctx.doc.getElementById('selMoreBtn').click();
+  assert.equal(shown(ctx, 'contextMenu'), true, '••• opens the full menu: nothing is out of reach');
+  assert.equal(ctx.doc.getElementById('contextMenu').classList.contains('is-touch'), true, 'its key hints are hidden by touch');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with a mouse, right-click opens the full menu as before, and the toolbar is the desktop one', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  pointer(ctx, 'touch');
+  pointer(ctx, 'mouse');
+  var ed = place(ctx, 'gulls', true);
+  assert.equal(ctx.doc.getElementById('selectionToolbar').classList.contains('is-touch'), false);
+  ed.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  assert.equal(shown(ctx, 'contextMenu'), true);
+  assert.equal(ctx.doc.getElementById('contextMenu').classList.contains('is-touch'), false);
+  await appDom.closeApp(ctx.dom);
+});

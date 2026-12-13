@@ -1609,6 +1609,42 @@ html .wo-editable .wo-ghost::spelling-error {
   margin: 0 auto;
 }
 
+/* The selection toolbar by touch (slice M1, the owner's phone, 13 December): formats first (B, I,
+   Quote, lists, Link, headings), then + Alt and the rest, then •••. Σ is left off by touch (owner,
+   13 December): typed $…$ still works, and ∑ stays in the full menu ••• opens. Headings show only here. */
+.wo-float-toolbar .wo-touch-only {
+  display: none;
+}
+
+.wo-float-toolbar.is-touch .wo-touch-only {
+  display: inline-block;
+}
+
+.wo-float-toolbar.is-touch #selMathBtn,
+.wo-float-toolbar.is-touch .wo-float-sep {
+  display: none;
+}
+
+.wo-float-toolbar.is-touch #selBoldBtn { order: 1; }
+.wo-float-toolbar.is-touch #selItalicBtn { order: 2; }
+.wo-float-toolbar.is-touch #selQuoteBtn { order: 3; }
+.wo-float-toolbar.is-touch #selBulletBtn { order: 4; }
+.wo-float-toolbar.is-touch #selNumberBtn { order: 5; }
+.wo-float-toolbar.is-touch #selLinkBtn { order: 6; }
+.wo-float-toolbar.is-touch #selH1Btn { order: 7; }
+.wo-float-toolbar.is-touch #selH2Btn { order: 8; }
+.wo-float-toolbar.is-touch #selH3Btn { order: 9; }
+.wo-float-toolbar.is-touch #selAltBtn { order: 10; }
+.wo-float-toolbar.is-touch #selSuggestBtn { order: 11; }
+.wo-float-toolbar.is-touch #selGhostBtn { order: 12; }
+.wo-float-toolbar.is-touch #selOverflowBtn { order: 13; }
+.wo-float-toolbar.is-touch #selMoreBtn { order: 14; }
+
+/* Key hints mean nothing to a finger: the full menu opened by touch leaves them out. */
+.wo-context-menu.is-touch kbd {
+  display: none;
+}
+
 /* Inline Alternative Control */
 .wo-alt {
   display: inline;
@@ -7844,6 +7880,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <button id="selLinkBtn" class="wo-float-btn" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button id="selBulletBtn" class="wo-float-btn" type="button" title="Bulleted list" aria-label="Bulleted list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="7" r="1.6" fill="currentColor"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="5" cy="17" r="1.6" fill="currentColor"/><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button id="selNumberBtn" class="wo-float-btn" type="button" title="Numbered list" aria-label="Numbered list"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><text x="2.5" y="9.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">1</text><text x="2.5" y="19.5" font-size="7.5" font-family="inherit" font-weight="700" fill="currentColor">2</text><path d="M10 7h10M10 12h10M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="selH1Btn" class="wo-float-btn wo-touch-only" type="button" title="Heading 1" aria-label="Heading 1">H1</button>
+      <button id="selH2Btn" class="wo-float-btn wo-touch-only" type="button" title="Heading 2" aria-label="Heading 2">H2</button>
+      <button id="selH3Btn" class="wo-float-btn wo-touch-only" type="button" title="Heading 3" aria-label="Heading 3">H3</button>
       <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
       <span class="wo-float-sep"></span>
       <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
@@ -16090,6 +16129,26 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /**
+   * Where the selection toolbar goes by touch (slice M1): above the selection, starting a little
+   * left of it; when there is no room above, below it, 32 px down to clear the phone's selection
+   * handles; kept inside the visual viewport ({ width, height, top }), which the keyboard shrinks.
+   */
+  function touchPosition(rect, size, view) {
+    var s = size || {};
+    var v = view || {};
+    var width = sizeOr(s.width, 320);
+    var height = sizeOr(s.height, 34);
+    var vw = sizeOr(v.width, 1024);
+    var vTop = Number(v.top) || 0;
+    var vBottom = vTop + sizeOr(v.height, 768);
+    var left = Math.max(GUTTER, Math.min(rect.left - 22, vw - width - GUTTER));
+    var top = rect.top - height - 10;
+    if (top < vTop + GUTTER) top = rect.bottom + 32;
+    if (top + height > vBottom - GUTTER) top = Math.max(vTop + GUTTER, vBottom - height - GUTTER);
+    return { left: Math.round(left), top: Math.round(top) };
+  }
+
+  /**
    * How far the on-screen keyboard covers the layout viewport's foot: the window's height less the
    * visual viewport's bottom edge. Where the keyboard resizes the page itself (Chromium on Android,
    * with `interactive-widget=resizes-content`), the two match and nothing is added; iPad Safari
@@ -16204,6 +16263,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     wordPill: wordPill,
     canShare: canShare,
     floatingPosition: floatingPosition,
+    touchPosition: touchPosition,
     keyboardOffset: keyboardOffset,
     saveStatus: saveStatus,
     caretScroll: caretScroll
@@ -27573,7 +27633,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           toolbar.classList.remove('wo-hidden');
           if (firstBlkEl) {
             var mbRect = firstBlkEl.getBoundingClientRect ? firstBlkEl.getBoundingClientRect() : null;
-            if (mbRect) positionFloatingElement(toolbar, mbRect, !isTouchDevice());
+            if (mbRect) placeSelectionToolbar(toolbar, mbRect);
           }
           return;
         }
@@ -27650,7 +27710,31 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var rect = typeof rawRange.getBoundingClientRect === 'function'
       ? rawRange.getBoundingClientRect()
       : editable.getBoundingClientRect();
-    positionFloatingElement(toolbar, rect.width ? rect : editable.getBoundingClientRect(), !isTouchDevice());
+    placeSelectionToolbar(toolbar, rect.width ? rect : editable.getBoundingClientRect());
+  }
+
+  /** Was the last touch, click or pen a finger? Before any, whether the device is a touch one. */
+  function touchMode() {
+    return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
+  }
+
+  /**
+   * Show the selection toolbar by the selection. By touch (slice M1) it is the compact one, formats
+   * first, above the selection (below when there is no room) inside what the keyboard leaves.
+   */
+  function placeSelectionToolbar(toolbar, rect) {
+    var touch = touchMode();
+    toolbar.classList.toggle('is-touch', touch);
+    if (!touch) {
+      positionFloatingElement(toolbar, rect, true);
+      return;
+    }
+    toolbar.style.left = '0px';
+    var vv = window.visualViewport;
+    var view = vv ? { width: vv.width, height: vv.height, top: vv.offsetTop } : { width: window.innerWidth, height: window.innerHeight, top: 0 };
+    var at = Toolbar.touchPosition(rect, { width: toolbar.offsetWidth, height: toolbar.offsetHeight }, view);
+    toolbar.style.left = at.left + 'px';
+    toolbar.style.top = at.top + 'px';
   }
 
   /* --------------------------------------------------------------------------
@@ -34041,6 +34125,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       closeAllPopoversExcept(null);
       return;
     }
+    if (touchMode() && !ev.fromMore) {
+      // A long-press (slice M1): the compact selection toolbar, not the full menu over the words.
+      ev.preventDefault();
+      closeAllPopoversExcept(null);
+      updateSelectionToolbar();
+      setTimeout(updateSelectionToolbar, 0);
+      return;
+    }
+    el('contextMenu').classList.toggle('is-touch', touchMode());
     if (state.bypassNextContextMenu) {
       state.bypassNextContextMenu = false;
       if (hasNativeMenuApi) {
@@ -36398,6 +36491,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       ev.stopPropagation();
       startLink();
     });
+    ['h1', 'h2', 'h3'].forEach(function (kind) {
+      var btn = el('sel' + kind.toUpperCase() + 'Btn');
+      preventSelectionBlur(btn);
+      btn.addEventListener('click', function () { toggleBlockType(kind); });
+    });
     preventSelectionBlur(el('selBulletBtn'));
     el('selBulletBtn').addEventListener('click', function () {
       toggleBlockType('ul');
@@ -36424,6 +36522,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           ? state.selectionState.editable
           : el('editorContainer');
         openContextMenu({
+          fromMore: true,
           preventDefault: function () {},
           target: targetNode,
           clientX: rect && rect.left ? rect.left : 140,
@@ -36627,6 +36726,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     bindContextMenu();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
+
+    // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
+    document.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType) state.lastPointerType = ev.pointerType;
+    }, true);
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);

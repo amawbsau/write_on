@@ -1395,6 +1395,42 @@ html .wo-editable .wo-ghost::spelling-error {
   margin: 0 auto;
 }
 
+/* The selection toolbar by touch (slice M1, the owner's phone, 13 December): formats first (B, I,
+   Quote, lists, Link, headings), then + Alt and the rest, then •••. Σ is left off by touch (owner,
+   13 December): typed $…$ still works, and ∑ stays in the full menu ••• opens. Headings show only here. */
+.wo-float-toolbar .wo-touch-only {
+  display: none;
+}
+
+.wo-float-toolbar.is-touch .wo-touch-only {
+  display: inline-block;
+}
+
+.wo-float-toolbar.is-touch #selMathBtn,
+.wo-float-toolbar.is-touch .wo-float-sep {
+  display: none;
+}
+
+.wo-float-toolbar.is-touch #selBoldBtn { order: 1; }
+.wo-float-toolbar.is-touch #selItalicBtn { order: 2; }
+.wo-float-toolbar.is-touch #selQuoteBtn { order: 3; }
+.wo-float-toolbar.is-touch #selBulletBtn { order: 4; }
+.wo-float-toolbar.is-touch #selNumberBtn { order: 5; }
+.wo-float-toolbar.is-touch #selLinkBtn { order: 6; }
+.wo-float-toolbar.is-touch #selH1Btn { order: 7; }
+.wo-float-toolbar.is-touch #selH2Btn { order: 8; }
+.wo-float-toolbar.is-touch #selH3Btn { order: 9; }
+.wo-float-toolbar.is-touch #selAltBtn { order: 10; }
+.wo-float-toolbar.is-touch #selSuggestBtn { order: 11; }
+.wo-float-toolbar.is-touch #selGhostBtn { order: 12; }
+.wo-float-toolbar.is-touch #selOverflowBtn { order: 13; }
+.wo-float-toolbar.is-touch #selMoreBtn { order: 14; }
+
+/* Key hints mean nothing to a finger: the full menu opened by touch leaves them out. */
+.wo-context-menu.is-touch kbd {
+  display: none;
+}
+
 /* Inline Alternative Control */
 .wo-alt {
   display: inline;
