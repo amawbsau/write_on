@@ -6398,6 +6398,112 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 }
 
+/* The hosted app's account (src/account.js, docs/adr/0006 W4a): one view at a time. */
+.wo-account-modal {
+  width: 460px;
+}
+
+.wo-account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wo-account-view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wo-account-view.wo-hidden,
+.wo-account-status:empty {
+  display: none;
+}
+
+.wo-account-view p,
+.wo-account-view h3,
+.wo-account-status {
+  margin: 0;
+}
+
+.wo-account-status {
+  font-size: 0.85rem;
+}
+
+.wo-account-recover summary {
+  cursor: pointer;
+}
+
+.wo-account-recover[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-account-codes {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+  font-family: var(--wo-mono, ui-monospace, monospace);
+  columns: 2;
+  column-gap: 1.5em;
+}
+
+.wo-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.wo-account-actions input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.wo-account-admin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border-strong);
+}
+
+.wo-account-admin.wo-hidden {
+  display: none;
+}
+
+.wo-account-invitations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.wo-account-invitations li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+#accountBtn {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  #accountBtn { max-width: 96px; min-height: 44px; flex-shrink: 0; }
+  .wo-account-codes { columns: 1; }
+}
+
   </style>
 </head>
 <body>
@@ -6519,6 +6625,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         <button id="chromeToggleBtn" class="wo-icon-btn" type="button" title="Focus mode: hide the toolbar" aria-label="Focus mode">
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 014.5 3H7M13 3h2.5A1.5 1.5 0 0117 4.5V7M17 13v2.5a1.5 1.5 0 01-1.5 1.5H13M7 17H4.5A1.5 1.5 0 013 15.5V13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>
         </button>
+
+        <!-- The hosted app only (src/account.js): shown when Write_On's own server serves the page. -->
+        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, invitations" aria-haspopup="dialog" aria-controls="accountModal">Sign in</button>
 
         <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -7256,6 +7365,70 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- The hosted app's account (docs/adr/0006, W4a): sign in, register from an invitation, recovery codes, invitations -->
+    <div id="accountModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="accountHeading">
+      <div class="wo-modal wo-account-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="accountHeading">Your account</h2>
+            <span class="wo-setting-status">Your drafts stay on this device as well.</span>
+          </div>
+          <button id="closeAccountBtn" class="wo-icon-btn" type="button" aria-label="Close your account">×</button>
+        </div>
+        <div class="wo-modal-body wo-account-body">
+          <p id="accountStatus" class="wo-account-status" role="status" aria-live="polite"></p>
+
+          <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
+            <p>Sign in with the passkey you made when you joined.</p>
+            <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
+            <details class="wo-account-recover">
+              <summary>Lost your passkey? Use a recovery code</summary>
+              <div class="wo-setting-stack">
+                <label for="accountRecoveryCode">Recovery code</label>
+                <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              </div>
+              <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
+            </details>
+          </section>
+
+          <section data-account-view="register" class="wo-account-view wo-hidden" aria-label="Join from an invitation">
+            <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
+            <div class="wo-setting-stack">
+              <label for="accountName">Your name</label>
+              <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
+            </div>
+            <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
+          </section>
+
+          <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
+            <h3 id="accountCodesHeading">Your recovery codes</h3>
+            <p>Each code signs you in once if you lose your passkey. They’re shown only now: copy them somewhere safe, such as a password manager.</p>
+            <ol id="accountCodesList" class="wo-account-codes"></ol>
+            <div class="wo-account-actions">
+              <button id="accountCopyCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy the codes</button>
+              <button id="accountCodesDoneBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">I’ve kept them</button>
+            </div>
+          </section>
+
+          <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
+            <p>Signed in as <strong id="accountUserName"></strong>.</p>
+            <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+            <div id="accountAdmin" class="wo-account-admin wo-hidden">
+              <h3>Invitations</h3>
+              <p>Invite someone with a link. It works once, for seven days.</p>
+              <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
+              <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
+              <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
+                <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
+                <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
+              </div>
+              <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
 
@@ -19820,6 +19993,318 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On Account
+ * Signing in to the hosted app (docs/adr/0006, decision 3; slice W4a): whether the page is served
+ * by Write_On's own server, the invitation in a link, the server's sign-in API (with the header its
+ * CSRF check asks for), the passkey ceremonies, recovery codes, signing out, and an admin's
+ * invitations. Pure: the page passes in fetch and the browser's passkeys, so Node tests it all.
+ * Opened as a file the page asks nothing (mayBeHosted), and it never names an origin: every call is
+ * to the page's own.
+ */
+(function (root) {
+  'use strict';
+
+  var INVITATION = /^#invite=([A-Za-z0-9_-]{16,200})$/;
+
+  var FAILURES = {
+    offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
+    too_many_requests: 'Too many tries. Wait a minute, then try again.',
+    ceremony_expired: 'That took too long. Try again.',
+    name_required: 'Give your name first.',
+    invitation_invalid: 'This invitation has been used, revoked or has expired. Ask for a new one.',
+    registration_failed: 'The passkey couldn’t be made. Try again.',
+    sign_in_failed: 'That passkey isn’t known here. Try another, or use a recovery code.',
+    recovery_failed: 'That recovery code doesn’t work. Check it, or try another.',
+    code_required: 'Type one of your recovery codes first.',
+    admin_only: 'Only an admin can do that.',
+    not_signed_in: 'You’ve been signed out. Sign in again.',
+    invitation_used: 'That invitation has been used, so it stays as the record of who joined.',
+    NotAllowedError: 'The passkey was cancelled or timed out.',
+    InvalidStateError: 'This device already has a passkey for this account.',
+    NotSupportedError: 'This browser can’t use passkeys here.',
+    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.'
+  };
+
+  /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
+  function mayBeHosted(protocol) {
+    return protocol === 'http:' || protocol === 'https:';
+  }
+
+  /** The invitation token in a link's fragment (`#invite=<token>`), or null. */
+  function invitationIn(hash) {
+    var match = INVITATION.exec(String(hash || ''));
+    return match ? match[1] : null;
+  }
+
+  function parseJson(text) {
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * The server's API through `fetchImpl`: each call resolves to { status, json }, status 0 when
+   * the server can't be reached and json null when the answer isn't JSON. Changes carry
+   * X-Write-On and a JSON object body, as the server's CSRF check and body reader ask.
+   */
+  function client(fetchImpl) {
+    function call(method, route, body) {
+      var init = { method: method, credentials: 'same-origin', cache: 'no-store', headers: {} };
+      if (method !== 'GET') {
+        init.headers = { 'Content-Type': 'application/json', 'X-Write-On': '1' };
+        init.body = JSON.stringify(body || {});
+      }
+      return Promise.resolve()
+        .then(function () { return fetchImpl(route, init); })
+        .then(function (res) {
+          return res.text().then(function (text) { return { status: res.status, json: parseJson(text) }; });
+        })
+        .catch(function () { return { status: 0, json: null }; });
+    }
+    return {
+      get: function (route) { return call('GET', route); },
+      post: function (route, body) { return call('POST', route, body); },
+      del: function (route, body) { return call('DELETE', route, body); }
+    };
+  }
+
+  function isHealth(result) {
+    return result.status === 200 && Boolean(result.json) && result.json.status === 'ok';
+  }
+
+  /** { hosted, user }: asks /api/health only over http(s), then who is signed in. */
+  function detect(api, protocol) {
+    if (!mayBeHosted(protocol)) return Promise.resolve({ hosted: false, user: null });
+    return api.get('/api/health').then(function (health) {
+      if (!isHealth(health)) return { hosted: false, user: null };
+      return api.get('/api/session').then(function (session) {
+        return { hosted: true, user: (session.json && session.json.user) || null };
+      });
+    });
+  }
+
+  /** What a failed call says to the person. */
+  function failure(result) {
+    if (result.status === 0) return FAILURES.offline;
+    if (result.status === 429) return FAILURES.too_many_requests;
+    var code = result.json && result.json.error;
+    return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
+  }
+
+  function failed(message) {
+    return { ok: false, message: message };
+  }
+
+  /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }. */
+  function outcome(result, want) {
+    if (result.status !== want || !result.json) return failed(failure(result));
+    return Object.assign({ ok: true }, result.json);
+  }
+
+  /** What a passkey failure from the browser says. */
+  function passkeyFailure(err) {
+    var name = err && err.name;
+    return failed(FAILURES[name] || FAILURES.passkey);
+  }
+
+  /** A ceremony: begin, use the passkey with the options, finish with the credential. */
+  function ceremony(api, route, beginBody, useKey, want) {
+    return api.post(route + '/begin', beginBody).then(function (begun) {
+      if (begun.status !== 200 || !begun.json) return failed(failure(begun));
+      return useKey(begun.json.options).then(function (credential) {
+        return api.post(route + '/finish', { ceremony: begun.json.ceremony, response: credential })
+          .then(function (finished) { return outcome(finished, want); });
+      }, passkeyFailure);
+    });
+  }
+
+  /** Registration from an invitation: { ok, user, recoveryCodes } (the codes shown once, never kept). */
+  function register(api, keys, invitation, name) {
+    var trimmed = String(name || '').trim();
+    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required));
+    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201);
+  }
+
+  /** Sign-in with a passkey: { ok, user }. */
+  function signIn(api, keys) {
+    return ceremony(api, '/api/auth/signin', {}, keys.get, 200);
+  }
+
+  /** Sign-in with a recovery code, which is spent: { ok, user, codesLeft }. */
+  function recover(api, code) {
+    var trimmed = String(code || '').trim();
+    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required));
+    return api.post('/api/auth/recover', { code: trimmed }).then(function (r) { return outcome(r, 200); });
+  }
+
+  function signOut(api) {
+    return api.post('/api/auth/signout').then(function (r) { return outcome(r, 200); });
+  }
+
+  /** An admin's new invitation: { ok, url, admin, expiresAt }. Only `true` makes an admin. */
+  function invite(api, admin) {
+    return api.post('/api/invitations', { admin: admin === true }).then(function (r) { return outcome(r, 201); });
+  }
+
+  function invitations(api) {
+    return api.get('/api/invitations').then(function (r) { return outcome(r, 200); });
+  }
+
+  function revoke(api, id) {
+    return api.del('/api/invitations/invitation?id=' + encodeURIComponent(id)).then(function (r) { return outcome(r, 200); });
+  }
+
+  function buttonLabel(user) {
+    return user ? user.name : 'Sign in';
+  }
+
+  /** The recovery codes as text to copy or keep. */
+  function codesText(codes) {
+    return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
+  }
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function day(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function invitationDetail(item) {
+    if (item.state === 'used') return 'used by ' + (item.usedBy || 'a deleted account') + ' on ' + day(item.usedAt);
+    if (item.state === 'expired') return 'expired ' + day(item.expiresAt);
+    return 'waiting; expires ' + day(item.expiresAt);
+  }
+
+  /** The admin's list: one row per invitation; a used one stays as the record of who joined. */
+  function invitationRows(list) {
+    return (list || []).map(function (item) {
+      return {
+        id: item.id,
+        label: item.admin ? 'Admin invitation' : 'Invitation',
+        detail: invitationDetail(item),
+        canRevoke: item.state !== 'used'
+      };
+    });
+  }
+
+  // WebAuthn's JSON forms. Browsers with PublicKeyCredential.parse*FromJSON and toJSON use them;
+  // for those without, the same conversion by hand (ADR 0006: no library in the page).
+
+  function toBase64url(buffer) {
+    var view = new Uint8Array(buffer);
+    var text = '';
+    for (var i = 0; i < view.length; i += 1) text += String.fromCharCode(view[i]);
+    return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function fromBase64url(text) {
+    var plain = atob(String(text).replace(/-/g, '+').replace(/_/g, '/'));
+    var view = new Uint8Array(plain.length);
+    for (var i = 0; i < plain.length; i += 1) view[i] = plain.charCodeAt(i);
+    return view.buffer;
+  }
+
+  function descriptors(list) {
+    if (!list) return undefined;
+    return list.map(function (d) { return Object.assign({}, d, { id: fromBase64url(d.id) }); });
+  }
+
+  function creationOptions(json, PKC) {
+    if (PKC && typeof PKC.parseCreationOptionsFromJSON === 'function') return PKC.parseCreationOptionsFromJSON(json);
+    return Object.assign({}, json, {
+      challenge: fromBase64url(json.challenge),
+      user: Object.assign({}, json.user, { id: fromBase64url(json.user.id) }),
+      excludeCredentials: descriptors(json.excludeCredentials)
+    });
+  }
+
+  function requestOptions(json, PKC) {
+    if (PKC && typeof PKC.parseRequestOptionsFromJSON === 'function') return PKC.parseRequestOptionsFromJSON(json);
+    return Object.assign({}, json, { challenge: fromBase64url(json.challenge), allowCredentials: descriptors(json.allowCredentials) });
+  }
+
+  function attestationJson(r) {
+    return {
+      clientDataJSON: toBase64url(r.clientDataJSON),
+      attestationObject: toBase64url(r.attestationObject),
+      transports: typeof r.getTransports === 'function' ? r.getTransports() : []
+    };
+  }
+
+  function assertionJson(r) {
+    return {
+      clientDataJSON: toBase64url(r.clientDataJSON),
+      authenticatorData: toBase64url(r.authenticatorData),
+      signature: toBase64url(r.signature),
+      userHandle: r.userHandle ? toBase64url(r.userHandle) : null
+    };
+  }
+
+  function credentialJson(cred) {
+    if (typeof cred.toJSON === 'function') return cred.toJSON();
+    var r = cred.response;
+    return {
+      id: cred.id,
+      rawId: toBase64url(cred.rawId),
+      type: cred.type,
+      authenticatorAttachment: cred.authenticatorAttachment || null,
+      clientExtensionResults: typeof cred.getClientExtensionResults === 'function' ? cred.getClientExtensionResults() : {},
+      response: r.attestationObject ? attestationJson(r) : assertionJson(r)
+    };
+  }
+
+  function unsupported() {
+    var err = new Error('Passkeys are not available');
+    err.name = 'NotSupportedError';
+    return Promise.reject(err);
+  }
+
+  /** The browser's passkeys as { create(optionsJSON), get(optionsJSON) }, each giving the credential's JSON. */
+  function passkeys(credentials, PKC) {
+    if (!credentials) return { create: unsupported, get: unsupported };
+    return {
+      create: function (json) { return credentials.create({ publicKey: creationOptions(json, PKC) }).then(credentialJson); },
+      get: function (json) { return credentials.get({ publicKey: requestOptions(json, PKC) }).then(credentialJson); }
+    };
+  }
+
+  var WriteOnAccount = {
+    mayBeHosted: mayBeHosted,
+    invitationIn: invitationIn,
+    client: client,
+    detect: detect,
+    failure: failure,
+    register: register,
+    signIn: signIn,
+    recover: recover,
+    signOut: signOut,
+    invite: invite,
+    invitations: invitations,
+    revoke: revoke,
+    buttonLabel: buttonLabel,
+    codesText: codesText,
+    invitationRows: invitationRows,
+    toBase64url: toBase64url,
+    fromBase64url: fromBase64url,
+    creationOptions: creationOptions,
+    requestOptions: requestOptions,
+    credentialJson: credentialJson,
+    passkeys: passkeys
+  };
+
+  root.WriteOnAccount = WriteOnAccount;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAccount;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -31411,6 +31896,210 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
   }
 
+  /* --------------------------------------------------------------------------
+   * The hosted app: sign-in, registration from an invitation, recovery codes,
+   * signing out and an admin's invitations (docs/adr/0006, W4a; logic in src/account.js).
+   * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and
+   * nothing is fetched.
+   * ------------------------------------------------------------------------*/
+
+  var Account = globalThis.WriteOnAccount;
+  var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut' };
+
+  function accountKeys() {
+    var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
+    return Account.passkeys(creds, window.PublicKeyCredential);
+  }
+
+  function setAccountStatus(message) {
+    el('accountStatus').textContent = message || '';
+  }
+
+  function renderAccountButton() {
+    var btn = el('accountBtn');
+    btn.classList.toggle('wo-hidden', !account.hosted);
+    btn.textContent = Account.buttonLabel(account.user);
+  }
+
+  function showAccountView(view) {
+    account.view = view;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view]'), function (section) {
+      section.classList.toggle('wo-hidden', section.getAttribute('data-account-view') !== view);
+    });
+    el('accountUserName').textContent = account.user ? account.user.name : '';
+    var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
+    el('accountAdmin').classList.toggle('wo-hidden', !admin);
+    if (admin) loadInvitations();
+  }
+
+  function defaultAccountView() {
+    if (account.invitation) return 'register';
+    return account.user ? 'signedIn' : 'signedOut';
+  }
+
+  function openAccount() {
+    setAccountStatus('');
+    showAccountView(defaultAccountView());
+    openAccessibleModal('accountModal', el('accountBtn'));
+  }
+
+  /** Signed in (by passkey, registration or a code): the button and the view follow. */
+  function becomeSignedIn(user, view) {
+    account.user = user;
+    renderAccountButton();
+    showAccountView(view || 'signedIn');
+  }
+
+  function accountFailed(result) {
+    setAccountStatus(result.message);
+    return false;
+  }
+
+  function signInWithPasskey() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.signIn(account.api, accountKeys()).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('');
+      becomeSignedIn(r.user);
+      showToast('Signed in as ' + r.user.name);
+      return true;
+    });
+  }
+
+  function registerFromInvitation() {
+    setAccountStatus('Waiting for your passkey…');
+    return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.invitation = null;
+      account.codes = r.recoveryCodes;
+      el('accountCodesList').innerHTML = '';
+      r.recoveryCodes.forEach(function (code) {
+        var li = document.createElement('li');
+        li.textContent = code;
+        el('accountCodesList').appendChild(li);
+      });
+      setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
+      becomeSignedIn(r.user, 'codes');
+      return true;
+    });
+  }
+
+  function forgetRecoveryCodes() {
+    if (state.internalClipboard === Account.codesText(account.codes)) state.internalClipboard = '';
+    account.codes = [];
+    el('accountCodesList').innerHTML = '';
+    setAccountStatus('');
+    showAccountView('signedIn');
+  }
+
+  function recoverWithCode() {
+    return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountRecoveryCode').value = '';
+      setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
+      becomeSignedIn(r.user);
+      return true;
+    });
+  }
+
+  function signOutOfAccount() {
+    return Account.signOut(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      account.user = null;
+      renderAccountButton();
+      setAccountStatus('Signed out. Your drafts are still here, on this device.');
+      showAccountView('signedOut');
+      return true;
+    });
+  }
+
+  function renderInvitations(list) {
+    var ul = el('accountInvitations');
+    ul.innerHTML = '';
+    Account.invitationRows(list).forEach(function (row) {
+      var li = document.createElement('li');
+      var text = document.createElement('span');
+      text.textContent = row.label + ': ' + row.detail;
+      li.appendChild(text);
+      if (row.canRevoke) {
+        var revoke = document.createElement('button');
+        revoke.type = 'button';
+        revoke.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        revoke.textContent = 'Revoke';
+        revoke.setAttribute('data-revoke', row.id);
+        revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
+        li.appendChild(revoke);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function loadInvitations() {
+    return Account.invitations(account.api).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      renderInvitations(r.invitations);
+      return true;
+    });
+  }
+
+  function makeInvitation() {
+    return Account.invite(account.api, el('accountInviteAdmin').checked).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      el('accountInviteLink').value = r.url;
+      el('accountInviteLinkRow').classList.remove('wo-hidden');
+      setAccountStatus((r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: send the link to the person you’re inviting.');
+      return loadInvitations();
+    });
+  }
+
+  function revokeInvitation(id) {
+    return Account.revoke(account.api, id).then(function (r) {
+      if (!r.ok) return accountFailed(r);
+      setAccountStatus('Revoked: that link no longer works.');
+      return loadInvitations();
+    });
+  }
+
+  function bindAccount() {
+    el('accountBtn').addEventListener('click', openAccount);
+    el('closeAccountBtn').addEventListener('click', function () { closeAccessibleModal('accountModal'); });
+    el('accountSignInBtn').addEventListener('click', signInWithPasskey);
+    el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
+    el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+    el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
+    el('accountCopyCodesBtn').addEventListener('click', function () {
+      writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
+    });
+    el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
+    el('accountInviteBtn').addEventListener('click', makeInvitation);
+    el('accountCopyInviteBtn').addEventListener('click', function () {
+      writeClipboard(el('accountInviteLink').value).then(function () { showToast('Invitation link copied'); });
+    });
+    el('accountInvitations').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-revoke]');
+      if (btn) revokeInvitation(btn.getAttribute('data-revoke'));
+    });
+  }
+
+  /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
+  function startAccount() {
+    if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+    bindAccount();
+    account.api = Account.client(fetch.bind(window));
+    return Account.detect(account.api, location.protocol).then(function (found) {
+      account.hosted = found.hosted;
+      account.user = found.user;
+      renderAccountButton();
+      if (!found.hosted) return found;
+      account.invitation = Account.invitationIn(location.hash);
+      if (account.invitation) {
+        history.replaceState(null, '', location.pathname + location.search);
+        openAccount();
+      }
+      return found;
+    });
+  }
+
   function init() {
     bindSettingsSections();
     buildAppearanceChoices();
@@ -31451,6 +32140,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
     }
+    state.accountReady = startAccount();
 
     if (
       typeof navigator !== 'undefined' &&
