@@ -2,7 +2,7 @@
  * Write_On Publishing, Smart Typography & Offline KaTeX Adapter
  * - Typographic punctuation formatting (curly quotes, em/en dashes, ellipsis, symbols)
  * - Offline KaTeX LaTeX -> MathML renderer
- * - Ghost Admin API v5 JWT authentication, image upload, and HTML post publishing (gwilym.blog)
+ * - Ghost Admin API v5 JWT authentication, image upload, and HTML post publishing (the person's own blog)
  * - LinkedIn OAuth 2.0 + Posts API publishing, image attachment, and @mention formatting
  */
 (function (root) {
@@ -538,7 +538,7 @@
       var netMsg =
         proto === 'file:'
           ? errBase +
-            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on gwilym.blog (see Browser Publishing / CORS Help below).'
+            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on your blog (see Browser Publishing / CORS Help below).'
           : errBase +
             ' (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)';
       var netErr = new Error(netMsg);
@@ -548,7 +548,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Ghost Admin API v5 (Self-Hosted Ghost Blog — e.g. https://gwilym.blog)
+   * Ghost Admin API v5 (a self-hosted Ghost blog, at the URL the person enters)
    * ------------------------------------------------------------------------*/
 
   function sha256Bytes(msgBytes) {
@@ -683,10 +683,20 @@
     return signingInput + '.' + toBase64Url(sigBytes);
   }
 
+  /** Asked for when no Ghost URL has been entered: nothing is sent without one (slice L2). */
+  var NO_GHOST_URL = "Enter your blog's Ghost URL first (Blog URL, above).";
+
   function normalizeGhostSiteUrl(siteUrl) {
-    var u = String(siteUrl || 'https://gwilym.blog').trim().replace(/\/+$/, '');
+    var u = String(siteUrl || '').trim().replace(/\/+$/, '');
+    if (!u) throw new Error(NO_GHOST_URL);
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
     return u;
+  }
+
+  /** What the publishing text calls the blog: its host as entered, or "your blog" before one is. */
+  function ghostBlogName(siteUrl) {
+    var host = String(siteUrl || '').trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0];
+    return host || 'your blog';
   }
 
   async function testGhostConnection(params, transportFn) {
@@ -1042,13 +1052,13 @@
 
   function getGhostCorsConfigSnippet(origin) {
     var note =
-      '# Note: Ghost v6 on gwilym.blog already allows http://localhost and http://127.0.0.1 out of the box!\n' +
+      '# Note: your Ghost blog may already allow http://localhost and http://127.0.0.1 out of the box.\n' +
       '# Use Start_Write_On_Browser.bat (or python -m http.server 8765) for zero server edits,\n' +
       '# OR add ONLY Origin: null (file://) rules below without duplicating localhost CORS.';
     return [
       note,
       '',
-      '# --- Option 1: Caddyfile (inside gwilym.blog { ... }) ---',
+      '# --- Option 1: Caddyfile (inside your blog\'s site block { ... }) ---',
       '@writeon_file_preflight {',
       '  path /ghost/api/admin/*',
       '  method OPTIONS',
@@ -1073,7 +1083,7 @@
       '  default "";',
       '  "null"  "null";',
       '}',
-      '# Inside server {} block for gwilym.blog:',
+      '# Inside the server {} block for your blog:',
       'location ^~ /ghost/api/admin/ {',
       "  add_header 'Access-Control-Allow-Origin' $wo_null_cors always;",
       '  set $wo_null_opt "${http_origin}:${request_method}";',
@@ -1416,6 +1426,7 @@
     renderHtmlRuns: renderHtmlRunsForGhost,
     publishToGhost: publishToGhost,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
+    ghostBlogName: ghostBlogName,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,

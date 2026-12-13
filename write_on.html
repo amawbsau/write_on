@@ -6811,7 +6811,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           </div>
         </div>
 
-        <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to gwilym.blog or LinkedIn">Publish…</button>
+        <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
       </div>
     </header>
 
@@ -7448,7 +7448,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       </div>
     </div>
 
-    <!-- Publish Studio Modal (gwilym.blog Ghost & LinkedIn) -->
+    <!-- Publish Studio Modal (Ghost & LinkedIn) -->
     <div id="chainModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="chainHeading">
       <div class="wo-modal wo-chain-modal">
         <div class="wo-modal-head">
@@ -7644,7 +7644,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         </section>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
-          <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">gwilym.blog (Ghost)</button>
+          <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
           <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn Post</button>
         </div>
 
@@ -7653,7 +7653,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <h3>Ghost Admin Connection</h3>
             <div class="wo-setting-row">
               <label for="ghostSiteUrlInput">Blog URL</label>
-              <input id="ghostSiteUrlInput" type="text" placeholder="https://gwilym.blog" />
+              <input id="ghostSiteUrlInput" type="text" placeholder="https://your-blog.example" />
             </div>
             <div class="wo-setting-row">
               <label for="ghostApiKeyInput">Admin API Key</label>
@@ -7674,7 +7674,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
             <div class="wo-setting-row">
               <label for="ghostStatusSelect">Publish Mode</label>
               <select id="ghostStatusSelect">
-                <option value="draft" selected>Save as Draft on gwilym.blog (Default)</option>
+                <option value="draft" selected>Save as Draft on your blog (Default)</option>
                 <option value="published">Publish Immediately</option>
               </select>
             </div>
@@ -7705,7 +7705,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <details id="ghostCorsDetails" class="wo-cors-details">
             <summary>Browser Publishing / CORS Help (for direct browser writes from write_on.html)</summary>
             <p class="wo-setting-note">
-              <strong>gwilym.blog already allows <code>http://localhost</code> out of the box!</strong>
+              <strong>Your Ghost blog may already allow <code>http://localhost</code> out of the box.</strong>
               Double-clicking <code>write_on.html</code> as a local <code>file://</code> file sends <code>Origin: null</code>, which Ghost blocks.
               For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
               Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
@@ -7721,7 +7721,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
           <div class="wo-modal-foot">
             <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
-            <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to gwilym.blog</button>
+            <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
           </div>
         </div>
 
@@ -7840,10 +7840,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <select id="settingFont">
                 <option value="serif">Editorial Serif (Charter / Georgia)</option>
                 <option value="sans">Clean Sans (System UI)</option>
-                <option value="mono">Typewriter Mono (Video Style)</option>
-                <option value="alegreya">Alegreya Sans + Small Caps (gwilym.blog)</option>
-                <option value="source-sans">Source Sans 3 (gwilym.blog)</option>
-                <option value="inter-mono">Inter + Mono Meta (gwilym.blog)</option>
+                <option value="mono">Typewriter Mono</option>
+                <option value="alegreya">Alegreya Sans + Small Caps (humanist sans)</option>
+                <option value="source-sans">Source Sans 3 (plain sans)</option>
+                <option value="inter-mono">Inter + Mono Meta (sans, mono details)</option>
               </select>
             </div>
             <div class="wo-setting-row wo-setting-choices">
@@ -9916,7 +9916,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * Write_On Publishing, Smart Typography & Offline KaTeX Adapter
  * - Typographic punctuation formatting (curly quotes, em/en dashes, ellipsis, symbols)
  * - Offline KaTeX LaTeX -> MathML renderer
- * - Ghost Admin API v5 JWT authentication, image upload, and HTML post publishing (gwilym.blog)
+ * - Ghost Admin API v5 JWT authentication, image upload, and HTML post publishing (the person's own blog)
  * - LinkedIn OAuth 2.0 + Posts API publishing, image attachment, and @mention formatting
  */
 (function (root) {
@@ -10452,7 +10452,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       var netMsg =
         proto === 'file:'
           ? errBase +
-            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on gwilym.blog (see Browser Publishing / CORS Help below).'
+            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on your blog (see Browser Publishing / CORS Help below).'
           : errBase +
             ' (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)';
       var netErr = new Error(netMsg);
@@ -10462,7 +10462,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /* --------------------------------------------------------------------------
-   * Ghost Admin API v5 (Self-Hosted Ghost Blog — e.g. https://gwilym.blog)
+   * Ghost Admin API v5 (a self-hosted Ghost blog, at the URL the person enters)
    * ------------------------------------------------------------------------*/
 
   function sha256Bytes(msgBytes) {
@@ -10597,10 +10597,20 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return signingInput + '.' + toBase64Url(sigBytes);
   }
 
+  /** Asked for when no Ghost URL has been entered: nothing is sent without one (slice L2). */
+  var NO_GHOST_URL = "Enter your blog's Ghost URL first (Blog URL, above).";
+
   function normalizeGhostSiteUrl(siteUrl) {
-    var u = String(siteUrl || 'https://gwilym.blog').trim().replace(/\/+$/, '');
+    var u = String(siteUrl || '').trim().replace(/\/+$/, '');
+    if (!u) throw new Error(NO_GHOST_URL);
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
     return u;
+  }
+
+  /** What the publishing text calls the blog: its host as entered, or "your blog" before one is. */
+  function ghostBlogName(siteUrl) {
+    var host = String(siteUrl || '').trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0];
+    return host || 'your blog';
   }
 
   async function testGhostConnection(params, transportFn) {
@@ -10956,13 +10966,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   function getGhostCorsConfigSnippet(origin) {
     var note =
-      '# Note: Ghost v6 on gwilym.blog already allows http://localhost and http://127.0.0.1 out of the box!\n' +
+      '# Note: your Ghost blog may already allow http://localhost and http://127.0.0.1 out of the box.\n' +
       '# Use Start_Write_On_Browser.bat (or python -m http.server 8765) for zero server edits,\n' +
       '# OR add ONLY Origin: null (file://) rules below without duplicating localhost CORS.';
     return [
       note,
       '',
-      '# --- Option 1: Caddyfile (inside gwilym.blog { ... }) ---',
+      '# --- Option 1: Caddyfile (inside your blog\'s site block { ... }) ---',
       '@writeon_file_preflight {',
       '  path /ghost/api/admin/*',
       '  method OPTIONS',
@@ -10987,7 +10997,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       '  default "";',
       '  "null"  "null";',
       '}',
-      '# Inside server {} block for gwilym.blog:',
+      '# Inside the server {} block for your blog:',
       'location ^~ /ghost/api/admin/ {',
       "  add_header 'Access-Control-Allow-Origin' $wo_null_cors always;",
       '  set $wo_null_opt "${http_origin}:${request_method}";',
@@ -11330,6 +11340,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     renderHtmlRuns: renderHtmlRunsForGhost,
     publishToGhost: publishToGhost,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
+    ghostBlogName: ghostBlogName,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,
@@ -14880,6 +14891,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     getGhostCorsConfigSnippet: function (origin) {
       return Publish ? Publish.getGhostCorsConfigSnippet(origin) : '';
     },
+    ghostBlogName: function (siteUrl) {
+      return Publish ? Publish.ghostBlogName(siteUrl) : 'your blog';
+    },
     escapeLinkedinCommentary: function (text) {
       return Publish ? Publish.escapeLinkedinCommentary(text) : String(text == null ? '' : text);
     },
@@ -15260,7 +15274,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
-    command('publish.ghost', 'Publish', 'Publish to gwilym.blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
+    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
@@ -15997,20 +16011,23 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return (index + step + count) % count;
   }
 
-  /** The themes, in the order shown: the stored id, the name, and the swatch's colours. */
+  /**
+   * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
+   * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
+   */
   var THEMES = [
-    { id: 'light', name: 'Warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
-    { id: 'dark', name: 'Dark paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
-    { id: 'jason-midnight', name: 'Midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf' },
-    { id: 'gwilym-light', name: 'Ivory', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
-    { id: 'gwilym-dark', name: 'Charcoal', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
+    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
+    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
+    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf' },
+    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
+    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
   ];
 
   /**
    * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
    * while it is dark. Its swatch is the one paper with the other's ink.
    */
-  var SYSTEM_THEME = { id: 'system', name: 'System', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+  var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
 
   /** The theme the page shows for the one chosen: "System" by the system's scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
@@ -21485,7 +21502,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       model: '',
       baseUrl: 'http://localhost:11434',
       ghost: {
-        siteUrl: 'https://gwilym.blog',
+        siteUrl: '',
         adminApiKey: '',
         proxyUrl: ''
       },
@@ -31265,7 +31282,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /* --------------------------------------------------------------------------
-   * Publish Studio (gwilym.blog Ghost & LinkedIn), Popovers & Edge Multi-Select
+   * Publish Studio (Ghost & LinkedIn), Popovers & Edge Multi-Select
    * ------------------------------------------------------------------------*/
 
   function openExternalUrl(url) {
@@ -31408,9 +31425,25 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('pubPanelLinkedin')) el('pubPanelLinkedin').classList.toggle('wo-hidden', !isLinkedin);
   }
 
+  /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
+  function blogName() {
+    return Core.ghostBlogName(el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value : '');
+  }
+
+  /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
+  function refreshBlogLabels() {
+    var name = blogName();
+    var tab = el('pubTabGhost');
+    if (tab) tab.textContent = (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)';
+    var send = el('sendGhostBtn');
+    if (send && !send.disabled) send.textContent = 'Send to ' + name;
+    var draft = el('ghostStatusSelect') ? el('ghostStatusSelect').querySelector('option[value="draft"]') : null;
+    if (draft) draft.textContent = 'Save as Draft on ' + name + ' (Default)';
+  }
+
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
-      siteUrl: el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value.trim() || 'https://gwilym.blog' : 'https://gwilym.blog',
+      siteUrl: el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value.trim() : '',
       adminApiKey: el('ghostApiKeyInput') ? el('ghostApiKeyInput').value.trim() : '',
       proxyUrl: el('ghostProxyUrlInput') ? el('ghostProxyUrlInput').value.trim() : '',
       defaultStatus: el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'
@@ -31433,7 +31466,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
     var gCfg = state.settings.ghost || {};
     var gp = doc.meta.ghostPost || {};
-    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').value = gCfg.siteUrl || 'https://gwilym.blog';
+    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').value = gCfg.siteUrl || '';
+    refreshBlogLabels();
     if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = gCfg.adminApiKey || '';
     if (el('ghostProxyUrlInput')) el('ghostProxyUrlInput').value = gCfg.proxyUrl || '';
     if (el('ghostTitleInput')) el('ghostTitleInput').value = doc.title || 'Untitled';
@@ -31489,6 +31523,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     ensureDocMeta(doc);
     readPublishFieldsToSettings();
     var o = overrides || {};
+    if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('ghostSiteUrlInput')) el('ghostSiteUrlInput').focus();
     var gp = doc.meta.ghostPost || {};
     var useExisting =
       o.updateExisting !== undefined
@@ -31797,6 +31832,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('pubTabLinkedin')) {
       el('pubTabLinkedin').addEventListener('click', function () { switchPublishTab('linkedin'); });
     }
+    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').addEventListener('input', refreshBlogLabels);
     ['ghostSiteUrlInput', 'ghostApiKeyInput', 'ghostProxyUrlInput', 'ghostStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
       var node = el(id);
       if (node) {
@@ -31833,7 +31869,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     if (el('sendGhostBtn')) {
       el('sendGhostBtn').addEventListener('click', async function () {
         var btn = el('sendGhostBtn');
-        var prev = btn.textContent;
+        var name = blogName();
         btn.disabled = true;
         btn.textContent = 'Sending…';
         try {
@@ -31841,13 +31877,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           var resBox = el('ghostPublishResult');
           renderPublishResultLink(
             resBox,
-            res.status === 'published' ? 'Published to gwilym.blog!' : 'Saved Draft on gwilym.blog!',
+            res.status === 'published' ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
             res.editorUrl,
             'Open in Ghost Editor',
             res.status === 'published' ? res.url : '',
             res.status === 'published' ? 'View Live Post' : ''
           );
-          showToast(res.status === 'published' ? 'Published to gwilym.blog' : 'Saved Ghost draft');
+          showToast(res.status === 'published' ? 'Published to ' + name : 'Saved Ghost draft');
         } catch (err) {
           var errBox = el('ghostPublishResult');
           if (errBox) {
@@ -31857,7 +31893,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           showToast(err && err.message ? err.message : 'Ghost publish failed');
         } finally {
           btn.disabled = false;
-          btn.textContent = prev || 'Send to gwilym.blog';
+          refreshBlogLabels();
         }
       });
     }

@@ -1205,3 +1205,38 @@ test('model aliases: every provider keeps an exact model id, and knows its short
   assert.equal(Core.normalizeModelAlias('ollama', 'mistral'), 'mistral');
   assert.equal(Core.normalizeModelAlias('none', ' raw '), 'raw');
 });
+
+// Slice L2: the publishing text names the person's own blog, never the owner's.
+test('a blog is named by its host, or "your blog" while no URL is entered', function () {
+  var Publish = require('../src/publishing.js');
+  assert.equal(Publish.ghostBlogName('https://example.com/'), 'example.com');
+  assert.equal(Publish.ghostBlogName('  blog.example.org/ghost  '), 'blog.example.org');
+  assert.equal(Publish.ghostBlogName('http://localhost:2368'), 'localhost:2368');
+  assert.equal(Publish.ghostBlogName(''), 'your blog');
+  assert.equal(Publish.ghostBlogName('   '), 'your blog');
+  assert.equal(Publish.ghostBlogName(undefined), 'your blog');
+});
+
+test('with no Ghost URL, testing and publishing ask for one and send nothing', async function () {
+  var Publish = require('../src/publishing.js');
+  var sent = [];
+  async function transport(url) {
+    sent.push(url);
+    return { ok: true, status: 200, text: '{}' };
+  }
+  var key = 'key1:00112233445566778899aabbccddeeff';
+  await assert.rejects(Publish.testGhostConnection({ siteUrl: '', adminApiKey: key }, transport), /blog's Ghost URL/);
+  await assert.rejects(Publish.testGhostConnection({ adminApiKey: key }, transport), /blog's Ghost URL/);
+  await assert.rejects(
+    Core.publishToGhost({ doc: Core.createDocument({ title: 'T' }), siteUrl: '  ', adminApiKey: key }, transport),
+    /blog's Ghost URL/
+  );
+  assert.deepEqual(sent, []);
+});
+
+test('the CORS help names no one\'s blog', function () {
+  var Publish = require('../src/publishing.js');
+  var snippet = Publish.getGhostCorsConfigSnippet('null');
+  assert.doesNotMatch(snippet, /gwilym/i);
+  assert.match(snippet, /your blog/);
+});
