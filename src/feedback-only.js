@@ -3,7 +3,8 @@
  * A setting, off by default (the owner's decision), under which the author's AI provider gives
  * feedback and never wording: `??` asks no AI for takes (offline synonyms stay, they are rules),
  * the AI style review keeps its findings and reasons but drops each suggested wording, and AI
- * trims show what to cut and why with no replacement. The wording is dropped here, in code,
+ * trims show what to cut and why with no replacement. The reader's report never brings wording, on or
+ * off (`report`). The wording is dropped here, in code,
  * whatever the provider answered, not only asked against in a prompt. Pure: answers in, answers
  * out; src/app.js applies it where each answer arrives.
  */
@@ -62,6 +63,27 @@
     return Object.assign({}, res, { proposals: proposals.map(cutOnly), dropped: dropped });
   }
 
+  var WORDING_FIELDS = ['suggestion', 'replacement', 'rewrite', 'rewording', 'alternative', 'revision'];
+
+  function hasWording(c) {
+    return WORDING_FIELDS.some(function (f) { return Boolean(c[f]); });
+  }
+
+  /**
+   * The reader's report (item 12) never carries wording, whatever the setting: each comment keeps
+   * only its quoted phrase and what it says; `dropped` counts those that came with wording.
+   */
+  function report(res) {
+    var list = (res && Array.isArray(res.comments) ? res.comments : []).filter(function (c) {
+      return Boolean(c) && typeof c === 'object';
+    });
+    return {
+      saying: (res && res.saying) || '',
+      comments: list.map(function (c) { return { quote: c.quote, comment: c.comment }; }),
+      dropped: list.filter(hasWording).length
+    };
+  }
+
   /** A line for the toast when wording was left out; '' when none was. */
   function droppedNote(count) {
     if (!count) return '';
@@ -74,6 +96,7 @@
     alternatives: alternatives,
     styleReview: styleReview,
     trims: trims,
+    report: report,
     droppedNote: droppedNote
   };
 

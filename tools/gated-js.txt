@@ -67,6 +67,7 @@ src/phrase-lists.js
 src/preflight.js
 src/read-aloud.js
 src/readability.js
+src/readers-report.js
 src/repeats.js
 src/rhythm.js
 src/settings-view.js

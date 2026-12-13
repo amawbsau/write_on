@@ -48,6 +48,7 @@
   var Notes = globalThis.WriteOnNotes;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
+  var ReadersReport = globalThis.WriteOnReadersReport;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -179,6 +180,8 @@
     outlineOpen: false,
     labReport: null,
     labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
+    readerReport: null, // the last reader's report, { docId, saying, comments } (not stored)
+    readerAsking: false,
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -7554,6 +7557,107 @@
     });
   }
 
+  /* --------------------------------------------------------------------------
+   * The reader's report (writing help item 12; logic in src/readers-report.js): the author's AI
+   * provider says what the draft is saying and comments on up to five phrases it quotes. It is
+   * sent only when asked, the active draft's shown words only, as AI trims are; the answer is
+   * kept for this session only, never stored. Comments are found again in the draft each time
+   * they're shown, so one whose words were edited away goes.
+   * ------------------------------------------------------------------------*/
+
+  function readerItem(c) {
+    var row = document.createElement('li');
+    row.className = 'wo-reader-item';
+    row.setAttribute('data-reader-key', c.key);
+    var quote = document.createElement('q');
+    quote.className = 'wo-reader-quote';
+    quote.textContent = c.quote;
+    var said = document.createElement('p');
+    said.className = 'wo-reader-comment';
+    said.textContent = c.comment;
+    var show = labButton('Show me', 'wo-btn-ghost', function () { showLabFinding(c); });
+    show.setAttribute('aria-label', 'Show me “' + c.quote + '”');
+    row.appendChild(quote);
+    row.appendChild(said);
+    row.appendChild(show);
+    return row;
+  }
+
+  function readerGoneNote(gone) {
+    if (!gone) return '';
+    return gone + (gone === 1 ? ' comment no longer matches' : ' comments no longer match') + ' the draft: its words have changed.';
+  }
+
+  /** The active draft's report, its comments found again in the draft as it is now. */
+  function renderReadersReport() {
+    var doc = activeDoc();
+    var report = state.readerReport;
+    var mine = Boolean(doc && report && report.docId === doc.id);
+    el('readerReportBtn').disabled = state.readerAsking;
+    el('readerReportBody').classList.toggle('wo-hidden', !mine);
+    var list = el('readerReportList');
+    list.innerHTML = '';
+    if (!mine) return;
+    var placed = ReadersReport.place(report.comments, plainParagraphs(doc));
+    el('readerReportSaying').textContent = report.saying;
+    placed.comments.forEach(function (c) { list.appendChild(readerItem(c)); });
+    el('readerReportStatus').textContent = readerGoneNote(placed.gone);
+  }
+
+  function readerStatus(text) {
+    el('readerReportStatus').textContent = text;
+  }
+
+  /** The provider's report on the draft's paragraphs, cleaned and pinned; null when it sent none. */
+  async function fetchReadersReport(paragraphs) {
+    var prompt = ReadersReport.prompts(paragraphs);
+    var parsed = ReadersReport.parse(await Core.requestAiText({
+      provider: state.settings.provider,
+      apiKey: aiKeyParam(),
+      model: state.settings.model,
+      baseUrl: state.settings.baseUrl,
+      maxTokens: 1500
+    }, prompt.system, prompt.user, aiTransport()));
+    if (!parsed) return null;
+    var clean = FeedbackOnly.report(parsed);
+    var report = ReadersReport.pin(clean, paragraphs);
+    report.wordingCut += clean.dropped;
+    return report;
+  }
+
+  /** Ask the author's AI provider for a reader's report on the active draft. */
+  async function askReadersReport() {
+    var doc = activeDoc();
+    if (!doc || state.readerAsking) return null;
+    if (!aiReady()) {
+      readerStatus('Choose an AI provider and its key in Settings, AI: the report comes from your provider.');
+      return null;
+    }
+    state.readerAsking = true;
+    renderReadersReport();
+    readerStatus('Asking your AI provider…');
+    var report = null;
+    var failed = '';
+    try {
+      report = await fetchReadersReport(plainParagraphs(doc));
+    } catch (err) {
+      failed = (err && err.message) || 'error';
+    }
+    state.readerAsking = false;
+    if (report) state.readerReport = { docId: doc.id, saying: report.saying, comments: report.comments };
+    readerStatus('');
+    renderReadersReport();
+    showToast(failed ? 'The AI didn’t answer (' + failed + '): the report is as it was' : ReadersReport.note(report));
+    return report;
+  }
+
+  /** The palette's "Reader's report": the Lab opens at the fold, and the report is asked for. */
+  function openReadersReport() {
+    if (!state.labOpen) toggleLabDrawer(true);
+    el('labReader').open = true;
+    return askReadersReport();
+  }
+
   /**
    * On a jargon card, a button for each term to edit its gloss (issue #42, CM4): the term and the
    * gloss shown are copied into the author's glossary, unless it has the term, and Settings opens
@@ -7835,6 +7939,7 @@
     renderEchoRadarList();
     renderRhythmSummary();
     renderThingsToVerify();
+    renderReadersReport();
   }
 
   function renderTrimProposals() {
@@ -9534,7 +9639,8 @@
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
-    revisionPass: openRevisionPass
+    revisionPass: openRevisionPass,
+    readersReport: openReadersReport
   };
 
   /**
@@ -12759,6 +12865,7 @@
     }
     if (el('aiStyleReviewBtn')) {
       el('aiStyleReviewBtn').addEventListener('click', runAiStyleReview);
+      el('readerReportBtn').addEventListener('click', askReadersReport);
     }
 
     if (el('craftCadenceToggle')) {
@@ -14280,6 +14387,8 @@
     },
     getDoc: activeDoc,
     runCommand: runCommand,
+    askReadersReport: askReadersReport,
+    renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
     getWritingLog: function () { return state.writingLog; },
