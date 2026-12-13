@@ -2064,7 +2064,7 @@ test('on a phone, Format opens bold, italic, ghost and alternative for the word 
       sel.addRange(r);
     });
     await s.page.click('#mobileFormatBtn');
-    var b = await boxesOf(s.page, ['selectionToolbar', 'selBoldBtn', 'selItalicBtn', 'selGhostBtn', 'selAltBtn']);
+    var b = await boxesOf(s.page, ['selectionToolbar', 'selBoldBtn', 'selItalicBtn', 'selQuoteBtn', 'selGhostBtn', 'selAltBtn']);
     b.forEach(function (x) { assert.ok(onScreen(x), x.id + ' is shown on screen: ' + JSON.stringify(x)); });
     await s.page.click('#selBoldBtn');
     assert.equal(await s.page.evaluate(function () {
@@ -2763,4 +2763,86 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
   } finally {
     await s.context.close();
   }
+});
+
+// Slice U5 (the owner, 13 December 2026): a quote reads in the page's own ink, never as a ghosted
+// passage; it has no side bar; it is indented from both sides (less on a phone); its large
+// opening mark is in the accent colour, inside the column. Measured in every theme.
+[['desktop', DESKTOP, 20], ['phone', PHONE, 8]].forEach(function (place) {
+  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its mark readable, in all five themes', async function () {
+    for (var t = 0; t < THEMES.length; t += 1) {
+      var context = await browser.newContext({ viewport: place[1] });
+      var page = await context.newPage();
+      var errors = [];
+      page.on('pageerror', function (err) { errors.push(err.message); });
+      await page.addInitScript(function (theme) {
+        if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+      }, THEMES[t]);
+      try {
+        await page.goto(baseUrl);
+        await page.waitForSelector('.wo-editable');
+        await waitForBoot(page);
+        var look = await page.evaluate(function () {
+          var Core = window.WriteOnCore;
+          var doc = window.WriteOnApp.getDoc();
+          var ghost = Core.createBlock('p', ['A passage set aside, ghosted.']);
+          ghost.ghosted = true;
+          doc.blocks = [Core.createBlock('p', ['An ordinary paragraph of the draft, long enough to wrap.']),
+            Core.createBlock('quote', ['A quotation, long enough to run onto a second line on a phone or a desk.']), ghost];
+          window.WriteOnApp.switchDraft(doc.id);
+          function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+          function lum(c) {
+            return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+              .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+          }
+          function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+          function background(node) {
+            for (var n = node; n; n = n.parentElement) {
+              var bg = getComputedStyle(n).backgroundColor;
+              if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+            }
+            return 'rgb(255, 255, 255)';
+          }
+          var eds = document.querySelectorAll('.wo-block .wo-editable');
+          function ink(ed) { var cs = getComputedStyle(ed); return { color: cs.color, opacity: cs.opacity }; }
+          var para = eds[0], quote = eds[1], ghosted = eds[2];
+          var qs = getComputedStyle(quote);
+          var mark = getComputedStyle(quote, '::before');
+          var pr = para.getBoundingClientRect();
+          var qr = quote.getBoundingClientRect();
+          return {
+            para: ink(para), quote: ink(quote), ghosted: ink(ghosted),
+            italic: qs.fontStyle,
+            border: qs.borderLeftWidth + ' ' + qs.borderLeftStyle,
+            indentLeft: parseFloat(qs.paddingLeft) + qr.left - pr.left,
+            indentRight: parseFloat(qs.paddingRight) + pr.right - qr.right,
+            mark: mark.content, markPosition: mark.position, markFloat: mark.cssFloat,
+            textContrast: contrast(qs.color, background(quote)),
+            markContrast: contrast(mark.color, background(quote)),
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--wo-accent').trim(),
+            markColor: mark.color,
+            copied: quote.textContent,
+            fits: document.documentElement.scrollWidth <= window.innerWidth
+          };
+        });
+        var name = THEMES[t] + ' on a ' + place[0];
+        assert.deepEqual(look.quote, look.para, name + ': the quote is in the paragraphs\' ink: ' + JSON.stringify(look));
+        assert.notDeepEqual(look.quote, look.ghosted, name + ': and not the ghosted ink');
+        assert.equal(look.italic, 'italic', name);
+        assert.equal(look.border, '0px none', name + ': no side bar');
+        assert.ok(look.indentLeft >= place[2] && look.indentRight >= place[2], name + ': indented from both sides: ' + look.indentLeft + ', ' + look.indentRight);
+        assert.ok(look.indentLeft <= 40 && look.indentRight <= 40, name + ': and not too far');
+        assert.match(look.mark, /^"“"/, name + ': the opening mark');
+        assert.equal(look.markPosition, 'static', name + ': at the start of the first line, in the column');
+        assert.equal(look.markFloat, 'none', name);
+        assert.equal(look.copied, 'A quotation, long enough to run onto a second line on a phone or a desk.', name + ': the mark is not in the text');
+        assert.ok(look.textContrast >= 4.5, name + ': the text reads at 4.5:1: ' + look.textContrast.toFixed(2));
+        assert.ok(look.markContrast >= 3, name + ': the mark at 3:1: ' + look.markContrast.toFixed(2));
+        assert.ok(look.fits, name + ': nothing is wider than the screen');
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    }
+  });
 });
