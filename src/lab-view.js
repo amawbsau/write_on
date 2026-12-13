@@ -262,7 +262,9 @@
   }
 
   function fromEcho(e) {
-    return { lens: 'echo', kind: 'nearEcho', blockId: e.secondBlockId, match: e.word, severity: 'info' };
+    var f = { lens: 'echo', kind: 'nearEcho', blockId: e.secondBlockId, match: e.word, severity: 'info' };
+    if (e.firstBlockId) f.alsoIn = [e.firstBlockId];
+    return f;
   }
 
   function fromAbstract(row) {
@@ -394,7 +396,7 @@
       each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
 
   function shownItem(f, kind, blockIds) {
     var item = {
@@ -424,6 +426,7 @@
       if (group && groups[group]) {
         groups[group].matches.push(f.match);
         if (f.question) groups[group].questions.push(f.question);
+        if (f.alsoIn) groups[group].alsoIn = (groups[group].alsoIn || []).concat(f.alsoIn);
         return;
       }
       var item = shownItem(f, kind, blockIds);

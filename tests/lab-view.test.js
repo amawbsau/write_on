@@ -250,7 +250,9 @@ test('echoes in one paragraph are one card; a style finding keeps what its remed
   assert.equal(swap.suggestion, 'use');
   assert.deepEqual(swap.matches, ['leverage']);
   assert.equal(swap.key, 'style:swap|p1|leverage');
-  assert.equal(list.filter(function (f) { return f.kind === 'nearEcho'; }).length, 1);
+  var echo = list.filter(function (f) { return f.kind === 'nearEcho'; });
+  assert.equal(echo.length, 1);
+  assert.deepEqual(echo[0].alsoIn, ['p1', 'p3'], 'where each word was first used, for Show me to mark it there too (U8)');
   assert.equal(list.filter(function (f) { return f.kind === 'passive'; })[0].key, 'passive|p2|was written', 'the Lab’s own keys are unchanged');
 });
 

@@ -7623,6 +7623,49 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   pointer-events: none;
 }
 
+/* "Show me" marks the repeated words (slice U8, issue #21). The owner's decision of 13 December:
+   B where there is room left of the text (a soft fill, a hand-drawn circle round each occurrence,
+   a bracket joining their lines and a note in Caveat), A where there is not (the fill alone).
+   An overlay of zero height at the page's top-left: it takes no layout and no pointer. */
+.wo-shown-words {
+  position: relative;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.wo-shown-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.wo-shown-fill {
+  fill: var(--wo-accent-wash-strong);
+}
+
+.wo-shown-circle,
+.wo-shown-bracket {
+  fill: none;
+  stroke: var(--wo-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wo-shown-note {
+  position: absolute;
+  margin: 0;
+  transform: translateX(-100%);
+  text-align: right;
+  color: var(--wo-accent);
+  font: 22px/1.05 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  white-space: normal;
+}
+
 .wo-hand-mark,
 .wo-hand-arrow {
   fill: none;

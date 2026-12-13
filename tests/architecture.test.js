@@ -41,6 +41,7 @@ var LOGIC_MODULES = {
   'src/prompt-cards.js': [],
   'src/skim.js': [],
   'src/margin-notes.js': [],
+  'src/show-words.js': [],
   'src/rhythm.js': [],
   'src/readability.js': [],
   'src/repeats.js': [],

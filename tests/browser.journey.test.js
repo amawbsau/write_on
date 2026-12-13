@@ -1415,9 +1415,21 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
         var card = document.querySelector('#labFindingsList [data-lens="repeats"]');
         Array.prototype.filter.call(card.querySelectorAll('button'), function (b) { return b.textContent === 'Show me'; })[0].click();
       });
-      await page.waitForSelector('.wo-block.is-pulse');
-      var pulsed = await page.evaluate(function () { return document.querySelector('.wo-block.is-pulse').textContent; });
-      assert.match(pulsed, /garden/);
+      // U8 (the owner's decision of 13 December): Show me marks the words; on a phone, the fill alone (A).
+      await page.waitForSelector('#shownWords .wo-shown-fill');
+      var marked = await page.evaluate(function () {
+        var box = document.getElementById('shownWords');
+        var fill = box.querySelector('.wo-shown-fill').getBoundingClientRect();
+        var x = fill.left + fill.width / 2;
+        var y = fill.top + fill.height / 2;
+        var under = Array.prototype.filter.call(document.querySelectorAll('#editorContainer .wo-editable'), function (n) {
+          var r = n.getBoundingClientRect();
+          return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+        })[0];
+        return { layout: box.getAttribute('data-layout'), under: under ? under.textContent : '' };
+      });
+      assert.equal(marked.layout, 'A', themes[t] + ': a phone has no room for the bracket and note');
+      assert.match(marked.under, /garden/, themes[t] + ': the fill is on a paragraph with the word');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
