@@ -3003,8 +3003,9 @@ html[data-theme="jason-midnight"] .wo-settings-modal {
   --wo-ink-soft: #958c96;
 }
 
-/* The glossary's note (issue #42, CM4): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
-.wo-setting-note.wo-glossary-note {
+/* The glossary's note (issue #42, CM4) and Skim view's (CM5): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
+.wo-setting-note.wo-glossary-note,
+.wo-setting-note.wo-skim-note {
   color: var(--wo-ink);
 }
 
@@ -4294,6 +4295,9 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-benefits: #4a4ad0;
   --wo-lens-jargon: #9a3f8c;
   --wo-lens-compare: #3f6f8f;
+  --wo-lens-point: #8a5a00;
+  --wo-lens-vague: #6b4fa0;
+  --wo-lens-end: #2f7a4f;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -4317,6 +4321,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-benefits: #a0a0ff;
   --wo-lens-jargon: #e08ad0;
   --wo-lens-compare: #7fb4d8;
+  --wo-lens-point: #e0b060;
+  --wo-lens-vague: #b9a2e8;
+  --wo-lens-end: #7fd0a0;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -4339,6 +4346,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
 .wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
+.wo-lens-point { --wo-lens: var(--wo-lens-point); }
+.wo-lens-vague { --wo-lens: var(--wo-lens-vague); }
+.wo-lens-end { --wo-lens: var(--wo-lens-end); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
@@ -7527,6 +7537,105 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   overflow-wrap: anywhere;
 }
 
+/* Skim view (issue #42, CM5): what a skimmer sees takes the page's place in the Skim mode; the
+ * page is only hidden, never changed. Each line goes back to its paragraph. Small text keeps
+ * --wo-ink: muted ink falls short of 4.5:1 in jason-midnight. */
+html:not(.wo-mode-skim) .wo-skim,
+html.wo-mode-skim #editorContainer,
+html.wo-mode-skim #starterDeal,
+html.wo-mode-skim .wo-page-footer-actions {
+  display: none;
+}
+
+.wo-skim {
+  font-family: var(--wo-font-body, inherit);
+  color: var(--wo-ink);
+}
+
+.wo-skim-title {
+  margin: 0 0 8px;
+  font-size: 1.5em;
+  line-height: 1.25;
+}
+
+.wo-skim-one {
+  margin: 0 0 6px;
+  font-family: var(--wo-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wo-skim-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.wo-skim-item {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.wo-skim-go {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-skim-go:hover {
+    background: var(--wo-chrome-hover);
+  }
+}
+
+.wo-skim-go:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+.wo-skim-heading .wo-skim-go {
+  font-weight: 700;
+  margin-top: 10px;
+}
+
+.wo-skim-level-1 .wo-skim-go { font-size: 1.3em; }
+.wo-skim-level-2 .wo-skim-go { font-size: 1.15em; }
+
+.wo-skim-bold .wo-skim-go {
+  padding-left: 24px;
+  font-weight: 700;
+}
+
+.wo-skim-label {
+  margin-right: 8px;
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wo-skim-item.is-asked {
+  border-left: 3px solid var(--wo-lens-point);
+}
+
+.wo-skim-ask,
+.wo-skim-empty {
+  margin: 2px 0 6px 8px;
+  font-family: var(--wo-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
   </style>
 </head>
 <body>
@@ -7837,6 +7946,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         <!-- Rich Block Page View -->
         <div id="pageView" class="wo-page-sheet">
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
+
+          <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
+          <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
 
           <!-- The starter (slice K6): three cards dealt on the page, only when asked -->
           <section id="starterDeal" class="wo-starter wo-hidden" aria-labelledby="starterHeading">
@@ -8983,6 +9095,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
               <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingMinimalChrome">Focus mode: hide the toolbar (Ctrl+Shift+M; Esc leaves)</label>
             </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingSkimView" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSkimViewNote" />
+              <label for="settingSkimView">Skim view in the view switch</label>
+            </div>
+            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks whether the opening and each section lead with the brief’s one thing.</p>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
               <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingFramelessWindow">Hide window frame and menu bar</label>
@@ -19232,6 +19349,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  *
  * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
  *
+ * Specific (CM6): a vague word ("significantly", "excellent", "many", "highly experienced", "a
+ * number of") is asked for the number or the telling detail, after Ogilvy; a figure in the same
+ * sentence answers it.
+ *
  * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
  * matcher (WriteOnPhraseLists.find), with this module's lists in its shape. Pure: src/app.js reads
  * the draft and draws the cards and the meter.
@@ -19292,7 +19413,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   function sentences(text) {
     var out = [];
     var start = 0;
-    var re = /[.!?]+(?:\s+|$)/g;
+    var re = /[.!?]+[”"’')\]]*(?:\s+|$)/g;
     var m;
     while ((m = re.exec(text)) !== null) {
       var end = m.index + m[0].length;
@@ -19390,6 +19511,65 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return out;
   }
 
+  /** Vague words: the list in the phrase lists' shape, matched by their matcher. */
+  var VAGUE = [{
+    id: 'vague', label: 'Vague words', ask: vagueQuestion,
+    entries: [{
+      source: 'write-on',
+      phrases: 'significantly|significant|substantially|substantial|considerably|considerable|dramatically|' +
+        'dramatic|greatly|hugely|massively|vastly|excellent|exceptional|outstanding|superb|fantastic|amazing|' +
+        'high quality|high-quality|top quality|top-quality|first class|first-class|highly experienced|' +
+        'very experienced|extensive experience|wealth of experience|highly skilled|highly qualified|many|' +
+        'a great many|numerous|countless|several|various|a number of|a range of|a variety of|a lot of|lots of|' +
+        'plenty of|a large number of|a great deal of|much warmer|much better|much cheaper|much lower|much higher|' +
+        'much quieter|far better|far lower|far warmer|far cheaper|state of the art|state-of-the-art|' +
+        'cutting edge|cutting-edge'
+    }]
+  }];
+
+  /** The question for a vague word. */
+  function vagueQuestion(words) {
+    return '“' + words + '”: how much, how many, or what exactly? Give the number or the telling detail.';
+  }
+
+  /** A number, in figures or in words, that makes a sentence specific. */
+  var NUMBER = new RegExp('\\d|\\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|' +
+    'fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen|half)\\b', 'i');
+
+  /** "how many", "many thanks": not vague. */
+  var NOT_VAGUE_BEFORE = /\b(?:how|so|too)\s+$/i;
+  var NOT_VAGUE_AFTER = /^\s+thanks\b/i;
+
+  function isOrdinary(f, text) {
+    if (!/^many$/i.test(f.words)) return false;
+    return NOT_VAGUE_BEFORE.test(text.slice(0, f.index)) || NOT_VAGUE_AFTER.test(text.slice(f.index + f.words.length));
+  }
+
+  function vagueIn(para, blank) {
+    var text = blank(String(para.text));
+    var list = sentences(text);
+    return PhraseLists.find([{ id: para.id, text: text }], { lists: VAGUE }).filter(function (f) {
+      var s = list.filter(function (x) { return f.index >= x.start && f.index < x.end; })[0];
+      return !isOrdinary(f, text) && !NUMBER.test(s.text);
+    }).map(function (f) {
+      return { kind: 'vague', blockId: para.id, index: f.index, words: f.words, question: vagueQuestion(f.words) };
+    });
+  }
+
+  /**
+   * The vague words in paragraphs ({ id, text }, plain text, in the page's order), less those in a
+   * sentence with a number (issue #42, CM6). options: unquote, a function that blanks quotations
+   * out. Each: { kind: 'vague', blockId, index, words (as written), question }.
+   */
+  function vague(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(vagueIn(para, blank));
+    });
+    return out;
+  }
+
   var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
   var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
 
@@ -19426,9 +19606,13 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var WriteOnMarketingChecks = {
     LISTS: LISTS,
     question: question,
+    sentences: sentences,
     benefits: benefits,
     comparisons: comparisons,
     compareQuestion: compareQuestion,
+    VAGUE: VAGUE,
+    vague: vague,
+    vagueQuestion: vagueQuestion,
     youAndWe: youAndWe,
     meter: meter
   };
@@ -20061,6 +20245,268 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   root.WriteOnChannelPreview = WriteOnChannelPreview;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnChannelPreview;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Skim (clear writing and marketing, slice CM5, issue #42)
+ * Point first, one sentence, Skim view. What a reader who skims takes from a draft: its title,
+ * its headings, each paragraph's first sentence, the bold text and the last line. And the brief's
+ * one thing, asked of the opening paragraph (does its first sentence say it?) and of each section's
+ * heading and first sentence (does it touch it?), with a slow start ("In today's world", "We are
+ * delighted to") asked for the point instead. And a strong end (CM6): the last paragraph asked for
+ * the next step when it ends weakly ("don't hesitate", "any questions", "learn more"), after the
+ * peak-end rule, and for the brief's call to action when it doesn't ask for it.
+ *
+ * "Touches the one thing" is a shared word that carries meaning, whatever its ending (warm, warmer,
+ * warmth): a loose measure on purpose, so a section that says the point in other words is asked,
+ * and one that shares even a word is left alone. Pure: src/app.js reads the draft and draws.
+ */
+(function (root) {
+  'use strict';
+
+  var Marketing = root.WriteOnMarketingChecks || (typeof require === 'function' ? require('./marketing-checks.js') : null);
+
+  var HEADINGS = { h1: 1, h2: 2, h3: 3 };
+  var LISTS = { ul: true, ol: true };
+
+  /** Words that carry no point of their own. */
+  var LITTLE = new Set(('a an and are as at be been being but by can could did do does doing done for from get gets ' +
+    'got had has have having he her here hers him his how i if in into is it its it’s it\'s just let lets like make ' +
+    'makes made me more most much must my no not now of on one only or our ours out over own same she should so some ' +
+    'such than that the their theirs them then there these they thing things this those through to too two under up ' +
+    'us very was we were what when where which while who whom why will with would yet you your yours all any also ' +
+    'about after again against before both down each few further off once other very really every way ways new ' +
+    'use used using well even still ever many much keep keeps kept').split(' '));
+
+  var SUFFIXES = ['ings', 'ing', 'ers', 'er', 'est', 'ed', 'ly', 's'];
+
+  /** Headings of end matter, not asked to serve the point. */
+  var END_MATTER = /^(?:references|sources|notes|footnotes|appendix|appendices|acknowledg|about (?:us|me|the author)|contact|further reading|glossary|bibliography)/i;
+
+  /** Openings that clear the throat before the point. */
+  var SLOW_START = new RegExp('^(?:so,?\\s+|well,?\\s+)?(' + [
+    'in today[\'’]s [a-z-]+', 'in this day and age', 'in the modern world', 'in an (?:ever|increasingly)[a-z-]*',
+    'as we all know', 'as you (?:may |might )?know', 'it is (?:widely|generally|commonly)', 'it[\'’]s no secret',
+    'it is no secret', 'we are (?:delighted|pleased|excited|proud|thrilled)', 'we[\'’]re (?:delighted|pleased|excited|proud|thrilled)',
+    'i am writing', 'i[\'’]m writing', 'i (?:just )?wanted to', 'welcome to', 'in this (?:article|post|blog|piece)',
+    '(?:have you )?ever wondered', 'since the dawn of', 'throughout history', 'first of all', 'before we begin',
+    'let me start', 'i[\'’]d like to (?:start|begin)'
+  ].join('|') + ')\\b', 'i');
+
+  var CUT = 80;
+
+  /** Endings that leave the reader with no next step. */
+  var WEAK_END = /\b(?:don['’]t hesitate|do not hesitate|any questions|learn more|find out more|feel free|get in touch|thanks for reading|thank you for reading|in conclusion|to sum up|to conclude|watch this space|stay tuned|more to come|click here)\b/gi;
+
+  /** A word without its common endings: warmer, warmth and warm meet at "warm". */
+  function stem(word) {
+    var w = word.replace(/[’']s$/, '');
+    for (var i = 0; i < SUFFIXES.length; i += 1) {
+      var s = SUFFIXES[i];
+      if (w.length - s.length >= 3 && w.slice(-s.length) === s && w.slice(-2) !== 'ss') return w.slice(0, -s.length);
+    }
+    return w;
+  }
+
+  function sameWord(a, b) {
+    if (a === b) return true;
+    var short = a.length < b.length ? a : b;
+    var long = short === a ? b : a;
+    return short.length >= 4 && long.indexOf(short) === 0;
+  }
+
+  /** The words of text that carry meaning, each { word, stem }, in order. */
+  function meaningful(text) {
+    return (String(text || '').toLowerCase().match(/[a-z][a-z'’-]*[a-z]/g) || [])
+      .filter(function (w) { return w.length >= 3 && !LITTLE.has(w); })
+      .map(function (w) { return { word: w, stem: stem(w) }; });
+  }
+
+  /** The words of a that b shares, whatever their endings, once each, in a's order. */
+  function overlap(a, b) {
+    var theirs = meaningful(b);
+    var out = [];
+    meaningful(a).forEach(function (m) {
+      if (out.indexOf(m.word) !== -1) return;
+      if (theirs.some(function (t) { return sameWord(m.stem, t.stem); })) out.push(m.word);
+    });
+    return out;
+  }
+
+  function sentencesOf(text) {
+    return Marketing.sentences(text).map(function (s) { return { start: s.start, end: s.end, text: s.text.trim() }; })
+      .filter(function (s) { return s.text; });
+  }
+
+  function defaultPlain(md) {
+    return String(md).replace(/\*\*|__/g, '').replace(/[*_`]/g, '');
+  }
+
+  function cut(text) {
+    return text.length > CUT ? text.slice(0, CUT - 1).replace(/\s+\S*$/, '') + '…' : text;
+  }
+
+  /** The bold spans of a paragraph's markdown from a position on, each { index, text }. */
+  function boldFrom(md, from, plain) {
+    var out = [];
+    var re = /\*\*([^*]+)\*\*|__([^_]+)__/g;
+    var m;
+    while ((m = re.exec(md)) !== null) {
+      if (m.index >= from) out.push(plain(m[1] || m[2]).trim());
+    }
+    return out.filter(Boolean);
+  }
+
+  function isBody(b) {
+    return !HEADINGS[b.type] && b.type !== 'hr' && Boolean(String(b.text || '').trim());
+  }
+
+  function lastBodyId(list) {
+    var body = list.filter(isBody);
+    return body.length ? body[body.length - 1].id : null;
+  }
+
+  /** A paragraph's part of the skim: its first sentence (unless it carries on a list), its bold, maybe the last line. */
+  function paragraphItems(b, opts) {
+    var said = sentencesOf(b.text);
+    var items = [];
+    var from = 0;
+    if (!opts.continuesList) {
+      from = said[0].end;
+      items.push({ kind: 'first', blockId: b.id, text: opts.plain(said[0].text).trim() });
+    }
+    boldFrom(b.text, from, opts.plain).forEach(function (t) { items.push({ kind: 'bold', blockId: b.id, text: t }); });
+    if (opts.isLast) {
+      if (said.length > 1) items.push({ kind: 'last', blockId: b.id, text: opts.plain(said[said.length - 1].text).trim() });
+      else if (!opts.continuesList) items[0].last = true;
+    }
+    return items;
+  }
+
+  /**
+   * What a skimmer sees: { title, items }, each item { kind, blockId, text } in the draft's order, a
+   * kind one of heading (with its level), first (a paragraph's first sentence; last: true when it is
+   * also the draft's last line), bold or last. blocks are [{ id, type, text }], the text markdown;
+   * opts { title, plain } (plain takes the markdown off a piece of text).
+   */
+  function view(blocks, opts) {
+    var o = opts || {};
+    var plain = o.plain || defaultPlain;
+    var lastId = lastBodyId(blocks);
+    var items = [];
+    var prev = null;
+    blocks.forEach(function (b) {
+      if (HEADINGS[b.type]) items.push({ kind: 'heading', blockId: b.id, level: HEADINGS[b.type], text: plain(b.text).trim() });
+      if (isBody(b)) {
+        var continuesList = Boolean(prev && LISTS[b.type] && prev.type === b.type);
+        items = items.concat(paragraphItems(b, { plain: plain, continuesList: continuesList, isLast: b.id === lastId }));
+      }
+      if (b.type !== 'hr') prev = b;
+    });
+    return { title: o.title || '', items: items };
+  }
+
+  /** The point's questions of the opening paragraph: a slow start, and the one thing late or missing. */
+  function openingQuestions(text, oneThing, hasPoint) {
+    var said = sentencesOf(text);
+    var first = said[0].text;
+    var questions = [];
+    var slow = SLOW_START.exec(first);
+    if (slow) questions.push('“' + slow[1] + '”: a slow start. Could you open with the point instead?');
+    if (hasPoint && !overlap(oneThing, first).length) {
+      var rest = said.slice(1).map(function (s) { return s.text; }).join(' ');
+      questions.push(overlap(oneThing, rest).length
+        ? 'Your point comes after the first sentence: could the first sentence say it?'
+        : 'The opening doesn’t say your one thing yet: “' + cut(oneThing) + '”. Could the first sentence say it?');
+    }
+    return { words: first, questions: questions };
+  }
+
+  /** Each section's heading with its first paragraph, less end matter, headings with no paragraph and the opening. */
+  function sections(blocks, openingId) {
+    var out = [];
+    var heading = null;
+    blocks.forEach(function (b) {
+      if (HEADINGS[b.type]) heading = b;
+      else if (heading && isBody(b)) {
+        if (b.id !== openingId && !END_MATTER.test(String(heading.text).trim())) out.push({ heading: heading, body: b });
+        heading = null;
+      }
+    });
+    return out;
+  }
+
+  /**
+   * The point's findings, each { kind, blockId, words, questions }: kind "opening" for the first
+   * paragraph (a slow start; the one thing late or missing), "section" for a section whose heading
+   * and first sentence share no word with the one thing. blocks are [{ id, type, text }], plain.
+   */
+  function check(blocks, oneThing) {
+    var body = blocks.filter(isBody);
+    if (!body.length) return [];
+    var hasPoint = meaningful(oneThing).length > 0;
+    var found = [];
+    var opening = openingQuestions(body[0].text, oneThing, hasPoint);
+    if (opening.questions.length) {
+      found.push({ kind: 'opening', blockId: body[0].id, words: opening.words, questions: opening.questions });
+    }
+    if (!hasPoint) return found;
+    sections(blocks, body[0].id).forEach(function (s) {
+      var first = sentencesOf(s.body.text)[0].text;
+      if (overlap(oneThing, s.heading.text + ' ' + first).length) return;
+      found.push({
+        kind: 'section', blockId: s.body.id, words: first,
+        questions: ['This section’s first sentence doesn’t touch your one thing: “' + cut(oneThing) + '”. How does it serve that point?']
+      });
+    });
+    return found;
+  }
+
+  function quotedAsk(text) {
+    var c = cut(text);
+    return '“' + c + '”' + (/[.!?…]$/.test(c) ? ' ' : '. ');
+  }
+
+  /**
+   * A strong end (CM6): the last paragraph's findings, { kind: 'ending', blockId, words, questions },
+   * one card: its weak phrases asked for the next step, and the brief's call to action asked for
+   * when the paragraph shares no word with it. blocks are [{ id, type, text }], plain.
+   */
+  function ending(blocks, callToAction) {
+    var body = blocks.filter(isBody);
+    if (!body.length) return [];
+    var last = body[body.length - 1];
+    var questions = [];
+    var weak = String(last.text).match(WEAK_END) || [];
+    if (weak.length) {
+      questions.push(weak.map(function (w) { return '“' + w + '”'; }).join(', ') +
+        ': a weak ending. What is the next step for the reader, and when? The last thing they read is what they remember.');
+    }
+    if (meaningful(callToAction).length && !overlap(callToAction, last.text).length) {
+      questions.push('Your call to action isn’t in the last paragraph: ' + quotedAsk(callToAction) + 'Does the ending ask for it?');
+    }
+    return questions.length ? [{ kind: 'ending', blockId: last.id, words: last.text.trim(), questions: questions }] : [];
+  }
+
+  /** The brief's one thing in one sentence: a note when it runs to more. */
+  function oneSentence(oneThing) {
+    var n = sentencesOf(String(oneThing || '')).length;
+    return n > 1 ? 'Your one thing runs to ' + n + ' sentences. Can you say it in one?' : '';
+  }
+
+  var WriteOnSkim = {
+    view: view,
+    check: check,
+    ending: ending,
+    overlap: overlap,
+    oneSentence: oneSentence
+  };
+
+  root.WriteOnSkim = WriteOnSkim;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnSkim;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -20953,6 +21399,24 @@ html[data-theme="jason-midnight"] .wo-alt-options {
         return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
       }
     },
+    vague: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return quoted(f.matches) + ': how much, how many, or what exactly? Give the number or the telling detail.'; }
+    },
+    ending: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    point: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     opener: {
       rank: 4,
       remedy: REMEDIES.show,
@@ -21045,6 +21509,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
     { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
+    { id: 'point', legend: 'Point first: an opening or a section that doesn’t lead with your one thing' },
+    { id: 'vague', legend: 'Specific: vague words that want the number or the telling detail' },
+    { id: 'end', legend: 'A strong end: a weak last paragraph, or the brief’s call to action missing' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -21119,6 +21586,21 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return { lens: 'jargon', kind: 'jargon', blockId: j.blockId, match: j.words, severity: 'info', question: j.question };
   }
 
+  /** A point-first finding (WriteOnSkim.check, CM5): its questions on one line. */
+  function fromPoint(p) {
+    return { lens: 'point', kind: 'point', blockId: p.blockId, match: p.words, severity: 'info', question: p.questions.join(' ') };
+  }
+
+  /** A vague word (WriteOnMarketingChecks.vague, CM6). */
+  function fromVague(v) {
+    return { lens: 'vague', kind: 'vague', blockId: v.blockId, match: v.words, severity: 'info', question: v.question };
+  }
+
+  /** The weak ending (WriteOnSkim.ending, CM6): its questions on one line. */
+  function fromEnding(e) {
+    return { lens: 'end', kind: 'ending', blockId: e.blockId, match: e.words, severity: 'info', question: e.questions.join(' ') };
+  }
+
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -21165,7 +21647,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph) and the jargon (WriteOnJargon.find,
    * CM4: one card a paragraph) and the figures with nothing to compare them with
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
-   * about, whose question gains "compared with what?") and the rhythm view's repeated openers
+   * about, whose question gains "compared with what?") and the point first findings
+   * (WriteOnSkim.check, CM5: one card a paragraph) and the vague words (WriteOnMarketingChecks.vague,
+   * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
+   * (WriteOnSkim.ending, CM6: one card) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -21183,14 +21668,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var claims = each(lenses, 'claims', fromClaim);
-    var said = lab.concat(style, claims);
+    var vague = each(lenses, 'vague', fromVague);
+    var said = lab.concat(style, claims, vague);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];
@@ -21643,37 +22129,47 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  * whole app, for how much markup the page shows. Write is the text only; Edits the author's own
  * changes (alternatives, ghosts, takes); Review everything, the Lab's and the checks' findings
  * included. Hiding never removes anything: the page's root carries one class the stylesheet reads.
+ * Skim (issue #42, slice CM5) is a fourth mode, offered only while Settings turns Skim view on: the
+ * page gives way to what a skimmer sees (src/skim.js), and no marks.
  */
 (function (root) {
   'use strict';
 
   var MODES = ['write', 'edits', 'review'];
-  var LABELS = { write: 'Write', edits: 'Edits', review: 'Review' };
-  var MEANS = { write: 'text only', edits: 'your changes', review: 'everything' };
+  var SKIM = 'skim';
+  var WITH_SKIM = MODES.concat(SKIM);
+  var LABELS = { write: 'Write', edits: 'Edits', review: 'Review', skim: 'Skim' };
+  var MEANS = { write: 'text only', edits: 'your changes', review: 'everything', skim: 'what a skimmer sees' };
 
   // What each mode shows. Edits is the author's own changes; Review adds what the app found.
   var OWN = ['alternatives', 'ghosts', 'takes'];
   var FOUND = ['findings', 'spelling', 'lab'];
-  var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND) };
+  var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND), skim: [] };
 
   // Midnight blue starts plain, as its reference does; the other themes show everything, as the
   // page did before the modes.
   var FIRST_RUN = { 'jason-midnight': 'write' };
 
-  /** A known mode, or null. */
-  function normalize(mode) {
-    return MODES.indexOf(mode) === -1 ? null : mode;
+  /** The modes offered: Skim joins the three while Skim view is on in Settings. */
+  function modes(skimOn) {
+    return skimOn ? WITH_SKIM : MODES;
+  }
+
+  /** A known mode, or null; Skim only while it is on. */
+  function normalize(mode, skimOn) {
+    return modes(skimOn).indexOf(mode) === -1 ? null : mode;
   }
 
   /** The mode in use: the stored one, else the theme's first-run mode, else Review. */
-  function resolve(stored, theme) {
-    return normalize(stored) || FIRST_RUN[theme] || 'review';
+  function resolve(stored, theme, skimOn) {
+    return normalize(stored, skimOn) || FIRST_RUN[theme] || 'review';
   }
 
-  /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, Write. */
-  function next(mode) {
-    var at = MODES.indexOf(mode);
-    return MODES[(at + 1) % MODES.length];
+  /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, (Skim,) Write. */
+  function next(mode, skimOn) {
+    var list = modes(skimOn);
+    var at = list.indexOf(mode);
+    return list[(at + 1) % list.length];
   }
 
   function label(mode) {
@@ -21701,13 +22197,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /** The switch's title: the mode on, what it shows, and the next press. */
-  function switchTitle(mode) {
-    return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode)];
+  function switchTitle(mode, skimOn) {
+    return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
   }
 
   var WriteOnViewMode = {
     MODES: MODES,
-    ROOT_CLASSES: MODES.map(rootClass),
+    SKIM: SKIM,
+    ROOT_CLASSES: WITH_SKIM.map(rootClass),
+    modes: modes,
     normalize: normalize,
     resolve: resolve,
     next: next,
@@ -25392,6 +25890,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
+  var Skim = globalThis.WriteOnSkim;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
@@ -25480,7 +25979,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
       snapshotKeepDays: 0,
       // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
-      aiFeedbackOnly: false
+      aiFeedbackOnly: false,
+      // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
+      skimView: false
     },
     writingLog: WritingLog.empty(),
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
@@ -25844,6 +26345,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
+    state.settings.skimView = state.settings.skimView === true;
   }
 
   function phraseListIds() {
@@ -28241,6 +28743,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     }
     markCaretBlock(state.activeBlockId);
     renderDraftsList();
+    refreshSkimIfShown();
   }
 
   function renderSingleBlock(blockId) {
@@ -32618,6 +33121,31 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return Marketing.comparisons(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
   }
 
+  /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
+  function plainBlocks(doc) {
+    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
+    });
+  }
+
+  /**
+   * Point first (src/skim.js, issue #42 CM5): the brief's one thing asked of the opening paragraph
+   * and of each section's heading and first sentence, and a slow start asked for the point.
+   */
+  function pointFound(doc, oneThing) {
+    return Skim.check(plainBlocks(doc), oneThing);
+  }
+
+  /** The vague words (src/marketing-checks.js, CM6), headings left out. */
+  function vagueFound(doc) {
+    return Marketing.vague(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
+  function endingFound(doc, callToAction) {
+    return Skim.ending(plainBlocks(doc), callToAction);
+  }
+
   /** The headings' ids, part of the name of a lens report that leaves headings out. */
   function headingKey(doc) {
     return doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
@@ -32692,6 +33220,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
       lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
       lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
+      var brief = Brief.forChecks(doc.meta);
+      lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
+      lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
+      lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
@@ -33217,6 +33749,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
     refreshStatsAndLabIndicators();
     refreshChannelPreviewsIfOpen();
+    refreshSkimIfShown();
   }
 
   function onChecksSwitched(checked) {
@@ -33224,6 +33757,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     setDraftBrief(doc, doc.meta.brief, checked);
     refreshStatsAndLabIndicators();
     refreshChannelPreviewsIfOpen();
+    refreshSkimIfShown();
   }
 
   function fillBriefChoices(select, list) {
@@ -33794,7 +34328,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   /** The view mode in use (slice 16): the stored one, else the theme's first-run mode. */
   function currentViewMode() {
-    return ViewMode.resolve(state.settings.viewMode, state.settings.theme);
+    return ViewMode.resolve(state.settings.viewMode, state.settings.theme, state.settings.skimView);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -33802,13 +34336,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   /** One mode class on the page's root; both switches, the three dots and the count line follow. */
   function renderViewMode(mode) {
+    placeSkimButtons(state.settings.skimView, mode);
     var html = document.documentElement;
     ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
     html.classList.add(ViewMode.rootClass(mode));
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
-    var title = ViewMode.switchTitle(mode);
+    if (mode === ViewMode.SKIM) renderSkimView();
+    var title = ViewMode.switchTitle(mode, state.settings.skimView);
     var dots = el('minMarksBtn');
     dots.setAttribute('data-mode', mode);
     dots.setAttribute('aria-label', title);
@@ -33821,9 +34357,10 @@ html[data-theme="jason-midnight"] .wo-alt-options {
    * included; entering Review recomputes the findings. Hiding never removes anything.
    */
   function setViewMode(mode) {
-    var next = ViewMode.normalize(mode);
+    var next = ViewMode.normalize(mode, state.settings.skimView);
     if (!next) return currentViewMode();
     var prev = currentViewMode();
+    if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
     state.settings.viewMode = next;
     if (!ViewMode.shows(next, 'lab')) {
       openLabGuideOverlay(false);
@@ -33836,7 +34373,119 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       refreshStatsAndLabIndicators();
     }
     if (prev !== next) showToast('View: ' + ViewMode.label(next));
+    renderViewMode(next);
     return next;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Skim view (issue #42, CM5; src/skim.js): what a skimmer sees, in place of the page
+   * ------------------------------------------------------------------------*/
+
+  /** Skim's button in both switches while Skim view is on in Settings; none while it is off. */
+  function placeSkimButtons(on, mode) {
+    ['viewModeSwitch', 'mobileViewModeSwitch'].forEach(function (id) {
+      var group = el(id);
+      var btn = group.querySelector('[data-mode="' + ViewMode.SKIM + '"]');
+      if (!on && btn) group.removeChild(btn);
+      if (!on || btn) return;
+      btn = document.createElement('button');
+      btn.className = 'wo-mode-btn';
+      btn.type = 'button';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('data-mode', ViewMode.SKIM);
+      btn.setAttribute('aria-checked', String(mode === ViewMode.SKIM));
+      btn.title = 'Skim: the title, headings, first sentences, bold text and the last line';
+      btn.textContent = ViewMode.label(ViewMode.SKIM);
+      btn.addEventListener('click', function () { setViewMode(ViewMode.SKIM); });
+      group.appendChild(btn);
+    });
+  }
+
+  /** Leave Skim view for the mode it was entered from, at a paragraph. */
+  function skimTo(blockId) {
+    setViewMode(state.skimFrom || 'write');
+    focusAndPulseBlock(blockId);
+  }
+
+  function skimLine(tag, className, text) {
+    var node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  var SKIM_LABELS = { bold: 'Bold', last: 'Last line' };
+
+  /** The questions under a line of the skim: point first under a first sentence, the ending under the last line. */
+  function skimAsked(item, point) {
+    if (item.kind === 'first' && point.asked[item.blockId]) return point.asked[item.blockId];
+    var isLast = item.kind === 'last' || item.last;
+    return isLast ? point.ended[item.blockId] : null;
+  }
+
+  /** One line of the skim: a button that goes to its paragraph, with its questions under it. */
+  function skimItem(item, asked) {
+    var li = document.createElement('li');
+    li.className = 'wo-skim-item wo-skim-' + item.kind + (item.level ? ' wo-skim-level-' + item.level : '');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-skim-go';
+    btn.setAttribute('data-block-id', item.blockId);
+    var label = SKIM_LABELS[item.kind] || (item.last ? SKIM_LABELS.last : '');
+    if (label) btn.appendChild(skimLine('span', 'wo-skim-label', label));
+    btn.appendChild(document.createTextNode(item.text));
+    btn.addEventListener('click', function () { skimTo(item.blockId); });
+    li.appendChild(btn);
+    if (asked) {
+      li.classList.add('is-asked');
+      asked.questions.forEach(function (q) { li.appendChild(skimLine('p', 'wo-skim-ask', q)); });
+    }
+    return li;
+  }
+
+  /** The one thing, and the questions keyed by paragraph, only while the draft has the checks on. */
+  function skimPoint(doc) {
+    var brief = Brief.forChecks(doc.meta);
+    if (!brief) return { asked: {}, ended: {}, oneThing: '' };
+    var asked = {};
+    pointFound(doc, brief.oneThing).forEach(function (f) { asked[f.blockId] = f; });
+    var ended = {};
+    endingFound(doc, brief.callToAction).forEach(function (f) { ended[f.blockId] = f; });
+    return { asked: asked, ended: ended, oneThing: brief.oneThing };
+  }
+
+  /** Draw Skim view from the open draft: the title, the one thing (checks on), then the skim. */
+  function renderSkimView() {
+    var doc = activeDoc();
+    var box = el('skimView');
+    if (!doc || !box) return;
+    var skim = Skim.view(Core.resolveCleanBlocks(doc), { title: doc.title, plain: Core.stripMarkdownFormatting });
+    var point = skimPoint(doc);
+    box.innerHTML = '';
+    box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
+    if (point.oneThing) {
+      box.appendChild(skimLine('p', 'wo-skim-one', 'Your one thing: ' + point.oneThing));
+      var note = Skim.oneSentence(point.oneThing);
+      if (note) box.appendChild(skimLine('p', 'wo-skim-ask', note));
+    }
+    var list = document.createElement('ol');
+    list.className = 'wo-skim-list';
+    skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
+    box.appendChild(list);
+    if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
+  }
+
+  /** Redraw Skim view while it is shown, after the draft or its brief changed. */
+  function refreshSkimIfShown() {
+    if (currentViewMode() === ViewMode.SKIM) renderSkimView();
+  }
+
+  /** Settings' switch for Skim view: off takes Skim out of the switch, and leaves it if it is on. */
+  function setSkimView(on) {
+    if (!on && currentViewMode() === ViewMode.SKIM) setViewMode(state.skimFrom || 'review');
+    state.settings.skimView = on;
+    saveSettings();
+    renderViewMode(currentViewMode());
   }
 
   /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
@@ -34985,7 +35634,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode())); },
+    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
     viewModeWrite: function () { setViewMode('write'); },
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
@@ -36770,6 +37419,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
+    el('settingSkimView').checked = state.settings.skimView;
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
@@ -37982,6 +38632,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     el('settingAiFeedbackOnly').addEventListener('change', function (e) {
       state.settings.aiFeedbackOnly = e.target.checked;
       saveSettings();
+    });
+    el('settingSkimView').addEventListener('change', function (e) {
+      setSkimView(Boolean(e.target.checked));
     });
     el('settingSnapshotKeep').addEventListener('change', function (e) {
       state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);

@@ -37,6 +37,7 @@
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
+  var Skim = globalThis.WriteOnSkim;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
@@ -125,7 +126,9 @@
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
       snapshotKeepDays: 0,
       // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
-      aiFeedbackOnly: false
+      aiFeedbackOnly: false,
+      // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
+      skimView: false
     },
     writingLog: WritingLog.empty(),
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
@@ -489,6 +492,7 @@
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
+    state.settings.skimView = state.settings.skimView === true;
   }
 
   function phraseListIds() {
@@ -2886,6 +2890,7 @@
     }
     markCaretBlock(state.activeBlockId);
     renderDraftsList();
+    refreshSkimIfShown();
   }
 
   function renderSingleBlock(blockId) {
@@ -7263,6 +7268,31 @@
     return Marketing.comparisons(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
   }
 
+  /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
+  function plainBlocks(doc) {
+    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
+    });
+  }
+
+  /**
+   * Point first (src/skim.js, issue #42 CM5): the brief's one thing asked of the opening paragraph
+   * and of each section's heading and first sentence, and a slow start asked for the point.
+   */
+  function pointFound(doc, oneThing) {
+    return Skim.check(plainBlocks(doc), oneThing);
+  }
+
+  /** The vague words (src/marketing-checks.js, CM6), headings left out. */
+  function vagueFound(doc) {
+    return Marketing.vague(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
+  function endingFound(doc, callToAction) {
+    return Skim.ending(plainBlocks(doc), callToAction);
+  }
+
   /** The headings' ids, part of the name of a lens report that leaves headings out. */
   function headingKey(doc) {
     return doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
@@ -7337,6 +7367,10 @@
       var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
       lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
       lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
+      var brief = Brief.forChecks(doc.meta);
+      lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
+      lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
+      lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
@@ -7862,6 +7896,7 @@
     setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
     refreshStatsAndLabIndicators();
     refreshChannelPreviewsIfOpen();
+    refreshSkimIfShown();
   }
 
   function onChecksSwitched(checked) {
@@ -7869,6 +7904,7 @@
     setDraftBrief(doc, doc.meta.brief, checked);
     refreshStatsAndLabIndicators();
     refreshChannelPreviewsIfOpen();
+    refreshSkimIfShown();
   }
 
   function fillBriefChoices(select, list) {
@@ -8439,7 +8475,7 @@
 
   /** The view mode in use (slice 16): the stored one, else the theme's first-run mode. */
   function currentViewMode() {
-    return ViewMode.resolve(state.settings.viewMode, state.settings.theme);
+    return ViewMode.resolve(state.settings.viewMode, state.settings.theme, state.settings.skimView);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -8447,13 +8483,15 @@
 
   /** One mode class on the page's root; both switches, the three dots and the count line follow. */
   function renderViewMode(mode) {
+    placeSkimButtons(state.settings.skimView, mode);
     var html = document.documentElement;
     ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
     html.classList.add(ViewMode.rootClass(mode));
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
-    var title = ViewMode.switchTitle(mode);
+    if (mode === ViewMode.SKIM) renderSkimView();
+    var title = ViewMode.switchTitle(mode, state.settings.skimView);
     var dots = el('minMarksBtn');
     dots.setAttribute('data-mode', mode);
     dots.setAttribute('aria-label', title);
@@ -8466,9 +8504,10 @@
    * included; entering Review recomputes the findings. Hiding never removes anything.
    */
   function setViewMode(mode) {
-    var next = ViewMode.normalize(mode);
+    var next = ViewMode.normalize(mode, state.settings.skimView);
     if (!next) return currentViewMode();
     var prev = currentViewMode();
+    if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
     state.settings.viewMode = next;
     if (!ViewMode.shows(next, 'lab')) {
       openLabGuideOverlay(false);
@@ -8481,7 +8520,119 @@
       refreshStatsAndLabIndicators();
     }
     if (prev !== next) showToast('View: ' + ViewMode.label(next));
+    renderViewMode(next);
     return next;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Skim view (issue #42, CM5; src/skim.js): what a skimmer sees, in place of the page
+   * ------------------------------------------------------------------------*/
+
+  /** Skim's button in both switches while Skim view is on in Settings; none while it is off. */
+  function placeSkimButtons(on, mode) {
+    ['viewModeSwitch', 'mobileViewModeSwitch'].forEach(function (id) {
+      var group = el(id);
+      var btn = group.querySelector('[data-mode="' + ViewMode.SKIM + '"]');
+      if (!on && btn) group.removeChild(btn);
+      if (!on || btn) return;
+      btn = document.createElement('button');
+      btn.className = 'wo-mode-btn';
+      btn.type = 'button';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('data-mode', ViewMode.SKIM);
+      btn.setAttribute('aria-checked', String(mode === ViewMode.SKIM));
+      btn.title = 'Skim: the title, headings, first sentences, bold text and the last line';
+      btn.textContent = ViewMode.label(ViewMode.SKIM);
+      btn.addEventListener('click', function () { setViewMode(ViewMode.SKIM); });
+      group.appendChild(btn);
+    });
+  }
+
+  /** Leave Skim view for the mode it was entered from, at a paragraph. */
+  function skimTo(blockId) {
+    setViewMode(state.skimFrom || 'write');
+    focusAndPulseBlock(blockId);
+  }
+
+  function skimLine(tag, className, text) {
+    var node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  var SKIM_LABELS = { bold: 'Bold', last: 'Last line' };
+
+  /** The questions under a line of the skim: point first under a first sentence, the ending under the last line. */
+  function skimAsked(item, point) {
+    if (item.kind === 'first' && point.asked[item.blockId]) return point.asked[item.blockId];
+    var isLast = item.kind === 'last' || item.last;
+    return isLast ? point.ended[item.blockId] : null;
+  }
+
+  /** One line of the skim: a button that goes to its paragraph, with its questions under it. */
+  function skimItem(item, asked) {
+    var li = document.createElement('li');
+    li.className = 'wo-skim-item wo-skim-' + item.kind + (item.level ? ' wo-skim-level-' + item.level : '');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-skim-go';
+    btn.setAttribute('data-block-id', item.blockId);
+    var label = SKIM_LABELS[item.kind] || (item.last ? SKIM_LABELS.last : '');
+    if (label) btn.appendChild(skimLine('span', 'wo-skim-label', label));
+    btn.appendChild(document.createTextNode(item.text));
+    btn.addEventListener('click', function () { skimTo(item.blockId); });
+    li.appendChild(btn);
+    if (asked) {
+      li.classList.add('is-asked');
+      asked.questions.forEach(function (q) { li.appendChild(skimLine('p', 'wo-skim-ask', q)); });
+    }
+    return li;
+  }
+
+  /** The one thing, and the questions keyed by paragraph, only while the draft has the checks on. */
+  function skimPoint(doc) {
+    var brief = Brief.forChecks(doc.meta);
+    if (!brief) return { asked: {}, ended: {}, oneThing: '' };
+    var asked = {};
+    pointFound(doc, brief.oneThing).forEach(function (f) { asked[f.blockId] = f; });
+    var ended = {};
+    endingFound(doc, brief.callToAction).forEach(function (f) { ended[f.blockId] = f; });
+    return { asked: asked, ended: ended, oneThing: brief.oneThing };
+  }
+
+  /** Draw Skim view from the open draft: the title, the one thing (checks on), then the skim. */
+  function renderSkimView() {
+    var doc = activeDoc();
+    var box = el('skimView');
+    if (!doc || !box) return;
+    var skim = Skim.view(Core.resolveCleanBlocks(doc), { title: doc.title, plain: Core.stripMarkdownFormatting });
+    var point = skimPoint(doc);
+    box.innerHTML = '';
+    box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
+    if (point.oneThing) {
+      box.appendChild(skimLine('p', 'wo-skim-one', 'Your one thing: ' + point.oneThing));
+      var note = Skim.oneSentence(point.oneThing);
+      if (note) box.appendChild(skimLine('p', 'wo-skim-ask', note));
+    }
+    var list = document.createElement('ol');
+    list.className = 'wo-skim-list';
+    skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
+    box.appendChild(list);
+    if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
+  }
+
+  /** Redraw Skim view while it is shown, after the draft or its brief changed. */
+  function refreshSkimIfShown() {
+    if (currentViewMode() === ViewMode.SKIM) renderSkimView();
+  }
+
+  /** Settings' switch for Skim view: off takes Skim out of the switch, and leaves it if it is on. */
+  function setSkimView(on) {
+    if (!on && currentViewMode() === ViewMode.SKIM) setViewMode(state.skimFrom || 'review');
+    state.settings.skimView = on;
+    saveSettings();
+    renderViewMode(currentViewMode());
   }
 
   /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
@@ -9630,7 +9781,7 @@
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode())); },
+    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
     viewModeWrite: function () { setViewMode('write'); },
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
@@ -11415,6 +11566,7 @@
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
+    el('settingSkimView').checked = state.settings.skimView;
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
@@ -12627,6 +12779,9 @@
     el('settingAiFeedbackOnly').addEventListener('change', function (e) {
       state.settings.aiFeedbackOnly = e.target.checked;
       saveSettings();
+    });
+    el('settingSkimView').addEventListener('change', function (e) {
+      setSkimView(Boolean(e.target.checked));
     });
     el('settingSnapshotKeep').addEventListener('change', function (e) {
       state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);

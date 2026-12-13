@@ -40,7 +40,7 @@ test('the shortcut cycles Write, Edits, Review and back to Write', function () {
 
 test('the page root carries one class per mode, and the others are cleared', function () {
   assert.equal(Mode.rootClass('edits'), 'wo-mode-edits');
-  assert.deepEqual(Mode.ROOT_CLASSES, ['wo-mode-write', 'wo-mode-edits', 'wo-mode-review']);
+  assert.deepEqual(Mode.ROOT_CLASSES, ['wo-mode-write', 'wo-mode-edits', 'wo-mode-review', 'wo-mode-skim']);
 });
 
 test('Write shows the text only', function () {
@@ -82,4 +82,41 @@ test('the switch says which mode is on and what the next press does', function (
   assert.equal(Mode.switchTitle('write'), 'View: Write (text only). Next: Edits');
   assert.equal(Mode.switchTitle('edits'), 'View: Edits (your changes). Next: Review');
   assert.equal(Mode.switchTitle('review'), 'View: Review (everything). Next: Write');
+});
+
+// Skim view (issue #42, slice CM5): a fourth mode, offered only while Settings turns it on.
+test('Skim is a mode only while it is turned on in Settings', function () {
+  assert.deepEqual(Mode.modes(false), ['write', 'edits', 'review']);
+  assert.deepEqual(Mode.modes(true), ['write', 'edits', 'review', 'skim']);
+  assert.equal(Mode.label('skim'), 'Skim');
+  assert.equal(Mode.normalize('skim'), null, 'not while it is off');
+  assert.equal(Mode.normalize('skim', true), 'skim');
+  assert.equal(Mode.normalize('edits', true), 'edits');
+});
+
+test('a stored Skim falls back to the first-run mode while Skim view is off', function () {
+  assert.equal(Mode.resolve('skim', 'light', true), 'skim');
+  assert.equal(Mode.resolve('skim', 'light', false), 'review');
+  assert.equal(Mode.resolve('skim', 'jason-midnight'), 'write');
+});
+
+test('with Skim on, the shortcut cycles Write, Edits, Review, Skim and back to Write', function () {
+  assert.equal(Mode.next('review', true), 'skim');
+  assert.equal(Mode.next('skim', true), 'write');
+  assert.equal(Mode.next('review', false), 'write');
+  assert.equal(Mode.next('skim', false), 'write', 'a Skim left over steps to Write');
+});
+
+test('Skim view shows no marks on the page: it draws its own list, and the Lab opens in Review', function () {
+  ['alternatives', 'ghosts', 'takes', 'findings', 'spelling', 'lab'].forEach(function (mark) {
+    assert.equal(Mode.shows('skim', mark), false, mark);
+  });
+  assert.equal(Mode.forLab('skim'), 'review');
+  assert.equal(Mode.recomputes('skim', 'review'), true);
+});
+
+test('the switch names Skim as the next press after Review only while it is on', function () {
+  assert.equal(Mode.switchTitle('review', true), 'View: Review (everything). Next: Skim');
+  assert.equal(Mode.switchTitle('skim', true), 'View: Skim (what a skimmer sees). Next: Write');
+  assert.equal(Mode.switchTitle('review', false), 'View: Review (everything). Next: Write');
 });
