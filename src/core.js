@@ -12,6 +12,7 @@
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
+  var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -2074,7 +2075,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Offline ?? Dictionary + BYOK AI Adapters
+   * Offline ?? Dictionary (with src/thesaurus.js) + BYOK AI Adapters
    * ------------------------------------------------------------------------*/
 
   var OFFLINE_ALT_DICT = {
@@ -2421,9 +2422,11 @@
     var punctTailMatch = clean.match(/([.,!?;:]+)$/);
     var punctTail = punctTailMatch ? punctTailMatch[1] : '';
 
-    // 1. Single-word dictionary lookup (zero replica fallbacks)
+    // 1. Single word: the hand-written list, then the word's other takes, then Open English
+    // WordNet, its part of speech hinted by the word before it (issue #21, U11b; zero replicas)
     if (words.length === 1) {
-      var dictHits = lookupOfflineWordSynonyms(lower);
+      var hint = Thesaurus.posHint(lower, contextText);
+      var dictHits = Thesaurus.shared().pool(lower, existingOptions, hint, lookupOfflineWordSynonyms);
       if (!dictHits || !dictHits.length) {
         return { alternatives: [], source: 'offline' };
       }

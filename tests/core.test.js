@@ -732,6 +732,18 @@ test('Context-aware AI alternatives include surrounding prose, exclude ghosts/ov
   var rareOffline = Core.suggestOfflineAlternatives('Zzyzx', 'Visit Zzyzx today.', '');
   assert.deepEqual(rareOffline.alternatives, [], 'Unknown rare words should return empty instead of fake (alt)/Take: templates');
 
+  // 2b. The offline thesaurus (issue #21, U11b): Open English WordNet answers "frequently", the
+  // hand-written list still comes first, a word's other takes are pooled in, and the word before
+  // it picks the part of speech.
+  var frequently = Core.suggestOfflineAlternatives('Frequently', 'It <<Frequently>> rains.', '');
+  assert.deepEqual(frequently.alternatives, ['Often', 'Oftentimes', 'Oft']);
+  assert.deepEqual(Core.suggestOfflineAlternatives('clear', '', '').alternatives, ['crisp', 'plain', 'unmistakable'], 'the hand-written list wins');
+  var tried = ['Frequently', 'Often', 'Oftentimes', 'Oft', 'Ofttimes'];
+  assert.deepEqual(Core.suggestOfflineAlternatives('Frequently', '', '', tried).alternatives, ['Routinely', 'Regularly', 'Time and again'], 'then pooled from the take "Often"');
+  assert.deepEqual(Core.suggestOfflineAlternatives('test', 'Pass the <<test>> first.', '').alternatives, ['trial', 'trial run', 'tryout'], 'a noun after "the"');
+  assert.deepEqual(Core.suggestOfflineAlternatives('test', 'I want to <<test>> it.', '').alternatives, ['prove', 'try', 'try out'], 'a verb after "to"');
+  assert.deepEqual(Core.suggestOfflineAlternatives('buried,', '', '').alternatives, ['interred,', 'entombed,', 'immersed,']);
+
   // 3. Privacy-safe rich context builder includes neighboring prose & <<target>>, excluding ghosts & overflow
   var welcomeMd = [
     '# Settling Into the Right Words',

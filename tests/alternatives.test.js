@@ -171,4 +171,7 @@ test('a held Enter is Enter with Shift, Mod or Alt: its line break is not a Retu
   assert.equal(Alt.heldEnter({ key: 'Enter', altKey: true }), true);
   assert.equal(Alt.heldEnter({ key: 'Enter' }), false);
   assert.equal(Alt.heldEnter({ key: 'a', shiftKey: true }), false);
+test('the add box mentions ?? only when ?? has something to offer (#21, U11b)', function () {
+  assert.equal(Alt.addPlaceholder(true), 'Add another take, or ?? to ask for one');
+  assert.equal(Alt.addPlaceholder(false), 'Add another take');
 });

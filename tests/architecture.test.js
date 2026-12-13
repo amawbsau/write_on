@@ -52,6 +52,8 @@ var LOGIC_MODULES = {
   'src/lab-view.js': [],
   'src/focus-view.js': [],
   'src/line-nav.js': [],
+  'src/thesaurus.js': [],
+  'src/thesaurus-data.js': [],
   'src/links.js': [],
   'src/md-formats.js': [],
   'src/view-mode.js': [],

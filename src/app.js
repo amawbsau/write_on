@@ -5966,7 +5966,9 @@
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
     }
     var takes = target.mode === 'inline' ? options : options.map(function (v) { return Core.resolveInlineClean(v); });
-    el('altAiSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(takes[active] || takes[0], takes));
+    var offered = suggestOffered(takes[active] || takes[0], takes);
+    el('altAiSuggestBtn').classList.toggle('wo-hidden', !offered);
+    el('altNewInput').placeholder = Alternatives.addPlaceholder(offered);
     var chordBtn = el('altChordBtn');
     if (chordBtn) {
       chordBtn.classList.toggle('wo-hidden', target.mode !== 'inline');
