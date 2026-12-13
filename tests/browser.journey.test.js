@@ -879,6 +879,36 @@ function settingsGeometry(page) {
   });
 });
 
+// Writing help 4b (issue #22): the watch list and "never check" fit Settings on a phone, and are
+// kept in storage across a reload.
+test('on a phone, the watch list fits Settings and is kept across a reload', async function () {
+  var s = await openApp(PHONE);
+  try {
+    await clickById(s.page, 'settingsBtn');
+    await s.page.click('#settingsTab-writing');
+    await s.page.fill('#settingPhraseWatchList', 'pivot\nevery stakeholder');
+    await s.page.fill('#settingPhraseNeverCheck', 'in the event of');
+    await s.page.click('#settingPhraseLists [data-phrase-list="weasel"]');
+    var fits = await s.page.evaluate(function () {
+      var modal = document.querySelector('#settingsModal .wo-modal').getBoundingClientRect();
+      return ['settingPhraseWatchList', 'settingPhraseNeverCheck', 'settingPhraseListChecks'].map(function (id) {
+        var r = document.getElementById(id).getBoundingClientRect();
+        return r.width > 0 && r.left >= modal.left && r.right <= modal.right && r.right <= window.innerWidth;
+      });
+    });
+    assert.deepEqual(fits, [true, true, true], 'inside Settings and the screen');
+    await reload(s.page);
+    var kept = await s.page.evaluate(function () {
+      var set = window.WriteOnApp.getState().settings;
+      return [set.phraseWatchList, set.phraseNeverCheck, set.phraseListsOff];
+    });
+    assert.deepEqual(kept, [['pivot', 'every stakeholder'], ['in the event of'], ['weasel']]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 /** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
 function appearanceLooks(page) {
   return page.evaluate(function () {
