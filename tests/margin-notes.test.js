@@ -179,3 +179,18 @@ test('an arrow runs from the note to its words and ends in a head pointing at th
   var flat = Notes.arrow({ x: 0, y: 0 }, { x: 0, y: 0 });
   assert.ok(/^M0 0/.test(flat));
 });
+
+// Slice U9 (the owner's decision, 13 December): no note under the Lab. The room beside the page
+// ends at the left of an open panel along the window's right edge; a panel elsewhere (the drafts
+// on the left) or a hidden one (no width) leaves it at the window's edge.
+test('the room beside the page ends at an open panel on the window’s right, not under it', function () {
+  assert.equal(Notes.room(790, 1180, []), 390, 'nothing open: up to the window’s edge');
+  assert.equal(Notes.room(790, 1180, [{ left: 840, right: 1180, width: 340 }]), 50, 'the Lab beside the page');
+  assert.equal(Notes.room(900, 1180, [{ left: 900, right: 1180, width: 280 }]), 0, 'a panel over the margin leaves none');
+  assert.equal(Notes.room(853, 1366, [{ left: 1086, right: 1366, width: 280 }]), 233);
+  assert.ok(Notes.room(900, 1180, [{ left: 830, right: 1180, width: 350 }]) < 0, 'a panel over the page leaves less than none');
+  assert.equal(Notes.room(790, 1180, [{ left: 0, right: 300, width: 300 }]), 390, 'the drafts on the left take nothing');
+  assert.equal(Notes.room(790, 1180, [{ left: 0, right: 0, width: 0 }]), 390, 'a hidden panel takes nothing');
+  assert.equal(Notes.room(790, 1180, [{ left: 900, right: 1179.5, width: 279.5 }]), 110, 'a panel ending a fraction short of the edge still counts');
+  assert.equal(Notes.room(790, 1180), 390, 'no panels given');
+});

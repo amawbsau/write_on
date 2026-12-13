@@ -9445,6 +9445,14 @@
       .filter(function (r) { return r.right > pageRight - origin.left; });
   }
 
+  /** The room beside the page, up to the window's edge or an open panel's (slice U9). */
+  function inkRoom(page) {
+    var panels = Array.prototype.map.call(document.querySelectorAll('.wo-drawer:not(.wo-hidden)'), function (d) {
+      return d.getBoundingClientRect();
+    });
+    return MarginNotes.room(page.right, document.documentElement.clientWidth, panels);
+  }
+
   /**
    * Measure the page and draw: the marks on the words, then, where there is room beside the page,
    * the notes stacked down the margin with arrows to their marked lines, ending in the gutter so
@@ -9454,7 +9462,7 @@
   function drawHandInk(box, list, notes) {
     var origin = box.getBoundingClientRect();
     var page = el('pageView').getBoundingClientRect();
-    var room = document.documentElement.clientWidth - page.right;
+    var room = inkRoom(page);
     var inMargin = MarginNotes.placement(room) === 'margin';
     box.classList.toggle('is-margin', inMargin);
     var svg = document.createElementNS(SVG_NS, 'svg');
@@ -12143,6 +12151,7 @@
     el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
+    renderHandInk();
   }
 
   /*
@@ -12180,6 +12189,8 @@
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
+    // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
+    renderHandInk();
   }
 
   /*
@@ -12202,6 +12213,7 @@
     el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
     syncOpenDrawersLayout();
     if (state.outlineOpen) renderOutlinePanel();
+    renderHandInk();
     return state.outlineOpen;
   }
 
