@@ -323,6 +323,9 @@
         <div id="pageView" class="wo-page-sheet">
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
 
+          <!-- Margin notes, by hand (issue #42, CM7): the Lab's findings as ink on the page, in Review -->
+          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="Margin notes, by hand"></section>
+
           <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
           <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
 
@@ -1476,6 +1479,22 @@
               <label for="settingSkimView">Skim view in the view switch</label>
             </div>
             <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks whether the opening and each section lead with the brief’s one thing.</p>
+            <div class="wo-setting-row">
+              <label for="settingReviewNotes">Review’s notes</label>
+              <select id="settingReviewNotes" aria-describedby="settingReviewNotesNote">
+                <option value="tidy">Tidy: cards in the Lab</option>
+                <option value="hand">By hand: questions in the margin</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingReviewPen">Pen for notes by hand</label>
+              <select id="settingReviewPen" aria-describedby="settingReviewNotesNote">
+                <option value="red">Red pen</option>
+                <option value="blue">Blue pen</option>
+                <option value="pencil">Pencil</option>
+              </select>
+            </div>
+            <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
               <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingFramelessWindow">Hide window frame and menu bar</label>
