@@ -1,0 +1,364 @@
+'use strict';
+
+// Syncing drafts and their meta with the hosted app (docs/adr/0006, W4b), as the page does it:
+// what is sent (the working Markdown and the meta, less this device's Time-Lapse and session
+// counts), the book that maps the page's draft ids to the server's, a pass against the drafts API
+// (new drafts sent, edits saved on their base, other devices' edits fetched, deletions sent), and
+// applying what came back so that a conflict keeps both versions and nothing is lost. Pure: the
+// API client is passed in, so Node runs it all against a stand-in server.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Sync = require('../src/sync.js');
+
+/** A stand-in for the server's drafts API (server/lib/drafts-routes.js), in memory. */
+function fakeServer() {
+  var drafts = {};
+  var next = 1;
+  var calls = [];
+  var down = false;
+  var signedOut = false;
+  var refuse = {};
+  function answer(status, json) { return Promise.resolve({ status: status, json: json }); }
+  function idOf(route) { return decodeURIComponent(/[?&]id=([^&]*)/.exec(route)[1]); }
+  function gate(key) {
+    calls.push(key);
+    if (down) return { status: 0, json: null };
+    if (signedOut) return { status: 401, json: { error: 'not_signed_in' } };
+    if (refuse[key]) return refuse[key];
+    return null;
+  }
+  function save(body) {
+    var draft = drafts[body.id];
+    if (body.id && !draft) return answer(404, { error: 'not_found' });
+    if (draft && body.base !== draft.head) return answer(409, { error: 'conflict', draft: { id: draft.id, head: draft.head } });
+    var id = body.id || 'S' + next;
+    var head = 'v' + next;
+    next += 1;
+    drafts[id] = { id: id, head: head, title: body.title, text: body.text, meta: body.meta, updatedAt: next * 1000 };
+    return answer(body.id ? 200 : 201, { draft: { id: id, head: head } });
+  }
+  var api = {
+    get: function (route) {
+      var stop = gate('GET ' + route.split('?')[0]);
+      if (stop) return Promise.resolve(stop);
+      if (route === '/api/drafts') {
+        return answer(200, { drafts: Object.keys(drafts).reverse().map(function (id) { return { id: id, head: drafts[id].head, title: drafts[id].title }; }) });
+      }
+      var d = drafts[idOf(route)];
+      return d ? answer(200, { draft: JSON.parse(JSON.stringify(d)) }) : answer(404, { error: 'not_found' });
+    },
+    post: function (route, body) {
+      var stop = gate('POST ' + route);
+      if (stop) return Promise.resolve(stop);
+      return save(body);
+    },
+    del: function (route) {
+      var stop = gate('DELETE ' + route.split('?')[0]);
+      if (stop) return Promise.resolve(stop);
+      var id = idOf(route);
+      if (!drafts[id]) return answer(404, { error: 'not_found' });
+      delete drafts[id];
+      return answer(200, { deleted: true });
+    }
+  };
+  return {
+    api: api,
+    drafts: drafts,
+    calls: calls,
+    edit: function (id, text) { save({ id: id, base: drafts[id].head, title: drafts[id].title, text: text, meta: drafts[id].meta }); },
+    setDown: function (v) { down = v; },
+    setSignedOut: function (v) { signedOut = v; },
+    refuse: function (key, result) { refuse[key] = result; }
+  };
+}
+
+/** A page's draft as far as syncing cares: an id, a title, its text and its meta. */
+function doc(id, text, meta) {
+  return { id: id, title: text.split('\n')[0], text: text, meta: meta || {} };
+}
+
+function local(docs, welcome) {
+  return docs.map(function (d) {
+    var b = Sync.body(d, d.text);
+    return { id: d.id, body: b, sum: Sync.sum(b), skip: d.text === welcome };
+  });
+}
+
+var made = 0;
+var helpers = {
+  sumOf: function (d) { return Sync.sum(Sync.body(d, d.text)); },
+  make: function (draft, old) {
+    made += 1;
+    return { id: old ? old.id : 'pulled' + made, title: draft.title, text: draft.text, meta: Object.assign({}, draft.meta, old ? { historySnapshots: old.meta.historySnapshots } : {}) };
+  }
+};
+
+test('what is sent: the title, the working text and the meta, less this device\'s Time-Lapse and session counts', function () {
+  var d = doc('d1', 'Hello', { brief: { audience: 'x' }, images: { i1: { dataUri: 'data:' } }, historySnapshots: [1], sessionStats: { drafted: 2 } });
+  var b = Sync.body(d, 'Hello\n');
+  assert.deepEqual(b, { title: 'Hello', text: 'Hello\n', meta: { brief: { audience: 'x' }, images: { i1: { dataUri: 'data:' } } } });
+  assert.equal(d.meta.historySnapshots.length, 1, 'the draft itself is left alone');
+  assert.equal(Sync.body({ id: 'x' }, '').title, 'Untitled');
+  assert.equal(Sync.body({ id: 'x', title: 'a'.repeat(1200), meta: null }, '').title.length, 1000, 'within the server\'s limit');
+});
+
+test('a draft\'s sum changes with its text, title or meta, and not with what stays on this device', function () {
+  var a = Sync.sum(Sync.body(doc('d', 'One', { brief: 1 }), 'One'));
+  assert.equal(a, Sync.sum(Sync.body(doc('d', 'One', { brief: 1, historySnapshots: [9] }), 'One')));
+  assert.notEqual(a, Sync.sum(Sync.body(doc('d', 'One', { brief: 2 }), 'One')));
+  assert.notEqual(a, Sync.sum(Sync.body(doc('d', 'One', { brief: 1 }), 'One!')));
+  assert.match(a, /^[0-9a-z]+\.[0-9a-z]+\.[0-9a-z]+$/);
+});
+
+test('the books: one per person, read safely from storage, and a deleted draft is remembered for the server', function () {
+  assert.deepEqual(Sync.readBooks(null), {});
+  assert.deepEqual(Sync.readBooks('not json'), {});
+  assert.deepEqual(Sync.readBooks('[1]'), {});
+  var books = Sync.readBooks(JSON.stringify({ u1: { map: { d1: { id: 'S1', head: 'v1', sum: 's' } }, gone: [] }, u2: 'junk' }));
+  assert.equal(Sync.book(books, 'u1').map.d1.id, 'S1');
+  assert.deepEqual(Sync.book(books, 'u2'), { map: {}, gone: [] }, 'a damaged book starts again');
+  assert.equal(Sync.book(books, 'u3'), books.u3, 'a new person gets a book of their own');
+  assert.equal(Sync.forget(books, 'nope'), false, 'nothing to forget: nothing changes');
+  assert.equal(Sync.forget(books, 'd1'), true);
+  assert.deepEqual(books.u1, { map: {}, gone: ['S1'] });
+  assert.equal(Sync.mapped(books.u1, 'S1'), true, 'a draft on its way out is still known');
+});
+
+test('the first pass sends every draft but an untouched Welcome, and a second pass sends nothing', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var docs = [doc('d1', 'First'), doc('w', 'WELCOME'), doc('d2', 'Second', { brief: { goal: 'g' } })];
+  var run = await Sync.pass(s.api, book, local(docs, 'WELCOME'));
+  assert.equal(run.status, 'ok');
+  assert.equal(run.saved, 2);
+  assert.deepEqual(run.changes, []);
+  assert.deepEqual(Object.keys(book.map).sort(), ['d1', 'd2']);
+  assert.deepEqual(s.drafts[book.map.d2.id].meta, { brief: { goal: 'g' } });
+  s.calls.length = 0;
+  run = await Sync.pass(s.api, book, local(docs, 'WELCOME'));
+  assert.deepEqual(s.calls, ['GET /api/drafts'], 'nothing changed, so only the list is asked');
+  assert.equal(run.saved, 0);
+});
+
+test('an edit is saved on the version it was based on', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'First')]));
+  var head = book.map.d1.head;
+  await Sync.pass(s.api, book, local([doc('d1', 'First, better')]));
+  assert.equal(s.drafts[book.map.d1.id].text, 'First, better');
+  assert.notEqual(book.map.d1.head, head);
+});
+
+test('another device\'s edit comes back to be applied, and applying it keeps this device\'s Time-Lapse', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var docs = [doc('d1', 'First', { historySnapshots: ['t1'] })];
+  await Sync.pass(s.api, book, local(docs));
+  s.edit(book.map.d1.id, 'First, from the phone');
+  var run = await Sync.pass(s.api, book, local(docs));
+  assert.deepEqual(run.changes.map(function (c) { return c.type; }), ['update']);
+  var out = Sync.apply(book, docs, run.changes, helpers);
+  assert.equal(out.docs[0].id, 'd1');
+  assert.equal(out.docs[0].text, 'First, from the phone');
+  assert.deepEqual(out.docs[0].meta.historySnapshots, ['t1']);
+  assert.deepEqual(out.touched, ['d1']);
+  assert.deepEqual(out.kept, []);
+  assert.equal(docs[0].text, 'First', 'the page\'s array is left for the page to replace');
+  s.calls.length = 0;
+  await Sync.pass(s.api, book, local(out.docs));
+  assert.deepEqual(s.calls, ['GET /api/drafts'], 'what was fetched isn\'t sent back');
+});
+
+test('edited here and on another device: both versions are kept as drafts, and the next pass sends this one as new', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'Base')]));
+  var serverId = book.map.d1.id;
+  s.edit(serverId, 'Base, from the phone');
+  var docs = [doc('d1', 'Base, from the laptop'), doc('d2', 'Other')];
+  var run = await Sync.pass(s.api, book, local(docs));
+  assert.deepEqual(run.changes.map(function (c) { return c.type; }), ['conflict']);
+  var out = Sync.apply(book, docs, run.changes, helpers);
+  assert.deepEqual(out.docs.map(function (d) { return d.text; }), ['Base, from the laptop', 'Base, from the phone', 'Other']);
+  assert.equal(out.kept.length, 1);
+  assert.equal(book.map[out.docs[1].id].id, serverId, 'the fetched copy follows the server\'s draft');
+  assert.equal(book.map.d1, undefined, 'this device\'s version is no longer that draft');
+  await Sync.pass(s.api, book, local(out.docs));
+  var texts = Object.keys(s.drafts).map(function (id) { return s.drafts[id].text; }).sort();
+  assert.deepEqual(texts, ['Base, from the laptop', 'Base, from the phone', 'Other']);
+});
+
+test('a save refused as a conflict (another device saved in between) keeps both too', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'Base')]));
+  var api = Object.assign({}, s.api, {
+    post: function (route, body) {
+      s.edit(body.id, 'Sneaked in');
+      return s.api.post(route, body);
+    }
+  });
+  var docs = [doc('d1', 'Mine')];
+  var run = await Sync.pass(api, book, local(docs));
+  assert.deepEqual(run.changes.map(function (c) { return c.type; }), ['conflict']);
+  var out = Sync.apply(book, docs, run.changes, helpers);
+  assert.deepEqual(out.docs.map(function (d) { return d.text; }), ['Mine', 'Sneaked in']);
+});
+
+test('an edit made here while a pass fetched another device\'s is not overwritten: both are kept', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var docs = [doc('d1', 'Base')];
+  await Sync.pass(s.api, book, local(docs));
+  s.edit(book.map.d1.id, 'Phone');
+  var run = await Sync.pass(s.api, book, local(docs));
+  docs[0] = doc('d1', 'Typed meanwhile');
+  var out = Sync.apply(book, docs, run.changes, helpers);
+  assert.deepEqual(out.docs.map(function (d) { return d.text; }), ['Typed meanwhile', 'Phone']);
+});
+
+test('a draft fetched for a draft deleted here meanwhile is not brought back', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'Base')]));
+  s.edit(book.map.d1.id, 'Phone');
+  var run = await Sync.pass(s.api, book, local([doc('d1', 'Base')]));
+  Sync.forget({ u: book }, 'd1');
+  var out = Sync.apply(book, [], run.changes, helpers);
+  assert.deepEqual(out.docs, []);
+});
+
+test('drafts made on another device are fetched as new drafts here, once', async function () {
+  var s = fakeServer();
+  var phone = { map: {}, gone: [] };
+  await Sync.pass(s.api, phone, local([doc('p1', 'From the phone', { brief: { goal: 'x' } })]));
+  var book = { map: {}, gone: [] };
+  var docs = [doc('d1', 'Laptop')];
+  var run = await Sync.pass(s.api, book, local(docs));
+  assert.deepEqual(run.changes.map(function (c) { return c.type; }), ['add']);
+  var out = Sync.apply(book, docs, run.changes, helpers);
+  assert.deepEqual(out.docs.map(function (d) { return d.text; }), ['Laptop', 'From the phone']);
+  assert.deepEqual(out.docs[1].meta.brief, { goal: 'x' });
+  assert.deepEqual(Sync.apply(book, out.docs, run.changes, helpers).docs.length, 2, 'applied twice, it is still one draft');
+});
+
+test('a draft deleted on another device is kept here and sent again as a new draft', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var docs = [doc('d1', 'Keep me')];
+  await Sync.pass(s.api, book, local(docs));
+  var old = book.map.d1.id;
+  delete s.drafts[old];
+  var run = await Sync.pass(s.api, book, local(docs));
+  assert.equal(run.saved, 1);
+  assert.notEqual(book.map.d1.id, old);
+  assert.equal(s.drafts[book.map.d1.id].text, 'Keep me');
+});
+
+test('a draft deleted on the server between the list and the save is sent again as new', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'One')]));
+  var api = Object.assign({}, s.api, {
+    post: function (route, body) {
+      if (body.id) delete s.drafts[body.id];
+      return s.api.post(route, body);
+    }
+  });
+  await Sync.pass(api, book, local([doc('d1', 'Two')]));
+  assert.deepEqual(Object.keys(s.drafts).map(function (id) { return s.drafts[id].text; }), ['Two']);
+});
+
+test('a draft deleted here is deleted on the server, even when that waits for the next pass', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'Bin me'), doc('d2', 'Keep')]));
+  Sync.forget({ me: book }, 'd1');
+  s.setDown(true);
+  var run = await Sync.pass(s.api, book, local([doc('d2', 'Keep')]));
+  assert.equal(run.status, 'offline');
+  assert.equal(book.gone.length, 1, 'still to do');
+  s.setDown(false);
+  run = await Sync.pass(s.api, book, local([doc('d2', 'Keep')]));
+  assert.equal(run.status, 'ok');
+  assert.deepEqual(book.gone, []);
+  assert.deepEqual(Object.keys(s.drafts).map(function (id) { return s.drafts[id].text; }), ['Keep']);
+  book.gone.push('already-gone');
+  await Sync.pass(s.api, book, []);
+  assert.deepEqual(book.gone, [], 'gone already is done');
+});
+
+test('a deletion the server refuses is tried again later', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: ['S9'] };
+  s.refuse('DELETE /api/drafts/draft', { status: 500, json: null });
+  var run = await Sync.pass(s.api, book, []);
+  assert.equal(run.status, 'ok');
+  assert.deepEqual(book.gone, ['S9']);
+});
+
+test('signed out on the server (a 401 anywhere) stops the pass and says so', async function () {
+  var s = fakeServer();
+  s.setSignedOut(true);
+  var run = await Sync.pass(s.api, { map: {}, gone: [] }, local([doc('d1', 'x')]));
+  assert.equal(run.status, 'signedOut');
+  s.setSignedOut(false);
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'x')]));
+  s.refuse('POST /api/drafts', { status: 401, json: { error: 'not_signed_in' } });
+  run = await Sync.pass(s.api, book, local([doc('d1', 'y'), doc('d2', 'z')]));
+  assert.equal(run.status, 'signedOut');
+  book.gone.push('S1');
+  s.setSignedOut(true);
+  assert.equal((await Sync.pass(s.api, book, [])).status, 'signedOut');
+});
+
+test('offline or a broken list: nothing is lost and the pass says why', async function () {
+  var s = fakeServer();
+  s.setDown(true);
+  assert.equal((await Sync.pass(s.api, { map: {}, gone: [] }, local([doc('d1', 'x')]))).status, 'offline');
+  s.setDown(false);
+  s.refuse('GET /api/drafts', { status: 500, json: null });
+  assert.equal((await Sync.pass(s.api, { map: {}, gone: [] }, [])).status, 'failed');
+  s.refuse('GET /api/drafts', { status: 200, json: { drafts: 'no' } });
+  assert.equal((await Sync.pass(s.api, { map: {}, gone: [] }, [])).status, 'failed');
+});
+
+test('a draft the server won\'t take (too large) is counted and stays here; the rest go on', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var api = Object.assign({}, s.api, {
+    post: function (route, body) {
+      return body.text === 'huge' ? Promise.resolve({ status: 413, json: { error: 'too_large' } }) : s.api.post(route, body);
+    }
+  });
+  var run = await Sync.pass(api, book, local([doc('d1', 'huge'), doc('d2', 'fine')]));
+  assert.equal(run.failed, 1);
+  assert.equal(run.saved, 1);
+  assert.equal(book.map.d1, undefined);
+  await Sync.pass(s.api, book, local([doc('d2', 'fine, edited')]));
+  run = await Sync.pass(api, book, local([doc('d2', 'huge')]));
+  assert.equal(run.failed, 1, 'a refused edit stays here too');
+});
+
+test('a draft that can\'t be fetched is counted, and tried again next pass', async function () {
+  var s = fakeServer();
+  var phone = { map: {}, gone: [] };
+  await Sync.pass(s.api, phone, local([doc('p1', 'Phone')]));
+  s.refuse('GET /api/drafts/draft', { status: 500, json: null });
+  var run = await Sync.pass(s.api, { map: {}, gone: [] }, []);
+  assert.equal(run.failed, 1);
+  assert.deepEqual(run.changes, []);
+  s.refuse('GET /api/drafts/draft', { status: 401, json: null });
+  assert.equal((await Sync.pass(s.api, { map: {}, gone: [] }, [])).status, 'signedOut');
+});
+
+test('what the account says after a pass', function () {
+  var at = new Date(2026, 11, 13, 9, 5);
+  assert.equal(Sync.message({ status: 'ok', failed: 0 }, at), 'Drafts synced at 09:05.');
+  assert.equal(Sync.message({ status: 'ok', failed: 2 }, new Date(2026, 11, 13, 14, 30)), 'Drafts synced at 14:30. 2 couldn’t be saved to the server; they stay on this device.');
+  assert.match(Sync.message({ status: 'offline' }, at), /^Offline: your drafts are saved on this device/);
+  assert.match(Sync.message({ status: 'failed' }, at), /safe on this device/);
+  assert.match(Sync.message({ status: 'signedOut' }, at), /signed out/);
+});
