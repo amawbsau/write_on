@@ -15,12 +15,28 @@ var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
 
-function open(server, url) {
+/** The browser's passkeys: `passkey.fail` names the error `create` rejects with, else it makes one. */
+function stubPasskeys(win, passkey) {
+  win.PublicKeyCredential = { parseCreationOptionsFromJSON: function (j) { return j; }, parseRequestOptionsFromJSON: function (j) { return j; } };
+  Object.defineProperty(win.navigator, 'credentials', {
+    configurable: true,
+    value: {
+      create: function (options) {
+        passkey.asked.push(options);
+        if (passkey.fail) return Promise.reject(Object.assign(new Error('x'), { name: passkey.fail }));
+        return Promise.resolve({ toJSON: function () { return { made: true }; } });
+      }
+    }
+  });
+}
+
+function open(server, url, passkey) {
   var dom = appDom.openApp({
     url: url || 'http://localhost/',
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;
+      if (passkey) stubPasskeys(win, passkey);
     }
   });
   var win = dom.window;
@@ -62,6 +78,44 @@ test('signed in, the settings list the passkeys by dates and link the export; Ba
   await click(ctx, 'accountSettingsBackBtn');
   assert.deepEqual(view(ctx), ['signedIn']);
   assert.equal(ctx.doc.activeElement, $(ctx, 'accountSettingsBtn'));
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a passkey is added on this device, and the list then has it; the first can then be removed', async function () {
+  var server = fakeServer(WRITER);
+  server.passkeys = [server.passkeys[0]];
+  var passkey = { asked: [], fail: null };
+  var ctx = open(server, null, passkey);
+  await ready(ctx);
+  await openSettings(ctx);
+  assert.equal(ctx.doc.querySelectorAll('[data-remove-passkey]').length, 0, 'the only passkey stays');
+  assert.match(ctx.doc.querySelector('[data-account-view="settings"]').textContent, /another device or password manager/);
+  await click(ctx, 'accountAddPasskeyBtn');
+  assert.equal(passkey.asked.length, 1);
+  assert.equal(passkey.asked[0].publicKey.challenge, 'Y2hhbGxlbmdl');
+  assert.deepEqual(server.passkeys[1].response, { made: true });
+  assert.match(status(ctx), /Passkey added/);
+  var rows = Array.prototype.map.call(ctx.doc.querySelectorAll('#accountPasskeys li span'), function (s) { return s.textContent; });
+  assert.equal(rows.length, 2);
+  assert.match(rows[1], /^Passkey 2: .*not used yet$/);
+  assert.ok(ctx.doc.querySelector('[data-remove-passkey="cred-one"]'), 'the first can now be removed');
+  assert.equal($(ctx, 'accountAddPasskeyBtn').disabled, false);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('adding a passkey: a cancel says nothing, and a browser without passkeys says so', async function () {
+  var server = fakeServer(WRITER);
+  var passkey = { asked: [], fail: 'NotAllowedError' };
+  var ctx = open(server, null, passkey);
+  await ready(ctx);
+  await openSettings(ctx);
+  await click(ctx, 'accountAddPasskeyBtn');
+  assert.equal(status(ctx), '', 'cancelled by the person: no error');
+  assert.equal(server.passkeys.length, 2);
+  assert.equal($(ctx, 'accountAddPasskeyBtn').disabled, false);
+  passkey.fail = 'NotSupportedError';
+  await click(ctx, 'accountAddPasskeyBtn');
+  assert.match(status(ctx), /can.t use passkeys/);
   await appDom.closeApp(ctx.dom);
 });
 
