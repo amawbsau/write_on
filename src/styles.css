@@ -4082,6 +4082,8 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-jargon: #9a3f8c;
   --wo-lens-compare: #3f6f8f;
   --wo-lens-point: #8a5a00;
+  --wo-lens-vague: #6b4fa0;
+  --wo-lens-end: #2f7a4f;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -4106,6 +4108,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-jargon: #e08ad0;
   --wo-lens-compare: #7fb4d8;
   --wo-lens-point: #e0b060;
+  --wo-lens-vague: #b9a2e8;
+  --wo-lens-end: #7fd0a0;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -4129,6 +4133,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-point { --wo-lens: var(--wo-lens-point); }
+.wo-lens-vague { --wo-lens: var(--wo-lens-vague); }
+.wo-lens-end { --wo-lens: var(--wo-lens-end); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }

@@ -4,7 +4,9 @@
  * its headings, each paragraph's first sentence, the bold text and the last line. And the brief's
  * one thing, asked of the opening paragraph (does its first sentence say it?) and of each section's
  * heading and first sentence (does it touch it?), with a slow start ("In today's world", "We are
- * delighted to") asked for the point instead.
+ * delighted to") asked for the point instead. And a strong end (CM6): the last paragraph asked for
+ * the next step when it ends weakly ("don't hesitate", "any questions", "learn more"), after the
+ * peak-end rule, and for the brief's call to action when it doesn't ask for it.
  *
  * "Touches the one thing" is a shared word that carries meaning, whatever its ending (warm, warmer,
  * warmth): a loose measure on purpose, so a section that says the point in other words is asked,
@@ -43,6 +45,9 @@
   ].join('|') + ')\\b', 'i');
 
   var CUT = 80;
+
+  /** Endings that leave the reader with no next step. */
+  var WEAK_END = /\b(?:don['’]t hesitate|do not hesitate|any questions|learn more|find out more|feel free|get in touch|thanks for reading|thank you for reading|in conclusion|to sum up|to conclude|watch this space|stay tuned|more to come|click here)\b/gi;
 
   /** A word without its common endings: warmer, warmth and warm meet at "warm". */
   function stem(word) {
@@ -208,6 +213,32 @@
     return found;
   }
 
+  function quotedAsk(text) {
+    var c = cut(text);
+    return '“' + c + '”' + (/[.!?…]$/.test(c) ? ' ' : '. ');
+  }
+
+  /**
+   * A strong end (CM6): the last paragraph's findings, { kind: 'ending', blockId, words, questions },
+   * one card: its weak phrases asked for the next step, and the brief's call to action asked for
+   * when the paragraph shares no word with it. blocks are [{ id, type, text }], plain.
+   */
+  function ending(blocks, callToAction) {
+    var body = blocks.filter(isBody);
+    if (!body.length) return [];
+    var last = body[body.length - 1];
+    var questions = [];
+    var weak = String(last.text).match(WEAK_END) || [];
+    if (weak.length) {
+      questions.push(weak.map(function (w) { return '“' + w + '”'; }).join(', ') +
+        ': a weak ending. What is the next step for the reader, and when? The last thing they read is what they remember.');
+    }
+    if (meaningful(callToAction).length && !overlap(callToAction, last.text).length) {
+      questions.push('Your call to action isn’t in the last paragraph: ' + quotedAsk(callToAction) + 'Does the ending ask for it?');
+    }
+    return questions.length ? [{ kind: 'ending', blockId: last.id, words: last.text.trim(), questions: questions }] : [];
+  }
+
   /** The brief's one thing in one sentence: a note when it runs to more. */
   function oneSentence(oneThing) {
     var n = sentencesOf(String(oneThing || '')).length;
@@ -217,6 +248,7 @@
   var WriteOnSkim = {
     view: view,
     check: check,
+    ending: ending,
     overlap: overlap,
     oneSentence: oneSentence
   };

@@ -7283,6 +7283,16 @@
     return Skim.check(plainBlocks(doc), oneThing);
   }
 
+  /** The vague words (src/marketing-checks.js, CM6), headings left out. */
+  function vagueFound(doc) {
+    return Marketing.vague(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
+  function endingFound(doc, callToAction) {
+    return Skim.ending(plainBlocks(doc), callToAction);
+  }
+
   /** The headings' ids, part of the name of a lens report that leaves headings out. */
   function headingKey(doc) {
     return doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
@@ -7357,8 +7367,10 @@
       var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
       lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
       lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
-      var oneThing = Brief.forChecks(doc.meta).oneThing;
-      lenses.point = craftLensReport('point ' + headings + ' ' + oneThing, doc, function () { return pointFound(doc, oneThing); });
+      var brief = Brief.forChecks(doc.meta);
+      lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
+      lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
+      lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
@@ -8551,7 +8563,14 @@
 
   var SKIM_LABELS = { bold: 'Bold', last: 'Last line' };
 
-  /** One line of the skim: a button that goes to its paragraph, with its point-first questions under it. */
+  /** The questions under a line of the skim: point first under a first sentence, the ending under the last line. */
+  function skimAsked(item, point) {
+    if (item.kind === 'first' && point.asked[item.blockId]) return point.asked[item.blockId];
+    var isLast = item.kind === 'last' || item.last;
+    return isLast ? point.ended[item.blockId] : null;
+  }
+
+  /** One line of the skim: a button that goes to its paragraph, with its questions under it. */
   function skimItem(item, asked) {
     var li = document.createElement('li');
     li.className = 'wo-skim-item wo-skim-' + item.kind + (item.level ? ' wo-skim-level-' + item.level : '');
@@ -8564,7 +8583,7 @@
     btn.appendChild(document.createTextNode(item.text));
     btn.addEventListener('click', function () { skimTo(item.blockId); });
     li.appendChild(btn);
-    if (asked && item.kind === 'first') {
+    if (asked) {
       li.classList.add('is-asked');
       asked.questions.forEach(function (q) { li.appendChild(skimLine('p', 'wo-skim-ask', q)); });
     }
@@ -8574,10 +8593,12 @@
   /** The one thing, and the questions keyed by paragraph, only while the draft has the checks on. */
   function skimPoint(doc) {
     var brief = Brief.forChecks(doc.meta);
-    if (!brief) return { asked: {}, oneThing: '' };
+    if (!brief) return { asked: {}, ended: {}, oneThing: '' };
     var asked = {};
     pointFound(doc, brief.oneThing).forEach(function (f) { asked[f.blockId] = f; });
-    return { asked: asked, oneThing: brief.oneThing };
+    var ended = {};
+    endingFound(doc, brief.callToAction).forEach(function (f) { ended[f.blockId] = f; });
+    return { asked: asked, ended: ended, oneThing: brief.oneThing };
   }
 
   /** Draw Skim view from the open draft: the title, the one thing (checks on), then the skim. */
@@ -8596,7 +8617,7 @@
     }
     var list = document.createElement('ol');
     list.className = 'wo-skim-list';
-    skim.items.forEach(function (item) { list.appendChild(skimItem(item, point.asked[item.blockId])); });
+    skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
     box.appendChild(list);
     if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
   }

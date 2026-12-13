@@ -199,3 +199,37 @@ test('the one thing in one sentence: more than one is asked to be one', function
   assert.equal(Skim.oneSentence(''), '');
   assert.equal(Skim.oneSentence('Warm homes. Low bills. Fresh air.'), 'Your one thing runs to 3 sentences. Can you say it in one?');
 });
+
+// A strong end (issue #42, slice CM6): the last paragraph is asked for the next step when it ends
+// weakly ("don't hesitate", "any questions", "learn more"), after the peak-end rule, and checked
+// for the brief's call to action.
+
+var CTA = 'Book a visit to the house in Leeds.';
+
+test('a weak ending is asked for the next step', function () {
+  var found = Skim.ending(blocks(['Our homes are warm.', 'If you have any questions, don’t hesitate to contact us.']), '');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].kind, 'ending');
+  assert.equal(found[0].blockId, 'b1');
+  assert.equal(found[0].words, 'If you have any questions, don’t hesitate to contact us.');
+  assert.deepEqual(found[0].questions, [
+    '“any questions”, “don’t hesitate”: a weak ending. What is the next step for the reader, and when? The last thing they read is what they remember.'
+  ]);
+  ['Click here to learn more.', 'Feel free to get in touch.', 'Thanks for reading!', 'Watch this space.'].forEach(function (text) {
+    assert.equal(Skim.ending(blocks([text]), '').length, 1, text);
+  });
+});
+
+test('a strong ending is left alone, and only the last paragraph is read', function () {
+  assert.deepEqual(Skim.ending(blocks(['Any questions, ask.', 'Book a visit before March: two places are left.']), ''), []);
+  assert.deepEqual(Skim.ending(blocks(['Warm homes.', { type: 'h2', text: 'Learn more' }]), ''), [], 'a heading is not the ending');
+  assert.deepEqual(Skim.ending([], CTA), []);
+});
+
+test('an ending that doesn’t ask for the brief’s call to action is asked to', function () {
+  var found = Skim.ending(blocks(['Our homes are warm.', 'We hope you enjoyed the story.']), CTA);
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0].questions, ['Your call to action isn’t in the last paragraph: “Book a visit to the house in Leeds.” Does the ending ask for it?']);
+  assert.deepEqual(Skim.ending(blocks(['Our homes are warm.', 'Come and visit it on an open day.']), CTA), [], 'the same ask in other words');
+  assert.deepEqual(Skim.ending(blocks(['Warm.', 'Learn more on an open day visit.']), CTA)[0].questions.length, 1, 'a weak phrase in a paragraph that asks for it');
+});

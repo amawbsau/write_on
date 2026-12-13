@@ -531,3 +531,29 @@ test('the point’s findings are one card a paragraph, with every question, befo
   assert.equal(Lab.legend(['point'])[0].className, 'wo-lens-point');
   assert.match(Lab.legend(['point'])[0].text, /^Point first/);
 });
+
+// Specific, and a strong end (issue #42, slice CM6): vague words are one card a paragraph naming
+// each word, and a phrase-list card on the same words gives way to it; the weak ending is its own
+// lens, one card for the last paragraph with its questions.
+
+var VAGUE = [
+  { kind: 'vague', blockId: 'p1', index: 0, words: 'a number of', question: '“a number of”: how much, how many, or what exactly? Give the number or the telling detail.' },
+  { kind: 'vague', blockId: 'p1', index: 30, words: 'significantly', question: '“significantly”: how much, how many, or what exactly? Give the number or the telling detail.' }
+];
+
+test('a paragraph’s vague words are one card, and the phrase lists’ card on the same words gives way', function () {
+  var phrase = { kind: 'phrase', list: 'wordy', blockId: 'p1', index: 0, words: 'a number of', question: '“a number of”: wordy.' };
+  var list = Lab.worthALook(Lab.collect({ vague: VAGUE, phrases: [phrase] }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['vague:vague']);
+  assert.equal(list[0].description, '“a number of”, “significantly”: how much, how many, or what exactly? Give the number or the telling detail.');
+  assert.match(Lab.legend(['vague'])[0].text, /^Specific/);
+  assert.equal(Lab.legend(['vague'])[0].className, 'wo-lens-vague');
+});
+
+test('the weak ending is one card with its questions', function () {
+  var ending = [{ kind: 'ending', blockId: 'p3', words: 'Any questions?', questions: ['A weak ending.', 'Your call to action is missing.'] }];
+  var list = Lab.worthALook(Lab.collect({ end: ending }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.blockId; }), ['end:ending:p3']);
+  assert.equal(list[0].description, 'A weak ending. Your call to action is missing.');
+  assert.match(Lab.legend(['end'])[0].text, /^A strong end/);
+});

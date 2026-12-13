@@ -4296,6 +4296,8 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-jargon: #9a3f8c;
   --wo-lens-compare: #3f6f8f;
   --wo-lens-point: #8a5a00;
+  --wo-lens-vague: #6b4fa0;
+  --wo-lens-end: #2f7a4f;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -4320,6 +4322,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-jargon: #e08ad0;
   --wo-lens-compare: #7fb4d8;
   --wo-lens-point: #e0b060;
+  --wo-lens-vague: #b9a2e8;
+  --wo-lens-end: #7fd0a0;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -4343,6 +4347,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
 .wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-point { --wo-lens: var(--wo-lens-point); }
+.wo-lens-vague { --wo-lens: var(--wo-lens-vague); }
+.wo-lens-end { --wo-lens: var(--wo-lens-end); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
@@ -19341,6 +19347,10 @@ html.wo-mode-skim .wo-page-footer-actions {
  *
  * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
  *
+ * Specific (CM6): a vague word ("significantly", "excellent", "many", "highly experienced", "a
+ * number of") is asked for the number or the telling detail, after Ogilvy; a figure in the same
+ * sentence answers it.
+ *
  * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
  * matcher (WriteOnPhraseLists.find), with this module's lists in its shape. Pure: src/app.js reads
  * the draft and draws the cards and the meter.
@@ -19499,6 +19509,65 @@ html.wo-mode-skim .wo-page-footer-actions {
     return out;
   }
 
+  /** Vague words: the list in the phrase lists' shape, matched by their matcher. */
+  var VAGUE = [{
+    id: 'vague', label: 'Vague words', ask: vagueQuestion,
+    entries: [{
+      source: 'write-on',
+      phrases: 'significantly|significant|substantially|substantial|considerably|considerable|dramatically|' +
+        'dramatic|greatly|hugely|massively|vastly|excellent|exceptional|outstanding|superb|fantastic|amazing|' +
+        'high quality|high-quality|top quality|top-quality|first class|first-class|highly experienced|' +
+        'very experienced|extensive experience|wealth of experience|highly skilled|highly qualified|many|' +
+        'a great many|numerous|countless|several|various|a number of|a range of|a variety of|a lot of|lots of|' +
+        'plenty of|a large number of|a great deal of|much warmer|much better|much cheaper|much lower|much higher|' +
+        'much quieter|far better|far lower|far warmer|far cheaper|state of the art|state-of-the-art|' +
+        'cutting edge|cutting-edge'
+    }]
+  }];
+
+  /** The question for a vague word. */
+  function vagueQuestion(words) {
+    return '“' + words + '”: how much, how many, or what exactly? Give the number or the telling detail.';
+  }
+
+  /** A number, in figures or in words, that makes a sentence specific. */
+  var NUMBER = new RegExp('\\d|\\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|' +
+    'fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen|half)\\b', 'i');
+
+  /** "how many", "many thanks": not vague. */
+  var NOT_VAGUE_BEFORE = /\b(?:how|so|too)\s+$/i;
+  var NOT_VAGUE_AFTER = /^\s+thanks\b/i;
+
+  function isOrdinary(f, text) {
+    if (!/^many$/i.test(f.words)) return false;
+    return NOT_VAGUE_BEFORE.test(text.slice(0, f.index)) || NOT_VAGUE_AFTER.test(text.slice(f.index + f.words.length));
+  }
+
+  function vagueIn(para, blank) {
+    var text = blank(String(para.text));
+    var list = sentences(text);
+    return PhraseLists.find([{ id: para.id, text: text }], { lists: VAGUE }).filter(function (f) {
+      var s = list.filter(function (x) { return f.index >= x.start && f.index < x.end; })[0];
+      return !isOrdinary(f, text) && !NUMBER.test(s.text);
+    }).map(function (f) {
+      return { kind: 'vague', blockId: para.id, index: f.index, words: f.words, question: vagueQuestion(f.words) };
+    });
+  }
+
+  /**
+   * The vague words in paragraphs ({ id, text }, plain text, in the page's order), less those in a
+   * sentence with a number (issue #42, CM6). options: unquote, a function that blanks quotations
+   * out. Each: { kind: 'vague', blockId, index, words (as written), question }.
+   */
+  function vague(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(vagueIn(para, blank));
+    });
+    return out;
+  }
+
   var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
   var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
 
@@ -19539,6 +19608,9 @@ html.wo-mode-skim .wo-page-footer-actions {
     benefits: benefits,
     comparisons: comparisons,
     compareQuestion: compareQuestion,
+    VAGUE: VAGUE,
+    vague: vague,
+    vagueQuestion: vagueQuestion,
     youAndWe: youAndWe,
     meter: meter
   };
@@ -20181,7 +20253,9 @@ html.wo-mode-skim .wo-page-footer-actions {
  * its headings, each paragraph's first sentence, the bold text and the last line. And the brief's
  * one thing, asked of the opening paragraph (does its first sentence say it?) and of each section's
  * heading and first sentence (does it touch it?), with a slow start ("In today's world", "We are
- * delighted to") asked for the point instead.
+ * delighted to") asked for the point instead. And a strong end (CM6): the last paragraph asked for
+ * the next step when it ends weakly ("don't hesitate", "any questions", "learn more"), after the
+ * peak-end rule, and for the brief's call to action when it doesn't ask for it.
  *
  * "Touches the one thing" is a shared word that carries meaning, whatever its ending (warm, warmer,
  * warmth): a loose measure on purpose, so a section that says the point in other words is asked,
@@ -20220,6 +20294,9 @@ html.wo-mode-skim .wo-page-footer-actions {
   ].join('|') + ')\\b', 'i');
 
   var CUT = 80;
+
+  /** Endings that leave the reader with no next step. */
+  var WEAK_END = /\b(?:don['’]t hesitate|do not hesitate|any questions|learn more|find out more|feel free|get in touch|thanks for reading|thank you for reading|in conclusion|to sum up|to conclude|watch this space|stay tuned|more to come|click here)\b/gi;
 
   /** A word without its common endings: warmer, warmth and warm meet at "warm". */
   function stem(word) {
@@ -20385,6 +20462,32 @@ html.wo-mode-skim .wo-page-footer-actions {
     return found;
   }
 
+  function quotedAsk(text) {
+    var c = cut(text);
+    return '“' + c + '”' + (/[.!?…]$/.test(c) ? ' ' : '. ');
+  }
+
+  /**
+   * A strong end (CM6): the last paragraph's findings, { kind: 'ending', blockId, words, questions },
+   * one card: its weak phrases asked for the next step, and the brief's call to action asked for
+   * when the paragraph shares no word with it. blocks are [{ id, type, text }], plain.
+   */
+  function ending(blocks, callToAction) {
+    var body = blocks.filter(isBody);
+    if (!body.length) return [];
+    var last = body[body.length - 1];
+    var questions = [];
+    var weak = String(last.text).match(WEAK_END) || [];
+    if (weak.length) {
+      questions.push(weak.map(function (w) { return '“' + w + '”'; }).join(', ') +
+        ': a weak ending. What is the next step for the reader, and when? The last thing they read is what they remember.');
+    }
+    if (meaningful(callToAction).length && !overlap(callToAction, last.text).length) {
+      questions.push('Your call to action isn’t in the last paragraph: ' + quotedAsk(callToAction) + 'Does the ending ask for it?');
+    }
+    return questions.length ? [{ kind: 'ending', blockId: last.id, words: last.text.trim(), questions: questions }] : [];
+  }
+
   /** The brief's one thing in one sentence: a note when it runs to more. */
   function oneSentence(oneThing) {
     var n = sentencesOf(String(oneThing || '')).length;
@@ -20394,6 +20497,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   var WriteOnSkim = {
     view: view,
     check: check,
+    ending: ending,
     overlap: overlap,
     oneSentence: oneSentence
   };
@@ -21293,6 +21397,18 @@ html.wo-mode-skim .wo-page-footer-actions {
         return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
       }
     },
+    vague: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return quoted(f.matches) + ': how much, how many, or what exactly? Give the number or the telling detail.'; }
+    },
+    ending: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     point: {
       rank: 1,
       remedy: REMEDIES.show,
@@ -21392,6 +21508,8 @@ html.wo-mode-skim .wo-page-footer-actions {
     { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
     { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
     { id: 'point', legend: 'Point first: an opening or a section that doesn’t lead with your one thing' },
+    { id: 'vague', legend: 'Specific: vague words that want the number or the telling detail' },
+    { id: 'end', legend: 'A strong end: a weak last paragraph, or the brief’s call to action missing' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -21471,6 +21589,16 @@ html.wo-mode-skim .wo-page-footer-actions {
     return { lens: 'point', kind: 'point', blockId: p.blockId, match: p.words, severity: 'info', question: p.questions.join(' ') };
   }
 
+  /** A vague word (WriteOnMarketingChecks.vague, CM6). */
+  function fromVague(v) {
+    return { lens: 'vague', kind: 'vague', blockId: v.blockId, match: v.words, severity: 'info', question: v.question };
+  }
+
+  /** The weak ending (WriteOnSkim.ending, CM6): its questions on one line. */
+  function fromEnding(e) {
+    return { lens: 'end', kind: 'ending', blockId: e.blockId, match: e.words, severity: 'info', question: e.questions.join(' ') };
+  }
+
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -21518,7 +21646,9 @@ html.wo-mode-skim .wo-page-footer-actions {
    * CM4: one card a paragraph) and the figures with nothing to compare them with
    * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
    * about, whose question gains "compared with what?") and the point first findings
-   * (WriteOnSkim.check, CM5: one card a paragraph) and the rhythm view's repeated openers
+   * (WriteOnSkim.check, CM5: one card a paragraph) and the vague words (WriteOnMarketingChecks.vague,
+   * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
+   * (WriteOnSkim.ending, CM6: one card) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -21536,14 +21666,15 @@ html.wo-mode-skim .wo-page-footer-actions {
     });
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var claims = each(lenses, 'claims', fromClaim);
-    var said = lab.concat(style, claims);
+    var vague = each(lenses, 'vague', fromVague);
+    var said = lab.concat(style, claims, vague);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'point', fromPoint), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds'];
@@ -33003,6 +33134,16 @@ html.wo-mode-skim .wo-page-footer-actions {
     return Skim.check(plainBlocks(doc), oneThing);
   }
 
+  /** The vague words (src/marketing-checks.js, CM6), headings left out. */
+  function vagueFound(doc) {
+    return Marketing.vague(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+  }
+
+  /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
+  function endingFound(doc, callToAction) {
+    return Skim.ending(plainBlocks(doc), callToAction);
+  }
+
   /** The headings' ids, part of the name of a lens report that leaves headings out. */
   function headingKey(doc) {
     return doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
@@ -33077,8 +33218,10 @@ html.wo-mode-skim .wo-page-footer-actions {
       var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
       lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
       lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
-      var oneThing = Brief.forChecks(doc.meta).oneThing;
-      lenses.point = craftLensReport('point ' + headings + ' ' + oneThing, doc, function () { return pointFound(doc, oneThing); });
+      var brief = Brief.forChecks(doc.meta);
+      lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
+      lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
+      lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
@@ -34271,7 +34414,14 @@ html.wo-mode-skim .wo-page-footer-actions {
 
   var SKIM_LABELS = { bold: 'Bold', last: 'Last line' };
 
-  /** One line of the skim: a button that goes to its paragraph, with its point-first questions under it. */
+  /** The questions under a line of the skim: point first under a first sentence, the ending under the last line. */
+  function skimAsked(item, point) {
+    if (item.kind === 'first' && point.asked[item.blockId]) return point.asked[item.blockId];
+    var isLast = item.kind === 'last' || item.last;
+    return isLast ? point.ended[item.blockId] : null;
+  }
+
+  /** One line of the skim: a button that goes to its paragraph, with its questions under it. */
   function skimItem(item, asked) {
     var li = document.createElement('li');
     li.className = 'wo-skim-item wo-skim-' + item.kind + (item.level ? ' wo-skim-level-' + item.level : '');
@@ -34284,7 +34434,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     btn.appendChild(document.createTextNode(item.text));
     btn.addEventListener('click', function () { skimTo(item.blockId); });
     li.appendChild(btn);
-    if (asked && item.kind === 'first') {
+    if (asked) {
       li.classList.add('is-asked');
       asked.questions.forEach(function (q) { li.appendChild(skimLine('p', 'wo-skim-ask', q)); });
     }
@@ -34294,10 +34444,12 @@ html.wo-mode-skim .wo-page-footer-actions {
   /** The one thing, and the questions keyed by paragraph, only while the draft has the checks on. */
   function skimPoint(doc) {
     var brief = Brief.forChecks(doc.meta);
-    if (!brief) return { asked: {}, oneThing: '' };
+    if (!brief) return { asked: {}, ended: {}, oneThing: '' };
     var asked = {};
     pointFound(doc, brief.oneThing).forEach(function (f) { asked[f.blockId] = f; });
-    return { asked: asked, oneThing: brief.oneThing };
+    var ended = {};
+    endingFound(doc, brief.callToAction).forEach(function (f) { ended[f.blockId] = f; });
+    return { asked: asked, ended: ended, oneThing: brief.oneThing };
   }
 
   /** Draw Skim view from the open draft: the title, the one thing (checks on), then the skim. */
@@ -34316,7 +34468,7 @@ html.wo-mode-skim .wo-page-footer-actions {
     }
     var list = document.createElement('ol');
     list.className = 'wo-skim-list';
-    skim.items.forEach(function (item) { list.appendChild(skimItem(item, point.asked[item.blockId])); });
+    skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
     box.appendChild(list);
     if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
   }

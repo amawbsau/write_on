@@ -173,3 +173,55 @@ test('the shortcut’s cycle takes in Skim while it is on', async function () {
   assert.equal(ctx.App.getViewMode(), 'write');
   await appDom.closeApp(ctx.dom);
 });
+
+// Specific, and a strong end (issue #42, slice CM6): with the checks on, a vague word is asked for
+// the number or the telling detail and a weak last paragraph for the next step and the brief's
+// call to action, in the Lab and, for the ending, under Skim view's last line. Off, nothing shows.
+
+var VAGUE_END = [
+  ['p', 'A Passivhaus retrofit keeps the house warm, and the bills fall significantly.'],
+  ['p', 'If you have any questions, don’t hesitate to contact us.']
+];
+
+function vagueDraft(id, meta) {
+  return {
+    id: id, title: 'Vague', updatedAt: 2, overflow: [], meta: meta || {},
+    blocks: VAGUE_END.map(function (b, i) { return { id: id + '-b' + i, type: b[0], variants: [b[1]], activeVariant: 0 }; })
+  };
+}
+
+function cards(ctx, lens) {
+  if (byId(ctx, 'labDrawer').classList.contains('wo-hidden')) byId(ctx, 'labToggleBtn').click();
+  return Array.prototype.slice.call(byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="' + lens + '"]'));
+}
+
+test('with the checks off, vague words and a weak ending show nothing', async function () {
+  var ctx = open([vagueDraft('doc-a')], { skimView: true });
+  assert.deepEqual(cards(ctx, 'vague'), []);
+  assert.deepEqual(cards(ctx, 'end'), []);
+  assert.doesNotMatch(byId(ctx, 'labFindingsList').textContent, /telling detail|weak ending/);
+  ctx.App.setViewMode('skim');
+  assert.deepEqual(asked(ctx), []);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('turned on, a vague word and a weak ending are asked, with the brief’s call to action', async function () {
+  var meta = { clearWriting: true, brief: { oneThing: ONE_THING, callToAction: 'Book a visit to the house in Leeds.' } };
+  var ctx = open([vagueDraft('doc-a', meta)], { skimView: true });
+  var vague = cards(ctx, 'vague');
+  assert.equal(vague.length, 1);
+  assert.match(vague[0].textContent, /“significantly”: how much, how many, or what exactly\? Give the number or the telling detail\./);
+  var end = cards(ctx, 'end');
+  assert.equal(end.length, 1);
+  assert.match(end[0].textContent, /“any questions”, “don’t hesitate”: a weak ending\. What is the next step for the reader, and when\?/);
+  assert.match(end[0].textContent, /Your call to action isn’t in the last paragraph: “Book a visit to the house in Leeds\.” Does the ending ask for it\?/);
+  assert.ok(byId(ctx, 'labLensLegend').querySelector('[data-lens="vague"]'));
+  assert.ok(byId(ctx, 'labLensLegend').querySelector('[data-lens="end"]'));
+
+  ctx.App.setViewMode('skim');
+  var last = byId(ctx, 'skimView').querySelector('.wo-skim-item.is-asked .wo-skim-go[data-block-id="doc-a-b1"]');
+  assert.ok(last, 'the last line carries the ending’s questions');
+  assert.equal(last.querySelector('.wo-skim-label').textContent, 'Last line');
+  assert.equal(asked(ctx).length, 2, 'the weak ending and the call to action; the opening says the point');
+  await appDom.closeApp(ctx.dom);
+});

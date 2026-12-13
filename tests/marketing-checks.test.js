@@ -178,3 +178,42 @@ test('false alarms: a change by a share, a share of something, a range and a tem
   });
   assert.deepEqual(compared('Measured airtightness was 0.42 ACH at completion.'), ['0.42 ACH'], 'a measured figure still needs a yardstick');
 });
+
+// Specific (issue #42, slice CM6): a vague word ("significantly", "excellent", "many", "highly
+// experienced", "a number of") is asked for the number or the telling detail, after Ogilvy. A
+// figure in the same sentence answers it, which keeps false alarms low.
+
+function vague(text) {
+  return Marketing.vague(paras([text])).map(function (f) { return f.words; });
+}
+
+test('a vague word is asked for the number or the telling detail', function () {
+  assert.deepEqual(vague('Bills fall significantly and the team is highly experienced.'), ['significantly', 'highly experienced']);
+  assert.deepEqual(vague('We have built many homes for a number of clients.'), ['many', 'a number of']);
+  assert.deepEqual(vague('An excellent result, with considerable savings.'), ['excellent', 'considerable']);
+  var f = Marketing.vague(paras(['The house is much warmer.']))[0];
+  assert.equal(f.kind, 'vague');
+  assert.equal(f.blockId, 'p1');
+  assert.equal(f.index, 13);
+  assert.equal(f.question, '“much warmer”: how much, how many, or what exactly? Give the number or the telling detail.');
+});
+
+test('a figure in the same sentence answers a vague word', function () {
+  assert.deepEqual(vague('Bills fell significantly, from £2,400 to £300 a year.'), []);
+  assert.deepEqual(vague('Many of our 40 clients came back. Many others did not.'), ['Many']);
+  assert.deepEqual(vague('We have built forty-two homes, many of them in Leeds.'), [], 'a number in words counts');
+});
+
+test('ordinary uses are left alone', function () {
+  assert.deepEqual(vague('How many rooms does it have? Many thanks for asking.'), []);
+  assert.deepEqual(vague('Great Britain has a great many cold homes.'), ['a great many']);
+  assert.deepEqual(vague(''), []);
+});
+
+test('quotations are blanked out before asking', function () {
+  var found = Marketing.vague(paras(['She said “it is excellent” and we agree it is excellent.']), {
+    unquote: function (t) { return t.replace(/“[^”]*”/g, function (q) { return ' '.repeat(q.length); }); }
+  });
+  assert.equal(found.length, 1);
+  assert.equal(found[0].index, 46);
+});

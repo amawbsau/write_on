@@ -10,6 +10,10 @@
  *
  * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
  *
+ * Specific (CM6): a vague word ("significantly", "excellent", "many", "highly experienced", "a
+ * number of") is asked for the number or the telling detail, after Ogilvy; a figure in the same
+ * sentence answers it.
+ *
  * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
  * matcher (WriteOnPhraseLists.find), with this module's lists in its shape. Pure: src/app.js reads
  * the draft and draws the cards and the meter.
@@ -168,6 +172,65 @@
     return out;
   }
 
+  /** Vague words: the list in the phrase lists' shape, matched by their matcher. */
+  var VAGUE = [{
+    id: 'vague', label: 'Vague words', ask: vagueQuestion,
+    entries: [{
+      source: 'write-on',
+      phrases: 'significantly|significant|substantially|substantial|considerably|considerable|dramatically|' +
+        'dramatic|greatly|hugely|massively|vastly|excellent|exceptional|outstanding|superb|fantastic|amazing|' +
+        'high quality|high-quality|top quality|top-quality|first class|first-class|highly experienced|' +
+        'very experienced|extensive experience|wealth of experience|highly skilled|highly qualified|many|' +
+        'a great many|numerous|countless|several|various|a number of|a range of|a variety of|a lot of|lots of|' +
+        'plenty of|a large number of|a great deal of|much warmer|much better|much cheaper|much lower|much higher|' +
+        'much quieter|far better|far lower|far warmer|far cheaper|state of the art|state-of-the-art|' +
+        'cutting edge|cutting-edge'
+    }]
+  }];
+
+  /** The question for a vague word. */
+  function vagueQuestion(words) {
+    return '“' + words + '”: how much, how many, or what exactly? Give the number or the telling detail.';
+  }
+
+  /** A number, in figures or in words, that makes a sentence specific. */
+  var NUMBER = new RegExp('\\d|\\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|' +
+    'fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen|half)\\b', 'i');
+
+  /** "how many", "many thanks": not vague. */
+  var NOT_VAGUE_BEFORE = /\b(?:how|so|too)\s+$/i;
+  var NOT_VAGUE_AFTER = /^\s+thanks\b/i;
+
+  function isOrdinary(f, text) {
+    if (!/^many$/i.test(f.words)) return false;
+    return NOT_VAGUE_BEFORE.test(text.slice(0, f.index)) || NOT_VAGUE_AFTER.test(text.slice(f.index + f.words.length));
+  }
+
+  function vagueIn(para, blank) {
+    var text = blank(String(para.text));
+    var list = sentences(text);
+    return PhraseLists.find([{ id: para.id, text: text }], { lists: VAGUE }).filter(function (f) {
+      var s = list.filter(function (x) { return f.index >= x.start && f.index < x.end; })[0];
+      return !isOrdinary(f, text) && !NUMBER.test(s.text);
+    }).map(function (f) {
+      return { kind: 'vague', blockId: para.id, index: f.index, words: f.words, question: vagueQuestion(f.words) };
+    });
+  }
+
+  /**
+   * The vague words in paragraphs ({ id, text }, plain text, in the page's order), less those in a
+   * sentence with a number (issue #42, CM6). options: unquote, a function that blanks quotations
+   * out. Each: { kind: 'vague', blockId, index, words (as written), question }.
+   */
+  function vague(paragraphs, options) {
+    var blank = (options && options.unquote) || function (t) { return t; };
+    var out = [];
+    (paragraphs || []).forEach(function (para) {
+      out = out.concat(vagueIn(para, blank));
+    });
+    return out;
+  }
+
   var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
   var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
 
@@ -208,6 +271,9 @@
     benefits: benefits,
     comparisons: comparisons,
     compareQuestion: compareQuestion,
+    VAGUE: VAGUE,
+    vague: vague,
+    vagueQuestion: vagueQuestion,
     youAndWe: youAndWe,
     meter: meter
   };
