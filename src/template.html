@@ -524,6 +524,7 @@
           <div class="wo-lab-cw-row">
             <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
             <button id="labBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+            <button id="labIdeasBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
           <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
@@ -1051,6 +1052,62 @@
             <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
+    <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
+      <div class="wo-modal wo-ideas-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="ideasHeading">Getting ideas moving</h2>
+            <span class="wo-setting-status">Questions for you to answer: nothing is written for you.</span>
+          </div>
+          <button id="closeIdeasBtn" class="wo-icon-btn" type="button" aria-label="Close the idea tools">×</button>
+        </div>
+        <div class="wo-ideas-tabs" role="tablist" aria-label="Idea tools">
+          <button id="ideasTabCards" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasCards" data-ideas-tab="cards">Prompt cards</button>
+          <button id="ideasTabScaffolds" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasScaffolds" data-ideas-tab="scaffolds">Scaffolds</button>
+          <button id="ideasTabHeadlines" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasHeadlines" data-ideas-tab="headlines">Headlines</button>
+          <button id="ideasTabLadder" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasLadder" data-ideas-tab="ladder">Shrink ladder</button>
+        </div>
+        <div class="wo-modal-body wo-ideas-body">
+          <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
+            <div id="ideasDecks" class="wo-ideas-decks" role="group" aria-label="Group of cards"></div>
+            <figure class="wo-ideas-card">
+              <blockquote id="ideasCardText" aria-live="polite"></blockquote>
+              <figcaption id="ideasCardLine"></figcaption>
+            </figure>
+            <div class="wo-ideas-actions">
+              <button id="ideasPrevBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Previous</button>
+              <button id="ideasNextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Next card</button>
+              <button id="ideasCardOverflowBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Answer it in Overflow</button>
+            </div>
+          </section>
+          <section id="ideasScaffolds" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabScaffolds" data-ideas-panel="scaffolds">
+            <p>Insert one after the caret’s paragraph as headed blocks, each heading with its question. Write under each, then remove the headings.</p>
+            <div id="ideasFrameworks" class="wo-ideas-frameworks"></div>
+          </section>
+          <section id="ideasHeadlines" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabHeadlines" data-ideas-panel="headlines">
+            <p id="ideasWorkshopNote"></p>
+            <div id="ideasTakesWrap" class="wo-ideas-takes-wrap">
+              <table class="wo-ideas-takes">
+                <thead><tr><th scope="col">Take</th><th scope="col">Chars</th><th scope="col">Benefit first</th><th scope="col">Specific</th><th scope="col">Use</th></tr></thead>
+                <tbody id="ideasTakesBody"></tbody>
+              </table>
+            </div>
+            <form id="ideasTakeForm" class="wo-ideas-take-form">
+              <label for="ideasTakeInput">Another take on the heading</label>
+              <input id="ideasTakeInput" class="wo-setting-textarea" type="text" maxlength="200" autocomplete="off" />
+              <button id="ideasAddTakeBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add take</button>
+            </form>
+          </section>
+          <section id="ideasLadder" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabLadder" data-ideas-panel="ladder">
+            <p id="ideasLadderNote"></p>
+            <div id="ideasRungs" class="wo-ideas-rungs"></div>
+            <p class="wo-ideas-small">The rungs stay while Write_On is open. Keep one in Overflow to keep it with the draft.</p>
+          </section>
+        </div>
       </div>
     </div>
 

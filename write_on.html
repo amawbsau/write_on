@@ -7825,6 +7825,193 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   }
 }
 
+/* Idea tools (issue #42, CM9): prompt cards, scaffolds, the headline workshop and the shrink
+   ladder, in one dialog. Text in full ink: the muted ink is under 4.5:1 in Midnight. */
+.wo-ideas-modal {
+  width: 640px;
+  color: var(--wo-ink);
+}
+
+.wo-ideas-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 18px 0;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-ideas-tabs .wo-alt-tab {
+  font-size: 13px;
+  padding: 6px 10px;
+  color: var(--wo-ink);
+  border-radius: 4px 4px 0 0;
+}
+
+.wo-ideas-tabs .wo-alt-tab.is-active {
+  color: var(--wo-ink);
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--wo-accent);
+}
+
+.wo-ideas-panel {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.wo-ideas-panel p {
+  margin: 0;
+}
+
+.wo-ideas-decks,
+.wo-ideas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wo-ideas-deck[aria-pressed="true"] {
+  border-color: var(--wo-accent);
+  background: var(--wo-accent-wash-strong);
+  font-weight: 600;
+}
+
+.wo-ideas-card {
+  margin: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 14px;
+  background: var(--wo-sheet);
+  box-shadow: 6px 6px 0 -1px var(--wo-chrome), 6px 6px 0 0 var(--wo-border);
+}
+
+.wo-ideas-card blockquote {
+  margin: 0 0 14px;
+  font-family: var(--wo-font-serif);
+  font-size: 21px;
+  line-height: 1.35;
+  min-height: 3.5em;
+}
+
+.wo-ideas-card figcaption {
+  font-size: 13px;
+}
+
+.wo-ideas-frameworks {
+  display: grid;
+  gap: 10px;
+}
+
+.wo-ideas-framework {
+  padding: 10px 12px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+}
+
+.wo-ideas-framework h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.wo-ideas-framework ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wo-ideas-takes-wrap {
+  overflow-x: auto;
+}
+
+.wo-ideas-takes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.wo-ideas-takes th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 6px;
+}
+
+.wo-ideas-takes td {
+  padding: 6px;
+  border-top: 1px solid var(--wo-border);
+  vertical-align: top;
+}
+
+.wo-ideas-takes td:first-child {
+  font-family: var(--wo-font-serif);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.wo-ideas-takes tr.is-showing {
+  background: var(--wo-accent-wash);
+}
+
+.wo-ideas-takes td[data-rating="no"],
+.wo-ideas-takes td[data-rating="claim"],
+.wo-ideas-takes td[data-rating="long"] {
+  font-weight: 700;
+}
+
+.wo-ideas-take-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-ideas-take-form label {
+  flex: 1 0 100%;
+  font-weight: 600;
+}
+
+.wo-ideas-take-form input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.wo-ideas-rungs {
+  display: grid;
+  gap: 12px;
+}
+
+.wo-ideas-rung {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.wo-ideas-rung label {
+  font-weight: 600;
+}
+
+.wo-ideas-rung textarea {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--wo-font-serif);
+  font-size: 15px;
+}
+
+.wo-ideas-rung-count {
+  font-size: 12px;
+}
+
+.wo-ideas-rung[data-over="true"] .wo-ideas-rung-count {
+  font-weight: 700;
+}
+
+.wo-ideas-small {
+  font-size: 12px;
+}
+
   </style>
 </head>
 <body>
@@ -8337,6 +8524,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
           <div class="wo-lab-cw-row">
             <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
             <button id="labBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+            <button id="labIdeasBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
           <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
@@ -8864,6 +9052,62 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
             <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
+    <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
+      <div class="wo-modal wo-ideas-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="ideasHeading">Getting ideas moving</h2>
+            <span class="wo-setting-status">Questions for you to answer: nothing is written for you.</span>
+          </div>
+          <button id="closeIdeasBtn" class="wo-icon-btn" type="button" aria-label="Close the idea tools">×</button>
+        </div>
+        <div class="wo-ideas-tabs" role="tablist" aria-label="Idea tools">
+          <button id="ideasTabCards" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasCards" data-ideas-tab="cards">Prompt cards</button>
+          <button id="ideasTabScaffolds" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasScaffolds" data-ideas-tab="scaffolds">Scaffolds</button>
+          <button id="ideasTabHeadlines" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasHeadlines" data-ideas-tab="headlines">Headlines</button>
+          <button id="ideasTabLadder" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasLadder" data-ideas-tab="ladder">Shrink ladder</button>
+        </div>
+        <div class="wo-modal-body wo-ideas-body">
+          <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
+            <div id="ideasDecks" class="wo-ideas-decks" role="group" aria-label="Group of cards"></div>
+            <figure class="wo-ideas-card">
+              <blockquote id="ideasCardText" aria-live="polite"></blockquote>
+              <figcaption id="ideasCardLine"></figcaption>
+            </figure>
+            <div class="wo-ideas-actions">
+              <button id="ideasPrevBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Previous</button>
+              <button id="ideasNextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Next card</button>
+              <button id="ideasCardOverflowBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Answer it in Overflow</button>
+            </div>
+          </section>
+          <section id="ideasScaffolds" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabScaffolds" data-ideas-panel="scaffolds">
+            <p>Insert one after the caret’s paragraph as headed blocks, each heading with its question. Write under each, then remove the headings.</p>
+            <div id="ideasFrameworks" class="wo-ideas-frameworks"></div>
+          </section>
+          <section id="ideasHeadlines" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabHeadlines" data-ideas-panel="headlines">
+            <p id="ideasWorkshopNote"></p>
+            <div id="ideasTakesWrap" class="wo-ideas-takes-wrap">
+              <table class="wo-ideas-takes">
+                <thead><tr><th scope="col">Take</th><th scope="col">Chars</th><th scope="col">Benefit first</th><th scope="col">Specific</th><th scope="col">Use</th></tr></thead>
+                <tbody id="ideasTakesBody"></tbody>
+              </table>
+            </div>
+            <form id="ideasTakeForm" class="wo-ideas-take-form">
+              <label for="ideasTakeInput">Another take on the heading</label>
+              <input id="ideasTakeInput" class="wo-setting-textarea" type="text" maxlength="200" autocomplete="off" />
+              <button id="ideasAddTakeBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add take</button>
+            </form>
+          </section>
+          <section id="ideasLadder" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabLadder" data-ideas-panel="ladder">
+            <p id="ideasLadderNote"></p>
+            <div id="ideasRungs" class="wo-ideas-rungs"></div>
+            <p class="wo-ideas-small">The rungs stay while Write_On is open. Keep one in Overflow to keep it with the draft.</p>
+          </section>
+        </div>
       </div>
     </div>
 
@@ -17558,6 +17802,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { hint: 'Spoken Ear', words: 'read aloud listen speak caret' }),
     command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
     command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
+    command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
@@ -20900,6 +21145,268 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   root.WriteOnChannelPreview = WriteOnChannelPreview;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnChannelPreview;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On prompt cards and idea tools
+ * Clear writing and marketing (issue #42, slice CM9): for getting ideas moving. A deck of prompt
+ * cards in three groups (Clarity, Marketing, Stuck), with cards after Ogilvy, Sutherland,
+ * Bernbach, Hopkins, Sharp and Kahneman, each tagged as the margin notes tag the same ideas;
+ * frameworks as scaffolds (Problem, Agitate, Solve; AIDA; Before, After, Bridge) to insert as
+ * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
+ * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
+ * Pure: src/app.js shows them, only when the author opens them, and does what the author asks.
+ */
+(function (root) {
+  'use strict';
+
+  function card(text, source) {
+    return source ? { text: text, source: source } : { text: text };
+  }
+
+  /** The groups, in the order offered. Sources use the margin notes' names (src/margin-notes.js). */
+  var DECKS = [
+    {
+      id: 'clarity', label: 'Clarity', cards: [
+        card('Say it in one sentence to a friend at the door. Now make that sentence the opening.', 'Minto, point first'),
+        card('Which sentence would you underline? Move it up to the top.', 'Minto, point first'),
+        card('Who is reading, and what do they already know? Write the first line for them.'),
+        card('Cut the first paragraph. Does the piece start better without it?'),
+        card('Swap one abstract word for something the reader could see or touch.', 'Orwell'),
+        card('Which word would your reader have to look up? Say it the way they would.', 'Orwell'),
+        card('Read the headings alone. Do they tell the story?'),
+        card('What should the reader remember tomorrow? Make that the last line.', 'Kahneman, peak-end')
+      ]
+    },
+    {
+      id: 'marketing', label: 'Marketing', cards: [
+        card('Write a fact list: everything true and specific about it. The best line is often on the list.', 'Ogilvy'),
+        card('What does the headline promise the reader? If it promises nothing, start again.', 'Ogilvy'),
+        card('Write the captions first: people read the words under a picture before the text.', 'Ogilvy'),
+        card('Reframe it: is this really about comfort, health or peace of mind, more than kilowatt-hours?', 'Sutherland'),
+        card('What is the reader afraid of? Name it, then answer it.', 'Sutherland'),
+        card('What costly signal shows you mean it: a guarantee, a measured result, an open visit?', 'Sutherland'),
+        card('Admit the downside. What is the honest catch, and why is it worth it?', 'Bernbach'),
+        card('What do you do that others do too but nobody says? Make the claim nobody makes.', 'Hopkins'),
+        card('When does the reader need this? Name the moment: the boiler fails, the planning letter arrives.', 'Sharp'),
+        card('End strong: the last thing they read is what they remember. What is the next step?', 'Kahneman, peak-end'),
+        card('Start with the complaint. What did your reader say the day it went wrong?'),
+        card('Describe the day after it worked, from the reader’s side.')
+      ]
+    },
+    {
+      id: 'stuck', label: 'Stuck', cards: [
+        card('Write the opposite of what you believe, then argue back.'),
+        card('Write the worst possible opening, on purpose. Then the second worst.'),
+        card('Write it as an email to one person you know.'),
+        card('Write the part you know best first, wherever it goes.'),
+        card('Explain it to a twelve-year-old.'),
+        card('What would a sceptic say? Answer them.'),
+        card('List three questions the reader would ask. Answer the first.'),
+        card('Tell it as a story: who, where, what went wrong, what happened next.')
+      ]
+    }
+  ];
+
+  function deck(id) {
+    for (var i = 0; i < DECKS.length; i += 1) {
+      if (DECKS[i].id === id) return DECKS[i];
+    }
+    return DECKS[0];
+  }
+
+  /** The card at `index` in a group, wrapping both ways, with its place and its line ("Stuck · 1 of 8"). */
+  function cardAt(deckId, index) {
+    var d = deck(deckId);
+    var total = d.cards.length;
+    var i = ((Math.trunc(Number(index)) || 0) % total + total) % total;
+    var c = d.cards[i];
+    var line = d.label + ' · ' + (i + 1) + ' of ' + total + (c.source ? ' · after ' + c.source : '');
+    return { text: c.text, source: c.source || '', position: i + 1, total: total, index: i, line: line };
+  }
+
+  /** The frameworks, in the order offered: each part's heading and its prompt. */
+  var FRAMEWORKS = [
+    {
+      id: 'pas', label: 'Problem · Agitate · Solve', parts: [
+        { heading: 'Problem', prompt: 'what is going wrong, in the reader’s words?' },
+        { heading: 'Agitate', prompt: 'what does it cost them? Make it felt, not stated.' },
+        { heading: 'Solve', prompt: 'how does it go away? One concrete step.' }
+      ]
+    },
+    {
+      id: 'aida', label: 'AIDA', parts: [
+        { heading: 'Attention', prompt: 'what would stop this reader scrolling?' },
+        { heading: 'Interest', prompt: 'what is in it for them, and why now?' },
+        { heading: 'Desire', prompt: 'what will it feel like once it is theirs? Show it.' },
+        { heading: 'Action', prompt: 'the one next step, and how easy it is.' }
+      ]
+    },
+    {
+      id: 'bab', label: 'Before · After · Bridge', parts: [
+        { heading: 'Before', prompt: 'the reader’s world today, as they would tell it.' },
+        { heading: 'After', prompt: 'their world once it is solved.' },
+        { heading: 'Bridge', prompt: 'how they get from one to the other.' }
+      ]
+    }
+  ];
+
+  function framework(id) {
+    for (var i = 0; i < FRAMEWORKS.length; i += 1) {
+      if (FRAMEWORKS[i].id === id) return FRAMEWORKS[i];
+    }
+    return FRAMEWORKS[0];
+  }
+
+  var HEADINGS = ['h1', 'h2', 'h3'];
+
+  /** One level below the heading above, h2 when there is none, never deeper than h3. */
+  function scaffoldLevel(above) {
+    var at = HEADINGS.indexOf(above);
+    return at === -1 ? 'h2' : HEADINGS[Math.min(at + 1, 2)];
+  }
+
+  /** A framework as blocks: each part a heading carrying its prompt, then an empty paragraph to write in. */
+  function scaffold(id, above) {
+    var level = scaffoldLevel(above);
+    var out = [];
+    framework(id).parts.forEach(function (p) {
+      out.push({ type: level, text: p.heading + ': ' + p.prompt });
+      out.push({ type: 'p', text: '' });
+    });
+    return out;
+  }
+
+  function isHeading(b) {
+    return Boolean(b) && HEADINGS.indexOf(b.type) !== -1;
+  }
+
+  /** The type of the nearest heading at or above a block, '' when there is none. */
+  function headingAbove(blocks, blockId) {
+    var list = blocks || [];
+    var found = '';
+    for (var i = 0; i < list.length; i += 1) {
+      if (isHeading(list[i])) found = list[i].type;
+      if (list[i].id === blockId) return found;
+    }
+    return '';
+  }
+
+  /** The heading the workshop works on: the caret's, if it is one, else the draft's first; null when none. */
+  function workshopTarget(blocks, activeId) {
+    var list = blocks || [];
+    var heads = list.filter(isHeading);
+    var atCaret = heads.filter(function (b) { return b.id === activeId; })[0];
+    var chosen = atCaret || heads[0];
+    return chosen ? chosen.id : null;
+  }
+
+  /** Opening words that put the reader's gain first: "you", "your", or a verb of doing. */
+  var BENEFIT_FIRST = /^(?:you|your|yours|you’re|you're|how|why|never|stop|keep|save|get|cut|find|make|try|live|sleep|breathe|lose|end|beat|start|pay|spend|enjoy|feel|turn|halve|win|warm)\b/i;
+  var YOU = /\byou(?:r|rs|’re|'re)?\b/i;
+
+  /** A name: a capitalised word after the first. */
+  var NAME = /\s[A-Z][\w’'-]*/;
+
+  var LONGEST = 60;
+
+  function benefit(text) {
+    if (BENEFIT_FIRST.test(text)) return 'yes';
+    return YOU.test(text) ? 'partly' : 'no';
+  }
+
+  function specific(text, claims) {
+    if (claims && claims(text)) return 'claim';
+    if (/\d/.test(text)) return 'yes';
+    return NAME.test(text) ? 'fairly' : 'no';
+  }
+
+  /**
+   * A take rated: its characters, whether it puts the reader's gain first ('yes', 'partly', 'no'),
+   * whether it is specific ('yes' with a number, 'fairly' with a name, 'no', or 'claim' when
+   * `opts.claims(text)` finds one), and whether it is over 60 characters, where a search result cuts it.
+   */
+  function rateTake(take, opts) {
+    var text = String(take == null ? '' : take).trim();
+    return {
+      text: text,
+      chars: text.length,
+      benefit: benefit(text),
+      specific: specific(text, (opts || {}).claims),
+      long: text.length > LONGEST
+    };
+  }
+
+  /** A heading's takes, rated, the one showing marked. */
+  function takes(variants, active, opts) {
+    return (variants || []).map(function (v, i) {
+      var r = rateTake(v, opts);
+      r.showing = i === active;
+      return r;
+    });
+  }
+
+  var LABELS = { yes: 'Yes', partly: 'Partly', no: 'No', fairly: 'Fairly', claim: 'Claim' };
+
+  function ratingLabel(rating) {
+    return LABELS[rating] || '';
+  }
+
+  function workshopNote(count) {
+    if (count === 0) return 'Write 10 to 25 takes on the heading, then compare.';
+    if (count < 10) return count + (count === 1 ? ' take' : ' takes') + '. Write 10 to 25, then compare.';
+    if (count <= 25) return count + ' takes. Pick the one that does the most for the reader.';
+    return count + ' takes. Plenty: pick one and move on.';
+  }
+
+  /** The shrink ladder's rungs, in words. */
+  var RUNGS = [100, 50, 25, 10];
+
+  function countWords(text) {
+    var t = String(text == null ? '' : text).trim();
+    return t ? t.split(/\s+/).length : 0;
+  }
+
+  /** A rung: its words against its limit, and a line to say so. */
+  function rung(limit, text) {
+    var words = countWords(text);
+    var over = words > limit;
+    var note = 'The piece in ' + limit + ' words';
+    if (over) note = words + ' words: ' + (words - limit) + ' over ' + limit;
+    else if (words) note = words + ' of ' + limit + ' words';
+    return { limit: limit, words: words, over: over, note: note };
+  }
+
+  function ladderNote(pieceWords) {
+    return 'Your piece is ' + pieceWords + (pieceWords === 1 ? ' word' : ' words') +
+      '. Say it again in 100, then 50, 25 and 10: what survives is your message.';
+  }
+
+  var WriteOnPromptCards = {
+    DECKS: DECKS,
+    FRAMEWORKS: FRAMEWORKS,
+    RUNGS: RUNGS,
+    deck: deck,
+    card: cardAt,
+    framework: framework,
+    scaffoldLevel: scaffoldLevel,
+    scaffold: scaffold,
+    headingAbove: headingAbove,
+    workshopTarget: workshopTarget,
+    rateTake: rateTake,
+    takes: takes,
+    ratingLabel: ratingLabel,
+    workshopNote: workshopNote,
+    countWords: countWords,
+    rung: rung,
+    ladderNote: ladderNote
+  };
+
+  root.WriteOnPromptCards = WriteOnPromptCards;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPromptCards;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -26831,6 +27338,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
   var ChannelPreview = globalThis.WriteOnChannelPreview;
+  var PromptCards = globalThis.WriteOnPromptCards;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -34865,6 +35373,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     list.classList.toggle('wo-hidden', rows.length === 0);
     renderBackedClaims(meta, on);
     renderYouWeMeter(on);
+    el('labIdeasBtn').classList.toggle('wo-hidden', !on);
   }
 
   /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
@@ -34944,6 +35453,257 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     });
     ['ghostTitleInput', 'ghostExcerptInput'].forEach(function (id) {
       el(id).addEventListener('input', renderChannelPreviews);
+    });
+    wireIdeas();
+  }
+
+  /* --------------------------------------------------------------------------
+   * Idea tools (issue #42, CM9; src/prompt-cards.js): prompt cards, scaffolds, the headline
+   * workshop and the shrink ladder. They open only when the author asks, and only while the
+   * draft has the checks on. Nothing new is stored: takes are the heading's own, a card or a rung
+   * goes to Overflow when the author keeps it, and the rungs otherwise last while the app is open.
+   * ------------------------------------------------------------------------*/
+
+  var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
+
+  function openIdeas(trigger) {
+    if (!Brief.checksOn(ensureDocMeta(activeDoc()))) return;
+    renderIdeas();
+    openAccessibleModal('ideasModal', trigger);
+  }
+
+  function renderIdeas() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ideas-tab]'), function (btn) {
+      var on = btn.getAttribute('data-ideas-tab') === ideas.tab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ideas-panel]'), function (panel) {
+      panel.classList.toggle('wo-hidden', panel.getAttribute('data-ideas-panel') !== ideas.tab);
+    });
+    var render = { cards: renderIdeaCard, scaffolds: function () {}, headlines: renderWorkshop, ladder: renderLadder };
+    render[ideas.tab]();
+  }
+
+  function renderIdeaCard() {
+    Array.prototype.forEach.call(el('ideasDecks').children, function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-deck') === ideas.deck));
+    });
+    var c = PromptCards.card(ideas.deck, ideas.index);
+    el('ideasCardText').textContent = c.text;
+    el('ideasCardLine').textContent = c.line;
+  }
+
+  function stepIdeaCard(delta) {
+    ideas.index = PromptCards.card(ideas.deck, ideas.index + delta).index;
+    renderIdeaCard();
+  }
+
+  function keepInOverflow(text, message) {
+    activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
+    refreshStatsAndLabIndicators();
+    saveToStorage();
+    showToast(message);
+  }
+
+  function ideaButton(label, cls, onClick) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-btn ' + cls;
+    btn.textContent = label;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function frameworkNode(f) {
+    var box = document.createElement('div');
+    box.className = 'wo-ideas-framework';
+    box.setAttribute('data-framework', f.id);
+    var heading = document.createElement('h3');
+    heading.textContent = f.label;
+    var list = document.createElement('ul');
+    f.parts.forEach(function (p) {
+      var li = document.createElement('li');
+      var b = document.createElement('strong');
+      b.textContent = p.heading + ': ';
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(p.prompt));
+      list.appendChild(li);
+    });
+    var insert = ideaButton('Insert', 'wo-btn-outline wo-btn-sm', function () { insertScaffold(f.id); });
+    insert.setAttribute('aria-label', 'Insert ' + f.label);
+    [heading, list, insert].forEach(function (n) { box.appendChild(n); });
+    return box;
+  }
+
+  /** The framework's headed blocks after the caret's paragraph (else at the end), as one undo step. */
+  function insertScaffold(id) {
+    var doc = activeDoc();
+    var at = state.activeBlockId ? findBlockIndex(doc, state.activeBlockId) : -1;
+    var pos = at === -1 ? doc.blocks.length : at + 1;
+    var before = doc.blocks[pos - 1];
+    var made = PromptCards.scaffold(id, PromptCards.headingAbove(doc.blocks, before ? before.id : null))
+      .map(function (b) { return Core.createBlock(b.type, [b.text]); });
+    pushUndoSnapshot();
+    Array.prototype.splice.apply(doc.blocks, [pos, 0].concat(made));
+    recordHistorySnapshot('Inserted a scaffold');
+    closeAccessibleModal('ideasModal');
+    renderPageBlocks();
+    focusBlock(made[1].id, true);
+    saveToStorage();
+    showToast('Scaffold inserted: write under each heading');
+  }
+
+  function workshopBlock() {
+    var doc = activeDoc();
+    var id = PromptCards.workshopTarget(doc.blocks, state.activeBlockId);
+    return id ? findBlock(doc, id) : null;
+  }
+
+  function takeHasClaim(text) {
+    return Claims.find([{ id: 'take', text: text }]).some(function (c) { return c.kind !== 'figure'; });
+  }
+
+  function ideaCell(tr, text, rating) {
+    var td = document.createElement('td');
+    td.textContent = text;
+    if (rating) td.setAttribute('data-rating', rating);
+    tr.appendChild(td);
+    return td;
+  }
+
+  function takeRow(r, i) {
+    var tr = document.createElement('tr');
+    tr.classList.toggle('is-showing', r.showing);
+    ideaCell(tr, r.text);
+    ideaCell(tr, String(r.chars), r.long ? 'long' : '').title = r.long ? 'Over 60: a search result cuts it' : '';
+    ideaCell(tr, PromptCards.ratingLabel(r.benefit), r.benefit);
+    ideaCell(tr, PromptCards.ratingLabel(r.specific), r.specific);
+    var use = ideaCell(tr, r.showing ? 'Showing' : '');
+    if (!r.showing) {
+      var btn = ideaButton('Use', 'wo-btn-ghost wo-btn-xs', function () { useTake(i); });
+      btn.setAttribute('aria-label', 'Use take ' + (i + 1) + ' as the heading');
+      use.appendChild(btn);
+    }
+    return tr;
+  }
+
+  function renderWorkshop() {
+    var blk = workshopBlock();
+    var body = el('ideasTakesBody');
+    body.innerHTML = '';
+    el('ideasTakesWrap').classList.toggle('wo-hidden', !blk);
+    el('ideasTakeForm').classList.toggle('wo-hidden', !blk);
+    if (!blk) {
+      el('ideasWorkshopNote').textContent = 'Add a heading to the draft first: the workshop works on its takes.';
+      return;
+    }
+    var clean = blk.variants.map(function (v) { return Core.resolveInlineClean(v); });
+    var rows = PromptCards.takes(clean, blk.activeVariant, { claims: takeHasClaim });
+    el('ideasWorkshopNote').textContent = PromptCards.workshopNote(rows.length);
+    rows.forEach(function (r, i) { body.appendChild(takeRow(r, i)); });
+  }
+
+  function headingChanged(blk) {
+    renderSingleBlock(blk.id);
+    scheduleSave();
+    renderWorkshop();
+  }
+
+  function useTake(i) {
+    var blk = workshopBlock();
+    if (!blk) return;
+    pushUndoSnapshot();
+    blk.activeVariant = i;
+    headingChanged(blk);
+  }
+
+  /** A take of the author's on the heading, kept as one of its takes; false when empty or already there. */
+  function addTake(text) {
+    var blk = workshopBlock();
+    var t = String(text).trim();
+    var key = t.toLowerCase();
+    var there = blk.variants.some(function (v) { return Core.resolveInlineClean(v).trim().toLowerCase() === key; });
+    if (!t || there) return false;
+    pushUndoSnapshot();
+    blk.variants.push(t);
+    headingChanged(blk);
+    return true;
+  }
+
+  function ladderTexts() {
+    var id = activeDoc().id;
+    if (!ideas.rungs[id]) ideas.rungs[id] = PromptCards.RUNGS.map(function () { return ''; });
+    return ideas.rungs[id];
+  }
+
+  function rungNode(limit, i, texts) {
+    var wrap = document.createElement('div');
+    wrap.className = 'wo-ideas-rung';
+    wrap.setAttribute('data-rung', String(limit));
+    var label = document.createElement('label');
+    label.setAttribute('for', 'ideasRung' + limit);
+    label.textContent = limit + ' words';
+    var ta = document.createElement('textarea');
+    ta.id = 'ideasRung' + limit;
+    ta.className = 'wo-setting-textarea';
+    ta.rows = limit > 25 ? 3 : 2;
+    ta.value = texts[i];
+    var count = document.createElement('span');
+    count.id = 'ideasRungCount' + limit;
+    count.className = 'wo-ideas-rung-count';
+    function update() {
+      var r = PromptCards.rung(limit, ta.value);
+      count.textContent = r.note;
+      wrap.setAttribute('data-over', String(r.over));
+    }
+    ta.addEventListener('input', function () {
+      texts[i] = ta.value;
+      update();
+    });
+    var keep = ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () {
+      if (ta.value.trim()) keepInOverflow(ta.value.trim(), 'Kept the ' + limit + '-word version in Overflow');
+    });
+    update();
+    [label, ta, count, keep].forEach(function (n) { wrap.appendChild(n); });
+    return wrap;
+  }
+
+  function renderLadder() {
+    el('ideasLadderNote').textContent = PromptCards.ladderNote(Core.computeDocumentStats(activeDoc()).activeWords);
+    var box = el('ideasRungs');
+    box.innerHTML = '';
+    var texts = ladderTexts();
+    PromptCards.RUNGS.forEach(function (limit, i) { box.appendChild(rungNode(limit, i, texts)); });
+  }
+
+  function wireIdeas() {
+    PromptCards.DECKS.forEach(function (d) {
+      var btn = ideaButton(d.label, 'wo-btn-outline wo-btn-xs wo-ideas-deck', function () {
+        ideas.deck = d.id;
+        ideas.index = 0;
+        renderIdeaCard();
+      });
+      btn.setAttribute('data-deck', d.id);
+      el('ideasDecks').appendChild(btn);
+    });
+    PromptCards.FRAMEWORKS.forEach(function (f) { el('ideasFrameworks').appendChild(frameworkNode(f)); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ideas-tab]'), function (btn) {
+      btn.addEventListener('click', function () {
+        ideas.tab = btn.getAttribute('data-ideas-tab');
+        renderIdeas();
+      });
+    });
+    el('labIdeasBtn').addEventListener('click', function () { openIdeas(el('labIdeasBtn')); });
+    el('closeIdeasBtn').addEventListener('click', function () { closeAccessibleModal('ideasModal'); });
+    el('ideasPrevBtn').addEventListener('click', function () { stepIdeaCard(-1); });
+    el('ideasNextBtn').addEventListener('click', function () { stepIdeaCard(1); });
+    el('ideasCardOverflowBtn').addEventListener('click', function () {
+      keepInOverflow(PromptCards.card(ideas.deck, ideas.index).text, 'Card kept in Overflow: answer it there');
+    });
+    el('ideasTakeForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (addTake(el('ideasTakeInput').value)) el('ideasTakeInput').value = '';
     });
   }
 
@@ -37027,6 +37787,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
     viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
+    ideaTools: function () { openIdeas(); },
     viewModeWrite: function () { setViewMode('write'); },
     viewModeEdits: function () { setViewMode('edits'); },
     viewModeReview: function () { setViewMode('review'); },
@@ -37189,7 +37950,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   }
 
   function renderPalette() {
-    var listed = Commands.paletteCommands(Commands.COMMANDS, state.settings).concat(Commands.draftCommands(state.docs, state.activeDocId));
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())) });
+    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(state.docs, state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
     var list = el('paletteList');
