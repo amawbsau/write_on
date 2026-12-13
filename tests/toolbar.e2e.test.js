@@ -45,6 +45,7 @@ test('Tools lists its tools by plain name first, brand name second', async funct
     'Read aloud Spoken Ear',
     'Chain calendar…', // shown only with the chain calendar on (Keep writing K2)
     'Sprint…', // shown only with sprints on (Keep writing K3)
+    'Give me a starter…', // shown only with the starter on (Keep writing K6)
     'Image…',
     'Equation',
     'Format typography',
