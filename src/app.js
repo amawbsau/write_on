@@ -8783,11 +8783,50 @@
     return Boolean(state.sourceMode || state.multiBlockSelection || inPageText(ae));
   }
 
+  /**
+   * The blocks Quote acts on: those selected, else those `where` spans ({ blockId } or a
+   * selection's { multiBlock, startBlockId, endBlockId }), else the caret's.
+   */
+  function quoteTargets(where) {
+    var doc = activeDoc();
+    var mb = getMultiSelectedBlockRange();
+    if (mb && mb.blocks.length >= 2) return mb.blocks;
+    var s = where || state.selectionState || { blockId: state.activeBlockId };
+    var lo = findBlockIndex(doc, s.multiBlock ? s.startBlockId : s.blockId);
+    var hi = s.multiBlock ? findBlockIndex(doc, s.endBlockId) : lo;
+    if (lo === -1 || hi === -1) return [];
+    return doc.blocks.slice(Math.min(lo, hi), Math.max(lo, hi) + 1);
+  }
+
+  /**
+   * Quote (U5): the paragraphs under the caret or selection become quotes, or, when all already
+   * are, paragraphs again. One undo step; the caret keeps its place in a single paragraph.
+   */
+  function toggleQuote(where) {
+    var blocks = quoteTargets(where);
+    var next = Toolbar.quoteToggle(blocks.map(function (b) { return b.type; }));
+    if (!next) return;
+    var editable = blocks.length === 1 ? blockEditable(blocks[0].id) : null;
+    var offset = editable ? caretOffsetIn(editable) : -1;
+    pushUndoSnapshot();
+    blocks.forEach(function (b) { if (b.type !== 'hr') b.type = next; });
+    if (state.multiBlockSelection) clearMultiBlockSelection();
+    renderPageBlocks();
+    if (offset !== -1) placeCaretAt(blockEditable(blocks[0].id), offset);
+    else focusBlock(blocks[0].id, true);
+    saveToStorage();
+  }
+
+  function blockEditable(blockId) {
+    return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
+  }
+
   // The `when` of each registered editing command (src/commands.js), as the app answers it.
   var commandConditions = {
     canUndo: function () { return !inFormField() && state.undoStack.length > 0; },
     canRedo: function () { return !inFormField() && state.redoStack.length > 0; },
     canFormat: canFormat,
+    canQuote: function () { return !state.sourceMode && canFormat(); },
     altOpen: function () { return Boolean(state.altTarget); }
   };
 
@@ -8836,6 +8875,7 @@
     sweep: function () { sweepSelectionOrBlockToOverflow(); },
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
+    quote: function () { toggleQuote(); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
@@ -10038,6 +10078,11 @@
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
       if (t) toggleFormatOnSelection('*', t.selectionInfo || t.wordInfo);
+    });
+    el('ctxQuoteBtn').addEventListener('click', function () {
+      var t = state.contextTarget;
+      closeAllPopoversExcept(null);
+      if (t) toggleQuote(t.selectionInfo || { blockId: t.blockId });
     });
     if (el('ctxInsertImageBtn')) {
       el('ctxInsertImageBtn').addEventListener('click', function () {
@@ -11986,6 +12031,11 @@
     preventSelectionBlur(el('selItalicBtn'));
     el('selItalicBtn').addEventListener('click', function () {
       toggleFormatOnSelection('*');
+    });
+
+    preventSelectionBlur(el('selQuoteBtn'));
+    el('selQuoteBtn').addEventListener('click', function () {
+      toggleQuote();
     });
 
     if (el('selMathBtn')) {

@@ -150,7 +150,18 @@
     return 0;
   }
 
+  /**
+   * What Quote (U5) turns the paragraphs under the caret or selection into, from their types:
+   * a paragraph when every one is already a quote, else a quote; null when there are only rules.
+   */
+  function quoteToggle(types) {
+    var text = (types || []).filter(function (t) { return t !== 'hr'; });
+    if (text.length === 0) return null;
+    return text.every(function (t) { return t === 'quote'; }) ? 'p' : 'quote';
+  }
+
   var WriteOnToolbar = {
+    quoteToggle: quoteToggle,
     wordPill: wordPill,
     canShare: canShare,
     floatingPosition: floatingPosition,

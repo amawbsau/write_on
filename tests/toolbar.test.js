@@ -151,3 +151,15 @@ test('the calm dot\'s popout says where the draft is saved and when it last sync
   var full = Toolbar.saveStatus({ state: 'recovery', text: 'Saved to recovery store', title: '' }, null);
   assert.deepEqual(full.detail, ['Saved to recovery store'], 'a needs-you state without a title explains itself');
 });
+
+test('Quote toggles the paragraphs under the caret or selection: all quotes become paragraphs, anything else a quote (U5)', function () {
+  assert.equal(Toolbar.quoteToggle(['p']), 'quote');
+  assert.equal(Toolbar.quoteToggle(['h2']), 'quote', 'a heading becomes a quote');
+  assert.equal(Toolbar.quoteToggle(['quote']), 'p', 'a quote becomes a paragraph');
+  assert.equal(Toolbar.quoteToggle(['quote', 'quote']), 'p');
+  assert.equal(Toolbar.quoteToggle(['quote', 'p', 'quote']), 'quote', 'a mixed selection becomes quotes');
+  assert.equal(Toolbar.quoteToggle(['quote', 'hr', 'quote']), 'p', 'a rule is left out of the count');
+  assert.equal(Toolbar.quoteToggle(['hr']), null, 'nothing to change');
+  assert.equal(Toolbar.quoteToggle([]), null);
+  assert.equal(Toolbar.quoteToggle(), null);
+});
