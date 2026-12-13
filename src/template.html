@@ -1490,6 +1490,13 @@
               <label for="settingApiKey">API Key</label>
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
             </div>
+            <div id="aiStoredRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
+              <span id="aiStoredStatus" class="wo-setting-status" role="status"></span>
+              <div class="wo-model-select-row">
+                <button id="aiStoreKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep key on server</button>
+                <button id="aiDeleteStoredKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Delete key on server</button>
+              </div>
+            </div>
             <div id="aiModelRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
               <label for="settingModelSelect">Model</label>
               <div class="wo-model-controls">
