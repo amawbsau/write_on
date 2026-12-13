@@ -7,7 +7,8 @@
  *
  * An editing command names its action in `run` and, where it has one, its condition in `when`;
  * the app answers both. `palette: false` keeps a keyboard-only command out of the palette, and
- * `moreKeys` gives a command a second shortcut.
+ * `moreKeys` gives a command a second shortcut. `labels` names controls that show its shortcut
+ * without being clicked by it (the right-click and paragraph menus' items).
  */
 (function (root) {
   'use strict';
@@ -62,17 +63,32 @@
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
     command('publish.ghost', 'Publish', 'Publish to gwilym.blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
-    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
-    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
-    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/' }),
-    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false }),
-    command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G' }),
-    command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O' }),
-    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false }),
-    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false }),
-    command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false }),
+    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
+    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
+    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
+    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false, labels: ['ctxParaAltBtn', 'blkAddAltBtn'] }),
+    command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G', labels: ['ctxGhostBtn'] }),
+    command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O', labels: ['ctxOverflowBtn'] }),
+    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false, labels: ['ctxBoldBtn', 'selBoldBtn'] }),
+    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['ctxItalicBtn', 'selItalicBtn'] }),
+    command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false, labels: ['ctxSettleAltBtn'] }),
     command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
-    command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false })
+    command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false, labels: ['ctxFlipAltBtn', 'blkFlipAltBtn'] })
+  ];
+
+  /**
+   * Keys the browser or the window answers itself (Cut, Paste, Print…): the right-click menu
+   * shows them, but they run no command and are not in Settings' list.
+   */
+  var BROWSER_KEYS = [
+    { label: 'Cut', keys: 'Mod+X', labels: ['ctxCutBtn'] },
+    { label: 'Copy', keys: 'Mod+C', labels: ['ctxCopyBtn'] },
+    { label: 'Paste', keys: 'Mod+V', labels: ['ctxPasteBtn'] },
+    { label: 'Paste as plain text', keys: 'Mod+Shift+V', labels: ['ctxPastePlainBtn'] },
+    { label: 'Select all', keys: 'Mod+A', labels: ['ctxSelectAllBtn'] },
+    { label: 'Print', keys: 'Mod+P', labels: ['ctxPrintBtn'] },
+    { label: 'Full screen', keys: 'F11', labels: ['ctxFullScreenBtn'] },
+    { label: 'Reload', keys: 'Mod+R', labels: ['ctxReloadBtn'] }
   ];
 
   var MAC_SYMBOLS = { Alt: '⌥', Shift: '⇧', Mod: '⌘' };
@@ -141,6 +157,21 @@
     return list.filter(function (c) { return c.keys; }).map(function (c) {
       return { id: c.id, label: c.label, keys: allKeys(c) };
     });
+  }
+
+  /**
+   * Which control shows which shortcut: the controls a command clicks and those it only labels,
+   * then the browser's own keys. One entry per control, `{ control, keys }`.
+   */
+  function keyLabels(list) {
+    var out = [];
+    list.concat(BROWSER_KEYS).forEach(function (c) {
+      if (!c.keys) return;
+      (c.controls || []).concat(c.labels || []).forEach(function (id) {
+        out.push({ control: id, keys: c.keys });
+      });
+    });
+    return out;
   }
 
   function isPaletteKey(ev) {
@@ -214,6 +245,8 @@
   var WriteOnCommands = {
     GROUPS: GROUPS,
     COMMANDS: COMMANDS,
+    BROWSER_KEYS: BROWSER_KEYS,
+    keyLabels: keyLabels,
     isMac: isMac,
     keyLabel: keyLabel,
     allKeys: allKeys,

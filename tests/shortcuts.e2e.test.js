@@ -287,3 +287,44 @@ test('the key labels in Tools, File and the toolbar tooltips come from the regis
   assert.match(shortcuts, /⌥\]/, 'the Settings list on a Mac');
   await appDom.closeApp(mac.dom);
 });
+
+test('the right-click and paragraph menus write no key by hand: each comes from the registry', async function () {
+  var fs = require('node:fs');
+  var path = require('node:path');
+  var template = fs.readFileSync(path.join(__dirname, '..', 'src', 'template.html'), 'utf8');
+  var handWritten = template.match(/id="(ctx|blk)\w+"[^\n]*<kbd>[^<]+<\/kbd>/g) || [];
+  assert.deepEqual(handWritten, [], 'no hand-written <kbd> in the menus');
+
+  var mac = open('MacIntel');
+  var d = mac.doc;
+  assert.equal(d.querySelector('#ctxFlipAltBtn kbd').textContent, '⌥]');
+  assert.equal(d.querySelector('#blkFlipAltBtn kbd').textContent, '⌥]');
+  assert.equal(d.querySelector('#ctxSettleAltBtn kbd').textContent, '⌘↩');
+  assert.equal(d.querySelector('#ctxAddAltBtn kbd').textContent, '⌘/');
+  assert.equal(d.querySelector('#ctxParaAltBtn kbd').textContent, '⇧⌘/');
+  assert.equal(d.querySelector('#blkAddAltBtn kbd').textContent, '⇧⌘/');
+  assert.equal(d.querySelector('#ctxGhostBtn kbd').textContent, '⇧⌘G');
+  assert.equal(d.querySelector('#ctxOverflowBtn kbd').textContent, '⇧⌘O');
+  assert.equal(d.querySelector('#ctxUndoBtn kbd').textContent, '⌘Z');
+  assert.equal(d.querySelector('#ctxRedoBtn kbd').textContent, '⌘Y');
+  assert.equal(d.querySelector('#ctxCopyBtn kbd').textContent, '⌘C');
+  assert.equal(d.querySelector('#ctxPastePlainBtn kbd').textContent, '⇧⌘V');
+  assert.equal(d.querySelector('#ctxFullScreenBtn kbd').textContent, 'F11');
+  var empty = Array.prototype.filter.call(d.querySelectorAll('[id^="ctx"] kbd, [id^="blk"] kbd'), function (k) {
+    return !k.textContent;
+  });
+  assert.deepEqual(empty.map(function (k) { return k.parentNode.id; }), [], 'every menu <kbd> is filled in');
+  assert.equal(d.getElementById('ctxBoldBtn').title, 'Bold (⌘B)');
+  assert.equal(d.getElementById('ctxItalicBtn').title, 'Italic (⌘I)');
+  assert.equal(d.getElementById('selBoldBtn').title, 'Bold (⌘B)', 'the selection toolbar too');
+  assert.equal(d.getElementById('selItalicBtn').title, 'Italic (⌘I)');
+  await appDom.closeApp(mac.dom);
+
+  var pc = open('Win32');
+  assert.equal(pc.doc.querySelector('#ctxSettleAltBtn kbd').textContent, 'Ctrl+Enter');
+  assert.equal(pc.doc.querySelector('#ctxCutBtn kbd').textContent, 'Ctrl+X');
+  assert.equal(pc.doc.getElementById('ctxBoldBtn').title, 'Bold (Ctrl+B)');
+  assert.equal(pc.doc.getElementById('selBoldBtn').title, 'Bold (Ctrl+B)');
+  assert.equal(pc.doc.getElementById('selItalicBtn').title, 'Italic (Ctrl+I)');
+  await appDom.closeApp(pc.dom);
+});

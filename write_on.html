@@ -2792,6 +2792,16 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   line-height: 1.45;
 }
 
+/*
+ * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
+ * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
+ * a hovered section. The rest of the page keeps Midnight blue's own.
+ */
+html[data-theme="jason-midnight"] .wo-settings-modal {
+  --wo-ink-muted: #958c96;
+  --wo-ink-soft: #958c96;
+}
+
 /* The glossary's note (issue #42, CM4): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
 .wo-setting-note.wo-glossary-note {
   color: var(--wo-ink);
@@ -6923,8 +6933,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <button id="selGhostBtn" class="wo-float-btn" type="button" title="Ghost selection (Ctrl+Shift+G)">Ghost</button>
       <button id="selOverflowBtn" class="wo-float-btn" type="button" title="Sweep to Overflow (Ctrl+Shift+O)">→ Overflow</button>
       <span class="wo-float-sep"></span>
-      <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
-      <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+      <button id="selBoldBtn" class="wo-float-btn" type="button" title="Bold"><strong>B</strong></button>
+      <button id="selItalicBtn" class="wo-float-btn" type="button" title="Italic"><em>I</em></button>
       <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
       <span class="wo-float-sep"></span>
       <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
@@ -7047,8 +7057,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
     <!-- Block Gutter Action Menu -->
     <div id="blockMenu" class="wo-menu wo-block-menu wo-hidden" role="menu">
-      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
-      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd>Alt+]</kbd></button>
+      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd></kbd></button>
+      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd></kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
       <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
       <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash Unused Takes</span></button>
@@ -7082,8 +7092,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <div id="ctxTokenSection" class="wo-ctx-section wo-hidden">
         <div id="ctxTokenLabel" class="wo-menu-section-label">Active Token</div>
         <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
-        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd>Alt+]</kbd></button>
-        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd>Ctrl+Enter</kbd></button>
+        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd></kbd></button>
+        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd></kbd></button>
         <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
         <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash Unused Takes</span></button>
         <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Link Chord</span></button>
@@ -7096,16 +7106,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
       <div class="wo-ctx-section">
         <div class="wo-menu-section-label">Write_On</div>
-        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd>Ctrl+/</kbd></button>
+        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd></kbd></button>
         <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest Phrasings</span></button>
-        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd>Ctrl+Shift+/</kbd></button>
-        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd>Ctrl+Shift+G</kbd></button>
-        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd>Ctrl+Shift+O</kbd></button>
+        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd></kbd></button>
+        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd></kbd></button>
+        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd></kbd></button>
         <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
         <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin Note</span></button>
         <div class="wo-ctx-format-bar" aria-label="Quick formatting">
-          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold (Ctrl+B)"><strong>B</strong></button>
-          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic (Ctrl+I)"><em>I</em></button>
+          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold"><strong>B</strong></button>
+          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>
@@ -7122,14 +7132,14 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       <div class="wo-menu-divider"></div>
 
       <div class="wo-ctx-section">
-        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
-        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd></kbd></button>
+        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd></kbd></button>
         <div class="wo-menu-divider"></div>
-        <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd>Ctrl+X</kbd></button>
-        <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd>Ctrl+C</kbd></button>
-        <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd>Ctrl+V</kbd></button>
-        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd>Ctrl+Shift+V</kbd></button>
-        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd>Ctrl+A</kbd></button>
+        <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd></kbd></button>
+        <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd></kbd></button>
+        <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd></kbd></button>
+        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd></kbd></button>
+        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd></kbd></button>
         <div class="wo-menu-divider"></div>
         <button id="ctxSpellcheckToggleBtn" class="wo-menu-item" type="button">
           <span id="ctxSpellcheckToggleLabel">✓ Spellcheck</span>
@@ -7149,9 +7159,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <button id="ctxNativePassBtn" class="wo-menu-item js-native-ctx-passthrough" type="button">
             <span>Use Native Browser Right-Click</span><kbd>Shift+Right-Click</kbd>
           </button>
-          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd>Ctrl+P</kbd></button>
-          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd>F11</kbd></button>
-          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd>Ctrl+R</kbd></button>
+          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd></kbd></button>
+          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd></kbd></button>
+          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd></kbd></button>
           <button id="ctxInspectBtn" class="wo-menu-item wo-hidden" type="button"><span>Inspect Element</span></button>
         </div>
       </div>
@@ -14788,7 +14798,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
  *
  * An editing command names its action in `run` and, where it has one, its condition in `when`;
  * the app answers both. `palette: false` keeps a keyboard-only command out of the palette, and
- * `moreKeys` gives a command a second shortcut.
+ * `moreKeys` gives a command a second shortcut. `labels` names controls that show its shortcut
+ * without being clicked by it (the right-click and paragraph menus' items).
  */
 (function (root) {
   'use strict';
@@ -14843,17 +14854,32 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
     command('publish.ghost', 'Publish', 'Publish to gwilym.blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
-    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
-    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
-    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/' }),
-    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false }),
-    command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G' }),
-    command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O' }),
-    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false }),
-    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false }),
-    command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false }),
+    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
+    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
+    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
+    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false, labels: ['ctxParaAltBtn', 'blkAddAltBtn'] }),
+    command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G', labels: ['ctxGhostBtn'] }),
+    command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O', labels: ['ctxOverflowBtn'] }),
+    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false, labels: ['ctxBoldBtn', 'selBoldBtn'] }),
+    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['ctxItalicBtn', 'selItalicBtn'] }),
+    command('alt.settle', 'Actions', 'Settle on the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false, labels: ['ctxSettleAltBtn'] }),
     command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
-    command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false })
+    command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false, labels: ['ctxFlipAltBtn', 'blkFlipAltBtn'] })
+  ];
+
+  /**
+   * Keys the browser or the window answers itself (Cut, Paste, Print…): the right-click menu
+   * shows them, but they run no command and are not in Settings' list.
+   */
+  var BROWSER_KEYS = [
+    { label: 'Cut', keys: 'Mod+X', labels: ['ctxCutBtn'] },
+    { label: 'Copy', keys: 'Mod+C', labels: ['ctxCopyBtn'] },
+    { label: 'Paste', keys: 'Mod+V', labels: ['ctxPasteBtn'] },
+    { label: 'Paste as plain text', keys: 'Mod+Shift+V', labels: ['ctxPastePlainBtn'] },
+    { label: 'Select all', keys: 'Mod+A', labels: ['ctxSelectAllBtn'] },
+    { label: 'Print', keys: 'Mod+P', labels: ['ctxPrintBtn'] },
+    { label: 'Full screen', keys: 'F11', labels: ['ctxFullScreenBtn'] },
+    { label: 'Reload', keys: 'Mod+R', labels: ['ctxReloadBtn'] }
   ];
 
   var MAC_SYMBOLS = { Alt: '⌥', Shift: '⇧', Mod: '⌘' };
@@ -14922,6 +14948,21 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return list.filter(function (c) { return c.keys; }).map(function (c) {
       return { id: c.id, label: c.label, keys: allKeys(c) };
     });
+  }
+
+  /**
+   * Which control shows which shortcut: the controls a command clicks and those it only labels,
+   * then the browser's own keys. One entry per control, `{ control, keys }`.
+   */
+  function keyLabels(list) {
+    var out = [];
+    list.concat(BROWSER_KEYS).forEach(function (c) {
+      if (!c.keys) return;
+      (c.controls || []).concat(c.labels || []).forEach(function (id) {
+        out.push({ control: id, keys: c.keys });
+      });
+    });
+    return out;
   }
 
   function isPaletteKey(ev) {
@@ -14995,6 +15036,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var WriteOnCommands = {
     GROUPS: GROUPS,
     COMMANDS: COMMANDS,
+    BROWSER_KEYS: BROWSER_KEYS,
+    keyLabels: keyLabels,
     isMac: isMac,
     keyLabel: keyLabel,
     allKeys: allKeys,
@@ -15301,6 +15344,22 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     return i === -1 ? 0 : i;
   }
 
+  /**
+   * Which match is current after the page changes under an open search: the one nearest the
+   * previous current match in its paragraph and take, else the next after it (wrapping to the
+   * first); 0 with no previous match, -1 when none are left.
+   */
+  function keep(matches, previous) {
+    if (!matches.length) return -1;
+    if (!previous) return 0;
+    var best = -1;
+    matches.forEach(function (m, i) {
+      if (m.blockId !== previous.blockId || m.variant !== previous.variant) return;
+      if (best === -1 || Math.abs(m.start - previous.start) < Math.abs(matches[best].start - previous.start)) best = i;
+    });
+    return best !== -1 ? best : indexAfter(matches, previous, 0);
+  }
+
   /** The next match after Next (+1) or Previous (-1), wrapping; -1 when there is none. */
   function step(index, delta, count) {
     if (!count) return -1;
@@ -15323,6 +15382,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     find: find,
     replace: replace,
     indexAfter: indexAfter,
+    keep: keep,
     step: step,
     countLabel: countLabel,
     pagePlace: pagePlace,
@@ -20320,6 +20380,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     syncFocusSaved();
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
+    scheduleFindRefresh();
   }
 
   function mergeLoadedSettings(parsedSettings) {
@@ -28011,21 +28072,19 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /**
-   * Write each shortcut beside the controls that run it, from the registry: into a menu item's
-   * <kbd>, or at the end of a toolbar button's tooltip.
+   * Write each shortcut beside the controls that run or show it, from the registry (the browser's
+   * own keys included): into a menu item's <kbd>, or at the end of a button's tooltip.
    */
   function labelShortcuts() {
-    Commands.COMMANDS.forEach(function (cmd) {
-      if (!cmd.keys) return;
-      cmd.controls.forEach(function (id) {
-        var node = el(id);
-        if (!node) return;
-        var kbd = node.querySelector('kbd');
-        if (kbd) kbd.textContent = shortcutLabel(cmd.keys);
-        else if (node.title && node.title.indexOf('(' + shortcutLabel(cmd.keys) + ')') === -1) {
-          node.title = node.title + ' (' + shortcutLabel(cmd.keys) + ')';
-        }
-      });
+    Commands.keyLabels(Commands.COMMANDS).forEach(function (entry) {
+      var node = el(entry.control);
+      if (!node) return;
+      var label = shortcutLabel(entry.keys);
+      var kbd = node.querySelector('kbd');
+      if (kbd) kbd.textContent = label;
+      else if (node.title && node.title.indexOf('(' + label + ')') === -1) {
+        node.title = node.title + ' (' + label + ')';
+      }
     });
   }
 
@@ -28263,9 +28322,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
   /**
    * Mark the current match's words, and the others more quietly, with the CSS Custom Highlight
-   * API; without it, select the current match's words.
+   * API; without it, select the current match's words (unless `stay`: the author is typing).
    */
-  function paintFindMatches() {
+  function paintFindMatches(stay) {
     var registry = window.CSS && window.CSS.highlights;
     var current = [];
     var others = [];
@@ -28279,25 +28338,44 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       if (!finder.matches.length) return;
       registry.set('wo-find-current', highlightOf(current));
       registry.set('wo-find-match', highlightOf(others));
-    } else if (current.length) {
+    } else if (current.length && !stay) {
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(current[0]);
     }
   }
 
-  /** Mark the current match and its block, bring it into view, and say which one it is. */
-  function showFindMatch() {
+  /** Mark the current match and its block, bring it into view (unless `stay`), and say which one it is. */
+  function showFindMatch(stay) {
     Array.prototype.forEach.call(document.querySelectorAll('.wo-find-current'), function (n) {
       n.classList.remove('wo-find-current');
     });
     el('findCount').textContent = Find.countLabel(el('findInput').value, finder.matches, finder.index);
-    paintFindMatches();
+    paintFindMatches(stay);
     var m = finder.matches[finder.index];
     var node = m ? el('editorContainer').querySelector('.wo-block[data-block-id="' + m.blockId + '"]') : null;
     if (!node) return;
     node.classList.add('wo-find-current');
-    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+    if (!stay && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  }
+
+  var FIND_REFRESH_MS = 250;
+
+  /** With the find bar open, search again once the author pauses: the count and highlights follow the page. */
+  function scheduleFindRefresh() {
+    if (el('findBar').classList.contains('wo-hidden')) return;
+    clearTimeout(finder.refreshTimer);
+    finder.refreshTimer = setTimeout(refreshFind, FIND_REFRESH_MS);
+  }
+
+  /** Search the changed page again, keeping the current match, without moving the page or the caret. */
+  function refreshFind() {
+    var doc = activeDoc();
+    if (!doc || el('findBar').classList.contains('wo-hidden')) return;
+    var previous = finder.matches[finder.index];
+    finder.matches = Find.find(doc.blocks, el('findInput').value, findOptions());
+    finder.index = Find.keep(finder.matches, previous);
+    showFindMatch(true);
   }
 
   /** Search the draft again; the current match is the first one in startBlockId, if given. */

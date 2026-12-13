@@ -154,3 +154,24 @@ test('notes are not searched and show no words in the run; a new thought shows i
   assert.deepEqual(place('[In the]{.newthought} boat', 'boat'), [{ markup: 0, inMarkup: false, start: 7, end: 11 }]);
   assert.deepEqual(place('[In the]{.newthought} boat', 'the'), [{ markup: 0, inMarkup: false, start: 3, end: 6 }]);
 });
+
+test('after the page changes, the current match is kept: the nearest in its paragraph, else the next', function () {
+  var blocks = [
+    { id: 'a', type: 'p', activeVariant: 0, variants: ['cat and cat'] },
+    { id: 'b', type: 'p', activeVariant: 0, variants: ['a cat sat'] },
+    { id: 'c', type: 'p', activeVariant: 0, variants: ['cat'] }
+  ];
+  var before = Find.find(blocks, 'cat', {});
+  var current = before[2];
+  assert.equal(current.blockId, 'b');
+  blocks[0].variants[0] = 'cat and cat and cat';
+  blocks[1].variants[0] = 'a big cat sat';
+  var after = Find.find(blocks, 'cat', {});
+  assert.equal(Find.keep(after, current), 3, 'the same words in the same paragraph, moved along');
+  blocks[1].variants[0] = 'a dog sat';
+  assert.equal(Find.keep(Find.find(blocks, 'cat', {}), current), 3, 'gone from its paragraph: the next one');
+  blocks[2].variants[0] = 'dog';
+  assert.equal(Find.keep(Find.find(blocks, 'cat', {}), current), 0, 'none after it: wraps to the first');
+  assert.equal(Find.keep([], current), -1, 'none left');
+  assert.equal(Find.keep(after, null), 0, 'no current match: the first');
+});

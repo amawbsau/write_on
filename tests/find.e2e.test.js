@@ -263,3 +263,66 @@ test('with the Highlight API, the current match is highlighted and the others mo
   assert.equal(highlights.has('wo-find-match'), false);
   await appDom.closeApp(ctx.dom);
 });
+
+function typeInPage(ctx, blockIndex, text) {
+  var block = ctx.App.getDoc().blocks[blockIndex];
+  var editable = ctx.doc.querySelector('.wo-editable[data-block-id="' + block.id + '"]');
+  editable.textContent = text;
+  editable.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+}
+
+function wait(ms) {
+  return new Promise(function (r) { setTimeout(r, ms); });
+}
+
+test('with the bar open, typing in the page redraws the count and highlights a moment later, without moving the page', async function () {
+  var ctx = open();
+  var highlights = stubHighlights(ctx.win);
+  press(ctx, null, 'f', { ctrl: true });
+  type(ctx, 'findInput', 'harbour');
+  tick(ctx, 'findNextBtn');
+  assert.equal(count(ctx), '2 of 3');
+  var scrolls = 0;
+  ctx.win.HTMLElement.prototype.scrollIntoView = function () { scrolls += 1; };
+
+  typeInPage(ctx, 0, 'Harbour and harbour');
+  assert.equal(count(ctx), '2 of 3', 'not on every key: it waits for a pause');
+  await wait(400);
+  assert.equal(count(ctx), '3 of 4', 'the new match is counted and the current one kept');
+  var all = highlights.get('wo-find-current').ranges.concat(highlights.get('wo-find-match').ranges);
+  assert.equal(all.length, 4, 'and highlighted');
+  assert.equal(highlights.get('wo-find-current').ranges.length, 1);
+  assert.equal(scrolls, 0, 'the page stays where the author is typing');
+
+  typeInPage(ctx, 0, 'Quay');
+  typeInPage(ctx, 1, 'The boats came in.');
+  typeInPage(ctx, 3, 'The master waved.');
+  await wait(400);
+  assert.equal(count(ctx), 'No matches');
+  assert.equal(highlights.has('wo-find-current'), false, 'no match, no highlight');
+
+  tick(ctx, 'findCloseBtn');
+  typeInPage(ctx, 0, 'Harbour');
+  await wait(400);
+  assert.equal(highlights.has('wo-find-match'), false, 'a closed bar redraws nothing');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('without the Highlight API, redrawing while typing leaves the caret where it is', async function () {
+  var ctx = open();
+  press(ctx, null, 'f', { ctrl: true });
+  type(ctx, 'findInput', 'harbour');
+  var block = ctx.App.getDoc().blocks[0];
+  var editable = ctx.doc.querySelector('.wo-editable[data-block-id="' + block.id + '"]');
+  typeInPage(ctx, 0, 'Harbour wall');
+  var sel = ctx.win.getSelection();
+  var caret = ctx.doc.createRange();
+  caret.setStart(editable.firstChild, 3);
+  sel.removeAllRanges();
+  sel.addRange(caret);
+  await wait(400);
+  assert.equal(count(ctx), '1 of 3');
+  assert.equal(sel.isCollapsed, true, 'the match is not selected over the caret');
+  assert.equal(sel.anchorOffset, 3);
+  await appDom.closeApp(ctx.dom);
+});
