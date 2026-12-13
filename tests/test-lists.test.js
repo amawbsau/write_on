@@ -1,0 +1,45 @@
+'use strict';
+
+// Which suites run where (docs/adr/0007-run-each-check-once.md): every jsdom journey runs once,
+// under coverage on the source files; the built write_on.html gets a short smoke set; Checks runs
+// once per pull request head.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var path = require('node:path');
+var lists = require('../scripts/test-lists.js');
+
+var ROOT = path.resolve(__dirname, '..');
+var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+test('every listed test file exists', function () {
+  ['UNIT', 'DOM', 'SMOKE', 'BROWSER', 'ELECTRON', 'PACKAGE', 'VISUAL'].forEach(function (kind) {
+    assert.ok(Array.isArray(lists[kind]) && lists[kind].length > 0, kind + ' lists files');
+    lists[kind].forEach(function (file) {
+      assert.ok(fs.existsSync(path.join(ROOT, file)), kind + ': ' + file + ' exists');
+    });
+  });
+});
+
+test('every jsdom journey runs under coverage on the source files', function () {
+  lists.DOM.forEach(function (file) {
+    assert.ok(lists.COVERED.indexOf(file) !== -1, file + ' is covered');
+  });
+});
+
+test('the built page gets the smoke set, not the jsdom journeys a second time', function () {
+  lists.SMOKE.forEach(function (file) {
+    assert.equal(lists.DOM.indexOf(file), -1, file + ' is not also a journey');
+    assert.equal(lists.COVERED.indexOf(file), -1, file + ' runs on the built page, not under coverage');
+  });
+  assert.equal(pkg.scripts['test:dom'], 'node scripts/build-single-html.js && node scripts/run-tests.js smoke');
+  assert.match(pkg.scripts.check, /npm run test:dom$/, 'npm run check ends with the smoke run');
+});
+
+test('Checks runs once per pull request head: not again on ready_for_review', function () {
+  var yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'checks.yml'), 'utf8');
+  var types = /pull_request:\s*\n\s*types:\s*\[([^\]]*)\]/.exec(yml);
+  assert.ok(types, 'checks.yml names its pull_request types');
+  assert.deepEqual(types[1].split(',').map(function (t) { return t.trim(); }), ['opened', 'synchronize', 'reopened']);
+  assert.match(yml, /push:\s*\n\s*branches:\s*\[main\]/, 'and still runs on main');
+});
