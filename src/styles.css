@@ -4605,6 +4605,73 @@ html[data-high-contrast="on"] select:focus-visible {
   color: var(--wo-ink-muted);
 }
 
+/* Milestones (slice K4): a quiet dot at the corner of a day in the chain calendar. */
+.wo-chain-milestone {
+  position: relative;
+}
+
+.wo-chain-milestone::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wo-ink);
+  box-shadow: 0 0 0 1.5px var(--wo-bg);
+}
+
+/* The weekly recap (slice K4): one card at the bottom corner, over the page and under dialogs; it fades
+   in, and with reduced motion the rule below takes the fade away. */
+.wo-recap-card {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 95;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--wo-border);
+  border-radius: 10px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  animation: wo-recap-in 0.4s ease-out;
+}
+
+@keyframes wo-recap-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.wo-recap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wo-recap-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wo-recap-week {
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-recap-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
 /* Sprints (slice K3): a slim bar along the bottom of the page, in the theme's accent, while one runs. */
 .wo-sprint-bar {
   position: fixed;

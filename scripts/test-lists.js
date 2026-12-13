@@ -33,6 +33,7 @@ var UNIT = [
   'tests/writing-log.test.js',
   'tests/writing-chain.test.js',
   'tests/sprints.test.js',
+  'tests/milestones.test.js',
   'tests/account.test.js',
   'tests/sync.test.js',
   'tests/history.test.js',

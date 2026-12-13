@@ -18,6 +18,14 @@
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
+  <section id="recapCard" class="wo-recap-card wo-hidden" aria-labelledby="recapHeading">
+    <div class="wo-recap-head">
+      <h2 id="recapHeading">Last week</h2>
+      <button id="recapDismissBtn" class="wo-icon-btn" type="button" aria-label="Dismiss the weekly recap">×</button>
+    </div>
+    <p id="recapWeek" class="wo-recap-week"></p>
+    <ul id="recapLines" class="wo-recap-lines"></ul>
+  </section>
   <div id="appRoot" class="wo-app">
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
@@ -832,6 +840,7 @@
             <li><span class="wo-chain-swatch wo-chain-wrote" aria-hidden="true"></span>Some writing</li>
             <li><span class="wo-chain-swatch wo-chain-rest" aria-hidden="true"></span>Rest day</li>
             <li><span class="wo-chain-swatch wo-chain-frozen" aria-hidden="true"></span>Freeze day</li>
+            <li id="chainMilestoneLegend" class="wo-hidden"><span class="wo-chain-swatch wo-chain-milestone" aria-hidden="true"></span>Milestone</li>
           </ul>
         </div>
       </div>
@@ -1369,6 +1378,16 @@
                 <option value="120">2 minutes</option>
               </select>
             </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingMilestones" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingMilestonesNote" />
+              <label for="settingMilestones">Milestones in the chain calendar</label>
+            </div>
+            <p id="settingMilestonesNote" class="wo-setting-note">A quiet mark on the day a draft first reaches 1,000 words written, and on the days a chain reaches 7, 30 and 100.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingWeeklyRecap" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingWeeklyRecapNote" />
+              <label for="settingWeeklyRecap">Weekly recap on the first open of the week</label>
+            </div>
+            <p id="settingWeeklyRecapNote" class="wo-setting-note">One card with last week's words, days, longest sprint and most-worked draft; dismiss it and it stays away until next week.</p>
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
               <legend>Ask about</legend>

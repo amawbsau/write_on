@@ -22,6 +22,7 @@ async function open(options) {
   var storage = {};
   if (opts.settings) storage.writeon_settings_v1 = JSON.stringify(opts.settings);
   if (opts.log) storage[LOG_KEY] = JSON.stringify(opts.log);
+  if (opts.docs) storage.writeon_docs_v1 = JSON.stringify({ activeDocId: opts.docs[0].id, docs: opts.docs });
   var dom = appDom.openApp({
     storage: storage,
     beforeParse: function (win) {
@@ -584,4 +585,103 @@ test('with the nudge off, a pause dims nothing; turning it off lifts a dim', asy
   setSwitch(ctx, 'settingNudge', false);
   assert.ok(!edges(ctx).classList.contains('wo-nudge-dim'));
   await appDom.closeApp(ctx.dom);
+});
+
+// Slice K4: milestones in the calendar, and the weekly recap.
+
+/** The local date of the Monday `weeks` weeks before this week's, plus `days`, as YYYY-MM-DD. */
+function weekDay(weeks, days) {
+  var d = new Date();
+  d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) - weeks * 7 + days, 12);
+  var pad = function (x) { return (x < 10 ? '0' : '') + x; };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+var HARBOUR = { id: 'doc-harbour', title: 'Harbour', updatedAt: 1, blocks: [{ id: 'h1', type: 'p', variants: ['Boats.'], activeVariant: 0 }], overflow: [] };
+
+function recapCard(ctx) {
+  return ctx.doc.getElementById('recapCard');
+}
+
+/** Last week with writing on two days and a sprint, the Harbour draft most worked on. */
+function lastWeekLog() {
+  var log = { days: {}, celebrated: '' };
+  log.days[weekDay(1, 0)] = { words: 700, drafts: { 'doc-harbour': 600, other: 100 }, goal: 0, sprints: [{ minutes: 25, words: 310, endedAt: 1 }] };
+  log.days[weekDay(1, 3)] = { words: 650, drafts: { 'doc-harbour': 650 }, goal: 0 };
+  return log;
+}
+
+test('milestones and the weekly recap are off until turned on, beside the other switches in Settings > Writing', async function () {
+  var ctx = await open({ log: lastWeekLog(), docs: [HARBOUR] });
+  var s = storedSettings(ctx);
+  assert.equal(s.milestones, false);
+  assert.equal(s.weeklyRecap, false);
+  assert.ok(recapCard(ctx).classList.contains('wo-hidden'), 'no recap while it is off');
+  assert.equal(storedLog(ctx).recapShown, undefined, 'nothing is marked shown');
+  ctx.doc.getElementById('settingsBtn').click();
+  var writing = ctx.doc.getElementById('settingsPanel-writing');
+  ['settingMilestones', 'settingWeeklyRecap'].forEach(function (id) {
+    assert.ok(writing.contains(ctx.doc.getElementById(id)), id + ' is in Writing');
+    assert.equal(ctx.doc.getElementById(id).checked, false);
+  });
+  setSwitch(ctx, 'settingMilestones', true);
+  setSwitch(ctx, 'settingWeeklyRecap', true);
+  assert.equal(storedSettings(ctx).milestones, true);
+  assert.equal(storedSettings(ctx).weeklyRecap, true);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the first open of the week shows one recap of last week; dismissed, it stays away, and the next open shows none', async function () {
+  var ctx = await open({ log: lastWeekLog(), docs: [HARBOUR], settings: { weeklyRecap: true } });
+  var card = recapCard(ctx);
+  assert.ok(!card.classList.contains('wo-hidden'), 'the recap is shown');
+  assert.equal(ctx.doc.getElementById('recapHeading').textContent, 'Last week');
+  var lines = Array.prototype.map.call(card.querySelectorAll('#recapLines li'), function (li) { return li.textContent; });
+  assert.deepEqual(lines, ['1,350 words written', 'Wrote on 2 days', 'Longest sprint: 25 minutes, 310 words', 'Most worked on: “Harbour”, 1,250 words']);
+  assert.ok(ctx.doc.getElementById('recapWeek').textContent.length > 0, 'it names its week');
+  assert.notEqual(ctx.doc.activeElement && ctx.doc.activeElement.closest('#recapCard'), card, 'it does not take the focus');
+  assert.equal(storedLog(ctx).recapShown, today(), 'marked shown today');
+  ctx.doc.getElementById('recapDismissBtn').click();
+  assert.ok(card.classList.contains('wo-hidden'), 'dismissed');
+  var stored = storedLog(ctx);
+  await appDom.closeApp(ctx.dom);
+  var again = await open({ log: stored, docs: [HARBOUR], settings: { weeklyRecap: true } });
+  assert.ok(recapCard(again).classList.contains('wo-hidden'), 'not again this week');
+  await appDom.closeApp(again.dom);
+});
+
+test('Esc puts the recap away from inside it; a week with nothing written shows none', async function () {
+  var ctx = await open({ log: lastWeekLog(), settings: { weeklyRecap: true } });
+  ctx.doc.getElementById('recapDismissBtn').focus();
+  ctx.doc.getElementById('recapDismissBtn').dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(recapCard(ctx).classList.contains('wo-hidden'));
+  await appDom.closeApp(ctx.dom);
+  var quiet = { days: {}, celebrated: '' };
+  quiet.days[weekDay(2, 1)] = { words: 400, drafts: { a: 400 }, goal: 0 };
+  var none = await open({ log: quiet, settings: { weeklyRecap: true } });
+  assert.ok(recapCard(none).classList.contains('wo-hidden'));
+  await appDom.closeApp(none.dom);
+});
+
+test('milestones are quiet marks in the calendar: a 7-day chain and the first 1,000 words in a draft', async function () {
+  var log = { days: {}, celebrated: '' };
+  for (var n = 7; n >= 1; n -= 1) log.days[daysAgo(n)] = { words: 200, drafts: { 'doc-harbour': 200 }, goal: 0 };
+  var settings = Object.assign({ milestones: true }, EVERY_DAY);
+  var ctx = await open({ log: log, docs: [HARBOUR], settings: settings });
+  openFromCount(ctx);
+  var seventh = cell(ctx, daysAgo(1));
+  assert.ok(seventh.classList.contains('wo-chain-milestone'));
+  assert.match(seventh.getAttribute('aria-label'), /Milestone: a 7-day chain\./);
+  var fifth = cell(ctx, daysAgo(3));
+  assert.ok(fifth.classList.contains('wo-chain-milestone'));
+  assert.match(fifth.getAttribute('aria-label'), /Milestone: the first 1,000 words in “Harbour”\./);
+  assert.ok(!cell(ctx, daysAgo(2)).classList.contains('wo-chain-milestone'));
+  assert.ok(!ctx.doc.getElementById('chainMilestoneLegend').classList.contains('wo-hidden'), 'the legend names the mark');
+  await appDom.closeApp(ctx.dom);
+  var off = await open({ log: log, docs: [HARBOUR], settings: EVERY_DAY });
+  openFromCount(off);
+  assert.equal(off.doc.querySelectorAll('#chainGrid .wo-chain-milestone').length, 0, 'no marks with milestones off');
+  assert.doesNotMatch(cell(off, daysAgo(1)).getAttribute('aria-label'), /Milestone/);
+  assert.ok(off.doc.getElementById('chainMilestoneLegend').classList.contains('wo-hidden'));
+  await appDom.closeApp(off.dom);
 });

@@ -49,6 +49,7 @@ var LOGIC_MODULES = {
   'src/writing-log.js': [],
   'src/writing-chain.js': [],
   'src/sprints.js': [],
+  'src/milestones.js': [],
   'src/account.js': [], // fetch and the browser's passkeys are passed in (the hosted app's sign-in, ADR 0006)
   'src/sync.js': [], // the API client is passed in (the hosted app's drafts sync, ADR 0006)
   'src/history.js': [], // the API client is passed in (the hosted app's history, ADR 0006)
