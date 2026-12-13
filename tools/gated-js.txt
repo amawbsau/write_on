@@ -33,6 +33,7 @@ server/rekey.js
 server/restore.js
 src/alternatives.js
 src/commands.js
+src/consistency.js
 src/drafts.js
 src/find.js
 src/focus-view.js

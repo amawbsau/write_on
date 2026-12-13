@@ -3865,6 +3865,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-style: #2f6aa8;
   --wo-lens-echo: #8a4fb0;
   --wo-lens-abstract: #2a8a78;
+  --wo-lens-consistency: #8a5a2b;
   --wo-lens-grammar: #c0392b;
   --wo-lens-weak: #a8641a;
   --wo-lens-long: #c48a00;
@@ -3878,6 +3879,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-style: #6fa3dc;
   --wo-lens-echo: #b98ad8;
   --wo-lens-abstract: #5cc2ad;
+  --wo-lens-consistency: #d0a070;
   --wo-lens-grammar: #ec7563;
   --wo-lens-weak: #d99a52;
   --wo-lens-long: #e3b544;
@@ -3890,6 +3892,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-style { --wo-lens: var(--wo-lens-style); }
 .wo-lens-echo { --wo-lens: var(--wo-lens-echo); }
 .wo-lens-abstract { --wo-lens: var(--wo-lens-abstract); }
+.wo-lens-consistency { --wo-lens: var(--wo-lens-consistency); }
 .wo-lens-grammar { --wo-lens: var(--wo-lens-grammar); }
 .wo-lens-weak { --wo-lens: var(--wo-lens-weak); }
 .wo-lens-long { --wo-lens: var(--wo-lens-long); }
@@ -14353,6 +14356,202 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 
 ;
 /*
+ * Write_On consistency check (writing help, item 2a, issue #22)
+ * Where the draft disagrees with itself: -ise beside -ize, figures beside words for two to nine,
+ * straight beside curly quotes and apostrophes, mixed dash styles, and spelling pairs such as
+ * email and e-mail. One clash per style mixed, with each side's count, so the Lab can ask
+ * "which?". It reports only; it never writes a fix. Pure: paragraphs in, clashes out.
+ */
+(function (root) {
+  'use strict';
+
+  /** Stems that take both -ise and -ize; words such as advise or surprise have no -ize form. */
+  var ISE_STEMS = [
+    'agon', 'apolog', 'author', 'capital', 'categor', 'central', 'character', 'civil', 'critic', 'custom',
+    'digit', 'emphas', 'energ', 'familiar', 'fantas', 'final', 'global', 'harmon', 'ideal', 'initial',
+    'legal', 'local', 'maxim', 'memor', 'minim', 'mobil', 'modern', 'monet', 'natural', 'neutral',
+    'normal', 'optim', 'organ', 'patron', 'personal', 'popular', 'priorit', 'rational', 'real', 'recogn',
+    'scrutin', 'special', 'stabil', 'standard', 'summar', 'symbol', 'sympath', 'synchron', 'util', 'visual'
+  ];
+  var ISE_RE = new RegExp('\\b(?:' + ISE_STEMS.join('|') + ')i([sz])(?:e|es|ed|ing|er|ers|ation|ations)\\b', 'gi');
+
+  var NUMBER_WORD_RE = /(^|[^\w-])(two|three|four|five|six|seven|eight|nine)(?![\w-])/gi;
+  var FIGURE_RE = /(^|[^\w.,:$£€#/%-])([2-9])(?![\w%°])(?![.,:/–-]\d)(?!\s*(?:%|am|pm|a\.m\.|p\.m\.|kg|km|cm|mm|ml|lbs?|oz|ft|mph)\b)/gi;
+  /** Words before a figure that make it a label, not a count: page 6, chapter 2. */
+  var LABEL_BEFORE_RE = /\b(?:page|pages|p|pp|chapter|section|part|step|version|figure|fig|table|level|number|no|vol|volume|issue|item|act|scene|verse|line|grade|phase|stage|round|season|episode|room|gate|platform|route|year)\.?\s*$/i;
+
+  var DASHES = [
+    { name: 'double hyphens (--)', re: /\s--\s|\w--\w/g },
+    { name: 'spaced em dashes ( — )', re: /\s—\s/g },
+    { name: 'closed em dashes (—)', re: /\S—\S/g },
+    { name: 'spaced en dashes ( – )', re: /\s–\s/g },
+    { name: 'spaced hyphens ( - )', re: /\s-\s/g }
+  ];
+
+  /** Spelling pairs: each pair is one clash; the suffixes count a word's inflections with it. */
+  var PAIRS = [
+    ['email', 'e-mail', '(?:s)?'],
+    ['online', 'on-line', ''],
+    ['website', 'web site', '(?:s)?'],
+    ['judgement', 'judgment', '(?:s)?'],
+    ['acknowledgement', 'acknowledgment', '(?:s)?'],
+    ['towards', 'toward', ''],
+    ['afterwards', 'afterward', ''],
+    ['cooperate', 'co-operate', '(?:s|d)?'],
+    ['coordinate', 'co-ordinate', '(?:s|d)?'],
+    ['colour', 'color', '(?:s|ed|ing|ful|less)?'],
+    ['favour', 'favor', '(?:s|ed|ing|able|ite|ites)?'],
+    ['behaviour', 'behavior', '(?:s|al)?'],
+    ['honour', 'honor', '(?:s|ed|ing|able)?'],
+    ['labour', 'labor', '(?:s|ed|ing|er|ers)?'],
+    ['neighbour', 'neighbor', '(?:s|hood|hoods|ing|ly)?'],
+    ['humour', 'humor', '(?:s|ed|less)?'],
+    ['flavour', 'flavor', '(?:s|ed|ing)?'],
+    ['centre', 'center', '(?:s|d)?'],
+    ['theatre', 'theater', '(?:s)?'],
+    ['catalogue', 'catalog', '(?:s)?'],
+    ['travelled', 'traveled', ''],
+    ['travelling', 'traveling', ''],
+    ['traveller', 'traveler', '(?:s)?'],
+    ['cancelled', 'canceled', ''],
+    ['cancelling', 'canceling', ''],
+    ['modelling', 'modeling', ''],
+    ['focussed', 'focused', '']
+  ];
+
+  function wordRe(word, suffix) {
+    return new RegExp('\\b' + word.replace(/[-]/g, '\\-').replace(/ /g, '\\s+') + suffix + '\\b', 'gi');
+  }
+
+  /** A count and the first paragraph seen, per side. */
+  function tally(names) {
+    return names.map(function (name) { return { name: name, count: 0, first: Infinity, blockId: null }; });
+  }
+
+  function add(side, at, blockId) {
+    side.count += 1;
+    if (at < side.first) {
+      side.first = at;
+      side.blockId = blockId;
+    }
+  }
+
+  function each(re, text, fn) {
+    var m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null) fn(m);
+  }
+
+  /** A clash when more than one side is used: the most used first, ties in the order first seen. */
+  function clashOf(id, sides, topic) {
+    var used = sides.filter(function (s) { return s.count > 0; });
+    if (used.length < 2) return null;
+    used.sort(function (a, b) { return b.count - a.count || a.first - b.first; });
+    var others = used.slice(1).sort(function (a, b) { return a.first - b.first; });
+    var clash = { id: id, sides: used.map(function (s) { return { name: s.name, count: s.count }; }), blockId: others[0].blockId };
+    if (topic) clash.topic = topic;
+    clash.question = question(clash);
+    return clash;
+  }
+
+  /** Runs count(paragraph, index, sides) over every paragraph and returns the clash, if any. */
+  function check(paragraphs, id, names, count, topic) {
+    var sides = tally(names);
+    paragraphs.forEach(function (p, i) { count(p, i * 1e6, sides); });
+    return clashOf(id, sides, topic);
+  }
+
+  function countIse(p, base, sides) {
+    each(ISE_RE, p.words, function (m) { add(sides[m[1].toLowerCase() === 's' ? 0 : 1], base + m.index, p.id); });
+  }
+
+  function isLabel(text, at) {
+    return LABEL_BEFORE_RE.test(text.slice(Math.max(0, at - 12), at));
+  }
+
+  function countNumbers(p, base, sides) {
+    each(NUMBER_WORD_RE, p.words, function (m) { add(sides[0], base + m.index, p.id); });
+    each(FIGURE_RE, p.words, function (m) {
+      var at = m.index + m[1].length;
+      if (!isLabel(p.words, at)) add(sides[1], base + at, p.id);
+    });
+  }
+
+  function countMarks(marks) {
+    return function (p, base, sides) {
+      for (var i = 0; i < p.text.length; i += 1) {
+        var side = marks.indexOf(p.text[i]);
+        if (side !== -1) add(sides[side > 0 ? 1 : 0], base + i, p.id);
+      }
+    };
+  }
+
+  function countDashes(p, base, sides) {
+    DASHES.forEach(function (d, i) {
+      each(d.re, p.text, function (m) { add(sides[i], base + m.index, p.id); });
+    });
+  }
+
+  function countPair(pair) {
+    var res = [wordRe(pair[0], pair[2]), wordRe(pair[1], pair[2])];
+    return function (p, base, sides) {
+      res.forEach(function (re, i) {
+        each(re, p.words, function (m) { add(sides[i], base + m.index, p.id); });
+      });
+    };
+  }
+
+  function quoteName(word) {
+    return '“' + word + '”';
+  }
+
+  /**
+   * The clashes in paragraphs ({ id, text }, plain text, in the page's order). unquote, if given,
+   * blanks quotations out of a paragraph's text, so quoted words don't count as the author's
+   * spelling; quotation marks and dashes are always counted. Each clash: { id, topic?, sides
+   * (name, count; most used first), blockId (the first paragraph where any but the most used
+   * side appears), question }.
+   */
+  function clashes(paragraphs, unquote) {
+    var blank = unquote || function (t) { return t; };
+    var ps = (paragraphs || []).map(function (p) { return { id: p.id, text: p.text, words: blank(p.text) }; });
+    var found = [
+      check(ps, 'ise-ize', ['-ise', '-ize'], countIse),
+      check(ps, 'numbers', ['words', 'figures'], countNumbers, 'For two to nine'),
+      check(ps, 'quotes', ['straight quotes (")', 'curly quotes (“ ”)'], countMarks(['"', '“', '”'])),
+      check(ps, 'apostrophes', ['straight apostrophes (\')', 'curly apostrophes (’)'], countMarks(['\'', '’', '‘'])),
+      check(ps, 'dashes', DASHES.map(function (d) { return d.name; }), countDashes)
+    ].concat(PAIRS.map(function (pair) {
+      return check(ps, pair[0] + '|' + pair[1], [quoteName(pair[0]), quoteName(pair[1])], countPair(pair));
+    }));
+    return found.filter(Boolean);
+  }
+
+  function times(n) {
+    if (n === 1) return 'once';
+    return n === 2 ? 'twice' : n + ' times';
+  }
+
+  /** A clash as a question: "-ise 4 times, -ize twice: which?" */
+  function question(clash) {
+    var parts = clash.sides.map(function (s) { return s.name + ' ' + times(s.count); });
+    var text = (clash.topic ? clash.topic + ', ' : '') + parts.join(', ') + ': which?';
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  var WriteOnConsistency = {
+    clashes: clashes,
+    question: question
+  };
+
+  root.WriteOnConsistency = WriteOnConsistency;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnConsistency;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Lab view
  * The Lab as three things worth a look (docs/reviews/2026-12-11-ui-slices.md, slice 9): three
  * plain counts, then the findings most important first, each with its paragraph, a plain
@@ -14448,6 +14647,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
       remedy: REMEDIES.show,
       describe: function (f) { return fromGuide(f, quoted(f.matches) + '. ' + f.message); }
     },
+    consistency: {
+      rank: 4,
+      remedy: REMEDIES.show,
+      describe: function (f) { return f.message; }
+    },
     nearEcho: {
       rank: 5,
       remedy: REMEDIES.show,
@@ -14483,6 +14687,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     { id: 'style', legend: 'Style guides: the guides you chose' },
     { id: 'echo', legend: 'Echo Radar: a word used again within 60 words' },
     { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
+    { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -14525,11 +14730,15 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     };
   }
 
+  function fromConsistency(c) {
+    return { lens: 'consistency', kind: 'consistency', blockId: c.blockId, match: c.id, severity: 'info', message: c.question, sides: c.sides };
+  }
+
   /**
    * Every lens's findings in one shape, ready to rank: the Lab's own (analyzeLab), the style
-   * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's
-   * and the Abstraction Thermometer's paragraphs with few concrete words. A lens left out adds
-   * nothing.
+   * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's,
+   * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
+   * clashes (WriteOnConsistency.clashes, one card each). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -14538,10 +14747,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     });
     var echo = (lenses.echo || []).map(fromEcho);
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
-    return lab.concat(style, echo, abstract);
+    var consistency = (lenses.consistency || []).map(fromConsistency);
+    return lab.concat(style, echo, abstract, consistency);
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides'];
 
   function shownItem(f, kind, blockIds) {
     var item = {
@@ -15674,6 +15884,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   var Alternatives = globalThis.WriteOnAlternatives;
   var SettingsView = globalThis.WriteOnSettingsView;
   var LabView = globalThis.WriteOnLabView;
+  var Consistency = globalThis.WriteOnConsistency;
+  var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
@@ -21430,8 +21642,20 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 
   /**
+   * Where the draft disagrees with itself (src/consistency.js, writing help item 2a): its shown,
+   * unghosted paragraphs as plain text, quotations left out of the words it counts.
+   */
+  function consistencyClashes(doc) {
+    var paragraphs = Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return { id: b.id, text: Core.stripMarkdownFormatting(b.text) };
+    });
+    return Consistency.clashes(paragraphs, Guides.withoutQuotes);
+  }
+
+  /**
    * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
-   * and those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
+   * the consistency check's clashes (always on: they only report the draft against itself), and
+   * those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
    * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
    * writing help item 6 ("Used often") revisits repeats.
    */
@@ -21439,7 +21663,11 @@ html[data-theme="jason-midnight"] .wo-alt-options {
     var doc = activeDoc();
     if (!doc || !state.labReport) return [];
     var style = refreshStyleReport(doc);
-    var lenses = { lab: state.labReport.findings, style: style ? style.findings : [] };
+    var lenses = {
+      lab: state.labReport.findings,
+      style: style ? style.findings : [],
+      consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); })
+    };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
     }

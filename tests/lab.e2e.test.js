@@ -304,3 +304,34 @@ test('with the Abstraction Thermometer on, a paragraph with few concrete words j
   assert.match(ctx.doc.querySelector('#editorContainer .wo-abstract-pill').textContent, /^0 concrete · 7 abstract/);
   await appDom.closeApp(ctx.dom);
 });
+
+test('a draft that disagrees with itself gets one consistency card per clash, a question with counts', async function () {
+  var ctx = openDraft('# Notes\n\nWe organise the shelves and realise the plan.\n\nThen we organized it, and sent an email.\n\nLater an e-mail came.\n');
+  var spelling = cardFor(ctx.doc, /-ise twice, -ize once: which\?/);
+  assert.ok(spelling, 'the -ise and -ize clash');
+  assert.equal(spelling.getAttribute('data-lens'), 'consistency');
+  assert.match(spelling.textContent, /¶ 3/, 'at the paragraph where the draft first strays');
+  assert.ok(button(spelling, 'Show me'), 'a question, never a fix');
+  assert.ok(cardFor(ctx.doc, /“email” once, “e-mail” once: which\?/), 'the email and e-mail clash');
+  var legend = Array.prototype.map.call(ctx.doc.querySelectorAll('#labLensLegend .wo-lens-legend-line'), function (l) { return l.getAttribute('data-lens'); });
+  assert.ok(legend.indexOf('consistency') !== -1, 'the lens has its legend line');
+  button(spelling, 'Ignore').click();
+  assert.equal(cardFor(ctx.doc, /-ise twice/), undefined, 'ignored, it goes');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a consistency card goes once the draft agrees with itself', async function () {
+  var ctx = openDraft('# Notes\n\nWe organise the shelves.\n\nThen we organized it.\n');
+  assert.ok(cardFor(ctx.doc, /-ise once, -ize once: which\?/));
+  ctx.App.toggleSourceMode();
+  ctx.doc.getElementById('sourceTextarea').value = '# Notes\n\nWe organise the shelves.\n\nThen we organised it.\n';
+  ctx.App.toggleSourceMode();
+  assert.equal(cardFor(ctx.doc, /which\?/), undefined, 'recomputed for the draft as it is now');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('quoted words are not counted as the author’s spelling', async function () {
+  var ctx = openDraft('# Notes\n\nWe organise our notes; the memo said “we organize ours”.\n');
+  assert.equal(cardFor(ctx.doc, /which\?/), undefined);
+  await appDom.closeApp(ctx.dom);
+});
