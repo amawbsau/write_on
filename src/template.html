@@ -16,6 +16,8 @@
 </head>
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
+  <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
+  <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
   <div id="appRoot" class="wo-app">
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
@@ -87,6 +89,7 @@
                   <button id="todaysInkToggleBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Today’s Ink</button>
                   <button id="openTimelapseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Time-Lapse</button>
                   <button id="chainCalendarBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal">Chain calendar</button>
+                  <button id="sprintBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal">Sprint</button>
                 </div>
               </div>
             </div>
@@ -117,6 +120,7 @@
             <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd></kbd></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
+            <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25 or 45 minutes"><span>Sprint…</span></button>
             <div class="wo-menu-divider"></div>
             <div class="wo-menu-section-label">Insert</div>
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
@@ -832,6 +836,26 @@
       </div>
     </div>
 
+    <div id="sprintModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="sprintHeading">
+      <div class="wo-modal wo-sprint-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="sprintHeading">Sprint</h2>
+            <span id="sprintStatus" class="wo-setting-status" aria-live="polite"></span>
+          </div>
+          <button id="closeSprintBtn" class="wo-icon-btn" type="button" aria-label="Close the sprint dialog">×</button>
+        </div>
+        <div class="wo-modal-body">
+          <div id="sprintChoices" class="wo-sprint-choices" role="group" aria-label="Sprint length">
+            <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="15">15 minutes</button>
+            <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="25">25 minutes</button>
+            <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="45">45 minutes</button>
+          </div>
+          <button id="sprintStopBtn" class="wo-btn wo-btn-outline wo-hidden" type="button">Stop sprint</button>
+        </div>
+      </div>
+    </div>
+
     <div id="briefModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="briefHeading">
       <div class="wo-modal wo-brief-modal">
         <div class="wo-modal-head">
@@ -1273,6 +1297,23 @@
             <div class="wo-setting-row">
               <label for="settingChainWeekDays">Days a week, counting by week</label>
               <input id="settingChainWeekDays" class="wo-input-goal" type="number" min="1" max="7" step="1" inputmode="numeric" />
+            </div>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote" />
+              <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>
+            </div>
+            <p id="settingSprintsNote" class="wo-setting-note">Write for 15, 25 or 45 minutes with a slim bar along the bottom; each sprint's words are kept with the day.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingNudge" class="wo-switch" type="checkbox" role="switch" />
+              <label for="settingNudge">Keep-going nudge: the page's edges dim after a pause, and typing brings them back (nothing is deleted)</label>
+            </div>
+            <div class="wo-setting-row">
+              <label for="settingNudgeAfter">Nudge after a pause of</label>
+              <select id="settingNudgeAfter" class="wo-select-short">
+                <option value="30">30 seconds</option>
+                <option value="60">1 minute</option>
+                <option value="120">2 minutes</option>
+              </select>
             </div>
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">

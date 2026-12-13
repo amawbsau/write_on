@@ -32,6 +32,7 @@ var UNIT = [
   'tests/view-mode.test.js',
   'tests/writing-log.test.js',
   'tests/writing-chain.test.js',
+  'tests/sprints.test.js',
   'tests/account.test.js',
   'tests/electron-navigation.test.js',
   'tests/window-options.test.js',

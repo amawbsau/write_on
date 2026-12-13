@@ -217,3 +217,52 @@ test('days logged before K2 take the goal of the moment they are first shown, on
   assert.equal(log.days['2026-12-10'].goal, undefined, 'the log given is unchanged');
   assert.equal(Log.stampGoals(stamped, 900), stamped, 'nothing left to stamp returns the same log');
 });
+
+// Slice K3: sprints logged to the day.
+
+test('a sprint is added to the day it ended on, after any before it, keeping the day\'s words', function () {
+  var log = Log.record(Log.empty(), 'doc-1', 40, at(13, 9), 500);
+  var first = { minutes: 25, words: 40, endedAt: at(13, 9, 25).getTime() };
+  var withSprint = Log.addSprint(log, first);
+  assert.deepEqual(withSprint.days['2026-12-13'], { words: 40, drafts: { 'doc-1': 40 }, goal: 500, sprints: [first] });
+  assert.equal(log.days['2026-12-13'].sprints, undefined, 'the log given is unchanged');
+  var second = { minutes: 15, words: 0, endedAt: at(13, 11).getTime() };
+  assert.deepEqual(Log.addSprint(withSprint, second).days['2026-12-13'].sprints, [first, second]);
+  assert.equal(Log.addSprint(withSprint, null), withSprint, 'nothing to add returns the same log');
+});
+
+test('a sprint on a day with no writing makes an entry with no words', function () {
+  var sprint = { minutes: 15, words: 0, endedAt: at(14, 8).getTime() };
+  var log = Log.addSprint(Log.empty(), sprint);
+  assert.deepEqual(log.days['2026-12-14'], { words: 0, drafts: {}, sprints: [sprint] });
+  assert.equal(Log.wordsOn(log, at(14, 9)), 0);
+});
+
+test('words recorded after a sprint keep the day\'s sprints', function () {
+  var sprint = { minutes: 25, words: 3, endedAt: at(13, 9).getTime() };
+  var log = Log.record(Log.addSprint(Log.empty(), sprint), 'doc-1', 5, at(13, 10), 0);
+  assert.deepEqual(log.days['2026-12-13'].sprints, [sprint]);
+  assert.equal(log.days['2026-12-13'].words, 5);
+  assert.deepEqual(Log.stampGoals(Log.addSprint(Log.empty(), sprint), 100).days['2026-12-13'].sprints, [sprint]);
+});
+
+test('sprints survive a reload; a broken sprint is dropped and the rest kept', function () {
+  var good = { minutes: 25, words: 120, endedAt: at(13, 9).getTime() };
+  var log = Log.addSprint(Log.empty(), good);
+  assert.deepEqual(Log.parse(Log.serialize(log)), log);
+  var stored = JSON.stringify({
+    days: {
+      '2026-12-13': {
+        words: 7,
+        drafts: {},
+        sprints: [good, null, 'x', { minutes: 0, words: 1, endedAt: 1 }, { minutes: 25, words: -1, endedAt: 1 },
+          { minutes: 25, words: 2 }, { minutes: 90, words: 2, endedAt: 1 }, { minutes: 15.5, words: 2.5, endedAt: 1 }]
+      },
+      '2026-12-12': { words: 7, drafts: {}, sprints: 'lots' }
+    }
+  });
+  var read = Log.parse(stored);
+  assert.deepEqual(read.days['2026-12-13'].sprints, [good], 'only sound sprints are kept');
+  assert.equal('sprints' in read.days['2026-12-12'], false, 'sprints that are not a list are none');
+  assert.equal(read.days['2026-12-13'].words, 7);
+});

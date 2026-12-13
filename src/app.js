@@ -36,6 +36,7 @@
   var ViewMode = globalThis.WriteOnViewMode;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
+  var Sprints = globalThis.WriteOnSprints;
   var Notes = globalThis.WriteOnNotes;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
@@ -87,6 +88,10 @@
       chainFreezes: 1,
       chainBy: 'day',
       chainWeekDays: 5,
+      // Sprints and the keep-going nudge (slice K3): off until turned on; the nudge after a minute's pause.
+      sprints: false,
+      nudge: false,
+      nudgeAfter: 60,
       // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
       phraseWatchList: [],
       phraseNeverCheck: [],
@@ -95,6 +100,9 @@
       jargonGlossary: []
     },
     writingLog: WritingLog.empty(),
+    // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
+    sprint: null,
+    sprintResult: '',
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
@@ -397,6 +405,9 @@
     state.settings.goalConfetti = state.settings.goalConfetti === true;
     state.settings.chainCalendar = state.settings.chainCalendar === true;
     setChainOptions(WritingChain.options(state.settings));
+    state.settings.sprints = state.settings.sprints === true;
+    state.settings.nudge = state.settings.nudge === true;
+    state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
@@ -514,6 +525,7 @@
     loadWritingLog(); // another window may have written since
     var next = WritingLog.record(state.writingLog, docId, words, now, state.settings.dailyGoal);
     if (next === state.writingLog) return;
+    if (state.sprint) state.sprint = Sprints.addWords(state.sprint, words);
     state.writingLog = next;
     if (state.settings.goalConfetti && WritingLog.dueCelebration(next, state.settings.dailyGoal, now)) {
       state.writingLog = WritingLog.celebrate(next, now);
@@ -690,6 +702,144 @@
     el('closeChainBtn').addEventListener('click', function () { closeAccessibleModal('chainModal'); });
   }
 
+  // Sprints (slice K3): a 15, 25 or 45-minute timer with a slim bar, ending in a one-line result logged to the day.
+  var sprintTimer = null;
+
+  /** The sprint's two ways in, the count popover and the Tools menu, shown only with sprints turned on. */
+  function renderSprintEntryPoints() {
+    ['sprintBtn', 'menuSprint'].forEach(function (id) {
+      if (el(id)) el(id).classList.toggle('wo-hidden', !state.settings.sprints);
+    });
+  }
+
+  /** Count what has been typed but not yet saved, so it lands on the right side of a sprint's start or end. */
+  function flushWordsWritten() {
+    var doc = activeDoc();
+    if (doc) noteDraftEdit(doc);
+  }
+
+  function startSprint(minutes) {
+    flushWordsWritten();
+    state.sprint = Sprints.start(minutes, Date.now());
+    clearInterval(sprintTimer);
+    sprintTimer = setInterval(tickSprint, 1000);
+    closeAccessibleModal('sprintModal');
+    renderSprintBar();
+  }
+
+  function tickSprint() {
+    if (!state.sprint) return;
+    if (Sprints.over(state.sprint, Date.now())) endSprint();
+    else renderSprint();
+  }
+
+  /** The sprint over or stopped: its result logged to the day (from a minute on) and shown in one line. */
+  function endSprint() {
+    flushWordsWritten();
+    var sprint = state.sprint;
+    var entry = Sprints.finish(sprint, Date.now());
+    state.sprint = null;
+    clearInterval(sprintTimer);
+    if (entry) {
+      loadWritingLog(); // another window may have written since
+      state.writingLog = WritingLog.addSprint(state.writingLog, entry);
+      saveWritingLog();
+    }
+    state.sprintResult = Sprints.result(entry, sprint.minutes);
+    showToast(state.sprintResult);
+    renderSprint();
+  }
+
+  function renderSprint() {
+    renderSprintBar();
+    renderSprintDialog();
+  }
+
+  /** The slim bar along the bottom of the page: the share of the sprint gone, shown only while one runs. */
+  function renderSprintBar() {
+    var bar = el('sprintBar');
+    bar.classList.toggle('wo-hidden', !state.sprint);
+    if (!state.sprint) return;
+    var now = Date.now();
+    var gone = Sprints.share(state.sprint, now) * 100;
+    bar.setAttribute('aria-valuenow', String(Math.round(gone)));
+    bar.setAttribute('aria-valuetext', Sprints.describeLeft(state.sprint, now));
+    bar.title = 'Sprint: ' + Sprints.clock(Sprints.left(state.sprint, now)) + ' left';
+    el('sprintBarFill').style.width = gone.toFixed(2) + '%';
+  }
+
+  function renderSprintDialog() {
+    var running = Boolean(state.sprint);
+    el('sprintChoices').classList.toggle('wo-hidden', running);
+    el('sprintStopBtn').classList.toggle('wo-hidden', !running);
+    var status = state.sprintResult ? 'Last: ' + state.sprintResult : 'Write for a set time; the words you add are counted.';
+    if (running) status = Sprints.clock(Sprints.left(state.sprint, Date.now())) + ' left · ' + state.sprint.words + (state.sprint.words === 1 ? ' word' : ' words');
+    el('sprintStatus').textContent = status;
+  }
+
+  function openSprintDialog(trigger) {
+    closeAllPopoversExcept(null);
+    flushWordsWritten();
+    renderSprintDialog();
+    openAccessibleModal('sprintModal', trigger);
+  }
+
+  function bindSprints() {
+    el('settingSprints').addEventListener('change', function (e) {
+      state.settings.sprints = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('sprintBtn').addEventListener('click', function () { openSprintDialog(el('statsPillBtn')); });
+    el('menuSprint').addEventListener('click', function () { openSprintDialog(el('toolsMenuBtn')); });
+    document.querySelectorAll('[data-sprint-minutes]').forEach(function (button) {
+      button.addEventListener('click', function () { startSprint(Number(button.getAttribute('data-sprint-minutes'))); });
+    });
+    el('sprintStopBtn').addEventListener('click', function () {
+      if (state.sprint) endSprint();
+      closeAccessibleModal('sprintModal');
+    });
+    el('closeSprintBtn').addEventListener('click', function () { closeAccessibleModal('sprintModal'); });
+  }
+
+  // The keep-going nudge (slice K3): after a pause in writing the page's edges slowly dim; typing brings them back.
+  var nudgeTimer = null;
+
+  function liftNudge() {
+    clearTimeout(nudgeTimer);
+    el('nudgeEdges').classList.remove('wo-nudge-dim');
+  }
+
+  /** Writing in the page or the source view: the page comes back, and the pause is waited for again. */
+  function noteWriting(e) {
+    var target = e.target;
+    if (!target || !(el('pageView').contains(target) || target.id === 'sourceTextarea')) return;
+    liftNudge();
+    if (!state.settings.nudge) return;
+    nudgeTimer = setTimeout(function () {
+      el('nudgeEdges').classList.add('wo-nudge-dim');
+    }, state.settings.nudgeAfter * 1000);
+  }
+
+  function bindNudge() {
+    document.addEventListener('input', noteWriting, true);
+    el('settingNudge').addEventListener('change', function (e) {
+      state.settings.nudge = Boolean(e.target.checked);
+      if (!state.settings.nudge) liftNudge();
+      saveSettings();
+    });
+    el('settingNudgeAfter').addEventListener('change', function (e) {
+      state.settings.nudgeAfter = Sprints.normalizePause(e.target.value);
+      e.target.value = String(state.settings.nudgeAfter);
+      saveSettings();
+    });
+  }
+
+  function syncSprintSettingsFields() {
+    el('settingSprints').checked = state.settings.sprints;
+    el('settingNudge').checked = state.settings.nudge;
+    el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
+  }
+
   function saveSettings() {
     try {
       var rawSet = JSON.stringify(settingsForPersistence());
@@ -845,6 +995,7 @@
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     renderGoalBar();
     renderChainEntryPoints();
+    renderSprintEntryPoints();
     syncOpenDrawersLayout();
 
     if (el('pageView')) {
@@ -9609,6 +9760,7 @@
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
     syncChainSettingsFields();
+    syncSprintSettingsFields();
     syncPhraseSettingsFields();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
@@ -10777,6 +10929,8 @@
       saveSettings();
     });
     bindChainCalendar();
+    bindSprints();
+    bindNudge();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
