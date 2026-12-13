@@ -391,6 +391,8 @@
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
+  var SAVE_STATUS_EVERY_MS = 15000; // how often "Saved 5 minutes ago" is said again (slice U10)
+
   /**
    * The save status beside the title (slice U1, logic in Toolbar.saveStatus): calm while all is
    * well, one muted state whose words are still read out; forward only when the writer should act.
@@ -398,8 +400,8 @@
   function renderSaveStatus() {
     var statusEl = el('saveStatus');
     var save = state.saveShown;
-    var shown = Toolbar.saveStatus(save, state.syncShown);
-    statusEl.textContent = shown.text;
+    var shown = Toolbar.saveStatus(save, state.syncShown, Date.now());
+    if (statusEl.textContent !== shown.text) statusEl.textContent = shown.text;
     var tip = el('saveStatusTip');
     tip.innerHTML = '';
     shown.detail.forEach(function (line) {
@@ -416,9 +418,15 @@
     syncFocusSaved();
   }
 
-  function showSave(saveState, text, title) {
-    state.saveShown = { state: saveState, text: text, title: title || '' };
+  /** `more` adds to a save the status says in plain time (slice U10): { at, file }. */
+  function showSave(saveState, text, title, more) {
+    state.saveShown = Object.assign({ state: saveState, text: text, title: title || '' }, more);
     renderSaveStatus();
+  }
+
+  /** The name of the file the draft is kept in, or '' (the save status names it, slice U10). */
+  function savedFile(doc) {
+    return doc && doc.filePath ? baseName(doc.filePath) : '';
   }
 
   async function saveToStorage() {
@@ -450,9 +458,9 @@
 
     if (localOk || idbOk) {
       state.saveFailed = false;
-      showSave(localOk ? 'saved' : 'recovery', doc && doc.filePath
-        ? baseName(doc.filePath)
-        : (localOk ? 'Saved locally' : 'Saved to recovery store'), localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.');
+      var file = savedFile(doc);
+      showSave(localOk ? 'saved' : 'recovery', file || (localOk ? 'Saved locally' : 'Saved to recovery store'),
+        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
       syncScriptableState();
       syncSoon();
       return true;
@@ -2862,7 +2870,9 @@
       // Drag-drop Overflow card directly onto a draft block
       (function (bId, bNode) {
         bNode.addEventListener('dragover', function (ev) {
-          if (state.draggedOverflowId) ev.preventDefault();
+          if (!state.draggedOverflowId) return;
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
         });
         bNode.addEventListener('drop', function (ev) {
           var ovId = state.draggedOverflowId;
@@ -5913,6 +5923,7 @@
         ev.stopPropagation();
         activateAltOptionInPlace(idx);
       });
+      bindTakeReturn(input, target.mode);
       input.addEventListener('input', function () {
         if (target.mode === 'block') autoSizeAltTextarea(input);
         else input.size = Math.max(3, input.value.length + 1);
@@ -5986,6 +5997,46 @@
       autoSizeAllAltTextareas();
     }
     positionAltPopover();
+  }
+
+  /**
+   * Whether `ev`, in a take, is a Return (slice U10, Alternatives.isReturn). A held Enter's keydown
+   * is noted until its line break's beforeinput, which follows in the same task, has passed.
+   */
+  function takeReturn(ev) {
+    if (ev.type === 'keydown' && Alternatives.heldEnter(ev)) {
+      state.heldEnter = true;
+      setTimeout(function () { state.heldEnter = false; }, 0);
+    }
+    return Alternatives.isReturn(ev, state.heldEnter);
+  }
+
+  /**
+   * Return in a word's or a sentence's take opens the new take line (slice U10); a paragraph's
+   * take is a textarea, where Return still breaks the line.
+   */
+  function bindTakeReturn(input, mode) {
+    if (mode === 'block') return;
+    input.addEventListener('keydown', returnToNewTake);
+    input.addEventListener('beforeinput', returnToNewTake);
+  }
+
+  /** Return in a word's or a sentence's take: the caret goes to the new take line under the takes. */
+  function returnToNewTake(ev) {
+    if (!takeReturn(ev)) return;
+    ev.preventDefault();
+    el('altNewInput').focus();
+  }
+
+  /**
+   * Return on the new take line adds it (slice U10). Done here, not left to the form: Safari's
+   * on-screen keyboard may send only a beforeinput, and in Midnight blue the form's buttons are
+   * hidden, so the browser's own submit on Return can't be counted on.
+   */
+  function returnAddsTake(ev) {
+    if (!takeReturn(ev)) return;
+    ev.preventDefault();
+    el('altAddForm').dispatchEvent(new Event('submit', { cancelable: true }));
   }
 
   /** The words of the sentence either side of a take, read but not edited. */
@@ -7013,6 +7064,8 @@
       state.draggedOverflowId = card.id;
       cardEl.classList.add('is-dragging');
       if (ev.dataTransfer) {
+        // A move, not a copy: iPadOS draws a green "+" on a copy (slice U10).
+        ev.dataTransfer.effectAllowed = 'move';
         try {
           ev.dataTransfer.setData('text/wo-overflow-id', card.id);
           ev.dataTransfer.setData('text/plain', card.text);
@@ -10912,8 +10965,12 @@
         }
       });
     }
+    // A dialog opened over another (the account over Settings, slice U10) was made inert with the
+    // rest of the page when that one opened: it is lifted while this one is open.
+    var wasInert = modal.hasAttribute('inert');
+    modal.removeAttribute('inert');
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
-    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext };
+    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
     var heading = modal.querySelector('h2');
     if (heading) {
@@ -10931,6 +10988,7 @@
     var ctx = activeModalContext;
     if (ctx && ctx.id === modalId) {
       (ctx.inerted || []).forEach(function (node) { node.removeAttribute('inert'); });
+      if (ctx.wasInert) modal.setAttribute('inert', '');
       activeModalContext = ctx.under || null;
       if (ctx.trigger && document.contains(ctx.trigger) && typeof ctx.trigger.focus === 'function') ctx.trigger.focus();
     }
@@ -11047,6 +11105,7 @@
 
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
+    account: function () { openAccount(); },
     undo: performUndo,
     redo: performRedo,
     inlineAlt: function () {
@@ -11167,7 +11226,7 @@
       if (tab) showSettingsSection(tab);
     });
     list.addEventListener('keydown', function (ev) {
-      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
       if (next === -1) return;
       ev.preventDefault();
@@ -11230,7 +11289,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())) });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())), hosted: account.hosted });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(state.docs, state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
@@ -13722,6 +13781,8 @@
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
+    // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
+    el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); openAccount(); });
     if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
@@ -14544,6 +14605,8 @@
     el('altNewInput').addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' || ev.key === 'Enter') clearTakePreview();
     });
+    el('altNewInput').addEventListener('keydown', returnAddsTake);
+    el('altNewInput').addEventListener('beforeinput', returnAddsTake);
     el('altAddForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       clearTakePreview();
@@ -14892,14 +14955,18 @@
     el('accountStatus').textContent = message || '';
   }
 
+  /**
+   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar): who is
+   * signed in and the button that opens the account; on phones More has it too.
+   */
   function renderAccountButton() {
     var btn = el('accountBtn');
     var look = Account.button(account.user);
-    btn.classList.toggle('wo-hidden', !account.hosted);
+    ['accountBtn', 'settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
+      el(id).classList.toggle('wo-hidden', !account.hosted);
+    });
     el('accountBtnText').textContent = look.text;
-    el('accountBtnIcon').classList.toggle('wo-hidden', !look.icon);
-    if (look.name) btn.setAttribute('aria-label', look.name);
-    else btn.removeAttribute('aria-label');
+    el('settingsAccountWho').textContent = look.who;
     btn.title = look.title;
     renderServerHistoryButton();
     renderAiKeysForAccount();
@@ -14922,10 +14989,12 @@
     return account.user ? 'signedIn' : 'signedOut';
   }
 
+  /** The account dialog. Opened from Settings, focus goes back to its button; otherwise to where it was. */
   function openAccount() {
     setAccountStatus('');
     showAccountView(defaultAccountView());
-    openAccessibleModal('accountModal', el('accountBtn'));
+    var fromSettings = !el('settingsModal').classList.contains('wo-hidden');
+    openAccessibleModal('accountModal', fromSettings ? el('accountBtn') : null);
   }
 
   /** Signed in (by passkey, registration or a code): the button and the view follow. */
@@ -15795,6 +15864,8 @@
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    // "Saved 5 minutes ago" moves on by itself (slice U10).
+    setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
     // After midnight the bar starts again: check the day whenever the page comes back.
     document.addEventListener('visibilitychange', renderGoalBar);
     window.addEventListener('focus', renderGoalBar);

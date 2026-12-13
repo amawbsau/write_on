@@ -90,6 +90,15 @@ async function typeAtEnd(d, words) {
   await d.page.waitForTimeout(400);
 }
 
+
+/** The account, as a person opens it since slice U10: Settings, its Account tab, then the button. */
+async function openAccountFromSettings(page) {
+  if (await page.isHidden('#settingsModal')) await page.click('#settingsBtn');
+  await page.click('#settingsTab-account');
+  await page.click('#accountBtn');
+  await page.waitForSelector('#accountModal:not(.wo-hidden)');
+}
+
 test('one person on two devices: drafts and their brief travel, both edits are kept, and a deletion goes', async function () {
   var laptop = await device();
   await openAt(laptop, runInvite(env, ['--admin'], function () {}).url);
@@ -110,12 +119,13 @@ test('one person on two devices: drafts and their brief travel, both edits are k
   // On the phone, signed in with a recovery code: the draft and its brief are there.
   var phone = await device();
   await openAt(phone, origin + '/');
-  await phone.page.click('#accountBtn');
+  await openAccountFromSettings(phone.page);
   await phone.page.click('.wo-account-recover summary');
   await phone.page.fill('#accountRecoveryCode', codes[0]);
   await phone.page.click('#accountRecoverBtn');
   await phone.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
   await phone.page.click('#closeAccountBtn');
+  await phone.page.click('#closeSettingsBtn'); // back to the page from Settings, where the account is (U10)
   assert.equal(await syncNow(phone), 'ok');
   var onPhone = find(await drafts(phone), /Notes from the laptop\./);
   assert.equal(onPhone.length, 1, JSON.stringify(await drafts(phone)));

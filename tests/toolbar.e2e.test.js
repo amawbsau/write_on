@@ -171,7 +171,7 @@ test('the save status stays calm while typing, keeps its words, and comes forwar
   assert.equal(status.textContent, 'Saving…');
   assert.equal(status.classList.contains('is-needs'), false, 'saving is calm');
   await wait(260);
-  assert.equal(status.textContent, 'Saved locally');
+  assert.equal(status.textContent, 'Saved just now');
   assert.equal(status.classList.contains('is-needs'), false, 'saved is calm too');
   assert.equal(status.getAttribute('aria-live'), 'polite', 'its words are still read out');
 

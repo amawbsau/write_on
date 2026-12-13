@@ -168,13 +168,12 @@
   }
 
   /**
-   * The top bar's account button (slice U1): signed out it says "Sign in"; signed in it is a quiet
-   * person icon, the name only in its accessible name and title (and in the account dialog).
+   * The account in Settings (slice U10, off the top bar): who is signed in, and its button's words,
+   * "Sign in" or "Account settings"; either opens the account dialog.
    */
   function button(user) {
-    if (!user) return { text: 'Sign in', icon: false, name: '', title: 'Your Write_On account: sign in, sign out, account settings, invitations' };
-    var name = 'Account: ' + user.name;
-    return { text: '', icon: true, name: name, title: name };
+    if (!user) return { text: 'Sign in', who: 'No one is signed in on this device.', title: 'Your Write_On account: sign in, sign out, account settings, invitations' };
+    return { text: 'Account settings', who: 'Signed in as ' + user.name + '.', title: 'Your Write_On account: sign out, account settings, invitations' };
   }
 
   /** The recovery codes as text to copy or keep. */

@@ -113,6 +113,15 @@ async function recoverWith(page, code) {
   await page.click('#accountRecoverBtn');
 }
 
+
+/** The account, as a person opens it since slice U10: Settings, its Account tab, then the button. */
+async function openAccountFromSettings(page) {
+  if (await page.isHidden('#settingsModal')) await page.click('#settingsBtn');
+  await page.click('#settingsTab-account');
+  await page.click('#accountBtn');
+  await page.waitForSelector('#accountModal:not(.wo-hidden)');
+}
+
 test('the owner and a writer manage their accounts from the account dialog', async function () {
   var owner = await person({ width: 390, height: 844 });
   var oldCodes = await join(owner, runInvite(env, ['--admin'], function () {}).url, 'Owner');
@@ -174,7 +183,7 @@ test('the owner and a writer manage their accounts from the account dialog', asy
   await writer.page.click('.wo-editable');
   await writer.page.keyboard.type('Kept on this device.');
   await writer.page.waitForFunction(function () { return JSON.stringify(localStorage).indexOf('Kept on this device.') !== -1; });
-  await writer.page.click('#accountBtn');
+  await openAccountFromSettings(writer.page);
   await openSettings(writer.page);
   await writer.page.click('#accountSignOutEverywhereBtn');
   await writer.page.waitForSelector('[data-account-view="signedOut"]:not(.wo-hidden)');
@@ -182,7 +191,7 @@ test('the owner and a writer manage their accounts from the account dialog', asy
   assert.equal(await writer.page.evaluate(function () { return document.activeElement.id; }), 'accountSignInBtn');
   await openAt(writer, origin + '/');
   assert.equal(await writer.page.textContent('#accountBtn'), 'Sign in', 'the session ended on the server');
-  await writer.page.click('#accountBtn');
+  await openAccountFromSettings(writer.page);
   await writer.page.click('#accountSignInBtn');
   await writer.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
   await openSettings(writer.page);

@@ -46,7 +46,7 @@ var M = {
   menuRow: 31,
   // Slice 15b, from the same frames. Positions in the sidebars are from the title's line top,
   // since the reference scrolls: its title glyphs start 9.5 px below the line top, as ours do.
-  countInk: 'rgb(38, 41, 59)',
+  countInk: 'rgb(149, 140, 150)', // slice U10: the measured rgb(38, 41, 59) was too faint on the owner's iPad
   countSize: 12,
   countLeft: 24,
   countMid: 31.25,
@@ -173,7 +173,7 @@ test('Midnight blue sets the page, the type and the column as measured', async f
     assert.equal(c.color, M.body, 'body ink');
     assert.equal(c.titleColor, M.title, 'title ink');
     assert.equal(c.titleWeight, '700', 'title weight');
-    assert.equal(c.titleSize, M.fontSize, 'the title is the body size');
+    near(c.titleSize, M.fontSize * 4 / 3, 0.01, 'the title, an H1, a fourth up (slice U10, the owner, 13 December 2026)');
     assert.equal(c.titleDecoration, 'none', 'the title is not underlined');
     assert.match(c.family, /^"IBM Plex Mono"/, 'the writing is in IBM Plex Mono');
     assert.ok(c.plexLoaded, 'IBM Plex Mono is embedded and loaded');

@@ -112,18 +112,6 @@
     return ('0' + at.getHours()).slice(-2) + ':' + ('0' + at.getMinutes()).slice(-2);
   }
 
-  var SYNC_LINES = {
-    failed: 'Not synced just now; it will try again by itself',
-    offline: 'Offline, with nothing waiting to sync'
-  };
-
-  /** The calm popout's sync line: when it last synced, or why it didn't; nothing while not signed in. */
-  function syncLine(sync) {
-    if (!sync) return '';
-    if (sync.status === 'ok') return 'Synced to your account' + (sync.at ? ' at ' + clock(sync.at) : '');
-    return SYNC_LINES[sync.status] || '';
-  }
-
   /** What the sync asks of the writer, or null: signed out, a draft kept twice, offline with changes waiting. */
   function syncNeeds(sync) {
     if (!sync) return null;
@@ -138,22 +126,51 @@
     return null;
   }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MINUTE = 60000;
+
+  /** When, in plain time (slice U10): "just now", "5 minutes ago" up to an hour, "at 21:20", "on 12 Dec at 21:20". */
+  function plainTime(at, now) {
+    var gap = now - at;
+    if (gap < MINUTE) return 'just now';
+    if (gap < 60 * MINUTE) {
+      var mins = Math.floor(gap / MINUTE);
+      return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
+    }
+    var when = new Date(at);
+    if (when.toDateString() === new Date(now).toDateString()) return 'at ' + clock(when);
+    return 'on ' + when.getDate() + ' ' + MONTHS[when.getMonth()] + ' at ' + clock(when);
+  }
+
+  /** Saved here, but the sync hasn't caught up: its last pass failed (it tries again), or the save came after it. */
+  function syncBehind(save, sync) {
+    if (!sync || sync.status === 'offline') return false;
+    if (sync.status === 'failed') return true;
+    return Boolean(save.at && sync.at && save.at > sync.at.getTime());
+  }
+
+  /** The calm line once saved (slice U10): when, in plain time, naming the file it is kept in. */
+  function savedLine(save, sync, now) {
+    if (syncBehind(save, sync)) return 'Saved on this device, not yet synced';
+    var where = save.file ? 'Saved to ' + save.file : 'Saved';
+    return save.at ? where + ' ' + plainTime(save.at, now) : where;
+  }
+
   /**
    * The save status beside the title (slice U1). `save` is { state: 'saving' | 'saved' |
-   * 'recovery' | 'failed', text, title }; `sync` is the last pass, { status, waiting, kept }, or
-   * null. While all is well it is calm, one muted state with its words; a failed save, a full store
-   * (saved only to the recovery store) or what the sync asks of the writer comes forward. Gives
-   * { tone: 'calm' | 'needs', text, title, act: 'retry' | 'account' | 'drafts' | null, detail }:
-   * `detail` is the lines of the dot's popout (where the draft is saved and when it last synced,
-   * or what is wrong). `sync.at`, a Date, is when the last pass ended.
+   * 'recovery' | 'failed', text, title, at, file }; `sync` is the last pass, { status, waiting,
+   * kept, at }, or null; `now` is the time to say it at (ms). While all is well it is calm, one
+   * muted state with one short line, the same in its popout (slice U10): "Saved 5 minutes ago",
+   * or "Saved on this device, not yet synced". A failed save, a full store (saved only to the
+   * recovery store) or what the sync asks of the writer comes forward with its own words. Gives
+   * { tone: 'calm' | 'needs', text, title, act: 'retry' | 'account' | 'drafts' | null, detail }.
    */
-  function saveStatus(save, sync) {
+  function saveStatus(save, sync, now) {
     var s = save || {};
     if (s.state === 'failed') return needs(s.text, s.title, 'retry');
     if (s.state === 'recovery') return needs(s.text, s.title, null);
-    var text = s.text || '';
-    var detail = [text, syncLine(sync)].filter(Boolean);
-    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: detail };
+    var text = s.state === 'saved' ? savedLine(s, sync, Number(now) || Date.now()) : (s.text || '');
+    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: [text].filter(Boolean) };
   }
 
   /**

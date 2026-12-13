@@ -18,6 +18,16 @@ var HTML_PATH = path.join(ROOT, 'write_on.html');
 
 var cachedSourcePage = null;
 
+// Every window opened here is closed once the file's tests are done, so a page's own timers
+// (the save status says "Saved 5 minutes ago" again every few seconds, slice U10) can't keep
+// the test process alive after a test that doesn't close its window.
+var opened = [];
+require('node:test').after(function () {
+  opened.forEach(function (dom) {
+    try { dom.window.close(); } catch (_) { /* already closed */ }
+  });
+});
+
 function sourceMode() {
   return process.env.WRITE_ON_SOURCE_SCRIPTS === '1';
 }
@@ -57,6 +67,7 @@ function openApp(options) {
       seedStorage(win, opts.storage);
     }
   });
+  opened.push(dom);
   if (sourceMode()) {
     var context = dom.getInternalVMContext();
     sourceScripts().forEach(function (file) {

@@ -144,6 +144,35 @@ test('?? is offered with an AI provider set up, or when the offline generator ha
   assert.equal(Alt.canSuggest({}, ['calm']), true, 'offline, a word with a synonym keeps its ??');
 });
 
+// Slice U10 (the owner's iPad, 13 December 2026): Return in a take opens a new take line, and
+// Return there adds it, from a hardware keyboard or Safari's on-screen one.
+test('Return is a plain Enter keydown, or a line break the keyboard asks to insert, never mid-composition', function () {
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'Enter' }), true);
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'Enter', shiftKey: true }), false, 'Shift+Return is as it was');
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'Enter', metaKey: true }), false, 'Mod+Enter keeps the take');
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'Enter', ctrlKey: true }), false);
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'Enter', altKey: true }), false);
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'Enter', isComposing: true }), false, 'the Return that ends a composition');
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'Enter', keyCode: 229 }), false, 'a keydown the keyboard is still composing');
+  assert.equal(Alt.isReturn({ type: 'keydown', key: 'a' }), false);
+  assert.equal(Alt.isReturn({ type: 'beforeinput', inputType: 'insertLineBreak' }), true, 'Safari\'s keyboard: no keydown, a line break');
+  assert.equal(Alt.isReturn({ type: 'beforeinput', inputType: 'insertParagraph' }), true);
+  assert.equal(Alt.isReturn({ type: 'beforeinput', inputType: 'insertText', data: 'a' }), false);
+  assert.equal(Alt.isReturn({ type: 'beforeinput', inputType: 'insertLineBreak', isComposing: true }), false);
+  assert.equal(Alt.isReturn(null), false);
+  assert.equal(Alt.isReturn({ type: 'beforeinput', inputType: 'insertLineBreak' }, true), false,
+    'the line break a Shift+Return or Mod+Return keydown asks for (Chromium sends one even in a one-line field)');
+});
+
+test('a held Enter is Enter with Shift, Mod or Alt: its line break is not a Return', function () {
+  assert.equal(Alt.heldEnter({ key: 'Enter', shiftKey: true }), true);
+  assert.equal(Alt.heldEnter({ key: 'Enter', metaKey: true }), true);
+  assert.equal(Alt.heldEnter({ key: 'Enter', ctrlKey: true }), true);
+  assert.equal(Alt.heldEnter({ key: 'Enter', altKey: true }), true);
+  assert.equal(Alt.heldEnter({ key: 'Enter' }), false);
+  assert.equal(Alt.heldEnter({ key: 'a', shiftKey: true }), false);
+});
+
 test('the add box mentions ?? only when ?? has something to offer (#21, U11b)', function () {
   assert.equal(Alt.addPlaceholder(true), 'Add another take, or ?? to ask for one');
   assert.equal(Alt.addPlaceholder(false), 'Add another take');

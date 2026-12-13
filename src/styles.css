@@ -1378,10 +1378,9 @@ html .wo-editable .wo-ghost::spelling-error {
   content: none;
 }
 
-/* Signed in, the account button is a quiet person icon; the name is in its label (slice U1). */
-#accountBtn .wo-account-icon {
-  width: 18px;
-  height: 18px;
+/* The account dialog opens over Settings, whose last tab it is on the hosted app (slice U10). */
+#accountModal {
+  z-index: 101;
 }
 
 .wo-block[data-type="h1"] .wo-editable {
@@ -5511,7 +5510,7 @@ html[data-high-contrast="on"] select:focus-visible {
   #publishModalBtn { min-height: 44px; flex-shrink: 0; }
   /* Needing the writer on a phone: the words, a 44 px target (slice U1). */
   .wo-save-status.is-needs { max-width: 104px; line-height: 44px; }
-  #accountBtn { min-width: 44px; min-height: 44px; }
+  #accountBtn, #mobileAccountBtn { min-height: 44px; }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -5638,6 +5637,32 @@ html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable {
   font-weight: 700;
   line-height: inherit;
   letter-spacing: 0;
+}
+
+/* Headings and lists in the Bringhurst style (slice U10, the owner, 13 December 2026), every line
+ * on the text's grid: H1 a fourth up (1.333 times the text) on one text line; H2 at text size with
+ * two blank lines above it (two lines of margin, which the blank line before it collapses into)
+ * and one below; H3 at text size, italic, regular weight; a list's items on consecutive lines,
+ * with the usual blank line before and after the list (a nested item, M2, is in its parent's). */
+html[data-theme="jason-midnight"] .wo-block[data-type="h1"] .wo-editable {
+  font-size: 1.3333em;
+  line-height: calc(var(--wo-editor-lh) * 1em * 0.75);
+}
+
+html[data-theme="jason-midnight"] .wo-block[data-type="h2"] {
+  margin-top: calc(var(--wo-editor-lh) * 2em);
+}
+
+html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable {
+  font-style: italic;
+  font-weight: 400;
+}
+
+html[data-theme="jason-midnight"] .wo-block[data-type="ul"]:has(+ .wo-block[data-type="ul"]),
+html[data-theme="jason-midnight"] .wo-block[data-type="ol"]:has(+ .wo-block[data-type="ol"]),
+html[data-theme="jason-midnight"] .wo-block:is([data-type="ul"], [data-type="ol"]):has(+ .wo-block:is([data-type="ul"], [data-type="ol"])[data-indent]),
+html[data-theme="jason-midnight"] .wo-block:is([data-type="ul"], [data-type="ol"])[data-indent]:has(+ .wo-block:is([data-type="ul"], [data-type="ol"])) {
+  margin-bottom: 0;
 }
 
 /* While a word's takes are open, the rest of the page steps back. */
@@ -5908,11 +5933,13 @@ html[data-theme="jason-midnight"] .wo-min-line > .wo-min-count {
   display: inline;
 }
 
+/* The count line in L1's soft ink for Midnight's surfaces (#958c96, 6:1 on the page; the text is
+ * 12.6:1): the owner found the measured #26293b too faint on the iPad (slice U10). */
 html[data-theme="jason-midnight"] .wo-min-line {
   margin: 14px 0 0 8px;
   font-size: 12px;
   line-height: 15px;
-  color: var(--wo-ink-faint);
+  color: #958c96;
 }
 
 html[data-theme="jason-midnight"] .wo-min-dock {
@@ -6611,6 +6638,18 @@ html[data-theme="jason-midnight"] .wo-alt-add-form input {
   color: var(--wo-ink);
 }
 
+/* The line for a new take is a line, as the takes above it, never a box (slice U10, the owner's
+ * iPad): no focus ring, and no field drawn by Safari. Its bullet, lit while typing, shows the caret.
+ * A take being edited is a line too: its bullet is lit, as the showing take's. */
+html[data-theme="jason-midnight"] .wo-alt-add-form input,
+html[data-theme="jason-midnight"] .wo-alt-add-form input:focus-visible,
+html[data-theme="jason-midnight"] .wo-alt-option-input:focus-visible {
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
+  box-shadow: none;
+}
+
 html[data-theme="jason-midnight"] .wo-alt-add-form input::placeholder {
   color: transparent;
 }
@@ -7155,15 +7194,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   margin: 0;
 }
 
-#accountBtn {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (max-width: 640px) {
-  #accountBtn { max-width: 96px; min-height: 44px; flex-shrink: 0; }
   .wo-account-codes { columns: 1; }
 }
 
