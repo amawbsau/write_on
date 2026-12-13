@@ -121,7 +121,8 @@ often as you like; push in batches (a milestone, the end of a block of work).
 ```bash
 npm ci                          # once (the cloud session's start hook does it); also installs server/'s
                                 # dependencies from its own lockfile (scripts/server-deps.js, ADR 0006)
-npm run check                   # lint, coverage, gates, legacy floors, jsdom journeys
+npm run check                   # lint, coverage (with the jsdom journeys), gates, legacy floors,
+                                # the smoke set on the built page
 npm run test:browser            # after changing storage, layout, focus or menus
 npm run test:electron           # after changing electron/
 npm run test:package            # after changing a build script
@@ -143,13 +144,18 @@ npm run prove -- --body pr.md   # writes the block into pr.md; paste it into the
 The Proof workflow (`.github/workflows/proof.yml`) fails while the block is missing, names
 another tree, or shows a required step failed or skipped. A new commit makes it stale: prove
 again. Only `visual` may be skipped (`--skip visual`): it needs Chromium's spelling dictionary.
+Each check runs once: the jsdom journeys run in the `coverage` step, on the source files, and the
+`dom` step is the smoke set on the built page ([ADR 0007](adr/0007-run-each-check-once.md)). So
+a slice runs `npm run prove` alone at the end, not `npm run check` and the suites before it.
 The workflow runs `main`'s copy of `scripts/prove.js`, so a pull request can't change the check
 that judges it.
 
 ## CI
 
-`.github/workflows/checks.yml` runs on pull requests and on `main`: lint, coverage, gates,
-legacy floors, the jsdom journeys on the build, the Chromium and Electron journeys. The Windows
+`.github/workflows/checks.yml` runs on `main` and once per pull request head (opened,
+synchronize, reopened; not again on `ready_for_review`, so marking a pull request ready doesn't
+wait on a second run of the same tree): lint, coverage with the jsdom journeys, gates, legacy
+floors, the smoke set on the build, the Chromium and Electron journeys. The Windows
 package and the visual suite run only in the proof. If CI fails, reproduce it locally, fix it,
 push the fix once. Re-run a job only after an infrastructure failure, and only once.
 

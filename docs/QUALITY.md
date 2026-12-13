@@ -46,7 +46,10 @@ CRAP for the functions it touched (`npm run gates:table`, or `node tools/crap.mj
 the built `write_on.html`, where every script is inline and coverage can't be traced to a file.
 Under coverage (`WRITE_ON_SOURCE_SCRIPTS=1`) `tests/helpers/app-dom.js` opens the same page built
 without its inline script and runs each `src/*.js` under its own path, in the same order, so the
-report maps to `src/`. Both ways run the same code; the checks run the jsdom tests both ways.
+report maps to `src/`. Both ways run the same code, so the checks run the jsdom journeys once,
+under coverage, and give the built page a short smoke set (`tests/built-page.smoke.test.js`): it
+boots with every module the build names on `globalThis`, a draft is typed, saved and read back,
+and the Lab and Settings open ([ADR 0007](adr/0007-run-each-check-once.md)).
 
 The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` and
 `npm run baseline` read it, so run coverage first.
@@ -73,7 +76,7 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 | `npm run coverage` | unit, tool and jsdom tests, source files, under c8 | CI, proof |
 | `npm run gates` | `tools/crap.mjs` on the gated list | CI, proof |
 | `npm run baseline` | `tools/quality-baseline.mjs` on every module | CI, proof |
-| `npm run test:dom` | the jsdom journeys on the built `write_on.html` | CI, proof |
+| `npm run test:dom` | the smoke set on the built `write_on.html` (the journeys ran under coverage) | CI, proof |
 | `npm run test:browser` | Chromium journeys: recovery store, phone and iPad layout, focus, menus, the page served by the server | CI, proof |
 | `npm run test:electron` | Electron journeys: boot, frameless switch, navigation | CI, proof |
 | `npm run test:package` | builds every distribution; checks them; Electron journeys on the packaged `app.asar` | proof |
