@@ -3077,10 +3077,12 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
  * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
  * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
  * a hovered section. The rest of the page keeps Midnight blue's own. The More sheet's group titles
- * take the same (slice U6): Midnight blue's own soft ink is 4.12:1 on the sheet.
+ * take the same (slice U6): Midnight blue's own soft ink is 4.12:1 on the sheet. So do focus
+ * mode's "Leave focus" words (slice U9).
  */
 html[data-theme="jason-midnight"] .wo-settings-modal,
-html[data-theme="jason-midnight"] .wo-mobile-group-label {
+html[data-theme="jason-midnight"] .wo-mobile-group-label,
+html[data-theme="jason-midnight"] .wo-min-leave {
   --wo-ink-muted: #958c96;
   --wo-ink-soft: #958c96;
 }
@@ -8231,6 +8233,66 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   font-size: 12px;
 }
 
+/* ==========================================================================
+ * Slice U9 (issue #21; the owner's decision of 13 December): the Lab never covers the page.
+ * ========================================================================*/
+
+/* Midnight blue's Lab lies over the window's right (280 px, fixed) rather than beside the page, as
+ * the other themes' does: while it is open the page centres in the room left of it, so no line
+ * runs under the panel. The margin notes measure up to the panel too (MarginNotes.room) and go to
+ * the page's foot when the margin beside it is too narrow. */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-page-scroll {
+    padding-right: calc(var(--wo-mid-sidebar) + 28px);
+  }
+}
+
+/* The Source view's header: the syntax hint on the whole width, each piece kept whole, and the
+ * button under it, wrapping its words inside itself rather than spilling out of its sides
+ * (the owner's iPad, Safari). */
+.wo-source-header > div {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.wo-source-legend-item {
+  white-space: nowrap;
+}
+
+#applySourceBtn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.wo-source-textarea {
+  font-family: var(--wo-font-mono);
+}
+
+/* Focus mode's way out says what it closes: "Leave focus ×", a 44 px target by touch. */
+.wo-min-leave .wo-min-leave-x {
+  font-size: 13px;
+  line-height: 1;
+}
+
+@media (pointer: coarse) {
+  .wo-min-leave {
+    min-height: 44px;
+  }
+}
+
+/* In Midnight blue it sits level with the keyboard icon (its middle 32.25 px down), left of it,
+ * unless the desktop app's window controls take the corner. */
+html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+  position: fixed;
+  top: 32.25px;
+  right: 60px;
+  transform: translateY(-50%);
+}
+
   </style>
 </head>
 <body>
@@ -8476,7 +8538,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
         </nav>
         <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
-          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">×</button>
+          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave focus <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
           <div id="minWinControls" class="wo-win-controls wo-hidden" aria-label="Window controls">
             <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimize">—</button>
             <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximize / Restore">□</button>
@@ -8693,7 +8755,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
             <div>
               <strong>Working Markdown Source</strong>
               <span class="wo-source-legend">
-                <code>{opt 1 || &gt;opt 2}</code> inline alt · <code>{~~ghost~~}</code> dimmed · <code>:::alt</code> block takes · <code>:::ghost</code> dimmed block · <code>&lt;!-- overflow --&gt;</code>
+                <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
               </span>
             </div>
             <button id="applySourceBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Return to Page View (Ctrl+U)</button>
@@ -22115,6 +22177,18 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     return { start: start, end: nodeAt(texts, at + phrase.length) };
   }
 
+  /**
+   * The room beside the page for the notes (slice U9): up to the window's right edge, or to the
+   * left of an open panel along it (the Lab, Overflow), so no note is drawn under a panel. A panel
+   * elsewhere (the drafts, on the left) or hidden (no width) takes nothing.
+   */
+  function room(pageRight, windowRight, panels) {
+    var edge = (panels || []).reduce(function (at, p) {
+      return p.width > 0 && p.right >= windowRight - 1 ? Math.min(at, p.left) : at;
+    }, windowRight);
+    return edge - pageRight;
+  }
+
   function placement(room) {
     return room >= MARGIN_ROOM ? 'margin' : 'foot';
   }
@@ -22209,6 +22283,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     notes: notes,
     tally: tally,
     locate: locate,
+    room: room,
     placement: placement,
     stack: stack,
     circle: circle,
@@ -37194,6 +37269,14 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
       .filter(function (r) { return r.right > pageRight - origin.left; });
   }
 
+  /** The room beside the page, up to the window's edge or an open panel's (slice U9). */
+  function inkRoom(page) {
+    var panels = Array.prototype.map.call(document.querySelectorAll('.wo-drawer:not(.wo-hidden)'), function (d) {
+      return d.getBoundingClientRect();
+    });
+    return MarginNotes.room(page.right, document.documentElement.clientWidth, panels);
+  }
+
   /**
    * Measure the page and draw: the marks on the words, then, where there is room beside the page,
    * the notes stacked down the margin with arrows to their marked lines, ending in the gutter so
@@ -37203,7 +37286,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   function drawHandInk(box, list, notes) {
     var origin = box.getBoundingClientRect();
     var page = el('pageView').getBoundingClientRect();
-    var room = document.documentElement.clientWidth - page.right;
+    var room = inkRoom(page);
     var inMargin = MarginNotes.placement(room) === 'margin';
     box.classList.toggle('is-margin', inMargin);
     var svg = document.createElementNS(SVG_NS, 'svg');
@@ -39892,6 +39975,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
+    renderHandInk();
   }
 
   /*
@@ -39929,6 +40013,8 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
+    // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
+    renderHandInk();
   }
 
   /*
@@ -39951,6 +40037,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
     el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
     syncOpenDrawersLayout();
     if (state.outlineOpen) renderOutlinePanel();
+    renderHandInk();
     return state.outlineOpen;
   }
 
