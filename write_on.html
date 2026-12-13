@@ -1592,10 +1592,9 @@ html .wo-editable .wo-ghost::spelling-error {
   content: none;
 }
 
-/* Signed in, the account button is a quiet person icon; the name is in its label (slice U1). */
-#accountBtn .wo-account-icon {
-  width: 18px;
-  height: 18px;
+/* The account dialog opens over Settings, whose last tab it is on the hosted app (slice U10). */
+#accountModal {
+  z-index: 101;
 }
 
 .wo-block[data-type="h1"] .wo-editable {
@@ -5725,7 +5724,7 @@ html[data-high-contrast="on"] select:focus-visible {
   #publishModalBtn { min-height: 44px; flex-shrink: 0; }
   /* Needing the writer on a phone: the words, a 44 px target (slice U1). */
   .wo-save-status.is-needs { max-width: 104px; line-height: 44px; }
-  #accountBtn { min-width: 44px; min-height: 44px; }
+  #accountBtn, #mobileAccountBtn { min-height: 44px; }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -7409,15 +7408,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   margin: 0;
 }
 
-#accountBtn {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (max-width: 640px) {
-  #accountBtn { max-width: 96px; min-height: 44px; flex-shrink: 0; }
   .wo-account-codes { columns: 1; }
 }
 
@@ -8449,9 +8440,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
           <svg class="wo-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 014.5 3H7M13 3h2.5A1.5 1.5 0 0117 4.5V7M17 13v2.5a1.5 1.5 0 01-1.5 1.5H13M7 17H4.5A1.5 1.5 0 013 15.5V13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>
         </button>
 
-        <!-- The hosted app only (src/account.js): shown when Write_On's own server serves the page. -->
-        <!-- Signed in it is a quiet person icon; the name is in its accessible name and title, and in the dialog (slice U1). -->
-        <button id="accountBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button" title="Your Write_On account: sign in, sign out, account settings, invitations" aria-haspopup="dialog" aria-controls="accountModal"><svg id="accountBtnIcon" class="wo-icon wo-account-icon wo-hidden" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 17c.8-3.2 3.3-5 6.2-5s5.4 1.8 6.2 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="accountBtnText">Sign in</span></button>
+        <!-- The account is in Settings, its last tab, on the hosted app (slice U10). -->
 
         <button id="settingsBtn" class="wo-icon-btn" type="button" title="Settings" aria-label="Open settings">
           <svg class="wo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.6a7 7 0 011.7 1l2.5-.9 1.7 2.9-2 1.7a7 7 0 010 2l2 1.7-1.7 2.9-2.5-.9a7 7 0 01-1.7 1l-.5 2.6h-3.4l-.5-2.6a7 7 0 01-1.7-1l-2.5.9-1.7-2.9 2-1.7a7 7 0 010-2l-2-1.7 1.7-2.9 2.5.9a7 7 0 011.7-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -8519,6 +8508,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       <div class="wo-mobile-group-label">File</div>
       <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
+      <button id="mobileAccountBtn" class="wo-btn wo-btn-ghost wo-hidden" type="button" aria-haspopup="dialog" aria-controls="accountModal">Account</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>
 
@@ -9777,6 +9767,8 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
             <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
             <button id="settingsTab-drafts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-drafts" aria-selected="false" tabindex="-1">Drafts &amp; backup</button>
+            <!-- The hosted app only (src/account.js), as the top bar's account button was until slice U10. -->
+            <button id="settingsTab-account" class="wo-settings-tab wo-hidden" type="button" role="tab" aria-controls="settingsPanel-account" aria-selected="false" tabindex="-1">Account</button>
           </div>
 
         <div class="wo-modal-body wo-settings-panels">
@@ -10060,6 +10052,12 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
             <p class="wo-setting-note">Drafts are saved as you write, on this device only. A backup is one working .md file per draft, alternatives and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
               <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
+            </div>
+          </section>
+          <section id="settingsPanel-account" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-account">
+            <p id="settingsAccountWho" class="wo-setting-note">No one is signed in on this device.</p>
+            <div class="wo-setting-row">
+              <button id="accountBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button" title="Your Write_On account: sign in, sign out, account settings, invitations" aria-haspopup="dialog" aria-controls="accountModal"><span id="accountBtnText">Sign in</span></button>
             </div>
           </section>
         </div>
@@ -18131,6 +18129,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     command('drafts.new', 'Drafts', 'New draft', ['newDraftBtn']),
     command('drafts.backup', 'Drafts', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
+    command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
@@ -25911,13 +25910,12 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   }
 
   /**
-   * The top bar's account button (slice U1): signed out it says "Sign in"; signed in it is a quiet
-   * person icon, the name only in its accessible name and title (and in the account dialog).
+   * The account in Settings (slice U10, off the top bar): who is signed in, and its button's words,
+   * "Sign in" or "Account settings"; either opens the account dialog.
    */
   function button(user) {
-    if (!user) return { text: 'Sign in', icon: false, name: '', title: 'Your Write_On account: sign in, sign out, account settings, invitations' };
-    var name = 'Account: ' + user.name;
-    return { text: '', icon: true, name: name, title: name };
+    if (!user) return { text: 'Sign in', who: 'No one is signed in on this device.', title: 'Your Write_On account: sign in, sign out, account settings, invitations' };
+    return { text: 'Account settings', who: 'Signed in as ' + user.name + '.', title: 'Your Write_On account: sign out, account settings, invitations' };
   }
 
   /** The recovery codes as text to copy or keep. */
@@ -38324,8 +38322,12 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
         }
       });
     }
+    // A dialog opened over another (the account over Settings, slice U10) was made inert with the
+    // rest of the page when that one opened: it is lifted while this one is open.
+    var wasInert = modal.hasAttribute('inert');
+    modal.removeAttribute('inert');
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
-    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext };
+    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
     var heading = modal.querySelector('h2');
     if (heading) {
@@ -38343,6 +38345,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     var ctx = activeModalContext;
     if (ctx && ctx.id === modalId) {
       (ctx.inerted || []).forEach(function (node) { node.removeAttribute('inert'); });
+      if (ctx.wasInert) modal.setAttribute('inert', '');
       activeModalContext = ctx.under || null;
       if (ctx.trigger && document.contains(ctx.trigger) && typeof ctx.trigger.focus === 'function') ctx.trigger.focus();
     }
@@ -38459,6 +38462,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
 
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
+    account: function () { openAccount(); },
     undo: performUndo,
     redo: performRedo,
     inlineAlt: function () {
@@ -38579,7 +38583,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       if (tab) showSettingsSection(tab);
     });
     list.addEventListener('keydown', function (ev) {
-      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
       if (next === -1) return;
       ev.preventDefault();
@@ -38642,7 +38646,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())) });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())), hosted: account.hosted });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(state.docs, state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
@@ -41133,6 +41137,8 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
+    // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
+    el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); openAccount(); });
     if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
@@ -42301,14 +42307,18 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     el('accountStatus').textContent = message || '';
   }
 
+  /**
+   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar): who is
+   * signed in and the button that opens the account; on phones More has it too.
+   */
   function renderAccountButton() {
     var btn = el('accountBtn');
     var look = Account.button(account.user);
-    btn.classList.toggle('wo-hidden', !account.hosted);
+    ['accountBtn', 'settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
+      el(id).classList.toggle('wo-hidden', !account.hosted);
+    });
     el('accountBtnText').textContent = look.text;
-    el('accountBtnIcon').classList.toggle('wo-hidden', !look.icon);
-    if (look.name) btn.setAttribute('aria-label', look.name);
-    else btn.removeAttribute('aria-label');
+    el('settingsAccountWho').textContent = look.who;
     btn.title = look.title;
     renderServerHistoryButton();
     renderAiKeysForAccount();
@@ -42331,10 +42341,12 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return account.user ? 'signedIn' : 'signedOut';
   }
 
+  /** The account dialog. Opened from Settings, focus goes back to its button; otherwise to where it was. */
   function openAccount() {
     setAccountStatus('');
     showAccountView(defaultAccountView());
-    openAccessibleModal('accountModal', el('accountBtn'));
+    var fromSettings = !el('settingsModal').classList.contains('wo-hidden');
+    openAccessibleModal('accountModal', fromSettings ? el('accountBtn') : null);
   }
 
   /** Signed in (by passkey, registration or a code): the button and the view follow. */

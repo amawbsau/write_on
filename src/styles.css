@@ -1378,10 +1378,9 @@ html .wo-editable .wo-ghost::spelling-error {
   content: none;
 }
 
-/* Signed in, the account button is a quiet person icon; the name is in its label (slice U1). */
-#accountBtn .wo-account-icon {
-  width: 18px;
-  height: 18px;
+/* The account dialog opens over Settings, whose last tab it is on the hosted app (slice U10). */
+#accountModal {
+  z-index: 101;
 }
 
 .wo-block[data-type="h1"] .wo-editable {
@@ -5511,7 +5510,7 @@ html[data-high-contrast="on"] select:focus-visible {
   #publishModalBtn { min-height: 44px; flex-shrink: 0; }
   /* Needing the writer on a phone: the words, a 44 px target (slice U1). */
   .wo-save-status.is-needs { max-width: 104px; line-height: 44px; }
-  #accountBtn { min-width: 44px; min-height: 44px; }
+  #accountBtn, #mobileAccountBtn { min-height: 44px; }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -7195,15 +7194,7 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   margin: 0;
 }
 
-#accountBtn {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (max-width: 640px) {
-  #accountBtn { max-width: 96px; min-height: 44px; flex-shrink: 0; }
   .wo-account-codes { columns: 1; }
 }
 

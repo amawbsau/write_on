@@ -457,7 +457,7 @@ test('adding a passkey: a cancel shows nothing, and each other failure is said',
   assert.match(gone.message, /signed out/);
 });
 
-test('the account button names no one in the top bar: signed in it is an icon with the name in its accessible name and title (slice U1)', function () {
-  assert.deepEqual(Account.button(null), { text: 'Sign in', icon: false, name: '', title: 'Your Write_On account: sign in, sign out, account settings, invitations' });
-  assert.deepEqual(Account.button({ name: 'Owner' }), { text: '', icon: true, name: 'Account: Owner', title: 'Account: Owner' });
+test('the account in Settings says who is signed in, and its button opens the account (slice U10; U1 took the name off the top bar)', function () {
+  assert.deepEqual(Account.button(null), { text: 'Sign in', who: 'No one is signed in on this device.', title: 'Your Write_On account: sign in, sign out, account settings, invitations' });
+  assert.deepEqual(Account.button({ name: 'Owner' }), { text: 'Account settings', who: 'Signed in as Owner.', title: 'Your Write_On account: sign out, account settings, invitations' });
 });

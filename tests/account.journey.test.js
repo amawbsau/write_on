@@ -80,12 +80,21 @@ async function join(p, link, name) {
   return p.page.$$eval('#accountCodesList li', function (items) { return items.map(function (li) { return li.textContent; }); });
 }
 
+
+/** The account, as a person opens it since slice U10: Settings, its Account tab, then the button. */
+async function openAccountFromSettings(page) {
+  if (await page.isHidden('#settingsModal')) await page.click('#settingsBtn');
+  await page.click('#settingsTab-account');
+  await page.click('#accountBtn');
+  await page.waitForSelector('#accountModal:not(.wo-hidden)');
+}
+
 test('the owner joins from the invitation link, keeps the codes, signs out and in, and invites a writer who joins', async function () {
   var owner = await person();
   var link = runInvite(env, ['--admin'], function () {}).url;
   var codes = await join(owner, link, 'Owner');
   assert.equal(codes.length, 10);
-  assert.equal(await owner.page.getAttribute('#accountBtn', 'aria-label'), 'Account: Owner');
+  assert.equal(await owner.page.textContent('#settingsAccountWho'), 'Signed in as Owner.');
   await owner.page.click('#accountCopyCodesBtn');
   assert.match(await owner.page.evaluate(function () { return navigator.clipboard.readText(); }), new RegExp(codes[0]));
   await owner.page.click('#accountCodesDoneBtn');
@@ -101,11 +110,11 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
   await owner.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
   assert.equal(await owner.page.textContent('#accountUserName'), 'Owner');
 
-  // A reload keeps the session: the button says who is signed in.
+  // A reload keeps the session: Settings' Account says who is signed in.
   await owner.page.keyboard.press('Escape');
   await openAt(owner, origin + '/');
-  assert.equal(await owner.page.getAttribute('#accountBtn', 'aria-label'), 'Account: Owner');
-  await owner.page.click('#accountBtn');
+  assert.equal(await owner.page.textContent('#settingsAccountWho'), 'Signed in as Owner.');
+  await openAccountFromSettings(owner.page);
   await owner.page.waitForSelector('#accountAdmin:not(.wo-hidden)');
   await owner.page.click('#accountInviteBtn');
   await owner.page.waitForSelector('#accountInviteLinkRow:not(.wo-hidden)');
@@ -129,7 +138,7 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
 
   // The owner sees the writer joined, and revokes the spare link, which then fails.
   await owner.page.click('#closeAccountBtn');
-  await owner.page.click('#accountBtn');
+  await openAccountFromSettings(owner.page);
   await owner.page.waitForFunction(function () { return /used by Writer/.test(document.getElementById('accountInvitations').textContent); });
   await owner.page.click('#accountInvitations [data-revoke]');
   await owner.page.waitForFunction(function () { return /Revoked/.test(document.getElementById('accountStatus').textContent); });

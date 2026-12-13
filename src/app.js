@@ -10544,8 +10544,12 @@
         }
       });
     }
+    // A dialog opened over another (the account over Settings, slice U10) was made inert with the
+    // rest of the page when that one opened: it is lifted while this one is open.
+    var wasInert = modal.hasAttribute('inert');
+    modal.removeAttribute('inert');
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
-    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext };
+    activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
     var heading = modal.querySelector('h2');
     if (heading) {
@@ -10563,6 +10567,7 @@
     var ctx = activeModalContext;
     if (ctx && ctx.id === modalId) {
       (ctx.inerted || []).forEach(function (node) { node.removeAttribute('inert'); });
+      if (ctx.wasInert) modal.setAttribute('inert', '');
       activeModalContext = ctx.under || null;
       if (ctx.trigger && document.contains(ctx.trigger) && typeof ctx.trigger.focus === 'function') ctx.trigger.focus();
     }
@@ -10679,6 +10684,7 @@
 
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
+    account: function () { openAccount(); },
     undo: performUndo,
     redo: performRedo,
     inlineAlt: function () {
@@ -10799,7 +10805,7 @@
       if (tab) showSettingsSection(tab);
     });
     list.addEventListener('keydown', function (ev) {
-      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
       if (next === -1) return;
       ev.preventDefault();
@@ -10862,7 +10868,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())) });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())), hosted: account.hosted });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(state.docs, state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
@@ -13353,6 +13359,8 @@
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
+    // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
+    el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); openAccount(); });
     if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
@@ -14521,14 +14529,18 @@
     el('accountStatus').textContent = message || '';
   }
 
+  /**
+   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar): who is
+   * signed in and the button that opens the account; on phones More has it too.
+   */
   function renderAccountButton() {
     var btn = el('accountBtn');
     var look = Account.button(account.user);
-    btn.classList.toggle('wo-hidden', !account.hosted);
+    ['accountBtn', 'settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
+      el(id).classList.toggle('wo-hidden', !account.hosted);
+    });
     el('accountBtnText').textContent = look.text;
-    el('accountBtnIcon').classList.toggle('wo-hidden', !look.icon);
-    if (look.name) btn.setAttribute('aria-label', look.name);
-    else btn.removeAttribute('aria-label');
+    el('settingsAccountWho').textContent = look.who;
     btn.title = look.title;
     renderServerHistoryButton();
     renderAiKeysForAccount();
@@ -14551,10 +14563,12 @@
     return account.user ? 'signedIn' : 'signedOut';
   }
 
+  /** The account dialog. Opened from Settings, focus goes back to its button; otherwise to where it was. */
   function openAccount() {
     setAccountStatus('');
     showAccountView(defaultAccountView());
-    openAccessibleModal('accountModal', el('accountBtn'));
+    var fromSettings = !el('settingsModal').classList.contains('wo-hidden');
+    openAccessibleModal('accountModal', fromSettings ? el('accountBtn') : null);
   }
 
   /** Signed in (by passkey, registration or a code): the button and the view follow. */
