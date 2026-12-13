@@ -50,6 +50,7 @@ src/consistency.js
 src/drafts.js
 src/find.js
 src/focus-view.js
+src/history.js
 src/jargon.js
 src/lab-view.js
 src/left-off.js

@@ -12,56 +12,7 @@ var appDom = require('./helpers/app-dom.js');
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
 
-/** The server's drafts in memory, behind a fetch; `user` null means signed out. */
-function fakeServer(user) {
-  var s = { user: user, drafts: {}, calls: [], next: 1 };
-  function reply(status, json) {
-    return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
-  }
-  function idOf(route) { return decodeURIComponent(/id=([^&]*)/.exec(route)[1]); }
-  s.save = function (body) {
-    var d = s.drafts[body.id];
-    if (body.id && !d) return [404, { error: 'not_found' }];
-    if (d && body.base !== d.head) return [409, { error: 'conflict', draft: { id: d.id, head: d.head } }];
-    var id = body.id || 'S' + s.next;
-    s.drafts[id] = { id: id, head: 'v' + s.next, title: body.title, text: body.text, meta: body.meta, updatedAt: 1700000000000 + s.next };
-    s.next += 1;
-    return [body.id ? 200 : 201, { draft: { id: id, head: s.drafts[id].head } }];
-  };
-  var drafts = {
-    'GET /api/drafts': function () {
-      return [200, { drafts: Object.keys(s.drafts).map(function (id) { return { id: id, title: s.drafts[id].title, head: s.drafts[id].head }; }) }];
-    },
-    'POST /api/drafts': function (body) { return s.save(body); },
-    'GET /api/drafts/draft': function (body, route) {
-      var d = s.drafts[idOf(route)];
-      return d ? [200, { draft: JSON.parse(JSON.stringify(d)) }] : [404, { error: 'not_found' }];
-    },
-    'DELETE /api/drafts/draft': function (body, route) {
-      delete s.drafts[idOf(route)];
-      return [200, { deleted: true }];
-    }
-  };
-  s.fetch = function (route, init) {
-    var key = init.method + ' ' + route.split('?')[0];
-    var body = init.body ? JSON.parse(init.body) : undefined;
-    s.calls.push({ key: key, body: body, headers: init.headers });
-    if (s.down) return Promise.reject(new TypeError('Failed to fetch'));
-    if (key === 'GET /api/health') return reply(200, { status: 'ok', version: '1' });
-    if (key === 'GET /api/session') return reply(200, { user: s.user });
-    if (key === 'POST /api/auth/signout') { s.user = null; return reply(200, { ok: true }); }
-    if (!s.user) return reply(401, { error: 'not_signed_in' });
-    var answer = drafts[key] ? drafts[key](body, route) : [404, { error: 'not_found' }];
-    return reply(answer[0], answer[1]);
-  };
-  s.texts = function () {
-    return Object.keys(s.drafts).map(function (id) { return s.drafts[id].text; });
-  };
-  s.draftCalls = function () {
-    return s.calls.filter(function (c) { return /drafts/.test(c.key); });
-  };
-  return s;
-}
+var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
 function open(server, url) {
   var dom = appDom.openApp({
