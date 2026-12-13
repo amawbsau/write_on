@@ -446,7 +446,6 @@ html[data-font="alegreya"] .wo-block[data-type="h2"] .wo-editable {
   letter-spacing: 0;
 }
 
-html[data-font="alegreya"] .wo-brand,
 html[data-font="alegreya"] .wo-places-group .wo-btn,
 html[data-font="alegreya"] .wo-stats-pill,
 html[data-font="alegreya"] .wo-drawer-header h2,
@@ -572,19 +571,52 @@ body {
   font-size: 11px;
 }
 
+/* The app's logo (slice U4): the nib in the ink, the cap band, wave and dots in the accent. */
 .wo-brand {
-  font-family: var(--wo-font-sans);
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
   color: var(--wo-ink);
   user-select: none;
   flex-shrink: 0;
-  padding-right: 2px;
+  padding: 0 2px;
 }
 
-.wo-brand-underscore {
-  color: var(--wo-accent);
+.wo-brand-mark {
+  display: block;
+  height: 24px;
+  width: auto;
+  aspect-ratio: 320 / 340;
+}
+
+.wo-brand-nib { fill: currentColor; }
+.wo-brand-accent { stroke: var(--wo-accent); }
+.wo-brand-dot { fill: var(--wo-accent); }
+
+/* In the dark themes the logo blends in, as the bar's icons do (owner, 13 December 2026): the
+ * muted ink and a quieter accent, between 3:1 and 5:1 against the bar. The plain colour first,
+ * for a browser without color-mix. */
+html[data-theme="dark"] .wo-brand,
+html[data-theme="gwilym-dark"] .wo-brand {
+  color: var(--wo-ink-muted);
+  color: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-accent,
+html[data-theme="gwilym-dark"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-dot,
+html[data-theme="gwilym-dark"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
 }
 
 .wo-title-input {
@@ -5772,7 +5804,6 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
 html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
 html[data-theme="jason-midnight"] .wo-mode-btn,
 html[data-theme="jason-midnight"] .wo-title-input,
-html[data-theme="jason-midnight"] .wo-brand,
 html[data-theme="jason-midnight"] .wo-menu-item,
 html[data-theme="jason-midnight"] .wo-menu-item kbd,
 html[data-theme="jason-midnight"] .wo-drawer,
@@ -5791,9 +5822,6 @@ html[data-theme="jason-midnight"] .wo-title-input {
 
 html[data-theme="jason-midnight"] .wo-brand {
   color: var(--wo-ink-muted);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0;
 }
 
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
@@ -7386,8 +7414,21 @@ html[data-theme="jason-midnight"] .wo-alt-options {
           <span id="draftsCountLabel">Drafts</span>
         </button>
 
-        <div class="wo-brand" title="Write_On — Alternative control, not version control">
-          Write<span class="wo-brand-underscore">_</span>On
+        <!-- The app icon's pen nib and wave (scripts/generate-icons.js, same coordinates), without its tile,
+             in the theme's ink and accent; the nib's slit and hole are cut out so the bar shows through. -->
+        <div class="wo-brand" role="img" aria-label="Write_On" title="Write_On — Alternative control, not version control">
+          <svg class="wo-brand-mark" viewBox="104 84 320 340" aria-hidden="true" focusable="false">
+            <mask id="woBrandNibCut" maskUnits="userSpaceOnUse" x="104" y="84" width="320" height="340">
+              <rect x="104" y="84" width="320" height="340" fill="#fff"/>
+              <path d="M 260 244 L 154 344" fill="none" stroke="#000" stroke-width="10" stroke-linecap="round"/>
+              <circle cx="260" cy="244" r="18" fill="#000"/>
+            </mask>
+            <path class="wo-brand-nib" d="M 332 112 L 398 178 L 284 316 L 154 344 L 182 214 Z" mask="url(#woBrandNibCut)"/>
+            <path class="wo-brand-accent" d="M 346 98 L 412 164" fill="none" stroke-width="22" stroke-linecap="round"/>
+            <path class="wo-brand-accent" d="M 118 392 Q 152 358 186 392 T 254 392 T 322 392" fill="none" stroke-width="22" stroke-linecap="round"/>
+            <circle class="wo-brand-dot" cx="362" cy="392" r="12"/>
+            <circle class="wo-brand-dot" cx="394" cy="392" r="9" fill-opacity="0.62"/>
+          </svg>
         </div>
 
         <input

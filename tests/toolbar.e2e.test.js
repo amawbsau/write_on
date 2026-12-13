@@ -237,3 +237,28 @@ test('typing on a touch screen scrolls the page just enough to keep the caret ab
   assert.equal(top, Math.ceil(900 - (ctx.win.innerHeight - margin)), 'scrolled by the caret\'s overshoot and two lines');
   await appDom.closeApp(ctx.dom);
 });
+
+// Slice U4 (issue #21, owner 13 December 2026): the top bar shows the app's logo, the pen nib and
+// wave of electron/icon.png, as an inline SVG in the theme's colours, in place of the wordmark.
+test('the top bar shows the logo, named Write_On, in place of the wordmark', async function () {
+  var ctx = open();
+  var brand = ctx.doc.querySelector('.wo-topbar .wo-brand');
+  assert.equal(brand.getAttribute('role'), 'img', 'the logo is one image to assistive tech');
+  assert.equal(brand.getAttribute('aria-label'), 'Write_On');
+  assert.equal(brand.getAttribute('title'), 'Write_On — Alternative control, not version control');
+  assert.equal(brand.textContent.trim(), '', 'no visible wordmark text');
+  assert.equal(brand.querySelector('.wo-brand-underscore'), null, 'the underscore wordmark is gone');
+  var svg = brand.querySelector('svg');
+  assert.ok(svg, 'the logo is an inline SVG');
+  assert.equal(svg.getAttribute('aria-hidden'), 'true', 'the SVG itself is not announced twice');
+  assert.equal(svg.querySelector('image, use[href^="http"]'), null, 'nothing loaded from elsewhere');
+  var icon = require('../scripts/generate-icons.js').getIconSvgString('light');
+  var drawn = Array.prototype.map.call(svg.querySelectorAll('path'), function (p) { return p.getAttribute('d'); });
+  ['nib', 'cap band', 'wave'].forEach(function (part, i) {
+    var d = [/M 332 112 L 398 178 L 284 316 L 154 344 L 182 214 Z/, /M 346 98 L 412 164/, /M 118 392 Q 152 358 186 392 T 254 392 T 322 392/][i];
+    assert.ok(d.test(icon), 'the app icon draws the ' + part + ' so');
+    assert.ok(drawn.some(function (x) { return d.test(x); }), 'the logo draws the ' + part + ' as the app icon does');
+  });
+  assert.equal(svg.querySelector(':scope > rect'), null, 'without the rounded-square tile');
+  await appDom.closeApp(ctx.dom);
+});
