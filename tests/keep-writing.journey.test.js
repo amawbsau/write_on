@@ -1,6 +1,6 @@
 'use strict';
 
-// Keep writing, slices K1 and K2 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
+// Keep writing, slices K1 to K3 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
 // each theme, the confetti shower appearing once when the goal is reached, and none when the
 // system asks for reduced motion; the chain calendar's layout, colours and focus. The log and the settings' wiring are in
 // tests/writing-log.e2e.test.js (jsdom).
@@ -46,6 +46,7 @@ async function openWith(settings, options) {
       sessionStorage.setItem('seeded', '1');
     }
   }, { settings: JSON.stringify(settings), log: opts.log ? JSON.stringify(opts.log) : '' });
+  if (opts.clock) await context.clock.install(); // time runs as usual, and a test can jump it forward
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
@@ -299,4 +300,139 @@ test('the chain calendar is off until turned on: not in the count popover or the
   await on.page.click('#closeChainBtn');
   assert.equal(await on.page.evaluate(function () { return document.activeElement.id; }), 'toolsMenuBtn');
   await on.context.close();
+});
+
+// Slice K3: sprints and the keep-going nudge.
+
+var MINUTE = 60 * 1000;
+
+function sprintBox(page) {
+  return page.evaluate(function () {
+    var bar = document.getElementById('sprintBar');
+    var fill = document.getElementById('sprintBarFill');
+    var b = bar.getBoundingClientRect();
+    var probe = document.createElement('span');
+    probe.style.color = 'var(--wo-accent)';
+    document.body.appendChild(probe);
+    var accent = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      display: getComputedStyle(bar).display,
+      top: b.top, bottom: b.bottom, left: b.left, width: b.width, height: b.height,
+      fillWidth: fill.getBoundingClientRect().width, fill: getComputedStyle(fill).backgroundColor, accent: accent,
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth
+    };
+  });
+}
+
+async function startSprint(page, minutes) {
+  await page.click('#statsPillBtn');
+  await page.click('#sprintBtn');
+  await page.waitForSelector('#sprintModal:not(.wo-hidden)');
+  await page.click('[data-sprint-minutes="' + minutes + '"]');
+  await page.waitForSelector('#sprintBar:not(.wo-hidden)');
+}
+
+THEMES.forEach(function (theme) {
+  test('in ' + theme + ', a sprint runs a slim bar along the very bottom, in the theme\'s accent', async function () {
+    var app = await openWith({ theme: theme, sprints: true });
+    await startSprint(app.page, 25);
+    assert.equal(await app.page.evaluate(function () { return document.activeElement.id; }), 'statsPillBtn', 'focus goes back where it was');
+    var box = await sprintBox(app.page);
+    assert.notEqual(box.display, 'none');
+    assert.equal(box.height, 3);
+    assert.equal(box.bottom, box.innerHeight, 'along the very bottom');
+    assert.equal(box.left, 0);
+    assert.equal(box.width, box.innerWidth);
+    assert.equal(box.fill, box.accent, 'theme-coloured');
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  });
+});
+
+test('a sprint runs to its end: the bar fills, then goes, and the result is shown and logged', async function () {
+  var app = await openWith({ sprints: true }, { clock: true });
+  await app.page.click('.wo-editable');
+  await startSprint(app.page, 15);
+  await app.page.click('.wo-block:last-child .wo-editable');
+  await write(app.page, 'one two three');
+  await app.page.clock.fastForward(5 * MINUTE);
+  await app.page.waitForFunction(function () { return Number(document.getElementById('sprintBar').getAttribute('aria-valuenow')) >= 33; });
+  await app.page.clock.fastForward(10 * MINUTE + 2000);
+  await app.page.waitForSelector('#sprintBar.wo-hidden', { state: 'attached' });
+  var toast = await app.page.textContent('#toastContainer');
+  assert.match(toast, /15-minute sprint: 3 words\./);
+  var log = await app.page.evaluate(function () { return JSON.parse(localStorage.getItem('writeon_log_v1')); });
+  var day = log.days[Object.keys(log.days)[0]];
+  assert.equal(day.sprints.length, 1);
+  assert.equal(day.sprints[0].minutes, 15);
+  assert.equal(day.sprints[0].words, 3);
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('on a phone, the sprint dialog and its bar fit the screen', async function () {
+  var app = await openWith({ sprints: true }, { viewport: PHONE });
+  await app.page.evaluate(function () { document.getElementById('sprintBtn').click(); });
+  await app.page.waitForSelector('#sprintModal:not(.wo-hidden)');
+  var modal = await app.page.evaluate(function () {
+    var r = document.querySelector('.wo-sprint-modal').getBoundingClientRect();
+    return { left: r.left, right: r.right };
+  });
+  assert.ok(modal.left >= 0 && modal.right <= PHONE.width, 'within the screen: ' + JSON.stringify(modal));
+  await app.page.click('[data-sprint-minutes="45"]');
+  var box = await sprintBox(app.page);
+  assert.equal(box.width, PHONE.width);
+  assert.ok(box.scrollWidth <= PHONE.width, 'no sideways scroll');
+  await app.context.close();
+});
+
+function nudgeState(page) {
+  return page.evaluate(function () {
+    var edges = document.getElementById('nudgeEdges');
+    var s = getComputedStyle(edges);
+    var r = edges.getBoundingClientRect();
+    return {
+      dim: edges.classList.contains('wo-nudge-dim'),
+      pointerEvents: s.pointerEvents,
+      transition: s.transitionDuration,
+      width: r.width, height: r.height,
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight
+    };
+  });
+}
+
+test('after a pause the edges dim slowly over the whole page, clicks go through, and typing brings the page back', async function () {
+  var app = await openWith({ nudge: true, nudgeAfter: 30 }, { clock: true });
+  await app.page.click('.wo-block:last-child .wo-editable');
+  await write(app.page, 'The boats came in');
+  await app.page.clock.fastForward(31000);
+  await app.page.waitForFunction(function () { return document.getElementById('nudgeEdges').classList.contains('wo-nudge-dim'); });
+  var dim = await nudgeState(app.page);
+  assert.equal(dim.pointerEvents, 'none', 'it lets every click through');
+  assert.equal(dim.transition, '20s', 'it dims slowly');
+  assert.equal(dim.width, dim.innerWidth);
+  assert.equal(dim.height, dim.innerHeight);
+  await app.page.click('.wo-block:last-child .wo-editable');
+  await write(app.page, ' late');
+  var back = await nudgeState(app.page);
+  assert.equal(back.dim, false, 'typing brings the page back');
+  var text = await app.page.textContent('.wo-block:last-child .wo-editable');
+  assert.match(text, /The boats came in late/, 'nothing deleted');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+test('with reduced motion asked for, the nudge and the sprint bar do not move: no fading, no easing', async function () {
+  var app = await openWith({ nudge: true, nudgeAfter: 30, sprints: true }, { clock: true, reducedMotion: 'reduce' });
+  await app.page.click('.wo-block:last-child .wo-editable');
+  await write(app.page, 'The boats came in');
+  await app.page.clock.fastForward(31000);
+  await app.page.waitForFunction(function () { return document.getElementById('nudgeEdges').classList.contains('wo-nudge-dim'); });
+  var dim = await nudgeState(app.page);
+  assert.ok(parseFloat(dim.transition) < 0.001, 'no fading');
+  var fillTransition = await app.page.evaluate(function () { return getComputedStyle(document.getElementById('sprintBarFill')).transitionDuration; });
+  assert.ok(parseFloat(fillTransition) < 0.001, 'no easing');
+  await app.context.close();
 });

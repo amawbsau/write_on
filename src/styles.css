@@ -4600,6 +4600,53 @@ html[data-high-contrast="on"] select:focus-visible {
   color: var(--wo-ink-muted);
 }
 
+/* Sprints (slice K3): a slim bar along the bottom of the page, in the theme's accent, while one runs. */
+.wo-sprint-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  z-index: 10000;
+  pointer-events: none;
+  background: var(--wo-border);
+}
+
+.wo-sprint-bar-fill {
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+  transition: width 1s linear;
+}
+
+.wo-sprint-modal {
+  max-width: 420px;
+}
+
+.wo-sprint-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The keep-going nudge (slice K3): after a pause the page's edges slowly dim; typing lifts it at once.
+   It never covers or takes the text: it only shades the edges, and lets every click through. With
+   reduced motion, the rule below takes every transition away: the shade comes and goes at once. */
+.wo-nudge-edges {
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* over the page, under dialogs (100) */
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.32) 100%);
+  transition: opacity 0.3s ease-out;
+}
+
+.wo-nudge-edges.wo-nudge-dim {
+  opacity: 1;
+  transition: opacity 20s ease-in;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

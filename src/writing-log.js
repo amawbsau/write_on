@@ -3,7 +3,8 @@
  * Words written per day and per draft, by the author's local date (slice K1 of the Keep writing
  * stream, issue #26). It stays on the device and is never sent. "Words written" is the words added
  * in an edit, not the draft's length: a paste counts, and cutting text never takes words back off
- * the day. The daily goal, its bar and its once-a-day confetti read from it.
+ * the day. The daily goal, its bar and its once-a-day confetti read from it. Each day also keeps its
+ * sprints (slice K3): { minutes, words, endedAt }.
  */
 (function (root) {
   'use strict';
@@ -14,6 +15,7 @@
   var MAX_GOAL = 100000;
   var CONFETTI_MS = 2400;
   var CONFETTI_TONES = 4;
+  var MAX_SPRINT_MINUTES = 45;
 
   function pad(n) {
     return (n < 10 ? '0' : '') + n;
@@ -70,7 +72,27 @@
     var drafts = Object.assign({}, day.drafts);
     drafts[docId] = (drafts[docId] || 0) + add;
     var days = Object.assign({}, log.days);
-    days[key] = withGoal({ words: day.words + add, drafts: drafts }, goal === undefined ? day.goal : goal);
+    days[key] = withGoal(withSprints({ words: day.words + add, drafts: drafts }, day.sprints), goal === undefined ? day.goal : goal);
+    return { days: days, celebrated: log.celebrated };
+  }
+
+  /** A day with its sprints (slice K3), when it has any. */
+  function withSprints(day, sprints) {
+    if (sprints && sprints.length) day.sprints = sprints;
+    return day;
+  }
+
+  /**
+   * A new log with a finished sprint ({ minutes, words, endedAt }, src/sprints.js) added to the day
+   * it ended on, after any sprints before it. A day with no writing gets an entry with no words.
+   */
+  function addSprint(log, sprint) {
+    if (!sprint) return log;
+    var key = dayKey(new Date(sprint.endedAt));
+    var day = Object.assign({ words: 0, drafts: {} }, log.days[key]);
+    day.sprints = (day.sprints || []).concat([sprint]);
+    var days = Object.assign({}, log.days);
+    days[key] = day;
     return { days: days, celebrated: log.celebrated };
   }
 
@@ -120,7 +142,26 @@
     Object.keys(stored).forEach(function (id) {
       if (count(stored[id])) drafts[id] = count(stored[id]);
     });
-    return withGoal({ words: count(raw.words), drafts: drafts }, readGoal(raw.goal));
+    var day = withSprints({ words: count(raw.words), drafts: drafts }, readSprints(raw.sprints));
+    return withGoal(day, readGoal(raw.goal));
+  }
+
+  function wholeNumber(value, min, max) {
+    return Number.isInteger(value) && value >= min && value <= max;
+  }
+
+  /** A stored sprint is sound with whole minutes (1 to 45), whole words and when it ended. */
+  function soundSprint(raw) {
+    return isObject(raw) && wholeNumber(raw.minutes, 1, MAX_SPRINT_MINUTES) &&
+      wholeNumber(raw.words, 0, Number.MAX_SAFE_INTEGER) && wholeNumber(raw.endedAt, 1, Number.MAX_SAFE_INTEGER);
+  }
+
+  /** A day's stored sprints, keeping the sound ones; anything not a list is none. */
+  function readSprints(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(soundSprint).map(function (s) {
+      return { minutes: s.minutes, words: s.words, endedAt: s.endedAt };
+    });
   }
 
   /** A stored goal: a number of words (negative reads as none), or undefined when it isn't a number. */
@@ -204,6 +245,7 @@
     wordsAdded: wordsAdded,
     empty: empty,
     record: record,
+    addSprint: addSprint,
     goalOn: goalOn,
     stampGoals: stampGoals,
     wordsOn: wordsOn,
