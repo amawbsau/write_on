@@ -909,6 +909,80 @@ test('on a phone, the watch list fits Settings and is kept across a reload', asy
   }
 });
 
+// Clear writing and marketing, CM1 (issue #42): the brief card fits a phone in every theme, its
+// text is readable on its own background, Esc returns focus to the Lab's Brief button, and the
+// brief and the draft's switch are kept across a reload.
+test('on a phone, the brief card fits the screen in all five themes, and is kept across a reload', async function () {
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  for (var t = 0; t < themes.length; t += 1) {
+    var context = await browser.newContext({ viewport: PHONE });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.addInitScript(function (theme) {
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
+    }, themes[t]);
+    try {
+      await page.goto(baseUrl);
+      await page.waitForSelector('.wo-editable');
+      await waitForBoot(page);
+      await clickById(page, 'labToggleBtn');
+      await page.click('#labBriefBtn');
+      await page.selectOption('#briefAudience', 'own');
+      await page.fill('#briefAudienceOwn', 'Self-builders');
+      await page.fill('#briefOneThing', 'Warm rooms for little heating');
+      await page.check('#briefChecksToggle');
+      var look = await page.evaluate(function () {
+        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+        function lum(c) {
+          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+        var modal = document.querySelector('#briefModal .wo-modal');
+        var box = modal.getBoundingClientRect();
+        var fields = Array.prototype.filter.call(modal.querySelectorAll('[data-brief], #briefChecksToggle'), function (f) {
+          return f.checkVisibility();
+        });
+        var outside = fields.filter(function (f) {
+          var r = f.getBoundingClientRect();
+          return !(r.width > 0 && r.left >= box.left && r.right <= box.right && r.right <= window.innerWidth);
+        }).map(function (f) { return f.id; });
+        var label = getComputedStyle(document.querySelector('label[for="briefOneThing"]')).color;
+        var field = getComputedStyle(document.getElementById('briefOneThing'));
+        return {
+          inside: box.left >= 0 && box.right <= window.innerWidth,
+          outside: outside,
+          fields: fields.length,
+          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+          labelContrast: contrast(label, getComputedStyle(modal).backgroundColor),
+          fieldContrast: contrast(field.color, field.backgroundColor)
+        };
+      });
+      assert.ok(look.inside, themes[t] + ': the card is inside the screen');
+      assert.deepEqual(look.outside, [], themes[t] + ': every field is inside the card');
+      assert.equal(look.fields, 9, themes[t] + ': the switch and all eight fields show');
+      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+      assert.ok(look.labelContrast >= 4.5, themes[t] + ': labels are readable: ' + look.labelContrast.toFixed(2));
+      assert.ok(look.fieldContrast >= 4.5, themes[t] + ': typed text is readable: ' + look.fieldContrast.toFixed(2));
+
+      await page.keyboard.press('Escape');
+      assert.equal(await visible(page, 'briefModal'), false, themes[t] + ': Esc closes the card');
+      assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'labBriefBtn', themes[t] + ': focus returns to Brief');
+      await page.waitForTimeout(300);
+      await reload(page);
+      var kept = await page.evaluate(function () {
+        var meta = window.WriteOnApp.getDoc().meta;
+        return { brief: meta.brief.audienceOwn + ' / ' + meta.brief.oneThing, on: meta.clearWriting };
+      });
+      assert.deepEqual(kept, { brief: 'Self-builders / Warm rooms for little heating', on: true }, themes[t] + ': kept across a reload');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 /** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
 function appearanceLooks(page) {
   return page.evaluate(function () {
