@@ -94,6 +94,11 @@
       remedy: REMEDIES.show,
       describe: function (f) { return fromGuide(f, quoted(f.matches) + '. ' + f.message); }
     },
+    consistency: {
+      rank: 4,
+      remedy: REMEDIES.show,
+      describe: function (f) { return f.message; }
+    },
     nearEcho: {
       rank: 5,
       remedy: REMEDIES.show,
@@ -129,6 +134,7 @@
     { id: 'style', legend: 'Style guides: the guides you chose' },
     { id: 'echo', legend: 'Echo Radar: a word used again within 60 words' },
     { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
+    { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'grammar', legend: 'Grammar and typos' },
     { id: 'weak', legend: 'The weakest sentences' },
     { id: 'long', legend: 'Sentences that run long' },
@@ -171,11 +177,15 @@
     };
   }
 
+  function fromConsistency(c) {
+    return { lens: 'consistency', kind: 'consistency', blockId: c.blockId, match: c.id, severity: 'info', message: c.question, sides: c.sides };
+  }
+
   /**
    * Every lens's findings in one shape, ready to rank: the Lab's own (analyzeLab), the style
-   * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's
-   * and the Abstraction Thermometer's paragraphs with few concrete words. A lens left out adds
-   * nothing.
+   * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's,
+   * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
+   * clashes (WriteOnConsistency.clashes, one card each). A lens left out adds nothing.
    */
   function collect(lenses) {
     var lab = (lenses.lab || []).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
@@ -184,10 +194,11 @@
     });
     var echo = (lenses.echo || []).map(fromEcho);
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
-    return lab.concat(style, echo, abstract);
+    var consistency = (lenses.consistency || []).map(fromConsistency);
+    return lab.concat(style, echo, abstract, consistency);
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides'];
 
   function shownItem(f, kind, blockIds) {
     var item = {

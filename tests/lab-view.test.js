@@ -152,6 +152,9 @@ var LENS_INPUT = {
   abstract: [
     { blockId: 'p1', isAbstractHeavy: true, concreteWords: 0, abstractWords: 7 },
     { blockId: 'p2', isAbstractHeavy: false, concreteWords: 4, abstractWords: 1 }
+  ],
+  consistency: [
+    { id: 'ise-ize', blockId: 'p3', sides: [{ name: '-ise', count: 4 }, { name: '-ize', count: 2 }], question: '-ise 4 times, -ize twice: which?' }
   ]
 };
 
@@ -159,7 +162,7 @@ test('each lens’s findings join the list in one shape, and the style guides re
   var all = Lab.collect(LENS_INPUT);
   var lenses = {};
   all.forEach(function (f) { lenses[f.lens] = (lenses[f.lens] || 0) + 1; });
-  assert.deepEqual(lenses, { lab: 8, style: 4, echo: 2, abstract: 1 });
+  assert.deepEqual(lenses, { lab: 8, style: 4, echo: 2, abstract: 1, consistency: 1 });
   assert.ok(!all.some(function (f) { return f.lens === 'style' && f.kind === 'passive'; }), 'the Lab already has that passive');
   assert.ok(!all.some(function (f) { return f.lens === 'style' && f.kind === 'longSentence'; }), 'and that long sentence');
   assert.deepEqual(Lab.collect({}), [], 'no lens on, nothing to collect');
@@ -178,6 +181,7 @@ test('the ranked list mixes the lenses by importance, the Lab first among equals
     'style:cut ¶2',
     'lab:echo ¶3',
     'style:question ¶4',
+    'consistency:consistency ¶4',
     'echo:nearEcho ¶4',
     'lab:adverb ¶4',
     'abstract:abstract ¶2'
@@ -193,6 +197,7 @@ test('each kind has one remedy: a passive or a long sentence is never ghosted, w
   assert.deepEqual(byKind['style:sentence'], { id: 'alternative', label: 'Try another take' });
   assert.deepEqual(byKind['echo:nearEcho'], { id: 'show', label: 'Show me' });
   assert.deepEqual(byKind['abstract:abstract'], { id: 'show', label: 'Show me' });
+  assert.deepEqual(byKind['consistency:consistency'], { id: 'show', label: 'Show me' }, 'a clash is a question: never a fix');
   assert.equal(Lab.remedyFor('passive').label, 'Add an active alternative');
   assert.equal(Lab.remedyFor('longSentence').label, 'Try a shorter take');
   assert.equal(Lab.remedyFor('veryLongSentence').label, 'Try a shorter take');
@@ -206,6 +211,17 @@ test('the other lenses’ descriptions are plain and say where they come from', 
   assert.equal(text['style:cut'], 'George Orwell: “at the end of the day”. Tired metaphor.');
   assert.equal(text['echo:nearEcho'], 'Used again nearby: “harbour”, “boats”.');
   assert.equal(text['abstract:abstract'], 'Few concrete words: 0 concrete, 7 abstract. An example may help.');
+  assert.equal(text['consistency:consistency'], '-ise 4 times, -ize twice: which?');
+});
+
+test('a consistency clash is one card, keyed by the clash, and one ignore sets it aside', function () {
+  var list = Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, {});
+  var clash = list.filter(function (f) { return f.lens === 'consistency'; })[0];
+  assert.equal(clash.key, 'consistency:consistency|p3|ise-ize');
+  assert.deepEqual(clash.sides, [{ name: '-ise', count: 4 }, { name: '-ize', count: 2 }]);
+  var ignored = {};
+  ignored[clash.key] = true;
+  assert.equal(Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, ignored).filter(function (f) { return f.lens === 'consistency'; }).length, 0);
 });
 
 test('echoes in one paragraph are one card; a style finding keeps what its remedy needs', function () {

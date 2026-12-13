@@ -17,6 +17,8 @@
   var Alternatives = globalThis.WriteOnAlternatives;
   var SettingsView = globalThis.WriteOnSettingsView;
   var LabView = globalThis.WriteOnLabView;
+  var Consistency = globalThis.WriteOnConsistency;
+  var Guides = globalThis.WriteOnGuides;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
@@ -5773,8 +5775,20 @@
   }
 
   /**
+   * Where the draft disagrees with itself (src/consistency.js, writing help item 2a): its shown,
+   * unghosted paragraphs as plain text, quotations left out of the words it counts.
+   */
+  function consistencyClashes(doc) {
+    var paragraphs = Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return { id: b.id, text: Core.stripMarkdownFormatting(b.text) };
+    });
+    return Consistency.clashes(paragraphs, Guides.withoutQuotes);
+  }
+
+  /**
    * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
-   * and those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
+   * the consistency check's clashes (always on: they only report the draft against itself), and
+   * those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
    * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
    * writing help item 6 ("Used often") revisits repeats.
    */
@@ -5782,7 +5796,11 @@
     var doc = activeDoc();
     if (!doc || !state.labReport) return [];
     var style = refreshStyleReport(doc);
-    var lenses = { lab: state.labReport.findings, style: style ? style.findings : [] };
+    var lenses = {
+      lab: state.labReport.findings,
+      style: style ? style.findings : [],
+      consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); })
+    };
     if (state.craftAbstract && Core.analyzeAbstraction) {
       lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
     }
