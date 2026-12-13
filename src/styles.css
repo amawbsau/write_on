@@ -6907,3 +6907,63 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   .wo-history-layout { grid-template-columns: 1fr; }
   .wo-history-list { max-height: 30vh; }
 }
+
+/* Channel previews (issue #42, CM8) in Publish Studio: each place's cut-off, with counts. Text in
+   full ink: the muted ink is under 4.5:1 in Midnight. */
+.wo-preview-panel {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--wo-border);
+  color: var(--wo-ink);
+}
+
+.wo-preview-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.wo-preview-panel p {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.wo-preview-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.wo-preview-channel h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.wo-preview-part {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.wo-preview-part + .wo-preview-part {
+  margin-top: 4px;
+}
+
+.wo-preview-label {
+  font-weight: 600;
+}
+
+.wo-preview-text {
+  white-space: pre-line;
+}
+
+.wo-preview-count {
+  font-size: 12px;
+}
+
+.wo-preview-part[data-over="true"] .wo-preview-count {
+  font-weight: 600;
+}
