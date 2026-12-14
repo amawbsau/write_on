@@ -576,13 +576,67 @@ body {
 
 /* The app's logo (slice U4): the nib in the ink, the cap band, wave and dots in the accent. */
 .wo-brand {
+  position: relative;
   display: flex;
   align-items: center;
   color: var(--wo-ink);
   user-select: none;
   flex-shrink: 0;
-  padding: 0 2px;
+  /* What the nib, its cap and its broken wave are drawn in on the lit tile (U12): white on the
+   * light themes' red, the theme's paper on the dark themes' lighter red; 3:1 or more either way. */
+  --wo-nib-on-tile: #fff;
 }
+
+html[data-theme="dark"] .wo-brand,
+html[data-theme="gwilym-dark"] .wo-brand,
+html[data-theme="jason-midnight"] .wo-brand {
+  --wo-nib-on-tile: var(--wo-bg);
+}
+
+/* Slice U12 (the owner's option D, 14 December 2026): the logo is the save status's button. Calm,
+ * it draws exactly the logo, with nothing of a button about it; a 44 px target by touch. */
+.wo-nib {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-pointer="touch"] .wo-nib { min-width: 44px; min-height: 44px; }
+@media (pointer: coarse) { .wo-nib { min-width: 44px; min-height: 44px; } }
+
+.wo-nib:focus { outline: none; }
+.wo-nib:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-nib-zigzag { display: none; }
+
+/* Needing the writer, and only then: the app icon's rounded square, filled in the danger colour,
+ * the nib and its cap on it in white (or the paper), the wave broken into a zigzag, no dots. The
+ * filled tile carries it even where the accent is the danger red (Gwilym light). No animation. */
+.wo-nib.is-needs {
+  background: var(--wo-danger);
+  border-radius: 22%;
+  color: var(--wo-nib-on-tile);
+}
+
+html .wo-nib.is-needs .wo-brand-cap,
+html .wo-nib.is-needs .wo-nib-zigzag { stroke: currentColor; }
+.wo-nib.is-needs .wo-nib-zigzag { display: inline; }
+.wo-nib.is-needs .wo-brand-wave,
+.wo-nib.is-needs .wo-brand-dot { display: none; }
 
 .wo-brand-mark {
   display: block;
@@ -657,32 +711,33 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   opacity: 1;
 }
 
-/* Slice U1: while all is well (saving, saved, synced) the status is a quiet dot, the same colour
- * as you type, on a desktop as on a phone; its words are still read out, and its popout
- * (#saveStatusTip, on hover or focus) says where the draft is saved and when it last synced. */
+/* Slice U1, U12: while all is well (saving, saved, synced) the status's words are not shown, only
+ * read out, and they name the nib; its popout (#saveStatusTip, under the nib on hover, keyboard
+ * focus or a tap) says where the draft is saved and when it last synced. */
 .wo-save-wrap {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  min-width: 20px;
-  min-height: 28px;
 }
 
 .wo-save-status {
-  flex: 0 0 10px;
-  width: 10px;
-  height: 10px;
-  max-width: 10px;
-  border-radius: 50%;
-  font-size: 0;
-  color: transparent;
-  background: var(--wo-ink-soft);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: default;
+}
+
+/* Calm: visually hidden, still in the page so aria-live announces it. */
+.wo-save-status:not(.is-needs) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
 }
 
 .wo-save-status:focus-visible {
@@ -693,11 +748,10 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
 .wo-save-tip {
   position: absolute;
   top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
   width: max-content;
   min-width: 160px;
-  max-width: 280px;
+  max-width: min(280px, calc(100vw - 24px));
   background: var(--wo-popover-bg, var(--wo-sheet));
   border: 1px solid var(--wo-border-strong);
   border-radius: 9px;
@@ -716,13 +770,26 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   color: var(--wo-ink-soft);
 }
 
-.wo-save-status:focus + .wo-save-tip {
+/* The logo's own line, at the foot, quieter. */
+.wo-save-tip > .wo-save-tip-foot {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--wo-border);
+  font-size: 11px;
+}
+
+.wo-nib:focus-visible ~ .wo-save-tip,
+.wo-brand.is-open .wo-save-tip,
+.wo-topbar-left:has(.wo-save-status:focus) .wo-save-tip {
   display: block;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .wo-save-wrap:hover .wo-save-tip { display: block; }
+  .wo-brand:hover .wo-save-tip,
+  .wo-topbar-left:has(.wo-save-wrap:hover .is-needs) .wo-save-tip { display: block; }
 }
+
+.wo-brand.is-shut .wo-save-tip { display: none; }
 
 
 .wo-places-group {
@@ -5916,8 +5983,8 @@ html[data-high-contrast="on"] select:focus-visible {
     padding-right: max(10px, env(safe-area-inset-right, 0px));
   }
   .wo-topbar-left { gap: 5px; flex: 1; }
-  .wo-brand { display: none; }
-  /* Every control is a 44 x 44 touch target; the title takes the room the brand gave up. */
+  /* The nib stays on a phone (U12), a 44 px target; every control is a 44 x 44 touch target. */
+  .wo-nib { min-width: 44px; min-height: 44px; }
   #draftsMenuBtn,
   #statsPillBtn,
   #addParagraphBtn,
@@ -5937,8 +6004,7 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-tag-input,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
-  .wo-save-wrap { flex: 0 1 auto; min-width: 44px; min-height: 44px; }
-  .wo-save-tip { left: auto; right: 0; transform: none; }
+  .wo-save-wrap { flex: 0 1 auto; }
   .wo-topbar-right { gap: 5px; }
   #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   .wo-page-sheet { padding-left: 52px; }
@@ -9305,21 +9371,28 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         </button>
 
         <!-- The app icon's pen nib and wave (scripts/generate-icons.js, same coordinates), without its tile,
-             in the theme's ink and accent; the nib's slit and hole are cut out so the bar shows through. -->
-        <div class="wo-brand" role="img" aria-label="Write_On" title="Write_On — Alternative control, not version control">
-          <svg class="wo-brand-mark" viewBox="104 84 320 340" aria-hidden="true" focusable="false">
-            <mask id="woBrandNibCut" maskUnits="userSpaceOnUse" x="104" y="84" width="320" height="340">
-              <rect x="104" y="84" width="320" height="340" fill="#fff"/>
-              <path d="M 260 244 L 154 344" fill="none" stroke="#000" stroke-width="10" stroke-linecap="round"/>
-              <circle cx="260" cy="244" r="18" fill="#000"/>
-            </mask>
-            <path class="wo-brand-nib" d="M 332 112 L 398 178 L 284 316 L 154 344 L 182 214 Z" mask="url(#woBrandNibCut)"/>
-            <path class="wo-brand-accent" d="M 346 98 L 412 164" fill="none" stroke-width="22" stroke-linecap="round"/>
-            <path class="wo-brand-accent" d="M 118 392 Q 152 358 186 392 T 254 392 T 322 392" fill="none" stroke-width="22" stroke-linecap="round"/>
-            <circle class="wo-brand-dot" cx="362" cy="392" r="12"/>
-            <circle class="wo-brand-dot" cx="394" cy="392" r="9" fill-opacity="0.62"/>
-          </svg>
-        </div>
+             in the theme's ink and accent; the nib's slit and hole are cut out so the bar shows through.
+             Slice U12: the nib is the save status's button, named by #saveStatus's words. Calm (saving,
+             saved, not yet synced) it is the logo, unchanged; when the writer is needed it sits on a
+             filled danger tile, the nib and cap in white, the wave broken (renderSaveStatus). -->
+        <span class="wo-brand">
+          <button id="saveNib" class="wo-nib" type="button" data-look="calm" aria-labelledby="saveStatus" aria-describedby="saveStatusTip">
+            <svg class="wo-brand-mark" viewBox="104 84 320 340" aria-hidden="true" focusable="false">
+              <mask id="woBrandNibCut" maskUnits="userSpaceOnUse" x="104" y="84" width="320" height="340">
+                <rect x="104" y="84" width="320" height="340" fill="#fff"/>
+                <path d="M 260 244 L 154 344" fill="none" stroke="#000" stroke-width="10" stroke-linecap="round"/>
+                <circle cx="260" cy="244" r="18" fill="#000"/>
+              </mask>
+              <path class="wo-brand-nib" d="M 332 112 L 398 178 L 284 316 L 154 344 L 182 214 Z" mask="url(#woBrandNibCut)"/>
+              <path class="wo-brand-accent wo-brand-cap" d="M 346 98 L 412 164" fill="none" stroke-width="22" stroke-linecap="round"/>
+              <path class="wo-brand-accent wo-brand-wave" d="M 118 392 Q 152 358 186 392 T 254 392 T 322 392" fill="none" stroke-width="22" stroke-linecap="round"/>
+              <circle class="wo-brand-dot" cx="362" cy="392" r="12"/>
+              <circle class="wo-brand-dot" cx="394" cy="392" r="9" fill-opacity="0.62"/>
+              <path class="wo-nib-zigzag" d="M 118 398 L 146 370 L 174 404 L 200 380 M 240 404 L 266 372 L 294 404 L 322 378" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <span id="saveStatusTip" class="wo-save-tip" role="tooltip"></span>
+        </span>
 
         <input
           id="docTitleInput"
@@ -9329,10 +9402,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           aria-label="Document title"
           placeholder="Untitled draft"
         />
-        <!-- Slice U1: a quiet dot while all is well, words only when the writer should act; the popout says more. -->
+        <!-- Slice U1, U12: the status in words, read out as it changes and naming the nib; shown beside
+             the title only when the writer should act (the problem's own words, U10). -->
         <span class="wo-save-wrap">
-          <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite" tabindex="0" aria-describedby="saveStatusTip">Saved</span>
-          <span id="saveStatusTip" class="wo-save-tip" role="tooltip"></span>
+          <span id="saveStatus" class="wo-save-status is-saved" aria-live="polite" aria-describedby="saveStatusTip">Saved</span>
         </span>
       </div>
 
@@ -19367,7 +19440,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   };
 
   function needs(text, title, act) {
-    return { tone: 'needs', text: text, title: title || '', act: act || null, detail: [title || text] };
+    var detail = title && title !== text ? [text, title] : [text];
+    return { tone: 'needs', text: text, title: title || '', act: act || null, detail: detail };
   }
 
   function clock(at) {
@@ -19436,6 +19510,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /**
+   * How the pen nib draws the save status (slice U12, the owner's option D): 'calm' for every
+   * state that asks nothing of the writer (saving, saved, not yet synced), the logo as it always
+   * is; 'needs' only when `shown` (from saveStatus) asks the writer to act, the danger tile.
+   */
+  function nibLook(shown) {
+    return shown && shown.tone === 'needs' ? 'needs' : 'calm';
+  }
+
+  /**
    * How far to scroll (px, down when positive) so the caret's `rect` sits inside `view`
    * ({ top, bottom }: below the top bar, above the keyboard and the bar over it) with `margin` to
    * spare; 0 when it already does or the caret wasn't measured. A caret too tall to fit keeps its foot.
@@ -19476,6 +19559,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     touchPosition: touchPosition,
     keyboardOffset: keyboardOffset,
     saveStatus: saveStatus,
+    nibLook: nibLook,
     caretScroll: caretScroll
   };
 
@@ -31154,8 +31238,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** The tour's steps, in order: each names its controls, best first, and its words by context. */
   var STEPS = [
-    { id: 'page', title: 'Your draft', controls: ['docTitleInput'], also: ['saveStatus'],
-      text: fixed('This is your draft. Write here; it saves as you go, and the dot by the title shows it.') },
+    { id: 'page', title: 'Your draft', controls: ['docTitleInput'], also: ['saveNib'],
+      text: fixed('This is your draft. Write here; it saves as you go. The pen nib by the title lights up only when something needs you.') },
     { id: 'views', title: 'Three views', controls: ['viewModeSwitch', MORE], text: viewsText },
     { id: 'drafts', title: 'Drafts', controls: ['draftsMenuBtn'],
       text: fixed('Every draft you start is kept here. Switch, search or start a new one.') },
@@ -32054,13 +32138,83 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       row.textContent = line;
       tip.appendChild(row);
     });
+    tip.appendChild(saveTipFoot());
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');
     statusEl.classList.toggle('is-needs', shown.tone === 'needs');
     if (shown.act) statusEl.setAttribute('data-act', shown.act);
     else statusEl.removeAttribute('data-act');
+    renderSaveNib(Toolbar.nibLook(shown));
     syncFocusSaved();
+  }
+
+  /**
+   * The pen nib's look (slice U12, the owner's option D): the logo, unchanged, while calm; the lit
+   * danger tile only when the writer is needed. The words beside the title are a tab stop only then.
+   */
+  function renderSaveNib(look) {
+    var nib = el('saveNib');
+    var needs = look === 'needs';
+    nib.setAttribute('data-look', look);
+    nib.classList.toggle('is-needs', needs);
+    if (needs) {
+      el('saveStatus').setAttribute('tabindex', '0');
+      closeSavePopout();
+    } else {
+      el('saveStatus').removeAttribute('tabindex');
+    }
+  }
+
+  /** The logo's own line, kept at the popout's foot (U12) and not read out with every status. */
+  function saveTipFoot() {
+    var foot = document.createElement('div');
+    foot.className = 'wo-save-tip-foot';
+    foot.setAttribute('aria-hidden', 'true');
+    foot.textContent = 'Write_On — Alternative control, not version control';
+    return foot;
+  }
+
+  /** Close the nib's popout opened by a tap (U12). */
+  function closeSavePopout() {
+    el('saveNib').parentNode.classList.remove('is-open');
+  }
+
+  /** The save status's action (`act` from Toolbar.saveStatus): retry the save, or open what the sync needs. */
+  function doSaveAct(act, ev) {
+    if (act === 'retry') {
+      el('saveStatus').textContent = 'Retrying…';
+      saveToStorage();
+    } else if (act) {
+      ev.stopPropagation();
+      openWhatSyncNeeds(act);
+    }
+  }
+
+  /**
+   * The nib (U12): needing the writer, a click or Enter does the state's action; calm, a tap
+   * toggles the popout (hover and keyboard focus show it by themselves). Esc and a tap outside
+   * close it; after Esc it stays closed until focus leaves.
+   */
+  function wireSaveNib() {
+    var nib = el('saveNib');
+    var wrap = nib.parentNode;
+    nib.addEventListener('click', function (ev) {
+      var act = el('saveStatus').getAttribute('data-act');
+      if (act) return doSaveAct(act, ev);
+      wrap.classList.remove('is-shut');
+      wrap.classList.toggle('is-open');
+    });
+    nib.addEventListener('blur', function () { wrap.classList.remove('is-shut'); });
+    wrap.addEventListener('mouseleave', function () { wrap.classList.remove('is-shut'); });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || !(wrap.classList.contains('is-open') || document.activeElement === nib)) return;
+      closeSavePopout();
+      wrap.classList.add('is-shut');
+    });
+    document.addEventListener('pointerdown', function (ev) {
+      if (!wrap.contains(ev.target)) closeSavePopout();
+    });
   }
 
   /** `more` adds to a save the status says in plain time (slice U10): { at, file }. */
@@ -46658,15 +46812,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       el('saveStatus').click();
     });
     el('saveStatus').addEventListener('click', function (ev) {
-      var act = el('saveStatus').getAttribute('data-act');
-      if (act === 'retry') {
-        el('saveStatus').textContent = 'Retrying…';
-        saveToStorage();
-      } else if (act) {
-        ev.stopPropagation();
-        openWhatSyncNeeds(act);
-      }
+      doSaveAct(el('saveStatus').getAttribute('data-act'), ev);
     });
+    wireSaveNib();
 
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();

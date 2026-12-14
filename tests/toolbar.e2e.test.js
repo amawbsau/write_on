@@ -243,15 +243,16 @@ test('typing on a touch screen scrolls the page just enough to keep the caret ab
 
 // Slice U4 (issue #21, owner 13 December 2026): the top bar shows the app's logo, the pen nib and
 // wave of electron/icon.png, as an inline SVG in the theme's colours, in place of the wordmark.
-test('the top bar shows the logo, named Write_On, in place of the wordmark', async function () {
+// Slice U12 (owner, 14 December 2026): the logo is now the save status's button, named by the status.
+test('the top bar shows the logo in place of the wordmark, as the save status\'s button', async function () {
   var ctx = open();
   var brand = ctx.doc.querySelector('.wo-topbar .wo-brand');
-  assert.equal(brand.getAttribute('role'), 'img', 'the logo is one image to assistive tech');
-  assert.equal(brand.getAttribute('aria-label'), 'Write_On');
-  assert.equal(brand.getAttribute('title'), 'Write_On — Alternative control, not version control');
-  assert.equal(brand.textContent.trim(), '', 'no visible wordmark text');
+  var nib = brand.querySelector('button');
+  assert.equal(nib.id, 'saveNib', 'the logo is one button');
+  assert.equal(nib.getAttribute('type'), 'button');
+  assert.equal(nib.textContent.trim(), '', 'no visible wordmark text');
   assert.equal(brand.querySelector('.wo-brand-underscore'), null, 'the underscore wordmark is gone');
-  var svg = brand.querySelector('svg');
+  var svg = nib.querySelector('svg');
   assert.ok(svg, 'the logo is an inline SVG');
   assert.equal(svg.getAttribute('aria-hidden'), 'true', 'the SVG itself is not announced twice');
   assert.equal(svg.querySelector('image, use[href^="http"]'), null, 'nothing loaded from elsewhere');
@@ -263,5 +264,83 @@ test('the top bar shows the logo, named Write_On, in place of the wordmark', asy
     assert.ok(drawn.some(function (x) { return d.test(x); }), 'the logo draws the ' + part + ' as the app icon does');
   });
   assert.equal(svg.querySelector(':scope > rect'), null, 'without the rounded-square tile');
+  await appDom.closeApp(ctx.dom);
+});
+
+// Slice U12 (issue #21, the owner's option D of 14 December 2026): the save status moves into the
+// pen nib. Calm states (saving, saved, not yet synced) leave the mark as it is; only a state that
+// needs the writer lights the tile, and the nib then does the state's action.
+function nibLook(ctx) {
+  var nib = ctx.doc.getElementById('saveNib');
+  return { classes: nib.className, look: nib.getAttribute('data-look') };
+}
+
+test('the nib is a button named by the save status, before the title, and its popout says the status', async function () {
+  var ctx = open();
+  var nib = ctx.doc.getElementById('saveNib');
+  var status = ctx.doc.getElementById('saveStatus');
+  assert.equal(nib.tagName, 'BUTTON');
+  assert.equal(nib.getAttribute('aria-labelledby'), 'saveStatus', 'its name is the status in words');
+  assert.equal(nib.getAttribute('aria-describedby'), 'saveStatusTip', 'its popout describes it');
+  assert.ok(nib.compareDocumentPosition(ctx.doc.getElementById('docTitleInput')) & ctx.win.Node.DOCUMENT_POSITION_FOLLOWING, 'left of the title');
+  assert.equal(status.getAttribute('aria-live'), 'polite', 'status changes are still announced');
+  assert.equal(nib.hasAttribute('title'), false, 'no browser tooltip over the popout');
+  var p = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
+  typeInto(ctx, p, 'A first sentence.');
+  await wait(260);
+  assert.equal(status.textContent, 'Saved just now');
+  var lines = Array.prototype.map.call(ctx.doc.querySelectorAll('#saveStatusTip > div:not(.wo-save-tip-foot)'), function (n) { return n.textContent; });
+  assert.deepEqual(lines, ['Saved just now'], 'the popout says the detail');
+  var foot = ctx.doc.querySelector('#saveStatusTip > .wo-save-tip-foot');
+  assert.equal(foot.textContent, 'Write_On — Alternative control, not version control', 'the logo\'s line stays, in the popout\'s foot');
+  assert.equal(foot.getAttribute('aria-hidden'), 'true', 'and is not read out with every status');
+  assert.equal(status.hasAttribute('tabindex'), false, 'calm, the words are not a second tab stop');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('saving and saved leave the nib\'s look unchanged; a failed save lights the tile, and the nib retries', async function () {
+  var ctx = open();
+  var p = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
+  var before = nibLook(ctx);
+  assert.equal(before.look, 'calm');
+  typeInto(ctx, p, 'A first sentence.');
+  assert.equal(ctx.doc.getElementById('saveStatus').textContent, 'Saving…');
+  assert.deepEqual(nibLook(ctx), before, 'saving looks as the logo does');
+  await wait(260);
+  assert.deepEqual(nibLook(ctx), before, 'saved looks the same');
+
+  ctx.win.Storage.prototype.setItem = function () { throw new Error('full'); };
+  ctx.win.indexedDB = undefined;
+  typeInto(ctx, p, 'A second sentence.');
+  await wait(260);
+  var nib = ctx.doc.getElementById('saveNib');
+  assert.equal(nib.getAttribute('data-look'), 'needs');
+  assert.ok(nib.classList.contains('is-needs'), 'the tile lights up');
+  var status = ctx.doc.getElementById('saveStatus');
+  assert.match(status.textContent, /Save failed/, 'the problem\'s words beside the title stay');
+  assert.equal(status.getAttribute('tabindex'), '0', 'and can be reached, as before');
+  assert.match(ctx.doc.getElementById('saveStatusTip').textContent, /Save failed/, 'the popout says the problem');
+  nib.click();
+  assert.equal(status.textContent, 'Retrying…', 'the nib does the state\'s action');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('calm, a tap on the nib opens its popout; Esc and a tap outside close it', async function () {
+  var ctx = open();
+  var nib = ctx.doc.getElementById('saveNib');
+  var wrap = nib.closest('.wo-brand');
+  nib.click();
+  assert.equal(wrap.classList.contains('is-open'), true, 'a tap shows the popout');
+  nib.click();
+  assert.equal(wrap.classList.contains('is-open'), false, 'a second tap closes it');
+  nib.click();
+  ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(wrap.classList.contains('is-open'), false, 'Esc closes it');
+  assert.equal(wrap.classList.contains('is-shut'), true, 'and keeps it closed while focus stays');
+  nib.dispatchEvent(new ctx.win.FocusEvent('blur'));
+  assert.equal(wrap.classList.contains('is-shut'), false, 'until focus leaves');
+  nib.click();
+  ctx.doc.getElementById('docTitleInput').dispatchEvent(new ctx.win.MouseEvent('pointerdown', { bubbles: true }));
+  assert.equal(wrap.classList.contains('is-open'), false, 'a tap outside closes it');
   await appDom.closeApp(ctx.dom);
 });

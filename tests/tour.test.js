@@ -6,8 +6,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Tour = require('../src/tour.js');
 
-var DESKTOP_IDS = ['docTitleInput', 'saveStatus', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'fileMenuBtn', 'publishModalBtn', 'settingsBtn'];
-var PHONE_IDS = ['docTitleInput', 'saveStatus', 'draftsMenuBtn', 'mobileBarLabBtn', 'mobileBarOverflowBtn', 'mobileFormatBtn', 'mobileMoreBtn'];
+var DESKTOP_IDS = ['docTitleInput', 'saveNib', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'fileMenuBtn', 'publishModalBtn', 'settingsBtn'];
+var PHONE_IDS = ['docTitleInput', 'saveNib', 'draftsMenuBtn', 'mobileBarLabBtn', 'mobileBarOverflowBtn', 'mobileFormatBtn', 'mobileMoreBtn'];
 
 function visibleOf(ids) {
   return function (id) { return ids.indexOf(id) !== -1; };
@@ -25,7 +25,7 @@ test('with a fine pointer on a wide screen every step shows, each at its first c
   var steps = Tour.steps(ctx(), visibleOf(DESKTOP_IDS));
   assert.deepEqual(steps.map(function (s) { return s.id; }), ['page', 'views', 'drafts', 'lab', 'overflow', 'tools', 'publish', 'commands']);
   assert.deepEqual(steps.map(function (s) { return s.control; }), ['docTitleInput', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'publishModalBtn', null]);
-  assert.deepEqual(steps[0].also, ['saveStatus'], 'the save dot is in the first step');
+  assert.deepEqual(steps[0].also, ['saveNib'], 'the save status nib is in the first step (U12)');
   assert.deepEqual(steps[5].also, ['fileMenuBtn']);
   assert.deepEqual(steps[6].also, ['settingsBtn']);
   assert.ok(steps.length <= 8, 'eight steps or fewer');
@@ -48,7 +48,7 @@ test('a step whose controls are all hidden is left out; a later control stands i
 
   var none = Tour.steps(ctx(), visibleOf(['docTitleInput']));
   assert.deepEqual(none.map(function (s) { return s.id; }), ['page', 'commands'], 'nothing else to point at');
-  assert.deepEqual(none[0].also, [], 'the save dot only when it shows');
+  assert.deepEqual(none[0].also, [], 'the nib only when it shows');
 });
 
 test('by touch no step names a key; with a fine pointer no step says tap', function () {

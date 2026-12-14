@@ -105,7 +105,8 @@
   };
 
   function needs(text, title, act) {
-    return { tone: 'needs', text: text, title: title || '', act: act || null, detail: [title || text] };
+    var detail = title && title !== text ? [text, title] : [text];
+    return { tone: 'needs', text: text, title: title || '', act: act || null, detail: detail };
   }
 
   function clock(at) {
@@ -174,6 +175,15 @@
   }
 
   /**
+   * How the pen nib draws the save status (slice U12, the owner's option D): 'calm' for every
+   * state that asks nothing of the writer (saving, saved, not yet synced), the logo as it always
+   * is; 'needs' only when `shown` (from saveStatus) asks the writer to act, the danger tile.
+   */
+  function nibLook(shown) {
+    return shown && shown.tone === 'needs' ? 'needs' : 'calm';
+  }
+
+  /**
    * How far to scroll (px, down when positive) so the caret's `rect` sits inside `view`
    * ({ top, bottom }: below the top bar, above the keyboard and the bar over it) with `margin` to
    * spare; 0 when it already does or the caret wasn't measured. A caret too tall to fit keeps its foot.
@@ -214,6 +224,7 @@
     touchPosition: touchPosition,
     keyboardOffset: keyboardOffset,
     saveStatus: saveStatus,
+    nibLook: nibLook,
     caretScroll: caretScroll
   };
 
