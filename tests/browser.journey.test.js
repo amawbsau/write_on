@@ -985,7 +985,7 @@ function settingsGeometry(page) {
     try {
       await clickById(s.page, 'settingsBtn');
       var g = await settingsGeometry(s.page);
-      assert.equal(g.tabs.length, 6);
+      assert.equal(g.tabs.length, 8, 'Writing, Goals & habits and Checks among them (DR6)');
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
       assert.ok(g.modal.left >= 0 && g.modal.right <= g.vw, 'Settings fits the screen');
       var ids = await s.page.evaluate(function () {
@@ -1009,7 +1009,7 @@ test('on a phone, the watch list fits Settings and is kept across a reload', asy
   var s = await openApp(PHONE);
   try {
     await clickById(s.page, 'settingsBtn');
-    await s.page.click('#settingsTab-writing');
+    await s.page.click('#settingsTab-checks');
     await s.page.fill('#settingPhraseWatchList', 'pivot\nevery stakeholder');
     await s.page.fill('#settingPhraseNeverCheck', 'in the event of');
     await s.page.click('#settingPhraseLists [data-phrase-list="weasel"]');
@@ -2789,7 +2789,7 @@ test('in all five themes, every text in every section of Settings has a contrast
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
       var tabs = await page.$$eval('#settingsSections [role="tab"]:not(.wo-hidden)', function (ns) { return ns.map(function (n) { return n.id; }); });
-      assert.ok(tabs.length >= 6, themes[t] + ': every section is visited');
+      assert.ok(tabs.length >= 8, themes[t] + ': every section is visited, Goals & habits and Checks too (DR6)');
       var low = [];
       var measured = 0;
       for (var i = 0; i < tabs.length; i += 1) {

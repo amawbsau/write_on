@@ -440,6 +440,12 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   border-color: var(--wo-accent);
 }
 
+/* "Untitled draft": quieter than a title, and at 4.5:1 or more on the bar in every theme (DR6). */
+.wo-title-input::placeholder {
+  color: color-mix(in srgb, var(--wo-ink) 68%, transparent);
+  opacity: 1;
+}
+
 /* Slice U1: while all is well (saving, saved, synced) the status is a quiet dot, the same colour
  * as you type, on a desktop as on a phone; its words are still read out, and its popout
  * (#saveStatusTip, on hover or focus) says where the draft is saved and when it last synced. */
@@ -1492,10 +1498,15 @@ button {
   }
 }
 
+/* The takes badge ("1/2"), 11 px on the accent's wash: the accent's ink reads at 4.5:1 or more (DR6). */
 .wo-gutter-btn.has-alts {
   background: var(--wo-accent-wash);
   border-color: var(--wo-accent-wash-strong);
-  color: var(--wo-accent);
+  color: var(--wo-accent-ink, var(--wo-accent));
+}
+
+html[data-theme="jason-midnight"] .wo-gutter-btn.has-alts {
+  color: var(--wo-accent-hover);
 }
 
 .wo-list-marker {
@@ -5022,6 +5033,11 @@ html[data-high-contrast="on"] {
   outline-offset: 2px;
 }
 .wo-editable:focus-visible {
+  outline: none;
+}
+/* A dialog's heading is focused on opening so a screen reader reads it (openAccessibleModal); it is
+ * no control, and a ring made it look like a text field (DR6). Every control keeps its ring. */
+h2[tabindex="-1"]:focus {
   outline: none;
 }
 
@@ -8688,6 +8704,29 @@ kbd {
   width: 0.85em;
   height: 0.85em;
   vertical-align: -0.1em;
+}
+
+/* "Skip to the page" (DR6): the first tab stop, above the top bar's left end only while it has the
+ * focus; out of sight, not out of the tab order, the rest of the time. */
+.wo-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  transform: translateY(calc(-100% - 16px));
+}
+
+.wo-skip-link:focus {
+  transform: none;
 }
 
 /* Read aloud, not shown. */

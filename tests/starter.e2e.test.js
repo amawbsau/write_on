@@ -105,12 +105,12 @@ function paletteLabels(ctx, query) {
   return Array.prototype.map.call(ctx.doc.querySelectorAll('#paletteList [role="option"] .wo-palette-label'), function (n) { return n.textContent; });
 }
 
-test('off by default, in Settings > Writing; off, there is no way in and nothing is dealt or kept', async function () {
+test('off by default, in Settings > Goals & habits (DR6); off, there is no way in and nothing is dealt or kept', async function () {
   var ctx = await open(false);
   await blankDraft(ctx);
   var input = byId(ctx, 'settingStarter');
   assert.equal(input.checked, false);
-  assert.ok(byId(ctx, 'settingsPanel-writing').contains(input), 'the switch is in Writing');
+  assert.ok(byId(ctx, 'settingsPanel-goals').contains(input), 'the switch is in Goals & habits');
   assert.equal(shown(ctx, 'starterBtn'), false);
   assert.ok(byId(ctx, 'menuStarter').classList.contains('wo-hidden'));
   assert.equal(shown(ctx, 'starterDeal'), false, 'never dealt by itself, not even on a blank draft');
