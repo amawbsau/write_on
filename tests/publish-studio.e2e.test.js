@@ -4,7 +4,7 @@
 // destination tabs and the post's details lead; the foot with Send stays in view, and what is still
 // open in the draft is one line above Send, "4 things still open · Review", which opens the list in
 // place (Show me and Publish anyway as before; the check never blocks). The words in sentence case.
-// The CORS help is left exactly as it is, for the owner's yes.
+// The CORS help (DR5b, the owner's yes of 14 December) shows only on file://, behind a link.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -138,13 +138,80 @@ test('Publish Studio\'s words are in sentence case and its draft option comes fi
   }
 });
 
-test('the CORS help is left as it is, for the owner\'s yes', async function () {
-  var ctx = open(OPEN);
+function openAt(url, stub) {
+  var dom = appDom.openApp({
+    url: url,
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      if (stub) stub(win);
+    }
+  });
+  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+}
+
+var CORS_LINK = 'Ghost refuses this page? How to allow it';
+
+test('opened as a file, the CORS help waits behind a link; the proxy URL sits with the connection (DR5b)', async function () {
+  var ctx = openAt('file:///C:/Users/someone/Downloads/write_on.html');
   try {
-    byId(ctx, 'publishModalBtn').click();
-    assert.equal(ctx.doc.querySelector('#ghostCorsDetails summary').textContent,
-      'Browser Publishing / CORS Help (for direct browser writes from write_on.html)');
-    assert.ok(byId(ctx, 'pubPanelGhost').contains(byId(ctx, 'ghostCorsDetails')));
+    ctx.App.openPublishModal('ghost');
+    var help = byId(ctx, 'ghostCorsDetails');
+    assert.equal(shown(ctx, 'ghostCorsDetails'), true);
+    assert.equal(help.open, false, 'folded until asked');
+    assert.equal(help.querySelector('summary').textContent, CORS_LINK);
+    assert.ok(byId(ctx, 'pubPanelGhost').contains(help));
+    assert.match(byId(ctx, 'ghostCorsSnippetCode').textContent, /header Origin null/);
+    assert.equal(shown(ctx, 'ghostProxyUrlRow'), true);
+    assert.equal(help.contains(byId(ctx, 'ghostProxyUrlInput')), false, 'the proxy URL is a setting, not help');
+    assert.equal(labelOf(ctx, 'ghostProxyUrlInput'), 'CORS proxy URL (optional)');
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+});
+
+test('served over http(s), the CORS help is hidden and the proxy URL still reachable (DR5b)', async function () {
+  var ctx = openAt('http://localhost:8765/write_on.html');
+  try {
+    ctx.App.openPublishModal('ghost');
+    assert.equal(shown(ctx, 'ghostCorsDetails'), false);
+    assert.equal(shown(ctx, 'ghostProxyUrlRow'), true);
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+});
+
+test('in the desktop app and the iPad Scriptable build, where the proxy URL does nothing, neither shows (DR5b)', async function () {
+  var stubs = [
+    function (win) { win.electronAPI = { httpRequest: function () { return Promise.resolve({ ok: true, status: 200, text: '' }); } }; },
+    function (win) { win.scriptableAPI = { httpRequest: function () { return Promise.resolve({ ok: true, status: 200, text: '' }); } }; }
+  ];
+  for (var i = 0; i < stubs.length; i++) {
+    var ctx = openAt('file:///Applications/Write_On/write_on.html', stubs[i]);
+    try {
+      ctx.App.openPublishModal('ghost');
+      assert.equal(shown(ctx, 'ghostCorsDetails'), false);
+      assert.equal(shown(ctx, 'ghostProxyUrlRow'), false);
+    } finally {
+      await appDom.closeApp(ctx.dom);
+    }
+  }
+});
+
+test('on the hosted app (connect-src \'self\'), neither the CORS help nor the proxy URL shows (DR5b)', async function () {
+  function hostedFetch(route) {
+    var routes = {
+      '/api/health': { status: 'ok', version: '1' },
+      '/api/session': { user: null }
+    };
+    var json = routes[route];
+    return Promise.resolve({ status: json ? 200 : 404, text: function () { return Promise.resolve(JSON.stringify(json || { error: 'not_found' })); } });
+  }
+  var ctx = openAt('https://write.example/', function (win) { win.fetch = hostedFetch; });
+  try {
+    await new Promise(function (res) { setTimeout(res, 50); });
+    ctx.App.openPublishModal('ghost');
+    assert.equal(shown(ctx, 'ghostCorsDetails'), false);
+    assert.equal(shown(ctx, 'ghostProxyUrlRow'), false);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

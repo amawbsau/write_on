@@ -4992,6 +4992,20 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   color: var(--wo-ink-muted);
 }
 
+/* Folded, the CORS help is one link (DR5b); open, it is the boxed help */
+.wo-cors-link:not([open]) {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 0;
+}
+
+.wo-cors-link summary {
+  color: var(--wo-accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .wo-guide-steps {
   margin: 8px 0;
   padding-left: 18px;
@@ -10516,23 +10530,25 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
             </div>
             <div class="wo-setting-row">
+            <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
+            <div id="ghostProxyUrlRow" class="wo-setting-row">
+              <label for="ghostProxyUrlInput">CORS proxy URL (optional)</label>
+              <input id="ghostProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
+            </div>
               <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
               <span id="ghostConnStatus" class="wo-setting-status"></span>
             </div>
           </section>
 
-          <details id="ghostCorsDetails" class="wo-cors-details">
-            <summary>Browser Publishing / CORS Help (for direct browser writes from write_on.html)</summary>
+          <!-- Only when the page runs from file:// (DR5b, the owner's yes of 14 December) -->
+          <details id="ghostCorsDetails" class="wo-cors-details wo-cors-link wo-hidden">
+            <summary>Ghost refuses this page? How to allow it</summary>
             <p class="wo-setting-note">
               <strong>Your Ghost blog may already allow <code>http://localhost</code> out of the box.</strong>
               Double-clicking <code>write_on.html</code> as a local <code>file://</code> file sends <code>Origin: null</code>, which Ghost blocks.
               For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
               Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
             </p>
-            <div class="wo-setting-row">
-              <label for="ghostProxyUrlInput">Optional CORS Proxy URL</label>
-              <input id="ghostProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
-            </div>
             <pre id="ghostCorsSnippetCode" class="wo-code-box"></pre>
             <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx Config</button>
           </details>
@@ -13967,7 +13983,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var netMsg =
         proto === 'file:'
           ? errBase +
-            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on your blog (see Browser Publishing / CORS Help below).'
+            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on your blog (see “Ghost refuses this page? How to allow it” below).'
           : errBase +
             ' (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)';
       var netErr = new Error(netMsg);
@@ -14493,6 +14509,18 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     };
   }
 
+  /**
+   * Where the Ghost help applies (DR5b). The CORS help only on file://, where the browser sends
+   * Origin: null. The proxy URL only where the page fetches Ghost itself: the desktop app and the
+   * Scriptable build send through their own transport, and the hosted app's connect-src 'self'
+   * refuses any other origin, so there it would do nothing.
+   */
+  function ghostHelpPlaces(env) {
+    var e = env || {};
+    var pageFetches = !e.electron && !e.scriptable && !e.hosted;
+    return { corsHelp: pageFetches && e.protocol === 'file:', proxyUrl: pageFetches };
+  }
+
   function getGhostCorsConfigSnippet(origin) {
     var note =
       '# Note: your Ghost blog may already allow http://localhost and http://127.0.0.1 out of the box.\n' +
@@ -14874,6 +14902,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     renderHtmlRuns: renderHtmlRunsForGhost,
     publishToGhost: publishToGhost,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
+    ghostHelpPlaces: ghostHelpPlaces,
     ghostBlogName: ghostBlogName,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
@@ -44933,6 +44962,19 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     saveSettings();
   }
 
+  /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
+  function showGhostHelp() {
+    var places = globalThis.WriteOnPublish.ghostHelpPlaces({
+      protocol: location.protocol,
+      electron: Boolean(window.electronAPI),
+      scriptable: Boolean(window.scriptableAPI),
+      hosted: account.hosted
+    });
+    el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
+    el('ghostCorsDetails').open = false;
+    el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+  }
+
   function openPublishModal(defaultTab) {
     var doc = activeDoc();
     if (!doc) return;
@@ -44960,14 +45002,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
       el('ghostCorsSnippetCode').textContent = Core.getGhostCorsConfigSnippet(origin);
     }
-    if (el('ghostCorsDetails')) {
-      var isFileBrowser =
-        !window.electronAPI &&
-        !window.scriptableAPI &&
-        typeof location !== 'undefined' &&
-        location.protocol === 'file:';
-      el('ghostCorsDetails').open = Boolean(isFileBrowser);
-    }
+    showGhostHelp();
     if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
     if (el('ghostPublishResult')) el('ghostPublishResult').classList.add('wo-hidden');
 

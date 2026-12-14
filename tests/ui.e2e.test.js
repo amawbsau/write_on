@@ -1192,17 +1192,18 @@ test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typ
   );
   assert.equal(fakeGhostRes.status, 'draft');
   assert.equal(App.getDoc().meta.ghostPost.id, 'g1');
-  assert.equal(doc.getElementById('ghostCorsDetails').open, false);
+  assert.equal(doc.getElementById('ghostCorsDetails').classList.contains('wo-hidden'), true);
 
   await new Promise(function (res) { setTimeout(res, 150); });
   dom.window.close();
 
-  // Verify opening from file:// auto-expands CORS help with Caddy/Nginx + Start_Write_On_Browser.bat notes
+  // Opened from file://, the CORS help (Caddy/Nginx + Start_Write_On_Browser.bat notes) waits behind a link (DR5b)
   var fileDom = createDom(null, 'file:///C:/Users/user/Downloads/write_on.html');
   fileDom.window.WriteOnApp.openPublishModal('ghost');
   var fileDetails = fileDom.window.document.getElementById('ghostCorsDetails');
   var snippetText = fileDom.window.document.getElementById('ghostCorsSnippetCode').textContent;
-  assert.equal(fileDetails.open, true);
+  assert.equal(fileDetails.classList.contains('wo-hidden'), false);
+  assert.equal(fileDetails.open, false);
   assert.ok(snippetText.includes('header Origin null') && snippetText.includes('map $http_origin'));
   await new Promise(function (res) { setTimeout(res, 100); });
   fileDom.window.close();
