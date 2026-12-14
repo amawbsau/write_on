@@ -965,6 +965,72 @@ button {
   flex-shrink: 0;
 }
 
+/* WH18: folders as groups in the Drafts list, unfiled drafts above them. */
+.wo-new-folder {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-new-folder input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wo-folder-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--wo-border);
+  padding-top: 4px;
+}
+
+.wo-folder-toggle {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font: 600 12.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-folder-toggle:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-folder-empty {
+  padding: 2px 8px 4px 22px;
+}
+
+.wo-folder .wo-draft-row {
+  margin-left: 12px;
+}
+
+.wo-draft-folder {
+  max-width: 96px;
+  font: 11.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  background: transparent;
+  border: 1px solid var(--wo-border);
+  border-radius: 5px;
+  padding: 2px 4px;
+}
+
 .wo-draft-gone {
   flex: 1;
   min-width: 0;
@@ -5497,6 +5563,10 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-draft-row .wo-draft-act,
   .wo-drafts-shelf,
   .wo-drafts-search,
+  #newFolderBtn,
+  .wo-new-folder .wo-btn,
+  .wo-folder-head .wo-draft-act,
+  .wo-folder-toggle,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
   .wo-save-wrap { flex: 0 1 auto; min-width: 44px; min-height: 44px; }
@@ -5682,6 +5752,11 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-menu-item,
   .wo-drafts-search,
   .wo-drafts-shelf,
+  #newFolderBtn,
+  .wo-new-folder .wo-btn,
+  .wo-folder-head .wo-draft-act,
+  .wo-folder-toggle,
+  .wo-draft-folder,
   .wo-draft-select { min-width: 44px; min-height: 44px; }
   /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
    * a button in a crowded row would shrink until its one-line label spilled out of it. */

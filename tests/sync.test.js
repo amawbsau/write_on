@@ -272,6 +272,17 @@ test('finished and deleted travel as meta: a draft marked on one device is marke
   assert.equal(byText.Binned.meta.deletedAt, 1765000000000);
 });
 
+test('a draft\'s folder travels as meta: filed on one device, filed on the other (WH18)', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'Filed', { folder: 'Poems' })]));
+  assert.equal(s.drafts[book.map.d1.id].meta.folder, 'Poems');
+  var other = { map: {}, gone: [] };
+  var run = await Sync.pass(s.api, other, local([]));
+  var out = Sync.apply(other, [], run.changes, helpers);
+  assert.equal(out.docs[0].meta.folder, 'Poems');
+});
+
 test('a draft in Recently deleted here, gone for good on another device, is dropped here, not sent again (WH17)', async function () {
   var s = fakeServer();
   var book = { map: {}, gone: [] };

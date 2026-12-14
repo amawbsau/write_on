@@ -292,12 +292,19 @@
           <h2>Drafts</h2>
           <div class="wo-drafts-head-actions">
             <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
+            <button id="newFolderBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false">+ Folder</button>
             <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Drafts" aria-label="Close Drafts">×</button>
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
+        <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
+        <form id="newFolderForm" class="wo-new-folder wo-hidden">
+          <input id="newFolderInput" class="wo-drafts-search" type="text" maxlength="60" placeholder="Folder name" aria-label="New folder's name" />
+          <button class="wo-btn wo-btn-accent wo-btn-xs" type="submit">Add</button>
+          <button id="newFolderCancelBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+        </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <!-- WH17: the draft lists, one entry each; folders (WH18) join this list later. -->
+        <!-- WH17: the draft lists, one entry each. Folders (WH18) are groups within the list, separate from these. -->
         <nav id="draftsShelves" class="wo-drafts-shelves" aria-label="Draft lists">
           <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
