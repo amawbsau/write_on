@@ -215,7 +215,7 @@ test('the new exports go through the check before export, which lists an empty n
     ctx.doc.getElementById(id).click();
     assert.ok(shown(ctx, 'preflightModal'), id + ' asks first');
     var lines = Array.prototype.map.call(ctx.doc.querySelectorAll('#preflightList .wo-preflight-text'), function (n) { return n.textContent; });
-    assert.ok(lines.indexOf('¶ 2: an empty note') !== -1, lines.join(' | '));
+    assert.ok(lines.indexOf('¶ 1: an empty note') !== -1, lines.join(' | '));
     ctx.doc.getElementById('preflightGoBtn').click();
     await settle();
     kinds.push(ctx.App.getLastExport().kind);

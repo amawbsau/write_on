@@ -41,11 +41,11 @@ test('a paragraph with more than one take is open, with how many takes', functio
   assert.deepEqual(described(blocks), ['¶ 2: 3 takes still open']);
 });
 
-test('inline alternatives with more than one option are counted per paragraph', function () {
+test('a word\'s takes (inline alternatives) are counted per paragraph, and called takes (DR4)', function () {
   var blocks = [block('b1', 'p', ['A {quick || >fast} and {big || large} plan.'])];
   assert.deepEqual(check(blocks), [{ kind: 'alts', blockId: 'b1', count: 2 }]);
-  assert.deepEqual(described(blocks), ['¶ 1: 2 alternatives still open']);
-  assert.deepEqual(described([block('b1', 'p', ['A {quick || fast} plan.'])]), ['¶ 1: 1 alternative still open']);
+  assert.deepEqual(described(blocks), ['¶ 1: 2 takes still open']);
+  assert.deepEqual(described([block('b1', 'p', ['A {quick || fast} plan.'])]), ['¶ 1: 1 take still open']);
 });
 
 test('a ghosted paragraph and ghosted words are listed: they will be left out', function () {
@@ -156,4 +156,25 @@ test('an empty side or margin note is listed before export (writing help 14)', f
   ]);
   assert.deepEqual(items, ['¶ 1: 2 empty notes']);
   assert.deepEqual(described([block('a', 'p', ['One^[].'])]), ['¶ 1: an empty note']);
+});
+
+// DR4 (issue #21): ¶ numbers count text paragraphs and list items only, not the title, headings,
+// rules or code; the Lab and the preflight both number with Preflight.numbered.
+test('¶ numbers count text paragraphs and list items, not the title, headings, rules or code', function () {
+  var blocks = [
+    block('t', 'h1', ['A title']),
+    block('a', 'p', ['One.']),
+    block('h', 'h2', ['A heading']),
+    block('b', 'quote', ['Two.']),
+    block('r', 'hr', ['---']),
+    block('c', 'code', ['x = 1']),
+    block('l1', 'ul', ['Three.']),
+    block('l2', 'ol', ['Four.']),
+    block('e', 'p', ['Five, {older || >earlier}.']),
+    { id: 'u', variants: ['Six, untyped.'], activeVariant: 0 }
+  ];
+  assert.deepEqual(Preflight.numbered(blocks), ['a', 'b', 'l1', 'l2', 'e', 'u']);
+  var ids = Preflight.numbered(blocks);
+  assert.deepEqual(check(blocks).map(function (item) { return Preflight.describe(item, ids); }), ['¶ 5: 1 take still open']);
+  assert.equal(Preflight.describe({ kind: 'heading', blockId: 'h' }, ids), 'An empty heading', 'a heading has no ¶ number');
 });

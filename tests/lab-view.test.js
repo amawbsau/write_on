@@ -56,7 +56,7 @@ test('each finding has the right remedy: passive voice gets an active alternativ
   Lab.worthALook(REPORT.findings, BLOCKS, {}).forEach(function (f) { byKind[f.kind] = f.remedy; });
   assert.deepEqual(byKind.veryLongSentence, { id: 'alternative', label: 'Try a shorter take' });
   assert.deepEqual(byKind.longSentence, { id: 'alternative', label: 'Try a shorter take' });
-  assert.deepEqual(byKind.passive, { id: 'alternative', label: 'Add an active alternative' });
+  assert.deepEqual(byKind.passive, { id: 'alternative', label: 'Add an active take' });
   assert.deepEqual(byKind.filler, { id: 'ghost', label: 'Ghost these' });
   assert.deepEqual(byKind.adverb, { id: 'alternative', label: 'Try a stronger verb' });
   assert.deepEqual(byKind.echo, { id: 'show', label: 'Show me' });
@@ -125,7 +125,7 @@ test('several passives in one paragraph are one card, with an active alternative
   assert.equal(list.length, 2);
   assert.deepEqual(list[0].matches, ['was written', 'were seen']);
   assert.equal(list[0].description, 'Passive voice: “was written”, “were seen”. Say who does each.');
-  assert.deepEqual(list[0].remedy, { id: 'alternative', label: 'Add an active alternative' });
+  assert.deepEqual(list[0].remedy, { id: 'alternative', label: 'Add an active take' });
   assert.equal(list[1].description, 'Passive voice: “is done”. Say who does it.');
 });
 
@@ -198,7 +198,7 @@ test('the ranked list mixes the lenses by importance, the Lab first among equals
 test('each kind has one remedy: a passive or a long sentence is never ghosted, wherever it comes from', function () {
   var byKind = {};
   Lab.worthALook(Lab.collect(LENS_INPUT), BLOCKS, {}).forEach(function (f) { byKind[f.lens + ':' + f.kind] = f.remedy; });
-  assert.deepEqual(byKind['style:swap'], { id: 'suggestion', label: 'Stack as an alternative' });
+  assert.deepEqual(byKind['style:swap'], { id: 'suggestion', label: 'Stack as a take' });
   assert.deepEqual(byKind['style:cut'], { id: 'ghost', label: 'Ghost it' });
   assert.deepEqual(byKind['style:question'], { id: 'show', label: 'Show me' });
   assert.deepEqual(byKind['style:sentence'], { id: 'alternative', label: 'Try another take' });
@@ -206,7 +206,7 @@ test('each kind has one remedy: a passive or a long sentence is never ghosted, w
   assert.deepEqual(byKind['abstract:abstract'], { id: 'show', label: 'Show me' });
   assert.deepEqual(byKind['consistency:consistency'], { id: 'show', label: 'Show me' }, 'a clash is a question: never a fix');
   assert.deepEqual(byKind['slips:slip'], { id: 'show', label: 'Show me' }, 'a slip is a question: never a fix');
-  assert.equal(Lab.remedyFor('passive').label, 'Add an active alternative');
+  assert.equal(Lab.remedyFor('passive').label, 'Add an active take');
   assert.equal(Lab.remedyFor('longSentence').label, 'Try a shorter take');
   assert.equal(Lab.remedyFor('veryLongSentence').label, 'Try a shorter take');
   assert.equal(Lab.remedyFor('no such kind'), null);
@@ -599,4 +599,19 @@ test('the piece with nothing concrete and the long first sentence are one card e
   assert.equal(list[0].remedy.id, 'show');
   assert.match(Lab.legend(['stick'])[0].text, /^Concrete: /);
   assert.match(Lab.legend(['opening'])[0].text, /^A short opener: /);
+});
+
+// DR4 (issue #21): a card's ¶ counts only text paragraphs and list items (Preflight.numbered),
+// while the cards keep the page's order, a heading's finding among them.
+test('a card\'s ¶ number skips the title and headings, and the cards keep the page\'s order', function () {
+  var page = ['title', 'p1', 'h2', 'p2'];
+  var numbered = ['p1', 'p2'];
+  var list = Lab.worthALook([
+    finding('filler', 'p2', 'very'),
+    finding('filler', 'h2', 'really'),
+    finding('filler', 'p1', 'just')
+  ], page, {}, numbered);
+  assert.deepEqual(list.map(function (f) { return [f.blockId, f.paragraph]; }), [['p1', 1], ['h2', 0], ['p2', 2]]);
+  assert.deepEqual(Lab.worthALook([finding('filler', 'p2', 'very')], page, {}).map(function (f) { return f.paragraph; }), [4],
+    'without a numbered list, every block is numbered as before');
 });

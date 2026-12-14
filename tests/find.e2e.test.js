@@ -137,7 +137,7 @@ test('match case, whole word, alternatives and ghosted text change what is found
   assert.equal(count(ctx), '1 of 4', 'the other paragraph take');
   tick(ctx, 'findNextBtn');
   tick(ctx, 'findNextBtn');
-  assert.equal(count(ctx), '3 of 4 · in an alternative', 'the count says it is in an alternative');
+  assert.equal(count(ctx), '3 of 4 · in a take', 'the count says it is in a take');
   tick(ctx, 'findGhosts');
   assert.equal(count(ctx), '1 of 6', 'the ghosted words and the ghosted paragraph');
   type(ctx, 'findInput', '');
@@ -255,7 +255,7 @@ test('with the Highlight API, the current match is highlighted and the others mo
   tick(ctx, 'findAlts');
   tick(ctx, 'findNextBtn');
   tick(ctx, 'findNextBtn');
-  assert.equal(count(ctx), '3 of 4 · in an alternative');
+  assert.equal(count(ctx), '3 of 4 · in a take');
   assert.equal(highlights.get('wo-find-current').ranges.length, 0, 'a match in another take keeps only the paragraph mark');
   assert.ok(current(ctx));
   tick(ctx, 'findCloseBtn');

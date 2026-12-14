@@ -34,20 +34,23 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 
 | Place / Action | Shortcut | Notes |
 | :--- | :--- | :--- |
-| **Inline Alternative** | `Ctrl+/` | Wrap selected text or word at caret in `{opt1 \|\| opt2}` |
-| **Paragraph Alternative** | `Ctrl+Shift+/` | Stack full paragraph takes (`:::alt`) |
-| **Flip Options Live** | `Alt+[` / `Alt+]` | Cycle alternatives in context (or hover + `↑`/`↓`) with tactile tick |
-| **Settle Phrasing** | `Ctrl+Enter` | Flatten an open alternative stack to the chosen option |
+| **+ Take** | `Ctrl+/` | Wrap selected text or word at caret in `{opt1 \|\| opt2}`: a word's or phrase's takes |
+| **+ Paragraph take** | `Ctrl+Shift+/` | Stack full paragraph takes (`:::alt`) |
+| **Flip Takes Live** | `Alt+[` / `Alt+]` | Cycle takes in context (or hover + `↑`/`↓`) with tactile tick |
+| **Settle Phrasing** | `Ctrl+Enter` | Keep the take that is showing and settle the rest |
 | **?? Suggestions** | Type `??` in alt popover | Pulls 3 variations offline (built-in rules) or via BYOK AI; each take remembers whether you, AI or the offline rules wrote it |
 | **Ghost / Restore** | `Ctrl+Shift+G` | Dim selection or paragraph (`{~~...~~}` / `:::ghost`), excluded from counts & exports |
 | **Side Note / Margin Note** | Palette or right-click | Add a numbered side note (`^[note]`) or a margin note (`[note]{.marginnote}`) at the caret or around the selection; shown in the right margin on a wide screen, inline on a narrow one; click one to edit it. Left out of the Lab, the checks and the counts |
 | **Sweep to Overflow** | `Ctrl+Shift+O` | Move selection or block to the Overflow stash |
-| **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards. The palette's **Overflow: new card and margin notes** goes straight to the box for a new card and the draft's margin notes |
+| **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards. The palette's **Overflow: new card and scratch notes** goes straight to the box for a new card and the draft's **Scratch notes** (word ideas, a rough outline) |
 | **The Lab Drawer** | `Ctrl+Shift+L` | Spot winding sentences, filler, passive voice & test 10–50% trims (a trim dims its cuts on the page to walk through, never rewrites). **Things to verify** lists the draft's numbers, dates, names, quotations and absolutes, each with a tick for checked (kept with the draft) and Show me |
+| **Outline & reorder** | `Ctrl+Shift+X` | Tools: the draft's argument on the page, paragraph by paragraph, with reorder controls (the Spine view) |
+| **Paragraph notes** | Tools | Beside the page: each paragraph's job, the questions worth asking and your one-line notes |
+| **Read aloud** | `Ctrl+Shift+P` | Tools: hear the draft, sentence by sentence, or from the caret's paragraph |
 | **Raw Source View** | `Ctrl+U` | Edit the single-file working `.md` format directly |
-| **View: Write / Edits / Review** | `Ctrl+.` | Cycle how much markup shows: the text only; your alternatives, ghosts and takes; everything, the Lab's and checks' findings included. Also the top bar's switch (from 1280 px), the same switch in the More sheet on a phone or tablet, the palette and Midnight blue's three dots. Hiding never removes anything |
+| **View: Write / Edits / Review** | `Ctrl+.` | Cycle how much markup shows: the text only; your takes and ghosts; everything, the Lab's and checks' findings included. Also the top bar's switch (from 1280 px), the same switch in the More sheet on a phone or tablet, the palette and Midnight blue's three dots. Hiding never removes anything |
 | **Context Menu** | `Right-Click` | Write_On options + standard Undo/Redo/Cut/Copy/Paste + expandable Browser & System Menu (`Shift+Right-Click` for direct native menu) |
-| **Open / Save Working .md** | `Ctrl+O` / `Ctrl+S` | Preserves all alternatives, ghosts, and Overflow in one `.md` file |
+| **Open / Save Working .md** | `Ctrl+O` / `Ctrl+S` | Preserves all takes, ghosts, and Overflow in one `.md` file |
 | **Export Clean Markdown** | `Ctrl+Shift+E` | Exports settled active prose only |
 
 ---

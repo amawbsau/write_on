@@ -104,7 +104,7 @@
 
   var DESCRIBE = {
     takes: function (i) { return i.count + ' takes still open'; },
-    alts: function (i) { return plural(i.count, 'alternative', 'alternatives') + ' still open'; },
+    alts: function (i) { return plural(i.count, 'take', 'takes') + ' still open'; },
     ghosted: function () { return 'a ghosted paragraph, left out'; },
     ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
     heading: function () { return 'an empty heading'; },
@@ -119,6 +119,14 @@
     var at = (blockIds || []).indexOf(item.blockId);
     if (at === -1) return text.charAt(0).toUpperCase() + text.slice(1);
     return '¶ ' + (at + 1) + ': ' + text;
+  }
+
+  /** The blocks a ¶ number counts (DR4): text paragraphs and list items, not titles, headings, rules or code. */
+  var NUMBERED = ['p', 'quote', 'ul', 'ol'];
+
+  /** The ids of the blocks that get a ¶ number, in the page's order: what describe and the Lab number by. */
+  function numbered(blocks) {
+    return blocks.filter(function (b) { return NUMBERED.indexOf(b.type || 'p') !== -1; }).map(function (b) { return b.id; });
   }
 
   function summary(items) {
@@ -137,6 +145,7 @@
   var WriteOnPreflight = {
     find: find,
     describe: describe,
+    numbered: numbered,
     summary: summary
   };
 

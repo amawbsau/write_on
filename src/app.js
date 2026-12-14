@@ -1794,6 +1794,7 @@
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
+    syncPointerMode();
     renderViewMode(mode);
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
@@ -2141,6 +2142,29 @@
         appendFormattedRuns(nt, tok.text);
         editable.appendChild(nt);
       }
+    }
+    Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost);
+  }
+
+  /**
+   * One space beside a ghost goes into its own span, which Write hides with the ghost (DR4), so
+   * "up front, {~~…~~} and" reads "up front, and" there. The page's text, and so the draft, is
+   * unchanged: the span is read back as the space it holds.
+   */
+  function gapBesideGhost(ghost) {
+    var prev = ghost.previousSibling;
+    var next = ghost.nextSibling;
+    var prevText = prev && prev.nodeType === 3 ? prev.nodeValue.replace(/\u200B/g, '') : '';
+    var nextSpace = next && next.nodeType === 3 && next.nodeValue.charAt(0) === ' ';
+    var gap = document.createElement('span');
+    gap.className = 'wo-ghost-gap';
+    gap.textContent = ' ';
+    if (/ $/.test(prevText) && (nextSpace || !next)) {
+      prev.nodeValue = prev.nodeValue.replace(/ (\u200B*)$/, '$1');
+      ghost.parentNode.insertBefore(gap, ghost);
+    } else if (!prevText && nextSpace) {
+      next.nodeValue = next.nodeValue.slice(1);
+      ghost.parentNode.insertBefore(gap, next);
     }
   }
 
@@ -2507,7 +2531,7 @@
    * each a button that shows it.
    */
   function renderReadability(doc) {
-    var v = Readability.view(Readability.measure(bodyParagraphs(doc)), doc.blocks.map(function (b) { return b.id; }));
+    var v = Readability.view(Readability.measure(bodyParagraphs(doc)), Preflight.numbered(doc.blocks));
     el('readabilityEmpty').classList.toggle('wo-hidden', !v.empty);
     el('readabilityScores').classList.toggle('wo-hidden', v.empty);
     el('readEase').textContent = v.ease;
@@ -2958,7 +2982,7 @@
     if (current) btn.setAttribute('aria-current', 'true');
     var head = draftSpan('wo-draft-select-head', '');
     head.appendChild(draftSpan('wo-draft-select-title', r.title));
-    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open alternatives';
+    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
     if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
     btn.appendChild(head);
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
@@ -3039,7 +3063,7 @@
         stBtn.type = 'button';
         stBtn.className = 'wo-ear-stumble-badge';
         stBtn.textContent = 'Ear!';
-        stBtn.title = 'Ear stumble — click to open phrasing alternatives';
+        stBtn.title = 'Ear stumble — click to open takes of the phrasing';
         stBtn.addEventListener('click', function (ev) {
           ev.stopPropagation();
           openBlockAltPopover(block.id, stBtn);
@@ -3225,7 +3249,7 @@
       var gutterBtn = document.createElement('button');
       gutterBtn.type = 'button';
       gutterBtn.className = 'wo-gutter-btn';
-      gutterBtn.title = 'Block actions & paragraph alternatives';
+      gutterBtn.title = 'Block actions & paragraph takes';
 
       if (block.variants.length > 1) {
         gutterBtn.classList.add('has-badge', 'has-alts');
@@ -4363,6 +4387,11 @@
   /** Was the last touch, click or pen a finger? Before any, whether the device is a touch one. */
   function touchMode() {
     return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
+  }
+
+  /** By touch the page shows no key hints (DR4): data-pointer is "touch" or "fine", for styles.css. */
+  function syncPointerMode() {
+    document.documentElement.setAttribute('data-pointer', touchMode() ? 'touch' : 'fine');
   }
 
   /**
@@ -6273,7 +6302,7 @@
       }
       input.value = optText;
       if (around) input.size = Math.max(3, String(optText).length + 1);
-      input.setAttribute('aria-label', 'Alternative option ' + (idx + 1));
+      input.setAttribute('aria-label', 'Take ' + (idx + 1));
       input.addEventListener('focus', function () {
         activateAltOptionInPlace(idx);
       });
@@ -6914,7 +6943,7 @@
     });
     commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
     renderAltPopoverContent();
-    showToast('Linked chord #' + grp + ' across paired alternatives');
+    showToast('Linked chord #' + grp + ' across paired takes');
     return true;
   }
 
@@ -6933,7 +6962,7 @@
         if (firstAlt) {
           openInlineAltPopover(target.blockId, firstAlt.getAttribute('data-alt-id'), firstAlt);
         } else {
-          showToast('Highlight any word and press + Alt for word-level stacks');
+          showToast('Select any word and press + Take for its takes');
         }
       } else {
         renderAltPopoverContent();
@@ -7059,7 +7088,7 @@
         recordHistorySnapshot('Selected Blind A/B winner');
         refreshStatsAndLabIndicators();
         saveToStorage();
-        showToast('Blind A/B winner selected — alternatives retained');
+        showToast('Blind A/B winner selected — the other takes kept');
       }
       closeAccessibleModal('blindSettleModal');
       state.blindState = null;
@@ -7393,12 +7422,12 @@
               '" — connect AI in Settings or type your own'
           );
         } else {
-          showToast('No new distinct alternatives found');
+          showToast('No new distinct takes found');
         }
         return [];
       }
       showToast(
-        'Added ' + added.length + ' ' + res.source + ' alternative' + (added.length === 1 ? '' : 's')
+        'Added ' + added.length + ' ' + res.source + ' take' + (added.length === 1 ? '' : 's')
       );
       return added;
     } catch (err) {
@@ -7841,7 +7870,7 @@
     if (state.labOpen) renderLabDrawer();
     saveToStorage();
     if (Audio) Audio.playTick(1);
-    showToast('Stacked "' + suggestion + '" as alternative');
+    showToast('Stacked "' + suggestion + '" as a take');
     return true;
   }
 
@@ -8025,7 +8054,7 @@
       acts.className = 'wo-card-actions';
       // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
       (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-        acts.appendChild(cardButton('+ Alt: ' + syn, function () {
+        acts.appendChild(cardButton('+ Take: ' + syn, function () {
           applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
         }));
       });
@@ -8382,7 +8411,7 @@
     var report = rhythmReport(doc);
     el('rhythmView').classList.toggle('wo-hidden', !report);
     if (!report) return;
-    el('rhythmSummary').textContent = Rhythm.summary(report, doc.blocks.map(function (b) { return b.id; }));
+    el('rhythmSummary').textContent = Rhythm.summary(report, Preflight.numbered(doc.blocks));
     el('rhythmLongestBtn').classList.toggle('wo-hidden', !report.longest);
   }
 
@@ -8442,7 +8471,7 @@
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
-    return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
+    return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored, Preflight.numbered(doc.blocks));
   }
 
   /** The Lab button's tooltip: how many findings it counts, and its shortcut from the registry. */
@@ -10621,7 +10650,7 @@
     applySettingsToDom();
     if (el('craftSpineToggle')) el('craftSpineToggle').checked = state.spineView;
     renderPageBlocks();
-    showToast(state.spineView ? 'Spine View ON — opening sentences & reorder controls' : 'Spine View OFF');
+    showToast(state.spineView ? 'Outline & reorder on — opening sentences & reorder controls' : 'Outline & reorder off');
     return state.spineView;
   }
 
@@ -10767,7 +10796,7 @@
     updateEarPassUi();
     renderSingleBlock(cue.blockId);
     refreshStatsAndLabIndicators();
-    showToast('Dropped stumble tick — click Ear! badge later to open alternatives');
+    showToast('Dropped stumble tick — click Ear! badge later to open takes');
     return true;
   }
 
@@ -11299,7 +11328,7 @@
   /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
   function renderPreflightList(listId, items, modalId) {
     var list = el(listId);
-    var ids = activeDoc().blocks.map(function (b) { return b.id; });
+    var ids = Preflight.numbered(activeDoc().blocks); // ¶ numbers as the Lab's (DR4)
     list.innerHTML = '';
     items.forEach(function (item) {
       var li = document.createElement('li');
@@ -12952,15 +12981,15 @@
     el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxTokenLabel').textContent = altSpan ? 'Inline Alternative' : (ghostSpan ? 'Ghosted Text' : 'Active Token');
+    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted Text' : 'Active Token');
 
     // Dynamic Write_On labels
     el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
-      ? '+ Inline Alternative'
-      : (wordInfo ? '+ Alt on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph Alternative');
+      ? '+ Take'
+      : (wordInfo ? '+ Take on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph take');
     el('ctxParaAltLabel').textContent = blk.variants.length > 1
-      ? 'Paragraph Alternatives (' + (blk.activeVariant + 1) + '/' + blk.variants.length + ')…'
-      : '+ Paragraph Alternative';
+      ? 'Paragraph takes (' + (blk.activeVariant + 1) + '/' + blk.variants.length + ')…'
+      : '+ Paragraph take';
     el('ctxGhostLabel').textContent = selInfo
       ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
       : (blk.ghosted ? 'Restore Paragraph' : 'Ghost Paragraph');
@@ -15636,6 +15665,7 @@
     // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
     document.addEventListener('pointerdown', function (ev) {
       if (ev.pointerType) state.lastPointerType = ev.pointerType;
+      syncPointerMode();
     }, true);
 
     // Selection tracking & outside click dismissal

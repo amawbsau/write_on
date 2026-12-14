@@ -1,8 +1,8 @@
 'use strict';
 
 // The check before export or publish (writing help, item 9, issue #22), in jsdom. Before an export
-// (File's Markdown, copy, Word, LaTeX and share items) the draft's open items are listed: takes and
-// alternatives still open, ghosted words, TK/TODO/XXX, empty headings and likely slips, each with
+// (File's Markdown, copy, Word, LaTeX and share items) the draft's open items are listed: a paragraph's or
+// a word's takes still open, ghosted words, TK/TODO/XXX, empty headings and likely slips, each with
 // Show me. It never blocks (the owner's decision of 13 December 2026): "Export anyway" exports, and
 // a settled draft exports at once. Publish Studio lists the same items above Send (DR5), with "Publish
 // anyway"; its buttons work either way. The check never changes the draft.
@@ -58,10 +58,10 @@ function settle() {
 }
 
 var LISTED = [
-  '¶ 2: 1 alternative still open',
-  '¶ 3: an empty heading',
-  '¶ 4: “TK” still in the text',
-  '¶ 4: “could of”: did you mean “could have”?'
+  '¶ 1: 1 take still open',
+  'An empty heading',
+  '¶ 2: “TK” still in the text',
+  '¶ 2: “could of”: did you mean “could have”?'
 ];
 
 test('a settled draft exports at once, with no list', async function () {

@@ -94,7 +94,7 @@ test('the Lab gives the sentences, their average and the longest, and Show the l
   openLab(ctx);
   tick(ctx, 'craftCadenceToggle', true);
   assert.equal(shown(ctx, 'rhythmView'), true);
-  assert.equal(byId(ctx, 'rhythmSummary').textContent, '11 sentences, 3.5 words on average; the longest is 13 words, in ¶ 2.');
+  assert.equal(byId(ctx, 'rhythmSummary').textContent, '11 sentences, 3.5 words on average; the longest is 13 words, in ¶ 1.');
   assert.equal(byId(ctx, 'rhythmView').querySelectorAll('.wo-rhythm-key li').length, 4);
   byId(ctx, 'rhythmLongestBtn').click();
   assert.ok(ctx.doc.querySelector('.wo-block[data-block-id="doc-a-b1"]').classList.contains('is-pulse'), 'the longest sentence’s paragraph is shown');
@@ -107,7 +107,7 @@ test('repeated openers are one rhythm card a paragraph with Show me; a quoted op
   var cards = rhythmCards(ctx);
   assert.equal(cards.length, 1);
   assert.match(cards[0].querySelector('.wo-card-text').textContent, /^“I” opens 3 sentences in a row: is the repeat meant\?$/);
-  assert.match(cards[0].textContent, /¶ 2/);
+  assert.match(cards[0].textContent, /¶ 1/);
   var buttons = Array.prototype.map.call(cards[0].querySelectorAll('button'), function (b) { return b.textContent; });
   assert.deepEqual(buttons, ['Show me', 'Ignore']);
   assert.ok(byId(ctx, 'labLensLegend').querySelector('[data-lens="rhythm"]'), 'the legend names the rhythm lens');
@@ -123,7 +123,7 @@ test('the view follows the draft: a change, another draft, and off again', funct
   doc.blocks[1].variants[0] = 'One sentence alone, and long enough to be the longest of all of them here today.';
   ctx.App.switchDraft(doc.id);
   assert.deepEqual(bars(ctx, 'doc-a-b1').map(function (b) { return b.len; }), ['16w']);
-  assert.match(byId(ctx, 'rhythmSummary').textContent, /the longest is 16 words, in ¶ 2\.$/);
+  assert.match(byId(ctx, 'rhythmSummary').textContent, /the longest is 16 words, in ¶ 1\.$/);
   assert.deepEqual(rhythmCards(ctx), []);
   ctx.App.switchDraft('doc-b');
   assert.equal(byId(ctx, 'rhythmSummary').textContent, '3 sentences, 2 words on average; the longest is 2 words, in ¶ 1.');

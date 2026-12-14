@@ -656,7 +656,7 @@ test('Style Guides Desk, Floating Lab Guide lenses, Walkthrough, Budget, Craft L
   assert.equal(doc.querySelectorAll('.js-style-guide-chip.is-active').length, 7);
   // A quiet button since U11c, no longer drawn in the accent: found by its words.
   var stackAltBtn = Array.prototype.filter.call(doc.querySelectorAll('#styleFindingsList .wo-btn-quiet'), function (b) {
-    return b.textContent === 'Stack as an alternative';
+    return b.textContent === 'Stack as a take';
   })[0];
   assert.ok(stackAltBtn, 'Style findings should offer + Stack as Alt button');
   stackAltBtn.click();

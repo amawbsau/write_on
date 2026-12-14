@@ -71,7 +71,7 @@
       <div class="wo-topbar-right">
         <div id="viewModeSwitch" class="wo-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
           <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
-          <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
           <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
         </div>
 
@@ -88,7 +88,7 @@
               <div><strong id="statSentences">0</strong><span>Sentences</span></div>
               <div><strong id="statActiveChars">0</strong><span>Characters</span></div>
               <div><strong id="statGhostedWords">0</strong><span>Ghosted (excluded)</span></div>
-              <div><strong id="statAlternatives">0</strong><span>Open alternatives</span></div>
+              <div><strong id="statAlternatives">0</strong><span>Open takes</span></div>
             </div>
             <section class="wo-readability" aria-labelledby="readabilityTitle">
               <h3 id="readabilityTitle" class="wo-readability-title">Readability</h3>
@@ -143,9 +143,9 @@
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
-            <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd></kbd></button>
-            <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Outline panel: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Outline panel</span></button>
-            <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
+            <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder: the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder</span><kbd></kbd></button>
+            <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Paragraph notes: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Paragraph notes</span></button>
+            <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud: hear the draft, sentence by sentence"><span>Read aloud</span><kbd></kbd></button>
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
             <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
@@ -218,7 +218,7 @@
       <span class="wo-phone-slot" data-phone-slot="draftsMenuBtn"></span>
       <button id="mobileBarOverflowBtn" class="wo-mobile-bar-btn" type="button" aria-controls="overflowDrawer">Overflow</button>
       <button id="mobileBarLabBtn" class="wo-mobile-bar-btn" type="button" aria-controls="labDrawer">Lab</button>
-      <button id="mobileFormatBtn" class="wo-mobile-bar-btn" type="button" aria-controls="selectionToolbar" title="Bold, italic, ghost or an alternative for the words at the caret">Format</button>
+      <button id="mobileFormatBtn" class="wo-mobile-bar-btn" type="button" aria-controls="selectionToolbar" title="Bold, italic, ghost or a take for the words at the caret">Format</button>
       <span class="wo-phone-slot" data-phone-slot="mobileMoreBtn"></span>
     </nav>
 
@@ -227,7 +227,7 @@
       <!-- The view modes' switch (slices 15f and 15g): the top bar's shows only from 1280 px; from 1100 to 1279 px More's sheet is this row alone -->
       <div id="mobileViewModeSwitch" class="wo-mobile-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
         <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
-        <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
         <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
       </div>
       <div class="wo-mobile-group-label">Read &amp; review</div>
@@ -337,7 +337,7 @@
           <div class="wo-find-options">
             <label><input id="findCase" type="checkbox" /> Match case</label>
             <label><input id="findWord" type="checkbox" /> Whole word</label>
-            <label><input id="findAlts" type="checkbox" /> Include alternatives</label>
+            <label><input id="findAlts" type="checkbox" /> Include takes</label>
             <label><input id="findGhosts" type="checkbox" /> Include ghosted text</label>
           </div>
         </div>
@@ -398,7 +398,7 @@
             <button id="addParagraphBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">+ Add paragraph</button>
             <button id="starterBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page">Starter</button>
             <span class="wo-hint-inline">
-              Select text for <strong>+ Alt</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips options
+              Select text for <strong>+ Take</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips takes
             </span>
           </div>
         </div>
@@ -446,7 +446,7 @@
         </div>
 
         <!-- Spoken-Ear Pass Bar -->
-        <div id="earPassBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Spoken ear pass">
+        <div id="earPassBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Read-aloud pass">
           <div class="wo-walk-info">
             <strong id="earPassStatus">Ear Pass ready</strong>
             <span class="wo-walk-phrase">Press <kbd>Space</kbd> when a phrase sounds clunky to drop a stumble mark.</span>
@@ -526,17 +526,17 @@
         <form id="overflowAddForm" class="wo-overflow-form">
           <textarea id="overflowInput" rows="2" aria-label="New Overflow card" placeholder="Write a note…" title="Enter adds the note; Shift+Enter starts a new line"></textarea>
           <div class="wo-overflow-form-actions">
-            <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">+ Stash Card</button>
+            <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">+ Stash card</button>
           </div>
         </form>
 
         <div id="overflowList" class="wo-drawer-list"></div>
 
         <div class="wo-overflow-scratch-wrap">
-          <label for="overflowScratchpad" class="wo-lab-section-title">Open Margin Notes &amp; Outline</label>
-          <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Type freeform notes, word ideas, or rough outlines here (saved with your draft)…"></textarea>
+          <label for="overflowScratchpad" class="wo-lab-section-title">Scratch notes</label>
+          <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Notes, word ideas, a rough outline: saved with this draft"></textarea>
         </div>
-        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the margin notes">· notes</button></p>
+        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the scratch notes">· notes</button></p>
       </aside>
 
       <!-- Place 3: The Lab & Editorial Desk Drawer -->
@@ -672,7 +672,7 @@
               <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
               <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
               <label class="wo-craft-check"><input id="craftRepeatsToggle" type="checkbox" /><span>Used often: words and phrases across the draft</span></label>
-              <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
+              <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Outline &amp; reorder</span></label>
               <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
             </div>
             <div id="rhythmView" class="wo-rhythm-view wo-hidden">
@@ -694,7 +694,7 @@
       <aside id="outlineDrawer" class="wo-drawer wo-hidden" aria-labelledby="outlineTitle">
         <div class="wo-drawer-header">
           <div>
-            <h2 id="outlineTitle">Outline</h2>
+            <h2 id="outlineTitle">Paragraph notes</h2>
             <p class="wo-drawer-sub">Each paragraph’s job: its first sentence. Flags ask a question; notes stay with this draft, not its .md file.</p>
           </div>
           <button id="closeOutlineBtn" class="wo-icon-btn" type="button" title="Close the outline" aria-label="Close the outline">×</button>
@@ -709,7 +709,7 @@
 
     <!-- Floating Selection Toolbar -->
     <div id="selectionToolbar" class="wo-float-toolbar wo-hidden" role="toolbar" aria-label="Selection actions">
-      <button id="selAltBtn" class="wo-float-btn wo-float-btn-accent" type="button" title="Add inline alternatives (Ctrl+/)">+ Alt</button>
+      <button id="selAltBtn" class="wo-float-btn wo-float-btn-accent" type="button" title="Add a take (Ctrl+/)">+ Take</button>
       <button id="selSuggestBtn" class="wo-float-btn" type="button" title="Suggest phrasing variations (??)">??</button>
       <button id="selGhostBtn" class="wo-float-btn" type="button" title="Ghost selection (Ctrl+Shift+G)">Ghost</button>
       <button id="selOverflowBtn" class="wo-float-btn" type="button" title="Sweep to Overflow (Ctrl+Shift+O)">→ Overflow</button>
@@ -730,10 +730,10 @@
     </div>
 
     <!-- Alternative Stack Popover (Inline or Paragraph level, auto-docks left on wide screens) -->
-    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternatives">
+    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Takes">
       <span class="wo-alt-pointer" aria-hidden="true"></span>
       <div class="wo-alt-tabs-row">
-        <div class="wo-alt-scope-tabs" role="tablist" aria-label="Alternative granularity">
+        <div class="wo-alt-scope-tabs" role="tablist" aria-label="Takes of a word, sentence or paragraph">
           <button id="altTabWord" class="wo-alt-tab is-active" type="button">Word</button>
           <button id="altTabSentence" class="wo-alt-tab" type="button">Sentence</button>
           <button id="altTabParagraph" class="wo-alt-tab" type="button">Paragraph</button>
@@ -748,18 +748,18 @@
       </div>
       <p id="altParaHint" class="wo-alt-para-hint wo-hidden">Return adds a take · Shift+Return for a new line</p>
       <form id="altAddForm" class="wo-alt-add-form">
-        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
+        <input id="altNewInput" type="text" aria-label="New take" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
         <button id="altAiSuggestBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Ask for other takes (??)">?? Suggest</button>
       </form>
       <div class="wo-popover-foot wo-alt-foot">
-        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing and settle the alternative">Keep this take</button>
+        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing and settle the choice">Keep this take</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
         <span class="wo-alt-more">
           <button id="altMoreBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for this alternative">
+          <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for these takes">
             <button id="altChordBtn" class="wo-menu-item wo-menu-item-noted" type="button" role="menuitem"><span id="altChordLabel" class="wo-menu-label">Switch with other choices…</span><span id="altChordNote" class="wo-menu-note"></span></button>
             <button id="altStashUnusedBtn" class="wo-menu-item wo-menu-item-noted" type="button" role="menuitem"><span class="wo-menu-label">Keep this, set the others aside</span><span id="altStashNote" class="wo-menu-note"></span></button>
             <button id="altClearBotBtn" class="wo-menu-item wo-hidden" type="button" role="menuitem" title="Drop the suggested takes that are not showing">Clear suggestions</button>
@@ -778,7 +778,7 @@
       </div>
       <div class="wo-img-popover-body">
         <label class="wo-lab-section-title" for="imgCaptionInput">Caption &amp; Alt Text</label>
-        <input id="imgCaptionInput" type="text" aria-label="Image caption and alternative text" placeholder="Optional caption / alt text…" />
+        <input id="imgCaptionInput" type="text" aria-label="Image caption and alt text" placeholder="Optional caption / alt text…" />
         <div class="wo-img-width-row" aria-label="Ghost card width">
           <button class="wo-type-chip js-img-width" data-width="regular" type="button">Normal</button>
           <button class="wo-type-chip js-img-width" data-width="wide" type="button">Wide</button>
@@ -863,7 +863,7 @@
 
     <!-- Block Gutter Action Menu -->
     <div id="blockMenu" class="wo-menu wo-block-menu wo-hidden" role="menu">
-      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd></kbd></button>
+      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph take</span><kbd></kbd></button>
       <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd></kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
       <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
@@ -898,7 +898,7 @@
 
       <div id="ctxTokenSection" class="wo-ctx-section wo-hidden">
         <div id="ctxTokenLabel" class="wo-menu-section-label">Active Token</div>
-        <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
+        <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open takes…</span></button>
         <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd></kbd></button>
         <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd></kbd></button>
         <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
@@ -913,9 +913,9 @@
 
       <div class="wo-ctx-section">
         <div class="wo-menu-section-label">Write_On</div>
-        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd></kbd></button>
+        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Take</span><kbd></kbd></button>
         <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest Phrasings</span></button>
-        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd></kbd></button>
+        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph take</span><kbd></kbd></button>
         <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd></kbd></button>
         <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd></kbd></button>
         <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
@@ -1531,7 +1531,7 @@
               </select>
             </div>
             <div class="wo-setting-row wo-setting-choices">
-              <span id="settingHighlightLabel" class="wo-setting-choices-label">Alternative marker</span>
+              <span id="settingHighlightLabel" class="wo-setting-choices-label">Take marker</span>
               <div id="settingHighlight" class="wo-choice-group" role="radiogroup" aria-labelledby="settingHighlightLabel"></div>
             </div>
             <div class="wo-setting-row">
@@ -1801,7 +1801,7 @@
           </section>
 
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
-            <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, alternatives and ghosts included, in a .zip.</p>
+            <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
               <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
             </div>
