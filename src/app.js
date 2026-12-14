@@ -14006,6 +14006,19 @@
     saveSettings();
   }
 
+  /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
+  function showGhostHelp() {
+    var places = globalThis.WriteOnPublish.ghostHelpPlaces({
+      protocol: location.protocol,
+      electron: Boolean(window.electronAPI),
+      scriptable: Boolean(window.scriptableAPI),
+      hosted: account.hosted
+    });
+    el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
+    el('ghostCorsDetails').open = false;
+    el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+  }
+
   function openPublishModal(defaultTab) {
     var doc = activeDoc();
     if (!doc) return;
@@ -14033,14 +14046,7 @@
       var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
       el('ghostCorsSnippetCode').textContent = Core.getGhostCorsConfigSnippet(origin);
     }
-    if (el('ghostCorsDetails')) {
-      var isFileBrowser =
-        !window.electronAPI &&
-        !window.scriptableAPI &&
-        typeof location !== 'undefined' &&
-        location.protocol === 'file:';
-      el('ghostCorsDetails').open = Boolean(isFileBrowser);
-    }
+    showGhostHelp();
     if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
     if (el('ghostPublishResult')) el('ghostPublishResult').classList.add('wo-hidden');
 

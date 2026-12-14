@@ -4790,6 +4790,20 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   color: var(--wo-ink-muted);
 }
 
+/* Folded, the CORS help is one link (DR5b); open, it is the boxed help */
+.wo-cors-link:not([open]) {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 0;
+}
+
+.wo-cors-link summary {
+  color: var(--wo-accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .wo-guide-steps {
   margin: 8px 0;
   padding-left: 18px;
