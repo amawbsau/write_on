@@ -101,6 +101,7 @@ src/thesaurus.js
 src/todays-ink.js
 src/toolbar.js
 src/tour.js
+src/tutorial.js
 src/view-mode.js
 src/watch-list.js
 src/writing-chain.js
