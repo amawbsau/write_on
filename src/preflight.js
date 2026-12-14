@@ -135,12 +135,21 @@
     return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
   }
 
+  /** Publish Studio's line above Send (DR5): "4 things still open", or nothing when all is settled. */
+  function line(items) {
+    var n = items.length;
+    if (!n) return '';
+    return n === 1 ? '1 thing still open' : n + ' things still open';
+  }
+
   var WriteOnPreflight = {
     find: find,
     describe: describe,
     numbered: numbered,
     summary: summary
   };
+
+  WriteOnPreflight.line = line;
 
   root.WriteOnPreflight = WriteOnPreflight;
   if (typeof module !== 'undefined' && module.exports) {

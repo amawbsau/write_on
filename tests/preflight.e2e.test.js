@@ -4,7 +4,7 @@
 // (File's Markdown, copy, Word, LaTeX and share items) the draft's open items are listed: a paragraph's or
 // a word's takes still open, ghosted words, TK/TODO/XXX, empty headings and likely slips, each with
 // Show me. It never blocks (the owner's decision of 13 December 2026): "Export anyway" exports, and
-// a settled draft exports at once. Publish Studio lists the same items at its top, with "Publish
+// a settled draft exports at once. Publish Studio lists the same items above Send (DR5), with "Publish
 // anyway"; its buttons work either way. The check never changes the draft.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -149,14 +149,14 @@ test('the export command from the palette lists first too', async function () {
   }
 });
 
-test('Publish Studio lists the open items at its top; Publish anyway puts the list away', async function () {
+test('Publish Studio lists the open items above Send; Publish anyway puts the list away', async function () {
   var ctx = open(OPEN);
   try {
     byId(ctx, 'publishModalBtn').click();
     assert.equal(shown(ctx, 'publishModal'), true, 'Publish Studio opens: the check never blocks');
     assert.equal(shown(ctx, 'publishPreflight'), true);
     assert.equal(byId(ctx, 'publishPreflightHeading').textContent, 'Before you publish');
-    assert.equal(byId(ctx, 'publishPreflightSummary').textContent, '4 things are still open in this draft.');
+    assert.equal(byId(ctx, 'publishPreflightSummary').textContent, '4 things still open');
     assert.deepEqual(lines(ctx, 'publishPreflightList'), LISTED);
     assert.equal(byId(ctx, 'sendGhostBtn').disabled, false, 'sending is still there');
 
