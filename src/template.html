@@ -527,10 +527,13 @@
         </div>
 
         <div id="labClearWriting" class="wo-lab-cw">
+          <!-- The header in rows (slice U11c): the checks' switch, then Brief… and Ideas… side by side as quiet buttons -->
           <div class="wo-lab-cw-row">
             <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
-            <button id="labBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
-            <button id="labIdeasBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
+          </div>
+          <div class="wo-lab-cw-actions">
+            <button id="labBriefBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+            <button id="labIdeasBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
           <div id="labBackedClaims" class="wo-backed-claims wo-hidden">

@@ -2059,12 +2059,39 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   resize: vertical;
 }
 
-/* By touch, each card action (Use above all, as drag needs a mouse or pen) is a 44 px target. */
+/*
+ * Quiet buttons (slice U11c, the owner's decisions of 13 December): the Overflow's and the Lab's
+ * card actions, Show me, the shelf offers, Brief… and Ideas… are words in the card's size with no
+ * box, in the ink (the accent is under 4.5:1 as small text in the light theme). By touch each keeps a 44 px target
+ * (Use above all, as drag needs a mouse or pen) as an invisible hit area, not as its drawn size.
+ */
+.wo-btn.wo-btn-quiet {
+  position: relative;
+  padding: 2px 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
 @media (pointer: coarse) {
-  #overflowList .wo-card-actions .wo-btn {
+  .wo-btn.wo-btn-quiet {
     min-width: 44px;
-    min-height: 44px;
+    min-height: 0;
   }
+
+  .wo-btn.wo-btn-quiet::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+/* Every checkbox in the theme's accent, never the browser's own blue (U11c). */
+input[type="checkbox"] {
+  accent-color: var(--wo-accent);
 }
 
 .wo-empty-state {
@@ -6725,8 +6752,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-lab-cw-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* The Lab's header in rows (U11c): the switch's row, then Brief… and Ideas… side by side, left-aligned. */
+.wo-lab-cw-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 12px;
   flex-wrap: wrap;
 }
 

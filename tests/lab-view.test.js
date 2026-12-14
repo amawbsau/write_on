@@ -559,3 +559,13 @@ test('the weak ending is one card with its questions', function () {
   assert.equal(list[0].description, 'A weak ending. Your call to action is missing.');
   assert.match(Lab.legend(['end'])[0].text, /^A strong end/);
 });
+
+// Slice U11c (the owner, 13 December 2026: "Show me can be undone"): a lens that marks the page
+// while it is ticked keeps its marks until it is unticked, and its cards say so in a line.
+test('the lenses that mark the page while ticked say how to clear their marks; the others say nothing', function () {
+  assert.equal(Lab.untickNote('abstract'), 'Untick the lens to clear these marks');
+  assert.equal(Lab.untickNote('rhythm'), 'Untick the lens to clear these marks');
+  ['lab', 'style', 'echo', 'claims', 'repeats', 'slips', undefined].forEach(function (lens) {
+    assert.equal(Lab.untickNote(lens), '', String(lens));
+  });
+});

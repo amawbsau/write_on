@@ -7051,10 +7051,11 @@
     return ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.isComposing;
   }
 
-  function overflowCardButton(label, ghost, onClick) {
+  function overflowCardButton(label, onClick) {
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'wo-btn ' + (ghost ? 'wo-btn-ghost' : 'wo-btn-outline') + ' wo-btn-xs';
+    // Quiet words in the card's size, no box; by touch a 44 px target that isn't drawn (U11c).
+    btn.className = 'wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs';
     btn.textContent = label;
     btn.addEventListener('click', onClick);
     return btn;
@@ -7136,17 +7137,17 @@
 
     var actions = document.createElement('div');
     actions.className = 'wo-card-actions';
-    var useBtn = overflowCardButton('Use', false, function () {
+    var useBtn = overflowCardButton('Use', function () {
       useOverflowCard(card.id);
     });
     useBtn.classList.add('wo-card-use');
     useBtn.setAttribute('aria-label', 'Use: put this card into the page at the caret');
     actions.appendChild(useBtn);
-    actions.appendChild(overflowCardButton('Edit', false, edit));
-    actions.appendChild(overflowCardButton('Copy', false, function () {
+    actions.appendChild(overflowCardButton('Edit', edit));
+    actions.appendChild(overflowCardButton('Copy', function () {
       copyToClipboard(card.text, 'Copied Overflow card');
     }));
-    actions.appendChild(overflowCardButton('Delete', true, function () {
+    actions.appendChild(overflowCardButton('Delete', function () {
       doc.overflow.splice(idx, 1);
       refreshStatsAndLabIndicators();
       saveToStorage();
@@ -7453,17 +7454,11 @@
       acts.className = 'wo-card-actions';
       // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
       (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-        var synBtn = document.createElement('button');
-        synBtn.type = 'button';
-        synBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-        synBtn.textContent = '+ Alt: ' + syn;
-        synBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
+        acts.appendChild(cardButton('+ Alt: ' + syn, function () {
           applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
-        });
-        acts.appendChild(synBtn);
+        }));
       });
-      acts.appendChild(labButton('Show me', 'wo-btn-outline', function () {
+      acts.appendChild(showMeButton('Show me', function () {
         showLabFinding({ kind: 'nearEcho', matches: [ec.word], blockId: ec.secondBlockId, alsoIn: [ec.firstBlockId] });
       }));
 
@@ -7579,7 +7574,41 @@
     }, function () {});
   }
 
+  /** The Show me whose marks are showing: it reads Hide and takes them away (U11c). */
+  var shownButton = null;
+
+  /** Show me, as a quiet button that reads Hide while its marks show; label names it to a screen reader. */
+  function showMeButton(label, show) {
+    var btn = cardButton('Show me', function () {
+      if (shownButton === btn) {
+        clearShownWords();
+        return;
+      }
+      show();
+      if (state.shownWords) holdShowMe(btn, true);
+    });
+    btn.classList.add('wo-show-me');
+    btn.setAttribute('data-show-label', label);
+    if (label !== 'Show me') btn.setAttribute('aria-label', label);
+    return btn;
+  }
+
+  function holdShowMe(btn, on) {
+    var label = btn.getAttribute('data-show-label');
+    btn.textContent = on ? 'Hide' : 'Show me';
+    if (label !== 'Show me') btn.setAttribute('aria-label', on ? label.replace(/^Show me/, 'Hide') : label);
+    shownButton = on ? btn : null;
+  }
+
+  /** Esc takes Show me's marks away first, when there are any. */
+  function escapeShownWords() {
+    if (!state.shownWords) return false;
+    clearShownWords();
+    return true;
+  }
+
   function clearShownWords() {
+    if (shownButton) holdShowMe(shownButton, false);
     clearTimeout(state.shownWordsTimer);
     state.shownWordsTimer = null;
     state.shownWords = null;
@@ -7685,8 +7714,8 @@
   /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */
   function bindShownWords() {
     el('editorContainer').addEventListener('input', clearShownWords);
-    document.addEventListener('pointerdown', function () {
-      if (state.shownWords) clearShownWords();
+    document.addEventListener('pointerdown', function (ev) {
+      if (state.shownWords && !(shownButton && shownButton.contains(ev.target))) clearShownWords();
     }, true);
     var queued = false;
     window.addEventListener('resize', function () {
@@ -7848,6 +7877,14 @@
     return btn;
   }
 
+  /**
+   * A Lab card's button, quiet (the owner's decisions of 13 December, U11c): words in the card's
+   * size with no box, and by touch a 44 px target that isn't drawn.
+   */
+  function cardButton(label, onClick) {
+    return labButton(label, 'wo-btn-ghost wo-btn-quiet', onClick);
+  }
+
   /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
   function ghostLabFinding(f) {
     var blk = findBlock(activeDoc(), f.blockId);
@@ -7917,9 +7954,8 @@
     msg.textContent = f.description;
     var acts = document.createElement('div');
     acts.className = 'wo-card-actions';
-    var remedyClass = f.remedy.id === 'suggestion' ? 'wo-btn-accent' : 'wo-btn-outline';
-    acts.appendChild(labButton(f.remedy.label, remedyClass, function () { LAB_REMEDIES[f.remedy.id](f); }));
-    acts.appendChild(labButton('Ignore', 'wo-btn-ghost', function () {
+    acts.appendChild(labRemedyButton(f));
+    acts.appendChild(cardButton('Ignore', function () {
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
@@ -7929,12 +7965,19 @@
     card.appendChild(placeEl);
     card.appendChild(msg);
     if (f.note) card.appendChild(cardNote(f.note));
+    if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
     card.appendChild(acts);
     if (SHELF_OFFERS[f.lens]) card.appendChild(SHELF_OFFERS[f.lens](f));
     card.addEventListener('click', function () {
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  /** A card's remedy: Show me reads Hide while its marks show (U11c). */
+  function labRemedyButton(f) {
+    if (f.remedy.id === 'show') return showMeButton('Show me', function () { showLabFinding(f); });
+    return cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); });
   }
 
   function cardNote(text) {
@@ -7947,7 +7990,7 @@
   /** On a claim card, a tick for each claim to mark it as backed in this draft (issue #42, CM2). */
   function appendBackedButtons(acts, matches) {
     matches.forEach(function (words) {
-      var btn = labButton('✓ Backed: “' + words + '”', 'wo-btn-ghost', function () {
+      var btn = cardButton('✓ Backed: “' + words + '”', function () {
         setBackedClaims(activeDoc(), Claims.withBacked(activeDoc().meta.backedClaims, words));
       });
       btn.title = 'I can show the evidence: stop asking about this claim in this draft';
@@ -8022,8 +8065,7 @@
     label.appendChild(box);
     label.appendChild(kind);
     label.appendChild(words);
-    var show = labButton('Show me', 'wo-btn-ghost', function () { showLabFinding(thing); });
-    show.setAttribute('aria-label', 'Show me ' + Claims.VERIFY_KINDS[thing.kind].toLowerCase() + ' “' + thing.words + '”');
+    var show = showMeButton('Show me ' + Claims.VERIFY_KINDS[thing.kind].toLowerCase() + ' “' + thing.words + '”', function () { showLabFinding(thing); });
     row.appendChild(label);
     row.appendChild(show);
     return row;
@@ -8063,8 +8105,7 @@
     var said = document.createElement('p');
     said.className = 'wo-reader-comment';
     said.textContent = c.comment;
-    var show = labButton('Show me', 'wo-btn-ghost', function () { showLabFinding(c); });
-    show.setAttribute('aria-label', 'Show me “' + c.quote + '”');
+    var show = showMeButton('Show me “' + c.quote + '”', function () { showLabFinding(c); });
     row.appendChild(quote);
     row.appendChild(said);
     row.appendChild(show);
@@ -8327,7 +8368,7 @@
    */
   function appendGlossButtons(acts, matches) {
     matches.forEach(function (words) {
-      acts.appendChild(labButton('Edit the gloss of “' + words + '”', 'wo-btn-ghost', function () {
+      acts.appendChild(cardButton('Edit the gloss of “' + words + '”', function () {
         var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
         changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
         openGlossarySetting();
@@ -8346,7 +8387,7 @@
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
   function appendNeverCheckButtons(acts, matches) {
     matches.forEach(function (words) {
-      acts.appendChild(labButton('Never check “' + words + '”', 'wo-btn-ghost', function () {
+      acts.appendChild(cardButton('Never check “' + words + '”', function () {
         changePhraseSetting('phraseNeverCheck', WatchList.withPhrase(state.settings.phraseNeverCheck, words));
       }));
     });
@@ -8946,7 +8987,7 @@
     box.className = 'wo-shelf-offer';
     box.appendChild(handText('p', 'wo-shelf-offer-title', title));
     entries.forEach(function (node) { box.appendChild(node); });
-    box.appendChild(labButton(label, 'wo-btn-ghost', function () { openIdeas(null, tab); }));
+    box.appendChild(cardButton(label, function () { openIdeas(null, tab); }));
     return box;
   }
 
@@ -8969,7 +9010,7 @@
     var offered = Shelves.proofFor(state.settings.proofShelf, findingParagraph(f));
     var nodes = offered.map(function (e) {
       var item = offeredEntry(e.text, proofLine(e));
-      var add = labButton('Add after ¶' + f.paragraph, 'wo-btn-outline', function () { addProofAfter(f.blockId, e.text); });
+      var add = cardButton('Add after ¶' + f.paragraph, function () { addProofAfter(f.blockId, e.text); });
       add.setAttribute('aria-label', 'Add “' + e.text + '” after the claim');
       item.appendChild(add);
       return item;
@@ -14928,7 +14969,7 @@
       }
 
       if (ev.key === 'Escape') {
-        if (!activeModalContext && putStarterAway()) return;
+        if (!activeModalContext && (putStarterAway() || escapeShownWords())) return;
         if (escapeLeavesFocus()) {
           toggleMinimalChrome(false);
           return;
