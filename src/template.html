@@ -300,6 +300,9 @@
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
+        <!-- WH19: a chip per tag the drafts use; chosen chips filter the list with the search box. -->
+        <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
+        <datalist id="tagSuggestions"></datalist>
         <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
         <form id="newFolderForm" class="wo-new-folder wo-hidden">
           <input id="newFolderInput" class="wo-drafts-search" type="text" maxlength="60" placeholder="Folder name" aria-label="New folder's name" />
@@ -345,6 +348,8 @@
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
           <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Drafts</button></p>
+          <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
+          <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
 
           <!-- Margin notes, by hand (issue #42, CM7): the Lab's findings as ink on the page, in Review -->

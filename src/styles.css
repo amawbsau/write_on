@@ -1031,6 +1031,75 @@ button {
   padding: 2px 4px;
 }
 
+/* WH19: tags. Chips under the search filter the Drafts list; a draft's tags on its row and above its page. */
+.wo-tag-chips,
+.wo-tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.wo-tag-editor-row {
+  margin: 0 0 4px 12px;
+}
+
+.wo-draft-tags-bar {
+  margin: 0 0 12px;
+}
+
+.wo-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  padding: 0 2px 0 8px;
+  font: 11.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
+.wo-tag-filter {
+  background: transparent;
+  border: none;
+  padding: 3px 2px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wo-tag-filter[aria-pressed="true"] {
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+.wo-tag-chip:has(.wo-tag-filter[aria-pressed="true"]) {
+  border-color: var(--wo-ink-soft);
+}
+
+.wo-tag-form {
+  display: inline-flex;
+}
+
+.wo-tag-input {
+  width: 9em;
+  font: 12px var(--wo-font-sans);
+  color: var(--wo-ink);
+  background: transparent;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.wo-draft-tags {
+  display: block;
+  font: 11px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .wo-draft-gone {
   flex: 1;
   min-width: 0;
@@ -5567,6 +5636,9 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-new-folder .wo-btn,
   .wo-folder-head .wo-draft-act,
   .wo-folder-toggle,
+  .wo-tag-filter,
+  .wo-tag-act,
+  .wo-tag-input,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
   .wo-save-wrap { flex: 0 1 auto; min-width: 44px; min-height: 44px; }
@@ -5757,6 +5829,9 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-folder-head .wo-draft-act,
   .wo-folder-toggle,
   .wo-draft-folder,
+  .wo-tag-filter,
+  .wo-tag-act,
+  .wo-tag-input,
   .wo-draft-select { min-width: 44px; min-height: 44px; }
   /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
    * a button in a crowded row would shrink until its one-line label spilled out of it. */

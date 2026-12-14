@@ -65,6 +65,7 @@
     command('drafts.show', 'Drafts', 'Show drafts', ['draftsMenuBtn'], { words: 'sidebar search switch' }),
     command('drafts.new', 'Drafts', 'New draft', ['newDraftBtn']),
     command('drafts.backup', 'Drafts', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
+    command('drafts.tags', 'Drafts', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),

@@ -91,6 +91,7 @@ src/sprints.js
 src/starter.js
 src/storage-policy.js
 src/sync.js
+src/tags.js
 src/thesaurus-data.js
 src/thesaurus.js
 src/todays-ink.js
