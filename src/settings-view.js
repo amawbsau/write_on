@@ -47,23 +47,36 @@
     return prefersDark ? 'dark' : 'light';
   }
 
-  /** The alternative markers, in the order shown: the stored id and the name. */
+  /**
+   * The take markers, in the order shown: the stored id and the name. DR7 (issue #21, the owner's
+   * yes of 14 December 2026) kept three of seven.
+   */
   var MARKERS = [
     { id: 'squiggle', name: 'Squiggle and dots' },
-    { id: 'sketch', name: 'Pen stroke' },
-    { id: 'pencil', name: 'Pencil and bracket' },
     { id: 'dotted', name: 'Dotted underline' },
-    { id: 'slip', name: 'Tinted slip' },
-    { id: 'superscript', name: 'Small number only' },
-    { id: 'underline', name: 'Underline and wash' }
+    { id: 'superscript', name: 'Small number only' }
   ];
+
+  /**
+   * The markers no longer offered, each drawn as the nearest kept. A stored choice of one is left
+   * as stored until the writer picks another, so nothing is lost if they come back.
+   */
+  var RETIRED_MARKERS = { sketch: 'squiggle', pencil: 'squiggle', slip: 'dotted', underline: 'dotted' };
+
+  /** The marker the page draws for a stored choice: itself, its nearest, or '' for none. */
+  function markerDrawn(id) {
+    var kept = MARKERS.some(function (m) { return m.id === id; });
+    if (kept) return id;
+    return Object.prototype.hasOwnProperty.call(RETIRED_MARKERS, id) ? RETIRED_MARKERS[id] : '';
+  }
 
   var WriteOnSettingsView = {
     tabAfter: tabAfter,
     THEMES: THEMES,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
-    MARKERS: MARKERS
+    MARKERS: MARKERS,
+    markerDrawn: markerDrawn
   };
 
   root.WriteOnSettingsView = WriteOnSettingsView;

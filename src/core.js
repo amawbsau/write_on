@@ -1779,6 +1779,27 @@
     monopoly: true
   };
 
+  /**
+   * Adverbs a stronger verb can't replace (DR7, issue #21): the frequency adverbs. Only the -ly
+   * ones can reach the check; the rest are listed so the rule reads as decided.
+   */
+  var FREQUENCY_ADVERBS = {
+    usually: true, often: true, rarely: true, sometimes: true, always: true, never: true,
+    frequently: true, occasionally: true
+  };
+
+  /** Whether text[index] starts a sentence: the block's start, or after . ! or ?, past any opening quote or bracket. */
+  function opensSentence(text, index) {
+    return /(^|[.!?]["'\u201d\u2019)\]]*\s)[\s"'\u201c\u2018([]*$/.test(text.slice(0, index));
+  }
+
+  /** Whether an -ly word is an adverb a stronger verb could do the work of. */
+  function adverbToFlag(word, text, index) {
+    var lower = word.toLowerCase();
+    if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) return false;
+    return !FREQUENCY_ADVERBS[lower] && !opensSentence(text, index);
+  }
+
   var PASSIVE_RE = /\b(am|is|are|was|were|be|been|being)\s+([a-z]+ed|written|made|built|done|seen|known|given|taken|shown|found|held|kept|left|meant|put|read|run|said|sent|set|spoken|spent|thought|told|understood|won|chosen|driven|eaten|fallen|forgotten|forgiven|frozen|gotten|hidden|ridden|risen|shaken|stolen|sworn|thrown|woken|worn)\b/gi;
 
   function analyzeLab(doc) {
@@ -1871,10 +1892,9 @@
         });
       });
 
-      // Heavy -ly adverbs (avoid double-counting ones already flagged as filler)
+      // Heavy -ly adverbs: not filler (counted already), frequency or sentence-opening ones
       Guides.unquotedMatches(/\b([A-Za-z]{4,}ly)\b/gi, plain).forEach(function (hit) {
-        var lower = hit.groups[1].toLowerCase();
-        if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) return;
+        if (!adverbToFlag(hit.groups[1], plain, hit.index)) return;
         counts.adverbs += 1;
         findings.push({
           id: nextId('lab'),

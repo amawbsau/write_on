@@ -32,20 +32,17 @@ test('Standalone write_on.html has zero external dependencies, embedded Alegreya
   assert.equal(openScripts, 1);
   assert.equal(closeScripts, 1);
 
-  // Verify squiggle and sketch SVG underlines span seamlessly across all 5 themes
+  // Verify squiggle SVG underlines span seamlessly across all 5 themes
   var squiggleDecls = html.match(/--wo-squiggle-svg:\s*url\([^;]+\);/g) || [];
-  var sketchDecls = html.match(/--wo-sketch-svg:\s*url\([^;]+\);/g) || [];
   assert.equal(squiggleDecls.length, 5, 'Expected 5 --wo-squiggle-svg theme declarations');
-  assert.equal(sketchDecls.length, 5, 'Expected 5 --wo-sketch-svg theme declarations');
   squiggleDecls.forEach(function (decl) {
     assert.ok(decl.includes("preserveAspectRatio='none'"), 'Squiggle SVG must disable aspect letterboxing');
     assert.ok(decl.includes("vector-effect='non-scaling-stroke'"), 'Squiggle SVG must keep uniform stroke thickness');
     assert.ok(decl.includes('M-5.5 3.5') && decl.includes('T 27.5 3.5'), 'Squiggle wave must extend cleanly across tile seams');
   });
-  sketchDecls.forEach(function (decl) {
-    assert.ok(decl.includes("preserveAspectRatio='none'"), 'Sketch SVG must stretch to full phrase width');
-    assert.ok(decl.includes("vector-effect='non-scaling-stroke'"), 'Sketch SVG must keep uniform stroke thickness');
-  });
+  // DR7 (issue #21, the owner's yes of 14 December): the pen stroke and pencil markers are gone.
+  assert.doesNotMatch(html, /--wo-(sketch|pencil)-svg/);
+  assert.doesNotMatch(html, /data-hl="(sketch|pencil|slip|underline)"/);
   assert.match(html, /\.wo-alt\s*\{[^}]*box-decoration-break:\s*clone;/);
 });
 

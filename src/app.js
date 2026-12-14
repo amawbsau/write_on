@@ -1513,7 +1513,6 @@
 
   var VALID_THEMES = ['system', 'light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
-  var VALID_HIGHLIGHTS = ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline'];
 
   function hashSeed(str) {
     var s = String(str || '');
@@ -1776,8 +1775,9 @@
     var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
     var theme = SettingsView.resolveTheme(chosenTheme, systemPrefersDark());
     var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
-    var hl = state.settings.highlight;
-    if (VALID_HIGHLIGHTS.indexOf(hl) === -1) {
+    // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
+    var hl = SettingsView.markerDrawn(state.settings.highlight);
+    if (!hl) {
       hl = theme === 'gwilym-light' || theme === 'gwilym-dark' ? 'dotted' : 'squiggle';
       state.settings.highlight = hl;
     }

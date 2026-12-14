@@ -44,12 +44,22 @@ test('Midnight blue\'s swatch is its measured paper, ink and accent', function (
   assert.deepEqual([midnight.paper, midnight.ink, midnight.accent], ['#070a1e', '#ecc8b7', '#7f79cf']);
 });
 
-test('the markers are seven examples, named plainly', function () {
-  assert.deepEqual(View.MARKERS.map(function (m) { return m.id; }), ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline']);
-  assert.deepEqual(View.MARKERS.map(function (m) { return m.name; }), [
-    'Squiggle and dots', 'Pen stroke', 'Pencil and bracket', 'Dotted underline', 'Tinted slip', 'Small number only', 'Underline and wash'
-  ]);
+// DR7 (issue #21, the owner's yes of 14 December): three markers, not seven.
+test('the markers are three examples, named plainly', function () {
+  assert.deepEqual(View.MARKERS.map(function (m) { return m.id; }), ['squiggle', 'dotted', 'superscript']);
+  assert.deepEqual(View.MARKERS.map(function (m) { return m.name; }), ['Squiggle and dots', 'Dotted underline', 'Small number only']);
   View.MARKERS.forEach(function (m) { assert.doesNotMatch(m.name, SOURCES); });
+});
+
+test('a stored marker draws as itself, a retired one as its nearest, anything else as none', function () {
+  ['squiggle', 'dotted', 'superscript'].forEach(function (id) { assert.equal(View.markerDrawn(id), id); });
+  assert.equal(View.markerDrawn('sketch'), 'squiggle', 'pen stroke draws as the squiggle');
+  assert.equal(View.markerDrawn('pencil'), 'squiggle', 'pencil draws as the squiggle');
+  assert.equal(View.markerDrawn('slip'), 'dotted', 'tinted slip draws as the dotted underline');
+  assert.equal(View.markerDrawn('underline'), 'dotted', 'underline and wash draws as the dotted underline');
+  ['feathered', '', undefined, null, 'constructor', 'toString'].forEach(function (id) {
+    assert.equal(View.markerDrawn(id), '', String(id) + ' is no marker');
+  });
 });
 
 // Slice 13: in the desktop app, "System" follows the system's light or dark.
