@@ -3530,6 +3530,11 @@ async function openShorterTake(theme, options, font) {
       return b.textContent === 'Try a shorter take';
     })[0].click();
   });
+  // A paragraph's takes read as text; Edit opens each one's textarea (slice U11a), as measured here.
+  await page.waitForSelector('#altPopover:not(.wo-hidden) .wo-alt-option-row');
+  await page.evaluate(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('#altOptionsList .wo-alt-edit-btn'), function (b) { b.click(); });
+  });
   await page.waitForSelector('#altPopover:not(.wo-hidden) .wo-alt-option-textarea');
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
   await settled(page);
@@ -3665,7 +3670,7 @@ test('every button takes its text colour from the theme, in every theme, keeping
           inDrawer: plainButtonIn(document.getElementById('labDrawer') || document.querySelector('.wo-drawer')),
           inPopover: plainButtonIn(document.getElementById('altPopover')),
           accent: accent.map(function (b) { return getComputedStyle(b).color; }),
-          topbar: Array.prototype.map.call(document.querySelectorAll('.wo-topbar .wo-btn:not(.wo-btn-accent):not(.is-active)'), function (b) { return getComputedStyle(b).color; })
+          topbar: Array.prototype.map.call(document.querySelectorAll('.wo-topbar .wo-btn:not(.wo-btn-accent):not(.wo-btn-publish):not(.is-active)'), function (b) { return getComputedStyle(b).color; })
         };
       });
       var theme = themes[t];
@@ -3674,7 +3679,8 @@ test('every button takes its text colour from the theme, in every theme, keeping
       assert.equal(look.inPopover, look.ink, theme + ': a plain button in a popover is in the theme\'s ink');
       assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === 'rgb(255, 255, 255)'; }), theme + ': accent buttons keep their white: ' + look.accent.join(', '));
       if (theme === 'jason-midnight') {
-        assert.ok(look.topbar.length > 0 && look.topbar.every(function (c) { return c === look.muted; }), theme + ': the top bar\'s buttons keep the muted ink: ' + look.topbar.join(', '));
+        // Slice U11a: the top bar's quiet buttons in the lighter muted ink, about 6:1 (File reads as Tools).
+        assert.ok(look.topbar.length > 0 && look.topbar.every(function (c) { return c === 'rgb(149, 140, 150)'; }), theme + ': the top bar\'s buttons keep one muted ink: ' + look.topbar.join(', '));
       }
       assert.deepEqual(app.errors, []);
     } finally {

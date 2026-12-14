@@ -8620,8 +8620,9 @@ kbd {
 }
 
 /* Midnight blue at 1180: the takes sidebar lies over the window's left; while it is open the
- * page centres in the room right of it, as the Lab's does (U9), so no line starts under it. */
-@media (min-width: 961px) {
+ * page centres in the room right of it, as the Lab's does (U9), so no line starts under it. From
+ * 1366 px the 780 px column already starts clear of the 280 px sidebar, and stays put. */
+@media (min-width: 961px) and (max-width: 1365px) {
   html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-page-scroll {
     padding-left: calc(var(--wo-mid-sidebar) + 28px);
   }
@@ -8660,6 +8661,12 @@ html[data-theme="jason-midnight"] .wo-alt-tab {
   margin-right: 10px;
 }
 
+/* The larger tabs stay level with the title: their row starts 3.5 px higher. */
+html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
+  margin-top: 3px;
+  margin-bottom: 12px;
+}
+
 /* Overflow's heading sits on a line of its own: kept at the 19 px it had at 20 px, so the cards
  * under it don't move. */
 html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header > div {
@@ -8669,11 +8676,12 @@ html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header > div {
 /* Focus mode on a phone in Midnight blue (the owner's decision of 13 December): the keyboard icon
  * beside "Leave focus ×", their middles level and their 44 px targets apart; the foot's icons on a
  * band of the page's own colour, so the text passes under them rather than through them. */
-@media (pointer: coarse) {
-  html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
-    top: 10.25px;
-  }
+html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
+  top: 32.25px;
+  transform: translateY(-50%);
+}
 
+@media (pointer: coarse) and (max-width: 640px) {
   html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
     right: 72px;
   }
@@ -8695,8 +8703,51 @@ html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header > div {
 
 /* Midnight blue's quiet top-bar buttons (File, Tools and the rest) in the lighter muted ink that
  * Settings uses, at 6:1 rather than 3.8:1 (slice U11a). */
-html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) {
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn:not(.wo-btn-publish) {
   color: #958c96;
+}
+
+/* A paragraph's take, read or being edited, runs the row's width as U7's textarea did; Edit sits
+ * on the line under it, at the end, beside who wrote it (slice U11a). */
+.wo-alt-option-row.is-multiline .wo-alt-take {
+  grid-column: 2 / 4;
+}
+
+.wo-alt-option-row.is-multiline > .wo-alt-read {
+  grid-column: 1 / 4;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-edit-btn {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+}
+
+.wo-alt-option-row.is-editing .wo-alt-edit-btn {
+  visibility: hidden;
+}
+
+.wo-alt-take .wo-alt-option-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Midnight blue: Edit shows, as × does, only while the take is focused or pointed at; tapping the
+ * take's text opens it too (slice U11a). */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-edit-btn {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .wo-alt-edit-btn {
+  display: inline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:hover .wo-alt-edit-btn {
+    display: inline;
+  }
 }
 
   </style>
@@ -35012,8 +35063,8 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) 
   function showAltPopover() {
     setAltMoreOpen(false);
     el('altPopover').classList.remove('wo-hidden');
-    positionAltPopover();
     holdAltWidth();
+    positionAltPopover();
   }
 
   /** What the popover points at: the alternative's word, or the paragraph's badge. */
@@ -35116,7 +35167,15 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) 
     state.altAnchor = anchorEl || null;
     renderAltPopoverContent();
     showAltPopover();
+    openUntouchedCopy(blk);
     autoSizeAllAltTextareas();
+  }
+
+  /** Two identical takes: the second is a copy to rewrite (the Lab's shorter take), so it opens for editing. */
+  function openUntouchedCopy(blk) {
+    if (blk.variants.length !== 2 || normalizeOptionKey(blk.variants[0]) !== normalizeOptionKey(blk.variants[1])) return;
+    var row = el('altOptionsList').querySelectorAll('.wo-alt-option-row')[1];
+    openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
   }
 
   function activateAltOptionInPlace(idx) {
@@ -35148,6 +35207,7 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) 
     if (target.mode === 'block' && !el('altOptionsList').contains(document.activeElement)) renderAltPopoverContent();
     else markShowingTake(activeIdx);
     holdAltWidth();
+    positionAltPopover();
   }
 
   /** Mark the take on the page as showing, and name it on the Keep button. */
@@ -35321,8 +35381,8 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) 
     if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
       autoSizeAllAltTextareas();
     }
-    positionAltPopover();
     holdAltWidth();
+    positionAltPopover();
   }
 
   /**
@@ -35375,6 +35435,7 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) 
     if (isShowing) readShowingTake(read, raw);
     else readOtherTake(read, raw, showingRaw);
     input.classList.add('wo-hidden');
+    read.addEventListener('click', function () { openTakeEditor(body.closest('.wo-alt-option-row'), input); });
     body.appendChild(read);
     body.appendChild(input);
     return body;
@@ -37409,6 +37470,8 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) 
     var tokens = LabView.withAlternative(Core.parseInlineTokens(raw), f.matches[0]);
     if (!tokens) {
       openBlockAltPopover(blk.id);
+      // The writer asked for a take to write: the copy is made here, not by opening the tab (U11a).
+      if (blk.variants.length < 2) writeAnotherVersion();
       return;
     }
     var priorAlts = Core.parseInlineTokens(raw.slice(0, raw.indexOf(f.matches[0]))).filter(function (t) {

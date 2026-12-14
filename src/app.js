@@ -5703,8 +5703,8 @@
   function showAltPopover() {
     setAltMoreOpen(false);
     el('altPopover').classList.remove('wo-hidden');
-    positionAltPopover();
     holdAltWidth();
+    positionAltPopover();
   }
 
   /** What the popover points at: the alternative's word, or the paragraph's badge. */
@@ -5807,7 +5807,15 @@
     state.altAnchor = anchorEl || null;
     renderAltPopoverContent();
     showAltPopover();
+    openUntouchedCopy(blk);
     autoSizeAllAltTextareas();
+  }
+
+  /** Two identical takes: the second is a copy to rewrite (the Lab's shorter take), so it opens for editing. */
+  function openUntouchedCopy(blk) {
+    if (blk.variants.length !== 2 || normalizeOptionKey(blk.variants[0]) !== normalizeOptionKey(blk.variants[1])) return;
+    var row = el('altOptionsList').querySelectorAll('.wo-alt-option-row')[1];
+    openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
   }
 
   function activateAltOptionInPlace(idx) {
@@ -5839,6 +5847,7 @@
     if (target.mode === 'block' && !el('altOptionsList').contains(document.activeElement)) renderAltPopoverContent();
     else markShowingTake(activeIdx);
     holdAltWidth();
+    positionAltPopover();
   }
 
   /** Mark the take on the page as showing, and name it on the Keep button. */
@@ -6012,8 +6021,8 @@
     if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
       autoSizeAllAltTextareas();
     }
-    positionAltPopover();
     holdAltWidth();
+    positionAltPopover();
   }
 
   /**
@@ -6066,6 +6075,7 @@
     if (isShowing) readShowingTake(read, raw);
     else readOtherTake(read, raw, showingRaw);
     input.classList.add('wo-hidden');
+    read.addEventListener('click', function () { openTakeEditor(body.closest('.wo-alt-option-row'), input); });
     body.appendChild(read);
     body.appendChild(input);
     return body;
@@ -8100,6 +8110,8 @@
     var tokens = LabView.withAlternative(Core.parseInlineTokens(raw), f.matches[0]);
     if (!tokens) {
       openBlockAltPopover(blk.id);
+      // The writer asked for a take to write: the copy is made here, not by opening the tab (U11a).
+      if (blk.variants.length < 2) writeAnotherVersion();
       return;
     }
     var priorAlts = Core.parseInlineTokens(raw.slice(0, raw.indexOf(f.matches[0]))).filter(function (t) {

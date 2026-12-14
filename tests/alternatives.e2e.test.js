@@ -549,6 +549,9 @@ test('each paragraph take reads as it will print, its differences marked; Edit o
   assert.ok(!raw.classList.contains('wo-hidden'));
   assert.equal(raw.value, 'Often you stall over one word, and the piece needs it.');
   assert.ok(rows[1].querySelector('.wo-alt-read').classList.contains('wo-hidden'));
+  // Tapping a take's text opens it too: Midnight shows Edit only on a focused take.
+  rows[0].querySelector('.wo-alt-read').click();
+  assert.ok(!rows[0].querySelector('.wo-alt-option-textarea').classList.contains('wo-hidden'));
 });
 
 test('the Sentence tab on a word offers the sentence, made a take only by "Write another version"', function () {
