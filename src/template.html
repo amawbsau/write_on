@@ -545,6 +545,20 @@
               <span id="labYouWeCounts" class="wo-you-we-counts"></span>
             </div>
             <p id="labYouWeText" class="wo-you-we-text"></p>
+            <!-- AI-key options (issue #42, CM11; src/ai-options.js): sent only when the author asks -->
+            <div id="labAiReaders" class="wo-ai-readers">
+              <p class="wo-reader-intro">Ask your AI provider (Settings, AI) to read this draft and its brief as a doubter, or as the brief’s reader. Sent only when you ask. Feedback only: no wording is shown.</p>
+              <div class="wo-ai-readers-actions">
+                <button id="aiScepticBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">A sceptic’s objections</button>
+                <button id="aiPersonaBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">The brief’s reader</button>
+              </div>
+              <p id="aiReadersStatus" class="wo-reader-status" aria-live="polite"></p>
+              <div id="aiReadersBody" class="wo-reader-body wo-hidden">
+                <div id="aiReadersTitle" class="wo-lab-section-title"></div>
+                <p id="aiReadersSaying" class="wo-reader-saying"></p>
+                <ol id="aiReadersList" class="wo-reader-list" aria-labelledby="aiReadersTitle"></ol>
+              </div>
+            </div>
           </div>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
@@ -1110,6 +1124,12 @@
               <input id="ideasTakeInput" class="wo-setting-textarea" type="text" maxlength="200" autocomplete="off" />
               <button id="ideasAddTakeBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add take</button>
             </form>
+            <div id="ideasAiTakes" class="wo-ideas-ai-takes">
+              <button id="ideasAiTakesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">More takes from your AI</button>
+              <p class="wo-ideas-small">Sends the heading’s takes, this draft and its brief to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
+              <p id="ideasAiTakesStatus" class="wo-ideas-small" aria-live="polite"></p>
+              <ul id="ideasAiTakesList" class="wo-shelf-list" aria-label="Takes from your AI"></ul>
+            </div>
           </section>
           <section id="ideasLadder" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabLadder" data-ideas-panel="ladder">
             <p id="ideasLadderNote"></p>
@@ -1813,6 +1833,11 @@
               <label for="settingAiFeedbackOnly">AI gives feedback only</label>
             </div>
             <p id="settingAiFeedbackOnlyNote" class="wo-setting-note">The AI points out and asks, and never offers wording: <code>??</code> gives only offline synonyms, the AI style review keeps its reasons without suggestions, and AI trims show what to cut and why.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingAiSendShelves" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingAiSendShelvesNote" />
+              <label for="settingAiSendShelves">Send the proof shelf and customer words with AI options</label>
+            </div>
+            <p id="settingAiSendShelvesNote" class="wo-setting-note">Off: a sceptic’s objections and the brief’s reader send only the draft and its brief. On: they also send your proof shelf (to the sceptic) and your customer words (to the brief’s reader) to your AI provider above, or to it through Write_On’s server when your key is kept there. Only when you ask.</p>
             <details id="thesaurusSource" class="wo-lab-sources">
               <summary>Offline synonyms: source and licence</summary>
               <p class="wo-setting-note">Offline, <code>??</code> offers Write_On’s own short list first, then synonyms from Open English WordNet 2024 (github.com/globalwordnet/english-wordnet) by the Open English Wordnet team, derived from Princeton WordNet. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Write_On keeps its one-word headwords and up to eight plain synonyms each. They are built into the app, so nothing is sent.</p>

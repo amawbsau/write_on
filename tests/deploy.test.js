@@ -68,7 +68,9 @@ test('Compose runs the server in production behind Caddy, with its keys from a f
   assert.match(server, /WRITE_ON_ORIGIN: https:\/\/\$\{WRITE_ON_DOMAIN/);
   assert.match(server, /path: \$\{WRITE_ON_SECRETS:-\/etc\/write_on\/secrets\.env\}\n\s+required: true/);
   assert.doesNotMatch(server, /ports:/, 'only Caddy is published');
-  assert.match(caddy, /"443:443"/);
+  // Production publishes Caddy on 80 and 443 (tcp and udp); the smoke test moves them to free
+  // high ports through these variables, so the runner's own 80 and 443 never matter (W-ci443).
+  assert.match(caddy, /ports:\n\s+- "\$\{WRITE_ON_HTTP_PORT:-80\}:80"\n\s+- "\$\{WRITE_ON_HTTPS_PORT:-443\}:443"\n\s+- "\$\{WRITE_ON_HTTPS_PORT:-443\}:443\/udp"\n/);
   assert.match(caddy, /condition: service_healthy/);
   assert.match(read('Caddyfile'), /reverse_proxy server:8080/);
 });
@@ -179,6 +181,18 @@ test('the scripts follow COMPOSE_FILE in deploy/.env, and the smoke test runs th
   assert.match(smoke, /traefik:v3\.6\.\d+@sha256:[0-9a-f]{64}/, 'the throwaway Traefik is pinned');
   assert.match(smoke, /--network host/);
   assert.match(smoke, /X-Forwarded-For/, 'it checks a forged client address gets round no rate limit');
+  // The runner's ports 80 and 443 may be taken (W-ci443): Caddy and the throwaway Traefik listen
+  // on free high ports the script picks, every curl goes there, and the default config is still
+  // checked to publish 80 and 443.
+  assert.match(smoke, /^export WRITE_ON_HTTP_PORT="?\$\(free_port\)"? WRITE_ON_HTTPS_PORT="?\$\(free_port\)"?$/m);
+  assert.match(smoke, /--entrypoints\.websecure\.address=:"?\$WRITE_ON_HTTPS_PORT"?/);
+  assert.doesNotMatch(smoke, /address=:443\b/);
+  assert.match(smoke, /^https\(\) \{ curl --connect-to "localhost:443:localhost:\$WRITE_ON_HTTPS_PORT" "\$@"; \}$/m,
+    'https() reaches https://localhost on the chosen port, keeping the name, certificate and Origin the app expects');
+  smoke.split('\n').forEach(function (l) {
+    assert.doesNotMatch(l, /\bcurl\b.*https:\/\/localhost/, 'every request to the app goes through https(): ' + l.trim());
+  });
+  assert.match(smoke, /published 80 and 443/, 'it checks production still publishes 80 and 443');
   assert.match(fs.readFileSync(path.join(ROOT, '.github/workflows/checks.yml'), 'utf8'), /run: sh deploy\/smoke\.sh/);
 });
 
