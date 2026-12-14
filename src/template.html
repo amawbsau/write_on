@@ -57,9 +57,9 @@
           id="docTitleInput"
           class="wo-title-input"
           type="text"
-          value="Untitled"
+          value=""
           aria-label="Document title"
-          placeholder="Document title…"
+          placeholder="Untitled draft"
         />
         <!-- Slice U1: a quiet dot while all is well, words only when the writer should act; the popout says more. -->
         <span class="wo-save-wrap">
@@ -300,6 +300,12 @@
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
+        <!-- WH17: the draft lists, one entry each; folders (WH18) join this list later. -->
+        <nav id="draftsShelves" class="wo-drafts-shelves" aria-label="Draft lists">
+          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
+        </nav>
         <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
       </aside>
 
@@ -330,6 +336,8 @@
         <div id="pageView" class="wo-page-sheet">
           <!-- "Show me" marks the repeated words (slice U8): an overlay drawn over the page, never in the text -->
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
+          <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
+          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Drafts</button></p>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
 
           <!-- Margin notes, by hand (issue #42, CM7): the Lab's findings as ink on the page, in Review -->

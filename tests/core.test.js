@@ -1281,3 +1281,13 @@ test('an Anthropic call asks for 512 tokens unless the caller asks for more (the
   var more = Object.assign({ maxTokens: 1500 }, cfg);
   assert.equal(JSON.parse(Core.buildProviderHttpCall(more, 's', 'u').options.body).max_tokens, 1500);
 });
+
+test('an empty title line (a new draft, WH17) round-trips through the working .md as an empty heading', function () {
+  var doc = Core.createDocument({ blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', ['Hello'])] });
+  var md = Core.serializeWorkingMarkdown(doc);
+  assert.equal(md, '# \n\nHello\n');
+  var back = Core.parseWorkingMarkdown(md, {});
+  assert.deepEqual(back.blocks.map(function (b) { return b.type + ':' + b.variants[0]; }), ['h1:', 'p:Hello']);
+  var joined = Core.parseWorkingMarkdown('Some words\n#\nMore', {});
+  assert.deepEqual(joined.blocks.map(function (b) { return b.type + ':' + b.variants[0]; }), ['p:Some words', 'h1:', 'p:More']);
+});

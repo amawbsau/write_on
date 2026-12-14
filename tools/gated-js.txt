@@ -51,6 +51,7 @@ src/claims.js
 src/commands.js
 src/consistency.js
 src/critic-markup.js
+src/draft-shelf.js
 src/drafts.js
 src/feedback-only.js
 src/find.js
