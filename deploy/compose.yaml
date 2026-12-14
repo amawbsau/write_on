@@ -70,10 +70,12 @@ services:
   caddy:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
+    # 80 and 443 in production. deploy/smoke.sh sets these to free high ports, so CI never
+    # depends on the runner's own 80 and 443 (slice W-ci443); a deploy leaves them unset.
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${WRITE_ON_HTTP_PORT:-80}:80"
+      - "${WRITE_ON_HTTPS_PORT:-443}:443"
+      - "${WRITE_ON_HTTPS_PORT:-443}:443/udp"
     environment:
       WRITE_ON_DOMAIN: ${WRITE_ON_DOMAIN:?set WRITE_ON_DOMAIN in deploy/.env}
     volumes:

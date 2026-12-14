@@ -8,7 +8,10 @@
 # gets round no rate limit. PDF from LaTeX: the compile worker turns a real Tufte handout into a
 # PDF through the built image, refuses \write18, \input{/etc/passwd} and \openout outside its
 # folder, has no network and isn't root. Keys are made here, in a temporary folder, and removed
-# with it. Needs Docker, curl and openssl.
+# with it. Caddy and the throwaway Traefik listen on free high ports picked here, not the
+# runner's 80 and 443, which may be taken; every request reaches https://localhost through them,
+# so the name, the certificate and the Origin are the ones the app expects. Needs Docker, curl,
+# openssl and Node.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -16,6 +19,11 @@ work=$(mktemp -d)
 export WRITE_ON_DOMAIN=localhost
 export WRITE_ON_SECRETS="$work/secrets.env"
 export WRITE_ON_BACKUPS="$work/backups"
+# A TCP port nothing on this machine is listening on.
+free_port() { node -e "var s = require('node:net').createServer().listen(0, function () { console.log(s.address().port); s.close(); })"; }
+export WRITE_ON_HTTP_PORT="$(free_port)" WRITE_ON_HTTPS_PORT="$(free_port)"
+# A request to https://localhost/..., sent to the chosen port.
+https() { curl --connect-to "localhost:443:localhost:$WRITE_ON_HTTPS_PORT" "$@"; }
 traefik_image=traefik:v3.6.25@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d
 compose() { docker compose -p write_on_smoke --project-directory "$here" -f "$here/compose.yaml" "$@"; }
 behind_traefik() { compose -f "$here/compose.traefik.yml" "$@"; }
@@ -54,7 +62,7 @@ invitations() {
 
 wait_healthy() {
   for _ in $(seq 1 30); do
-    if curl -fsk https://localhost/api/health >/dev/null 2>&1; then return 0; fi
+    if https -fsk https://localhost/api/health >/dev/null 2>&1; then return 0; fi
     sleep 2
   done
   compose logs >&2
@@ -66,16 +74,22 @@ wait_healthy() {
 # because the proxy, not the client, says who the client is.
 forged_addresses_limited() {
   for i in $(seq 1 11); do
-    code=$(curl -sk -o /dev/null -w '%{http_code}' -X POST https://localhost/api/auth/signin/begin \
+    code=$(https -sk -o /dev/null -w '%{http_code}' -X POST https://localhost/api/auth/signin/begin \
       -H 'Origin: https://localhost' -H 'X-Write-On: 1' -H 'Content-Type: application/json' \
       -H "X-Forwarded-For: 203.0.113.$i" --data '{}')
   done
   [ "$code" = 429 ] || { echo "smoke: a forged X-Forwarded-For got round the sign-in limit ($code)" >&2; return 1; }
 }
 
+# Production publishes Caddy on 80 and 443 (tcp and udp): only this run moves them.
+published=$(env -u WRITE_ON_HTTP_PORT -u WRITE_ON_HTTPS_PORT docker compose --project-directory "$here" -f "$here/compose.yaml" config --format json |
+  node -e "var c = JSON.parse(require('node:fs').readFileSync(0, 'utf8')); console.log(c.services.caddy.ports.map(function (p) { return p.published + ':' + p.target + '/' + p.protocol; }).sort().join(' '))")
+[ "$published" = "443:443/tcp 443:443/udp 80:80/tcp" ] || { echo "smoke: by default Compose publishes $published, not 80 and 443" >&2; exit 1; }
+echo "smoke: by default Caddy is published 80 and 443, as in production; this run uses $WRITE_ON_HTTP_PORT and $WRITE_ON_HTTPS_PORT"
+
 compose up -d --build --wait
 wait_healthy
-curl -fsk https://localhost/api/health | grep -q '"status":"ok"'
+https -fsk https://localhost/api/health | grep -q '"status":"ok"'
 echo "smoke: healthy over HTTPS"
 
 compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep -q '"ai":"sealed"'
@@ -171,10 +185,10 @@ if behind_traefik config --format json | grep -q '"published"'; then echo "smoke
 echo "smoke: the Traefik overlay runs the server and the compile worker without Caddy, and publishes nothing"
 
 docker run -d --name write_on_smoke_traefik --network host -v /var/run/docker.sock:/var/run/docker.sock:ro "$traefik_image" \
-  --providers.docker=true --providers.docker.exposedbydefault=false --entrypoints.websecure.address=:443 >/dev/null
+  --providers.docker=true --providers.docker.exposedbydefault=false --entrypoints.websecure.address=:"$WRITE_ON_HTTPS_PORT" >/dev/null
 behind_traefik up -d --wait
 wait_healthy || { docker logs write_on_smoke_traefik >&2; exit 1; }
-curl -fsk https://localhost/api/health | grep -q '"status":"ok"'
+https -fsk https://localhost/api/health | grep -q '"status":"ok"'
 behind_traefik logs server | grep '"msg":"listening"' | grep -q '"drafts":"sealed"'
 echo "smoke: healthy over HTTPS behind Traefik, drafts sealed"
 
