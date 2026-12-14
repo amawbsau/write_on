@@ -8400,6 +8400,36 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   transform: translateY(-50%);
 }
 
+/* AI-key options (issue #42, CM11): asked for only when the author chooses. The readers sit
+ * under the Marketing meter; the AI's takes under the author's own on the Headlines tab. */
+.wo-ai-readers {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-ai-readers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wo-ideas-ai-takes {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.wo-ideas-ai-takes > .wo-btn {
+  justify-self: start;
+}
+
+.wo-ideas-ai-takes .wo-ideas-small:empty {
+  display: none;
+}
+
   </style>
 </head>
 <body>
@@ -8928,6 +8958,20 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
               <span id="labYouWeCounts" class="wo-you-we-counts"></span>
             </div>
             <p id="labYouWeText" class="wo-you-we-text"></p>
+            <!-- AI-key options (issue #42, CM11; src/ai-options.js): sent only when the author asks -->
+            <div id="labAiReaders" class="wo-ai-readers">
+              <p class="wo-reader-intro">Ask your AI provider (Settings, AI) to read this draft and its brief as a doubter, or as the brief’s reader. Sent only when you ask. Feedback only: no wording is shown.</p>
+              <div class="wo-ai-readers-actions">
+                <button id="aiScepticBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">A sceptic’s objections</button>
+                <button id="aiPersonaBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">The brief’s reader</button>
+              </div>
+              <p id="aiReadersStatus" class="wo-reader-status" aria-live="polite"></p>
+              <div id="aiReadersBody" class="wo-reader-body wo-hidden">
+                <div id="aiReadersTitle" class="wo-lab-section-title"></div>
+                <p id="aiReadersSaying" class="wo-reader-saying"></p>
+                <ol id="aiReadersList" class="wo-reader-list" aria-labelledby="aiReadersTitle"></ol>
+              </div>
+            </div>
           </div>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
@@ -9493,6 +9537,12 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
               <input id="ideasTakeInput" class="wo-setting-textarea" type="text" maxlength="200" autocomplete="off" />
               <button id="ideasAddTakeBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add take</button>
             </form>
+            <div id="ideasAiTakes" class="wo-ideas-ai-takes">
+              <button id="ideasAiTakesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">More takes from your AI</button>
+              <p class="wo-ideas-small">Sends the heading’s takes, this draft and its brief to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
+              <p id="ideasAiTakesStatus" class="wo-ideas-small" aria-live="polite"></p>
+              <ul id="ideasAiTakesList" class="wo-shelf-list" aria-label="Takes from your AI"></ul>
+            </div>
           </section>
           <section id="ideasLadder" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabLadder" data-ideas-panel="ladder">
             <p id="ideasLadderNote"></p>
@@ -10196,6 +10246,11 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
               <label for="settingAiFeedbackOnly">AI gives feedback only</label>
             </div>
             <p id="settingAiFeedbackOnlyNote" class="wo-setting-note">The AI points out and asks, and never offers wording: <code>??</code> gives only offline synonyms, the AI style review keeps its reasons without suggestions, and AI trims show what to cut and why.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingAiSendShelves" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingAiSendShelvesNote" />
+              <label for="settingAiSendShelves">Send the proof shelf and customer words with AI options</label>
+            </div>
+            <p id="settingAiSendShelvesNote" class="wo-setting-note">Off: a sceptic’s objections and the brief’s reader send only the draft and its brief. On: they also send your proof shelf (to the sceptic) and your customer words (to the brief’s reader) to your AI provider above, or to it through Write_On’s server when your key is kept there. Only when you ask.</p>
             <details id="thesaurusSource" class="wo-lab-sources">
               <summary>Offline synonyms: source and licence</summary>
               <p class="wo-setting-note">Offline, <code>??</code> offers Write_On’s own short list first, then synonyms from Open English WordNet 2024 (github.com/globalwordnet/english-wordnet) by the Open English Wordnet team, derived from Princeton WordNet. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Write_On keeps its one-word headwords and up to eight plain synonyms each. They are built into the app, so nothing is sent.</p>
@@ -28117,6 +28172,218 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
 
 ;
 /*
+ * Write_On's AI-key options (issue #42, CM11)
+ * With an AI key set, the draft's clear writing and marketing checks on, and only when the author
+ * asks each time: more headline takes, a sceptic's objections, and a persona reader's report from
+ * the brief's audience. The draft and its brief are sent; the proof shelf and customer words only
+ * while the author has turned on a separate setting, off by default (`aiSendShelves`, the owner's
+ * "sending is always opt-in"). It follows "AI gives feedback only" (writing help item 13): while
+ * that is on, no headline takes are proposed, and the sceptic and the persona never bring wording
+ * whatever the setting (their answers are read as a reader's report is, src/readers-report.js).
+ * Pure: prompts out, answers in; src/app.js sends them (Core.requestAiText) and shows the results.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_TAKES = 5;
+  var MAX_TAKE_CHARS = 200;
+  var MAX_SHELF_ITEMS = 20;
+
+  var NO_WORDING = 'You give feedback only: questions and observations. Never write replacement wording, rewrites, new sentences or titles for the author.';
+  var SHAPE = 'Return ONLY a JSON object: {"saying":"...","comments":[{"quote":"exact phrase from the draft","comment":"..."}]}.';
+  var QUOTES = 'Give at most five comments, each quoting a short phrase copied exactly, word for word, from the draft.';
+
+  function text(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  /** Whether the author has turned on sending the proof shelf and customer words (off by default). */
+  function sendsShelves(settings) {
+    return Boolean(settings) && settings.aiSendShelves === true;
+  }
+
+  /** The shelves as the prompts take them, or null while the setting is off. */
+  function shelvesFor(settings) {
+    if (!sendsShelves(settings)) return null;
+    var list = function (v) { return Array.isArray(v) ? v.slice(0, MAX_SHELF_ITEMS) : []; };
+    return { proof: list(settings.proofShelf), words: list(settings.customerWords) };
+  }
+
+  var BRIEF_LINES = [
+    ['For', 'audienceLabel'], ['They', 'awarenessLabel'], ['Their problem, in their words', 'problem'],
+    ['The one thing to say', 'oneThing'], ['Proof', 'proof'], ['Call to action', 'callToAction'], ['Tone', 'tone']
+  ];
+
+  /** The brief's filled fields, one per line, for a prompt; '' when it says nothing. */
+  function briefText(brief) {
+    var b = brief || {};
+    return BRIEF_LINES.filter(function (row) { return text(b[row[1]]); })
+      .map(function (row) { return row[0] + ': ' + text(b[row[1]]); }).join('\n');
+  }
+
+  /** Who the persona reader is: the brief's audience, or '' when it names none. */
+  function persona(brief) {
+    return text(brief && brief.audienceLabel);
+  }
+
+  function draftText(paragraphs) {
+    return (paragraphs || []).map(function (p) { return p.text; }).join('\n\n');
+  }
+
+  function userPrompt(ctx, extra) {
+    var parts = [];
+    var brief = briefText(ctx.brief);
+    if (brief) parts.push('The brief:\n' + brief);
+    if (extra) parts.push(extra);
+    parts.push('The draft:\n\n"""\n' + draftText(ctx.paragraphs) + '\n"""');
+    return parts.join('\n\n');
+  }
+
+  function proofLine(e) {
+    var src = text(e && e.source);
+    return '- ' + text(e && e.text) + (src ? ' (' + src + ')' : '');
+  }
+
+  /** The headline prompt: the heading's takes so far, the brief and the draft. */
+  function headlinePrompts(ctx) {
+    var takes = (ctx.takes || []).map(function (t) { return '- ' + t; }).join('\n');
+    return {
+      system: [
+        'You are a headline writer helping the author of a draft in Write_On.',
+        'Offer up to five new takes on the heading: each one line, under 60 characters if it can be, promising the reader a benefit, specific rather than vague, and different from the takes the author already has.',
+        'Make no claim the draft does not support.',
+        'Return ONLY a JSON object: {"takes":["..."]}.'
+      ].join(' '),
+      user: userPrompt(ctx, 'The heading’s takes so far:\n' + takes)
+    };
+  }
+
+  /** The sceptic's prompt; the proof shelf goes with it only when `ctx.shelves` is given. */
+  function scepticPrompts(ctx) {
+    var proof = ctx.shelves && ctx.shelves.proof && ctx.shelves.proof.length ? ctx.shelves.proof : null;
+    var who = persona(ctx.brief);
+    return {
+      system: [
+        'You are a sceptical reader of a draft in Write_On' + (who ? ', reading as: ' + who : '') + '.',
+        NO_WORDING,
+        'First say, in one or two sentences, what would stop you believing or acting on this piece.',
+        'Then raise your objections where a doubtful reader would push back: a claim without proof, a risk not admitted, a cost not answered.',
+        proof ? 'The author’s proof shelf is given; where an item on it answers an objection, say which.' : '',
+        QUOTES,
+        SHAPE
+      ].filter(Boolean).join(' '),
+      user: userPrompt(ctx, proof ? 'The author’s proof shelf:\n' + proof.map(proofLine).join('\n') : '')
+    };
+  }
+
+  /** The persona reader's prompt; customer words go with it only when `ctx.shelves` is given. */
+  function personaPrompts(ctx) {
+    var words = ctx.shelves && ctx.shelves.words && ctx.shelves.words.length ? ctx.shelves.words : null;
+    var b = ctx.brief || {};
+    var aware = text(b.awarenessLabel);
+    return {
+      system: [
+        'You are reading a draft in Write_On as this reader: ' + persona(b) + (aware ? ' (' + aware + ')' : '') + '.',
+        NO_WORDING,
+        'First say, in one or two sentences and in that reader’s voice, what you take from the piece and whether it is for you.',
+        'Then comment where that reader would stop: lost, unconvinced, interested or ready to act.',
+        words ? 'Phrases in this reader’s own words are given; say where the draft speaks or misses their language.' : '',
+        QUOTES,
+        SHAPE
+      ].filter(Boolean).join(' '),
+      user: userPrompt(ctx, words ? 'The reader’s own words:\n' + words.map(function (w) { return '- ' + w; }).join('\n') : '')
+    };
+  }
+
+  function jsonPart(answer) {
+    var s = String(answer || '');
+    var start = s.indexOf('{');
+    var end = s.lastIndexOf('}');
+    return start === -1 || end < start ? '' : s.slice(start, end + 1);
+  }
+
+  function rawTakes(answer) {
+    try {
+      var body = JSON.parse(jsonPart(answer));
+      return body && Array.isArray(body.takes) ? body.takes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** A take as shown: one line, without list marks, wrapping quotes or emphasis. */
+  function cleanTake(value) {
+    return text(value).replace(/\s+/g, ' ').replace(/^(?:[-*•]|\d+[.)])\s*/, '')
+      .replace(/^["“'‘*_#\s]+|["”'’*_\s]+$/g, '').trim();
+  }
+
+  function key(value) {
+    return String(value).toLowerCase();
+  }
+
+  /**
+   * The provider's new takes: up to five, one line each, none the heading already has. While the
+   * author has "AI gives feedback only" on, none are kept: a take is wording. `dropped` counts them.
+   */
+  function headlines(answer, existing, feedbackOnly) {
+    var raw = rawTakes(answer);
+    if (!raw) return null;
+    var seen = {};
+    (existing || []).forEach(function (t) { seen[key(cleanTake(t))] = true; });
+    var takes = raw.map(cleanTake).filter(function (t) {
+      var fresh = t && t.length <= MAX_TAKE_CHARS && !seen[key(t)];
+      if (fresh) seen[key(t)] = true;
+      return fresh;
+    }).slice(0, MAX_TAKES);
+    if (feedbackOnly) return { takes: [], dropped: takes.length };
+    return { takes: takes, dropped: 0 };
+  }
+
+  function plural(n, one) {
+    return n + ' ' + one + (n === 1 ? '' : 's');
+  }
+
+  /** The toast line after asking for takes. */
+  function headlinesNote(res) {
+    if (!res) return 'The AI sent no takes: try again';
+    if (res.dropped) return plural(res.dropped, 'take') + ' left out: AI gives feedback only';
+    if (!res.takes.length) return 'No new takes: the AI’s were ones the heading has';
+    return plural(res.takes.length, 'new take') + ' from your AI: add the ones you like';
+  }
+
+  var LABELS = { sceptic: 'Sceptic’s objections', persona: 'Persona reader' };
+
+  /** The toast line after a sceptic's or persona's report (a pinned report, src/readers-report.js). */
+  function reportNote(kind, report) {
+    if (!report) return 'The AI sent no report: try again';
+    var parts = [LABELS[kind] + ': ' + plural(report.comments.length, 'comment')];
+    if (report.unfound) parts.push(report.unfound + ' left out: their words aren’t in this draft');
+    if (report.wordingCut) parts.push(plural(report.wordingCut, 'suggested wording') + ' cut');
+    return parts.join('. ');
+  }
+
+  var WriteOnAiOptions = {
+    MAX_TAKES: MAX_TAKES,
+    sendsShelves: sendsShelves,
+    shelvesFor: shelvesFor,
+    briefText: briefText,
+    persona: persona,
+    headlinePrompts: headlinePrompts,
+    scepticPrompts: scepticPrompts,
+    personaPrompts: personaPrompts,
+    headlines: headlines,
+    headlinesNote: headlinesNote,
+    reportNote: reportNote
+  };
+
+  root.WriteOnAiOptions = WriteOnAiOptions;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAiOptions;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On AI keys
  * Stored AI keys and the relay, as the page uses them on the hosted app (docs/adr/0006, decision 7;
  * slice W6). Signed in there, a person may keep a provider key on Write_On's server, encrypted;
@@ -28494,6 +28761,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var ReadersReport = globalThis.WriteOnReadersReport;
+  var AiOptions = globalThis.WriteOnAiOptions;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
@@ -28575,6 +28843,8 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       snapshotKeepDays: 0,
       // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
       aiFeedbackOnly: false,
+      // AI options (issue #42, CM11): the proof shelf and customer words are sent only once turned on.
+      aiSendShelves: false,
       // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
       skimView: false,
       // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
@@ -28641,6 +28911,8 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     readerReport: null, // the last reader's report, { docId, saying, comments } (not stored)
     readerAsking: false,
+    aiReaders: null, // the last sceptic's or persona's report, { docId, kind, saying, comments } (not stored)
+    aiAsking: false,
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -28959,6 +29231,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
+    state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.skimView = state.settings.skimView === true;
     state.settings.reviewNotes = MarginNotes.style(state.settings.reviewNotes);
     state.settings.reviewPen = MarginNotes.pen(state.settings.reviewPen);
@@ -36571,6 +36844,180 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return report;
   }
 
+  /* --------------------------------------------------------------------------
+   * AI-key options (issue #42, CM11; src/ai-options.js): more headline takes, a sceptic's
+   * objections and the brief's reader. Each is sent only when the author asks, only while the
+   * draft has the checks on and an AI provider is set up; the draft's shown words and its brief
+   * go, and the proof shelf and customer words only while Settings, AI says to send them. Answers
+   * are kept for this session only, never stored; nothing joins the draft until the author adds it.
+   * ------------------------------------------------------------------------*/
+
+  var aiTakes = { blockId: null, takes: [], asking: false };
+  var TAKES_FEEDBACK_ONLY = 'AI gives feedback only is on (Settings, AI), so the AI proposes no takes.';
+
+  function aiParams(maxTokens) {
+    return {
+      provider: state.settings.provider,
+      apiKey: aiKeyParam(),
+      model: state.settings.model,
+      baseUrl: state.settings.baseUrl,
+      maxTokens: maxTokens
+    };
+  }
+
+  /** The brief as the AI options read it, or null while the draft has the checks off. */
+  function aiBrief() {
+    return Brief.forChecks(ensureDocMeta(activeDoc()));
+  }
+
+  function aiTakeItem(text) {
+    var li = document.createElement('li');
+    li.className = 'wo-shelf-item';
+    var span = document.createElement('span');
+    span.textContent = text;
+    var add = ideaButton('Add as a take', 'wo-btn-ghost wo-btn-xs', function () {
+      addTake(text);
+      aiTakes.takes = aiTakes.takes.filter(function (t) { return t !== text; });
+      renderWorkshop();
+    });
+    add.setAttribute('aria-label', 'Add “' + text + '” as a take');
+    li.appendChild(span);
+    li.appendChild(add);
+    return li;
+  }
+
+  /** The AI's takes for this heading, each to add; while feedback only is on, it says why there are none. */
+  function renderAiTakes(blk) {
+    var list = el('ideasAiTakesList');
+    list.innerHTML = '';
+    var off = FeedbackOnly.isOn(state.settings);
+    el('ideasAiTakesBtn').disabled = off || aiTakes.asking;
+    var status = el('ideasAiTakesStatus');
+    if (off) {
+      status.textContent = TAKES_FEEDBACK_ONLY;
+      return;
+    }
+    if (status.textContent === TAKES_FEEDBACK_ONLY) status.textContent = '';
+    if (aiTakes.blockId !== blk.id) return;
+    aiTakes.takes.forEach(function (t) { list.appendChild(aiTakeItem(t)); });
+  }
+
+  /** Runs `ask`, as { value } or, when it throws, { failed: its message }. */
+  async function aiAttempt(ask) {
+    try {
+      return { value: await ask(), failed: '' };
+    } catch (err) {
+      return { value: null, failed: (err && err.message) || 'error' };
+    }
+  }
+
+  function aiTakesOpen(blk, brief) {
+    return Boolean(blk && brief) && !aiTakes.asking && !FeedbackOnly.isOn(state.settings);
+  }
+
+  /** Ask the author's AI provider for more takes on the workshop's heading. */
+  async function askAiTakes() {
+    var blk = workshopBlock();
+    var brief = aiBrief();
+    if (!aiTakesOpen(blk, brief)) return null;
+    if (!aiReady()) {
+      el('ideasAiTakesStatus').textContent = 'Choose an AI provider and its key in Settings, AI: the takes come from your provider.';
+      return null;
+    }
+    var existing = blk.variants.map(function (v) { return Core.resolveInlineClean(v); });
+    var prompt = AiOptions.headlinePrompts({ takes: existing, brief: brief, paragraphs: plainParagraphs(activeDoc()) });
+    aiTakes.asking = true;
+    renderWorkshop();
+    el('ideasAiTakesStatus').textContent = 'Asking your AI provider…';
+    var got = await aiAttempt(async function () {
+      return AiOptions.headlines(await Core.requestAiText(aiParams(600), prompt.system, prompt.user, aiTransport()),
+        existing, FeedbackOnly.isOn(state.settings));
+    });
+    var res = got.value;
+    var failed = got.failed;
+    aiTakes.asking = false;
+    if (res) Object.assign(aiTakes, { blockId: blk.id, takes: res.takes });
+    el('ideasAiTakesStatus').textContent = '';
+    renderWorkshop();
+    showToast(failed ? 'The AI didn’t answer (' + failed + ')' : AiOptions.headlinesNote(res));
+    return res;
+  }
+
+  var AI_READER_TITLES = { sceptic: 'A sceptic’s objections', persona: 'The brief’s reader: ' };
+
+  /** The sceptic's or persona's report on the active draft, found again in the draft as it is now. */
+  function renderAiReaders() {
+    var doc = activeDoc();
+    var r = state.aiReaders;
+    var mine = Boolean(doc && r && r.docId === doc.id);
+    var who = AiOptions.persona(aiBrief());
+    el('aiPersonaBtn').textContent = who ? 'Read as: ' + who : 'The brief’s reader';
+    el('aiScepticBtn').disabled = state.aiAsking;
+    el('aiPersonaBtn').disabled = state.aiAsking;
+    el('aiReadersBody').classList.toggle('wo-hidden', !mine);
+    var list = el('aiReadersList');
+    list.innerHTML = '';
+    if (!mine) return;
+    var placed = ReadersReport.place(r.comments, plainParagraphs(doc));
+    el('aiReadersTitle').textContent = AI_READER_TITLES[r.kind] + (r.kind === 'persona' ? r.persona : '');
+    el('aiReadersSaying').textContent = r.saying;
+    placed.comments.forEach(function (c) { list.appendChild(readerItem(c)); });
+  }
+
+  function aiReaderPrompts(kind, brief, paragraphs) {
+    var shelves = AiOptions.shelvesFor(state.settings);
+    var ctx = { brief: brief, paragraphs: paragraphs, shelves: shelves };
+    return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
+  }
+
+  function aiReaderBlocked(kind, brief) {
+    if (!aiReady()) return 'Choose an AI provider and its key in Settings, AI: the report comes from your provider.';
+    if (kind === 'persona' && !AiOptions.persona(brief)) return 'Say who it’s for in the brief first: the reader reads as them.';
+    return '';
+  }
+
+  /** The provider's report for `prompt`, read as a reader's report is: pinned, wording cut; null when it sent none. */
+  async function fetchAiReport(prompt, paragraphs) {
+    var parsed = ReadersReport.parse(await Core.requestAiText(aiParams(1500), prompt.system, prompt.user, aiTransport()));
+    if (!parsed) return null;
+    var clean = FeedbackOnly.report(parsed);
+    var report = ReadersReport.pin(clean, paragraphs);
+    report.wordingCut += clean.dropped;
+    return report;
+  }
+
+  /** Ask the author's AI provider to read the active draft as a sceptic or as the brief's reader. */
+  async function askAiReader(kind) {
+    var doc = activeDoc();
+    var brief = aiBrief();
+    if (!doc || !brief || state.aiAsking) return null;
+    var blocked = aiReaderBlocked(kind, brief);
+    el('aiReadersStatus').textContent = blocked;
+    if (blocked) return null;
+    var paragraphs = plainParagraphs(doc);
+    var prompt = aiReaderPrompts(kind, brief, paragraphs);
+    state.aiAsking = true;
+    renderAiReaders();
+    el('aiReadersStatus').textContent = 'Asking your AI provider…';
+    var got = await aiAttempt(function () { return fetchAiReport(prompt, paragraphs); });
+    var report = got.value;
+    var failed = got.failed;
+    state.aiAsking = false;
+    if (report) {
+      state.aiReaders = { docId: doc.id, kind: kind, persona: AiOptions.persona(brief), saying: report.saying, comments: report.comments };
+    }
+    el('aiReadersStatus').textContent = '';
+    renderAiReaders();
+    showToast(failed ? 'The AI didn’t answer (' + failed + '): the report is as it was' : AiOptions.reportNote(kind, report));
+    return report;
+  }
+
+  function wireAiOptions() {
+    el('ideasAiTakesBtn').addEventListener('click', askAiTakes);
+    el('aiScepticBtn').addEventListener('click', function () { askAiReader('sceptic'); });
+    el('aiPersonaBtn').addEventListener('click', function () { askAiReader('persona'); });
+  }
+
   /** The palette's "Reader's report": the Lab opens at the fold, and the report is asked for. */
   function openReadersReport() {
     if (!state.labOpen) toggleLabDrawer(true);
@@ -36737,6 +37184,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     list.classList.toggle('wo-hidden', rows.length === 0);
     renderBackedClaims(meta, on);
     renderYouWeMeter(on);
+    if (on) renderAiReaders();
     el('labIdeasBtn').classList.toggle('wo-hidden', !on);
   }
 
@@ -36962,6 +37410,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     body.innerHTML = '';
     el('ideasTakesWrap').classList.toggle('wo-hidden', !blk);
     el('ideasTakeForm').classList.toggle('wo-hidden', !blk);
+    el('ideasAiTakes').classList.toggle('wo-hidden', !blk);
     if (!blk) {
       el('ideasWorkshopNote').textContent = 'Add a heading to the draft first: the workshop works on its takes.';
       return;
@@ -36970,6 +37419,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     var rows = PromptCards.takes(clean, blk.activeVariant, { claims: takeHasClaim });
     el('ideasWorkshopNote').textContent = PromptCards.workshopNote(rows.length);
     rows.forEach(function (r, i) { body.appendChild(takeRow(r, i)); });
+    renderAiTakes(blk);
   }
 
   function headingChanged(blk) {
@@ -37285,6 +37735,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       ev.preventDefault();
       if (addTake(el('ideasTakeInput').value)) el('ideasTakeInput').value = '';
     });
+    wireAiOptions();
     wireShelves();
   }
 
@@ -41181,6 +41632,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
+    el('settingAiSendShelves').checked = state.settings.aiSendShelves;
     el('settingSkimView').checked = state.settings.skimView;
     el('settingReviewNotes').value = state.settings.reviewNotes;
     el('settingReviewPen').value = state.settings.reviewPen;
@@ -42397,6 +42849,10 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     });
     el('settingAiFeedbackOnly').addEventListener('change', function (e) {
       state.settings.aiFeedbackOnly = e.target.checked;
+      saveSettings();
+    });
+    el('settingAiSendShelves').addEventListener('change', function (e) {
+      state.settings.aiSendShelves = e.target.checked;
       saveSettings();
     });
     el('settingSkimView').addEventListener('change', function (e) {
@@ -44188,6 +44644,8 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     runCommand: runCommand,
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,
+    askAiTakes: askAiTakes,
+    askAiReader: askAiReader,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
