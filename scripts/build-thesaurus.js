@@ -22,8 +22,11 @@
  * marked with a trailing "*", so it is never offered inflected.
  *
  * The data is one string: entries joined by "|", an entry is the headword and its groups joined
- * by "/", a group is its part of speech (n, v, a, r) followed by its synonyms joined by ",".
- *   frequently/roften,oftentimes,oft|word/nnews,intelligence,tidings/vphrase,articulate
+ * by "/", a group is its part of speech (n, v, a, r) followed by its synonyms joined by ",". A ";"
+ * in a group ends its first sense's synonyms (none before it when the first sense has none of its
+ * own); a group without one is all first sense. The lookup offers every synonym either way; Echo
+ * Radar's chips offer only the first sense's (issue #21, slice DR11).
+ *   frequently/roften,oftentimes,oft|word/nnews,intelligence;tidings/vphrase,articulate
  */
 
 var fs = require('fs');
@@ -115,12 +118,16 @@ function irregularWords(model) {
   return out;
 }
 
-/** The synonyms of one entry, in its sense order, filtered, deduplicated and marked. */
+/**
+ * The synonyms of one entry, in its sense order, filtered, deduplicated and marked; `first` is how
+ * many of them come from its first sense.
+ */
 function synonymsOf(entry, model, lists) {
   var seen = Object.create(null);
   seen[entry.lemma] = true;
   var out = [];
-  entry.synsets.forEach(function (synsetId) {
+  var first = 0;
+  entry.synsets.forEach(function (synsetId, at) {
     (model.synsets[synsetId] || []).forEach(function (member) {
       var syn = model.entries[member];
       if (!syn || seen[syn.lemma] || !keepSynonym(syn.lemma, lists.common)) return;
@@ -128,8 +135,9 @@ function synonymsOf(entry, model, lists) {
       var mark = irregular(syn) || lists.irregular[syn.pos + ':' + inflectedWord(syn.lemma, syn.pos)];
       out.push(syn.lemma + (mark ? '*' : ''));
     });
+    if (at === 0) first = out.length;
   });
-  return out;
+  return { words: out, first: first };
 }
 
 /** The words that may be a synonym's: one-word headwords that are in the frequency list. */
@@ -144,14 +152,23 @@ function commonWords(model, frequent) {
   return common;
 }
 
-/** headword → [{ pos, senses, synonyms }], for every one-word headword with a synonym. */
+/**
+ * headword → [{ pos, senses, synonyms, first }], for every one-word headword with a synonym.
+ * `first` counts the synonyms from the part of speech's first sense: its first entry's first
+ * synset (none when that entry has no synonyms of its own).
+ */
 function buildEntries(model, frequent) {
   var lists = { common: commonWords(model, frequent), irregular: irregularWords(model) };
   var byWord = Object.create(null);
+  var met = Object.create(null);
   model.order.forEach(function (id) {
     var entry = model.entries[id];
     if (!ONE_WORD.test(entry.lemma)) return;
-    var synonyms = synonymsOf(entry, model, lists);
+    var key = entry.pos + ':' + entry.lemma;
+    var firstEntry = !met[key];
+    met[key] = true;
+    var found = synonymsOf(entry, model, lists);
+    var synonyms = found.words;
     if (!synonyms.length) return;
     var groups = byWord[entry.lemma] || (byWord[entry.lemma] = []);
     var same = groups.filter(function (g) { return g.pos === entry.pos; })[0];
@@ -159,10 +176,17 @@ function buildEntries(model, frequent) {
       same.senses += entry.synsets.length;
       synonyms.forEach(function (s) { if (same.synonyms.indexOf(s) === -1) same.synonyms.push(s); });
     } else {
-      groups.push({ pos: entry.pos, senses: entry.synsets.length, synonyms: synonyms });
+      groups.push({ pos: entry.pos, senses: entry.synsets.length, synonyms: synonyms, first: firstEntry ? found.first : 0 });
     }
   });
   return byWord;
+}
+
+/** A group's kept synonyms, a ";" after the first sense's when later senses follow. */
+function groupText(pos, kept, first) {
+  var cut = Math.min(first || 0, kept.length);
+  if (cut === kept.length) return pos + kept.join(',');
+  return pos + kept.slice(0, cut).join(',') + ';' + kept.slice(cut).join(',');
 }
 
 /** One entry: its groups by senses (most first, then n, v, a, r), capped as described above. */
@@ -173,7 +197,7 @@ function serializeEntry(word, groups) {
   }).map(function (g) {
     var kept = g.synonyms.slice(0, Math.max(TOTAL_LIMIT - used, GROUP_FLOOR));
     used += kept.length;
-    return g.pos + kept.join(',');
+    return groupText(g.pos, kept, g.first);
   });
   return [word].concat(parts).join('/');
 }

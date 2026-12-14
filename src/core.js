@@ -2516,6 +2516,21 @@
     };
   }
 
+  /**
+   * Echo Radar's "+ Take" chips (issue #21, slice DR11): the hand-written list for the word, then
+   * only the first sense of its part of speech in its sentence (contextText marks the word with
+   * <<…>>), in the word's case; none when nothing fits. ?? keeps every sense.
+   */
+  function suggestEchoTakes(word, contextText) {
+    var clean = String(word || '').trim();
+    var lower = clean.toLowerCase();
+    if (!clean) return [];
+    var hint = Thesaurus.posHint(lower, contextText);
+    var found = (lookupOfflineWordSynonyms(lower) || []).concat(Thesaurus.shared().firstSense(lower, hint));
+    var alts = found.map(function (w) { return matchCase(clean, w); });
+    return filterDistinctAlternatives(alts, clean, [], 3);
+  }
+
   function parseJsonArrayFromLlm(rawText) {
     var str = String(rawText || '').trim();
     var fence = str.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -3318,6 +3333,7 @@
     inferAlternativeLevel: inferAlternativeLevel,
     buildAlternativeContext: buildAlternativeContext,
     suggestOfflineAlternatives: suggestOfflineAlternatives,
+    suggestEchoTakes: suggestEchoTakes,
     PROVIDER_MODEL_PRESETS: PROVIDER_MODEL_PRESETS,
     normalizeModelAlias: normalizeModelAlias,
     fetchProviderModels: fetchProviderModels,

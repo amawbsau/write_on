@@ -935,8 +935,57 @@
     only: 1, than: 1, then: 1, also: 1, your: 1, you: 1, make: 1, makes: 1, just: 1,
     very: 1, much: 1, most: 1, over: 1, here: 1, each: 1, every: 1, because: 1, between: 1,
     things: 1, thing: 1, even: 1, like: 1, right: 1, good: 1, want: 1, need: 1, know: 1,
-    don: 1, doesn: 1, isn: 1, aren: 1, aren_t: 1, can: 1
+    don: 1, doesn: 1, isn: 1, aren: 1, aren_t: 1, can: 1,
+    // Function words the list above missed (issue #21, slice DR11): no echo worth a change.
+    without: 1, within: 1, through: 1, throughout: 1, across: 1, around: 1, against: 1, among: 1,
+    along: 1, upon: 1, onto: 1, until: 1, unless: 1, though: 1, although: 1, whether: 1,
+    either: 1, neither: 1, these: 1, those: 1, other: 1, another: 1, being: 1, does: 1, done: 1,
+    still: 1, ever: 1, never: 1, always: 1, many: 1, almost: 1, rather: 1, quite: 1, perhaps: 1,
+    might: 1, must: 1, shall: 1, itself: 1, myself: 1, yourself: 1, ourselves: 1, themselves: 1,
+    himself: 1, herself: 1, toward: 1, towards: 1, below: 1, above: 1, under: 1, behind: 1,
+    beyond: 1, before: 1, after: 1, during: 1, since: 1, whose: 1, both: 1, same: 1, once: 1
   };
+
+  // Number words, cardinal and ordinal, of four letters or more: a count is no echo (slice DR11).
+  var ECHO_NUMBER_WORD = new RegExp('^(?:(?:four|five|nine|ten|three|seven|eight|eleven|twelve|' +
+    '(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|' +
+    'hundred|thousand|million|billion|dozen)(?:th|s)?|first|second|third|fifth|eighth|ninth|twelfth|' +
+    '(?:twen|thir|for|fif|six|seven|eigh|nine)tieth)$');
+
+  /** Whether an occurrence of a word could be an echo worth acting on: not short, a function word or a number. */
+  function echoable(low) {
+    return low.length >= 4 && !ECHO_STOPWORDS[low] && !ECHO_NUMBER_WORD.test(low);
+  }
+
+  /** A heading's words echo nothing: a heading names what the text under it says again. */
+  function isHeading(block) {
+    return /^h[1-3]$/.test(block.type || '');
+  }
+
+  /** The words of a sentence, a hyphenated word as one ("twenty-five"). */
+  function sentenceWords(sent) {
+    return sent.match(/[A-Za-z']+(?:-[A-Za-z']+)*/g) || [];
+  }
+
+  /** The sentence before a word, the word marked <<…>>, for the part-of-speech hint. */
+  function wordInContext(words, at) {
+    return words.slice(0, at).join(' ') + ' <<' + words[at] + '>>';
+  }
+
+  /** Echo Radar's chips for a word: Core's first-sense takes, or none without Core. */
+  function echoTakes(Core, word, context) {
+    return Core && typeof Core.suggestEchoTakes === 'function' ? Core.suggestEchoTakes(word, context) : [];
+  }
+
+  /**
+   * Whether two uses of a word are an echo: within the window, not a deliberate repeat opening two
+   * sentences of a paragraph, and neither in a heading.
+   */
+  function isEchoPair(prev, cur, win) {
+    var dist = cur.globalPos - prev.globalPos;
+    var isIntentionalAnaphora = prev.posInSent === 0 && cur.posInSent === 0 && prev.blockId === cur.blockId;
+    return dist >= 3 && dist <= win && !isIntentionalAnaphora && !prev.heading && !cur.heading;
+  }
 
   function analyzeEchoRadar(doc, windowWords, Core) {
     var win = Math.max(15, Number(windowWords) || 60);
@@ -947,16 +996,18 @@
     blocks.forEach(function (b) {
       var sents = splitSentencesSimple(withoutQuotes(b.plain));
       sents.forEach(function (sent, sentIdx) {
-        var words = sent.match(/[A-Za-z']+/g) || [];
+        var words = sentenceWords(sent);
         for (var wi = 0; wi < words.length; wi += 1) {
           var rawW = words[wi];
           var low = rawW.toLowerCase().replace(/^'+|'+$/g, '');
           globalPos += 1;
-          if (low.length < 4 || ECHO_STOPWORDS[low]) continue;
+          if (rawW.indexOf('-') !== -1 || !echoable(low)) continue;
           occurrences.push({
             word: rawW,
             stem: low,
             blockId: b.id,
+            heading: isHeading(b),
+            context: wordInContext(words, wi),
             sentIdx: sentIdx,
             posInSent: wi,
             globalPos: globalPos
@@ -972,28 +1023,18 @@
     for (var i = 0; i < occurrences.length; i += 1) {
       var cur = occurrences[i];
       var prev = lastByStem[cur.stem];
-      if (prev) {
-        var dist = cur.globalPos - prev.globalPos;
-        var isIntentionalAnaphora = prev.posInSent === 0 && cur.posInSent === 0 && prev.blockId === cur.blockId;
-        if (dist >= 3 && dist <= win && !isIntentionalAnaphora) {
-          var pairKey = cur.stem + ':' + prev.globalPos + ':' + cur.globalPos;
-          if (!seenPair[pairKey]) {
-            seenPair[pairKey] = true;
-            var sugs =
-              Core && typeof Core.suggestOfflineAlternatives === 'function'
-                ? Core.suggestOfflineAlternatives(cur.word, '', '').alternatives
-                : [];
-            echoes.push({
-              id: nextId('echo'),
-              word: cur.word,
-              stem: cur.stem,
-              firstBlockId: prev.blockId,
-              secondBlockId: cur.blockId,
-              distanceWords: dist,
-              suggestions: sugs
-            });
-          }
-        }
+      var pairKey = prev ? cur.stem + ':' + prev.globalPos + ':' + cur.globalPos : '';
+      if (prev && isEchoPair(prev, cur, win) && !seenPair[pairKey]) {
+        seenPair[pairKey] = true;
+        echoes.push({
+          id: nextId('echo'),
+          word: cur.word,
+          stem: cur.stem,
+          firstBlockId: prev.blockId,
+          secondBlockId: cur.blockId,
+          distanceWords: cur.globalPos - prev.globalPos,
+          suggestions: echoTakes(Core, cur.word, cur.context)
+        });
       }
       lastByStem[cur.stem] = cur;
     }

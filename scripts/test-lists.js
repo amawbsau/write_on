@@ -15,6 +15,8 @@ var UNIT = [
   'tests/find.test.js',
   'tests/alternatives.test.js',
   'tests/thesaurus.test.js',
+  'tests/build-thesaurus.test.js',
+  'tests/echo-radar.test.js',
   'tests/settings-view.test.js',
   'tests/lab-view.test.js',
   'tests/lab-trust.test.js',
