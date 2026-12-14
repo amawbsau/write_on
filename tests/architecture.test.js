@@ -78,6 +78,7 @@ var LOGIC_MODULES = {
   'src/readers-report.js': [],
   'src/ai-options.js': [],
   'src/ai-keys.js': [], // the API client is passed in (the hosted app's stored AI keys and relay, ADR 0006)
+  'src/storage-words.js': [],
   'src/latex-bundle.js': [], // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
   'electron/navigation.js': [],
   'electron/window-options.js': []

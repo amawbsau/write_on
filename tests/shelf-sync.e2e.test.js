@@ -66,7 +66,7 @@ test('signed in, the shelves go to the account with the drafts, and nothing else
   assert.equal(settings(ctx).jargonGlossary[0].term, 'MVHR', 'the glossary is kept here');
   assert.equal(JSON.stringify(server.calls).indexOf('MVHR'), -1, 'and stays on this device');
   assert.equal(settings(ctx).aiSendShelves, false, 'syncing doesn\'t turn on sending the shelves to an AI provider');
-  assert.match(ctx.doc.getElementById('accountSyncStatus').textContent, /^Drafts synced at \d\d:\d\d\.$/);
+  assert.match(ctx.doc.getElementById('accountSyncedAt').textContent, /^ · synced at \d\d:\d\d$/);
   var book = JSON.parse(ctx.win.localStorage.getItem('writeon_sync_v1'));
   assert.equal(book.u1.shelves.head, server.shelves.head);
 

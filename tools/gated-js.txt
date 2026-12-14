@@ -90,6 +90,7 @@ src/snapshots.js
 src/sprints.js
 src/starter.js
 src/storage-policy.js
+src/storage-words.js
 src/sync.js
 src/tags.js
 src/thesaurus-data.js
