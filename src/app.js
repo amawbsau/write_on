@@ -2950,10 +2950,8 @@
     return span;
   }
 
-  function draftRow(r, shelf, folders) {
-    var current = r.id === state.activeDocId;
-    var row = document.createElement('div');
-    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+  /** A row's main button: opens the draft; shows its title, marks, first line, words and tags. */
+  function draftRowButton(r, current) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'wo-draft-select';
@@ -2971,7 +2969,14 @@
       switchDraft(r.id);
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
-    row.appendChild(btn);
+    return btn;
+  }
+
+  function draftRow(r, shelf, folders) {
+    var current = r.id === state.activeDocId;
+    var row = document.createElement('div');
+    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+    row.appendChild(draftRowButton(r, current));
     if (folders.length) row.appendChild(folderPicker(r, folders));
     var tagBtn = rowAction('#', 'Tags for ' + r.title, function () { toggleRowTags(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act');
     tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
