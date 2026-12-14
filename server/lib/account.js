@@ -55,11 +55,17 @@ function* draftChunks(drafts, userId, summary) {
   yield ']}';
 }
 
+/** The goals as exported: { goals, updatedAt }, or null when none is kept. */
+function goalsExport(kept) {
+  return kept.goals === null ? null : kept;
+}
+
 function createAccount(options) {
   var db = options.db;
   var drafts = options.drafts;
   var shelves = options.shelves;
   var aiChoice = options.aiChoice;
+  var goals = options.goals;
   var log = options.log;
   var clock = options.clock || Date.now;
   var q = {};
@@ -110,7 +116,7 @@ function createAccount(options) {
       log.info('account deleted', { userId: user.id });
       return { deleted: true };
     },
-    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves and the AI choice (each null when none). */
+    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves, the AI choice and the goals (each null when none). */
     exportChunks: function* (user) {
       var list = drafts.list(user.id);
       yield '{"format":"write_on-export","version":1,"exportedAt":' + JSON.stringify(iso(clock())) + ',"user":' + JSON.stringify({ name: user.name }) + ',"drafts":[';
@@ -119,7 +125,8 @@ function createAccount(options) {
         yield* draftChunks(drafts, user.id, list[i]);
       }
       var choice = aiChoice.read(user.id);
-      yield '],"shelves":' + JSON.stringify(shelves.read(user.id).shelves) + ',"aiChoice":' + JSON.stringify(choice.provider === null ? null : choice) + '}';
+      yield '],"shelves":' + JSON.stringify(shelves.read(user.id).shelves) + ',"aiChoice":' + JSON.stringify(choice.provider === null ? null : choice) +
+        ',"goals":' + JSON.stringify(goalsExport(goals.read(user.id))) + '}';
       log.info('drafts exported', { userId: user.id, drafts: list.length });
     },
     /** Every invitation, newest first: its state and who made and used it, never a token. */

@@ -11,6 +11,8 @@
 // The author's shelves (CM12): `shelves` is the account's record ({ shelves, head, updatedAt }).
 // The AI choice (W11): `aiChoice` is the account's provider and model ({ provider, model, updatedAt },
 // all null when none is kept); only the hosted page's providers and nothing but those two fields.
+// Goals & habits (W12a): `goals` is the account's record ({ goals, updatedAt }, both null when none
+// is kept); a save takes `{ goals }` with only the goals' fields (server/README.md, "Goals & habits").
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -32,6 +34,7 @@ function fakeServer(user) {
   // The account's shelves (server/README.md, "The shelves"): one record, saved on its version.
   s.shelves = { shelves: null, head: null, updatedAt: null };
   s.aiChoice = { provider: null, model: null, updatedAt: null };
+  s.goals = { goals: null, updatedAt: null };
   s.save = function (body) {
     var d = s.drafts[body.id];
     if (body.id && !d) return [404, { error: 'not_found' }];
@@ -105,6 +108,17 @@ function fakeServer(user) {
       if (typeof body.model !== 'string' || body.model.length > 200) return [400, { error: 'bad_model' }];
       s.aiChoice = { provider: body.provider, model: body.model, updatedAt: s.clock };
       return [200, Object.assign({}, s.aiChoice)];
+    },
+    'GET /api/settings/goals': function () { return [200, JSON.parse(JSON.stringify(s.goals))]; },
+    'PUT /api/settings/goals': function (body) {
+      var known = ['dailyGoal', 'goalBar', 'goalConfetti', 'chainCalendar', 'chainRestDays', 'chainFreezes', 'chainBy',
+        'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
+      var goals = body.goals;
+      var bad = Object.keys(body).join() !== 'goals' || !goals || typeof goals !== 'object' ||
+        Object.keys(goals).some(function (f) { return known.indexOf(f) === -1; });
+      if (bad) return [400, { error: 'bad_goals' }];
+      s.goals = { goals: JSON.parse(JSON.stringify(goals)), updatedAt: s.clock };
+      return [200, JSON.parse(JSON.stringify(s.goals))];
     },
     'GET /api/ai-keys': function () {
       return [200, { keys: Object.keys(s.aiKeys).sort().map(function (p) { return { provider: p, savedAt: s.aiKeys[p].savedAt }; }) }];
