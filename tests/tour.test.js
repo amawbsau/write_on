@@ -169,3 +169,19 @@ test('place goes beside a tall control, picks the roomiest side when none fits, 
   var shifted = Tour.place(card, null, { left: 0, top: 300, width: 390, height: 400 });
   assert.ok(shifted.top >= 300 && shifted.top + 200 <= 700, 'inside what the keyboard leaves');
 });
+
+test('place keeps the card clear of a keep-out area, such as Windows\' caption buttons over the title bar (slice T3)', function () {
+  var b = { left: 0, top: 0, width: 1280, height: 860 };
+  var card = { width: 340, height: 152 };
+  var caption = rect(1167, 0, 113, 52);
+  var tools = rect(900, 10, 160, 28); // Tools and File, in the title-bar toolbar, left of the buttons
+  var pos = Tour.place(card, tools, b, caption);
+  assert.ok(!overlaps(pos, card, caption), 'under the caption buttons, not over them ' + JSON.stringify(pos));
+  assert.ok(!overlaps(pos, card, tools), 'off its control');
+  assert.ok(inside(pos, card, b), 'inside the window');
+  assert.equal(pos.side, 'below');
+  assert.equal(pos.top, 52 + 8, 'just below the caption buttons');
+  var title = rect(100, 10, 300, 28); // far from the buttons: placed as without one
+  assert.deepEqual(Tour.place(card, title, b, caption), Tour.place(card, title, b));
+  assert.deepEqual(Tour.place(card, null, b, caption), Tour.place(card, null, b), 'the page: at the foot, nowhere near');
+});

@@ -31259,12 +31259,22 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return SIDES.reduce(function (best, side) { return room[side] - need[side] > room[best] - need[best] ? side : best; }, SIDES[0]);
   }
 
+  function hits(pos, card, area) {
+    return pos.left < area.right && pos.left + card.width > area.left && pos.top < area.bottom && pos.top + card.height > area.top;
+  }
+
+  /** Moved down out of `avoid` (Windows' caption buttons, over the title bar) when it would sit under it. */
+  function clearOf(pos, card, avoid, bounds) {
+    if (!avoid || !hits(pos, card, avoid)) return pos;
+    return inBounds({ left: pos.left, top: avoid.bottom + MARGIN, side: pos.side }, card, bounds);
+  }
+
   /**
    * Where the card goes: below, above, right or left of the control's rect, the first with room,
-   * clamped inside `bounds` (the viewport, or what the on-screen keyboard leaves of it). With no
-   * control (the page), centred at the foot.
+   * clamped inside `bounds` (the viewport, or what the on-screen keyboard leaves of it) and clear of
+   * `avoid` if given (the caption buttons on Windows). With no control (the page), centred at the foot.
    */
-  function place(card, rect, bounds) {
+  function place(card, rect, bounds, avoid) {
     if (!rect) {
       return inBounds({ left: bounds.left + (bounds.width - card.width) / 2, top: bounds.top + bounds.height, side: 'foot' }, card, bounds);
     }
@@ -31276,7 +31286,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       left: { left: rect.left - GAP - card.width, top: rect.top }
     }[side];
     pos.side = side;
-    return inBounds(pos, card, bounds);
+    return clearOf(inBounds(pos, card, bounds), card, avoid, bounds);
   }
 
   var WriteOnTour = {
@@ -45872,13 +45882,17 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
-  function showGhostHelp() {
-    var places = globalThis.WriteOnPublish.ghostHelpPlaces({
+  function ghostHelpPlaces() {
+    return globalThis.WriteOnPublish.ghostHelpPlaces({
       protocol: location.protocol,
       electron: Boolean(window.electronAPI),
       scriptable: Boolean(window.scriptableAPI),
       hosted: account.hosted
     });
+  }
+
+  function showGhostHelp() {
+    var places = ghostHelpPlaces();
     el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
     el('ghostCorsDetails').open = false;
     el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
@@ -48732,6 +48746,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   }
 
+  /** Windows' caption buttons over the title bar (Window Controls Overlay): the card keeps clear of them (slice T3). */
+  function tourCaptionArea() {
+    var wco = navigator.windowControlsOverlay;
+    if (!wco || !wco.visible) return null;
+    var r = wco.getTitlebarAreaRect();
+    return { left: r.right, top: 0, right: window.innerWidth, bottom: r.bottom };
+  }
+
   function placeTourRing(rect) {
     var ring = el('tourRing');
     ring.classList.toggle('wo-hidden', !rect);
@@ -48748,7 +48770,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var rect = tourRect(Tour.current(tour.state));
     placeTourRing(rect);
     var size = card.getBoundingClientRect();
-    var pos = Tour.place({ width: size.width, height: size.height }, rect, tourBounds());
+    var pos = Tour.place({ width: size.width, height: size.height }, rect, tourBounds(), tourCaptionArea());
     card.style.left = pos.left + 'px';
     card.style.top = pos.top + 'px';
     card.setAttribute('data-side', pos.side);
@@ -48889,7 +48911,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return {
       touch: touchMode(),
       mac: Commands.isMac(navigator.platform),
-      file: location.protocol === 'file:',
+      file: ghostHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
       canShare: Toolbar.canShare(navigator)
     };
   }
