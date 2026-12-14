@@ -346,3 +346,100 @@ test('as Windows 11 with the frame hidden, the frameless setting wins: no captio
     await s.app.close();
   }
 });
+
+// Slice T3 of issue #21's tutorial: the tour of the controls and the tutorial draft on the desktop.
+// The journeys here set no first-run flag (it would need electron/preload.js), so a fresh profile is
+// a first run and opens the tour, as it does for a writer.
+var tourLook = require('./helpers/tour-look.js');
+
+/** The caption buttons' area: right of what Window Controls Overlay leaves the page, as tall as it. */
+function captionArea(win) {
+  return win.evaluate(function () {
+    var wco = navigator.windowControlsOverlay;
+    if (!wco || !wco.visible) return null;
+    var r = wco.getTitlebarAreaRect();
+    return { left: r.right, top: 0, right: window.innerWidth, bottom: r.bottom };
+  });
+}
+
+/** Walk the open tour to its last step, checking each card and its ring; the steps' controls. */
+async function walkTour(win, where, caption) {
+  var controls = [];
+  for (var i = 0; i < 9; i += 1) {
+    var look = await tourLook.lookAtStep(win);
+    var at = where + ', ' + look.title;
+    assert.ok(look.card.left >= 0 && look.card.top >= 0 && look.card.right <= look.viewport.width && look.card.bottom <= look.viewport.height,
+      at + ': the card is inside the window ' + JSON.stringify(look.card));
+    if (look.ring) assert.ok(!tourLook.overlaps(look.card, look.ring), at + ': the card is off its control');
+    if (caption) {
+      assert.ok(!tourLook.overlaps(look.card, caption), at + ': the card is clear of the caption buttons ' + JSON.stringify(look.card));
+      if (look.ring) assert.ok(!tourLook.overlaps(look.ring, caption), at + ': its control is clear of the caption buttons');
+    }
+    look.contrasts.forEach(function (c) { assert.ok(c.ratio >= 4.5, at + ': ' + c.id + ' at ' + c.ratio.toFixed(2)); });
+    assert.equal(look.focused, 'tourTitle', at + ': focus on the heading');
+    controls.push(look.control);
+    if (look.last) return controls;
+    await win.click('#tourNextBtn');
+  }
+  throw new Error(where + ': no last step');
+}
+
+test('as Windows 11, a fresh profile opens the tour in the title-bar toolbar, clear of the caption buttons; Tools › Help takes it again and its last step opens the tutorial draft', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch(null, AS_WINDOWS_11);
+  try {
+    await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-titlebar-overlay'); });
+    var caption = await captionArea(s.win);
+    assert.ok(caption && caption.right - caption.left > 0, 'the caption buttons take the top right ' + JSON.stringify(caption));
+    var first = await tourLook.lookAtStep(s.win);
+    assert.equal(first.count, '1 of 8');
+    assert.equal(first.control, 'docTitleInput', 'the first step points at the title, in the title bar');
+    assert.ok(first.ring.top < caption.bottom, 'its control is in the title bar');
+
+    await s.win.click('#tourSkipBtn');
+    assert.equal(await s.win.isVisible('#tourCard'), false, 'Skip tour ends it');
+    await s.win.click('#toolsMenuBtn');
+    await s.win.click('#menuTour');
+    await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    var controls = await walkTour(s.win, 'as Windows 11', caption);
+    assert.deepEqual(controls.slice(0, 1), ['docTitleInput']);
+    assert.ok(controls.indexOf('settingsBtn') === -1 && controls.indexOf('publishModalBtn') !== -1, 'Publish… and Settings, at the caption buttons\' side: ' + controls.join(', '));
+    assert.match((await tourLook.lookAtStep(s.win)).words, /Ctrl\+K/, 'by keyboard on Windows, Ctrl+K');
+
+    await s.win.click('#tourTutorialBtn');
+    await s.win.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn Write_On by doing'; });
+    assert.equal(await s.win.isVisible('#tourCard'), false);
+    var draft = await s.win.evaluate(function () {
+      var docs = window.WriteOnApp.getState().docs;
+      return { titles: docs.map(function (d) { return d.title; }), text: document.getElementById('editorContainer').textContent };
+    });
+    assert.deepEqual(draft.titles.slice(0, 2), ['Learn Write_On by doing', 'Settling Into the Right Words'], 'the Welcome draft stays');
+    assert.doesNotMatch(draft.text, /Ghost refuses this page/, 'no CORS help in the desktop app');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('with Match the system in dark, the tour\'s card is drawn in the dark theme and every word on it is at 4.5:1', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    await s.win.keyboard.press('Escape');
+    await s.app.evaluate(function (electron) { electron.nativeTheme.themeSource = 'dark'; });
+    await s.win.evaluate(function () {
+      document.getElementById('settingsBtn').click();
+      document.querySelector('#settingTheme input[value="system"]').click();
+      document.getElementById('settingsTourBtn').click();
+    });
+    await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    assert.equal(await s.win.evaluate(function () { return document.documentElement.getAttribute('data-theme'); }), 'dark');
+    assert.equal(await s.win.isVisible('#settingsModal'), false, 'Settings closed before the tour');
+    var controls = await walkTour(s.win, 'Match the system, dark', null);
+    assert.ok(controls.length >= 4, controls.join(', '));
+    assert.match((await tourLook.lookAtStep(s.win)).words, /\(or Match the system\)|Ctrl\+K/);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
