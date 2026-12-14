@@ -78,6 +78,8 @@ Notes go into Word as real footnotes and stay in Pandoc syntax in Markdown.
 
 All clean exports automatically resolve active alternatives and omit ghosted text and Overflow cards.
 
+- **CriticMarkup for review (`.md`)** — the draft with what is still open in it: each alternative as a substitution from the take not chosen to the take showing (`{~~old~>new~~}`), ghosted words as deletions (`{--words--}`), side, margin and paragraph notes as comments (`{>>note<<}`). Accepting every change gives the clean Markdown export.
+
 ---
 
 ## Themes & Typography

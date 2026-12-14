@@ -58,6 +58,7 @@
     command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin' }),
     command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin' }),
     command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes' }),
+    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes' }),
     command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
     command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
     command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),

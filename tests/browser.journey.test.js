@@ -555,7 +555,7 @@ test('File shows open, save, save as and export, and share items only with a sha
   try {
     assert.deepEqual(await visibleFileMenu(s.page), ['menuOpenMd', 'menuSaveMd', 'menuSaveMdAs',
       'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex',
-      'menuExportTufteBook', 'menuExportTufteHandout', 'menuExportHtml']);
+      'menuExportTufteBook', 'menuExportTufteHandout', 'menuExportHtml', 'menuExportCritic']);
   } finally {
     await s.context.close();
   }
