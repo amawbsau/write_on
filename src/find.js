@@ -310,7 +310,7 @@
     return (index + delta + count) % count;
   }
 
-  var WHERE_LABEL = { text: '', alternative: ' · in an alternative', ghost: ' · ghosted' };
+  var WHERE_LABEL = { text: '', alternative: ' · in a take', ghost: ' · ghosted' };
 
   /** "2 of 5", with where the match is; "No matches"; nothing while the query is empty. */
   function countLabel(query, matches, index) {

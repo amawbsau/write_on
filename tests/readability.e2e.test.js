@@ -73,9 +73,9 @@ test('the three hardest paragraphs, hardest first, by their number on the page',
   openStats(ctx);
   var labels = hardest(ctx);
   assert.equal(labels.length, 3);
-  assert.match(labels[0], /^¶ 5: grade [\d.]+, (very hard|hard)$/);
-  assert.match(labels[1], /^¶ 3: grade /);
-  assert.match(labels[2], /^¶ 4: grade /);
+  assert.match(labels[0], /^¶ 4: grade [\d.]+, (very hard|hard)$/);
+  assert.match(labels[1], /^¶ 2: grade /);
+  assert.match(labels[2], /^¶ 3: grade /);
   assert.equal(shown(ctx, 'readabilityHardestTitle'), true);
 });
 

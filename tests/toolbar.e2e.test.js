@@ -38,12 +38,12 @@ function itemLabels(menu) {
   });
 }
 
-test('Tools lists its tools by plain name first, brand name second', async function () {
+test('Tools lists its tools by plain name, with no brand names (DR4)', async function () {
   var ctx = open();
   assert.deepEqual(itemLabels(ctx.doc.getElementById('toolsMenu')), [
-    'Outline & reorder Spine',
-    'Outline panel', // writing help item 10: beside the page; the Spine stays
-    'Read aloud Spoken Ear',
+    'Outline & reorder', // the Spine view, unchanged; its brand tag gone (DR4)
+    'Paragraph notes', // writing help item 10: beside the page; was "Outline panel" (DR4)
+    'Read aloud',
     'Read from here', // writing help item 7
     'Time-Lapse', // slice U1: findable beyond the word count's button
     'Chain calendar…', // shown only with the chain calendar on (Keep writing K2)

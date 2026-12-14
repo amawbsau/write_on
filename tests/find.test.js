@@ -107,7 +107,7 @@ test('next and previous wrap, and the count says where the match is', function (
   assert.equal(Find.countLabel('', m, 0), '');
   assert.equal(Find.countLabel('x', [], -1), 'No matches');
   assert.equal(Find.countLabel('x', m, 0), '1 of 3');
-  assert.equal(Find.countLabel('x', m, 1), '2 of 3 · in an alternative');
+  assert.equal(Find.countLabel('x', m, 1), '2 of 3 · in a take');
   assert.equal(Find.countLabel('x', m, 2), '3 of 3 · ghosted');
 });
 
