@@ -15,6 +15,7 @@ var HTML = path.resolve(__dirname, '..', 'write_on.html');
 var DESKTOP = { width: 1280, height: 860 };
 var PHONE = { width: 390, height: 844 };
 var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var MIDDAY = new Date(2026, 5, 10, 12, 0, 0); // a Wednesday, mid-month: far from any day, week, month or year's end
 
 var server;
 var browser;
@@ -46,7 +47,9 @@ async function openWith(settings, options) {
       sessionStorage.setItem('seeded', '1');
     }
   }, { settings: JSON.stringify(settings), log: opts.log ? JSON.stringify(opts.log) : '' });
-  if (opts.clock) await context.clock.install(); // time runs as usual, and a test can jump it forward
+  // Time runs as usual from a fixed midday, and a test can jump it forward: started at the real time,
+  // a 15-minute jump run late in the evening would cross midnight and log under the next day.
+  if (opts.clock) await context.clock.install({ time: MIDDAY });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
