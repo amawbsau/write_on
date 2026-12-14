@@ -325,6 +325,13 @@ body {
   z-index: 30;
 }
 
+/* The top bar is its own layer (a flex item with a z-index), under the Lab and Overflow beside the
+   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab
+   (found in slice T2, where the tutorial's publishing lesson follows its Lab lesson). */
+.wo-topbar:has(.wo-menu:not(.wo-hidden)) {
+  z-index: 60;
+}
+
 /* No overflow clipping here: the Drafts menu opens inside this group and must paint below it.
  * The title input and save status shrink instead (min-width and ellipsis). */
 .wo-topbar-left {
@@ -9011,8 +9018,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-tour-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+/* The last step's "Open the tutorial draft" (slice T2): a row of its own under Back and Done. */
+.wo-tour-foot .wo-tour-tutorial {
+  flex: 1 0 100%;
 }
 
 .wo-tour-count {
