@@ -987,6 +987,7 @@ function settingsGeometry(page) {
       var g = await settingsGeometry(s.page);
       assert.equal(g.tabs.length, 8, 'Writing, Goals & habits and Checks among them (DR6)');
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
+      g.tabs.forEach(function (t, i) { assert.ok(t.left >= 0 && t.right <= g.vw, 'section ' + i + ' is whole on the screen, none scrolled off (DR6): ' + JSON.stringify(t)); });
       assert.ok(g.modal.left >= 0 && g.modal.right <= g.vw, 'Settings fits the screen');
       var ids = await s.page.evaluate(function () {
         return Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]:not(.wo-hidden)'), function (t) { return [t.id, t.getAttribute('aria-controls')]; }); // Account only on the hosted app (U10)

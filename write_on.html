@@ -3580,10 +3580,11 @@ html[data-theme="jason-midnight"] .wo-min-leave {
     flex-direction: column;
   }
 
+  /* The sections wrap rather than scroll sideways: with eight (DR6), a scrolled row hid most of them. */
   .wo-settings-nav {
     flex: 0 0 auto;
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
     padding: 6px 8px;
     border-right: 0;
     border-bottom: 1px solid var(--wo-border);
