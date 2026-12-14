@@ -1507,16 +1507,21 @@
     return out;
   }
 
-  function formatLatexRuns(text) {
+  /** An image: \\includegraphics when the export's zip holds its file (images maps src to it), else its placeholder. */
+  function latexImage(r, images) {
+    var file = images && images[r.src];
+    if (file) return '\\includegraphics[width=\\linewidth,height=0.75\\textheight,keepaspectratio]{' + file + '}';
+    return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
+  }
+
+  function formatLatexRuns(text, images) {
     var runs = parseInlineRuns(text);
     return runs
       .map(function (r) {
         if (r.math) {
           return r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$');
         }
-        if (r.image) {
-          return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
-        }
+        if (r.image) return latexImage(r, images);
         if (r.link) return latexLink(r);
         return latexStyled(r, escapeLatex(r.text));
       })
@@ -1580,14 +1585,15 @@
     });
   }
 
-  /** The article's LaTeX for text with notes: side notes as footnotes, margin notes in \\marginpar. */
-  function formatLatexWithNotes(text) {
-    return Notes.latex(text, formatLatexRuns);
-  }
-
-  function exportLatex(doc) {
+  /**
+   * The article's LaTeX: side notes as footnotes, margin notes in \\marginpar. opts.images maps an
+   * image's src to its file in the export's zip (src/latex-bundle.js); without it, images stay placeholders.
+   */
+  function exportLatex(doc, opts) {
+    var images = (opts && opts.images) || {};
     var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
-    var formatLatexRuns = formatLatexWithNotes;
+    var words = function (t) { return formatLatexRuns(t, images); };
+    var formatLatexWithNotes = function (t) { return Notes.latex(t, words); };
     var titleText = (doc && doc.title ? doc.title : '').trim();
     var hasLeadingH1 = cleanBlocks.length > 0 && cleanBlocks[0].type === 'h1';
     if (!titleText || titleText === 'Untitled') {
@@ -1614,6 +1620,7 @@
       lines.splice(4, 0, '\\usepackage{amsmath,amssymb}');
     }
     if (usesStrike(cleanBlocks)) lines.push('\\usepackage[normalem]{ulem}');
+    if (Object.keys(images).length) lines.push('\\usepackage{graphicx}');
     lines.push('');
 
     if (titleText && titleText !== 'Untitled') {
@@ -1642,7 +1649,7 @@
       var b = cleanBlocks[i];
 
       if (b.type === 'ul' || b.type === 'ol') {
-        var list = latexList(cleanBlocks, i, formatLatexRuns);
+        var list = latexList(cleanBlocks, i, formatLatexWithNotes);
         lines = lines.concat(list.lines);
         i = list.next;
         continue;
@@ -1658,21 +1665,21 @@
         lines.push('\\bigskip\\hrule\\bigskip');
         lines.push('');
       } else if (b.type === 'h1') {
-        lines.push('\\section*{' + formatLatexRuns(b.text) + '}');
+        lines.push('\\section*{' + formatLatexWithNotes(b.text) + '}');
         lines.push('');
       } else if (b.type === 'h2') {
-        lines.push('\\subsection*{' + formatLatexRuns(b.text) + '}');
+        lines.push('\\subsection*{' + formatLatexWithNotes(b.text) + '}');
         lines.push('');
       } else if (b.type === 'h3') {
-        lines.push('\\subsubsection*{' + formatLatexRuns(b.text) + '}');
+        lines.push('\\subsubsection*{' + formatLatexWithNotes(b.text) + '}');
         lines.push('');
       } else if (b.type === 'quote') {
         lines.push('\\begin{quote}');
-        lines.push(formatLatexRuns(b.text));
+        lines.push(formatLatexWithNotes(b.text));
         lines.push('\\end{quote}');
         lines.push('');
       } else {
-        lines.push(formatLatexRuns(b.text));
+        lines.push(formatLatexWithNotes(b.text));
         lines.push('');
       }
       i += 1;

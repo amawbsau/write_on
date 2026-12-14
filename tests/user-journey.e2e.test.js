@@ -572,7 +572,11 @@ test('E2E Workflow 3: Full app user journey (Smart Typography, Ghost without mar
   user.click('#fileMenuBtn');
   user.click('#menuExportLatex');
   user.click('#preflightGoBtn');
-  assert.ok(App.getLastExport().data.includes('\\int_0^1 x^2 dx'));
+  // The draft shows an image, so the LaTeX comes as a zip of the .tex and images/ (writing help 14d).
+  var texZip = Buffer.from(App.getLastExport().data).toString('latin1');
+  assert.match(App.getLastExport().filename, /\.zip$/);
+  assert.ok(texZip.includes('\\int_0^1 x^2 dx'));
+  assert.match(texZip, /\\includegraphics\[[^\]]*\]\{images\/[A-Za-z0-9-]+\.png\}/);
 
   // 8. Publish Studio preview excludes ghosted paragraph
   user.click('#publishModalBtn');
