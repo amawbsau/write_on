@@ -541,7 +541,7 @@
       var netMsg =
         proto === 'file:'
           ? errBase +
-            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on your blog (see Browser Publishing / CORS Help below).'
+            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on your blog (see “Ghost refuses this page? How to allow it” below).'
           : errBase +
             ' (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)';
       var netErr = new Error(netMsg);
@@ -1067,6 +1067,18 @@
     };
   }
 
+  /**
+   * Where the Ghost help applies (DR5b). The CORS help only on file://, where the browser sends
+   * Origin: null. The proxy URL only where the page fetches Ghost itself: the desktop app and the
+   * Scriptable build send through their own transport, and the hosted app's connect-src 'self'
+   * refuses any other origin, so there it would do nothing.
+   */
+  function ghostHelpPlaces(env) {
+    var e = env || {};
+    var pageFetches = !e.electron && !e.scriptable && !e.hosted;
+    return { corsHelp: pageFetches && e.protocol === 'file:', proxyUrl: pageFetches };
+  }
+
   function getGhostCorsConfigSnippet(origin) {
     var note =
       '# Note: your Ghost blog may already allow http://localhost and http://127.0.0.1 out of the box.\n' +
@@ -1448,6 +1460,7 @@
     renderHtmlRuns: renderHtmlRunsForGhost,
     publishToGhost: publishToGhost,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
+    ghostHelpPlaces: ghostHelpPlaces,
     ghostBlogName: ghostBlogName,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,

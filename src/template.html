@@ -1362,23 +1362,25 @@
               <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
             </div>
             <div class="wo-setting-row">
+            <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
+            <div id="ghostProxyUrlRow" class="wo-setting-row">
+              <label for="ghostProxyUrlInput">CORS proxy URL (optional)</label>
+              <input id="ghostProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
+            </div>
               <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
               <span id="ghostConnStatus" class="wo-setting-status"></span>
             </div>
           </section>
 
-          <details id="ghostCorsDetails" class="wo-cors-details">
-            <summary>Browser Publishing / CORS Help (for direct browser writes from write_on.html)</summary>
+          <!-- Only when the page runs from file:// (DR5b, the owner's yes of 14 December) -->
+          <details id="ghostCorsDetails" class="wo-cors-details wo-cors-link wo-hidden">
+            <summary>Ghost refuses this page? How to allow it</summary>
             <p class="wo-setting-note">
               <strong>Your Ghost blog may already allow <code>http://localhost</code> out of the box.</strong>
               Double-clicking <code>write_on.html</code> as a local <code>file://</code> file sends <code>Origin: null</code>, which Ghost blocks.
               For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
               Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
             </p>
-            <div class="wo-setting-row">
-              <label for="ghostProxyUrlInput">Optional CORS Proxy URL</label>
-              <input id="ghostProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
-            </div>
             <pre id="ghostCorsSnippetCode" class="wo-code-box"></pre>
             <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx Config</button>
           </details>

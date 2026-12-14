@@ -1390,3 +1390,15 @@ test('through the hosted app’s relay, a thinking-first Claude reply is read th
   assert.equal(posted[0].body.body.max_tokens, 4000);
   assert.equal(JSON.stringify(posted).indexOf(AiKeys.STORED), -1, 'the stand-in key is never sent');
 });
+
+test('the Ghost help goes where it applies: the CORS help on file:// only, the proxy URL wherever the page fetches Ghost itself (DR5b)', function () {
+  var Publish = require('../src/publishing.js');
+  var places = Publish.ghostHelpPlaces;
+  assert.deepEqual(places({ protocol: 'file:' }), { corsHelp: true, proxyUrl: true });
+  assert.deepEqual(places({ protocol: 'http:' }), { corsHelp: false, proxyUrl: true });
+  assert.deepEqual(places({ protocol: 'https:' }), { corsHelp: false, proxyUrl: true });
+  assert.deepEqual(places({ protocol: 'https:', hosted: true }), { corsHelp: false, proxyUrl: false });
+  assert.deepEqual(places({ protocol: 'file:', electron: true }), { corsHelp: false, proxyUrl: false });
+  assert.deepEqual(places({ protocol: 'file:', scriptable: true }), { corsHelp: false, proxyUrl: false });
+  assert.deepEqual(places(), { corsHelp: false, proxyUrl: true });
+});
