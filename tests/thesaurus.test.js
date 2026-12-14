@@ -99,6 +99,21 @@ test('pooled: the word\'s hand-written list, then its WordNet synonyms, then the
   assert.deepEqual(small.pool('word', null, '', null), ['news', 'tidings', 'articulate', 'phrase']);
 });
 
+test('a ";" ends a group\'s first sense; the lookup still offers every sense (slice DR11)', function () {
+  var senses = Thesaurus.create('phrase/n;idiom,set phrase/vword,articulate|quiet/ahushed;still/nlull|bury/vinter*;hide');
+  assert.deepEqual(senses.lookup('phrase'), ['idiom', 'set phrase', 'word', 'articulate']);
+  assert.deepEqual(senses.firstSense('phrase', 'n'), [], 'the noun\'s first sense has no synonym');
+  assert.deepEqual(senses.firstSense('phrase', 'v'), ['word', 'articulate'], 'a group with no ";" is all first sense');
+  assert.deepEqual(senses.firstSense('phrase', ''), [], 'no hint: the commonest part of speech');
+  assert.deepEqual(senses.firstSense('quiet', 'r'), ['hushed'], 'a hint with no group: the commonest');
+  assert.deepEqual(senses.firstSense('phrases', 'n'), [], 'a form goes by its lemma');
+  assert.deepEqual(senses.firstSense('phrased', ''), ['worded', 'articulated']);
+  assert.deepEqual(senses.firstSense('buried', ''), [], 'an irregular synonym is never inflected');
+  assert.deepEqual(senses.firstSense('bury', ''), ['inter']);
+  assert.deepEqual(senses.firstSense('nothing', 'n'), []);
+  assert.deepEqual(senses.firstSense('two words', 'n'), []);
+});
+
 test('the embedded data: Open English WordNet 2024, every one-word headword', function () {
   assert.equal(Data.source, 'Open English WordNet 2024');
   assert.ok(Data.headwords > 30000, String(Data.headwords));
@@ -107,6 +122,9 @@ test('the embedded data: Open English WordNet 2024, every one-word headword', fu
   assert.ok(full.lookup('frequently').indexOf('often') !== -1);
   assert.ok(full.lookup('buried').length > 0);
   assert.equal(full.lookup('word', 'n')[0], 'news');
+  assert.ok(full.lookup('phrase').indexOf('musical phrase') !== -1, 'every sense, as before');
+  assert.deepEqual(full.firstSense('phrase', 'n'), []);
+  assert.deepEqual(full.firstSense('phrase', 'v'), ['give voice', 'formulate', 'word', 'articulate']);
 });
 
 test('the page grows by no more than the pull request says: 1.30 MB for the thesaurus', function () {
