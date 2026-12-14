@@ -15,6 +15,7 @@
   var Formats = globalThis.WriteOnFormats;
   var Drafts = globalThis.WriteOnDrafts;
   var Shelf = globalThis.WriteOnDraftShelf;
+  var Folders = globalThis.WriteOnFolders;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
@@ -139,6 +140,9 @@
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
       snapshotKeepDays: 0,
+      // Folders (WH18, ADR 0013): the author's folders in order, so one can be empty, and those closed in the Drafts list.
+      draftFolders: [],
+      draftFoldersClosed: [],
       // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
       aiFeedbackOnly: false,
       // AI options (issue #42, CM11): the proof shelf and customer words are sent only once turned on.
@@ -542,6 +546,8 @@
     state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
+    state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
+    state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.skimView = state.settings.skimView === true;
@@ -2651,13 +2657,122 @@
       row.doc = d;
       return row;
     }), query);
-    rows.forEach(function (r) { list.appendChild(shelf === 'deleted' ? deletedRow(r, now) : draftRow(r, shelf)); });
-    if (!rows.length) {
+    if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
+    else renderFolderGroups(list, rows, shelf, Boolean(query.trim()));
+    if (!rows.length && !list.querySelector('.wo-folder')) {
       var none = document.createElement('p');
       none.className = 'wo-drawer-sub';
       none.textContent = query.trim() ? 'No drafts match.' : SHELF_EMPTY[shelf];
       list.appendChild(none);
     }
+  }
+
+  /** Drafts and Finished (WH18): unfiled drafts at the top, then each folder as a group that opens and closes. */
+  function renderFolderGroups(list, rows, shelf, searching) {
+    var folders = Folders.list(state.settings.draftFolders, state.docs);
+    var layout = Folders.group(rows, folders, {
+      closed: state.settings.draftFoldersClosed,
+      showEmpty: shelf === 'drafts',
+      searching: searching
+    });
+    layout.loose.forEach(function (r) { list.appendChild(draftRow(r, shelf, folders)); });
+    layout.groups.forEach(function (g) {
+      var box = document.createElement('section');
+      box.className = 'wo-folder';
+      box.setAttribute('aria-label', 'Folder ' + g.name);
+      box.appendChild(folderHead(g));
+      if (g.open) g.rows.forEach(function (r) { box.appendChild(draftRow(r, shelf, folders)); });
+      if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
+      list.appendChild(box);
+    });
+  }
+
+  function folderHead(g) {
+    var head = document.createElement('div');
+    head.className = 'wo-folder-head';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-folder-toggle';
+    btn.setAttribute('aria-expanded', g.open ? 'true' : 'false');
+    btn.textContent = (g.open ? '▾ ' : '▸ ') + g.name + ' (' + g.rows.length + ')';
+    btn.addEventListener('click', function () { toggleFolderOpen(g.name); });
+    head.appendChild(btn);
+    head.appendChild(rowAction('×', 'Delete folder ' + g.name, function () { deleteFolder(g.name); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
+    return head;
+  }
+
+  /** The folder a draft is in, chosen on its row (WH18): "No folder" or one of the folders. */
+  function folderPicker(r, folders) {
+    var pick = document.createElement('select');
+    pick.className = 'wo-draft-folder wo-draft-act';
+    pick.setAttribute('aria-label', 'Folder for ' + r.title);
+    pick.title = 'Move to a folder';
+    [''].concat(folders).forEach(function (name) {
+      var opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name || 'No folder';
+      pick.appendChild(opt);
+    });
+    pick.value = Folders.folderOf(r.doc);
+    pick.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    pick.addEventListener('change', function () { moveDraftToFolder(r.id, pick.value); });
+    return pick;
+  }
+
+  function toggleFolderOpen(name) {
+    state.settings.draftFoldersClosed = Folders.toggleClosed(state.settings.draftFoldersClosed, name);
+    saveSettings();
+    renderDraftsList();
+  }
+
+  function moveDraftToFolder(docId, folder) {
+    var doc = draftById(docId);
+    if (!doc) return;
+    Folders.moveTo(doc, folder);
+    saveToStorage();
+    renderDraftsList();
+  }
+
+  function showNewFolderForm(show) {
+    el('newFolderForm').classList.toggle('wo-hidden', !show);
+    el('newFolderBtn').setAttribute('aria-expanded', show ? 'true' : 'false');
+    el('newFolderInput').value = '';
+    if (show) el('newFolderInput').focus();
+  }
+
+  /** "+ Folder": a new, empty folder at the end of the list. */
+  function addFolder(typed) {
+    var out = Folders.add(state.settings.draftFolders, typed);
+    if (!out.name) return '';
+    state.settings.draftFolders = out.folders;
+    saveSettings();
+    showNewFolderForm(false);
+    state.draftsShelf = 'drafts';
+    renderDraftsList();
+    return out.name;
+  }
+
+  /** The folder's × (WH18): its drafts move to the top level, none is deleted; Undo puts the folder and its drafts back. */
+  function deleteFolder(name) {
+    var before = state.settings.draftFolders.slice();
+    var out = Folders.remove(before, state.docs, name);
+    state.settings.draftFolders = out.folders;
+    saveSettings();
+    saveToStorage();
+    renderDraftsList();
+    showToast('Folder deleted', {
+      label: 'Undo',
+      run: function () {
+        state.settings.draftFolders = before;
+        out.moved.forEach(function (id) {
+          var doc = draftById(id);
+          if (doc) Folders.moveTo(doc, name);
+        });
+        saveSettings();
+        saveToStorage();
+        renderDraftsList();
+      }
+    });
   }
 
   function showShelf(shelf) {
@@ -2699,7 +2814,7 @@
     return span;
   }
 
-  function draftRow(r, shelf) {
+  function draftRow(r, shelf, folders) {
     var current = r.id === state.activeDocId;
     var row = document.createElement('div');
     row.className = 'wo-draft-row' + (current ? ' is-current' : '');
@@ -2719,6 +2834,7 @@
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
     row.appendChild(btn);
+    if (folders.length) row.appendChild(folderPicker(r, folders));
     if (shelf === 'finished') {
       row.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
     } else {
@@ -2743,7 +2859,7 @@
   async function backupAllDrafts() {
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
-      return { title: d.title, content: Core.serializeWorkingMarkdown(d) };
+      return { title: d.title, content: Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
     }));
     var bytes = Core.buildStoredZip(files);
     var filename = Drafts.backupName(now);
@@ -10763,7 +10879,7 @@
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
         Object.assign(parsed.meta, Brief.stored(doc.meta));
         if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
-        Object.assign(parsed.meta, Shelf.stored(doc.meta));
+        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -14371,6 +14487,12 @@
     });
     el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
+    el('newFolderBtn').addEventListener('click', function () { showNewFolderForm(el('newFolderForm').classList.contains('wo-hidden')); });
+    el('newFolderCancelBtn').addEventListener('click', function () { showNewFolderForm(false); });
+    el('newFolderForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      addFolder(el('newFolderInput').value);
+    });
     el('draftsSidebar').addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
       ev.preventDefault();

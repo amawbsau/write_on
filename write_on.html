@@ -1179,6 +1179,72 @@ button {
   flex-shrink: 0;
 }
 
+/* WH18: folders as groups in the Drafts list, unfiled drafts above them. */
+.wo-new-folder {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-new-folder input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wo-folder-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--wo-border);
+  padding-top: 4px;
+}
+
+.wo-folder-toggle {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font: 600 12.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-folder-toggle:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-folder-empty {
+  padding: 2px 8px 4px 22px;
+}
+
+.wo-folder .wo-draft-row {
+  margin-left: 12px;
+}
+
+.wo-draft-folder {
+  max-width: 96px;
+  font: 11.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  background: transparent;
+  border: 1px solid var(--wo-border);
+  border-radius: 5px;
+  padding: 2px 4px;
+}
+
 .wo-draft-gone {
   flex: 1;
   min-width: 0;
@@ -5711,6 +5777,10 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-draft-row .wo-draft-act,
   .wo-drafts-shelf,
   .wo-drafts-search,
+  #newFolderBtn,
+  .wo-new-folder .wo-btn,
+  .wo-folder-head .wo-draft-act,
+  .wo-folder-toggle,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
   .wo-save-wrap { flex: 0 1 auto; min-width: 44px; min-height: 44px; }
@@ -5896,6 +5966,11 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-menu-item,
   .wo-drafts-search,
   .wo-drafts-shelf,
+  #newFolderBtn,
+  .wo-new-folder .wo-btn,
+  .wo-folder-head .wo-draft-act,
+  .wo-folder-toggle,
+  .wo-draft-folder,
   .wo-draft-select { min-width: 44px; min-height: 44px; }
   /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
    * a button in a crowded row would shrink until its one-line label spilled out of it. */
@@ -9152,12 +9227,19 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
           <h2>Drafts</h2>
           <div class="wo-drafts-head-actions">
             <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
+            <button id="newFolderBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false">+ Folder</button>
             <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Drafts" aria-label="Close Drafts">×</button>
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
+        <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
+        <form id="newFolderForm" class="wo-new-folder wo-hidden">
+          <input id="newFolderInput" class="wo-drafts-search" type="text" maxlength="60" placeholder="Folder name" aria-label="New folder's name" />
+          <button class="wo-btn wo-btn-accent wo-btn-xs" type="submit">Add</button>
+          <button id="newFolderCancelBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+        </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <!-- WH17: the draft lists, one entry each; folders (WH18) join this list later. -->
+        <!-- WH17: the draft lists, one entry each. Folders (WH18) are groups within the list, separate from these. -->
         <nav id="draftsShelves" class="wo-drafts-shelves" aria-label="Draft lists">
           <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
@@ -19042,11 +19124,14 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
   }
 
-  /** One .md file per draft, named after its title, numbered where two titles would share a name. */
+  /**
+   * One .md file per draft, named after its title, in its folder's directory when it has one (WH18:
+   * `item.folder`, already safe as a directory name), numbered where two would share a name.
+   */
   function backupFiles(items) {
     var taken = {};
     return items.map(function (item) {
-      var base = slug(item.title);
+      var base = (item.folder ? item.folder + '/' : '') + slug(item.title);
       var name = base + '.md';
       for (var n = 2; taken[name]; n += 1) name = base + '-' + n + '.md';
       taken[name] = true;
@@ -19250,6 +19335,151 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   root.WriteOnDraftShelf = WriteOnDraftShelf;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnDraftShelf;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Folders
+ * Where a draft lives (writing help WH18, #91 item 1 "Tags and folders", ADR 0013). A draft is in
+ * one folder or none: `doc.meta.folder`, a path such as "Clients" (one level to start, so a name
+ * holds no "/"; nesting can come later without changing what is stored). It travels with the
+ * draft: stored with it, synced as meta, kept through a Source round trip. The list of folders and
+ * their order, so a folder can be empty, is a setting (`draftFolders`), with the ones closed in the
+ * Drafts list (`draftFoldersClosed`). Folders are separate from Finished and Recently deleted
+ * (src/draft-shelf.js): a finished or deleted draft keeps its folder.
+ * Pure: src/app.js draws the groups and does the storing.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_NAME = 60;
+
+  /** A folder name as typed, made one trimmed line of one level, at most 60 characters; '' if nothing is left. */
+  function cleanName(name) {
+    var text = String(name == null ? '' : name).replace(/[/\\]+/g, '-').replace(/\s+/g, ' ').trim();
+    return text.slice(0, MAX_NAME).trim();
+  }
+
+  /** The draft's folder, or '' when it has none. */
+  function folderOf(doc) {
+    var folder = doc && doc.meta && doc.meta.folder;
+    return typeof folder === 'string' ? folder.trim() : '';
+  }
+
+  /** Puts the draft in a folder; an empty name takes it out of any. */
+  function moveTo(doc, folder) {
+    if (!doc.meta) doc.meta = {};
+    var name = cleanName(folder);
+    if (name) doc.meta.folder = name;
+    else delete doc.meta.folder;
+  }
+
+  /** The stored list: clean names, each once, in the author's order. */
+  function stored(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (n) {
+      var name = cleanName(n);
+      if (name && out.indexOf(name) === -1) out.push(name);
+    });
+    return out;
+  }
+
+  function byName(a, b) {
+    return a.toLowerCase() < b.toLowerCase() ? -1 : 1;
+  }
+
+  /** The folders to show: the stored ones in order, then any a draft is in (from another device, say), sorted. */
+  function list(saved, docs) {
+    var out = stored(saved);
+    var extra = [];
+    docs.forEach(function (d) {
+      var f = folderOf(d);
+      if (f && out.indexOf(f) === -1 && extra.indexOf(f) === -1) extra.push(f);
+    });
+    return out.concat(extra.sort(byName));
+  }
+
+  /** { folders, name }: the list with a new folder at its end (once); name is '' when nothing was given. */
+  function add(saved, typed) {
+    var folders = stored(saved);
+    var name = cleanName(typed);
+    if (name && folders.indexOf(name) === -1) folders.push(name);
+    return { folders: folders, name: name };
+  }
+
+  /** Deletes a folder: its drafts move to the top level (none is deleted). { folders, moved: their ids }. */
+  function remove(saved, docs, name) {
+    var moved = [];
+    docs.forEach(function (d) {
+      if (folderOf(d) !== name) return;
+      delete d.meta.folder;
+      moved.push(d.id);
+    });
+    return { folders: stored(saved).filter(function (f) { return f !== name; }), moved: moved };
+  }
+
+  /** The closed folders, with this one opened if it was closed, closed if it was open. */
+  function toggleClosed(closed, name) {
+    var list = stored(closed);
+    var at = list.indexOf(name);
+    if (at === -1) list.push(name);
+    else list.splice(at, 1);
+    return list;
+  }
+
+  /**
+   * The Drafts list's layout: { loose: rows in no shown folder (at the top), groups: [{ name, rows, open }] }.
+   * Each row carries its draft as `doc`. Options: closed (names), showEmpty (keep folders with no rows),
+   * searching (only folders with a match, all open).
+   */
+  function group(rows, folders, options) {
+    var opts = options || {};
+    var closed = stored(opts.closed);
+    var groups = folders.map(function (name) {
+      return { name: name, rows: [], open: Boolean(opts.searching) || closed.indexOf(name) === -1 };
+    });
+    var loose = [];
+    rows.forEach(function (r) {
+      var at = folders.indexOf(folderOf(r.doc));
+      if (at === -1) loose.push(r);
+      else groups[at].rows.push(r);
+    });
+    var keepEmpty = opts.showEmpty && !opts.searching;
+    return { loose: loose, groups: groups.filter(function (g) { return g.rows.length || keepEmpty; }) };
+  }
+
+  /** The folder field, for a Source round trip that rebuilds meta. */
+  function metaFields(meta) {
+    var folder = folderOf({ meta: meta });
+    return folder ? { folder: folder } : {};
+  }
+
+  /** A folder's name as a directory in the backup zip: no characters a file system refuses, no leading dots. */
+  function zipDir(name) {
+    var clean = cleanName(name);
+    if (!clean) return '';
+    return clean.replace(/[:*?"<>|]/g, '-').replace(/^\.+/, '') || 'folder';
+  }
+
+  var WriteOnFolders = {
+    MAX_NAME: MAX_NAME,
+    cleanName: cleanName,
+    folderOf: folderOf,
+    moveTo: moveTo,
+    stored: stored,
+    list: list,
+    add: add,
+    remove: remove,
+    toggleClosed: toggleClosed,
+    group: group,
+    metaFields: metaFields,
+    zipDir: zipDir
+  };
+
+  root.WriteOnFolders = WriteOnFolders;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFolders;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -29955,6 +30185,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   var Formats = globalThis.WriteOnFormats;
   var Drafts = globalThis.WriteOnDrafts;
   var Shelf = globalThis.WriteOnDraftShelf;
+  var Folders = globalThis.WriteOnFolders;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
@@ -30079,6 +30310,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
       snapshotKeepDays: 0,
+      // Folders (WH18, ADR 0013): the author's folders in order, so one can be empty, and those closed in the Drafts list.
+      draftFolders: [],
+      draftFoldersClosed: [],
       // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
       aiFeedbackOnly: false,
       // AI options (issue #42, CM11): the proof shelf and customer words are sent only once turned on.
@@ -30482,6 +30716,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
+    state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
+    state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.skimView = state.settings.skimView === true;
@@ -32591,13 +32827,122 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       row.doc = d;
       return row;
     }), query);
-    rows.forEach(function (r) { list.appendChild(shelf === 'deleted' ? deletedRow(r, now) : draftRow(r, shelf)); });
-    if (!rows.length) {
+    if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
+    else renderFolderGroups(list, rows, shelf, Boolean(query.trim()));
+    if (!rows.length && !list.querySelector('.wo-folder')) {
       var none = document.createElement('p');
       none.className = 'wo-drawer-sub';
       none.textContent = query.trim() ? 'No drafts match.' : SHELF_EMPTY[shelf];
       list.appendChild(none);
     }
+  }
+
+  /** Drafts and Finished (WH18): unfiled drafts at the top, then each folder as a group that opens and closes. */
+  function renderFolderGroups(list, rows, shelf, searching) {
+    var folders = Folders.list(state.settings.draftFolders, state.docs);
+    var layout = Folders.group(rows, folders, {
+      closed: state.settings.draftFoldersClosed,
+      showEmpty: shelf === 'drafts',
+      searching: searching
+    });
+    layout.loose.forEach(function (r) { list.appendChild(draftRow(r, shelf, folders)); });
+    layout.groups.forEach(function (g) {
+      var box = document.createElement('section');
+      box.className = 'wo-folder';
+      box.setAttribute('aria-label', 'Folder ' + g.name);
+      box.appendChild(folderHead(g));
+      if (g.open) g.rows.forEach(function (r) { box.appendChild(draftRow(r, shelf, folders)); });
+      if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
+      list.appendChild(box);
+    });
+  }
+
+  function folderHead(g) {
+    var head = document.createElement('div');
+    head.className = 'wo-folder-head';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-folder-toggle';
+    btn.setAttribute('aria-expanded', g.open ? 'true' : 'false');
+    btn.textContent = (g.open ? '▾ ' : '▸ ') + g.name + ' (' + g.rows.length + ')';
+    btn.addEventListener('click', function () { toggleFolderOpen(g.name); });
+    head.appendChild(btn);
+    head.appendChild(rowAction('×', 'Delete folder ' + g.name, function () { deleteFolder(g.name); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
+    return head;
+  }
+
+  /** The folder a draft is in, chosen on its row (WH18): "No folder" or one of the folders. */
+  function folderPicker(r, folders) {
+    var pick = document.createElement('select');
+    pick.className = 'wo-draft-folder wo-draft-act';
+    pick.setAttribute('aria-label', 'Folder for ' + r.title);
+    pick.title = 'Move to a folder';
+    [''].concat(folders).forEach(function (name) {
+      var opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name || 'No folder';
+      pick.appendChild(opt);
+    });
+    pick.value = Folders.folderOf(r.doc);
+    pick.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    pick.addEventListener('change', function () { moveDraftToFolder(r.id, pick.value); });
+    return pick;
+  }
+
+  function toggleFolderOpen(name) {
+    state.settings.draftFoldersClosed = Folders.toggleClosed(state.settings.draftFoldersClosed, name);
+    saveSettings();
+    renderDraftsList();
+  }
+
+  function moveDraftToFolder(docId, folder) {
+    var doc = draftById(docId);
+    if (!doc) return;
+    Folders.moveTo(doc, folder);
+    saveToStorage();
+    renderDraftsList();
+  }
+
+  function showNewFolderForm(show) {
+    el('newFolderForm').classList.toggle('wo-hidden', !show);
+    el('newFolderBtn').setAttribute('aria-expanded', show ? 'true' : 'false');
+    el('newFolderInput').value = '';
+    if (show) el('newFolderInput').focus();
+  }
+
+  /** "+ Folder": a new, empty folder at the end of the list. */
+  function addFolder(typed) {
+    var out = Folders.add(state.settings.draftFolders, typed);
+    if (!out.name) return '';
+    state.settings.draftFolders = out.folders;
+    saveSettings();
+    showNewFolderForm(false);
+    state.draftsShelf = 'drafts';
+    renderDraftsList();
+    return out.name;
+  }
+
+  /** The folder's × (WH18): its drafts move to the top level, none is deleted; Undo puts the folder and its drafts back. */
+  function deleteFolder(name) {
+    var before = state.settings.draftFolders.slice();
+    var out = Folders.remove(before, state.docs, name);
+    state.settings.draftFolders = out.folders;
+    saveSettings();
+    saveToStorage();
+    renderDraftsList();
+    showToast('Folder deleted', {
+      label: 'Undo',
+      run: function () {
+        state.settings.draftFolders = before;
+        out.moved.forEach(function (id) {
+          var doc = draftById(id);
+          if (doc) Folders.moveTo(doc, name);
+        });
+        saveSettings();
+        saveToStorage();
+        renderDraftsList();
+      }
+    });
   }
 
   function showShelf(shelf) {
@@ -32639,7 +32984,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return span;
   }
 
-  function draftRow(r, shelf) {
+  function draftRow(r, shelf, folders) {
     var current = r.id === state.activeDocId;
     var row = document.createElement('div');
     row.className = 'wo-draft-row' + (current ? ' is-current' : '');
@@ -32659,6 +33004,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
     row.appendChild(btn);
+    if (folders.length) row.appendChild(folderPicker(r, folders));
     if (shelf === 'finished') {
       row.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
     } else {
@@ -32683,7 +33029,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   async function backupAllDrafts() {
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
-      return { title: d.title, content: Core.serializeWorkingMarkdown(d) };
+      return { title: d.title, content: Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
     }));
     var bytes = Core.buildStoredZip(files);
     var filename = Drafts.backupName(now);
@@ -40703,7 +41049,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
         Object.assign(parsed.meta, Brief.stored(doc.meta));
         if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
-        Object.assign(parsed.meta, Shelf.stored(doc.meta));
+        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -44311,6 +44657,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     });
     el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
+    el('newFolderBtn').addEventListener('click', function () { showNewFolderForm(el('newFolderForm').classList.contains('wo-hidden')); });
+    el('newFolderCancelBtn').addEventListener('click', function () { showNewFolderForm(false); });
+    el('newFolderForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      addFolder(el('newFolderInput').value);
+    });
     el('draftsSidebar').addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
       ev.preventDefault();

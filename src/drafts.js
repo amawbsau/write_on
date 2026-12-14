@@ -103,11 +103,14 @@
     return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
   }
 
-  /** One .md file per draft, named after its title, numbered where two titles would share a name. */
+  /**
+   * One .md file per draft, named after its title, in its folder's directory when it has one (WH18:
+   * `item.folder`, already safe as a directory name), numbered where two would share a name.
+   */
   function backupFiles(items) {
     var taken = {};
     return items.map(function (item) {
-      var base = slug(item.title);
+      var base = (item.folder ? item.folder + '/' : '') + slug(item.title);
       var name = base + '.md';
       for (var n = 2; taken[name]; n += 1) name = base + '-' + n + '.md';
       taken[name] = true;
