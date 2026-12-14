@@ -18,3 +18,4 @@
 | [0014](0014-the-shelves-sync-with-an-account.md) | Signed in on the hosted app, the proof shelf, customer words and swipe file sync as one sealed record per person, merged three ways on the page; nothing else of the settings leaves the device |
 | [0015](0015-a-drafts-tags-in-its-meta.md) | A draft's tags are a list in its meta and sync as meta; chips of the tags drafts use filter the Drafts list with the search; a `.md` export and import carry them as `tags: [a, b]` front matter, the working .md does not |
 | [0016](0016-the-ai-choice-follows-the-account.md) | Signed in on the hosted app, the chosen AI provider and model are kept with the account and every signed-in device follows them; keys never move |
+| [0017](0017-goals-follow-the-account.md) | Signed in on the hosted app, Settings › Goals & habits is kept with the account as one sealed record, the last change winning; look and feel stays per device |

@@ -172,6 +172,33 @@ It isn't secret, so it isn't sealed; it is in the export as `aiChoice` (`null` w
 deleted with the account. Tests named `security: ...` in `test/ai-choice-routes.test.js` hold that
 one person never reads or changes another's, and that no key is taken or kept.
 
+## Goals & habits
+
+A signed-in person's Settings › Goals & habits (issue #23, W12a;
+[ADR 0017](../docs/adr/0017-goals-follow-the-account.md)), kept with the account so every device
+they sign in on follows it: the daily goal, goal bar, confetti, chain calendar with its rest days,
+freezes and how it counts, sprints, the nudge and its pause, milestones, the weekly recap, where
+you left off and the starter. Look and feel and the other settings stay on each device. Both routes
+need a session and reach only the signed-in person's own goals.
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/settings/goals` | | `{ goals, updatedAt }`; both `null` before the first save |
+| `PUT /api/settings/goals` | `{ goals }` | the same, now kept; the last save wins |
+
+`goals` holds only these fields, each as the page keeps it: `dailyGoal` (a whole number, 0 to
+100,000), `chainRestDays` (distinct days 0 to 6, Sunday 0), `chainFreezes` (0 to 2), `chainBy`
+(`day` or `week`), `chainWeekDays` (1 to 7), `nudgeAfter` (30, 60 or 120) and the switches
+`goalBar`, `goalConfetti`, `chainCalendar`, `sprints`, `nudge`, `milestones`, `weeklyRecap`,
+`leftOff` and `starter` (true or false). A field left out isn't kept; any other field, or a value
+outside these, is 400 `bad_goals`, so no other setting can ride along. Thirty changes a minute per
+person (429 `too_many_requests` with `Retry-After`); reading isn't limited. Not secret, but it
+shows how someone writes, so it is sealed at rest under `WRITE_ON_DRAFT_KEYS` and bound to its
+owner, as the shelves are; resealed by `rekey.js`, in the export as `goals` (`{ goals, updatedAt }`,
+or `null` when none) and deleted with the account. Tests named `security: ...` in
+`test/goals-routes.test.js` hold that one person never reads or changes another's, and that
+nothing else is taken or kept.
+
 ## Account and admin
 
 Every route needs a session and reaches only the signed-in person's own account; the invitation
@@ -183,7 +210,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null` |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null` |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
@@ -394,8 +421,8 @@ Deploying, the nightly schedule and off-site copies are in
    `WRITE_ON_DRAFT_KEYS=k202701:<new>,k202612:<old>`. Restart the server. New versions are sealed
    under the new key; old ones still open under theirs, by the key id on each row.
 2. Reseal the old rows: `node server/rekey.js` with the same settings. It works in batches of 500,
-   each its own transaction, so it can be stopped and run again; it prints how many versions and
-   sets of shelves it resealed.
+   each its own transaction, so it can be stopped and run again; it prints how many versions,
+   sets of shelves and sets of goals it resealed.
 3. Once it reports none left under an older key, drop the old key from the setting and restart.
    Keep the old key with the backups made before the rotation, which still need it.
 

@@ -607,18 +607,7 @@
     if (typeof state.settings.highContrast !== 'boolean') state.settings.highContrast = false;
     if (!Number.isFinite(Number(state.settings.ghostOpacity))) state.settings.ghostOpacity = 58;
     if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
-    state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
-    state.settings.goalBar = state.settings.goalBar === true;
-    state.settings.goalConfetti = state.settings.goalConfetti === true;
-    state.settings.chainCalendar = state.settings.chainCalendar === true;
-    setChainOptions(WritingChain.options(state.settings));
-    state.settings.sprints = state.settings.sprints === true;
-    state.settings.nudge = state.settings.nudge === true;
-    state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
-    state.settings.milestones = state.settings.milestones === true;
-    state.settings.weeklyRecap = state.settings.weeklyRecap === true;
-    state.settings.leftOff = state.settings.leftOff === true;
-    state.settings.starter = state.settings.starter === true;
+    normalizeGoalSettings();
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
@@ -635,6 +624,16 @@
     state.settings.skimView = state.settings.skimView === true;
     state.settings.reviewNotes = MarginNotes.style(state.settings.reviewNotes);
     state.settings.reviewPen = MarginNotes.pen(state.settings.reviewPen);
+  }
+
+  /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
+  function normalizeGoalSettings() {
+    state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
+    ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'].forEach(function (name) {
+      state.settings[name] = state.settings[name] === true;
+    });
+    setChainOptions(WritingChain.options(state.settings));
+    state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
   }
 
   function phraseListIds() {
@@ -1263,16 +1262,20 @@
     });
     el('settingLeftOff').addEventListener('change', function (e) {
       state.settings.leftOff = Boolean(e.target.checked);
-      if (!state.settings.leftOff) {
-        hideLeftOffNote();
-        try {
-          localStorage.removeItem(STORAGE_PLACE_KEY);
-        } catch (_) {
-          // nothing kept to forget
-        }
-      }
+      forgetLeftOffWhenOff();
       saveSettings();
     });
+  }
+
+  /** With where you left off turned off (here or from the account), its note goes and the place kept is forgotten. */
+  function forgetLeftOffWhenOff() {
+    if (state.settings.leftOff) return;
+    hideLeftOffNote();
+    try {
+      localStorage.removeItem(STORAGE_PLACE_KEY);
+    } catch (_) {
+      // nothing kept to forget
+    }
   }
 
 
@@ -1634,6 +1637,7 @@
     }
     applySettingsToDom();
     noteAiChoice(); // the hosted app, signed in: the provider and model go to the account (W11)
+    noteGoals(); // the hosted app, signed in: Goals & habits go to the account (W12a)
   }
 
   var VALID_THEMES = ['system', 'light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
@@ -16192,6 +16196,7 @@
     showAccountWho();
     renderServerHistoryButton();
     renderAiKeysForAccount();
+    renderGoalsForAccount();
     renderPdfForAccount();
   }
 
@@ -17204,6 +17209,93 @@
     if (!aiChoice || !aiChoiceFollowed() || AiChoice.same(AiChoice.of(state.settings), aiChoice.known)) return;
     clearTimeout(aiChoice.timer);
     aiChoice.timer = setTimeout(sendAiChoice, AI_CHOICE_SEND_MS);
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: Goals & habits follow the account (issue #23, W12a; docs/adr/0017; logic in
+   * src/goals-sync.js). Signed in, Settings › Goals & habits is kept with the account and every
+   * device signed in to it follows it, the AI choice's way: at sign-in the account's goals are
+   * applied here (or, when it has none, this device's are sent up); a change made here is sent a
+   * moment later. Only the goals' fields leave the page; look and feel and every other setting stay
+   * here. A failure says so quietly and keeps this device's goals. Signed out, opened as a file, as
+   * the desktop app or the iPad's build, nothing here runs and nothing is fetched.
+   * ------------------------------------------------------------------------*/
+
+  var GoalsSync = globalThis.WriteOnGoalsSync;
+  var GOALS_SEND_MS = 1000;
+  var goalsSync = { userId: null, loaded: false, known: null, timer: null, note: '' };
+
+  /** Is this device following the signed-in account's goals (read from it already)? */
+  function goalsFollowed() {
+    return Boolean(account && account.user) && goalsSync.loaded && goalsSync.userId === account.user.id;
+  }
+
+  function renderGoalsAccountNote() {
+    var text = GoalsSync.note(Boolean(account.hosted && account.user), goalsSync.note);
+    el('goalsAccountNote').textContent = text;
+    el('goalsAccountNote').classList.toggle('wo-hidden', !text);
+  }
+
+  /** Follows sign-in and sign-out (from renderAccountButton): the account's goals are read, or forgotten. */
+  function renderGoalsForAccount() {
+    var userId = account.user ? account.user.id : null;
+    if (userId !== goalsSync.userId) {
+      clearTimeout(goalsSync.timer);
+      goalsSync = { userId: userId, loaded: false, known: null, timer: null, note: '' };
+      if (userId) state.goalsReady = loadGoals(userId);
+    }
+    renderGoalsAccountNote();
+  }
+
+  function goalsFailed(result) {
+    if (result.signedOut) aiSignedOut();
+    goalsSync.note = result.message;
+    renderGoalsAccountNote();
+    return false;
+  }
+
+  /** The account's goals put into this device's settings, saved here too so the page still works offline. */
+  function applyGoals(goals) {
+    Object.assign(state.settings, GoalsSync.of(goals));
+    normalizeGoalSettings();
+    if (!state.settings.nudge) liftNudge();
+    forgetLeftOffWhenOff();
+    goalsSync.known = GoalsSync.of(state.settings);
+    saveSettings();
+    syncSettingsModalFields();
+  }
+
+  function loadGoals(userId) {
+    return GoalsSync.read(account.api).then(function (r) {
+      if (goalsSync.userId !== userId) return false;
+      if (!r.ok) return goalsFailed(r);
+      goalsSync.loaded = true;
+      goalsSync.known = r.goals;
+      var step = GoalsSync.atSignIn(r.goals, GoalsSync.of(state.settings));
+      if (step.apply) applyGoals(step.apply);
+      return step.send ? sendGoals() : true;
+    });
+  }
+
+  /** Sends this device's goals to the account, unless the account already holds them. */
+  function sendGoals() {
+    goalsSync.timer = null;
+    if (!goalsFollowed() || GoalsSync.same(state.settings, goalsSync.known)) return Promise.resolve(false);
+    state.goalsSent = GoalsSync.save(account.api, state.settings).then(function (r) {
+      if (!r.ok) return goalsFailed(r);
+      goalsSync.known = r.goals;
+      goalsSync.note = '';
+      renderGoalsAccountNote();
+      return true;
+    });
+    return state.goalsSent;
+  }
+
+  /** From saveSettings: a goal or habit changed here while following the account is sent a moment later. */
+  function noteGoals() {
+    if (!goalsSync || !goalsFollowed() || GoalsSync.same(state.settings, goalsSync.known)) return;
+    clearTimeout(goalsSync.timer);
+    goalsSync.timer = setTimeout(sendGoals, GOALS_SEND_MS);
   }
 
   function storeAiKey() {

@@ -25,6 +25,8 @@ server/lib/drafts-db.js
 server/lib/drafts-routes.js
 server/lib/drafts.js
 server/lib/encryption.js
+server/lib/goals-routes.js
+server/lib/goals.js
 server/lib/headers.js
 server/lib/http.js
 server/lib/latex-run.js
@@ -63,6 +65,7 @@ src/find.js
 src/focus-view.js
 src/folders.js
 src/full-screen.js
+src/goals-sync.js
 src/history.js
 src/jargon.js
 src/lab-view.js
