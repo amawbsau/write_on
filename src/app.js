@@ -2816,10 +2816,11 @@
     return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
   }
 
-  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag. */
+  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag.
+   *  Only the tags of the drafts on the list shown (DR2), so a chosen tag the list doesn't use is dropped. */
   function renderTagChips() {
     var box = el('draftTagChips');
-    var live = taggableDocs();
+    var live = Shelf.on(state.docs, state.draftsShelf);
     state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
     var used = Tags.used(live);
     box.innerHTML = '';
@@ -2974,21 +2975,26 @@
     return span;
   }
 
-  /** A row's main button: opens the draft; shows its title, marks, first line, words and tags. */
+  /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
+  function draftRowLine(r) {
+    var line = draftSpan('wo-draft-select-line', '');
+    line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
+    if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
+    var tags = Tags.tagsOf(r.doc);
+    if (tags.length) line.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
+    return line;
+  }
+
+  /** A row's main button: opens the draft; its title on a line of its own (DR2), then marks, words, tags and its first line. */
   function draftRowButton(r, current) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'wo-draft-select';
     if (current) btn.setAttribute('aria-current', 'true');
-    var head = draftSpan('wo-draft-select-head', '');
-    head.appendChild(draftSpan('wo-draft-select-title', r.title));
-    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
-    if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
-    btn.appendChild(head);
+    btn.appendChild(draftSpan('wo-draft-select-title', r.title));
+    btn.appendChild(draftRowLine(r));
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
-    btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
-    var tags = Tags.tagsOf(r.doc);
-    if (tags.length) btn.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
     btn.addEventListener('click', function () {
       switchDraft(r.id);
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
@@ -11428,12 +11434,19 @@
     if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
   }
 
-  /** Publish Studio's list of what is still open, at its top, while anything is. */
+  /** Publish Studio's line of what is still open, above Send, while anything is (DR5); Review unfolds the list. */
   function renderPublishPreflight(doc) {
     var items = preflightItems(doc);
     el('publishPreflight').classList.toggle('wo-hidden', !items.length);
-    el('publishPreflightSummary').textContent = Preflight.summary(items);
+    el('publishPreflightSummary').textContent = Preflight.line(items);
     renderPreflightList('publishPreflightList', items, 'publishModal');
+    foldPublishPreflight(true);
+  }
+
+  /** Fold or unfold the list under the line above Send. */
+  function foldPublishPreflight(folded) {
+    el('publishPreflightMore').classList.toggle('wo-hidden', folded);
+    el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
   }
 
   async function exportCleanMarkdown() {
@@ -13956,6 +13969,8 @@
     if (el('pubTabLinkedin')) el('pubTabLinkedin').classList.toggle('is-active', isLinkedin);
     if (el('pubPanelGhost')) el('pubPanelGhost').classList.toggle('wo-hidden', isLinkedin);
     if (el('pubPanelLinkedin')) el('pubPanelLinkedin').classList.toggle('wo-hidden', !isLinkedin);
+    var dock = document.querySelector('#' + (isLinkedin ? 'pubPanelLinkedin' : 'pubPanelGhost') + ' .wo-publish-dock');
+    if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
   }
 
   /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
@@ -13971,7 +13986,7 @@
     var send = el('sendGhostBtn');
     if (send && !send.disabled) send.textContent = 'Send to ' + name;
     var draft = el('ghostStatusSelect') ? el('ghostStatusSelect').querySelector('option[value="draft"]') : null;
-    if (draft) draft.textContent = 'Save as Draft on ' + name + ' (Default)';
+    if (draft) draft.textContent = 'Draft on ' + name;
   }
 
   function readPublishFieldsToSettings() {
@@ -14907,6 +14922,9 @@
     el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
+    el('publishPreflightReviewBtn').addEventListener('click', function () {
+      foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
+    });
     el('publishPreflightGoBtn').addEventListener('click', function () {
       el('publishPreflight').classList.add('wo-hidden');
       el('publishHeading').focus();

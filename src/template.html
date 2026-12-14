@@ -302,7 +302,13 @@
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
-        <!-- WH19: a chip per tag the drafts use; chosen chips filter the list with the search box. -->
+        <!-- WH17: the draft lists; DR2: one small switch under the search, so the list takes the height. Folders (WH18) are groups within the list. -->
+        <nav id="draftsShelves" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
+          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
+        </nav>
+        <!-- WH19: a chip per tag the drafts on the list use (DR2: one row that scrolls sideways); chosen chips filter the list with the search box. -->
         <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
         <datalist id="tagSuggestions"></datalist>
         <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
@@ -312,12 +318,6 @@
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <!-- WH17: the draft lists, one entry each. Folders (WH18) are groups within the list, separate from these. -->
-        <nav id="draftsShelves" class="wo-drafts-shelves" aria-label="Draft lists">
-          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
-        </nav>
         <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
       </aside>
 
@@ -1293,20 +1293,13 @@
         <div class="wo-modal-head">
           <div>
             <h2 id="publishHeading">Publish Studio</h2>
-            <span class="wo-setting-status">Strictly sends clean settled prose &amp; images — ghosts &amp; Overflow never leave your draft</span>
+            <span class="wo-setting-status">Sends the text as it will print, with its images. Ghosted words and Overflow stay here.</span>
           </div>
           <span class="wo-modal-head-actions">
             <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
             <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
           </span>
         </div>
-
-        <section id="publishPreflight" class="wo-preflight-panel wo-hidden" aria-labelledby="publishPreflightHeading">
-          <h3 id="publishPreflightHeading">Before you publish</h3>
-          <p id="publishPreflightSummary" class="wo-setting-status"></p>
-          <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
-          <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
-        </section>
 
         <!-- Channel previews (issue #42, CM8; src/channel-preview.js): only while the draft has the checks on -->
         <details id="publishPreviews" class="wo-preview-panel wo-hidden">
@@ -1318,45 +1311,30 @@
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
           <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
-          <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn Post</button>
+          <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
         </div>
 
         <div id="pubPanelGhost" class="wo-modal-body">
+          <!-- DR5: the post's details first, then the connection; Send in the foot that stays in view -->
           <section class="wo-settings-group">
-            <h3>Ghost Admin Connection</h3>
+            <h3>Post details</h3>
             <div class="wo-setting-row">
-              <label for="ghostSiteUrlInput">Blog URL</label>
-              <input id="ghostSiteUrlInput" type="text" placeholder="https://your-blog.example" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="ghostApiKeyInput">Admin API Key</label>
-              <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
-            </div>
-            <div class="wo-setting-row">
-              <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
-              <span id="ghostConnStatus" class="wo-setting-status"></span>
-            </div>
-          </section>
-
-          <section class="wo-settings-group">
-            <h3>Post Details</h3>
-            <div class="wo-setting-row">
-              <label for="ghostTitleInput">Post Title</label>
+              <label for="ghostTitleInput">Post title</label>
               <input id="ghostTitleInput" type="text" placeholder="Post title" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostStatusSelect">Publish Mode</label>
+              <label for="ghostStatusSelect">Publish as</label>
               <select id="ghostStatusSelect">
-                <option value="draft" selected>Save as Draft on your blog (Default)</option>
-                <option value="published">Publish Immediately</option>
+                <option value="draft" selected>Draft on your blog</option>
+                <option value="published">Publish now</option>
               </select>
             </div>
             <div class="wo-setting-row">
-              <label for="ghostTagsInput">Tags (comma-separated)</label>
-              <input id="ghostTagsInput" type="text" placeholder="writing, notes" />
+              <label for="ghostTagsInput">Tags</label>
+              <input id="ghostTagsInput" type="text" placeholder="writing, notes (commas between)" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostSlugInput">Custom Slug</label>
+              <label for="ghostSlugInput">Web address (slug)</label>
               <input id="ghostSlugInput" type="text" placeholder="optional-url-slug" />
             </div>
             <div class="wo-setting-row">
@@ -1364,7 +1342,7 @@
               <input id="ghostExcerptInput" type="text" placeholder="Short summary…" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostFeatureImageSelect">Feature Image</label>
+              <label for="ghostFeatureImageSelect">Feature image</label>
               <select id="ghostFeatureImageSelect">
                 <option value="">None</option>
               </select>
@@ -1372,6 +1350,22 @@
             <div id="ghostUpdateExistingRow" class="wo-setting-row wo-hidden">
               <label for="ghostUpdateExistingCheck">Update previously pushed Ghost post</label>
               <input id="ghostUpdateExistingCheck" type="checkbox" checked />
+            </div>
+          </section>
+
+          <section class="wo-settings-group">
+            <h3>Ghost admin connection</h3>
+            <div class="wo-setting-row">
+              <label for="ghostSiteUrlInput">Blog URL</label>
+              <input id="ghostSiteUrlInput" type="text" placeholder="https://your-blog.example" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostApiKeyInput">Admin API key</label>
+              <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
+            </div>
+            <div class="wo-setting-row">
+              <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
+              <span id="ghostConnStatus" class="wo-setting-status"></span>
             </div>
           </section>
 
@@ -1391,10 +1385,25 @@
             <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx Config</button>
           </details>
 
-          <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
-          <div class="wo-modal-foot">
-            <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
-            <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
+          <div class="wo-publish-dock">
+            <!-- What is still open, one line above Send (DR5): it moves to the active tab's foot -->
+            <section id="publishPreflight" class="wo-preflight-panel wo-publish-preflight wo-hidden" aria-labelledby="publishPreflightHeading">
+              <p class="wo-publish-preflight-line">
+                <span id="publishPreflightSummary" class="wo-setting-status"></span>
+                <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
+                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
+              </p>
+              <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
+                <h3 id="publishPreflightHeading">Before you publish</h3>
+                <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
+                <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
+              </div>
+            </section>
+            <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
+            <div class="wo-modal-foot">
+              <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
+              <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
+            </div>
           </div>
         </div>
 
@@ -1472,10 +1481,12 @@
             <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
           </section>
 
-          <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
-          <div class="wo-modal-foot">
-            <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; Open LinkedIn Composer</button>
-            <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish Directly to LinkedIn</button>
+          <div class="wo-publish-dock">
+            <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
+            <div class="wo-modal-foot">
+              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; Open LinkedIn Composer</button>
+              <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish Directly to LinkedIn</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1756,7 +1767,7 @@
                   <select id="settingModelSelect" aria-label="Preset or loaded models"></select>
                   <button id="loadModelsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Load Models</button>
                 </div>
-                <input id="settingModel" type="text" aria-label="Custom AI model ID" placeholder="Or enter exact model ID (e.g. claude-opus-4-6)" />
+                <input id="settingModel" type="text" aria-label="Custom AI model ID" placeholder="Or type a model’s exact id" />
               </div>
             </div>
             <div id="aiBaseUrlRow" class="wo-setting-row wo-hidden">

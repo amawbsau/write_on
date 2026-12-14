@@ -312,7 +312,7 @@ test('a new person\'s Blog URL is empty and its example neutral; Send asks for a
   assert.equal(url.placeholder, 'https://your-blog.example');
   assert.equal(doc.getElementById('pubTabGhost').textContent, 'Your blog (Ghost)');
   assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to your blog');
-  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Save as Draft on your blog (Default)');
+  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Draft on your blog');
   assert.match(doc.getElementById('publishModalBtn').title, /^Publish to your blog or LinkedIn/);
 
   doc.getElementById('ghostApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
@@ -343,7 +343,7 @@ test('a saved Blog URL keeps working, and the studio and its toast name the blog
   assert.equal(doc.getElementById('ghostSiteUrlInput').value, 'https://notes.example.com');
   assert.equal(doc.getElementById('pubTabGhost').textContent, 'notes.example.com (Ghost)');
   assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to notes.example.com');
-  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Save as Draft on notes.example.com (Default)');
+  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Draft on notes.example.com');
 
   doc.getElementById('ghostApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
   doc.getElementById('sendGhostBtn').click();

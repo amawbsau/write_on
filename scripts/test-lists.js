@@ -122,6 +122,7 @@ var DOM = [
   'tests/draft-shelf.e2e.test.js',
   'tests/folders.e2e.test.js',
   'tests/tags.e2e.test.js',
+  'tests/drafts-list.e2e.test.js',
   'tests/palette.e2e.test.js',
   'tests/find.e2e.test.js',
   'tests/alternatives.e2e.test.js',
@@ -147,6 +148,7 @@ var DOM = [
   'tests/repeats.e2e.test.js',
   'tests/read-aloud.e2e.test.js',
   'tests/preflight.e2e.test.js',
+  'tests/publish-studio.e2e.test.js',
   'tests/notes.e2e.test.js',
   'tests/critic-markup.e2e.test.js',
   'tests/readability.e2e.test.js',
@@ -178,7 +180,7 @@ module.exports = {
   // The built write_on.html in jsdom (npm run test:dom): a short smoke set, not the journeys again
   // (docs/adr/0007-run-each-check-once.md).
   SMOKE: ['tests/built-page.smoke.test.js'],
-  BROWSER: ['tests/browser.journey.test.js', 'tests/markdown-formats.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/midnight-ipad.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/account-settings.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js', 'tests/ai-keys.journey.test.js', 'tests/todays-ink.journey.test.js', 'tests/read-aloud.journey.test.js', 'tests/snapshots.journey.test.js', 'tests/draft-shelf.journey.test.js', 'tests/folders.journey.test.js', 'tests/tags.journey.test.js', 'tests/outline.journey.test.js', 'tests/more-sheet.journey.test.js', 'tests/show-words.journey.test.js', 'tests/lab-panel.journey.test.js', 'tests/lab-cards.journey.test.js', 'tests/takes-topbar.journey.test.js', 'tests/ipad-upright.journey.test.js', 'tests/touch-hints.journey.test.js', 'tests/settings-dialogs.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/markdown-formats.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/midnight-ipad.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/account-settings.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js', 'tests/ai-keys.journey.test.js', 'tests/todays-ink.journey.test.js', 'tests/read-aloud.journey.test.js', 'tests/snapshots.journey.test.js', 'tests/draft-shelf.journey.test.js', 'tests/folders.journey.test.js', 'tests/tags.journey.test.js', 'tests/drafts-list.journey.test.js', 'tests/outline.journey.test.js', 'tests/more-sheet.journey.test.js', 'tests/show-words.journey.test.js', 'tests/lab-panel.journey.test.js', 'tests/lab-cards.journey.test.js', 'tests/takes-topbar.journey.test.js', 'tests/ipad-upright.journey.test.js', 'tests/touch-hints.journey.test.js', 'tests/settings-dialogs.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']

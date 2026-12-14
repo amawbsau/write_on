@@ -1500,6 +1500,7 @@ test('on a phone, the check before export and publish fits and reads well in all
 
       await clickById(page, 'publishModalBtn');
       assert.equal(await visible(page, 'publishPreflight'), true, themes[t] + ': Publish Studio lists what is open');
+      await page.click('#publishPreflightReviewBtn');
       check(themes[t], await look(page, 'publishPreflight'), 'Publish Studio’s list');
       await page.click('#publishPreflightGoBtn');
       assert.equal(await visible(page, 'publishPreflight'), false);
@@ -1847,6 +1848,64 @@ function publishGeometry(page) {
     }
   });
 });
+
+// DR5: on a phone and an iPad upright, by touch, Send is on the first screen when Publish Studio
+// opens, with what is still open one line above it; Review unfolds the list and Show me still works.
+[{ name: 'a phone', viewport: PHONE, isMobile: true }, { name: 'an iPad upright', viewport: { width: 820, height: 1180 }, isMobile: false }]
+  .forEach(function (device) {
+    ['light', 'jason-midnight'].forEach(function (theme) {
+      test('on ' + device.name + ' in ' + theme + ', Publish Studio opens with Send in view and the open items one line above it', async function () {
+        var context = await browser.newContext({ viewport: device.viewport, hasTouch: true, isMobile: device.isMobile });
+        var page = await context.newPage();
+        var errors = [];
+        page.on('pageerror', function (err) { errors.push(err.message); });
+        await page.addInitScript(function (t) {
+          if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
+        }, theme);
+        try {
+          await page.goto(baseUrl);
+          await page.waitForSelector('.wo-editable');
+          await waitForBoot(page);
+          await addParagraph(page, 'We could of gone on the day. The date is TK.');
+          await page.evaluate(function () { window.WriteOnApp.openPublishModal('ghost'); });
+          var g = await page.evaluate(function () {
+            function box(id) { var r = document.getElementById(id).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }
+            var send = box('sendGhostBtn');
+            var hit = document.elementFromPoint((send.left + send.right) / 2, (send.top + send.bottom) / 2);
+            return { send: send, line: box('publishPreflightSummary'), review: box('publishPreflightReviewBtn'), sendOnTop: hit && hit.id === 'sendGhostBtn', h: innerHeight, w: innerWidth };
+          });
+          assert.ok(g.send.top >= 0 && g.send.bottom <= g.h && g.send.left >= 0 && g.send.right <= g.w, 'Send is in view: ' + JSON.stringify(g.send));
+          assert.ok(g.sendOnTop, 'nothing covers Send');
+          assert.ok(g.line.bottom <= g.send.top && g.line.top >= 0, 'the line is above Send, in view');
+          assert.ok(g.review.bottom <= g.send.top, 'Review is above Send');
+          assert.equal(await visible(page, 'publishPreflightMore'), false);
+
+          await page.tap('#publishPreflightReviewBtn');
+          assert.equal(await visible(page, 'publishPreflightMore'), true, 'Review unfolds the list');
+          var after = await page.evaluate(function () {
+            var r = document.getElementById('sendGhostBtn').getBoundingClientRect();
+            return { top: r.top, bottom: r.bottom, h: innerHeight };
+          });
+          assert.ok(after.top >= 0 && after.bottom <= after.h, 'Send stays in view with the list open');
+          await page.locator('#publishPreflightList button', { hasText: 'Show me' }).first().tap();
+          assert.equal(await visible(page, 'publishModal'), false, 'Show me closes Publish Studio and goes to the paragraph');
+
+          await page.evaluate(function () { window.WriteOnApp.openPublishModal('ghost'); });
+          await page.tap('#pubTabLinkedin');
+          var li = await page.evaluate(function () {
+            var send = document.getElementById('liPublishDirectBtn').getBoundingClientRect();
+            var line = document.getElementById('publishPreflightSummary').getBoundingClientRect();
+            return { top: send.top, bottom: send.bottom, lineBottom: line.bottom, h: innerHeight };
+          });
+          assert.ok(li.top >= 0 && li.bottom <= li.h, 'LinkedIn\'s send is in view too');
+          assert.ok(li.lineBottom <= li.top, 'with the line above it');
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+    });
+  });
 
 // Slice 9: the Lab opens on its scores and the findings worth a look; the rest is folded below.
 [DESKTOP, PHONE].forEach(function (viewport) {

@@ -1027,6 +1027,18 @@ button {
   border-radius: 6px;
 }
 
+/* DR2: in Drafts and Finished the title takes the row's whole width; the row's actions (folder,
+ * tags, finished, delete) sit on a line of their own under it, at its end. */
+.wo-draft-row:has(> .wo-draft-select) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0;
+}
+
+.wo-draft-row > .wo-draft-select {
+  flex: 1 1 100%;
+}
+
 .wo-draft-row.is-current {
   background: var(--wo-accent-wash);
 }
@@ -1044,18 +1056,35 @@ button {
 }
 
 .wo-draft-select-title {
-  display: block;
+  /* DR2: two lines, then an ellipsis; a long word breaks rather than spilling out. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .wo-draft-select-meta {
   display: block;
   font-size: 11px;
   color: var(--wo-ink-soft);
+}
+
+/* DR2: the line under the title: words and when edited, the marks, then the tags. */
+.wo-draft-select-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.wo-draft-select-line .wo-draft-select-meta {
+  flex-shrink: 0;
 }
 
 /* The drafts sidebar (slice 4): a drawer on the left, in place of the old drafts menu. */
@@ -1098,18 +1127,6 @@ button {
   }
 }
 
-.wo-draft-select-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.wo-draft-select-head .wo-draft-select-title {
-  flex: 1;
-  min-width: 0;
-}
-
 .wo-draft-first-line {
   display: block;
   margin: 2px 0;
@@ -1143,21 +1160,25 @@ button {
 }
 
 /* WH17: Drafts, Finished and Recently deleted, one entry each (folders join this list in WH18). */
+/* DR2: one small segmented switch under the search, so the list below takes the height. */
 .wo-drafts-shelves {
   display: flex;
-  flex-direction: column;
   gap: 2px;
-  border-top: 1px solid var(--wo-border);
-  padding-top: 8px;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 7px;
+  flex-shrink: 0;
 }
 
 .wo-drafts-shelf {
-  text-align: left;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
   background: transparent;
   border: none;
   border-radius: 5px;
-  padding: 5px 8px;
-  font: 12.5px var(--wo-font-sans);
+  padding: 3px 4px;
+  font: 11.5px/1.2 var(--wo-font-sans);
   color: var(--wo-ink-muted);
   cursor: pointer;
 }
@@ -1253,6 +1274,20 @@ button {
   gap: 4px;
 }
 
+/* DR2: the Drafts list's chips in one row that scrolls sideways. */
+.wo-tag-chips {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.wo-tag-chips .wo-tag-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .wo-tag-editor-row {
   margin: 0 0 4px 12px;
 }
@@ -1306,6 +1341,8 @@ button {
 
 .wo-draft-tags {
   display: block;
+  flex: 1 1 auto;
+  min-width: 0;
   font: 11px var(--wo-font-sans);
   color: var(--wo-ink-soft);
   overflow: hidden;
@@ -5035,6 +5072,56 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   border: 1px solid var(--wo-accent);
   font-size: 13px;
   line-height: 1.45;
+}
+
+/* Publish Studio's foot stays in view (DR5): what is still open, one line, then Send. The dock spans
+   the panel's padding and covers the fields scrolling under it. */
+.wo-publish-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 0 -18px -16px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-publish-dock .wo-modal-foot {
+  border-top: none;
+}
+
+.wo-publish-dock .wo-pub-result {
+  margin: 10px 18px 0;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* The line keeps the panel's hairline under it, as a rule between it and Send. */
+.wo-publish-dock .wo-publish-preflight {
+  padding: 6px 18px;
+}
+
+.wo-publish-preflight-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-publish-preflight-line .wo-btn-ghost {
+  color: var(--wo-ink);
+  text-decoration: underline;
+}
+
+.wo-publish-preflight-more {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-height: 40vh;
+  overflow-y: auto;
 }
 
 /* Blind Settle Modal */
@@ -9409,7 +9496,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
-        <!-- WH19: a chip per tag the drafts use; chosen chips filter the list with the search box. -->
+        <!-- WH17: the draft lists; DR2: one small switch under the search, so the list takes the height. Folders (WH18) are groups within the list. -->
+        <nav id="draftsShelves" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
+          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
+        </nav>
+        <!-- WH19: a chip per tag the drafts on the list use (DR2: one row that scrolls sideways); chosen chips filter the list with the search box. -->
         <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
         <datalist id="tagSuggestions"></datalist>
         <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
@@ -9419,12 +9512,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <!-- WH17: the draft lists, one entry each. Folders (WH18) are groups within the list, separate from these. -->
-        <nav id="draftsShelves" class="wo-drafts-shelves" aria-label="Draft lists">
-          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
-        </nav>
         <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
       </aside>
 
@@ -10400,20 +10487,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <div class="wo-modal-head">
           <div>
             <h2 id="publishHeading">Publish Studio</h2>
-            <span class="wo-setting-status">Strictly sends clean settled prose &amp; images — ghosts &amp; Overflow never leave your draft</span>
+            <span class="wo-setting-status">Sends the text as it will print, with its images. Ghosted words and Overflow stay here.</span>
           </div>
           <span class="wo-modal-head-actions">
             <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
             <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
           </span>
         </div>
-
-        <section id="publishPreflight" class="wo-preflight-panel wo-hidden" aria-labelledby="publishPreflightHeading">
-          <h3 id="publishPreflightHeading">Before you publish</h3>
-          <p id="publishPreflightSummary" class="wo-setting-status"></p>
-          <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
-          <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
-        </section>
 
         <!-- Channel previews (issue #42, CM8; src/channel-preview.js): only while the draft has the checks on -->
         <details id="publishPreviews" class="wo-preview-panel wo-hidden">
@@ -10425,45 +10505,30 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
           <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
-          <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn Post</button>
+          <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
         </div>
 
         <div id="pubPanelGhost" class="wo-modal-body">
+          <!-- DR5: the post's details first, then the connection; Send in the foot that stays in view -->
           <section class="wo-settings-group">
-            <h3>Ghost Admin Connection</h3>
+            <h3>Post details</h3>
             <div class="wo-setting-row">
-              <label for="ghostSiteUrlInput">Blog URL</label>
-              <input id="ghostSiteUrlInput" type="text" placeholder="https://your-blog.example" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="ghostApiKeyInput">Admin API Key</label>
-              <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
-            </div>
-            <div class="wo-setting-row">
-              <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
-              <span id="ghostConnStatus" class="wo-setting-status"></span>
-            </div>
-          </section>
-
-          <section class="wo-settings-group">
-            <h3>Post Details</h3>
-            <div class="wo-setting-row">
-              <label for="ghostTitleInput">Post Title</label>
+              <label for="ghostTitleInput">Post title</label>
               <input id="ghostTitleInput" type="text" placeholder="Post title" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostStatusSelect">Publish Mode</label>
+              <label for="ghostStatusSelect">Publish as</label>
               <select id="ghostStatusSelect">
-                <option value="draft" selected>Save as Draft on your blog (Default)</option>
-                <option value="published">Publish Immediately</option>
+                <option value="draft" selected>Draft on your blog</option>
+                <option value="published">Publish now</option>
               </select>
             </div>
             <div class="wo-setting-row">
-              <label for="ghostTagsInput">Tags (comma-separated)</label>
-              <input id="ghostTagsInput" type="text" placeholder="writing, notes" />
+              <label for="ghostTagsInput">Tags</label>
+              <input id="ghostTagsInput" type="text" placeholder="writing, notes (commas between)" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostSlugInput">Custom Slug</label>
+              <label for="ghostSlugInput">Web address (slug)</label>
               <input id="ghostSlugInput" type="text" placeholder="optional-url-slug" />
             </div>
             <div class="wo-setting-row">
@@ -10471,7 +10536,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <input id="ghostExcerptInput" type="text" placeholder="Short summary…" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostFeatureImageSelect">Feature Image</label>
+              <label for="ghostFeatureImageSelect">Feature image</label>
               <select id="ghostFeatureImageSelect">
                 <option value="">None</option>
               </select>
@@ -10479,6 +10544,22 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <div id="ghostUpdateExistingRow" class="wo-setting-row wo-hidden">
               <label for="ghostUpdateExistingCheck">Update previously pushed Ghost post</label>
               <input id="ghostUpdateExistingCheck" type="checkbox" checked />
+            </div>
+          </section>
+
+          <section class="wo-settings-group">
+            <h3>Ghost admin connection</h3>
+            <div class="wo-setting-row">
+              <label for="ghostSiteUrlInput">Blog URL</label>
+              <input id="ghostSiteUrlInput" type="text" placeholder="https://your-blog.example" />
+            </div>
+            <div class="wo-setting-row">
+              <label for="ghostApiKeyInput">Admin API key</label>
+              <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
+            </div>
+            <div class="wo-setting-row">
+              <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
+              <span id="ghostConnStatus" class="wo-setting-status"></span>
             </div>
           </section>
 
@@ -10498,10 +10579,25 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx Config</button>
           </details>
 
-          <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
-          <div class="wo-modal-foot">
-            <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
-            <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
+          <div class="wo-publish-dock">
+            <!-- What is still open, one line above Send (DR5): it moves to the active tab's foot -->
+            <section id="publishPreflight" class="wo-preflight-panel wo-publish-preflight wo-hidden" aria-labelledby="publishPreflightHeading">
+              <p class="wo-publish-preflight-line">
+                <span id="publishPreflightSummary" class="wo-setting-status"></span>
+                <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
+                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
+              </p>
+              <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
+                <h3 id="publishPreflightHeading">Before you publish</h3>
+                <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
+                <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
+              </div>
+            </section>
+            <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
+            <div class="wo-modal-foot">
+              <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
+              <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
+            </div>
           </div>
         </div>
 
@@ -10579,10 +10675,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
           </section>
 
-          <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
-          <div class="wo-modal-foot">
-            <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; Open LinkedIn Composer</button>
-            <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish Directly to LinkedIn</button>
+          <div class="wo-publish-dock">
+            <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
+            <div class="wo-modal-foot">
+              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; Open LinkedIn Composer</button>
+              <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish Directly to LinkedIn</button>
+            </div>
           </div>
         </div>
       </div>
@@ -10863,7 +10961,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
                   <select id="settingModelSelect" aria-label="Preset or loaded models"></select>
                   <button id="loadModelsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Load Models</button>
                 </div>
-                <input id="settingModel" type="text" aria-label="Custom AI model ID" placeholder="Or enter exact model ID (e.g. claude-opus-4-6)" />
+                <input id="settingModel" type="text" aria-label="Custom AI model ID" placeholder="Or type a model’s exact id" />
               </div>
             </div>
             <div id="aiBaseUrlRow" class="wo-setting-row wo-hidden">
@@ -25490,12 +25588,21 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
   }
 
+  /** Publish Studio's line above Send (DR5): "4 things still open", or nothing when all is settled. */
+  function line(items) {
+    var n = items.length;
+    if (!n) return '';
+    return n === 1 ? '1 thing still open' : n + ' things still open';
+  }
+
   var WriteOnPreflight = {
     find: find,
     describe: describe,
     numbered: numbered,
     summary: summary
   };
+
+  WriteOnPreflight.line = line;
 
   root.WriteOnPreflight = WriteOnPreflight;
   if (typeof module !== 'undefined' && module.exports) {
@@ -33699,10 +33806,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
   }
 
-  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag. */
+  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag.
+   *  Only the tags of the drafts on the list shown (DR2), so a chosen tag the list doesn't use is dropped. */
   function renderTagChips() {
     var box = el('draftTagChips');
-    var live = taggableDocs();
+    var live = Shelf.on(state.docs, state.draftsShelf);
     state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
     var used = Tags.used(live);
     box.innerHTML = '';
@@ -33857,21 +33965,26 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return span;
   }
 
-  /** A row's main button: opens the draft; shows its title, marks, first line, words and tags. */
+  /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
+  function draftRowLine(r) {
+    var line = draftSpan('wo-draft-select-line', '');
+    line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
+    if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
+    var tags = Tags.tagsOf(r.doc);
+    if (tags.length) line.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
+    return line;
+  }
+
+  /** A row's main button: opens the draft; its title on a line of its own (DR2), then marks, words, tags and its first line. */
   function draftRowButton(r, current) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'wo-draft-select';
     if (current) btn.setAttribute('aria-current', 'true');
-    var head = draftSpan('wo-draft-select-head', '');
-    head.appendChild(draftSpan('wo-draft-select-title', r.title));
-    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
-    if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
-    btn.appendChild(head);
+    btn.appendChild(draftSpan('wo-draft-select-title', r.title));
+    btn.appendChild(draftRowLine(r));
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
-    btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
-    var tags = Tags.tagsOf(r.doc);
-    if (tags.length) btn.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
     btn.addEventListener('click', function () {
       switchDraft(r.id);
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
@@ -42311,12 +42424,19 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
   }
 
-  /** Publish Studio's list of what is still open, at its top, while anything is. */
+  /** Publish Studio's line of what is still open, above Send, while anything is (DR5); Review unfolds the list. */
   function renderPublishPreflight(doc) {
     var items = preflightItems(doc);
     el('publishPreflight').classList.toggle('wo-hidden', !items.length);
-    el('publishPreflightSummary').textContent = Preflight.summary(items);
+    el('publishPreflightSummary').textContent = Preflight.line(items);
     renderPreflightList('publishPreflightList', items, 'publishModal');
+    foldPublishPreflight(true);
+  }
+
+  /** Fold or unfold the list under the line above Send. */
+  function foldPublishPreflight(folded) {
+    el('publishPreflightMore').classList.toggle('wo-hidden', folded);
+    el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
   }
 
   async function exportCleanMarkdown() {
@@ -44839,6 +44959,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('pubTabLinkedin')) el('pubTabLinkedin').classList.toggle('is-active', isLinkedin);
     if (el('pubPanelGhost')) el('pubPanelGhost').classList.toggle('wo-hidden', isLinkedin);
     if (el('pubPanelLinkedin')) el('pubPanelLinkedin').classList.toggle('wo-hidden', !isLinkedin);
+    var dock = document.querySelector('#' + (isLinkedin ? 'pubPanelLinkedin' : 'pubPanelGhost') + ' .wo-publish-dock');
+    if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
   }
 
   /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
@@ -44854,7 +44976,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var send = el('sendGhostBtn');
     if (send && !send.disabled) send.textContent = 'Send to ' + name;
     var draft = el('ghostStatusSelect') ? el('ghostStatusSelect').querySelector('option[value="draft"]') : null;
-    if (draft) draft.textContent = 'Save as Draft on ' + name + ' (Default)';
+    if (draft) draft.textContent = 'Draft on ' + name;
   }
 
   function readPublishFieldsToSettings() {
@@ -45790,6 +45912,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
+    el('publishPreflightReviewBtn').addEventListener('click', function () {
+      foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
+    });
     el('publishPreflightGoBtn').addEventListener('click', function () {
       el('publishPreflight').classList.add('wo-hidden');
       el('publishHeading').focus();
