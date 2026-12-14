@@ -364,7 +364,7 @@ test('the title field shows a focus ring when reached from the keyboard', async 
   }
 });
 
-test('on a phone, every visible control is at least 44 px tall and wide, and the brand gives way to the title', async function () {
+test('on a phone, every visible control is at least 44 px tall and wide, the save status\'s nib among them', async function () {
   var s = await openApp(PHONE);
   try {
     await addParagraph(s.page, 'A paragraph with its handles');
@@ -375,9 +375,10 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
     await s.page.click('#draftsMenuBtn');
     assert.deepEqual(await smallControls(s.page), [], 'in the drafts sidebar');
     await s.page.keyboard.press('Escape');
+    // Slice U12 (owner, 14 December 2026): the nib carries the save status, so it stays on a phone.
     assert.equal(await s.page.evaluate(function () {
-      return document.querySelector('.wo-brand').checkVisibility();
-    }), false, 'the brand is hidden on a phone');
+      return document.getElementById('saveNib').checkVisibility();
+    }), true, 'the nib shows on a phone');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -386,7 +387,8 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
 
 // Slice U4 (issue #21): the top bar's logo, the pen nib and wave of the app icon, sits in the bar
 // at 22 to 28 px tall in the theme's own colours, and its nib reaches 3:1 against the bar in every
-// theme; in the dark themes it is muted, as the bar's icons are, at no more than 5:1. On a phone it gives way to the title, as the wordmark did.
+// theme; in the dark themes it is muted, as the bar's icons are, at no more than 5:1. On a phone it
+// gave way to the title, as the wordmark did, until U12 made it the save status: now it stays.
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
   test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all five themes', async function () {
     var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
@@ -444,10 +446,8 @@ test('on a phone, every visible control is at least 44 px tall and wide, and the
           };
         });
         var label = themes[t] + ' at ' + viewport.width + ' px';
-        if (viewport.width <= 640) {
-          assert.equal(look.shown, false, label + ': the logo gives way to the title on a phone');
-        } else {
-          assert.equal(look.shown, true, label + ': the logo shows');
+        {
+          assert.equal(look.shown, true, label + ': the logo shows, on a phone too (U12)');
           assert.ok(look.height >= 22 && look.height <= 28, label + ': 22 to 28 px tall: ' + look.height);
           assert.ok(look.inside, label + ': inside the bar');
           assert.ok(look.nib >= 3, label + ': the nib reaches 3:1 against the bar: ' + look.nib.toFixed(2));
@@ -2061,20 +2061,21 @@ function onScreen(b) {
   return b.shown && b.left >= 0 && b.right <= b.vw && b.top >= 0 && b.bottom <= b.vh;
 }
 
-test('on a phone, the top bar shows the whole title of a short draft, the saved dot and Publish', async function () {
+test('on a phone, the top bar shows the whole title of a short draft, the save status\'s nib and Publish', async function () {
   var s = await openApp(PHONE);
   try {
     await s.page.fill('#docTitleInput', 'A short essay on walking');
     await s.page.keyboard.press('Enter');
-    var b = await boxesOf(s.page, ['docTitleInput', 'saveStatus', 'publishModalBtn']);
+    var b = await boxesOf(s.page, ['docTitleInput', 'saveNib', 'publishModalBtn']);
     b.forEach(function (x) { assert.ok(onScreen(x) && x.inTopbar && x.hit, x.id + ' is on screen in the top bar: ' + JSON.stringify(x)); });
     assert.equal(await s.page.evaluate(function () {
       var t = document.getElementById('docTitleInput');
       return t.scrollWidth <= t.clientWidth;
     }), true, 'the whole title shows');
-    assert.ok(b[1].width <= 16 && b[1].height <= 16, 'the save status is a dot: ' + JSON.stringify(b[1]));
+    assert.ok(b[1].width >= 44 && b[1].height >= 44, 'the nib is a 44 px target (U12): ' + JSON.stringify(b[1]));
     assert.ok(b[2].width >= 44 && b[2].height >= 44, 'Publish is a 44 px target');
-    assert.equal(await s.page.getAttribute('#saveStatus', 'aria-live'), 'polite', 'the dot still says what it means');
+    assert.equal(await s.page.getAttribute('#saveStatus', 'aria-live'), 'polite', 'the status still says what it means');
+    assert.equal(await s.page.getAttribute('#saveNib', 'aria-labelledby'), 'saveStatus', 'and names the nib');
     await s.page.click('#publishModalBtn');
     assert.equal(await visible(s.page, 'publishModal'), true, 'Publish opens');
     assert.deepEqual(s.errors, []);
@@ -2634,9 +2635,9 @@ VIEW_BAND.forEach(function (width) {
         await s.page.keyboard.press('Enter');
         assert.deepEqual(await shownSwitches(s.page), ['mobileViewModeSwitch'], 'open, More shows its row and only that');
       } else {
-        await s.page.focus('#docTitleInput');
+        await s.page.focus('#saveNib');
         await s.page.keyboard.press('Tab');
-        assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'saveStatus', 'the save status\'s dot comes after the title (U1: focus shows its popout)');
+        assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'docTitleInput', 'the save status\'s nib comes before the title (U12: focus shows its popout)');
         await s.page.keyboard.press('Tab');
       }
       var order = [];
@@ -2893,20 +2894,23 @@ test('in all five themes, every text in every section of Settings has a contrast
 });
 
 // Slice U1 (issue #21): a calmer top bar and writing on a phone.
-test('on a phone, the save status keeps one colour while typing and comes forward in words only when a save fails', async function () {
+// Slice U12: the dot went; the nib carries the status and looks the same while all is well.
+test('on a phone, the save status\'s nib keeps its look while typing and the words come forward only when a save fails', async function () {
   var s = await openApp(PHONE);
   try {
-    var colours = [];
+    var looks = [];
     await s.page.click('.wo-block[data-type="p"] .wo-editable');
     await s.page.keyboard.press('End');
     for (var i = 0; i < 4; i += 1) {
       await s.page.keyboard.type('word ');
-      colours.push(await s.page.$eval('#saveStatus', function (n) { return getComputedStyle(n).backgroundColor + ' ' + getComputedStyle(n).color; }));
+      looks.push(await s.page.$eval('#saveNib', function (n) {
+        return n.className + ' ' + getComputedStyle(n).backgroundColor + ' ' + getComputedStyle(n.querySelector('.wo-brand-nib')).fill;
+      }));
       await s.page.waitForTimeout(i % 2 ? 300 : 10);
     }
-    assert.equal(new Set(colours).size, 1, 'saving and saved look the same: ' + colours.join(' | '));
-    var calm = await s.page.$eval('#saveStatus', function (n) { return { w: n.getBoundingClientRect().width, size: getComputedStyle(n).fontSize }; });
-    assert.ok(calm.w <= 10 && calm.size === '0px', 'a quiet dot: ' + JSON.stringify(calm));
+    assert.equal(new Set(looks).size, 1, 'saving and saved look the same: ' + looks.join(' | '));
+    var calm = await s.page.$eval('#saveStatus', function (n) { return { w: n.getBoundingClientRect().width, h: n.getBoundingClientRect().height }; });
+    assert.ok(calm.w <= 1 && calm.h <= 1, 'no dot and no words while all is well: ' + JSON.stringify(calm));
 
     await s.page.evaluate(function () {
       Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
@@ -2920,6 +2924,7 @@ test('on a phone, the save status keeps one colour while typing and comes forwar
     });
     assert.ok(needs.w > 40 && needs.size !== '0px', 'a failed save shows words: ' + JSON.stringify(needs));
     assert.ok(needs.right <= needs.vw && needs.h >= 44, 'inside the screen, a 44 px target: ' + JSON.stringify(needs));
+    assert.equal(await s.page.getAttribute('#saveNib', 'data-look'), 'needs', 'and the nib lights its tile');
   } finally {
     await s.context.close();
   }
@@ -3008,7 +3013,7 @@ test('typing a long paragraph on a phone with the keyboard open keeps the caret 
   });
 });
 
-test('on a desktop the save status is the same quiet dot, its popout says where the draft is saved, and words show only for a problem', async function () {
+test('on a desktop the save status is the nib, its popout says where the draft is saved, and words show only for a problem', async function () {
   var s = await openApp(DESKTOP);
   try {
     await s.page.click('.wo-block[data-type="p"] .wo-editable');
@@ -3017,20 +3022,20 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
     await s.page.waitForFunction(function () { return document.getElementById('saveStatus').textContent === 'Saved just now'; });
     var dot = await s.page.$eval('#saveStatus', function (n) {
       var r = n.getBoundingClientRect();
-      return { w: r.width, h: r.height, size: getComputedStyle(n).fontSize, tip: getComputedStyle(document.getElementById('saveStatusTip')).display };
+      return { w: r.width, h: r.height, tip: getComputedStyle(document.getElementById('saveStatusTip')).display };
     });
-    assert.ok(dot.w <= 10 && dot.h <= 10 && dot.size === '0px', 'a dot, no words: ' + JSON.stringify(dot));
+    assert.ok(dot.w <= 1 && dot.h <= 1, 'no dot and no words (U12): ' + JSON.stringify(dot));
     assert.equal(dot.tip, 'none', 'the popout waits for a hover');
 
-    await s.page.hover('#saveStatus');
+    await s.page.hover('#saveNib');
     var tip = await s.page.$eval('#saveStatusTip', function (n) {
       var r = n.getBoundingClientRect();
-      return { shown: getComputedStyle(n).display, text: n.textContent, left: r.left, right: r.right, top: r.top, vw: innerWidth,
-        statusBottom: document.getElementById('saveStatus').getBoundingClientRect().bottom };
+      return { shown: getComputedStyle(n).display, lines: Array.prototype.map.call(n.querySelectorAll('div:not(.wo-save-tip-foot)'), function (d) { return d.textContent; }),
+        left: r.left, right: r.right, top: r.top, vw: innerWidth, statusBottom: document.getElementById('saveNib').getBoundingClientRect().bottom };
     });
     assert.equal(tip.shown, 'block');
-    assert.equal(tip.text, 'Saved just now');
-    assert.ok(tip.left >= 0 && tip.right <= tip.vw && tip.top > tip.statusBottom, 'under the dot, on screen: ' + JSON.stringify(tip));
+    assert.deepEqual(tip.lines, ['Saved just now']);
+    assert.ok(tip.left >= 0 && tip.right <= tip.vw && tip.top > tip.statusBottom, 'under the nib, on screen: ' + JSON.stringify(tip));
     await s.page.mouse.move(0, 500);
 
     await s.page.evaluate(function () {
@@ -3045,6 +3050,7 @@ test('on a desktop the save status is the same quiet dot, its popout says where 
     assert.equal(await s.page.$eval('#saveStatus', function (n) { return n.scrollWidth <= n.clientWidth; }), true, 'all its words, not cut off');
     await s.page.focus('#saveStatus');
     assert.match(await s.page.textContent('#saveStatusTip'), /not persisted/, 'and its popout explains');
+    assert.equal(await s.page.$eval('#saveStatusTip', function (n) { return getComputedStyle(n).display; }), 'block', 'shown while the words have focus');
   } finally {
     await s.context.close();
   }

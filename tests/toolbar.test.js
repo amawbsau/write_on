@@ -137,7 +137,7 @@ test('saved here but not yet synced says so, in one line', function () {
 
 test('a failed save or a full store comes forward, the failure first', function () {
   var failed = Toolbar.saveStatus({ state: 'failed', text: 'Save failed — click to retry', title: 'Not persisted.' }, { status: 'signedOut', waiting: true, kept: [] });
-  assert.deepEqual(failed, { tone: 'needs', text: 'Save failed — click to retry', title: 'Not persisted.', act: 'retry', detail: ['Not persisted.'] });
+  assert.deepEqual(failed, { tone: 'needs', text: 'Save failed — click to retry', title: 'Not persisted.', act: 'retry', detail: ['Save failed — click to retry', 'Not persisted.'] });
   var full = Toolbar.saveStatus({ state: 'recovery', text: 'Saved to recovery store', title: 'Primary storage was unavailable.' }, null);
   assert.equal(full.tone, 'needs');
   assert.equal(full.text, 'Saved to recovery store');
@@ -190,6 +190,9 @@ test('the calm dot\'s popout says the same one line as the status (U1\'s popout,
   assert.deepEqual(Toolbar.saveStatus(saved, { status: 'odd', kept: [] }, now).detail, ['Saved 6 minutes ago']);
   var full = Toolbar.saveStatus({ state: 'recovery', text: 'Saved to recovery store', title: '' }, null);
   assert.deepEqual(full.detail, ['Saved to recovery store'], 'a needs-you state without a title explains itself');
+  // U12: the nib's popout leads with the problem's own words, then what to do about it.
+  var failed = Toolbar.saveStatus({ state: 'failed', text: 'Save failed', title: 'Not persisted. Click to retry.' }, null);
+  assert.deepEqual(failed.detail, ['Save failed', 'Not persisted. Click to retry.'], 'the words, then the way out');
 });
 
 test('Quote toggles the paragraphs under the caret or selection: all quotes become paragraphs, anything else a quote (U5)', function () {
@@ -225,4 +228,28 @@ test('by touch, the toolbar sits above the selection, or below it clear of the h
   assert.deepEqual(Toolbar.touchPosition({ left: 10, top: 80, bottom: 100 }, size, { width: 390, height: 200, top: 0 }), { left: 12, top: 88 }, 'no room either way: inside the viewport, at its foot');
   assert.deepEqual(Toolbar.touchPosition({ left: 100, top: 700, bottom: 720 }, size, { width: 390, height: 300, top: 500 }), { left: 78, top: 590 }, 'a scrolled visual viewport');
   assert.deepEqual(Toolbar.touchPosition({ left: 0, top: 300, bottom: 320 }, null, null), { left: 12, top: 256 });
+});
+
+// Slice U12 (issue #21, the owner's option D of 14 December 2026): the pen nib carries the save
+// status. Every calm state draws the same mark; only a state that needs the writer changes it.
+test('the nib looks the same while saving, saved and not yet synced, and changes only when the writer is needed', function () {
+  var now = Date.UTC(2026, 11, 14, 10, 0);
+  var saved = { state: 'saved', text: 'Saved', at: now - 60000 };
+  var calm = [
+    Toolbar.saveStatus({ state: 'saving', text: 'Saving…' }, null, now),
+    Toolbar.saveStatus(saved, null, now),
+    Toolbar.saveStatus(saved, { status: 'failed', kept: [] }, now),
+    Toolbar.saveStatus(saved, { status: 'offline', waiting: false, kept: [] }, now)
+  ];
+  calm.forEach(function (shown) { assert.equal(Toolbar.nibLook(shown), 'calm', shown.text); });
+  var needs = [
+    Toolbar.saveStatus({ state: 'failed', text: 'Save failed', title: '' }, null, now),
+    Toolbar.saveStatus({ state: 'recovery', text: 'Saved to recovery store', title: '' }, null, now),
+    Toolbar.saveStatus(saved, { status: 'offline', waiting: true, kept: [] }, now),
+    Toolbar.saveStatus(saved, { status: 'signedOut', kept: [] }, now),
+    Toolbar.saveStatus(saved, { status: 'ok', kept: ['Essay'] }, now)
+  ];
+  needs.forEach(function (shown) { assert.equal(Toolbar.nibLook(shown), 'needs', shown.text); });
+  assert.equal(Toolbar.nibLook(null), 'calm', 'nothing said yet is calm');
+  assert.equal(Toolbar.nibLook({}), 'calm');
 });
