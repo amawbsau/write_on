@@ -23353,7 +23353,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
 /*
  * Write_On shelves: the proof shelf, customer words and the swipe file
  * Clear writing and marketing (issue #42, slice CM10). Three small stores the author keeps on the
- * device, as settings (writeon_settings_v1), never sent anywhere (the owner's "Storage" decision):
+ * device, as settings (writeon_settings_v1), sent nowhere but the author's own account when signed
+ * in on the hosted app (CM12, src/shelf-sync.js; the owner's "Storage" decision):
  *   proofShelf:    [{ kind: 'result' | 'certification' | 'testimonial', text, source }]
  *   customerWords: ['the reader's own phrase', ...]
  *   swipeFile:     [{ text, note }]
@@ -28431,6 +28432,155 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   root.WriteOnSync = WriteOnSync;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnSync;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Shelf Sync
+ * The proof shelf, customer words and swipe file synced with a signed-in author's account on the
+ * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js). Only these
+ * three lists leave the device, never the rest of the settings: the AI switches (aiSendShelves),
+ * keys, the glossary and pasted notes stay here. The account keeps one record, saved on the version
+ * it was read at; the book (src/sync.js's, under `shelves`) keeps the version and the lists last
+ * synced, so a three-way merge can tell an entry added on one side from one deleted on the other.
+ * Nothing kept on either side is lost: an entry goes only when one side deleted it and the other
+ * left it as it was. Pure: the page passes in the API client (WriteOnAccount.client).
+ */
+(function (root) {
+  'use strict';
+
+  var ROUTE = '/api/shelves';
+  var NAMES = ['proofShelf', 'customerWords', 'swipeFile'];
+  // A save that meets another device's save reads, merges and saves once more; then the next pass.
+  var TRIES = 2;
+
+  /** The three shelves of `settings`, copied: a list that isn't one is empty. */
+  function pick(settings) {
+    var own = settings || {};
+    var out = {};
+    NAMES.forEach(function (name) { out[name] = Array.isArray(own[name]) ? own[name].slice() : []; });
+    return out;
+  }
+
+  /** An entry's identity, as the shelves keep each once (src/shelves.js): its text, whatever its case. */
+  function keyOf(entry) {
+    return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
+  }
+
+  function same(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  function byKey(list) {
+    var out = {};
+    list.forEach(function (entry) {
+      var key = keyOf(entry);
+      if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = entry;
+    });
+    return out;
+  }
+
+  function has(index, key) {
+    return Object.prototype.hasOwnProperty.call(index, key);
+  }
+
+  /** Kept from a side that has an entry the other hasn't: added there, or changed there since. */
+  function keptAlone(entry, base) {
+    var key = keyOf(entry);
+    return !has(base, key) || !same(entry, base[key]);
+  }
+
+  /** One shelf merged: the other side's additions first, then this side's list in its order. */
+  function mergeList(baseList, mineList, theirsList) {
+    var base = byKey(baseList);
+    var mine = byKey(mineList);
+    var theirs = byKey(theirsList);
+    var out = theirsList.filter(function (entry) { return !has(mine, keyOf(entry)) && keptAlone(entry, base); });
+    mineList.forEach(function (entry) {
+      var key = keyOf(entry);
+      if (!has(theirs, key)) {
+        if (keptAlone(entry, base)) out.push(entry);
+        return;
+      }
+      var unchangedHere = has(base, key) && same(entry, base[key]);
+      out.push(unchangedHere ? theirs[key] : entry);
+    });
+    return out;
+  }
+
+  /** The three shelves merged against what was last synced (`base`; null for nothing yet). */
+  function merge(base, mine, theirs) {
+    var b = pick(base);
+    var m = pick(mine);
+    var t = pick(theirs);
+    var out = {};
+    NAMES.forEach(function (name) { out[name] = mergeList(b[name], m[name], t[name]); });
+    return out;
+  }
+
+  function halt(result) {
+    if (result.status === 0) return 'offline';
+    if (result.status === 401) return 'signedOut';
+    return null;
+  }
+
+  function isRecord(json) {
+    return Boolean(json) && typeof json === 'object' && 'head' in json;
+  }
+
+  /** What this book last synced, to merge from; nothing when the account holds no shelves (a new or restored account). */
+  function baseFor(b, remote) {
+    var last = b.shelves;
+    return remote.shelves && last && typeof last === 'object' ? last.last : null;
+  }
+
+  function save(api, b, remote, merged, tries, mine) {
+    return api.put(ROUTE, { base: remote.head, shelves: merged }).then(function (r) {
+      if (r.status === 200 && isRecord(r.json)) {
+        b.shelves = { head: r.json.head, last: merged };
+        return { status: 'ok', shelves: merged };
+      }
+      if (r.status === 409 && tries > 1) return attempt(api, b, mine, tries - 1);
+      return { status: halt(r) || 'failed', shelves: null };
+    });
+  }
+
+  function attempt(api, b, mine, tries) {
+    return api.get(ROUTE).then(function (r) {
+      if (halt(r)) return { status: halt(r), shelves: null };
+      if (r.status !== 200 || !isRecord(r.json)) return { status: 'failed', shelves: null };
+      var remote = r.json;
+      var merged = merge(baseFor(b, remote), mine, remote.shelves);
+      if (same(merged, pick(remote.shelves))) {
+        b.shelves = { head: remote.head, last: merged };
+        return { status: 'ok', shelves: merged };
+      }
+      return save(api, b, remote, merged, tries, mine);
+    });
+  }
+
+  /**
+   * One pass: reads the account's shelves, merges them with `mine` (this device's, from `pick`)
+   * against the book's last synced copy, and saves the result when the account's differs. Resolves
+   * to { status ('ok', 'offline', 'signedOut' or 'failed'), shelves (the merged lists, or null) }.
+   */
+  function pass(api, b, mine) {
+    return attempt(api, b, pick(mine), TRIES);
+  }
+
+  var WriteOnShelfSync = {
+    ROUTE: ROUTE,
+    NAMES: NAMES,
+    pick: pick,
+    merge: merge,
+    same: same,
+    pass: pass
+  };
+
+  root.WriteOnShelfSync = WriteOnShelfSync;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnShelfSync;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -39448,7 +39598,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   /* --------------------------------------------------------------------------
    * The shelves (issue #42, CM10; src/shelves.js): the proof shelf, the reader's own words and the
    * swipe file, three tabs in the idea tools. Each is kept on this device as a setting, for every
-   * draft (the owner's "Storage" decision), and never sent anywhere. A claim's card offers the
+   * draft (the owner's "Storage" decision); signed in on the hosted app, they also sync with the
+   * author's account (CM12, ADR 0014), and are sent nowhere else. A claim's card offers the
    * proof, a feature's card the reader's words; pasted notes are read for recurring phrases and
    * not kept. The panels' ids start with the shelf's name: proofForm, proofList, proofEmpty...
    * ------------------------------------------------------------------------*/
@@ -39489,12 +39640,13 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   // The entry each shelf's form is editing, by its index; -1 while it adds a new one.
   var shelfEditing = { proof: -1, words: -1, swipe: -1 };
 
-  /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. */
+  /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
   function setShelf(name, list) {
     state.settings[SHELVES[name].setting] = SHELVES[name].kept(list);
     saveSettings();
     refreshStatsAndLabIndicators();
     renderIdeas();
+    syncSoon();
   }
 
   function shelfForm(name, index) {
@@ -46325,6 +46477,34 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     }
   }
 
+  /*
+   * The shelves (CM12, ADR 0014; logic in src/shelf-sync.js): after the drafts, the proof shelf,
+   * customer words and swipe file are merged with the account's and saved there. Only those three
+   * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
+   * them, stay on this device. What came in is merged with any change made here meanwhile.
+   */
+  var ShelfSync = globalThis.WriteOnShelfSync;
+  var SHELF_SETTINGS = { proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile };
+
+  function takeShelves(sent, merged) {
+    var here = ShelfSync.pick(state.settings);
+    var next = ShelfSync.merge(sent, here, merged);
+    if (ShelfSync.same(next, here)) return;
+    ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
+    saveSettings();
+    refreshStatsAndLabIndicators();
+    renderIdeas();
+  }
+
+  function syncShelves(user, run) {
+    var sent = ShelfSync.pick(state.settings);
+    return ShelfSync.pass(account.api, Sync.book(syncBooks(), user.id), sent).then(function (shelved) {
+      if (shelved.status === 'ok' && account.user === user) takeShelves(sent, shelved.shelves);
+      run.status = shelved.status;
+      return run;
+    });
+  }
+
   /** One pass now (or, while one runs, another straight after it). Resolves when it's done. */
   function syncNow() {
     if (!account.user) return Promise.resolve(null);
@@ -46336,6 +46516,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     if (purgeDeletedDrafts()) afterShelfChange();
     var user = account.user;
     sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
+      return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
+    }).then(function (run) {
       if (account.user === user) afterSyncPass(run);
       sync.running = null;
       if (!sync.again) return run;

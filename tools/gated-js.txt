@@ -35,6 +35,8 @@ server/lib/provider-passkey.js
 server/lib/providers.js
 server/lib/rate-limit.js
 server/lib/sessions.js
+server/lib/shelves-routes.js
+server/lib/shelves.js
 server/lib/tokens.js
 server/lib/zip.js
 server/main.js
@@ -79,6 +81,7 @@ src/readers-report.js
 src/repeats.js
 src/rhythm.js
 src/settings-view.js
+src/shelf-sync.js
 src/shelves.js
 src/show-words.js
 src/skim.js
