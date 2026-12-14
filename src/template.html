@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Write_On" />
   <meta id="themeColorMeta" name="theme-color" content="#faf8f5" />
   <!--__PWA_HEAD__-->
-  <title>Write_On — Alternative Control Writing Studio</title>
+  <title>Write_On</title>
   <style>
 /*__INLINE_CSS__*/
   </style>
@@ -119,7 +119,7 @@
               </div>
               <div id="budgetStatusText" class="wo-budget-status">No target cap set</div>
               <div class="wo-session-row">
-                <span id="sessionStatsText" class="wo-budget-status">Session: +0 drafted · 0 ghosted · 0 settled</span>
+                <span id="sessionStatsText" class="wo-budget-status">Session: +0 drafted · 0 ghosted · 0 kept</span>
                 <div class="wo-session-btns">
                   <button id="todaysInkToggleBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Today’s Ink</button>
                   <button id="openTimelapseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Time-Lapse</button>
@@ -769,7 +769,7 @@
         <button id="altAiSuggestBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Ask for other takes (??)">?? Suggest</button>
       </form>
       <div class="wo-popover-foot wo-alt-foot">
-        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing and settle the choice">Keep this take</button>
+        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing">Keep this take</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
         <span class="wo-alt-more">
           <button id="altMoreBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
@@ -783,7 +783,7 @@
         </span>
       </div>
       <div id="altKeys" class="wo-alt-keys"></div>
-      <p class="wo-mid-hint">return adds · esc closes</p>
+      <p class="wo-mid-hint">return adds<span class="wo-mid-hint-keys"> · esc closes</span></p>
     </div>
 
     <!-- Inline Image Inspector Popover -->
@@ -880,8 +880,8 @@
     <!-- Block Gutter Action Menu -->
     <div id="blockMenu" class="wo-menu wo-block-menu wo-hidden" role="menu">
       <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph take</span><kbd></kbd></button>
-      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd></kbd></button>
-      <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
+      <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip to the next take</span><kbd></kbd></button>
+      <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Keep this paragraph take</span></button>
       <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
       <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash Unused Takes</span></button>
       <div class="wo-menu-divider"></div>
@@ -915,11 +915,11 @@
       <div id="ctxTokenSection" class="wo-ctx-section wo-hidden">
         <div id="ctxTokenLabel" class="wo-menu-section-label">Active Token</div>
         <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open takes…</span></button>
-        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd></kbd></button>
-        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd></kbd></button>
+        <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip to the next take</span><kbd></kbd></button>
+        <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Keep this take</span><kbd></kbd></button>
         <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
         <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash Unused Takes</span></button>
-        <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Link Chord</span></button>
+        <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Switch with other choices…</span></button>
         <button id="ctxClearBotBtn" class="wo-menu-item wo-hidden" type="button"><span>Clear Suggestions</span></button>
         <button id="ctxRestoreGhostBtn" class="wo-menu-item wo-hidden" type="button"><span>Restore Ghosted Text</span></button>
         <button id="ctxGhostToOverflowBtn" class="wo-menu-item wo-hidden" type="button"><span>Move Ghosted to Overflow</span></button>
@@ -999,10 +999,10 @@
       <div class="wo-modal wo-blind-modal">
         <div class="wo-modal-head">
           <div>
-            <h2 id="blindSettleHeading">Blind Settle — Taste Test</h2>
+            <h2 id="blindSettleHeading">Blind A/B — Taste Test</h2>
             <span id="blindRoundLabel" class="wo-setting-status">Round 1 · Order shuffled &amp; provenance hidden</span>
           </div>
-          <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button" aria-label="Close blind settle">×</button>
+          <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button" aria-label="Close blind A/B">×</button>
         </div>
         <div class="wo-modal-body">
           <div class="wo-blind-grid">
@@ -1019,7 +1019,7 @@
           </div>
           <label class="wo-craft-check">
             <input id="blindStashLosersCheck" type="checkbox" />
-            <span>Settle permanently &amp; stash unchosen options into Overflow</span>
+            <span>Keep the winner &amp; stash the other takes in Overflow</span>
           </label>
         </div>
       </div>
