@@ -162,7 +162,8 @@ test('the draft itself takes tags: the palette opens its tag bar, which stays wh
   assert.equal(ctx.doc.activeElement, $(ctx, '#draftTags input'));
   typeTag(ctx, 'Add a tag to ' + title, 'notes');
   assert.deepEqual(tagsOf(ctx.App.getDoc()), ['notes']);
-  assert.equal($(ctx, '#draftTags .wo-tag-chip').textContent.indexOf('#notes'), 0);
+  assert.equal($(ctx, '#draftTags .wo-tag-chip').textContent.indexOf('#notes'), 0, 'the editor stays open while tags are added');
+  assert.equal(ctx.doc.activeElement, $(ctx, '#draftTags input'), 'its field keeps the focus');
   assert.ok(chip(ctx, 'notes'), 'the Drafts list has its chip');
   $(ctx, '[aria-label="Remove tag notes from ' + title + '"]').click();
   assert.deepEqual(tagsOf(ctx.App.getDoc()), []);
@@ -222,5 +223,77 @@ test('tags survive a trip through Source', async function () {
   $(ctx, '#sourceToggleBtn').click();
   $(ctx, '#sourceToggleBtn').click();
   assert.deepEqual(tagsOf(ctx.App.getDoc()), ['sea']);
+  await appDom.closeApp(ctx.dom);
+});
+
+function pageLine(ctx) {
+  return $(ctx, '#draftTags .wo-page-tags-line');
+}
+
+function key(ctx, target, name) {
+  target.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+}
+
+/** The page's own draft, tagged twice from its row. */
+function tagCurrent(ctx) {
+  var doc = ctx.App.getDoc();
+  doc.meta.tags = ['council', 'roads'];
+  ctx.App.switchDraft(doc.id);
+  return doc;
+}
+
+test('DR9: a tagged draft shows its tags as one quiet line, a button that opens the editor', async function () {
+  var ctx = open();
+  seed(ctx);
+  var doc = tagCurrent(ctx);
+  var line = pageLine(ctx);
+  assert.ok(line, 'the line is there');
+  assert.equal(line.tagName, 'BUTTON');
+  assert.equal(line.textContent, '#council #roads');
+  assert.equal(line.getAttribute('aria-label'), 'Tags: council, roads. Edit');
+  assert.equal($(ctx, '#draftTags').querySelectorAll('input, .wo-tag-act').length, 0, 'no field and no × until asked for');
+  line.click();
+  var field = $(ctx, '#draftTags .wo-tag-input');
+  assert.ok(field, 'a click opens today\'s editor in place');
+  assert.equal(ctx.doc.activeElement, field, 'with the focus in its field');
+  assert.equal(ctx.doc.querySelectorAll('#draftTags .wo-tag-act').length, 2, 'each tag with its ×');
+  assert.equal(pageLine(ctx), null, 'the line gives way to the editor');
+  key(ctx, field, 'Escape');
+  assert.ok(pageLine(ctx), 'Esc closes it back to the line');
+  assert.equal(ctx.doc.activeElement, pageLine(ctx), 'and the focus goes back to the line');
+  assert.deepEqual(tagsOf(doc), ['council', 'roads'], 'nothing about the tags changes');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('DR9: Enter on an empty field, or a press outside, closes the editor; Enter with a tag adds it', async function () {
+  var ctx = open();
+  seed(ctx);
+  var doc = tagCurrent(ctx);
+  var title = ctx.win.WriteOnDraftShelf.title(doc.title);
+  pageLine(ctx).click();
+  typeTag(ctx, 'Add a tag to ' + title, 'parking');
+  assert.deepEqual(tagsOf(doc), ['council', 'roads', 'parking']);
+  assert.ok($(ctx, '#draftTags .wo-tag-input'), 'adding a tag keeps the editor open');
+  typeTag(ctx, 'Add a tag to ' + title, '   ');
+  assert.equal(pageLine(ctx).textContent, '#council #roads #parking', 'Enter on an empty field closes it');
+  pageLine(ctx).click();
+  var inside = $(ctx, '#draftTags .wo-tag-chip');
+  inside.dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  assert.ok($(ctx, '#draftTags .wo-tag-input'), 'a press inside the editor keeps it open');
+  $(ctx, '#editorContainer').dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  assert.ok(pageLine(ctx), 'a press outside closes it back to the line');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('DR9: the palette\'s "Tags for this draft" opens the editor on a tagged draft too; a draft with no tags shows no line', async function () {
+  var ctx = open();
+  seed(ctx);
+  tagCurrent(ctx);
+  var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'drafts.tags'; })[0];
+  ctx.App.runCommand(cmd);
+  assert.equal(ctx.doc.activeElement, $(ctx, '#draftTags .wo-tag-input'));
+  ctx.App.switchDraft(ctx.App.getState().docs[1].id);
+  assert.equal($(ctx, '#draftTags').classList.contains('wo-hidden'), true, 'an untagged draft shows nothing');
+  assert.equal(pageLine(ctx), null);
   await appDom.closeApp(ctx.dom);
 });

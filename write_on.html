@@ -1453,6 +1453,35 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   margin: 0 0 12px;
 }
 
+/* DR9: the page's tags as one quiet line in the page's small type; a click or tap opens the editor. */
+.wo-page-tags-line {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 2px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font: 12px/1.5 var(--wo-font-sans);
+  color: var(--wo-ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wo-page-tags-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-page-tags-line:hover {
+    color: var(--wo-ink);
+  }
+}
+
 .wo-tag-chip {
   /* A long-press opens the chip's menu (DR2b), not the system's text callout. */
   -webkit-touch-callout: none;
@@ -5255,10 +5284,6 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
     padding: 6px 10px;
     font-size: 13px;
   }
-  .wo-alt-radio {
-    width: 28px;
-    height: 28px;
-  }
   .wo-menu-item {
     padding: 10px 12px;
   }
@@ -6286,6 +6311,60 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-btn { flex-shrink: 0; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
 }
+
+/* Draw small, hit big (DR9, the owner's U11c rule): by touch these controls are drawn at the size the
+ * fine pointer draws them, and keep their 44 px target as an invisible ::after. Their neighbours sit
+ * far enough off that no two targets overlap. */
+@media (pointer: coarse) {
+  #newDraftBtn,
+  #newFolderBtn,
+  .wo-drafts-shelf,
+  .wo-tag-filter,
+  .wo-stats-pill,
+  .wo-gutter-btn.has-badge,
+  .wo-page-tags-line {
+    position: relative;
+    min-height: 0;
+  }
+  .wo-drafts-shelf { min-width: 0; }
+  .wo-gutter-btn.has-badge { min-width: 0; }
+
+  #newDraftBtn::after,
+  #newFolderBtn::after,
+  .wo-drafts-shelf::after,
+  .wo-tag-filter::after,
+  .wo-stats-pill::after,
+  .wo-gutter-btn.has-badge::after,
+  .wo-page-tags-line::after,
+  .wo-alt-radio::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Room for the targets: the switch and the chips' row (which clips what overflows it) keep
+   * 12 px above and below what they draw; the gutter keeps its 44 px; the line clears the title. */
+  .wo-drafts-shelves { margin-block: 4px; }
+  .wo-tag-chips { padding-block: 12px; }
+  .wo-block-gutter { min-height: 44px; }
+  .wo-draft-tags-bar:has(> .wo-page-tags-line) { margin: 12px 0 14px; }
+
+  /* The takes popover's radios: drawn as with a fine pointer, with room beside them for the target. */
+  .wo-alt-radio { position: relative; margin-inline: 12px 16px; }
+}
+
+/* "…" on the title's line (DR9): by touch a row is its three lines; the title leaves room for it. */
+html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) { position: relative; }
+html[data-pointer="touch"] .wo-draft-row > .wo-draft-more {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-title { margin-right: 40px; }
 .wo-drawer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
 .wo-palette-backdrop { padding-top: max(12vh, calc(16px + env(safe-area-inset-top, 0px))); }
 @media (max-width: 600px) {
@@ -7383,6 +7462,13 @@ html[data-theme="jason-midnight"] .wo-alt-foot {
  * take (a list scrolled a pixel or two left them apart). */
 html[data-theme="jason-midnight"] .wo-alt-options {
   overflow: visible;
+}
+
+/* By touch each take's row is 44 px tall, so its radio's 44 px target (DR9) meets the next one's without overlapping. */
+@media (pointer: coarse) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row,
+  html[data-theme="jason-midnight"] .wo-alt-option-row.is-active { height: 44px; }
+  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline { height: auto; min-height: 44px; }
 }
 
 /* A paragraph's take typed in the takes list previews in a copy laid over the paragraph, which
@@ -35211,8 +35297,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     input.addEventListener('focus', function () { fillTagSuggestions(doc); });
     input.addEventListener('click', function (ev) { ev.stopPropagation(); });
     form.appendChild(input);
+    if (!onRow) input.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      ev.stopPropagation();
+      closePageTags(ev);
+    });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
+      if (!onRow && !input.value.trim()) { closePageTags(); return; }
       Tags.addTo(doc, input.value, Tags.used(state.docs).map(function (u) { return u.name; }));
       tagsChanged();
       var again = (onRow ? el('draftsList') : el('draftTags')).querySelector('.wo-tag-input');
@@ -35247,23 +35339,54 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (field) field.focus();
   }
 
-  /** The tag bar on the page: shown while the draft has tags, or once asked for from the palette. */
+  /** The page's tags (DR9): one quiet line, "#council #roads", while the draft has tags; a click or tap
+   *  on it, or the palette, opens the editor in place, which Esc, Enter on an empty field or a press
+   *  outside close back to the line. */
   function renderPageTags() {
     var bar = el('draftTags');
     var doc = activeDoc();
-    var show = Boolean(doc) && (Tags.tagsOf(doc).length > 0 || state.tagsOnPageId === doc.id);
-    bar.classList.toggle('wo-hidden', !show);
+    var tags = doc ? Tags.tagsOf(doc) : [];
+    var editing = Boolean(doc) && state.tagsOnPageId === doc.id;
+    bar.classList.toggle('wo-hidden', !editing && !tags.length);
     bar.innerHTML = '';
-    if (show) bar.appendChild(tagEditor(doc, false));
+    if (editing) bar.appendChild(tagEditor(doc, false));
+    else if (tags.length) bar.appendChild(pageTagsLine(tags));
   }
 
-  /** "Tags for this draft" (the palette): the page's tag bar, with its field ready. */
+  function pageTagsLine(tags) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-page-tags-line';
+    btn.appendChild(draftSpan('wo-page-tags-text', tags.map(function (t) { return '#' + t; }).join(' ')));
+    btn.setAttribute('aria-label', 'Tags: ' + tags.join(', ') + '. Edit');
+    btn.addEventListener('click', openPageTags);
+    return btn;
+  }
+
+  /** "Tags for this draft" (the palette), or the line: the page's tag editor, with its field ready. */
   function openPageTags() {
     var doc = activeDoc();
     if (!doc) return;
     state.tagsOnPageId = doc.id;
     renderPageTags();
     el('draftTags').querySelector('.wo-tag-input').focus();
+  }
+
+  /** The editor back to the line; the focus to the line when it was in the editor. */
+  function closePageTags(ev) {
+    if (!state.tagsOnPageId) return;
+    if (ev) ev.preventDefault();
+    var bar = el('draftTags');
+    var hadFocus = bar.contains(document.activeElement);
+    state.tagsOnPageId = null;
+    renderPageTags();
+    var line = bar.querySelector('.wo-page-tags-line');
+    if (hadFocus && line) line.focus();
+  }
+
+  /** A press outside the page's open tag editor closes it. */
+  function closePageTagsOutside(ev) {
+    if (state.tagsOnPageId && !el('draftTags').contains(ev.target)) closePageTags();
   }
 
   /** A tag chip's Delete tag (WH19; in its context menu since DR2b): the tag comes off every draft, none is deleted; Undo puts it back. */
@@ -48223,6 +48346,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     bindContextMenu();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
+
+    document.addEventListener('pointerdown', closePageTagsOutside);
 
     // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
     document.addEventListener('pointerdown', function (ev) {
