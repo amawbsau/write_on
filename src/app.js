@@ -11399,12 +11399,19 @@
     if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
   }
 
-  /** Publish Studio's list of what is still open, at its top, while anything is. */
+  /** Publish Studio's line of what is still open, above Send, while anything is (DR5); Review unfolds the list. */
   function renderPublishPreflight(doc) {
     var items = preflightItems(doc);
     el('publishPreflight').classList.toggle('wo-hidden', !items.length);
-    el('publishPreflightSummary').textContent = Preflight.summary(items);
+    el('publishPreflightSummary').textContent = Preflight.line(items);
     renderPreflightList('publishPreflightList', items, 'publishModal');
+    foldPublishPreflight(true);
+  }
+
+  /** Fold or unfold the list under the line above Send. */
+  function foldPublishPreflight(folded) {
+    el('publishPreflightMore').classList.toggle('wo-hidden', folded);
+    el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
   }
 
   async function exportCleanMarkdown() {
@@ -13914,6 +13921,8 @@
     if (el('pubTabLinkedin')) el('pubTabLinkedin').classList.toggle('is-active', isLinkedin);
     if (el('pubPanelGhost')) el('pubPanelGhost').classList.toggle('wo-hidden', isLinkedin);
     if (el('pubPanelLinkedin')) el('pubPanelLinkedin').classList.toggle('wo-hidden', !isLinkedin);
+    var dock = document.querySelector('#' + (isLinkedin ? 'pubPanelLinkedin' : 'pubPanelGhost') + ' .wo-publish-dock');
+    if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
   }
 
   /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
@@ -13929,7 +13938,7 @@
     var send = el('sendGhostBtn');
     if (send && !send.disabled) send.textContent = 'Send to ' + name;
     var draft = el('ghostStatusSelect') ? el('ghostStatusSelect').querySelector('option[value="draft"]') : null;
-    if (draft) draft.textContent = 'Save as Draft on ' + name + ' (Default)';
+    if (draft) draft.textContent = 'Draft on ' + name;
   }
 
   function readPublishFieldsToSettings() {
@@ -14865,6 +14874,9 @@
     el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
+    el('publishPreflightReviewBtn').addEventListener('click', function () {
+      foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
+    });
     el('publishPreflightGoBtn').addEventListener('click', function () {
       el('publishPreflight').classList.add('wo-hidden');
       el('publishHeading').focus();

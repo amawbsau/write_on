@@ -143,6 +143,13 @@ test('the summary counts what is open, or says nothing is', function () {
     '2 things are still open in this draft.');
 });
 
+// DR5: Publish Studio's one line above Send, short enough for a phone.
+test('the line above Send counts what is open in a few words, or says nothing', function () {
+  assert.equal(Preflight.line([]), '');
+  assert.equal(Preflight.line([{ kind: 'heading', blockId: 'b1' }]), '1 thing still open');
+  assert.equal(Preflight.line([{ kind: 'heading', blockId: 'b1' }, { kind: 'ghosted', blockId: 'b2' }]), '2 things still open');
+});
+
 test('an empty side or margin note is listed before export (writing help 14)', function () {
   var items = described([
     block('a', 'p', ['Words^[] and more[ ]{.marginnote} and a kept^[note].'])

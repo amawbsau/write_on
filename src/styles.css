@@ -4810,6 +4810,56 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   line-height: 1.45;
 }
 
+/* Publish Studio's foot stays in view (DR5): what is still open, one line, then Send. The dock spans
+   the panel's padding and covers the fields scrolling under it. */
+.wo-publish-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 0 -18px -16px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-publish-dock .wo-modal-foot {
+  border-top: none;
+}
+
+.wo-publish-dock .wo-pub-result {
+  margin: 10px 18px 0;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* The line keeps the panel's hairline under it, as a rule between it and Send. */
+.wo-publish-dock .wo-publish-preflight {
+  padding: 6px 18px;
+}
+
+.wo-publish-preflight-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-publish-preflight-line .wo-btn-ghost {
+  color: var(--wo-ink);
+  text-decoration: underline;
+}
+
+.wo-publish-preflight-more {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 /* Blind Settle Modal */
 .wo-blind-modal {
   width: 660px;

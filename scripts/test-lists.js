@@ -147,6 +147,7 @@ var DOM = [
   'tests/repeats.e2e.test.js',
   'tests/read-aloud.e2e.test.js',
   'tests/preflight.e2e.test.js',
+  'tests/publish-studio.e2e.test.js',
   'tests/notes.e2e.test.js',
   'tests/critic-markup.e2e.test.js',
   'tests/readability.e2e.test.js',
