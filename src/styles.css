@@ -5726,9 +5726,14 @@ html[data-high-contrast="on"] select:focus-visible {
   transition: opacity 0.4s ease-out;
 }
 
-.wo-left-off-note:hover,
 .wo-left-off-note:focus-within {
   opacity: 0.9;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-left-off-note:hover {
+    opacity: 0.9;
+  }
 }
 
 .wo-left-off-btn {
