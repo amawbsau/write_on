@@ -53,6 +53,7 @@
   var Snapshots = globalThis.WriteOnSnapshots;
   var Starter = globalThis.WriteOnStarter;
   var Notes = globalThis.WriteOnNotes;
+  var Critic = globalThis.WriteOnCritic;
   var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
@@ -11341,10 +11342,25 @@
     });
   }
 
+  /**
+   * The draft with what is still open in it as CriticMarkup (writing help WH14c): alternatives,
+   * ghosted words, and side, margin and paragraph notes, for review in a tool that reads it.
+   */
+  async function exportCriticFile() {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return '';
+    return exportTextFile({
+      kind: 'critic-md', filename: safeFilename(doc.title, 'critic.md'), format: 'md', mime: 'text/markdown;charset=utf-8',
+      label: 'CriticMarkup', data: Critic.markdown(doc, Core, { paragraphNotes: draftOutline(doc).notes })
+    });
+  }
+
   var noteExports = {
     'export-tufte-book': function () { return exportTufteLatexFile('book'); },
     'export-tufte-handout': function () { return exportTufteLatexFile('handout'); },
-    'export-html': exportHtmlFile
+    'export-html': exportHtmlFile,
+    'export-critic-md': exportCriticFile
   };
 
   /* Side and margin notes (writing help 14) ------------------------------------------------- */
@@ -14568,6 +14584,7 @@
     el('menuExportTufteBook').addEventListener('click', exportAfterCheck(noteExports['export-tufte-book']));
     el('menuExportTufteHandout').addEventListener('click', exportAfterCheck(noteExports['export-tufte-handout']));
     el('menuExportHtml').addEventListener('click', exportAfterCheck(exportHtmlFile));
+    el('menuExportCritic').addEventListener('click', exportAfterCheck(exportCriticFile));
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
     });

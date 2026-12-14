@@ -78,6 +78,7 @@ function buildAppMenu() {
         { label: 'Export LaTeX, Tufte Book (.tex)', click: function () { sendMenuAction('export-tufte-book'); } },
         { label: 'Export LaTeX, Tufte Handout (.tex)', click: function () { sendMenuAction('export-tufte-handout'); } },
         { label: 'Export HTML with Margin Notes (.html)', click: function () { sendMenuAction('export-html'); } },
+        { label: 'Export CriticMarkup for Review (.md)', click: function () { sendMenuAction('export-critic-md'); } },
         { type: 'separator' },
         { label: 'Publish to your blog / LinkedIn…', accelerator: 'CmdOrCtrl+Shift+B', click: function () { sendMenuAction('publish-modal'); } },
         { type: 'separator' },
