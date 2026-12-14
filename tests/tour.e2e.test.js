@@ -255,3 +255,19 @@ test('a resize or a theme change re-draws the open step; by touch its words name
   assert.equal(shown(ctx.doc, 'tourCard'), false, 'a resize after it ended opens nothing');
   await appDom.closeApp(ctx.dom);
 });
+
+test('under Windows\' caption buttons (Window Controls Overlay), the card is placed clear of them (slice T3)', async function () {
+  var ctx = await booted(open({
+    firstRunTour: true,
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      // The title-bar area ends where the caption buttons begin: here, across the whole top band.
+      win.navigator.windowControlsOverlay = { visible: true, getTitlebarAreaRect: function () { return { left: 0, right: 0, top: 0, bottom: 52 }; } };
+    }
+  }));
+  var card = ctx.doc.getElementById('tourCard');
+  card.getBoundingClientRect = function () { return { left: 0, top: 0, right: 340, bottom: 150, width: 340, height: 150 }; };
+  ctx.win.dispatchEvent(new ctx.win.Event('resize'));
+  assert.equal(card.style.top, '60px', 'below the caption buttons, by the card\'s margin');
+  await appDom.closeApp(ctx.dom);
+});

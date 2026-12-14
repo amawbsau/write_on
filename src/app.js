@@ -14262,13 +14262,17 @@
   }
 
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
-  function showGhostHelp() {
-    var places = globalThis.WriteOnPublish.ghostHelpPlaces({
+  function ghostHelpPlaces() {
+    return globalThis.WriteOnPublish.ghostHelpPlaces({
       protocol: location.protocol,
       electron: Boolean(window.electronAPI),
       scriptable: Boolean(window.scriptableAPI),
       hosted: account.hosted
     });
+  }
+
+  function showGhostHelp() {
+    var places = ghostHelpPlaces();
     el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
     el('ghostCorsDetails').open = false;
     el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
@@ -17209,6 +17213,14 @@
     return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   }
 
+  /** Windows' caption buttons over the title bar (Window Controls Overlay): the card keeps clear of them (slice T3). */
+  function tourCaptionArea() {
+    var wco = navigator.windowControlsOverlay;
+    if (!wco || !wco.visible) return null;
+    var r = wco.getTitlebarAreaRect();
+    return { left: r.right, top: 0, right: window.innerWidth, bottom: r.bottom };
+  }
+
   function placeTourRing(rect) {
     var ring = el('tourRing');
     ring.classList.toggle('wo-hidden', !rect);
@@ -17225,7 +17237,7 @@
     var rect = tourRect(Tour.current(tour.state));
     placeTourRing(rect);
     var size = card.getBoundingClientRect();
-    var pos = Tour.place({ width: size.width, height: size.height }, rect, tourBounds());
+    var pos = Tour.place({ width: size.width, height: size.height }, rect, tourBounds(), tourCaptionArea());
     card.style.left = pos.left + 'px';
     card.style.top = pos.top + 'px';
     card.setAttribute('data-side', pos.side);
@@ -17366,7 +17378,7 @@
     return {
       touch: touchMode(),
       mac: Commands.isMac(navigator.platform),
-      file: location.protocol === 'file:',
+      file: ghostHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
       canShare: Toolbar.canShare(navigator)
     };
   }

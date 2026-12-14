@@ -170,12 +170,22 @@
     return SIDES.reduce(function (best, side) { return room[side] - need[side] > room[best] - need[best] ? side : best; }, SIDES[0]);
   }
 
+  function hits(pos, card, area) {
+    return pos.left < area.right && pos.left + card.width > area.left && pos.top < area.bottom && pos.top + card.height > area.top;
+  }
+
+  /** Moved down out of `avoid` (Windows' caption buttons, over the title bar) when it would sit under it. */
+  function clearOf(pos, card, avoid, bounds) {
+    if (!avoid || !hits(pos, card, avoid)) return pos;
+    return inBounds({ left: pos.left, top: avoid.bottom + MARGIN, side: pos.side }, card, bounds);
+  }
+
   /**
    * Where the card goes: below, above, right or left of the control's rect, the first with room,
-   * clamped inside `bounds` (the viewport, or what the on-screen keyboard leaves of it). With no
-   * control (the page), centred at the foot.
+   * clamped inside `bounds` (the viewport, or what the on-screen keyboard leaves of it) and clear of
+   * `avoid` if given (the caption buttons on Windows). With no control (the page), centred at the foot.
    */
-  function place(card, rect, bounds) {
+  function place(card, rect, bounds, avoid) {
     if (!rect) {
       return inBounds({ left: bounds.left + (bounds.width - card.width) / 2, top: bounds.top + bounds.height, side: 'foot' }, card, bounds);
     }
@@ -187,7 +197,7 @@
       left: { left: rect.left - GAP - card.width, top: rect.top }
     }[side];
     pos.side = side;
-    return inBounds(pos, card, bounds);
+    return clearOf(inBounds(pos, card, bounds), card, avoid, bounds);
   }
 
   var WriteOnTour = {

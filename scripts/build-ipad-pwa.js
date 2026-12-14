@@ -120,10 +120,9 @@ function buildReadmeContent() {
   ].join('\n');
 }
 
-function buildIpadPwa() {
+/** The home-screen app's files (page, manifest, icons, offline worker, README) in `outDir`, from the built write_on.html. */
+function writePwaFiles(outDir) {
   var rootDir = path.resolve(__dirname, '..');
-  var distDir = path.join(rootDir, 'dist');
-  var outDir = path.join(distDir, 'Write_On-ipad-pwa');
   var iconsDir = path.join(outDir, 'icons');
   var standalonePath = path.join(rootDir, 'write_on.html');
 
@@ -168,6 +167,12 @@ function buildIpadPwa() {
   fs.writeFileSync(path.join(outDir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
   fs.writeFileSync(path.join(outDir, 'sw.js'), buildServiceWorkerSource(pwaHtml), 'utf8');
   fs.writeFileSync(path.join(outDir, 'README-iPad.md'), buildReadmeContent(), 'utf8');
+}
+
+function buildIpadPwa() {
+  var distDir = path.join(path.resolve(__dirname, '..'), 'dist');
+  var outDir = path.join(distDir, 'Write_On-ipad-pwa');
+  writePwaFiles(outDir);
 
   var zipPath = path.join(distDir, 'Write_On-ipad-pwa.zip');
   if (fs.existsSync(zipPath)) {
@@ -188,6 +193,7 @@ if (require.main === module) {
 
 module.exports = {
   buildIpadPwa: buildIpadPwa,
+  writePwaFiles: writePwaFiles,
   cacheName: cacheName,
   buildServiceWorkerSource: buildServiceWorkerSource
 };

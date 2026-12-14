@@ -265,3 +265,25 @@ test('the lessons work as written: flip, ghost, sweep and use, the Lab, Publishâ
     await appDom.closeApp(ctx.dom);
   }
 });
+
+test('the CORS line is in the draft only where Publishâ€¦ shows its help: from file://, not in the desktop app (slice T3)', async function () {
+  function draftText(ctx) {
+    click(ctx, 'menuTutorial');
+    return ctx.App.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant || 0]; }).join('\n');
+  }
+  var page = await booted(open({ url: 'file:///home/writer/write_on.html' }));
+  var desktop = await booted(open({
+    url: 'file:///opt/Write_On/resources/app.asar/write_on.html',
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      win.electronAPI = { saveFile: function () { return Promise.resolve(null); } };
+    }
+  }));
+  try {
+    assert.match(draftText(page), /Ghost refuses this page/, 'the file page names its one extra step');
+    assert.doesNotMatch(draftText(desktop), /Ghost refuses this page/, 'the desktop app has no such step');
+  } finally {
+    await appDom.closeApp(page.dom);
+    await appDom.closeApp(desktop.dom);
+  }
+});

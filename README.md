@@ -30,6 +30,14 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 
 ---
 
+## Learn Write_On
+
+- **The tour of the controls.** The first time Write_On opens (no drafts stored yet, on this device), a short tour points at each control in turn: the page and its pen nib, the three views, Drafts, the Lab, Overflow, Tools and File, Publish… and Settings, and how to find any command. Skip tour (or Esc, or a click on the page) ends it. It works by touch and by keyboard, in every theme, offline, on every build; on the hosted app a new device signed in counts as a first run there.
+- **The tutorial draft, "Learn Write_On by doing".** An ordinary draft of practice text with five short lessons: takes, ghosting, Overflow, the Lab and publishing (ending in an export, so nothing is sent). Each says what to do on this device and how you'll know it worked. Opening it again opens the same draft; it is yours to change, ghost or delete. The Welcome draft stays as it is.
+- **Where both are:** Tools › Help (More › Help on a phone), Settings › Writing's "Learn Write_On" row, the palette ("Help: tour of the controls", "Help: open the tutorial draft"), and the tour's last step, which opens the draft.
+
+---
+
 ## Places & Keyboard Shortcuts
 
 | Place / Action | Shortcut | Notes |
@@ -49,6 +57,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 | **Read aloud** | `Ctrl+Shift+P` | Tools: hear the draft, sentence by sentence, or from the caret's paragraph |
 | **Raw Source View** | `Ctrl+U` | Edit the single-file working `.md` format directly |
 | **View: Write / Edits / Review** | `Ctrl+.` | Cycle how much markup shows: the text only; your takes and ghosts; everything, the Lab's and checks' findings included. Also the top bar's switch (from 1280 px), the same switch in the More sheet on a phone or tablet, the palette and Midnight blue's three dots. Hiding never removes anything |
+| **Help: the tour and the tutorial draft** | Palette | Tools › Help (More › Help on a phone) and Settings › Writing: take the tour of the controls again, or open the tutorial draft (see Learn Write_On) |
 | **Context Menu** | `Right-Click` | Write_On options + standard Undo/Redo/Cut/Copy/Paste + expandable Browser & System Menu (`Shift+Right-Click` for direct native menu) |
 | **Open / Save Working .md** | `Ctrl+O` / `Ctrl+S` | Preserves all takes, ghosts, and Overflow in one `.md` file |
 | **Export Clean Markdown** | `Ctrl+Shift+E` | Exports settled active prose only |

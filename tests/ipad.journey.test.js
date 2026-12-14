@@ -596,3 +596,146 @@ test('on an Android phone, where the keyboard resizes the page, the bottom bar s
     await s.context.close();
   }
 });
+
+// Slice T3 of issue #21's tutorial: the tour of the controls and the tutorial draft on the iPad's
+// builds. These pages are first runs, so their browser is not passed through withoutTour().
+var os = require('node:os');
+var tourLook = require('./helpers/tour-look.js');
+var serveIpad = require('../scripts/serve-ipad.js');
+var pwaBuild = require('../scripts/build-ipad-pwa.js');
+
+var AIR_ACROSS = { width: 1180, height: 820 };
+
+async function withTourBrowser(run) {
+  var b = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  try {
+    return await run(b);
+  } finally {
+    await b.close();
+  }
+}
+
+/** Scriptable's WebView: the page as its bridge script leaves it, `boot` as read from write_on_state.json (null on the first launch). */
+function scriptableBridge(boot) {
+  window.__WRITE_ON_SCRIPTABLE_BOOT__ = boot;
+  window.__scriptableSaves = [];
+  window.scriptableAPI = {
+    saveState: function (data) { window.__scriptableSaves.push(data); return Promise.resolve(true); },
+    httpRequest: function () { return Promise.reject(new Error('offline')); },
+    exportFile: function () { return Promise.resolve(true); },
+    openExternal: function () { return Promise.resolve(true); }
+  };
+}
+
+/** Tap through the open tour to its last step, checking each card stays inside and off its control. */
+async function tapToLastStep(page, where) {
+  for (var i = 0; i < 9; i += 1) {
+    var look = await tourLook.lookAtStep(page);
+    assert.ok(look.card.left >= 0 && look.card.top >= 0 && look.card.right <= look.viewport.width && look.card.bottom <= look.viewport.height, where + ', ' + look.title + ': inside');
+    if (look.ring) assert.ok(!tourLook.overlaps(look.card, look.ring), where + ', ' + look.title + ': off its control');
+    assert.doesNotMatch(look.words, /Ctrl|⌘|Alt/, where + ': by touch, no key names');
+    if (look.last) return look;
+    await page.tap('#tourNextBtn');
+  }
+  throw new Error(where + ': no last step');
+}
+
+function draftText(page) {
+  return page.evaluate(function () {
+    return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant || 0]; }).join('\n');
+  });
+}
+
+test('on Scriptable, the first launch (no saved state) is a first run and opens the tour; a launch with drafts is not', async function () {
+  await withTourBrowser(async function (b) {
+    var first = await b.newContext({ viewport: AIR_ACROSS, hasTouch: true });
+    await first.addInitScript(scriptableBridge, null);
+    var page = await first.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    await page.goto(baseUrl);
+    await page.waitForSelector('#tourCard:not(.wo-hidden)');
+    assert.equal((await tourLook.lookAtStep(page)).count.slice(0, 2), '1 ');
+    await page.waitForFunction(function () { return window.__scriptableSaves.length > 0; });
+    var saved = await page.evaluate(function () { return window.__scriptableSaves[window.__scriptableSaves.length - 1]; });
+    assert.deepEqual(saved.docs.map(function (d) { return d.title; }), ['Settling Into the Right Words'], 'the Welcome draft goes to Scriptable, as before');
+
+    var last = await tapToLastStep(page, 'Scriptable');
+    assert.equal(last.title, 'Bold, takes and ghosts');
+    await page.tap('#tourTutorialBtn');
+    await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn Write_On by doing'; });
+    var text = await draftText(page);
+    assert.doesNotMatch(text, /Ghost refuses this page/, 'no CORS help on Scriptable');
+    assert.doesNotMatch(text, /Ctrl|⌘|Alt\+/, 'made by touch, it names no key');
+    await page.waitForFunction(function () {
+      var s = window.__scriptableSaves[window.__scriptableSaves.length - 1];
+      return s.docs.some(function (d) { return d.title === 'Learn Write_On by doing'; });
+    });
+    assert.deepEqual(errors, []);
+
+    // The next launch reads those drafts back: not a first run.
+    var again = await b.newContext({ viewport: AIR_ACROSS, hasTouch: true });
+    await again.addInitScript(scriptableBridge, { docs: saved.docs, activeDocId: saved.activeDocId, settings: saved.settings });
+    var next = await again.newPage();
+    await next.goto(baseUrl);
+    await next.waitForSelector('.wo-editable');
+    await next.waitForTimeout(300);
+    assert.equal(await next.isVisible('#tourCard'), false, 'drafts from Scriptable: no tour');
+    assert.equal(await next.evaluate(function () { return window.WriteOnApp.getDoc().title; }), 'Settling Into the Right Words');
+    await Promise.all([first.close(), again.close()]);
+  });
+});
+
+test('the home-screen app served by serve:ipad runs the tour on its first load, and offline takes it again and opens the tutorial draft', async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pwa-'));
+  pwaBuild.writePwaFiles(dir);
+  var pwa = serveIpad.createIpadServer(dir);
+  await new Promise(function (resolve) { pwa.listen(0, '127.0.0.1', resolve); });
+  var url = 'http://127.0.0.1:' + pwa.address().port + '/index.html';
+  try {
+    await withTourBrowser(async function (b) {
+      var context = await b.newContext({ viewport: AIR_ACROSS, hasTouch: true, userAgent: IPAD_UA });
+      var page = await context.newPage();
+      var errors = [];
+      page.on('pageerror', function (err) { errors.push(err.message); });
+      await page.goto(url);
+      await page.waitForSelector('#tourCard:not(.wo-hidden)');
+      await tapToLastStep(page, 'the PWA, first load');
+      await page.tap('#tourNextBtn');
+      assert.equal(await page.isVisible('#tourCard'), false, 'Done ends it');
+      await page.evaluate(function () {
+        return navigator.serviceWorker.ready.then(function () {
+          if (navigator.serviceWorker.controller) return null;
+          return new Promise(function (resolve) { navigator.serviceWorker.addEventListener('controllerchange', resolve); });
+        });
+      });
+
+      await context.setOffline(true);
+      await page.reload();
+      await page.waitForSelector('.wo-editable');
+      await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+      await page.waitForTimeout(200);
+      assert.equal(await page.isVisible('#tourCard'), false, 'not a first run any more');
+      var via = await page.evaluate(function () {
+        var tools = document.getElementById('toolsMenuBtn');
+        return tools.checkVisibility() ? ['#toolsMenuBtn', '#menuTour'] : ['#mobileMoreBtn', '#mobileTourBtn'];
+      });
+      await page.tap(via[0]);
+      await page.tap(via[1]);
+      await page.waitForSelector('#tourCard:not(.wo-hidden)');
+      assert.equal((await tourLook.lookAtStep(page)).count.slice(0, 2), '1 ', 'offline, from ' + via[1] + ', at step 1');
+      await tapToLastStep(page, 'the PWA, offline');
+      await page.tap('#tourTutorialBtn');
+      await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn Write_On by doing'; });
+      var share = await page.evaluate(function () { return window.WriteOnToolbar.canShare(navigator); });
+      var text = await draftText(page);
+      assert.equal(/Share/.test(text), share, 'lesson 5 names Share only where the page can share');
+      assert.doesNotMatch(text, /Ghost refuses this page/, 'no CORS help served over http');
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  } finally {
+    pwa.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
