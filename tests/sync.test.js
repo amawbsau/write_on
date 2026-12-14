@@ -413,9 +413,13 @@ test('a draft that can\'t be fetched is counted, and tried again next pass', asy
 
 test('what the account says after a pass', function () {
   var at = new Date(2026, 11, 13, 9, 5);
-  assert.equal(Sync.message({ status: 'ok', failed: 0 }, at), 'Drafts synced at 09:05.');
-  assert.equal(Sync.message({ status: 'ok', failed: 2 }, new Date(2026, 11, 13, 14, 30)), 'Drafts synced at 14:30. 2 couldn’t be saved to the server; they stay on this device.');
-  assert.match(Sync.message({ status: 'offline' }, at), /^Offline: your drafts are saved on this device/);
+  // When it synced goes beside the person's name (DR3: "Signed in as Writer · synced at 09:05"); the line under it is for what needs saying.
+  assert.equal(Sync.syncedAt(at), 'synced at 09:05');
+  assert.equal(Sync.syncedAt(new Date(2026, 11, 13, 14, 30)), 'synced at 14:30');
+  assert.equal(Sync.message({ status: 'ok', failed: 0 }, at), '');
+  assert.equal(Sync.message({ status: 'ok', failed: 2 }, at), '2 couldn’t be saved to the server; they stay on this device.');
+  assert.equal(Sync.message({ status: 'ok', failed: 1 }, at), '1 couldn’t be saved to the server; it stays on this device.');
+  assert.equal(Sync.message({ status: 'offline' }, at), 'Offline. Changes are saved here and will sync when you’re back.');
   assert.match(Sync.message({ status: 'failed' }, at), /safe on this device/);
   assert.match(Sync.message({ status: 'signedOut' }, at), /signed out/);
 });

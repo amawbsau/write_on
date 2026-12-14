@@ -15808,15 +15808,21 @@
       el(id).classList.toggle('wo-hidden', !account.hosted);
     });
     el('settingsAccountWho').textContent = Account.button(account.user).who;
-    el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user));
+    showAccountWho();
     renderServerHistoryButton();
     renderAiKeysForAccount();
     renderPdfForAccount();
   }
 
+  /** "No one is signed in" leads the tab only while that is what it is: an invitation leads with its welcome (DR3). */
+  function showAccountWho() {
+    el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user) || account.view === 'register');
+  }
+
   /** One view at a time; the account settings show with the signed-in view (data-account-with, U11c) and load as it shows. */
   function showAccountView(view) {
     account.view = view;
+    showAccountWho();
     Array.prototype.forEach.call(document.querySelectorAll('[data-account-view], [data-account-with]'), function (section) {
       var of = section.getAttribute('data-account-view') || section.getAttribute('data-account-with');
       section.classList.toggle('wo-hidden', of !== view);
@@ -16040,6 +16046,10 @@
 
   function loadAccountSettings() {
     return Account.settings(account.api).then(function (r) {
+      if (r.offline) {
+        showSyncStatus(Sync.message({ status: 'offline' })); // one line, the sync's own (DR3)
+        return false;
+      }
       if (!r.ok) return settingsFailed(r);
       renderPasskeys(r.passkeys);
       el('accountCodesLeft').textContent = Account.codesLeftText(r.recoveryCodesLeft);
@@ -16249,8 +16259,13 @@
     return doc;
   }
 
-  function showSyncStatus(text) {
+  /**
+   * The account's sync, under the name: what needs saying, or nothing; and when it last synced,
+   * beside the name ("Signed in as Writer · synced at 04:43", DR3), kept while a pass fails.
+   */
+  function showSyncStatus(text, syncedAt) {
     el('accountSyncStatus').textContent = text;
+    if (syncedAt !== undefined) el('accountSyncedAt').textContent = syncedAt ? ' · ' + syncedAt : '';
   }
 
   /** What the last pass asks of the writer, for the save status (slice U1): null while signed out by hand or not syncing. */
@@ -16283,7 +16298,7 @@
     var book = syncBooks()[account.user.id];
     var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
     keepSyncBooks();
-    showSyncStatus(Sync.message(run, new Date()));
+    showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
     if (applied.touched.length || applied.dropped.length) {
       state.docs = applied.docs;
       applied.dropped.forEach(function (id) {
@@ -16379,7 +16394,7 @@
     sync.every = null;
     window.removeEventListener('online', syncNow);
     window.removeEventListener('focus', syncWhenBack);
-    showSyncStatus('');
+    showSyncStatus('', '');
   }
 
   /** A draft deleted here goes from the server too, now or at the next pass. */
@@ -16639,6 +16654,7 @@
 
   var AiKeys = globalThis.WriteOnAiKeys;
   var aiKeys = { userId: null, keys: [] };
+  var StorageWords = globalThis.WriteOnStorageWords;
 
   /** Is the chosen provider's key kept on the server, for the person signed in here? */
   function aiRelayed() {
@@ -16664,7 +16680,17 @@
     return promise;
   }
 
+  /** Where drafts and keys are kept, in words true for how the app runs now (DR3, src/storage-words.js). */
+  function renderStorageWords() {
+    var prov = state.settings.provider;
+    var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov });
+    el('settingsDraftsWhere').textContent = words.drafts;
+    el('aiKeysNote').textContent = words.keys;
+    el('aiCredentialsNote').textContent = words.credentials;
+  }
+
   function renderStoredAiKeys() {
+    renderStorageWords();
     var prov = state.settings.provider;
     var shown = Boolean(account.hosted && account.user) && AiKeys.storable(prov);
     el('aiStoredRow').classList.toggle('wo-hidden', !shown);

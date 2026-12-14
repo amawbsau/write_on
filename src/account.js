@@ -181,13 +181,12 @@
     return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  /** "14 Dec 2026", as the save status writes a day (DR3). */
   function day(ms) {
     var d = new Date(ms);
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   }
 
   function invitationDetail(item) {
@@ -215,7 +214,10 @@
 
   function settled(result, want) {
     var r = outcome(result, want);
-    if (!r.ok) r.signedOut = result.status === 401;
+    if (r.ok) return r;
+    r.signedOut = result.status === 401;
+    // Unreachable: the account says so once, from the sync (DR3), rather than "try again" here too.
+    if (result.status === 0) r.offline = true;
     return r;
   }
 
