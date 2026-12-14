@@ -45,6 +45,7 @@ var UNIT = [
   'tests/view-mode.test.js',
   'tests/tour.test.js',
   'tests/tutorial.test.js',
+  'tests/full-screen.test.js',
   'tests/writing-log.test.js',
   'tests/writing-chain.test.js',
   'tests/sprints.test.js',

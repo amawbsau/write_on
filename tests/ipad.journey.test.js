@@ -543,6 +543,71 @@ function spilledLabels(page) {
   });
 });
 
+// The iPad full-screen tip (issue #21, slice U13): iPad Safari leaves element full screen when the
+// keyboard comes up, so there the Full screen button also says how to get full screen that stays.
+var FULL_SCREEN_TIP = 'On iPad, Add to Home Screen for full screen that stays while you type';
+
+/** Tap Tools › Full screen; return whether the page is then full screen and the toasts' words. */
+async function tapFullScreen(page) {
+  await page.tap('#toolsMenuBtn');
+  await page.tap('#menuFullScreen');
+  await page.waitForFunction(function () { return document.querySelectorAll('.wo-toast').length > 0 || document.fullscreenElement; });
+  await page.waitForTimeout(150);
+  return page.evaluate(function () {
+    return {
+      full: Boolean(document.fullscreenElement),
+      toasts: Array.prototype.map.call(document.querySelectorAll('.wo-toast'), function (n) {
+        var r = n.getBoundingClientRect();
+        return { text: n.textContent, inView: r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth };
+      })
+    };
+  });
+}
+
+test('on iPadOS Safari, by touch, Full screen still goes full screen and also gives the Add to Home Screen tip; leaving it gives none', async function () {
+  var s = await openIpad(IPAD[3], { touch: true, ipados: true });
+  try {
+    var entered = await tapFullScreen(s.page);
+    assert.equal(entered.full, true, 'the button still enters full screen');
+    assert.deepEqual(entered.toasts, [{ text: FULL_SCREEN_TIP, inView: true }]);
+    await s.page.evaluate(function () { document.querySelectorAll('.wo-toast').forEach(function (n) { n.remove(); }); });
+    await s.page.tap('#toolsMenuBtn');
+    await s.page.tap('#menuFullScreen');
+    await s.page.waitForFunction(function () { return !document.fullscreenElement; });
+    await s.page.waitForTimeout(150);
+    assert.equal(await s.page.locator('.wo-toast').count(), 0, 'leaving full screen says nothing');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+[
+  ['in another browser (not an iPad)', { touch: true }],
+  ['on a Mac with a trackpad', { init: function () { Object.defineProperty(Navigator.prototype, 'platform', { get: function () { return 'MacIntel'; } }); } }],
+  ['in the home-screen app on iPadOS', { touch: true, ipados: true, init: function () { Object.defineProperty(Navigator.prototype, 'standalone', { get: function () { return true; } }); } }]
+].forEach(function (c) {
+  test('Full screen ' + c[0] + ' goes full screen with no tip', async function () {
+    var s = await openIpad(IPAD[3], c[1]);
+    try {
+      var tap = c[1].touch ? tapFullScreen : async function (page) {
+        await page.click('#toolsMenuBtn');
+        await page.click('#menuFullScreen');
+        await page.waitForFunction(function () { return document.fullscreenElement; });
+        return page.evaluate(function () {
+          return { full: Boolean(document.fullscreenElement), toasts: Array.prototype.map.call(document.querySelectorAll('.wo-toast'), function (n) { return n.textContent; }) };
+        });
+      };
+      var entered = await tap(s.page);
+      assert.equal(entered.full, true);
+      assert.deepEqual(entered.toasts, []);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
 test('the viewport asks Chromium on Android to resize the page for the keyboard, so nothing else lifts the bar', async function () {
   var s = await openIpad(PHONE, { touch: true });
   try {

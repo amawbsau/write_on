@@ -31665,6 +31665,48 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On Full Screen
+ * The iPad full-screen tip (issue #21, slice U13). iPad Safari leaves element full screen when a
+ * tap brings up the keyboard, so on an iPad the Full screen button keeps working and also says how
+ * to get full screen that stays: the home-screen app. Every browser on an iPad is Safari's engine,
+ * so the tip goes by the device. iPadOS reports a Mac (`MacIntel`) with touch points; older iPads
+ * name themselves in the user agent. The home-screen app, Scriptable and the desktop app get no tip.
+ */
+(function (root) {
+  'use strict';
+
+  var TIP = 'On iPad, Add to Home Screen for full screen that stays while you type';
+
+  function isIpad(nav) {
+    if (/\biPad\b/.test(String(nav.userAgent || ''))) return true;
+    return nav.platform === 'MacIntel' && nav.maxTouchPoints > 1;
+  }
+
+  function apart(env) {
+    return Boolean(env.scriptable || env.electron || env.standaloneDisplay);
+  }
+
+  /**
+   * The tip to show as the Full screen button is pressed, or null. `env` is
+   * { navigator, standaloneDisplay, scriptable, electron }; `entering` is true unless the press
+   * leaves full screen.
+   */
+  function tip(env, entering) {
+    var nav = env.navigator || {};
+    if (!entering || apart(env) || nav.standalone === true) return null;
+    return isIpad(nav) ? TIP : null;
+  }
+
+  var WriteOnFullScreen = { TIP: TIP, tip: tip };
+
+  root.WriteOnFullScreen = WriteOnFullScreen;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFullScreen;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -31862,9 +31904,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var ReadersReport = globalThis.WriteOnReadersReport;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
+  var FullScreen = globalThis.WriteOnFullScreen;
   var Tutorial = globalThis.WriteOnTutorial;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
+  var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
   // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
@@ -32074,8 +32118,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return -1;
   }
 
-  /** A toast; with `action` ({ label, run }) it carries a button and stays a few seconds longer (WH17's Undo). */
-  function showToast(message, action) {
+  /**
+   * A toast; with `action` ({ label, run }) it carries a button and stays a few seconds longer
+   * (WH17's Undo); `ms`, when given, is how long it stays.
+   */
+  function showToast(message, action, ms) {
     var container = el('toastContainer');
     if (!container) return;
     var node = document.createElement('div');
@@ -32096,7 +32143,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       node.appendChild(btn);
     }
     container.appendChild(node);
-    setTimeout(dismiss, action ? TOAST_ACTION_MS : 2400);
+    setTimeout(dismiss, ms || (action ? TOAST_ACTION_MS : 2400));
   }
 
   /* --------------------------------------------------------------------------
@@ -42266,8 +42313,19 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
   }
 
-  /** Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. */
+  /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
+  function fullScreenEnv() {
+    var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
+    return { navigator: window.navigator, standaloneDisplay: standalone, scriptable: Boolean(window.scriptableAPI), electron: Boolean(window.electronAPI) };
+  }
+
+  /**
+   * Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. On an iPad
+   * entering it also says how to get full screen that stays while typing (U13).
+   */
   function toggleFullScreen() {
+    var tip = FullScreen.tip(fullScreenEnv(), !document.fullscreenElement);
+    if (tip) showToast(tip, null, FULL_SCREEN_TIP_MS);
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
       window.electronAPI.windowAction('toggleFullScreen');
     } else if (document.fullscreenElement && document.exitFullscreen) {

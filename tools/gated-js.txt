@@ -64,6 +64,7 @@ src/feedback-only.js
 src/find.js
 src/focus-view.js
 src/folders.js
+src/full-screen.js
 src/goals-sync.js
 src/history.js
 src/jargon.js

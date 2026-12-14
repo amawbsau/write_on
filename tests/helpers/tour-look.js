@@ -4,22 +4,17 @@
 // ring are and how readable its words are. Shared by the tour's journeys in Chromium
 // (tests/tour.journey.test.js, the iPad's and the hosted app's) and in Electron.
 
-/**
- * Waits for the page's running transitions and animations to end: a button's colour eases over
- * 0.12 s (.wo-btn), so read straight after a theme change it can be caught between the two themes.
- */
-function settled(page) {
+/** The open step as drawn: where the card and ring are, and how readable its words and buttons are. */
+function lookAtStep(page) {
+  // Colours are measured once they have settled: a theme change fades the buttons (0.12 s), and a
+  // look mid-fade reads ink and fill as the same colour.
   return page.evaluate(function () {
-    var running = (document.getAnimations ? document.getAnimations() : []).filter(function (a) {
-      return !a.effect || a.effect.getComputedTiming().iterations !== Infinity; // one that never ends is never waited for
-    });
-    return Promise.all(running.map(function (a) { return a.finished.catch(function () {}); }));
-  });
+    var settling = document.getAnimations().filter(function (a) { return !a.effect || a.effect.getComputedTiming().endTime !== Infinity; });
+    return Promise.all(settling.map(function (a) { return a.finished.catch(function () {}); }));
+  }).then(function () { return lookNow(page); });
 }
 
-/** The open step as drawn, once it has settled: where the card and ring are, and how readable its words and buttons are. */
-async function lookAtStep(page) {
-  await settled(page);
+function lookNow(page) {
   return page.evaluate(function () {
     function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
     function lum(c) {
