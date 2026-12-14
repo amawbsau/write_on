@@ -8961,3 +8961,92 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     min-height: 44px;
   }
 }
+
+/* The tour of the controls (slice T1): a small card beside each control and a 2 px accent ring
+   round it, in the theme's own colours; above the page and its menus, never taking clicks from
+   the control under the ring. */
+.wo-tour-ring {
+  position: fixed;
+  z-index: 10002;
+  border: 2px solid var(--wo-accent);
+  border-radius: 8px;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.wo-tour-card {
+  position: fixed;
+  z-index: 10003;
+  left: 8px;
+  top: 8px;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  padding: 14px 16px 12px;
+  background: var(--wo-popover-bg);
+  color: var(--wo-ink);
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 10px;
+  box-shadow: var(--wo-shadow-lg);
+  font-family: var(--wo-font-sans);
+}
+
+.wo-tour-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+/* Focus goes to the heading on each step; a focused heading draws no outline (as DR6 settles). */
+.wo-tour-title:focus {
+  outline: none;
+}
+
+.wo-tour-text {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
+.wo-tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-tour-count {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--wo-ink-soft);
+}
+
+/* Midnight blue's soft ink is under 4.5:1 on its popovers: the lighter soft ink Settings uses there (L1). */
+html[data-theme="jason-midnight"] .wo-tour-count {
+  color: #958c96;
+}
+
+.wo-tour-card .wo-btn-ghost {
+  color: var(--wo-ink);
+}
+
+/* By touch, every button a 44 px target. */
+.wo-tour-card.is-touch .wo-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+html[data-theme="jason-midnight"] .wo-tour-title {
+  font-family: var(--wo-mid-script);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--wo-accent);
+}
+
+/* Next (Done) in the accent's readable ink, outlined: the accent fill is under 4.5:1 with its text in some themes. */
+.wo-tour-card .wo-tour-next {
+  background: transparent;
+  color: var(--wo-accent-ink);
+  border: 1px solid var(--wo-accent);
+  font-weight: 600;
+}

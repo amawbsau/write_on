@@ -13,6 +13,7 @@ var fs = require('node:fs');
 var http = require('node:http');
 var path = require('node:path');
 var chromium = require('playwright').chromium;
+var withoutTour = require('./helpers/no-tour.js').withoutTour;
 
 var HTML = path.resolve(__dirname, '..', 'write_on.html');
 var PHONE = { width: 390, height: 844 };
@@ -31,7 +32,7 @@ test.before(async function () {
   });
   await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
   baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
 });
 
 test.after(async function () {
@@ -122,7 +123,7 @@ function checkSheet(look, where, theme) {
     assert.equal(e.weight, '500', where + ': ' + e.id + ' is weight 500');
     assert.equal(e.size, 16, where + ': ' + e.id + ' is 16 px');
   });
-  assert.equal(look.labels.length, 4, where + ': four group titles');
+  assert.equal(look.labels.length, 5, where + ': five group titles (Help since slice T1)');
   look.labels.forEach(function (l) {
     assert.equal(l.color, titleInk, where + ': "' + l.text + '" is in the soft ink');
     assert.equal(l.transform, 'uppercase', where + ': "' + l.text + '" is in capitals');

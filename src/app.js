@@ -61,6 +61,7 @@
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var ReadersReport = globalThis.WriteOnReadersReport;
   var AiOptions = globalThis.WriteOnAiOptions;
+  var Tour = globalThis.WriteOnTour;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
@@ -307,6 +308,7 @@
   var bootLocalDocsRaw = null;
   var bootNeedsFirstSave = false;
   var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
+  var bootMadeWelcome = false; // this boot made the Welcome draft: a first run, so the tour opens (slice T1)
   var idbConnection = null;
 
   // One connection, opened on first use and reused; dropped if the browser closes it.
@@ -618,6 +620,7 @@
     state.docs = [welcome];
     state.activeDocId = welcome.id;
     bootNeedsFirstSave = true;
+    bootMadeWelcome = true;
   }
 
   // Once booted, read the recovery copy; switch to it if it holds newer edits than the copy the
@@ -12173,7 +12176,8 @@
     marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
     revisionPass: openRevisionPass,
-    readersReport: openReadersReport
+    readersReport: openReadersReport,
+    tour: replayTour
   };
 
   /**
@@ -17005,6 +17009,211 @@
     el('aiDeleteStoredKeyBtn').addEventListener('click', deleteStoredAiKey);
   }
 
+  /* --------------------------------------------------------------------------
+   * The tour of the controls (issue #21's tutorial, slice T1; the steps, their words and the
+   * card's place are src/tour.js). This is the edge: what shows, the rects, the card and ring,
+   * focus, the first-run start and the replays. It stores nothing.
+   * ------------------------------------------------------------------------*/
+
+  var tour = { state: null, saved: null };
+  var TOUR_RING_PAD = 4;
+
+  function tourContext() {
+    return {
+      touch: touchMode(),
+      hosted: account.hosted,
+      desktop: Boolean(window.electronAPI),
+      file: location.protocol === 'file:',
+      mac: Commands.isMac(navigator.platform),
+      canShare: Toolbar.canShare(navigator),
+      pdf: !el('filePdfSection').classList.contains('wo-hidden')
+    };
+  }
+
+  /** With a layout (a browser), a control shows when it has boxes; without one (jsdom), when nothing round it is hidden. */
+  function tourControlShown(id) {
+    var node = el(id);
+    if (!node || node.closest('.wo-hidden, [hidden]')) return false;
+    if (document.documentElement.getBoundingClientRect().width === 0) return true;
+    return node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
+  }
+
+  function unionRect(a, b) {
+    return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };
+  }
+
+  /** The step's control (and what goes with it) as one rect, or null for the page. */
+  function tourRect(step) {
+    if (!step.control) return null;
+    return [step.control].concat(step.also).map(function (id) { return el(id).getBoundingClientRect(); }).reduce(unionRect);
+  }
+
+  /** The viewport, or what the on-screen keyboard leaves of it. */
+  function tourBounds() {
+    var vv = window.visualViewport;
+    if (vv) return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height };
+    return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  }
+
+  function placeTourRing(rect) {
+    var ring = el('tourRing');
+    ring.classList.toggle('wo-hidden', !rect);
+    if (!rect) return;
+    ring.style.left = (rect.left - TOUR_RING_PAD) + 'px';
+    ring.style.top = (rect.top - TOUR_RING_PAD) + 'px';
+    ring.style.width = (rect.right - rect.left + TOUR_RING_PAD * 2) + 'px';
+    ring.style.height = (rect.bottom - rect.top + TOUR_RING_PAD * 2) + 'px';
+  }
+
+  /** The card beside its control, inside the viewport, never over it; the ring round the control. */
+  function placeTour() {
+    var card = el('tourCard');
+    var rect = tourRect(Tour.current(tour.state));
+    placeTourRing(rect);
+    var size = card.getBoundingClientRect();
+    var pos = Tour.place({ width: size.width, height: size.height }, rect, tourBounds());
+    card.style.left = pos.left + 'px';
+    card.style.top = pos.top + 'px';
+    card.setAttribute('data-side', pos.side);
+  }
+
+  function drawTour() {
+    var step = Tour.current(tour.state);
+    el('tourTitle').textContent = step.title;
+    el('tourText').textContent = step.text;
+    el('tourCount').textContent = Tour.count(tour.state);
+    el('tourBackBtn').classList.toggle('wo-hidden', tour.state.index === 0);
+    el('tourNextBtn').textContent = step.last ? 'Done' : 'Next';
+    el('tourCard').classList.toggle('is-touch', touchMode());
+    el('tourCard').setAttribute('data-control', step.control || 'page');
+    placeTour();
+  }
+
+  function showTourStep() {
+    drawTour();
+    el('tourTitle').focus();
+  }
+
+  /** The window resized, rotated or changed theme: the same step, its control picked again. */
+  function refreshTour() {
+    if (!tour.state) return;
+    tour.state = Tour.refresh(tour.state, Tour.steps(tourContext(), tourControlShown));
+    if (tour.state.done) endTour(false);
+    else drawTour();
+  }
+
+  function startTour() {
+    var started = Tour.start(Tour.steps(tourContext(), tourControlShown));
+    if (started.done) return;
+    if (!tour.state) {
+      var range = liveRange();
+      tour.saved = range && el('editorContainer').contains(range.startContainer) ? range.cloneRange() : null;
+      listenWhileTouring(true);
+    }
+    tour.state = started;
+    el('tourCard').classList.remove('wo-hidden');
+    showTourStep();
+  }
+
+  /** The page again, the caret where it was (or at the start of the first paragraph). */
+  function returnToPage(saved) {
+    var editable = saved && document.contains(saved.startContainer) ? saved.startContainer.parentElement.closest('.wo-editable') : null;
+    if (!editable) {
+      skipToPage();
+      return;
+    }
+    editable.focus();
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(saved);
+  }
+
+  function endTour(focusPage) {
+    if (!tour.state) return;
+    var saved = tour.saved;
+    tour.state = null;
+    tour.saved = null;
+    listenWhileTouring(false);
+    el('tourCard').classList.add('wo-hidden');
+    el('tourRing').classList.add('wo-hidden');
+    if (focusPage) returnToPage(saved);
+  }
+
+  function stepTour(move) {
+    tour.state = move(tour.state);
+    if (tour.state.done) endTour(true);
+    else showTourStep();
+  }
+
+  /** Tab and Shift+Tab go round the card's buttons. */
+  function trapTourTab(ev) {
+    var buttons = Array.prototype.filter.call(el('tourCard').querySelectorAll('button'), function (b) {
+      return !b.classList.contains('wo-hidden');
+    });
+    var i = buttons.indexOf(ev.target);
+    var last = buttons.length - 1;
+    var to = ev.shiftKey ? (i <= 0 ? last : i - 1) : (i === last ? 0 : i + 1);
+    ev.preventDefault();
+    buttons[to].focus();
+  }
+
+  function isTypingKey(ev) {
+    return ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.target.tagName !== 'BUTTON';
+  }
+
+  /** Esc ends the tour; Tab stays in its card; typing ends it, the keys going to the page. */
+  function onTourKeydown(ev) {
+    var inCard = el('tourCard').contains(ev.target);
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      endTour(true);
+    } else if (ev.key === 'Tab' && inCard) {
+      trapTourTab(ev);
+    } else if (isTypingKey(ev)) {
+      endTour(inCard);
+    }
+  }
+
+  /** A click or tap anywhere but the card ends the tour, and does what it does. */
+  function onTourPointerdown(ev) {
+    if (!el('tourCard').contains(ev.target)) endTour(false);
+  }
+
+  function listenWhileTouring(on) {
+    var method = on ? 'addEventListener' : 'removeEventListener';
+    window[method]('keydown', onTourKeydown, true);
+    document[method]('pointerdown', onTourPointerdown, true);
+    window[method]('resize', refreshTour);
+    if (window.visualViewport) window.visualViewport[method]('resize', refreshTour);
+  }
+
+  /** Take the tour again: what it came from closes first, and it starts at step 1. */
+  function replayTour() {
+    closeAllPopoversExcept(null);
+    el('mobileActions').classList.add('wo-hidden');
+    el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
+    if (!el('settingsModal').classList.contains('wo-hidden')) closeAccessibleModal('settingsModal');
+    setTimeout(startTour, 0);
+  }
+
+  /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
+  function maybeStartFirstRunTour(source) {
+    if (source === 'recovery' || !bootMadeWelcome || window.__WRITE_ON_NO_FIRST_RUN_TOUR__ || state.undoStack.length) return;
+    startTour();
+  }
+
+  function bindTour() {
+    el('tourNextBtn').addEventListener('click', function () { stepTour(Tour.next); });
+    el('tourBackBtn').addEventListener('click', function () { stepTour(Tour.back); });
+    el('tourSkipBtn').addEventListener('click', function () { endTour(true); });
+    ['menuTour', 'mobileTourBtn', 'settingsTourBtn'].forEach(function (id) {
+      el(id).addEventListener('click', replayTour);
+    });
+    // A theme or pointer change while it's open re-places the card.
+    new MutationObserver(refreshTour).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-pointer'] });
+  }
+
   function init() {
     bindSettingsSections();
     el('skipToPage').addEventListener('click', skipToPage);
@@ -17046,6 +17255,7 @@
       }
     }
     bindUi();
+    bindTour();
     renderPageBlocks();
     openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
@@ -17054,6 +17264,7 @@
 
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
+      state.recoveryReady.then(maybeStartFirstRunTour, function () {});
     }
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = startAccount();
