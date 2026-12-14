@@ -71,6 +71,7 @@ var LOGIC_MODULES = {
   'src/outline.js': [],
   'src/feedback-only.js': [],
   'src/readers-report.js': [],
+  'src/ai-options.js': [],
   'src/ai-keys.js': [], // the API client is passed in (the hosted app's stored AI keys and relay, ADR 0006)
   'electron/navigation.js': [],
   'electron/window-options.js': []
