@@ -1005,9 +1005,15 @@ html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current) > .wo-draft-acts
   opacity: 0;
 }
 
-/* The pointer over a hidden action is over its row, so the action shows before it can be pressed. */
-html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current):is(:hover, :focus-within) > .wo-draft-acts {
+html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current):focus-within > .wo-draft-acts {
   opacity: 1;
+}
+
+/* The pointer over a hidden action is over its row, so the action shows before it can be pressed. */
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current):hover > .wo-draft-acts {
+    opacity: 1;
+  }
 }
 
 /* By touch, one `…` per row stands for them: a 44 px button that opens a small menu. */
