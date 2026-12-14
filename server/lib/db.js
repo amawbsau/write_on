@@ -58,7 +58,14 @@ var V6_GOALS = [
   'CREATE INDEX goals_key ON goals (key_id)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS];
+// The writing log (writing-logs.js, ADR 0017): one record per person and device, sealed under the
+// drafts keys like the goals; deleted with the person.
+var V7_WRITING_LOGS = [
+  'CREATE TABLE writing_logs (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, device TEXT NOT NULL, updated_at INTEGER NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL, PRIMARY KEY (user_id, device))',
+  'CREATE INDEX writing_logs_key ON writing_logs (key_id)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

@@ -31,6 +31,7 @@ test('run as a program it reports what it resealed, or says what is wrong and ex
   assert.equal(ok.out, 'Resealed 0 versions under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of shelves under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of goals under key "k1"; none is left under an older key.\n' +
+    'Resealed 0 writing logs under key "k1"; none is left under an older key.\n' +
     'Resealed 0 AI keys under key "local-ai"; none is left under an older key.\n');
   assert.equal(ok.out.indexOf(key.split(':')[1]), -1);
   var bad = await exec({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: 'k1:short' });
@@ -42,7 +43,7 @@ test('without WRITE_ON_DRAFT_KEYS, locally, it uses the keys kept beside the dat
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-rekey-'));
   var out = [];
   var done = run({ WRITE_ON_DATA_DIR: dir }, function (t) { out.push(t); });
-  assert.deepEqual(done, { resealed: 0, keyId: 'local', shelves: 0, goals: 0, aiKeys: { resealed: 0, keyId: 'local-ai' } });
+  assert.deepEqual(done, { resealed: 0, keyId: 'local', shelves: 0, goals: 0, writingLogs: 0, aiKeys: { resealed: 0, keyId: 'local-ai' } });
   assert.ok(fs.existsSync(path.join(dir, encryption.LOCAL_KEYS_FILE)));
   assert.ok(fs.existsSync(path.join(dir, encryption.LOCAL_AI_KEYS_FILE)));
 });
@@ -64,6 +65,7 @@ test('after a rotation of WRITE_ON_AI_KEYS it reseals every stored AI key, and p
   assert.equal(out.join(''), 'Resealed 0 versions under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of shelves under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of goals under key "k1"; none is left under an older key.\n' +
+    'Resealed 0 writing logs under key "k1"; none is left under an older key.\n' +
     'Resealed 1 AI key under key "a2"; none is left under an older key.\n');
   assert.equal(out.join('').indexOf(secret), -1);
   var again = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
@@ -118,5 +120,26 @@ test('after a rotation of WRITE_ON_DRAFT_KEYS it reseals the goals with the draf
   var again = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
   try {
     assert.deepEqual(createGoals({ db: again, keys: encryption.parseKeys(newer) }).read('ada').goals, { dailyGoal: 54321 });
+  } finally { again.close(); }
+});
+
+test('after a rotation of WRITE_ON_DRAFT_KEYS it reseals the writing logs with the drafts, and prints none of them', function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-rekey-'));
+  var oldKey = newKey('k1');
+  var store = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
+  store.createUser({ id: 'ada', name: 'Ada', admin: false, now: 1 });
+  var createWritingLogs = require('../lib/writing-logs.js').createWritingLogs;
+  var log = { days: { '2026-12-14': { words: 54321, drafts: {} } }, celebrated: '' };
+  createWritingLogs({ db: store, keys: encryption.parseKeys(oldKey) }).save('ada', 'laptop-0123456789', log);
+  store.close();
+  var newer = newKey('k2');
+  var out = [];
+  var done = run({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: newer + ',' + oldKey }, function (t) { out.push(t); });
+  assert.equal(done.writingLogs, 1);
+  assert.equal(out[3], 'Resealed 1 writing log under key "k2"; none is left under an older key.\n');
+  assert.equal(out.join('').indexOf('54321'), -1);
+  var again = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
+  try {
+    assert.deepEqual(createWritingLogs({ db: again, keys: encryption.parseKeys(newer) }).read('ada').devices[0].log, log);
   } finally { again.close(); }
 });
