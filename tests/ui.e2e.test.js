@@ -786,18 +786,19 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
   assert.ok(!doc.getElementById('contextMenu').classList.contains('wo-hidden'), 'More button should open right-click menu on touch');
   doc.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-  // 3. Alt Popover touch arrows (‹ / ›), nowrap counter stepper, and Magic Keyboard Option+Bracket (ev.code)
+  // 3. The popover's ↑/↓ (the ‹ 1 / 3 › pager is gone, slice U11a) and Magic Keyboard Option+Bracket (ev.code)
   var altSpan = doc.querySelector('.wo-alt');
   altSpan.click();
-  var indexPill = doc.getElementById('altPopoverIndex');
-  assert.ok(indexPill.closest('.wo-alt-stepper'), 'Index pill must sit inside .wo-alt-stepper');
-  assert.equal(win.getComputedStyle(indexPill).whiteSpace, 'nowrap');
+  assert.equal(doc.getElementById('altPopoverIndex'), null, 'no pager');
   var initialAltText = doc.querySelector('.wo-alt .wo-alt-label').textContent;
-  doc.getElementById('altNextBtn').click();
+  doc.body.focus();
+  doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
   var afterNextAltText = doc.querySelector('.wo-alt .wo-alt-label').textContent;
-  assert.notEqual(afterNextAltText, initialAltText, 'Next arrow should cycle alternative option');
-  doc.getElementById('altPrevBtn').click();
-  assert.equal(doc.querySelector('.wo-alt .wo-alt-label').textContent, initialAltText, 'Prev arrow should cycle back');
+  assert.notEqual(afterNextAltText, initialAltText, 'Down should try the next take');
+  doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+  assert.equal(doc.querySelector('.wo-alt .wo-alt-label').textContent, initialAltText, 'Up should go back');
+  doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
 
   // Magic Keyboard on iPadOS produces special character on Option+], check ev.code fallback
   doc.dispatchEvent(new win.KeyboardEvent('keydown', { key: '\u2018', code: 'BracketRight', altKey: true, bubbles: true, cancelable: true }));
@@ -920,7 +921,7 @@ test('Blind Settle deduplicates identical candidates and Paragraph Alternatives 
   doc.dispatchEvent(new win.Event('selectionchange'));
   doc.getElementById('selAltBtn').click();
   assert.ok(!doc.getElementById('altPopover').classList.contains('wo-hidden'));
-  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Paragraph · 3 takes');
+  assert.ok(doc.getElementById('altTabParagraph').classList.contains('is-active'));
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-textarea').length, 3);
 
   await new Promise(function (res) { setTimeout(res, 180); });

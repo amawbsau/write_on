@@ -104,21 +104,94 @@
     return TITLES[source];
   }
 
-  /** The main action, named for what it keeps: Keep “earlier”. */
-  function keepLabel(take) {
+  /** A take as plain words, clipped to the Keep button's length at a space. */
+  function clipTake(take) {
     var text = String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
-    if (!text) return 'Keep this take';
-    if (text.length > KEEP_CHARS) {
-      var cut = text.slice(0, KEEP_CHARS);
-      var space = cut.lastIndexOf(' ');
-      text = (space > 0 ? cut.slice(0, space) : cut) + '…';
-    }
-    return 'Keep “' + text + '”';
+    if (text.length <= KEEP_CHARS) return text;
+    var cut = text.slice(0, KEEP_CHARS);
+    var space = cut.lastIndexOf(' ');
+    return (space > 0 ? cut.slice(0, space) : cut) + '…';
   }
 
-  /** The popover's heading: "Word · 3 takes". */
-  function scopeTitle(scope, count) {
-    return scope.charAt(0).toUpperCase() + scope.slice(1) + ' · ' + count + (count === 1 ? ' take' : ' takes');
+  /** The main action, named for what it keeps: Keep “earlier”. */
+  function keepLabel(take) {
+    var text = clipTake(take);
+    return text ? 'Keep “' + text + '”' : 'Keep this take';
+  }
+
+  function words(text) {
+    return String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+  }
+
+  /** The longest common run's lengths: table[i][j] for a's words from i and b's from j. */
+  function commonTable(a, b) {
+    var table = [];
+    for (var i = a.length; i >= 0; i -= 1) {
+      table[i] = [];
+      for (var j = b.length; j >= 0; j -= 1) {
+        if (i === a.length || j === b.length) table[i][j] = 0;
+        else if (a[i] === b[j]) table[i][j] = table[i + 1][j + 1] + 1;
+        else table[i][j] = Math.max(table[i + 1][j], table[i][j + 1]);
+      }
+    }
+    return table;
+  }
+
+  function pushWord(segments, text, change) {
+    var last = segments[segments.length - 1];
+    if (last && last.change === change) last.text += ' ' + text;
+    else segments.push({ text: text, change: change });
+  }
+
+  /**
+   * A take's words against the showing take's (slice U11a, 1A): `{ text, change }` segments,
+   * `same`, `added` (in this take only) or `cut` (in the showing take only), cuts before additions.
+   */
+  function wordDiff(showing, take) {
+    var a = words(showing);
+    var b = words(take);
+    var table = commonTable(a, b);
+    var segments = [];
+    var i = 0;
+    var j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) {
+        pushWord(segments, a[i], 'same');
+        i += 1;
+        j += 1;
+      } else if (j === b.length || (i < a.length && table[i + 1][j] >= table[i][j + 1])) {
+        pushWord(segments, a[i], 'cut');
+        i += 1;
+      } else {
+        pushWord(segments, b[j], 'added');
+        j += 1;
+      }
+    }
+    return segments;
+  }
+
+  /** More's link item (slice U11a, 5B1): plain words for linking a choice, or for undoing it. */
+  function chordLabel(group) {
+    return group ? 'Stop switching with other choices (#' + group + ')' : 'Switch with other choices…';
+  }
+
+  var CHORD_NOTE = 'Tie this choice to others in the draft, so switching one switches them all (a name used in three places).';
+  var NAME_CHARS = 20;
+
+  function listWords(names) {
+    if (names.length === 1) return names[0];
+    return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+
+  /** More's set-aside item's note: which take is kept and which go to Overflow. */
+  function asideNote(showing, others) {
+    var kept = 'Keeps “' + clipTake(showing) + '”';
+    if (!others.length) return kept + '; there are no other takes to set aside.';
+    var names = others.map(clipTake);
+    var long = names.some(function (n) { return n.length > NAME_CHARS || /…$/.test(n); });
+    var one = others.length === 1;
+    var moved = long ? (one ? 'the other take' : 'the ' + others.length + ' other takes') : listWords(names);
+    return kept + ' and moves ' + moved + ' to Overflow, in case you want ' + (one ? 'it' : 'them') + ' later.';
   }
 
   /**
@@ -181,7 +254,10 @@
     takeLabel: takeLabel,
     takeTitle: takeTitle,
     keepLabel: keepLabel,
-    scopeTitle: scopeTitle,
+    wordDiff: wordDiff,
+    chordLabel: chordLabel,
+    CHORD_NOTE: CHORD_NOTE,
+    asideNote: asideNote,
     typedPreview: typedPreview,
     canSuggest: canSuggest,
     isReturn: isReturn,

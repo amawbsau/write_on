@@ -175,7 +175,7 @@
         </button>
 
         <div class="wo-dropdown-wrap">
-          <button id="fileMenuBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
+          <button id="fileMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
             File
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -201,7 +201,7 @@
           </div>
         </div>
 
-        <button id="publishModalBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
+        <button id="publishModalBtn" class="wo-btn wo-btn-ghost wo-btn-publish wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
       </div>
     </header>
 
@@ -701,21 +701,21 @@
     <!-- Alternative Stack Popover (Inline or Paragraph level, auto-docks left on wide screens) -->
     <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternatives">
       <span class="wo-alt-pointer" aria-hidden="true"></span>
-      <div class="wo-alt-scope-tabs" role="tablist" aria-label="Alternative granularity">
-        <button id="altTabWord" class="wo-alt-tab is-active" type="button">Word</button>
-        <button id="altTabSentence" class="wo-alt-tab" type="button">Sentence</button>
-        <button id="altTabParagraph" class="wo-alt-tab" type="button">Paragraph</button>
+      <div class="wo-alt-tabs-row">
+        <div class="wo-alt-scope-tabs" role="tablist" aria-label="Alternative granularity">
+          <button id="altTabWord" class="wo-alt-tab is-active" type="button">Word</button>
+          <button id="altTabSentence" class="wo-alt-tab" type="button">Sentence</button>
+          <button id="altTabParagraph" class="wo-alt-tab" type="button">Paragraph</button>
+        </div>
+        <button id="altCloseBtn" class="wo-icon-btn wo-icon-btn-sm wo-alt-close" type="button" title="Close" aria-label="Close">×</button>
       </div>
-      <div class="wo-popover-head">
-        <span id="altPopoverTitle">Word · 2 takes</span>
-        <span class="wo-alt-stepper">
-          <button id="altPrevBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Previous take">‹</button>
-          <span id="altPopoverIndex" class="wo-alt-counter">1 / 2</span>
-          <button id="altNextBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Next take">›</button>
-        </span>
-        <button id="altCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close">×</button>
-      </div>
+      <p id="altReadKey" class="wo-alt-read-key wo-hidden">Read as it will print. <span class="wo-alt-read-choice">Dotted</span>: a word with its own takes. <mark class="wo-alt-diff">Marked</mark>: differs from the showing take.</p>
       <div id="altOptionsList" class="wo-alt-options"></div>
+      <div id="altOneVersion" class="wo-alt-one-version wo-hidden">
+        <p>One version so far. Write another: it starts as a copy you can change.</p>
+        <button id="altAnotherBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Write another version</button>
+      </div>
+      <p id="altParaHint" class="wo-alt-para-hint wo-hidden">Return adds a take · Shift+Return for a new line</p>
       <form id="altAddForm" class="wo-alt-add-form">
         <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
@@ -729,8 +729,8 @@
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for this alternative">
-            <button id="altChordBtn" class="wo-menu-item" type="button" role="menuitem" title="Link inline alternatives so they flip in unison">Link chord</button>
-            <button id="altStashUnusedBtn" class="wo-menu-item" type="button" role="menuitem" title="Keep the take showing and send the others to Overflow">Stash unused</button>
+            <button id="altChordBtn" class="wo-menu-item wo-menu-item-noted" type="button" role="menuitem"><span id="altChordLabel" class="wo-menu-label">Switch with other choices…</span><span id="altChordNote" class="wo-menu-note"></span></button>
+            <button id="altStashUnusedBtn" class="wo-menu-item wo-menu-item-noted" type="button" role="menuitem"><span class="wo-menu-label">Keep this, set the others aside</span><span id="altStashNote" class="wo-menu-note"></span></button>
             <button id="altClearBotBtn" class="wo-menu-item wo-hidden" type="button" role="menuitem" title="Drop the suggested takes that are not showing">Clear suggestions</button>
           </span>
         </span>

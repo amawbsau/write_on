@@ -44,7 +44,8 @@ test('a word\'s takes are read in their sentence beside the word, not docked at 
   assert.ok(shown(doc, 'altPopover'));
   assert.ok(!doc.getElementById('altPopover').classList.contains('is-docked'), 'no longer docks at the left edge');
   assert.ok(doc.querySelector('#altPopover .wo-alt-pointer'), 'a pointer names the word');
-  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Word · 3 takes');
+  assert.equal(doc.getElementById('altPopoverTitle'), null, 'no heading: the Word tab names the scope (slice U11a)');
+  assert.ok(doc.getElementById('altTabWord').classList.contains('is-active'));
 
   var rows = doc.querySelectorAll('#altOptionsList .wo-alt-option-row');
   assert.equal(rows.length, 3);
@@ -77,7 +78,7 @@ test('suggested takes are marked as suggested', async function () {
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-prov.is-bot').length, labels.filter(function (l) { return /^suggested/.test(l); }).length);
 });
 
-test('Keep, Blind A/B and More: Link chord, Stash unused and Clear suggestions are under More', function () {
+test('Keep, Blind A/B and More: Switch with other choices…, Keep this, set the others aside, and Clear suggestions are under More', function () {
   var ctx = open(1400);
   var doc = ctx.doc;
   doc.querySelector('.wo-alt').click();
@@ -92,8 +93,11 @@ test('Keep, Blind A/B and More: Link chord, Stash unused and Clear suggestions a
   ['altChordBtn', 'altStashUnusedBtn', 'altClearBotBtn'].forEach(function (id) {
     assert.ok(menu.contains(doc.getElementById(id)), id + ' is under More');
   });
-  assert.equal(doc.getElementById('altChordBtn').textContent, 'Link chord');
-  assert.equal(doc.getElementById('altStashUnusedBtn').textContent, 'Stash unused');
+  // Plain names, each with a one-line note (slice U11a, 5B1).
+  assert.equal(doc.querySelector('#altChordBtn .wo-menu-label').textContent, 'Switch with other choices…');
+  assert.match(doc.querySelector('#altChordBtn .wo-menu-note').textContent, /switching one switches them all/);
+  assert.equal(doc.querySelector('#altStashUnusedBtn .wo-menu-label').textContent, 'Keep this, set the others aside');
+  assert.equal(doc.querySelector('#altStashUnusedBtn .wo-menu-note').textContent, 'Keeps “earlier” and moves older and previous to Overflow, in case you want them later.');
   assert.equal(doc.getElementById('altClearBotBtn').textContent, 'Clear suggestions');
   more.click();
   assert.ok(!shown(doc, 'altMoreMenu'));
@@ -133,13 +137,14 @@ test('with the popover open, Up and Down try the takes in place and Ctrl+Enter k
   assert.match(ctx.App.getDoc().blocks[1].variants[0], /hope the older version/);
 });
 
-test('a paragraph\'s takes: the heading counts them and Keep names the start of the take', function () {
+test('a paragraph\'s takes: the Paragraph tab is lit and Keep names the start of the take', function () {
   var ctx = open(1400);
   var doc = ctx.doc;
   doc.querySelector('.wo-gutter-btn.has-alts').click();
   assert.ok(shown(doc, 'altPopover'));
   assert.ok(!doc.getElementById('altPopover').classList.contains('is-docked'));
-  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Paragraph · 2 takes');
+  assert.ok(doc.getElementById('altTabParagraph').classList.contains('is-active'));
+  assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, 2);
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-context').length, 0, 'a whole paragraph needs no context');
   assert.deepEqual(texts(doc, '#altOptionsList .wo-alt-prov'), ['you · showing', 'you']);
   assert.match(doc.getElementById('altSettleBtn').textContent, /^Keep “.+…”$/);
@@ -464,4 +469,161 @@ test('other themes add a take on Return as before, with no preview while typing'
   typeTake(ctx, 'glow');
   assert.equal(doc.querySelector('.wo-block .wo-alt .wo-alt-label').textContent, 'gleaming');
   assert.equal(doc.querySelectorAll('.is-previewing, .wo-take-preview').length, 0);
+});
+
+// Slice U11a (issue #21, the owner's iPad feedback of 13 December 2026, 1A): opening a tab never
+// changes the draft; a paragraph's takes read as they will print, Edit opens the raw text; with
+// one version the tab offers "Write another version".
+
+function blocksNow(ctx) {
+  return JSON.stringify(ctx.App.getDoc().blocks);
+}
+
+function paragraphWithTakes(ctx) {
+  return ctx.App.getDoc().blocks.filter(function (b) { return b.variants.length > 1; })[0];
+}
+
+test('opening the Word, Sentence and Paragraph tabs leaves the draft as it was', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var before = blocksNow(ctx);
+  doc.querySelector('.wo-alt').click();
+  ['altTabSentence', 'altTabParagraph', 'altTabWord', 'altTabParagraph', 'altTabSentence'].forEach(function (id) {
+    doc.querySelector('.wo-alt').click();
+    doc.getElementById(id).click();
+    assert.equal(blocksNow(ctx), before, id + ' changed the draft');
+  });
+  doc.querySelector('.wo-gutter-btn.has-alts').click();
+  doc.getElementById('altTabParagraph').click();
+  doc.getElementById('altTabSentence').click();
+  assert.equal(blocksNow(ctx), before);
+  assert.equal(doc.querySelectorAll('.wo-para-count, .wo-gutter-btn.has-alts').length >= 1, true);
+});
+
+test('a paragraph with one version shows it once and offers "Write another version", an editable copy', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var blk = ctx.App.getDoc().blocks[1];
+  ctx.App.openBlockAltPopover(blk.id);
+  assert.ok(shown(doc, 'altOneVersion'));
+  assert.equal(blk.variants.length, 1, 'no copy pushed on opening');
+  assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, 1);
+  var read = doc.querySelector('#altOptionsList .wo-alt-read');
+  assert.match(read.textContent, /^Most writing software treats a draft like code/);
+  assert.doesNotMatch(read.textContent, /\{|\|\|/, 'no markup in the read view');
+  assert.equal(doc.querySelector('#altOptionsList .wo-alt-read-choice').textContent, 'earlier', 'an inline choice shows its showing word, dotted');
+  assert.equal(doc.getElementById('altSettleBtn').disabled, true, 'nothing to keep yet');
+
+  doc.getElementById('altAnotherBtn').click();
+  assert.equal(blk.variants.length, 2);
+  assert.equal(blk.variants[1], blk.variants[0]);
+  assert.ok(!shown(doc, 'altOneVersion'));
+  var rows = doc.querySelectorAll('#altOptionsList .wo-alt-option-row');
+  assert.equal(rows.length, 2);
+  var editor = rows[1].querySelector('.wo-alt-option-textarea');
+  assert.ok(!editor.classList.contains('wo-hidden'), 'the copy opens for editing');
+  assert.equal(doc.activeElement, editor);
+  assert.ok(shown(doc, 'altParaHint'));
+  assert.equal(doc.getElementById('altParaHint').textContent, 'Return adds a take · Shift+Return for a new line');
+});
+
+test('each paragraph take reads as it will print, its differences marked; Edit opens its raw text', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var blk = paragraphWithTakes(ctx);
+  blk.variants = ['Frequently you hesitate over a single {word || >term}, and the piece truly needs it.', 'Often you stall over one word, and the piece needs it.'];
+  blk.activeVariant = 0;
+  ctx.App.switchDraft(ctx.App.getDoc().id);
+  ctx.App.openBlockAltPopover(blk.id);
+  assert.ok(shown(doc, 'altReadKey'));
+  var rows = doc.querySelectorAll('#altOptionsList .wo-alt-option-row');
+  assert.equal(rows[0].querySelector('.wo-alt-read').textContent, 'Frequently you hesitate over a single term, and the piece truly needs it.');
+  assert.equal(rows[0].querySelector('.wo-alt-read-choice').textContent, 'term');
+  assert.deepEqual(texts(doc, '#altOptionsList .wo-alt-option-row:nth-child(2) mark.wo-alt-diff'), ['Often', 'stall', 'one word,']);
+  assert.deepEqual(texts(doc, '#altOptionsList .wo-alt-option-row:nth-child(2) del.wo-alt-cut'), ['Frequently', 'hesitate', 'a single term,', 'truly']);
+  Array.prototype.forEach.call(rows, function (row) {
+    assert.ok(row.querySelector('.wo-alt-option-textarea').classList.contains('wo-hidden'), 'the raw text waits for Edit');
+  });
+  rows[1].querySelector('.wo-alt-edit-btn').click();
+  var raw = rows[1].querySelector('.wo-alt-option-textarea');
+  assert.ok(!raw.classList.contains('wo-hidden'));
+  assert.equal(raw.value, 'Often you stall over one word, and the piece needs it.');
+  assert.ok(rows[1].querySelector('.wo-alt-read').classList.contains('wo-hidden'));
+});
+
+test('the Sentence tab on a word offers the sentence, made a take only by "Write another version"', function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  var before = blocksNow(ctx);
+  doc.querySelector('.wo-alt').click(); // {older || >earlier || previous}
+  doc.getElementById('altTabSentence').click();
+  assert.ok(doc.getElementById('altTabSentence').classList.contains('is-active'));
+  assert.ok(shown(doc, 'altOneVersion'));
+  assert.equal(doc.querySelector('#altOptionsList .wo-alt-read').textContent, 'Most writing software treats a draft like code: you overwrite a line, save a copy, and hope the earlier version is buried somewhere in undo history.');
+  assert.equal(blocksNow(ctx), before);
+  doc.getElementById('altAnotherBtn').click();
+  assert.notEqual(blocksNow(ctx), before);
+  var inputs = doc.querySelectorAll('#altOptionsList .wo-alt-option-input');
+  assert.equal(inputs.length, 2);
+  assert.match(inputs[1].value, /^Most writing software .* and hope the earlier version is buried somewhere in undo history\.$/);
+  assert.equal(doc.activeElement, inputs[1]);
+});
+
+test('Return in a paragraph take goes to the new take line; Shift+Return stays a line break', async function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  doc.querySelector('.wo-gutter-btn.has-alts').click();
+  var row = doc.querySelectorAll('#altOptionsList .wo-alt-option-row')[1];
+  row.querySelector('.wo-alt-edit-btn').click();
+  var ta = row.querySelector('.wo-alt-option-textarea');
+  var shift = new ctx.win.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true });
+  ta.dispatchEvent(shift);
+  assert.equal(shift.defaultPrevented, false, 'Shift+Return breaks the line');
+  assert.equal(doc.activeElement, ta);
+  var ret = press(ctx, ta, 'Enter');
+  assert.equal(ret.defaultPrevented, true);
+  assert.equal(doc.activeElement, doc.getElementById('altNewInput'));
+  // The on-screen keyboard's Return: a bare line break, with no keydown first (a later task).
+  await new Promise(function (r) { setTimeout(r, 0); });
+  row = doc.querySelectorAll('#altOptionsList .wo-alt-option-row')[1];
+  row.querySelector('.wo-alt-edit-btn').click();
+  ta = row.querySelector('.wo-alt-option-textarea');
+  var br = new ctx.win.InputEvent('beforeinput', { inputType: 'insertLineBreak', bubbles: true, cancelable: true });
+  ta.dispatchEvent(br);
+  assert.equal(br.defaultPrevented, true);
+  assert.equal(doc.activeElement, doc.getElementById('altNewInput'));
+});
+
+test('a second ?? asks about the take the first one added, so it offers new words', async function () {
+  var ctx = open(1400);
+  var doc = ctx.doc;
+  doc.querySelector('.wo-alt').click();
+  async function ask() {
+    doc.getElementById('altNewInput').value = '??';
+    doc.getElementById('altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(function (r) { setTimeout(r, 10); });
+    return Array.prototype.map.call(doc.querySelectorAll('#altOptionsList .wo-alt-option-input'), function (i) { return i.value; });
+  }
+  var first = await ask();
+  var asked = doc.getElementById('altSettleBtn').textContent;
+  assert.equal(asked, 'Keep “' + first[3] + '”', 'the first new take shows');
+  var second = await ask();
+  assert.ok(second.length > first.length, 'the second ?? added: ' + second.join(', '));
+  assert.notEqual(doc.getElementById('altSettleBtn').textContent, asked, 'and moved on to its own new take');
+});
+
+test('on a Mac the keys line draws Return as a line, the ↩ kept as text to read aloud', function () {
+  var dom = appDom.openApp({
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      Object.defineProperty(win.navigator, 'platform', { value: 'MacIntel', configurable: true });
+    }
+  });
+  var doc = dom.window.document;
+  doc.querySelector('.wo-alt').click();
+  var keep = Array.prototype.filter.call(doc.querySelectorAll('#altKeys kbd'), function (k) { return k.querySelector('svg'); });
+  assert.equal(keep.length, 1);
+  assert.equal(keep[0].textContent, '⌘↩︎');
+  assert.ok(keep[0].querySelector('svg.wo-key-return'));
+  assert.ok(keep[0].querySelector('.wo-sr-only'));
 });

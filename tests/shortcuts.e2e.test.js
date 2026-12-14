@@ -299,7 +299,7 @@ test('the right-click and paragraph menus write no key by hand: each comes from 
   var d = mac.doc;
   assert.equal(d.querySelector('#ctxFlipAltBtn kbd').textContent, '⌥]');
   assert.equal(d.querySelector('#blkFlipAltBtn kbd').textContent, '⌥]');
-  assert.equal(d.querySelector('#ctxSettleAltBtn kbd').textContent, '⌘↩');
+  assert.equal(d.querySelector('#ctxSettleAltBtn kbd').textContent, '⌘↩\uFE0E');
   assert.equal(d.querySelector('#ctxAddAltBtn kbd').textContent, '⌘/');
   assert.equal(d.querySelector('#ctxParaAltBtn kbd').textContent, '⇧⌘/');
   assert.equal(d.querySelector('#blkAddAltBtn kbd').textContent, '⇧⌘/');

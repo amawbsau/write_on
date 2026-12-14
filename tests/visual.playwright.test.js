@@ -610,7 +610,9 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       var altSpan = document.querySelectorAll('.wo-block')[2].querySelector('.wo-alt');
       return {
         popHidden: popHidden,
-        indexLabel: document.getElementById('altPopoverIndex').textContent,
+        // The pager is gone (slice U11a): which take shows, of how many, from the span itself.
+        indexLabel: altSpan ? (function (opts, shown) { return opts.indexOf(shown) + 1 + ' / ' + opts.length; })(
+          JSON.parse(decodeURIComponent(altSpan.getAttribute('data-options'))), altSpan.querySelector('.wo-alt-label').textContent) : null,
         winnerLabel: altSpan ? altSpan.querySelector('.wo-alt-label').textContent : null,
         blockDisplayText: document.querySelectorAll('.wo-block')[2].querySelector('.wo-editable').textContent,
         optionsCount: altSpan ? JSON.parse(decodeURIComponent(altSpan.getAttribute('data-options'))).length : 0

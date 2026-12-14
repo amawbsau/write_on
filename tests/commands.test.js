@@ -36,7 +36,8 @@ test('a shortcut reads Ctrl+… on Windows and Linux, and as macOS symbols on a 
   assert.equal(Commands.keyLabel('Alt+]', false), 'Alt+]');
   assert.equal(Commands.keyLabel('Alt+[', true), '⌥[');
   assert.equal(Commands.keyLabel('Mod+Enter', false), 'Ctrl+Enter');
-  assert.equal(Commands.keyLabel('Mod+Enter', true), '⌘↩');
+  // Return with U+FE0E, so iPadOS Safari draws it as text, not an emoji keycap (slice U11a, 4A).
+  assert.equal(Commands.keyLabel('Mod+Enter', true), '⌘↩\uFE0E');
   assert.equal(Commands.keyLabel('Mod+Shift+/', true), '⇧⌘/');
 });
 
