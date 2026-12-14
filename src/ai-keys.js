@@ -109,6 +109,15 @@
     return 'No ' + name + ' key is kept on Write_On’s server. Type one above to use it for this session only, or keep it on the server, encrypted, to use it whenever you’re signed in.';
   }
 
+  /** The line naming the providers whose key is kept on the account (empty when none), for a device using none of them. */
+  function keptText(keys) {
+    var names = (keys || []).map(function (k) { return NAMES[k.provider]; });
+    if (!names.length) return '';
+    if (names.length === 1) return 'Kept on your account: ' + (/^[AEIOU]/.test(names[0]) ? 'an ' : 'a ') + names[0] + ' key. Choose ' + names[0] + ' above to use it.';
+    var list = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    return 'Kept on your account: ' + list + ' keys. Choose one of them above to use its key.';
+  }
+
   function jsonObject(text) {
     try {
       var value = JSON.parse(text);
@@ -174,6 +183,7 @@
     remove: remove,
     has: has,
     statusText: statusText,
+    keptText: keptText,
     relayRequest: relayRequest,
     transport: transport
   };

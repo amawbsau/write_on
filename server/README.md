@@ -151,6 +151,27 @@ read. It is sealed at rest under the drafts keys, bound to its owner and version
 account. Tests named `security: ...` in `test/shelves-routes.test.js` hold that one person never
 reads or changes another's, and that the database never holds it in plain form.
 
+## The AI choice
+
+The AI provider and model a signed-in person chose in Settings, AI (issue #23, W11;
+[ADR 0016](../docs/adr/0016-the-ai-choice-follows-the-account.md)), kept with the account so every
+device they sign in on follows it, and a key kept on the server ("Stored AI keys") is used on each
+without choosing the provider again. Both routes need a session and reach only the signed-in
+person's own choice.
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/settings/ai` | | `{ provider, model, updatedAt }`; all `null` before the first save |
+| `PUT /api/settings/ai` | `{ provider, model }` | the same, now kept |
+
+`provider` is `none`, `anthropic`, `gemini` or `openai` (400 `bad_provider`; the hosted page
+offers no Ollama); `model` a string of at most 200 characters, `''` for the provider's default
+(400 `bad_model`). Any other field, a key among them, is 400 `bad_choice`: **never a key**. Thirty
+changes a minute per person (429 `too_many_requests` with `Retry-After`); reading isn't limited.
+It isn't secret, so it isn't sealed; it is in the export as `aiChoice` (`null` when none) and
+deleted with the account. Tests named `security: ...` in `test/ai-choice-routes.test.js` hold that
+one person never reads or changes another's, and that no key is taken or kept.
+
 ## Account and admin
 
 Every route needs a session and reaches only the signed-in person's own account; the invitation
@@ -162,7 +183,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null` |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null` |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |

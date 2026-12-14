@@ -20,6 +20,8 @@
 
 **Amended 14 December 2026 (the author's shelves, decided by the owner; issue #42, "Owner decisions", "the shelves sync with an account"; slice CM12):** signed in, the page also syncs the proof shelf, customer words and swipe file, and nothing else of its settings, as one record per person sealed under the drafts keys (`GET` and `PUT /api/shelves`, migration 4), in the export and deleted with the account. [ADR 0014](0014-the-shelves-sync-with-an-account.md) records how.
 
+**Amended 14 December 2026 (the AI choice follows the account, decided by the owner; issue #23, "Owner decisions", 14 December; slice W11):** signed in, the provider and model chosen in Settings, AI are kept with the account (`GET` and `PUT /api/settings/ai`, migration 5, not sealed since they aren't secret), in the export and deleted with the account, and every signed-in device follows them, so a key kept on the server (decision 7) is used on each without choosing the provider again. Keys don't move: a kept key stays on the server, a typed key stays session-only, and these routes refuse any field but the provider and model. [ADR 0016](0016-the-ai-choice-follows-the-account.md) records how.
+
 Write_On is an offline page, a desktop app and iPad builds; nothing it does today touches a server, and the built page loads nothing from the network (`CLAUDE.md`, "Boundaries"). The owner wants a hosted Write_On as well: a few people, invited, sign in with a passkey on the app's own domain and write in the browser, with every draft's history kept and their writing encrypted. It is independent of MUAM, so it can be split off on its own. The offline page, the desktop app and the iPad builds carry on exactly as they are.
 
 ## Decisions

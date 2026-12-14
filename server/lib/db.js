@@ -45,7 +45,13 @@ var V4_SHELVES = [
   'CREATE INDEX shelves_key ON shelves (key_id)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES];
+// The AI provider and model a person chose (ai-choice.js, ADR 0016): one row per person, never a
+// key, not secret so not sealed; deleted with the person.
+var V5_AI_CHOICE = [
+  'CREATE TABLE ai_choice (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, provider TEXT NOT NULL, model TEXT NOT NULL, updated_at INTEGER NOT NULL)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
