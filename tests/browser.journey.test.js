@@ -2141,7 +2141,7 @@ var MORE_ITEMS = [
   ['mobileSettingsBtn', function () { return document.getElementById('settingsModal').checkVisibility(); }]
 ];
 
-test('on a phone, More opens a sheet in four groups above the bottom bar', async function () {
+test('on a phone, More opens a sheet in five groups (Help since T1) above the bottom bar', async function () {
   var s = await openApp(PHONE);
   try {
     await s.page.click('#mobileMoreBtn');
@@ -2157,11 +2157,11 @@ test('on a phone, More opens a sheet in four groups above the bottom bar', async
       }).map(function (b) { return b.id || b.getAttribute('data-mode'); });
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, barTop: bar.top, vw: window.innerWidth, groups: groups, items: items };
     });
-    assert.deepEqual(sheet.groups, ['View', 'Read & review', 'Insert', 'File'], 'the view modes\' switch first (slice 15f)');
+    assert.deepEqual(sheet.groups, ['View', 'Read & review', 'Insert', 'File', 'Help'], 'the view modes\' switch first (slice 15f)');
     assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
     assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
     assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
-      'mobileTimelapseBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileFileBtn', 'mobileSettingsBtn'],
+      'mobileTimelapseBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobileTourBtn'],
     'Overflow, Lab and Publish are in the bars, not in More');
     assert.deepEqual(s.errors, []);
   } finally {
