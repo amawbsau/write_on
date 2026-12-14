@@ -231,12 +231,15 @@ test('Theme is a group of five swatches named by look; choosing one applies and 
   await appDom.closeApp(ctx.dom);
 });
 
-test('Marker is a group of seven examples named plainly; choosing one applies and stores it', async function () {
+// DR7 (issue #21, the owner's yes of 14 December): three markers, not seven.
+test('Marker is a group of three examples named plainly; choosing one applies and stores it', async function () {
   var ctx = open();
   var group = ctx.doc.getElementById('settingHighlight');
   assert.equal(group.getAttribute('role'), 'radiogroup');
   var list = radios(ctx.doc, 'settingHighlight');
-  assert.deepEqual(list.map(function (r) { return r.value; }), ['squiggle', 'sketch', 'pencil', 'dotted', 'slip', 'superscript', 'underline']);
+  assert.deepEqual(list.map(function (r) { return r.value; }), ['squiggle', 'dotted', 'superscript']);
+  assert.deepEqual(list.map(function (r) { return r.closest('label').textContent.replace(/^the older.* version/, '').trim(); }),
+    ['Squiggle and dots', 'Dotted underline', 'Small number only']);
   assert.doesNotMatch(group.textContent, SOURCES);
   list.forEach(function (r) {
     var sample = r.closest('label').querySelector('.wo-marker-sample');
@@ -247,10 +250,30 @@ test('Marker is a group of seven examples named plainly; choosing one applies an
   });
   assert.equal(checkedValue(ctx.doc, 'settingHighlight'), 'squiggle');
 
-  list[4].click();
-  assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), 'slip');
-  assert.equal(stored(ctx.win).highlight, 'slip');
+  list[2].click();
+  assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), 'superscript');
+  assert.equal(stored(ctx.win).highlight, 'superscript');
   await appDom.closeApp(ctx.dom);
+});
+
+test('a stored marker no longer offered draws as its nearest and stays stored until another is chosen', async function () {
+  var nearest = { sketch: 'squiggle', pencil: 'squiggle', slip: 'dotted', underline: 'dotted' };
+  for (var old of Object.keys(nearest)) {
+    var dom = appDom.openApp({
+      beforeParse: appDom.stubBrowserServices,
+      storage: { writeon_settings_v1: JSON.stringify({ theme: 'light', highlight: old }) }
+    });
+    var ctx = { dom: dom, win: dom.window, doc: dom.window.document };
+    ctx.doc.getElementById('settingsBtn').click();
+    assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), nearest[old], old + ' draws as ' + nearest[old]);
+    assert.equal(checkedValue(ctx.doc, 'settingHighlight'), nearest[old], 'Settings shows the marker drawn');
+    ctx.doc.getElementById('settingFont').value = 'sans';
+    ctx.doc.getElementById('settingFont').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+    assert.equal(stored(ctx.win).highlight, old, old + ' is kept as stored after another setting is saved');
+    ctx.doc.querySelector('#settingHighlight input[value="superscript"]').click();
+    assert.equal(stored(ctx.win).highlight, 'superscript', 'choosing a marker replaces it');
+    await appDom.closeApp(ctx.dom);
+  }
 });
 
 test('a theme that brings its own marker checks that marker', async function () {

@@ -116,3 +116,23 @@ test('a mark goes on the first use outside a quotation; a sentence that opens wi
   assert.equal(Core.unquotedIndexOf('Only “quoted” here.', 'quoted'), -1);
   assert.equal(Core.unquotedIndexOf('A (b) c.', '(b)'), 2, 'a phrase is matched as written, not as a pattern');
 });
+
+// DR7 (issue #21; Writing help, #22): the adverb check leaves out adverbs the writer can't act on
+// with a stronger verb: one that opens a sentence, and the frequency adverbs.
+test('the Lab leaves out sentence-opening adverbs and frequency adverbs', function () {
+  var doc = draft([
+    'Usually the plan holds, and it rarely fails. She walked slowly to the door.',
+    'Why? Clearly the room was empty. Finally she sat and spoke softly.',
+    '“Honestly” was all he said. (Sadly the end.) He often, always, sometimes and never wins; she frequently and occasionally does.',
+    'She closed it gently. Gently she closed it.'
+  ]);
+  var report = Core.analyzeLab(doc);
+  var adverbs = report.findings.filter(function (f) { return f.kind === 'adverb'; }).map(function (f) { return f.match; });
+  assert.deepEqual(adverbs, ['slowly', 'softly', 'gently']);
+  assert.equal(report.counts.adverbs, 3);
+});
+
+test('an adverb inside a sentence is still flagged, whatever its case', function () {
+  var report = Core.analyzeLab(draft(['The team, QUICKLY tired, moved on.']));
+  assert.deepEqual(report.findings.filter(function (f) { return f.kind === 'adverb'; }).map(function (f) { return f.match; }), ['QUICKLY']);
+});
