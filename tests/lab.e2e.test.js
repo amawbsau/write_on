@@ -445,7 +445,7 @@ test('the watch list is edited in Settings, kept with the settings, and asked in
   var ctx = openDraft('# Notes\n\nIt was a pivot for every stakeholder.\n');
   assert.equal(cardFor(ctx.doc, /on your watch list/), undefined, 'nothing on the watch list yet');
   ctx.doc.getElementById('settingsBtn').click();
-  ctx.doc.getElementById('settingsTab-writing').click();
+  ctx.doc.getElementById('settingsTab-checks').click(); // the phrase lists are in Checks (DR6)
   var field = ctx.doc.getElementById('settingPhraseWatchList');
   assert.equal(field.tagName, 'TEXTAREA');
   assert.equal(field.value, '');
@@ -462,7 +462,7 @@ test('the watch list is edited in Settings, kept with the settings, and asked in
 test('"never check" is edited in Settings, and its phrases and turned-off lists are not asked', async function () {
   var ctx = openDraft('# Notes\n\nWe met in the event of rain; it was a blessing in disguise.\n\nExperts agree it worked.\n');
   ctx.doc.getElementById('settingsBtn').click();
-  ctx.doc.getElementById('settingsTab-writing').click();
+  ctx.doc.getElementById('settingsTab-checks').click(); // the phrase lists are in Checks (DR6)
   var boxes = ctx.doc.querySelectorAll('#settingPhraseLists input[type="checkbox"][data-phrase-list]');
   assert.deepEqual(Array.prototype.map.call(boxes, function (b) { return b.getAttribute('data-phrase-list'); }),
     ['wordy', 'cliches', 'hedges', 'weasel', 'redundancies', 'zombie-nouns', 'govuk', 'plainlanguage']);
@@ -487,7 +487,7 @@ test('GOV.UK’s words to avoid and plainlanguage.gov’s phrases are asked in t
   assert.match(cardFor(ctx.doc, /“collaborate”/).textContent, /“liaise”: would “work with” or “work alongside” do\?/, 'both on one card');
   assert.ok(cardFor(ctx.doc, /“on a monthly basis”: would “monthly” do\?/), 'plainlanguage.gov’s phrase is asked');
   ctx.doc.getElementById('settingsBtn').click();
-  ctx.doc.getElementById('settingsTab-writing').click();
+  ctx.doc.getElementById('settingsTab-checks').click(); // the phrase lists are in Checks (DR6)
   var govuk = ctx.doc.querySelector('[data-phrase-list="govuk"]');
   govuk.checked = false;
   govuk.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));

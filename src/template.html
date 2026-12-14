@@ -28,6 +28,8 @@
     <ul id="recapLines" class="wo-recap-lines"></ul>
   </section>
   <div id="appRoot" class="wo-app">
+    <!-- The first tab stop, shown only while focused: past the top bar's stops to the writing (DR6). -->
+    <button id="skipToPage" class="wo-skip-link" type="button">Skip to the page</button>
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
@@ -1507,6 +1509,8 @@
           <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
             <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
             <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
+            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Goals &amp; habits</button>
+            <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
@@ -1613,6 +1617,18 @@
               </select>
             </div>
             <p id="settingSnapshotKeepNote" class="wo-setting-note">Every snapshot is kept on this device unless you choose a limit; each draft always keeps its newest. You are warned before storage is full.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingLeftOff" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLeftOffNote" />
+              <label for="settingLeftOff">Open drafts where you left off</label>
+            </div>
+            <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <div class="wo-setting-row">
+              <span class="wo-setting-status">Apply smart typography to the text already written</span>
+              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
+            </div>
+          </section>
+
+          <section id="settingsPanel-goals" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-goals">
             <div class="wo-setting-row">
               <label for="settingDailyGoal">Daily word goal</label>
               <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
@@ -1690,15 +1706,13 @@
             </div>
             <p id="settingWeeklyRecapNote" class="wo-setting-note">One card with last week's words, days, longest sprint and most-worked draft; dismiss it and it stays away until next week.</p>
             <div class="wo-setting-row wo-setting-switch">
-              <input id="settingLeftOff" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLeftOffNote" />
-              <label for="settingLeftOff">Open drafts where you left off</label>
-            </div>
-            <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
-            <div class="wo-setting-row wo-setting-switch">
               <input id="settingStarter" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingStarterNote" />
               <label for="settingStarter">Starter, from the page and the Tools menu</label>
             </div>
             <p id="settingStarterNote" class="wo-setting-note">Only when you ask: three things to write, from a built-in list, your unfinished drafts, the time of year and questions for you. Starters you keep stay on this device.</p>
+          </section>
+
+          <section id="settingsPanel-checks" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-checks">
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
               <legend>Ask about</legend>
@@ -1719,10 +1733,6 @@
               <textarea id="settingJargonGlossary" class="wo-setting-textarea" rows="4" spellcheck="false" aria-describedby="settingJargonNote"></textarea>
             </div>
             <p id="settingJargonNote" class="wo-setting-note wo-glossary-note">With the clear writing and marketing checks on, the Lab asks whether the brief’s reader will know each technical term, from its own building physics and Passivhaus list and yours, and shows the gloss. A gloss here replaces the Lab’s own. Terms of four letters or fewer are matched as you write them. Kept with your settings on this device.</p>
-            <div class="wo-setting-row">
-              <span class="wo-setting-status">Apply smart typography to the text already written</span>
-              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
-            </div>
           </section>
 
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">

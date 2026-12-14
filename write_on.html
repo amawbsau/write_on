@@ -654,6 +654,12 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   border-color: var(--wo-accent);
 }
 
+/* "Untitled draft": quieter than a title, and at 4.5:1 or more on the bar in every theme (DR6). */
+.wo-title-input::placeholder {
+  color: color-mix(in srgb, var(--wo-ink) 68%, transparent);
+  opacity: 1;
+}
+
 /* Slice U1: while all is well (saving, saved, synced) the status is a quiet dot, the same colour
  * as you type, on a desktop as on a phone; its words are still read out, and its popout
  * (#saveStatusTip, on hover or focus) says where the draft is saved and when it last synced. */
@@ -1743,10 +1749,15 @@ button {
   }
 }
 
+/* The takes badge ("1/2"), 11 px on the accent's wash: the accent's ink reads at 4.5:1 or more (DR6). */
 .wo-gutter-btn.has-alts {
   background: var(--wo-accent-wash);
   border-color: var(--wo-accent-wash-strong);
-  color: var(--wo-accent);
+  color: var(--wo-accent-ink, var(--wo-accent));
+}
+
+html[data-theme="jason-midnight"] .wo-gutter-btn.has-alts {
+  color: var(--wo-accent-hover);
 }
 
 .wo-list-marker {
@@ -3606,10 +3617,11 @@ html[data-theme="jason-midnight"] .wo-min-leave {
     flex-direction: column;
   }
 
+  /* The sections wrap rather than scroll sideways: with eight (DR6), a scrolled row hid most of them. */
   .wo-settings-nav {
     flex: 0 0 auto;
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
     padding: 6px 8px;
     border-right: 0;
     border-bottom: 1px solid var(--wo-border);
@@ -5337,6 +5349,11 @@ html[data-high-contrast="on"] {
   outline-offset: 2px;
 }
 .wo-editable:focus-visible {
+  outline: none;
+}
+/* A dialog's heading is focused on opening so a screen reader reads it (openAccessibleModal); it is
+ * no control, and a ring made it look like a text field (DR6). Every control keeps its ring. */
+h2[tabindex="-1"]:focus {
   outline: none;
 }
 
@@ -9005,6 +9022,29 @@ kbd {
   vertical-align: -0.1em;
 }
 
+/* "Skip to the page" (DR6): the first tab stop, above the top bar's left end only while it has the
+ * focus; out of sight, not out of the tab order, the rest of the time. */
+.wo-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  transform: translateY(calc(-100% - 16px));
+}
+
+.wo-skip-link:focus {
+  transform: none;
+}
+
 /* Read aloud, not shown. */
 .wo-sr-only {
   position: absolute;
@@ -9196,6 +9236,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     <ul id="recapLines" class="wo-recap-lines"></ul>
   </section>
   <div id="appRoot" class="wo-app">
+    <!-- The first tab stop, shown only while focused: past the top bar's stops to the writing (DR6). -->
+    <button id="skipToPage" class="wo-skip-link" type="button">Skip to the page</button>
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
@@ -10675,6 +10717,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
             <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
             <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
+            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Goals &amp; habits</button>
+            <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
@@ -10781,6 +10825,18 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               </select>
             </div>
             <p id="settingSnapshotKeepNote" class="wo-setting-note">Every snapshot is kept on this device unless you choose a limit; each draft always keeps its newest. You are warned before storage is full.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingLeftOff" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLeftOffNote" />
+              <label for="settingLeftOff">Open drafts where you left off</label>
+            </div>
+            <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <div class="wo-setting-row">
+              <span class="wo-setting-status">Apply smart typography to the text already written</span>
+              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
+            </div>
+          </section>
+
+          <section id="settingsPanel-goals" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-goals">
             <div class="wo-setting-row">
               <label for="settingDailyGoal">Daily word goal</label>
               <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
@@ -10858,15 +10914,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             </div>
             <p id="settingWeeklyRecapNote" class="wo-setting-note">One card with last week's words, days, longest sprint and most-worked draft; dismiss it and it stays away until next week.</p>
             <div class="wo-setting-row wo-setting-switch">
-              <input id="settingLeftOff" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLeftOffNote" />
-              <label for="settingLeftOff">Open drafts where you left off</label>
-            </div>
-            <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
-            <div class="wo-setting-row wo-setting-switch">
               <input id="settingStarter" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingStarterNote" />
               <label for="settingStarter">Starter, from the page and the Tools menu</label>
             </div>
             <p id="settingStarterNote" class="wo-setting-note">Only when you ask: three things to write, from a built-in list, your unfinished drafts, the time of year and questions for you. Starters you keep stay on this device.</p>
+          </section>
+
+          <section id="settingsPanel-checks" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-checks">
             <h3 class="wo-setting-subhead">The Lab's phrase lists</h3>
             <fieldset id="settingPhraseLists" class="wo-setting-fieldset">
               <legend>Ask about</legend>
@@ -10887,10 +10941,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <textarea id="settingJargonGlossary" class="wo-setting-textarea" rows="4" spellcheck="false" aria-describedby="settingJargonNote"></textarea>
             </div>
             <p id="settingJargonNote" class="wo-setting-note wo-glossary-note">With the clear writing and marketing checks on, the Lab asks whether the brief’s reader will know each technical term, from its own building physics and Passivhaus list and yours, and shows the gloss. A gloss here replaces the Lab’s own. Terms of four letters or fewer are matched as you write them. Kept with your settings on this device.</p>
-            <div class="wo-setting-row">
-              <span class="wo-setting-status">Apply smart typography to the text already written</span>
-              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
-            </div>
           </section>
 
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
@@ -39967,11 +40017,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
   }
 
-  /** Settings, open at Writing with the glossary field focused. */
+  /** Settings, open at Checks with the glossary field focused. */
   function openGlossarySetting() {
     syncSettingsModalFields();
     openAccessibleModal('settingsModal', document.activeElement);
-    showSettingsSection(el('settingsTab-writing'));
+    showSettingsFor(el('settingJargonGlossary'));
     el('settingJargonGlossary').focus();
   }
 
@@ -43046,6 +43096,19 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') refreshAccountTab();
+  }
+
+  /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
+  function showSettingsFor(control) {
+    var panel = control.closest('[role="tabpanel"]');
+    showSettingsSection(el(panel.getAttribute('aria-labelledby')));
+  }
+
+  /** "Skip to the page": the caret at the start of the first paragraph, or of the first block if none is one. */
+  function skipToPage() {
+    var blocks = activeDoc().blocks;
+    var first = blocks.filter(function (b) { return b.type === 'p'; })[0] || blocks[0];
+    focusBlock(first.id, false);
   }
 
   function bindSettingsSections() {
@@ -47785,6 +47848,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function init() {
     bindSettingsSections();
+    el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
     tidyShelves();
