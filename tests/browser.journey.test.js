@@ -991,13 +991,20 @@ function settingsGeometry(page) {
       var g = await settingsGeometry(s.page);
       assert.equal(g.tabs.length, 8, 'Writing, Goals & habits and Checks among them (DR6)');
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
-      g.tabs.forEach(function (t, i) { assert.ok(t.left >= 0 && t.right <= g.vw, 'section ' + i + ' is whole on the screen, none scrolled off (DR6): ' + JSON.stringify(t)); });
+      if (viewport === PHONE) {
+        // One row that scrolls sideways (DR12, finding 12, replacing DR6's wrapped rows): each tab is reached below.
+        assert.equal(g.tabs.filter(function (t) { return Math.round(t.top) !== Math.round(g.tabs[0].top); }).length, 0, 'the sections are one row');
+      } else {
+        g.tabs.forEach(function (t, i) { assert.ok(t.left >= 0 && t.right <= g.vw, 'section ' + i + ' is whole on the screen, none scrolled off (DR6): ' + JSON.stringify(t)); });
+      }
       assert.ok(g.modal.left >= 0 && g.modal.right <= g.vw, 'Settings fits the screen');
       var ids = await s.page.evaluate(function () {
         return Array.prototype.map.call(document.querySelectorAll('#settingsSections [role="tab"]:not(.wo-hidden)'), function (t) { return [t.id, t.getAttribute('aria-controls')]; }); // Account only on the hosted app (U10)
       });
       for (var i = 0; i < ids.length; i += 1) {
         await s.page.click('#' + ids[i][0]);
+        var tab = await s.page.evaluate(function (id) { var r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, right: r.right }; }, ids[i][0]);
+        assert.ok(tab.left >= 0 && tab.right <= g.vw, ids[i][0] + ' is whole on the screen once chosen: ' + JSON.stringify(tab));
         assert.equal(await visible(s.page, ids[i][1]), true, ids[i][1] + ' is shown');
         assert.equal(await paintedAtCentre(s.page, ids[i][1]), true, ids[i][1] + ' is painted');
       }

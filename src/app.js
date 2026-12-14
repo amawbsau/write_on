@@ -4915,7 +4915,7 @@
       widthBtns[i].classList.toggle('is-current', widthBtns[i].getAttribute('data-width') === curWidth);
     }
     var isFeature = doc.meta.featureImageRef === imgSrc;
-    el('imgSetFeatureBtn').textContent = isFeature ? 'Feature Image ✓' : 'Set as Feature Image';
+    el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
 
     el('imagePopover').classList.remove('wo-hidden');
     if (typeof imgSpan.getBoundingClientRect === 'function') {
@@ -7912,8 +7912,8 @@
     el('blkBlindAltBtn').disabled = blk.variants.length < 2;
     el('blkStashUnusedBtn').disabled = blk.variants.length < 2;
     el('blkGhostToggleBtn').querySelector('span').textContent = blk.ghosted
-      ? 'Restore Paragraph'
-      : 'Ghost Paragraph';
+      ? 'Restore paragraph'
+      : 'Ghost paragraph';
 
     var chips = menu.querySelectorAll('.js-blk-type');
     for (var i = 0; i < chips.length; i += 1) {
@@ -12197,6 +12197,7 @@
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
+    if (modalId === 'settingsModal') showSelectedSettingsTab();
     var heading = modal.querySelector('h2');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
@@ -12446,6 +12447,15 @@
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') refreshAccountTab();
+    showSelectedSettingsTab();
+  }
+
+  /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
+  function showSelectedSettingsTab() {
+    var list = el('settingsSections');
+    var tab = list.querySelector('[aria-selected="true"]');
+    if (!tab || list.scrollWidth <= list.clientWidth) return;
+    list.scrollLeft = SettingsView.scrollToShow(list.scrollLeft, list.clientWidth, tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft, tab.offsetWidth);
   }
 
   /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
@@ -13369,7 +13379,7 @@
     el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted Text' : 'Active Token');
+    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted text' : 'Active token');
 
     // Dynamic Write_On labels
     el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
@@ -13380,10 +13390,10 @@
       : '+ Paragraph take';
     el('ctxGhostLabel').textContent = selInfo
       ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
-      : (blk.ghosted ? 'Restore Paragraph' : 'Ghost Paragraph');
+      : (blk.ghosted ? 'Restore paragraph' : 'Ghost paragraph');
     el('ctxOverflowLabel').textContent = selInfo
       ? 'Sweep Selection to Overflow'
-      : 'Sweep Paragraph to Overflow';
+      : 'Sweep paragraph to Overflow';
 
     var hasSelection = Boolean(selInfo && selInfo.text.trim());
     var hasWordOrSel = Boolean((selInfo && !selInfo.multiBlock) || wordInfo);
@@ -14243,7 +14253,7 @@
 
   function populatePublishImageSelect(selectEl, doc, selectedRef) {
     if (!selectEl) return;
-    var noneLabel = selectEl.id === 'liImageSelect' ? 'None (Text Only)' : 'None';
+    var noneLabel = selectEl.id === 'liImageSelect' ? 'None (text only)' : 'None';
     selectEl.innerHTML = '';
     var noneOpt = document.createElement('option');
     noneOpt.value = '';
@@ -14543,7 +14553,7 @@
       var callbackRes = await window.electronAPI.startLinkedinOAuth({ authUrl: authUrl });
       if (!clientSecret) {
         if (el('liAuthCodeInput')) el('liAuthCodeInput').value = callbackRes.code || '';
-        throw new Error('Authorized code received — enter Client Secret and click Exchange Code.');
+        throw new Error('Authorized code received — enter the client secret and click Exchange code.');
       }
       if (st) st.textContent = 'Exchanging code for access token…';
       var tok = await Core.exchangeLinkedinAuthCode({
@@ -14565,7 +14575,7 @@
 
     openExternalUrl(authUrl);
     if (st) {
-      st.textContent = 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange Code.';
+      st.textContent = 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange code.';
     }
     if (el('liAuthCodeInput')) el('liAuthCodeInput').focus();
     return { opened: true, authUrl: authUrl };
@@ -14703,7 +14713,7 @@
         var doc = activeDoc();
         ensureDocMeta(doc);
         doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
-        el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature Image ✓' : 'Set as Feature Image';
+        el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature image ✓' : 'Set as feature image';
         saveToStorage();
         showToast(doc.meta.featureImageRef ? 'Set as Ghost feature image' : 'Cleared Ghost feature image');
       });
@@ -14949,7 +14959,7 @@
           showToast(err && err.message ? err.message : 'LinkedIn publish failed');
         } finally {
           btn.disabled = false;
-          btn.textContent = prev || 'Publish Directly to LinkedIn';
+          btn.textContent = prev || 'Publish directly to LinkedIn';
         }
       });
     }
@@ -16307,8 +16317,14 @@
   }
 
   function accountFailed(result) {
-    setAccountStatus(result.message);
+    setAccountStatus(Account.statusFor(result, pageKnowsOffline()));
     return false;
+  }
+
+  /** The sync line already says the page is offline, or the browser does (DR12: the tab says it once). */
+  function pageKnowsOffline() {
+    var browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return browserOffline || Boolean(state.syncShown && state.syncShown.status === 'offline');
   }
 
   function signInWithPasskey() {
@@ -16456,7 +16472,7 @@
       signedOutHere(r.message);
       noteSync({ status: 'signedOut', waiting: false, kept: [] });
     } else {
-      setAccountStatus(r.message);
+      setAccountStatus(Account.statusFor(r, pageKnowsOffline()));
     }
     return false;
   }

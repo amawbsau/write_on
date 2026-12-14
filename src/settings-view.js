@@ -23,6 +23,19 @@
     return (index + step + count) % count;
   }
 
+  var SCROLL_ROOM = 24;
+
+  /**
+   * Where a row that scrolls sideways (Settings' tabs on a phone, DR12) should be scrolled so the
+   * item at itemLeft (itemWidth wide, in the row's own coordinates) shows, with a little of the
+   * next one: unchanged when it already shows.
+   */
+  function scrollToShow(scrollLeft, viewWidth, itemLeft, itemWidth) {
+    if (itemLeft < scrollLeft) return Math.max(0, itemLeft - SCROLL_ROOM);
+    if (itemLeft + itemWidth > scrollLeft + viewWidth) return itemLeft + itemWidth - viewWidth + SCROLL_ROOM;
+    return scrollLeft;
+  }
+
   /**
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
@@ -72,6 +85,7 @@
 
   var WriteOnSettingsView = {
     tabAfter: tabAfter,
+    scrollToShow: scrollToShow,
     THEMES: THEMES,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,

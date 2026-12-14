@@ -232,7 +232,7 @@
     { id: 'lab', legend: 'The Lab: long sentences, passive voice, filler and adverbs' },
     { id: 'style', legend: 'Style guides: the guides you chose' },
     { id: 'echo', legend: 'Echo Radar: a word used again within 60 words' },
-    { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
+    { id: 'abstract', legend: 'Abstraction thermometer: a paragraph with few concrete words' },
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },

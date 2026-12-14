@@ -189,6 +189,7 @@ var DOM = [
   'tests/log-sync.e2e.test.js',
   'tests/storage-words.e2e.test.js',
   'tests/one-name.e2e.test.js',
+  'tests/sentence-case.e2e.test.js',
   'tests/skip-link.e2e.test.js'
 ];
 

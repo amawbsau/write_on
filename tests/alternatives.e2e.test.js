@@ -322,7 +322,7 @@ test('Blind A/B, Stash unused, Switch with other choices and Clear suggestions a
   rightClick(ctx, doc.querySelector('.wo-alt'));
   ids.forEach(function (id) { assert.ok(shown(doc, id), id + ' on a take'); });
   assert.deepEqual(ids.map(function (id) { return doc.getElementById(id).textContent.trim(); }),
-    ['Blind A/B…', 'Stash Unused Takes', 'Switch with other choices…', 'Clear Suggestions']);
+    ['Blind A/B…', 'Stash unused takes', 'Switch with other choices…', 'Clear suggestions']);
   doc.getElementById('ctxBlindAltBtn').click();
   assert.ok(!doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'Blind A/B opens');
   doc.getElementById('closeBlindSettleBtn').click();

@@ -58,7 +58,7 @@
           'Select “on a Friday afternoon”, then tap Ghost.'),
         w.pick('Switch to Write: ', 'Switch to Write (under More on a phone): ') +
           'it’s gone from the page, not from the draft, and the word count leaves it out.',
-        'Back in Edits, the paragraph below is ghosted: open its menu (⋮ in its margin) and choose Ghost / Restore Paragraph.'
+        'Back in Edits, the paragraph below is ghosted: open its menu (⋮ in its margin) and choose Ghost / restore paragraph.'
       ],
       after: [':::ghost', 'This paragraph is ghosted. Restore it and it shows in Write and counts again.', ':::']
     };

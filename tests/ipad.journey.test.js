@@ -96,7 +96,9 @@ function clickById(page, id) {
  */
 function reachableControls(page, check) {
   return page.evaluate(function (c) {
-    var bad = new Function('r', 'W', 'H', 'return ' + c);
+    // `r` is the control's box; `v` the part of it its scrolling ancestors show (a tab half
+    // scrolled in Settings' sideways row on a phone, DR12, is clipped by the row, not the screen).
+    var bad = new Function('r', 'W', 'H', 'v', 'return ' + c);
     var W = window.innerWidth;
     var H = window.innerHeight;
     document.querySelectorAll('*').forEach(function (n) {
@@ -111,6 +113,16 @@ function reachableControls(page, check) {
       }
       return false;
     }
+    function shownPart(n, r) {
+      var v = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      for (var p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+        var st = getComputedStyle(p);
+        var pr = p.getBoundingClientRect();
+        if (/auto|scroll/.test(st.overflowX)) { v.left = Math.max(v.left, pr.left); v.right = Math.min(v.right, pr.right); }
+        if (/auto|scroll/.test(st.overflowY)) { v.top = Math.max(v.top, pr.top); v.bottom = Math.min(v.bottom, pr.bottom); }
+      }
+      return v;
+    }
     var controls = document.querySelectorAll('button, input, select, textarea, [role="button"], [role="tab"]');
     return Array.prototype.filter.call(controls, function (n) {
       if (!n.checkVisibility({ visibilityProperty: true })) return false;
@@ -124,7 +136,7 @@ function reachableControls(page, check) {
       var hit = getComputedStyle(n, '::after');
       var drawn = hit.content === 'none' || hit.position !== 'absolute';
       var size = { width: drawn ? r.width : Math.max(r.width, parseFloat(hit.width) || 0), height: drawn ? r.height : Math.max(r.height, parseFloat(hit.height) || 0) };
-      return bad({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: size.width, height: size.height }, W, H);
+      return bad({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: size.width, height: size.height }, W, H, shownPart(n, r));
     }).map(function (n) {
       var r = n.getBoundingClientRect();
       return (n.id || n.className) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(',');
@@ -133,7 +145,7 @@ function reachableControls(page, check) {
 }
 
 var SMALL = 'r.width < 44 || r.height < 44';
-var OUTSIDE_SAFE_AREA = 'r.left < -0.5 || r.right > W + 0.5 || r.top < ' + SAFE.top + ' - 0.5 || r.bottom > H - ' + SAFE.bottom + ' + 0.5';
+var OUTSIDE_SAFE_AREA = 'v.left < -0.5 || v.right > W + 0.5 || v.top < ' + SAFE.top + ' - 0.5 || v.bottom > H - ' + SAFE.bottom + ' + 0.5';
 
 IPAD.forEach(function (vp) {
   test('iPad ' + vp.name + ' (' + vp.width + ' px), by touch: every control is a 44 px target and nothing is off screen', async function () {

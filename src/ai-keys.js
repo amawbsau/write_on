@@ -48,7 +48,7 @@
     bad_call: 'The server didn’t accept that request.'
   };
 
-  var OFFLINE = 'Can’t reach Write_On’s server. Check the connection and try again.';
+  var OFFLINE = 'Can’t reach Write_On’s server.'; // no "try again": the app retries (DR12)
 
   function message(result) {
     if (result.status === 0) return OFFLINE;
@@ -87,7 +87,7 @@
   function save(api, provider, key) {
     var clean = String(key || '').trim();
     if (!storable(provider)) return refused(FAILURES.bad_provider);
-    if (!clean) return refused('Type the key in the API Key box first, then keep it on the server.');
+    if (!clean) return refused('Type the key in the API key box first, then keep it on the server.');
     if (!KEY_RULE.test(clean)) return refused(FAILURES.bad_key);
     return api.put('/api/ai-keys', { provider: provider, key: clean }).then(expect('key'));
   }

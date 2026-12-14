@@ -306,3 +306,51 @@ test('signing out by hand is not a signed-out warning', async function () {
   assert.equal(status(ctx).needs, false);
   await appDom.closeApp(ctx.dom);
 });
+
+// Slice DR12 (issue #21, design review 2, finding 9): offline and signed in, the Account tab says
+// one thing, the sync line's; the account's own status stays empty while the page knows it is offline.
+function accountTabText(ctx) {
+  var panel = ctx.doc.getElementById('settingsPanel-account');
+  var parts = [];
+  var walker = ctx.doc.createTreeWalker(panel, 4);
+  for (var t = walker.nextNode(); t; t = walker.nextNode()) {
+    if (!t.parentElement.closest('.wo-hidden')) parts.push(t.nodeValue);
+  }
+  return parts.join(' ');
+}
+
+[WRITER, { id: 'u1', name: 'Admin', admin: true }].forEach(function (who) {
+test('offline and signed in' + (who.admin ? ' as an admin' : '') + ', the Account tab has one offline sentence, the sync line\'s', async function () {
+  var server = fakeServer(who);
+  var ctx = open(server);
+  await ready(ctx);
+  server.down = true;
+  write(ctx, 'Written on the train.');
+  await ctx.App.syncNow();
+  ctx.App.openAccount ? ctx.App.openAccount() : ctx.doc.getElementById('mobileAccountBtn').click();
+  await settle();
+  await settle();
+  var text = accountTabText(ctx);
+  var offline = text.match(/Offline\.|Can’t reach|Check the connection/g) || [];
+  assert.deepEqual(offline, ['Offline.'], text);
+  assert.equal(ctx.doc.getElementById('accountStatus').textContent, '');
+  server.down = false;
+  await ctx.App.syncNow();
+  await appDom.closeApp(ctx.dom);
+});
+});
+
+test('online, a refused account request still says so in the account\'s status', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  ctx.doc.getElementById('mobileAccountBtn').click();
+  await settle();
+  server.down = true;
+  ctx.doc.getElementById('accountSignOutBtn').click();
+  await settle();
+  assert.match(ctx.doc.getElementById('accountStatus').textContent, /Can’t reach Write_On’s server/,
+    'a request that failed while the page thought it was online keeps its words');
+  server.down = false;
+  await appDom.closeApp(ctx.dom);
+});

@@ -3711,14 +3711,23 @@ html[data-theme="jason-midnight"] .wo-min-leave {
     flex-direction: column;
   }
 
-  /* The sections wrap rather than scroll sideways: with eight (DR6), a scrolled row hid most of them. */
+  /* The sections are one row that scrolls sideways, as the Drafts chips do (DR12, the owner's mark on
+     finding 12): wrapped, nine took three rows of a 650 px dialog. The selected tab is scrolled into
+     view on opening and on change (showSelectedSettingsTab in app.js). */
   .wo-settings-nav {
     flex: 0 0 auto;
     flex-direction: row;
-    flex-wrap: wrap;
-    padding: 6px 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 0 8px;
     border-right: 0;
     border-bottom: 1px solid var(--wo-border);
+  }
+
+  .wo-settings-nav::-webkit-scrollbar {
+    display: none;
   }
 
   .wo-settings-tab {
@@ -9621,7 +9630,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <div class="wo-budget-row">
                 <label for="targetWordsInput">Target budget</label>
                 <input id="targetWordsInput" type="number" min="0" max="50000" step="25" placeholder="e.g. 450" />
-                <button id="trimToBudgetBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Cut to Fit</button>
+                <button id="trimToBudgetBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Cut to fit</button>
               </div>
               <div id="budgetStatusText" class="wo-budget-status">No target cap set</div>
               <div class="wo-session-row">
@@ -9931,7 +9940,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <button id="labGuideFullBtn" class="wo-lab-guide-full" type="button">The Lab guide… <small>every finding</small></button>
             <strong>The Lab guide.</strong>
             <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
-            <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab Guide" aria-label="Close Lab guide">×</button>
+            <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab guide" aria-label="Close Lab guide">×</button>
           </div>
           <div class="wo-lab-guide-checks">
             <label class="wo-guide-check"><input type="checkbox" class="js-lab-lens" value="grammar" /><span>Check grammar and typos</span><span class="wo-lens-swatch wo-lens-grammar" aria-hidden="true"></span><span id="lensBadge-grammar" class="wo-lens-count">0</span></label>
@@ -9947,7 +9956,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <button class="wo-guide-trim-btn js-guide-trim" data-pct="20" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Tighten more</span> <span class="wo-guide-trim-pct">−20%</span></button>
             <button class="wo-guide-trim-btn js-guide-trim" data-pct="30" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Even sharper</span> <span class="wo-guide-trim-pct">−30%</span></button>
             <button class="wo-guide-trim-btn js-guide-trim" data-pct="50" type="button" aria-pressed="false"><span class="wo-guide-trim-name">Cut in half</span> <span class="wo-guide-trim-pct">−50%</span></button>
-            <button id="guideBudgetTrimBtn" class="wo-guide-trim-btn wo-hidden" type="button">Cut to Budget</button>
+            <button id="guideBudgetTrimBtn" class="wo-guide-trim-btn wo-hidden" type="button">Cut to budget</button>
           </div>
         </div>
 
@@ -9959,8 +9968,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           </div>
           <div class="wo-walk-actions">
             <button id="trimWalkPrevBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
-            <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep Phrase</button>
-            <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost Cut →</button>
+            <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep phrase</button>
+            <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
             <button id="trimWalkNextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
             <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
             <button id="trimWalkDoneBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Done</button>
@@ -9995,8 +10004,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           </div>
           <div class="wo-walk-actions wo-timelapse-controls">
             <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
-            <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore This State</button>
-            <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Return Live</button>
+            <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this version</button>
+            <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Back to now</button>
             <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
             <button id="timelapseCompareBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-pressed="false" aria-controls="timelapseCompare" title="Compare this snapshot with the draft now, word by word">Compare with now</button>
             <button id="timelapseNameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Start a revision pass: keep a named snapshot of the draft as it is now">Name a snapshot…</button>
@@ -10026,7 +10035,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
                 <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
               </span>
             </div>
-            <button id="applySourceBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Return to Page View (Ctrl+U)</button>
+            <button id="applySourceBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Return to page view (Ctrl+U)</button>
           </div>
           <textarea id="sourceTextarea" class="wo-source-textarea" spellcheck="false" aria-label="Working Markdown source"></textarea>
         </div>
@@ -10068,7 +10077,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <h2>The Lab</h2>
             <p class="wo-drawer-sub">Things worth a look in this draft.</p>
           </div>
-          <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close The Lab" aria-label="Close The Lab">×</button>
+          <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close the Lab" aria-label="Close the Lab">×</button>
         </div>
 
         <div id="labClearWriting" class="wo-lab-cw">
@@ -10148,7 +10157,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <summary>Trim</summary>
           <div class="wo-lab-section">
             <div class="wo-lab-section-title">
-              <span>Trim Preview</span>
+              <span>Trim preview</span>
               <span id="labTrimSourceTag" class="wo-pill-tag">Offline</span>
             </div>
             <div class="wo-trim-buttons">
@@ -10158,7 +10167,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="50" type="button">Half 50%</button>
             </div>
             <div class="wo-card-actions">
-              <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk Through Cuts In-Page →</button>
+              <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk through the cuts on the page →</button>
             </div>
             <div id="labTrimResults" class="wo-lab-trim-list"></div>
           </div>
@@ -10168,7 +10177,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <summary>Style guides</summary>
           <div id="labStyleGuidesSection" class="wo-lab-section">
             <div class="wo-lab-section-title">
-              <span>Editorial Style Guides</span>
+              <span>Editorial style guides</span>
               <button id="aiStyleReviewBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Run AI review using active style guides">Deepen w/ AI</button>
             </div>
             <div id="styleGuideChips" class="wo-guide-chips">
@@ -10191,11 +10200,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <div class="wo-lab-section-title">Craft &amp; Rhythm Lenses</div>
             <div class="wo-craft-toggles">
               <label class="wo-craft-check"><input id="craftCadenceToggle" type="checkbox" /><span>Rhythm: a bar per sentence</span></label>
-              <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
-              <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
+              <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction thermometer</span></label>
+              <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Echoes: a word repeated nearby</span></label>
               <label class="wo-craft-check"><input id="craftRepeatsToggle" type="checkbox" /><span>Used often: words and phrases across the draft</span></label>
               <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Outline &amp; reorder</span></label>
-              <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
+              <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink highlights</span></label>
             </div>
             <div id="rhythmView" class="wo-rhythm-view wo-hidden">
               <p id="rhythmSummary" class="wo-rhythm-summary"></p>
@@ -10295,11 +10304,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     <!-- Inline Image Inspector Popover -->
     <div id="imagePopover" class="wo-popover wo-hidden" role="dialog" aria-label="Image settings">
       <div class="wo-popover-head">
-        <span>Inline Image</span>
+        <span>Inline image</span>
         <button id="imgCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
       </div>
       <div class="wo-img-popover-body">
-        <label class="wo-lab-section-title" for="imgCaptionInput">Caption &amp; Alt Text</label>
+        <label class="wo-lab-section-title" for="imgCaptionInput">Caption &amp; alt text</label>
         <input id="imgCaptionInput" type="text" aria-label="Image caption and alt text" placeholder="Optional caption / alt text…" />
         <div class="wo-img-width-row" aria-label="Ghost card width">
           <button class="wo-type-chip js-img-width" data-width="regular" type="button">Normal</button>
@@ -10308,7 +10317,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         </div>
       </div>
       <div class="wo-popover-foot">
-        <button id="imgSetFeatureBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Set as Feature Image</button>
+        <button id="imgSetFeatureBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Set as feature image</button>
         <button id="imgDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
       </div>
     </div>
@@ -10316,7 +10325,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     <!-- Inline / Display LaTeX Equation Popover -->
     <div id="mathPopover" class="wo-popover wo-math-popover wo-hidden" role="dialog" aria-label="LaTeX equation editor">
       <div class="wo-popover-head">
-        <span>LaTeX Equation (KaTeX)</span>
+        <span>LaTeX equation (KaTeX)</span>
         <button id="mathCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
       </div>
       <div class="wo-math-popover-body">
@@ -10372,12 +10381,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     <!-- Ghost Span Popover -->
     <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
       <div class="wo-popover-head">
-        <span>Ghosted Text</span>
+        <span>Ghosted text</span>
         <button id="ghostCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
       </div>
       <p class="wo-ghost-preview" id="ghostPreviewText"></p>
       <div class="wo-popover-foot">
-        <button id="ghostRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore to Page</button>
+        <button id="ghostRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore to page</button>
         <button id="ghostToOverflowBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Move to Overflow</button>
         <button id="ghostDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Delete</button>
       </div>
@@ -10389,9 +10398,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip to the next take</span><kbd></kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Keep this paragraph take</span></button>
       <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
-      <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash Unused Takes</span></button>
+      <button id="blkStashUnusedBtn" class="wo-menu-item" type="button"><span>Stash unused takes</span></button>
       <div class="wo-menu-divider"></div>
-      <button id="blkGhostToggleBtn" class="wo-menu-item" type="button"><span>Ghost / Restore Paragraph</span></button>
+      <button id="blkGhostToggleBtn" class="wo-menu-item" type="button"><span>Ghost / restore paragraph</span></button>
       <button id="blkSweepOverflowBtn" class="wo-menu-item" type="button"><span>Sweep to Overflow</span></button>
       <div class="wo-menu-divider"></div>
       <div class="wo-block-types-row" aria-label="Block format">
@@ -10405,7 +10414,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         <button class="wo-type-chip js-blk-type" data-type="code" type="button">Code</button>
       </div>
       <div class="wo-menu-divider"></div>
-      <button id="blkDeleteBtn" class="wo-menu-item wo-menu-danger" type="button"><span>Delete Block</span></button>
+      <button id="blkDeleteBtn" class="wo-menu-item wo-menu-danger" type="button"><span>Delete paragraph</span></button>
     </div>
 
     <!-- Custom Right-Click Context Menu -->
@@ -10413,8 +10422,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       <div id="ctxSpellSection" class="wo-ctx-section wo-hidden">
         <div class="wo-menu-section-label">Spelling</div>
         <div id="ctxSpellSuggestionsList"></div>
-        <button id="ctxSpellAddDictBtn" class="wo-menu-item" type="button"><span id="ctxSpellAddDictLabel">Add to Dictionary</span></button>
-        <button id="ctxSpellIgnoreBtn" class="wo-menu-item" type="button"><span>Ignore Word</span></button>
+        <button id="ctxSpellAddDictBtn" class="wo-menu-item" type="button"><span id="ctxSpellAddDictLabel">Add to dictionary</span></button>
+        <button id="ctxSpellIgnoreBtn" class="wo-menu-item" type="button"><span>Ignore word</span></button>
         <div class="wo-menu-divider"></div>
       </div>
 
@@ -10424,32 +10433,32 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip to the next take</span><kbd></kbd></button>
         <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Keep this take</span><kbd></kbd></button>
         <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
-        <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash Unused Takes</span></button>
+        <button id="ctxStashUnusedBtn" class="wo-menu-item wo-hidden" type="button"><span>Stash unused takes</span></button>
         <button id="ctxChordAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Switch with other choices…</span></button>
-        <button id="ctxClearBotBtn" class="wo-menu-item wo-hidden" type="button"><span>Clear Suggestions</span></button>
-        <button id="ctxRestoreGhostBtn" class="wo-menu-item wo-hidden" type="button"><span>Restore Ghosted Text</span></button>
-        <button id="ctxGhostToOverflowBtn" class="wo-menu-item wo-hidden" type="button"><span>Move Ghosted to Overflow</span></button>
-        <button id="ctxDeleteGhostBtn" class="wo-menu-item wo-menu-danger wo-hidden" type="button"><span>Delete Ghosted Text</span></button>
+        <button id="ctxClearBotBtn" class="wo-menu-item wo-hidden" type="button"><span>Clear suggestions</span></button>
+        <button id="ctxRestoreGhostBtn" class="wo-menu-item wo-hidden" type="button"><span>Restore ghosted text</span></button>
+        <button id="ctxGhostToOverflowBtn" class="wo-menu-item wo-hidden" type="button"><span>Move ghosted text to Overflow</span></button>
+        <button id="ctxDeleteGhostBtn" class="wo-menu-item wo-menu-danger wo-hidden" type="button"><span>Delete ghosted text</span></button>
         <div class="wo-menu-divider"></div>
       </div>
 
       <div class="wo-ctx-section">
         <div class="wo-menu-section-label">Write_On</div>
         <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Take</span><kbd></kbd></button>
-        <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest Phrasings</span></button>
+        <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest phrasings</span></button>
         <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph take</span><kbd></kbd></button>
-        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd></kbd></button>
-        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd></kbd></button>
-        <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
-        <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin Note</span></button>
+        <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost paragraph</span><kbd></kbd></button>
+        <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep paragraph to Overflow</span><kbd></kbd></button>
+        <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side note</span></button>
+        <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin note</span></button>
         <div class="wo-ctx-format-bar" aria-label="Quick formatting">
           <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold"><strong>B</strong></button>
           <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
           <button id="ctxQuoteBtn" class="wo-type-chip wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
           <button id="ctxLinkBtn" class="wo-type-chip" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="ctxStrikeBtn" class="wo-type-chip" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
-          <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert Image">Img</button>
-          <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX Equation">∑</button>
+          <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert image">Img</button>
+          <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX equation">∑</button>
           <span class="wo-ctx-chip-sep"></span>
           <button class="wo-type-chip js-ctx-blk-type" data-type="p" type="button">Text</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="h1" type="button">H1</button>
@@ -10471,8 +10480,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd></kbd></button>
         <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd></kbd></button>
         <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd></kbd></button>
-        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as Plain Text</span><kbd></kbd></button>
-        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select All</span><kbd></kbd></button>
+        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as plain text</span><kbd></kbd></button>
+        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select all</span><kbd></kbd></button>
         <div class="wo-menu-divider"></div>
         <button id="ctxSpellcheckToggleBtn" class="wo-menu-item" type="button">
           <span id="ctxSpellcheckToggleLabel">✓ Spellcheck</span>
@@ -10484,18 +10493,18 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
       <div class="wo-ctx-browser-wrap">
         <button id="ctxBrowserToggleBtn" class="wo-menu-item wo-ctx-expand-btn" type="button" aria-expanded="false">
-          <span>Browser &amp; System Menu</span>
+          <span>Browser &amp; system menu</span>
           <span id="ctxBrowserChevron" class="wo-ctx-chevron">▸</span>
         </button>
         <div id="ctxBrowserSubmenu" class="wo-ctx-submenu wo-hidden" role="group" aria-label="Browser and system options">
-          <button id="ctxNativeMenuBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Native System Menu…</span></button>
+          <button id="ctxNativeMenuBtn" class="wo-menu-item wo-hidden" type="button"><span>Open native system menu…</span></button>
           <button id="ctxNativePassBtn" class="wo-menu-item js-native-ctx-passthrough" type="button">
-            <span>Use Native Browser Right-Click</span><kbd>Shift+Right-Click</kbd>
+            <span>Use the browser’s own right-click</span><kbd>Shift+Right-Click</kbd>
           </button>
           <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd></kbd></button>
-          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Toggle Full Screen</span><kbd></kbd></button>
+          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Full screen</span><kbd></kbd></button>
           <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd></kbd></button>
-          <button id="ctxInspectBtn" class="wo-menu-item wo-hidden" type="button"><span>Inspect Element</span></button>
+          <button id="ctxInspectBtn" class="wo-menu-item wo-hidden" type="button"><span>Inspect element</span></button>
         </div>
       </div>
     </div>
@@ -10505,7 +10514,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       <div class="wo-modal wo-blind-modal">
         <div class="wo-modal-head">
           <div>
-            <h2 id="blindSettleHeading">Blind A/B — Taste Test</h2>
+            <h2 id="blindSettleHeading">Blind A/B — taste test</h2>
             <span id="blindRoundLabel" class="wo-setting-status">Round 1 · Order shuffled &amp; provenance hidden</span>
           </div>
           <button id="closeBlindSettleBtn" class="wo-icon-btn" type="button" aria-label="Close blind A/B">×</button>
@@ -10515,12 +10524,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <div class="wo-blind-card">
               <div class="wo-blind-label">Candidate Left</div>
               <p id="blindCardLeft" class="wo-blind-prose"></p>
-              <button id="blindChooseLeftBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Choose Left</button>
+              <button id="blindChooseLeftBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Choose left</button>
             </div>
             <div class="wo-blind-card">
               <div class="wo-blind-label">Candidate Right</div>
               <p id="blindCardRight" class="wo-blind-prose"></p>
-              <button id="blindChooseRightBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Choose Right</button>
+              <button id="blindChooseRightBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Choose right</button>
             </div>
           </div>
           <label class="wo-craft-check">
@@ -10812,12 +10821,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       <div class="wo-modal wo-publish-modal">
         <div class="wo-modal-head">
           <div>
-            <h2 id="publishHeading">Publish Studio</h2>
+            <h2 id="publishHeading">Publish</h2>
             <span class="wo-setting-status">Sends the text as it will print, with its images. Ghosted words and Overflow stay here.</span>
           </div>
           <span class="wo-modal-head-actions">
             <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
-            <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish Studio">×</button>
+            <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish">×</button>
           </span>
         </div>
 
@@ -10904,7 +10913,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
             </p>
             <pre id="ghostCorsSnippetCode" class="wo-code-box"></pre>
-            <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx Config</button>
+            <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx config</button>
           </details>
 
           <div class="wo-publish-dock">
@@ -10923,7 +10932,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             </section>
             <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
             <div class="wo-modal-foot">
-              <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy Clean Ghost HTML</button>
+              <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy as HTML for Ghost</button>
               <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
             </div>
           </div>
@@ -10931,7 +10940,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
         <div id="pubPanelLinkedin" class="wo-modal-body wo-hidden">
           <details id="linkedinGuideDetails" class="wo-cors-details" open>
-            <summary>Guided LinkedIn Setup (Developer App, OAuth &amp; Token)</summary>
+            <summary>Guided LinkedIn setup (developer app, OAuth &amp; token)</summary>
             <ol class="wo-guide-steps">
               <li>Create a free app at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and add products <strong>Share on LinkedIn</strong> + <strong>Sign In with LinkedIn using OpenID Connect</strong>.</li>
               <li>In the app’s <em>Auth</em> tab, add Redirect URL <code>http://127.0.0.1:43821/linkedin/callback</code> and copy your Client ID &amp; Secret below.</li>
@@ -10942,8 +10951,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <input id="liClientIdInput" type="text" placeholder="LinkedIn App Client ID" />
             </div>
             <div class="wo-setting-row">
-              <label for="liClientSecretInput">Client Secret</label>
-              <input id="liClientSecretInput" type="password" placeholder="LinkedIn App Client Secret" autocomplete="off" />
+              <label for="liClientSecretInput">Client secret</label>
+              <input id="liClientSecretInput" type="password" placeholder="LinkedIn app client secret" autocomplete="off" />
             </div>
             <div class="wo-setting-row">
               <button id="liOAuthConnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Authorize LinkedIn (1-Click)</button>
@@ -10951,10 +10960,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             </div>
             <div class="wo-li-inline-row">
               <input id="liAuthCodeInput" type="text" aria-label="LinkedIn authorization code" placeholder="Paste callback code (if authorizing externally)" />
-              <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange Code</button>
+              <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange code</button>
             </div>
             <div class="wo-setting-row">
-              <label for="liAccessTokenInput">Access Token</label>
+              <label for="liAccessTokenInput">Access token</label>
               <input id="liAccessTokenInput" type="password" placeholder="Bearer access token (or auto-filled)" autocomplete="off" />
             </div>
             <div class="wo-setting-row">
@@ -10962,43 +10971,43 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <input id="liAuthorUrnInput" type="text" placeholder="urn:li:person:… (auto-fetched on verify)" />
             </div>
             <div class="wo-setting-row">
-              <button id="liVerifyTokenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Verify Token &amp; Fetch My URN</button>
+              <button id="liVerifyTokenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Verify token &amp; fetch my URN</button>
               <span id="liConnStatus" class="wo-setting-status"></span>
             </div>
           </details>
 
           <section class="wo-settings-group">
-            <h3>People &amp; Org Mentions</h3>
+            <h3>People &amp; org mentions</h3>
             <p class="wo-setting-note">
               LinkedIn’s API cannot search arbitrary users globally and requires exact registered names + <code>urn:li:person:…</code> (or <code>urn:li:organization:…</code>).
-              Save frequent contacts below, or use <strong>Copy &amp; Open LinkedIn Composer</strong> for live <code>@</code> autocomplete.
+              Save frequent contacts below, or use <strong>Copy &amp; open LinkedIn composer</strong> for live <code>@</code> autocomplete.
             </p>
             <div id="liMentionChips" class="wo-guide-chips"></div>
             <div class="wo-li-inline-row">
               <input id="liContactNameInput" type="text" aria-label="LinkedIn contact name" placeholder="Exact profile/org name" />
               <input id="liContactUrnInput" type="text" aria-label="LinkedIn contact or organization URN" placeholder="urn:li:person:… or urn:li:organization:…" />
-              <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save Tag</button>
+              <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save tag</button>
             </div>
           </section>
 
           <section class="wo-settings-group">
-            <h3>Post Preview</h3>
+            <h3>Post preview</h3>
             <div class="wo-setting-row">
               <label for="liVisibilitySelect">Visibility</label>
               <select id="liVisibilitySelect">
-                <option value="PUBLIC" selected>Anyone (Public Feed)</option>
-                <option value="CONNECTIONS">Connections Only</option>
+                <option value="PUBLIC" selected>Anyone (public feed)</option>
+                <option value="CONNECTIONS">Connections only</option>
               </select>
             </div>
             <div class="wo-setting-row">
-              <label for="liImageSelect">Attach Inline Image</label>
+              <label for="liImageSelect">Attach inline image</label>
               <select id="liImageSelect">
-                <option value="">None (Text Only)</option>
+                <option value="">None (text only)</option>
               </select>
             </div>
             <div class="wo-li-preview-head">
               <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
-              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Reset from Draft</button>
+              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Reset from draft</button>
             </div>
             <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
           </section>
@@ -11006,8 +11015,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <div class="wo-publish-dock">
             <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
             <div class="wo-modal-foot">
-              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; Open LinkedIn Composer</button>
-              <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish Directly to LinkedIn</button>
+              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; open LinkedIn composer</button>
+              <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish directly to LinkedIn</button>
             </div>
           </div>
         </div>
@@ -11048,12 +11057,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <div class="wo-setting-row">
               <label for="settingFont">Typography</label>
               <select id="settingFont">
-                <option value="serif">Editorial Serif (Charter / Georgia)</option>
-                <option value="sans">Clean Sans (System UI)</option>
-                <option value="mono">Typewriter Mono</option>
-                <option value="alegreya">Alegreya Sans + Small Caps (humanist sans)</option>
+                <option value="serif">Editorial serif (Charter / Georgia)</option>
+                <option value="sans">Clean sans (system UI)</option>
+                <option value="mono">Typewriter mono</option>
+                <option value="alegreya">Alegreya Sans + small caps (humanist sans)</option>
                 <option value="source-sans">Source Sans 3 (plain sans)</option>
-                <option value="inter-mono">Inter + Mono Meta (sans, mono details)</option>
+                <option value="inter-mono">Inter + mono meta (sans, mono details)</option>
               </select>
             </div>
             <div class="wo-setting-row wo-setting-choices">
@@ -11144,7 +11153,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
-              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
+              <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>
             </div>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Learn Write_On</span>
@@ -11262,7 +11271,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           </section>
 
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
-            <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
+            <h3>AI suggestions (<code>??</code> &amp; the Lab)</h3>
             <p class="wo-setting-note">
               <span id="aiKeysNote">Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.</span>
               <strong>Overflow cards and ghosted text are never transmitted.</strong>
@@ -11270,7 +11279,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <div class="wo-setting-row">
               <label for="settingProvider">Provider</label>
               <select id="settingProvider">
-                <option value="none">Offline Built-in Only</option>
+                <option value="none">Built-in only (offline)</option>
                 <option value="anthropic">Anthropic (Claude)</option>
                 <option value="openai">OpenAI</option>
                 <option value="gemini">Google Gemini</option>
@@ -11279,7 +11288,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             </div>
             <p id="aiAccountNote" class="wo-setting-status wo-hidden" role="status"></p>
             <div id="aiKeyRow" class="wo-setting-row wo-hidden">
-              <label for="settingApiKey">API Key</label>
+              <label for="settingApiKey">API key</label>
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
             </div>
             <div id="aiStoredRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
@@ -11294,7 +11303,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <div class="wo-model-controls">
                 <div class="wo-model-select-row">
                   <select id="settingModelSelect" aria-label="Preset or loaded models"></select>
-                  <button id="loadModelsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Load Models</button>
+                  <button id="loadModelsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Load models</button>
                 </div>
                 <input id="settingModel" type="text" aria-label="Custom AI model ID" placeholder="Or type a model’s exact id" />
               </div>
@@ -11319,7 +11328,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <pre class="wo-lab-source-notice">WordNet 3.0 license: WordNet Release 3.0 This software and database is being provided to you, the LICENSEE, by Princeton University under the following license. By obtaining, using and/or copying this software and database, you agree that you have read, understood, and will comply with these terms and conditions.: Permission to use, copy, modify and distribute this software and database and its documentation for any purpose and without fee or royalty is hereby granted, provided that you agree to comply with the following copyright notice and statements, including the disclaimer, and that the same appear on ALL copies of the software, database and documentation, including modifications that you make for internal use or for distribution. WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED. BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT- ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS. The name of Princeton University or Princeton may not be used in advertising or publicity pertaining to distribution of the software and/or database. Title to copyright in this software, database and any associated documentation shall at all times remain with Princeton University and LICENSEE agrees to preserve same.</pre>
             </details>
             <div id="aiTestRow" class="wo-setting-row wo-hidden">
-              <button id="testAiBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test Connection</button>
+              <button id="testAiBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
               <span id="testAiStatus" class="wo-setting-status"></span>
             </div>
             <div class="wo-setting-row wo-security-note">
@@ -11329,9 +11338,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           </section>
 
           <section id="settingsPanel-publishing" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-publishing">
-            <p class="wo-setting-note">Your blog (Ghost) and LinkedIn are set up where you publish: Publish Studio keeps each connection, and its keys stay in memory for this session only.</p>
+            <p class="wo-setting-note">Your blog (Ghost) and LinkedIn are set up where you publish: Publish keeps each connection, and its keys stay in memory for this session only.</p>
             <div class="wo-setting-row">
-              <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish Studio</button>
+              <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish</button>
             </div>
           </section>
 
@@ -19064,7 +19073,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           reqSpec.resolvedModel +
           '" was not found for ' +
           provider +
-          '. Click "Load Models" in Settings to pick an available model.'
+          '. Click "Load models" in Settings to pick an available model.'
       );
     }
 
@@ -21454,6 +21463,19 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return (index + step + count) % count;
   }
 
+  var SCROLL_ROOM = 24;
+
+  /**
+   * Where a row that scrolls sideways (Settings' tabs on a phone, DR12) should be scrolled so the
+   * item at itemLeft (itemWidth wide, in the row's own coordinates) shows, with a little of the
+   * next one: unchanged when it already shows.
+   */
+  function scrollToShow(scrollLeft, viewWidth, itemLeft, itemWidth) {
+    if (itemLeft < scrollLeft) return Math.max(0, itemLeft - SCROLL_ROOM);
+    if (itemLeft + itemWidth > scrollLeft + viewWidth) return itemLeft + itemWidth - viewWidth + SCROLL_ROOM;
+    return scrollLeft;
+  }
+
   /**
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
@@ -21503,6 +21525,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var WriteOnSettingsView = {
     tabAfter: tabAfter,
+    scrollToShow: scrollToShow,
     THEMES: THEMES,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
@@ -26336,7 +26359,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     { id: 'lab', legend: 'The Lab: long sentences, passive voice, filler and adverbs' },
     { id: 'style', legend: 'Style guides: the guides you chose' },
     { id: 'echo', legend: 'Echo Radar: a word used again within 60 words' },
-    { id: 'abstract', legend: 'Abstraction Thermometer: a paragraph with few concrete words' },
+    { id: 'abstract', legend: 'Abstraction thermometer: a paragraph with few concrete words' },
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
@@ -28900,10 +28923,20 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { ok: false, message: message };
   }
 
-  /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }. */
+  /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }, `offline` when unreachable. */
   function outcome(result, want) {
-    if (result.status !== want || !result.json) return failed(failure(result));
-    return Object.assign({ ok: true }, result.json);
+    if (result.status === want && result.json) return Object.assign({ ok: true }, result.json);
+    var r = failed(failure(result));
+    if (result.status === 0) r.offline = true;
+    return r;
+  }
+
+  /**
+   * The account's status line for a failed call (DR12): nothing for an unreachable server while
+   * the page already says it is offline (the sync line, DR3), so the tab says it once.
+   */
+  function statusFor(r, knownOffline) {
+    return r.offline && knownOffline ? '' : r.message;
   }
 
   /** What a passkey failure from the browser says. */
@@ -29008,8 +29041,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var r = outcome(result, want);
     if (r.ok) return r;
     r.signedOut = result.status === 401;
-    // Unreachable: the account says so once, from the sync (DR3), rather than "try again" here too.
-    if (result.status === 0) r.offline = true;
     return r;
   }
 
@@ -29163,6 +29194,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var WriteOnAccount = {
     mayBeHosted: mayBeHosted,
+    statusFor: statusFor,
     invitationIn: invitationIn,
     client: client,
     detect: detect,
@@ -30956,7 +30988,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     bad_call: 'The server didn’t accept that request.'
   };
 
-  var OFFLINE = 'Can’t reach Write_On’s server. Check the connection and try again.';
+  var OFFLINE = 'Can’t reach Write_On’s server.'; // no "try again": the app retries (DR12)
 
   function message(result) {
     if (result.status === 0) return OFFLINE;
@@ -30995,7 +31027,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function save(api, provider, key) {
     var clean = String(key || '').trim();
     if (!storable(provider)) return refused(FAILURES.bad_provider);
-    if (!clean) return refused('Type the key in the API Key box first, then keep it on the server.');
+    if (!clean) return refused('Type the key in the API key box first, then keep it on the server.');
     if (!KEY_RULE.test(clean)) return refused(FAILURES.bad_key);
     return api.put('/api/ai-keys', { provider: provider, key: clean }).then(expect('key'));
   }
@@ -31998,7 +32030,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           'Select “on a Friday afternoon”, then tap Ghost.'),
         w.pick('Switch to Write: ', 'Switch to Write (under More on a phone): ') +
           'it’s gone from the page, not from the draft, and the word count leaves it out.',
-        'Back in Edits, the paragraph below is ghosted: open its menu (⋮ in its margin) and choose Ghost / Restore Paragraph.'
+        'Back in Edits, the paragraph below is ghosted: open its menu (⋮ in its margin) and choose Ghost / restore paragraph.'
       ],
       after: [':::ghost', 'This paragraph is ghosted. Restore it and it shows in Write and counts again.', ':::']
     };
@@ -37207,7 +37239,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       widthBtns[i].classList.toggle('is-current', widthBtns[i].getAttribute('data-width') === curWidth);
     }
     var isFeature = doc.meta.featureImageRef === imgSrc;
-    el('imgSetFeatureBtn').textContent = isFeature ? 'Feature Image ✓' : 'Set as Feature Image';
+    el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
 
     el('imagePopover').classList.remove('wo-hidden');
     if (typeof imgSpan.getBoundingClientRect === 'function') {
@@ -40204,8 +40236,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('blkBlindAltBtn').disabled = blk.variants.length < 2;
     el('blkStashUnusedBtn').disabled = blk.variants.length < 2;
     el('blkGhostToggleBtn').querySelector('span').textContent = blk.ghosted
-      ? 'Restore Paragraph'
-      : 'Ghost Paragraph';
+      ? 'Restore paragraph'
+      : 'Ghost paragraph';
 
     var chips = menu.querySelectorAll('.js-blk-type');
     for (var i = 0; i < chips.length; i += 1) {
@@ -44489,6 +44521,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
+    if (modalId === 'settingsModal') showSelectedSettingsTab();
     var heading = modal.querySelector('h2');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
@@ -44738,6 +44771,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') refreshAccountTab();
+    showSelectedSettingsTab();
+  }
+
+  /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
+  function showSelectedSettingsTab() {
+    var list = el('settingsSections');
+    var tab = list.querySelector('[aria-selected="true"]');
+    if (!tab || list.scrollWidth <= list.clientWidth) return;
+    list.scrollLeft = SettingsView.scrollToShow(list.scrollLeft, list.clientWidth, tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft, tab.offsetWidth);
   }
 
   /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
@@ -45661,7 +45703,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted Text' : 'Active Token');
+    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted text' : 'Active token');
 
     // Dynamic Write_On labels
     el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
@@ -45672,10 +45714,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       : '+ Paragraph take';
     el('ctxGhostLabel').textContent = selInfo
       ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
-      : (blk.ghosted ? 'Restore Paragraph' : 'Ghost Paragraph');
+      : (blk.ghosted ? 'Restore paragraph' : 'Ghost paragraph');
     el('ctxOverflowLabel').textContent = selInfo
       ? 'Sweep Selection to Overflow'
-      : 'Sweep Paragraph to Overflow';
+      : 'Sweep paragraph to Overflow';
 
     var hasSelection = Boolean(selInfo && selInfo.text.trim());
     var hasWordOrSel = Boolean((selInfo && !selInfo.multiBlock) || wordInfo);
@@ -46535,7 +46577,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   function populatePublishImageSelect(selectEl, doc, selectedRef) {
     if (!selectEl) return;
-    var noneLabel = selectEl.id === 'liImageSelect' ? 'None (Text Only)' : 'None';
+    var noneLabel = selectEl.id === 'liImageSelect' ? 'None (text only)' : 'None';
     selectEl.innerHTML = '';
     var noneOpt = document.createElement('option');
     noneOpt.value = '';
@@ -46835,7 +46877,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       var callbackRes = await window.electronAPI.startLinkedinOAuth({ authUrl: authUrl });
       if (!clientSecret) {
         if (el('liAuthCodeInput')) el('liAuthCodeInput').value = callbackRes.code || '';
-        throw new Error('Authorized code received — enter Client Secret and click Exchange Code.');
+        throw new Error('Authorized code received — enter the client secret and click Exchange code.');
       }
       if (st) st.textContent = 'Exchanging code for access token…';
       var tok = await Core.exchangeLinkedinAuthCode({
@@ -46857,7 +46899,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     openExternalUrl(authUrl);
     if (st) {
-      st.textContent = 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange Code.';
+      st.textContent = 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange code.';
     }
     if (el('liAuthCodeInput')) el('liAuthCodeInput').focus();
     return { opened: true, authUrl: authUrl };
@@ -46995,7 +47037,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         var doc = activeDoc();
         ensureDocMeta(doc);
         doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
-        el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature Image ✓' : 'Set as Feature Image';
+        el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature image ✓' : 'Set as feature image';
         saveToStorage();
         showToast(doc.meta.featureImageRef ? 'Set as Ghost feature image' : 'Cleared Ghost feature image');
       });
@@ -47241,7 +47283,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           showToast(err && err.message ? err.message : 'LinkedIn publish failed');
         } finally {
           btn.disabled = false;
-          btn.textContent = prev || 'Publish Directly to LinkedIn';
+          btn.textContent = prev || 'Publish directly to LinkedIn';
         }
       });
     }
@@ -48599,8 +48641,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function accountFailed(result) {
-    setAccountStatus(result.message);
+    setAccountStatus(Account.statusFor(result, pageKnowsOffline()));
     return false;
+  }
+
+  /** The sync line already says the page is offline, or the browser does (DR12: the tab says it once). */
+  function pageKnowsOffline() {
+    var browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return browserOffline || Boolean(state.syncShown && state.syncShown.status === 'offline');
   }
 
   function signInWithPasskey() {
@@ -48748,7 +48796,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       signedOutHere(r.message);
       noteSync({ status: 'signedOut', waiting: false, kept: [] });
     } else {
-      setAccountStatus(r.message);
+      setAccountStatus(Account.statusFor(r, pageKnowsOffline()));
     }
     return false;
   }
