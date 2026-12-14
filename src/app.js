@@ -438,13 +438,83 @@
       row.textContent = line;
       tip.appendChild(row);
     });
+    tip.appendChild(saveTipFoot());
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');
     statusEl.classList.toggle('is-needs', shown.tone === 'needs');
     if (shown.act) statusEl.setAttribute('data-act', shown.act);
     else statusEl.removeAttribute('data-act');
+    renderSaveNib(Toolbar.nibLook(shown));
     syncFocusSaved();
+  }
+
+  /**
+   * The pen nib's look (slice U12, the owner's option D): the logo, unchanged, while calm; the lit
+   * danger tile only when the writer is needed. The words beside the title are a tab stop only then.
+   */
+  function renderSaveNib(look) {
+    var nib = el('saveNib');
+    var needs = look === 'needs';
+    nib.setAttribute('data-look', look);
+    nib.classList.toggle('is-needs', needs);
+    if (needs) {
+      el('saveStatus').setAttribute('tabindex', '0');
+      closeSavePopout();
+    } else {
+      el('saveStatus').removeAttribute('tabindex');
+    }
+  }
+
+  /** The logo's own line, kept at the popout's foot (U12) and not read out with every status. */
+  function saveTipFoot() {
+    var foot = document.createElement('div');
+    foot.className = 'wo-save-tip-foot';
+    foot.setAttribute('aria-hidden', 'true');
+    foot.textContent = 'Write_On — Alternative control, not version control';
+    return foot;
+  }
+
+  /** Close the nib's popout opened by a tap (U12). */
+  function closeSavePopout() {
+    el('saveNib').parentNode.classList.remove('is-open');
+  }
+
+  /** The save status's action (`act` from Toolbar.saveStatus): retry the save, or open what the sync needs. */
+  function doSaveAct(act, ev) {
+    if (act === 'retry') {
+      el('saveStatus').textContent = 'Retrying…';
+      saveToStorage();
+    } else if (act) {
+      ev.stopPropagation();
+      openWhatSyncNeeds(act);
+    }
+  }
+
+  /**
+   * The nib (U12): needing the writer, a click or Enter does the state's action; calm, a tap
+   * toggles the popout (hover and keyboard focus show it by themselves). Esc and a tap outside
+   * close it; after Esc it stays closed until focus leaves.
+   */
+  function wireSaveNib() {
+    var nib = el('saveNib');
+    var wrap = nib.parentNode;
+    nib.addEventListener('click', function (ev) {
+      var act = el('saveStatus').getAttribute('data-act');
+      if (act) return doSaveAct(act, ev);
+      wrap.classList.remove('is-shut');
+      wrap.classList.toggle('is-open');
+    });
+    nib.addEventListener('blur', function () { wrap.classList.remove('is-shut'); });
+    wrap.addEventListener('mouseleave', function () { wrap.classList.remove('is-shut'); });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || !(wrap.classList.contains('is-open') || document.activeElement === nib)) return;
+      closeSavePopout();
+      wrap.classList.add('is-shut');
+    });
+    document.addEventListener('pointerdown', function (ev) {
+      if (!wrap.contains(ev.target)) closeSavePopout();
+    });
   }
 
   /** `more` adds to a save the status says in plain time (slice U10): { at, file }. */
@@ -15041,15 +15111,9 @@
       el('saveStatus').click();
     });
     el('saveStatus').addEventListener('click', function (ev) {
-      var act = el('saveStatus').getAttribute('data-act');
-      if (act === 'retry') {
-        el('saveStatus').textContent = 'Retrying…';
-        saveToStorage();
-      } else if (act) {
-        ev.stopPropagation();
-        openWhatSyncNeeds(act);
-      }
+      doSaveAct(el('saveStatus').getAttribute('data-act'), ev);
     });
+    wireSaveNib();
 
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();

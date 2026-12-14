@@ -317,12 +317,12 @@ test('The other themes keep their own headings and lists', async function () {
   }
 });
 
-/** The status's words and its popout's lines. */
+/** The status's words and its popout's lines (not the logo's line at its foot, U12). */
 function said(page) {
   return page.evaluate(function () {
     return {
       text: document.getElementById('saveStatus').textContent,
-      tip: Array.prototype.map.call(document.getElementById('saveStatusTip').children, function (n) { return n.textContent; })
+      tip: Array.prototype.map.call(document.querySelectorAll('#saveStatusTip > div:not(.wo-save-tip-foot)'), function (n) { return n.textContent; })
     };
   });
 }

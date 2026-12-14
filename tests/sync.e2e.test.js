@@ -219,6 +219,11 @@ function status(ctx) {
   return { text: node.textContent, needs: node.classList.contains('is-needs'), act: node.getAttribute('data-act') };
 }
 
+// Slice U12: the pen nib carries the same status: its look, calm or needs (the lit tile).
+function nibLook(ctx) {
+  return ctx.doc.getElementById('saveNib').getAttribute('data-look');
+}
+
 test('synced, the save status is calm; offline with changes waiting it comes forward, and calms once they are sent', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
@@ -232,12 +237,34 @@ test('synced, the save status is calm; offline with changes waiting it comes for
   ctx.App.getDoc().blocks[1].variants[0] = 'Written on the train, offline.';
   await ctx.App.syncNow();
   assert.deepEqual(status(ctx), { text: 'Offline: changes waiting', needs: true, act: 'account' });
+  assert.equal(nibLook(ctx), 'needs', 'the nib lights its tile');
+  ctx.doc.getElementById('saveNib').click();
+  assert.equal(ctx.doc.getElementById('settingsPanel-account').classList.contains('wo-hidden'), false, 'the nib opens Settings at the Account tab');
+  ctx.doc.getElementById('settingsModal').classList.add('wo-hidden');
   ctx.doc.getElementById('saveStatus').click();
   assert.equal(ctx.doc.getElementById('settingsPanel-account').classList.contains('wo-hidden'), false, 'it opens Settings at the Account tab, which says more');
   assert.match(ctx.doc.getElementById('accountSyncStatus').textContent, /^Offline/);
   server.down = false;
   await ctx.App.syncNow();
   assert.equal(status(ctx).needs, false);
+  assert.equal(nibLook(ctx), 'calm', 'and the nib is the logo again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('saved here but not yet synced, the nib looks exactly as when synced', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  write(ctx, 'Synced line.');
+  await ctx.App.syncNow();
+  var nib = ctx.doc.getElementById('saveNib');
+  var synced = nib.className + ' ' + nibLook(ctx);
+  var title = ctx.doc.getElementById('docTitleInput');
+  title.value = 'A later title';
+  title.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  await new Promise(function (resolve) { setTimeout(resolve, 300); });
+  assert.equal(status(ctx).text, 'Saved on this device, not yet synced');
+  assert.equal(nib.className + ' ' + nibLook(ctx), synced, 'no change between saved and not yet synced');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -254,14 +281,16 @@ test('a draft kept twice comes forward until the writer looks at the drafts; sig
   assert.deepEqual(status(ctx), { text: 'Kept twice: ' + doc.title, needs: true, act: 'drafts' });
   await ctx.App.syncNow();
   assert.equal(status(ctx).needs, true, 'the next pass doesn\'t hide it');
-  ctx.doc.getElementById('saveStatus').click();
+  assert.equal(nibLook(ctx), 'needs');
+  ctx.doc.getElementById('saveNib').click();
   assert.equal(ctx.doc.getElementById('draftsSidebar').classList.contains('wo-hidden'), false, 'it opens the drafts');
   assert.equal(status(ctx).needs, false, 'and is calm once seen');
 
   server.user = null;
   await ctx.App.syncNow();
   assert.deepEqual(status(ctx), { text: 'Signed out: not syncing', needs: true, act: 'account' });
-  ctx.doc.getElementById('saveStatus').click();
+  assert.equal(nibLook(ctx), 'needs');
+  ctx.doc.getElementById('saveNib').click();
   assert.equal(ctx.doc.querySelector('[data-account-view="signedOut"]').classList.contains('wo-hidden'), false, 'it opens sign-in');
   await appDom.closeApp(ctx.dom);
 });
