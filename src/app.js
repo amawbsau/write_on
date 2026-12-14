@@ -16777,6 +16777,8 @@
     renderPageBlocks();
     openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
+    // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
+    document.documentElement.setAttribute('data-booted', 'true');
 
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
