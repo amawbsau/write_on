@@ -95,8 +95,12 @@ test('on a phone, the list entries and a row\'s buttons fit the sidebar, each a 
       return n.getClientRects().length > 0;
     });
     return { right: side.right, items: nodes.map(function (n) {
+      // A control drawn small by touch keeps its 44 px target as its ::after (DR9).
       var r = n.getBoundingClientRect();
-      return { label: n.getAttribute('aria-label') || n.textContent, right: r.right, height: r.height, width: r.width };
+      var hit = getComputedStyle(n, '::after');
+      var hitHeight = hit.content === 'none' ? 0 : parseFloat(hit.height) || 0;
+      var hitWidth = hit.content === 'none' ? 0 : parseFloat(hit.width) || 0;
+      return { label: n.getAttribute('aria-label') || n.textContent, right: r.right, height: Math.max(r.height, hitHeight), width: Math.max(r.width, hitWidth) };
     }) };
   });
   assert.ok(sizes.items.length >= 5, JSON.stringify(sizes));

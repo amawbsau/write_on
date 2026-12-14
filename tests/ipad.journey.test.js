@@ -120,7 +120,11 @@ function reachableControls(page, check) {
       var y = Math.min(H - 1, Math.max(0, r.top + r.height / 2));
       var top = document.elementFromPoint(x, y);
       if (!top || !(top === n || n.contains(top) || top.contains(n))) return false;
-      return bad(r, W, H);
+      // A control drawn small by touch keeps its 44 px target as an invisible ::after (DR9): its size counts.
+      var hit = getComputedStyle(n, '::after');
+      var drawn = hit.content === 'none' || hit.position !== 'absolute';
+      var size = { width: drawn ? r.width : Math.max(r.width, parseFloat(hit.width) || 0), height: drawn ? r.height : Math.max(r.height, parseFloat(hit.height) || 0) };
+      return bad({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: size.width, height: size.height }, W, H);
     }).map(function (n) {
       var r = n.getBoundingClientRect();
       return (n.id || n.className) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(',');
