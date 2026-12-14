@@ -1291,3 +1291,102 @@ test('an empty title line (a new draft, WH17) round-trips through the working .m
   var joined = Core.parseWorkingMarkdown('Some words\n#\nMore', {});
   assert.deepEqual(joined.blocks.map(function (b) { return b.type + ':' + b.variants[0]; }), ['p:Some words', 'h1:', 'p:More']);
 });
+
+// WH12b: a recorded Anthropic Messages reply from a current Claude model. With no `thinking` in the
+// request, the model thinks when the task asks for it: a `thinking` block (its text omitted) comes
+// before the text block, and the thinking counts against max_tokens. No key is real.
+var CLAUDE_THINKING_FIRST = {
+  id: 'msg_recorded',
+  type: 'message',
+  role: 'assistant',
+  model: 'claude-opus-5-5',
+  content: [
+    { type: 'thinking', thinking: '', signature: 'recorded-signature' },
+    { type: 'text', text: '{"saying":"Timber outlasts brick.","comments":[]}' }
+  ],
+  stop_reason: 'end_turn',
+  stop_details: null,
+  usage: { input_tokens: 120, output_tokens: 640 }
+};
+
+function recorded(reply) {
+  var sent = [];
+  async function transport(url, opts) {
+    sent.push({ url: url, body: JSON.parse(opts.body) });
+    return { ok: true, status: 200, text: JSON.stringify(reply) };
+  }
+  return { sent: sent, transport: transport };
+}
+
+var CLAUDE = { provider: 'anthropic', apiKey: 'test-key-not-real', model: 'claude-opus-5-5', maxTokens: 4000 };
+
+test('a Claude reply whose first block is thinking is read from its first text block (WH12b)', async function () {
+  var r = recorded(CLAUDE_THINKING_FIRST);
+  assert.equal(await Core.requestAiText(CLAUDE, 'S', 'U', r.transport), '{"saying":"Timber outlasts brick.","comments":[]}');
+  var reply = await Core.requestAiReply(CLAUDE, 'S', 'U', r.transport);
+  assert.deepEqual(reply, { text: '{"saying":"Timber outlasts brick.","comments":[]}', cutOff: false });
+  var spec = Core.buildProviderHttpCall(CLAUDE, 's', 'u');
+  assert.equal(spec.extractText({ content: [{ type: 'redacted_thinking', data: 'x' }, { type: 'text', text: 'B' }, { type: 'text', text: 'C' }] }), 'B');
+  assert.equal(spec.extractText({ content: [{ text: 'untyped, as older recordings are' }] }), 'untyped, as older recordings are');
+  assert.equal(spec.extractText({ content: [{ type: 'thinking', thinking: 'only thought' }] }), '');
+  assert.equal(spec.extractText({ content: 'not a list' }), '');
+  assert.equal(spec.extractText(null), '');
+});
+
+test('?? alternatives read a thinking-first Claude reply too (WH12b)', async function () {
+  var reply = Object.assign({}, CLAUDE_THINKING_FIRST, {
+    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '["lucid","crisp","plain"]' }]
+  });
+  var r = recorded(reply);
+  var res = await Core.requestAiAlternatives({
+    provider: 'anthropic', apiKey: 'test-key-not-real', model: 'claude-opus-5-5',
+    targetText: 'clear', surroundingText: 'A clear day.', existingOptions: ['clear']
+  }, r.transport);
+  assert.deepEqual(res.alternatives, ['lucid', 'crisp', 'plain']);
+});
+
+test('a reply cut off at its token limit says so, for every provider (WH12b)', async function () {
+  var cut = Object.assign({}, CLAUDE_THINKING_FIRST, {
+    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"saying":"Timber out' }],
+    stop_reason: 'max_tokens'
+  });
+  assert.deepEqual(await Core.requestAiReply(CLAUDE, 'S', 'U', recorded(cut).transport), { text: '{"saying":"Timber out', cutOff: true });
+  var others = [
+    [{ provider: 'openai', apiKey: 'k' }, { choices: [{ message: { content: '{"a' }, finish_reason: 'length' }] }],
+    [{ provider: 'gemini', apiKey: 'k', model: 'gemini-x' }, { candidates: [{ content: { parts: [{ text: '{"a' }] }, finishReason: 'MAX_TOKENS' }] }],
+    [{ provider: 'ollama', model: 'llama' }, { message: { content: '{"a' }, done_reason: 'length' }]
+  ];
+  for (var i = 0; i < others.length; i += 1) {
+    var got = await Core.requestAiReply(others[i][0], 'S', 'U', recorded(others[i][1]).transport);
+    assert.deepEqual(got, { text: '{"a', cutOff: true }, others[i][0].provider);
+  }
+  var whole = await Core.requestAiReply({ provider: 'openai', apiKey: 'k' }, 'S', 'U',
+    recorded({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }).transport);
+  assert.deepEqual(whole, { text: 'ok', cutOff: false });
+  assert.deepEqual(await Core.requestAiReply({ provider: 'none' }, 'S', 'U', recorded({}).transport), { text: '', cutOff: false });
+});
+
+test('a Gemini reply skips thought parts and reads its first text part (WH12b)', function () {
+  var spec = Core.buildProviderHttpCall({ provider: 'gemini', apiKey: 'k', model: 'gemini-x' }, 's', 'u');
+  var json = { candidates: [{ content: { parts: [{ thought: true, text: 'thinking aloud' }, { text: 'the answer' }] } }] };
+  assert.equal(spec.extractText(json), 'the answer');
+  assert.equal(spec.extractText({ candidates: [] }), '');
+});
+
+test('through the hosted app’s relay, a thinking-first Claude reply is read the same way (WH12b)', async function () {
+  var AiKeys = require('../src/ai-keys.js');
+  var posted = [];
+  var api = {
+    post: async function (path, body) {
+      posted.push({ path: path, body: body });
+      return { status: 200, json: { ok: true, status: 200, text: JSON.stringify(CLAUDE_THINKING_FIRST) } };
+    }
+  };
+  var params = Object.assign({}, CLAUDE, { apiKey: AiKeys.STORED });
+  var reply = await Core.requestAiReply(params, 'S', 'U', AiKeys.transport(api));
+  assert.deepEqual(reply, { text: '{"saying":"Timber outlasts brick.","comments":[]}', cutOff: false });
+  assert.equal(posted[0].path, '/api/ai/relay');
+  assert.equal(posted[0].body.provider, 'anthropic');
+  assert.equal(posted[0].body.body.max_tokens, 4000);
+  assert.equal(JSON.stringify(posted).indexOf(AiKeys.STORED), -1, 'the stand-in key is never sent');
+});

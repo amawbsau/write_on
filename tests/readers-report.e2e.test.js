@@ -186,3 +186,60 @@ test('the palette asks for a reader’s report: it opens the Lab at the fold', a
   assert.equal(asked.length, 1);
   await close(ctx);
 });
+
+// WH12b: the owner's case. A recorded Anthropic Messages reply from a current Claude model, as it
+// comes when the request leaves `thinking` out: a thinking block first, then the text. The key is a
+// stand-in; nothing reaches Anthropic.
+function claudeAnswer(ctx, text, stopReason) {
+  var asked = [];
+  var s = ctx.App.getState().settings;
+  s.provider = 'anthropic';
+  s.apiKey = 'stand-in-not-a-key';
+  s.model = 'claude-opus-5-5';
+  var reply = {
+    id: 'msg_recorded', type: 'message', role: 'assistant', model: 'claude-opus-5-5',
+    content: [{ type: 'thinking', thinking: '', signature: 'recorded' }, { type: 'text', text: text }],
+    stop_reason: stopReason || 'end_turn', stop_details: null,
+    usage: { input_tokens: 300, output_tokens: 1200 }
+  };
+  ctx.win.fetch = async function (url, init) {
+    asked.push({ url: String(url), body: JSON.parse(init.body) });
+    return { ok: true, status: 200, text: async function () { return JSON.stringify(reply); } };
+  };
+  return asked;
+}
+
+test('a Claude reply with a thinking block first shows the report (WH12b)', async function () {
+  var ctx = await open();
+  var asked = claudeAnswer(ctx, '```json\n' + ANSWER + '\n```');
+  openFold(ctx);
+  ctx.doc.getElementById('readerReportBtn').click();
+  await settle();
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(asked[0].body.max_tokens, 4000, 'room for the thinking and the report');
+  assert.ok(!ctx.doc.getElementById('readerReportBody').classList.contains('wo-hidden'));
+  assert.equal(ctx.doc.getElementById('readerReportSaying').textContent,
+    'Timber houses outlast brick ones because damp rots walls.');
+  assert.equal(ctx.doc.querySelectorAll('#readerReportList .wo-reader-item').length, 2);
+  assert.match(toasts(ctx).join(' | '), /Reader’s report: 2 comments/);
+  await close(ctx);
+});
+
+test('a Claude reply cut off at its token limit says so and leaves the report as it was (WH12b)', async function () {
+  var ctx = await open();
+  claudeAnswer(ctx, ANSWER.slice(0, 60), 'max_tokens');
+  openFold(ctx);
+  var report = await ctx.App.askReadersReport();
+  assert.equal(report, null);
+  assert.ok(ctx.doc.getElementById('readerReportBody').classList.contains('wo-hidden'));
+  var toast = toasts(ctx).join(' | ');
+  assert.match(toast, /cut off before it finished/);
+  assert.doesNotMatch(toast, /didn’t answer/);
+  assert.equal(ctx.doc.getElementById('readerReportBtn').disabled, false);
+
+  claudeAnswer(ctx, '');
+  await ctx.App.askReadersReport();
+  assert.match(toasts(ctx).join(' | '), /no text in it/);
+  await close(ctx);
+});

@@ -2705,6 +2705,32 @@
     return [];
   }
 
+  /*
+   * Reading a provider's reply (WH12b). A current Claude model may send `thinking` blocks before
+   * its text, and a Gemini model may send thought parts: the answer is the first text block or part
+   * that isn't thinking. A reply that stopped at its token limit is cut off: its text is unfinished.
+   */
+  function isClaudeText(block) {
+    return typeof block.text === 'string' && (!block.type || block.type === 'text');
+  }
+
+  function isGeminiAnswer(part) {
+    return typeof part.text === 'string' && !part.thought;
+  }
+
+  function firstText(blocks, isAnswer) {
+    var hit = (Array.isArray(blocks) ? blocks : []).filter(function (b) { return b && isAnswer(b); })[0];
+    return hit ? hit.text : '';
+  }
+
+  function firstChoice(json) {
+    return json && Array.isArray(json.choices) ? json.choices[0] : null;
+  }
+
+  function firstCandidate(json) {
+    return json && Array.isArray(json.candidates) ? json.candidates[0] : null;
+  }
+
   function buildProviderHttpCall(cfg, systemPrompt, userPrompt) {
     var provider = (cfg && cfg.provider) || 'none';
     var apiKey = (cfg && cfg.apiKey) || '';
@@ -2731,7 +2757,10 @@
           })
         },
         extractText: function (json) {
-          return json && Array.isArray(json.content) && json.content[0] ? json.content[0].text : '';
+          return firstText(json && json.content, isClaudeText);
+        },
+        cutOff: function (json) {
+          return Boolean(json) && json.stop_reason === 'max_tokens';
         }
       };
     }
@@ -2756,9 +2785,12 @@
           })
         },
         extractText: function (json) {
-          return json && json.choices && json.choices[0] && json.choices[0].message
-            ? json.choices[0].message.content
-            : '';
+          var choice = firstChoice(json);
+          return choice && choice.message ? choice.message.content : '';
+        },
+        cutOff: function (json) {
+          var choice = firstChoice(json);
+          return Boolean(choice) && choice.finish_reason === 'length';
         }
       };
     }
@@ -2780,14 +2812,12 @@
           })
         },
         extractText: function (json) {
-          return json &&
-            json.candidates &&
-            json.candidates[0] &&
-            json.candidates[0].content &&
-            json.candidates[0].content.parts &&
-            json.candidates[0].content.parts[0]
-            ? json.candidates[0].content.parts[0].text
-            : '';
+          var cand = firstCandidate(json);
+          return firstText(cand && cand.content && cand.content.parts, isGeminiAnswer);
+        },
+        cutOff: function (json) {
+          var cand = firstCandidate(json);
+          return Boolean(cand) && cand.finishReason === 'MAX_TOKENS';
         }
       };
     }
@@ -2811,6 +2841,9 @@
         },
         extractText: function (json) {
           return json && json.message ? json.message.content : '';
+        },
+        cutOff: function (json) {
+          return Boolean(json) && json.done_reason === 'length';
         }
       };
     }
@@ -2865,6 +2898,17 @@
     return candidates;
   }
 
+  /** A provider's reply as the callers read it: its JSON, its text, the model, whether it was cut off. */
+  function readReply(spec, text) {
+    var json = JSON.parse(text);
+    return {
+      parsedJson: json,
+      contentText: spec.extractText(json),
+      usedModel: spec.resolvedModel,
+      cutOff: spec.cutOff(json)
+    };
+  }
+
   async function executeProviderCall(params, systemPrompt, userPrompt, transportFn) {
     var p = params || {};
     var provider = p.provider || 'none';
@@ -2879,14 +2923,7 @@
     var transport = transportFn || defaultTransport;
     var res = await transport(reqSpec.url, reqSpec.options);
 
-    if (res && res.ok) {
-      var parsedOk = JSON.parse(res.text);
-      return {
-        parsedJson: parsedOk,
-        contentText: reqSpec.extractText(parsedOk),
-        usedModel: reqSpec.resolvedModel
-      };
-    }
+    if (res && res.ok) return readReply(reqSpec, res.text);
 
     if (res && res.status === 404) {
       var liveModels = [];
@@ -2906,12 +2943,7 @@
         var retryRes = await transport(retrySpec.url, retrySpec.options);
         if (retryRes && retryRes.ok) {
           MODEL_RECOVERY_CACHE[cacheKey] = retrySpec.resolvedModel;
-          var parsedRetry = JSON.parse(retryRes.text);
-          return {
-            parsedJson: parsedRetry,
-            contentText: retrySpec.extractText(parsedRetry),
-            usedModel: retrySpec.resolvedModel
-          };
+          return readReply(retrySpec, retryRes.text);
         }
       }
 
@@ -3127,10 +3159,19 @@
    * (the starter's "Ask AI for three more", K6b). With no provider or key, nothing is sent: ''.
    */
   async function requestAiText(params, systemPrompt, userPrompt, transportFn) {
+    return (await requestAiReply(params, systemPrompt, userPrompt, transportFn)).text;
+  }
+
+  /**
+   * The provider's reply as { text, cutOff } (WH12b): `cutOff` when it stopped at its token limit,
+   * so its text is unfinished. With no provider or key, nothing is sent: { text: '', cutOff: false }.
+   */
+  async function requestAiReply(params, systemPrompt, userPrompt, transportFn) {
     var p = params || {};
-    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) return '';
+    var none = { text: '', cutOff: false };
+    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) return none;
     var execRes = await executeProviderCall(p, systemPrompt, userPrompt, transportFn);
-    return execRes ? String(execRes.contentText || '') : '';
+    return execRes ? { text: String(execRes.contentText || ''), cutOff: execRes.cutOff } : none;
   }
 
   async function requestAiTrims(params, transportFn) {
@@ -3264,6 +3305,7 @@
     requestAiAlternatives: requestAiAlternatives,
     requestAiTrims: requestAiTrims,
     requestAiText: requestAiText,
+    requestAiReply: requestAiReply,
     LAB_GUIDE_LENSES: Guides ? Guides.LAB_GUIDE_LENSES : [],
     STYLE_GUIDES: Guides ? Guides.STYLE_GUIDES : [],
     needsIndefiniteAn: function (phrase) {

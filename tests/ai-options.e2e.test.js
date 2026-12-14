@@ -261,3 +261,32 @@ test('a provider that fails leaves the report as it was and says so', async func
     await appDom.closeApp(ctx.dom);
   }
 });
+
+test('a sceptic’s objections from a Claude reply with a thinking block first are shown; a cut-off one says so (WH12b)', async function () {
+  var ctx = open(ON);
+  try {
+    var s = ctx.App.getState().settings;
+    s.provider = 'anthropic';
+    s.apiKey = 'stand-in-not-a-key';
+    s.model = 'claude-opus-5-5';
+    var stop = 'end_turn';
+    var sent = [];
+    ctx.win.fetch = async function (url, init) {
+      sent.push(JSON.parse(init.body));
+      var reply = { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: stop === 'end_turn' ? REPORT : REPORT.slice(0, 40) }], stop_reason: stop };
+      return { ok: true, status: 200, text: async function () { return JSON.stringify(reply); } };
+    };
+    ctx.App.toggleLabDrawer(true);
+    var report = await ctx.App.askAiReader('sceptic');
+    assert.equal(report.comments.length, 1);
+    assert.equal(sent[0].max_tokens, 4000);
+    assert.equal(byId(ctx, 'aiReadersSaying').textContent, 'I doubt it is really the best.');
+
+    stop = 'max_tokens';
+    assert.equal(await ctx.App.askAiReader('sceptic'), null);
+    assert.match(toasts(ctx), /cut off before it finished/);
+    assert.equal(byId(ctx, 'aiReadersSaying').textContent, 'I doubt it is really the best.', 'the report is as it was');
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+});

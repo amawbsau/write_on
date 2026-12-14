@@ -117,3 +117,30 @@ test('missing parts are read as empty: no paragraphs, no comments, a comment tha
   var res = Report.pin({ saying: 'Says.', comments: [null, { quote: 'x', comment: 'y' }] });
   assert.deepEqual(plain(res), { saying: 'Says.', comments: [], unfound: 1, wordingCut: 0 });
 });
+
+test('a reply is read as a report, or says why it can’t be: cut off, no text, not a report (WH12b)', function () {
+  var good = '```json\n{"saying":"Timber lasts.","comments":[]}\n```';
+  assert.deepEqual(Report.read({ text: good, cutOff: false }), { body: { saying: 'Timber lasts.', comments: [] }, why: '' });
+  var prose = 'Here is my report:\n{"saying":"Timber lasts.","comments":[]}\nI hope it helps.';
+  assert.equal(Report.read({ text: prose, cutOff: false }).body.saying, 'Timber lasts.');
+
+  var cut = Report.read({ text: '{"saying":"Timber la', cutOff: true });
+  assert.equal(cut.body, null);
+  assert.match(cut.why, /cut off/i);
+
+  var empty = Report.read({ text: '  ', cutOff: false });
+  assert.equal(empty.body, null);
+  assert.match(empty.why, /no text/i);
+
+  var odd = Report.read({ text: 'I cannot help with that.', cutOff: false });
+  assert.equal(odd.body, null);
+  assert.match(odd.why, /no report/i);
+
+  assert.match(Report.read(null).why, /no text/i);
+});
+
+test('a whole report read from a reply that was also cut off is still shown (WH12b)', function () {
+  var read = Report.read({ text: '{"saying":"Timber lasts.","comments":[]}', cutOff: true });
+  assert.equal(read.body.saying, 'Timber lasts.');
+  assert.equal(read.why, '');
+});
