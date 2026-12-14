@@ -26874,7 +26874,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 /*
  * Write_On Writing log
  * Words written per day and per draft, by the author's local date (slice K1 of the Keep writing
- * stream, issue #26). It stays on the device and is never sent. "Words written" is the words added
+ * stream, issue #26). It stays on the device; on the hosted app, signed in, a copy also goes to the
+ * account and every device's are added up where they're shown (W12b, src/log-sync.js). "Words written" is the words added
  * in an edit, not the draft's length: a paste counts, and cutting text never takes words back off
  * the day. The daily goal, its bar and its once-a-day confetti read from it. Each day also keeps its
  * sprints (slice K3): { minutes, words, endedAt }. `recapShown` is the day the weekly recap was last
@@ -30996,6 +30997,181 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On log sync
+ * The writing log added up across devices (issue #23, W12b; docs/adr/0017). Signed in on the hosted
+ * app, each device keeps writing only its own log (src/writing-log.js), as before, and sends it to
+ * the account under a random device id (PUT /api/writing-log); it reads every device's
+ * (GET /api/writing-log) and shows them added up: per day the words and each draft's words summed,
+ * the sprints of every device, the goal stamped by the device that saved last (this one counting as
+ * the latest), and the latest day the goal was celebrated and the recap shown. Since a device only
+ * ever sends its own part, nothing is counted twice. Draft ids are this device's; what is sent uses
+ * the server's (from the sync book), and a draft not yet synced keeps only its words in the day's
+ * total. The offline page, the desktop app and the iPad builds never use this.
+ * Pure: the page passes in the API client (WriteOnAccount.client).
+ */
+(function (root) {
+  'use strict';
+
+  var ROUTE = '/api/writing-log';
+  var DEVICE_KEY = 'writeon_device_v1';
+  var KEEP_DAYS = 400; // server/lib/writing-logs.js
+  var MAX_DRAFTS = 200;
+  var MAX_SPRINTS = 100;
+  var DEVICE = /^[a-z0-9]{16}$/;
+  var LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+  var NOTE = 'Words written today, in any draft: what you add counts, and cutting never takes words back off.';
+  var HERE = NOTE + ' Kept on this device only.';
+  var ADDED_UP = NOTE + ' Signed in, the words you write are added up across every device you sign in on.';
+
+  /** This device's id: the one kept here, or a new one from 16 random bytes. Nothing personal. */
+  function deviceId(stored, bytes) {
+    if (typeof stored === 'string' && DEVICE.test(stored)) return stored;
+    return Array.prototype.map.call(bytes, function (b) { return LETTERS[b % LETTERS.length]; }).join('');
+  }
+
+  /** From a sync book ({ map: { localId: { id } } }): this device's draft ids to the server's. */
+  function mapOf(book) {
+    var out = {};
+    var map = (book && book.map) || {};
+    Object.keys(map).forEach(function (localId) { out[localId] = map[localId].id; });
+    return out;
+  }
+
+  function invert(map) {
+    var out = {};
+    Object.keys(map).forEach(function (k) { out[map[k]] = k; });
+    return out;
+  }
+
+  /** A day's per-draft words under other ids: `keep` says whether an id with no new name stays. */
+  function relabel(drafts, names, keep) {
+    var out = {};
+    Object.keys(drafts).forEach(function (id) {
+      var name = names[id] || (keep ? id : null);
+      if (name) out[name] = (out[name] || 0) + drafts[id];
+    });
+    return out;
+  }
+
+  function withRecap(next, log) {
+    if (log.recapShown) next.recapShown = log.recapShown;
+    return next;
+  }
+
+  /** A log with each day changed by `change(day)`, keeping the rest. */
+  function eachDay(log, keys, change) {
+    var days = {};
+    keys.forEach(function (key) { days[key] = change(log.days[key]); });
+    return withRecap({ days: days, celebrated: log.celebrated }, log);
+  }
+
+  function capped(drafts) {
+    var out = {};
+    Object.keys(drafts).slice(0, MAX_DRAFTS).forEach(function (id) { out[id] = drafts[id]; });
+    return out;
+  }
+
+  function sentDay(day, map) {
+    var out = Object.assign({}, day, { drafts: capped(relabel(day.drafts, map, false)) });
+    if (day.sprints) out.sprints = day.sprints.slice(-MAX_SPRINTS);
+    return out;
+  }
+
+  /** This device's log as sent: its last 400 days, with the server's draft ids. */
+  function outgoing(log, map) {
+    var keys = Object.keys(log.days).sort().slice(-KEEP_DAYS);
+    return eachDay(log, keys, function (day) { return sentDay(day, map); });
+  }
+
+  /** Every other device's log from the account, with this device's draft ids where it has them. */
+  function incoming(devices, me, map) {
+    var names = invert(map);
+    return devices.filter(function (d) { return d.device !== me; }).map(function (d) {
+      var log = eachDay(d.log, Object.keys(d.log.days), function (day) {
+        return Object.assign({}, day, { drafts: relabel(day.drafts, names, true) });
+      });
+      return { device: d.device, log: log, updatedAt: d.updatedAt };
+    });
+  }
+
+  /** The other devices' logs, one each (its latest), the least recently saved first. */
+  function latestEach(others) {
+    var by = {};
+    others.forEach(function (d) {
+      if (!by[d.device] || by[d.device].updatedAt < d.updatedAt) by[d.device] = d;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.updatedAt - b.updatedAt; });
+  }
+
+  function addDay(into, day) {
+    var out = { words: (into ? into.words : 0) + day.words, drafts: relabel(day.drafts, {}, true) };
+    var before = into ? into.drafts : {};
+    Object.keys(before).forEach(function (id) { out.drafts[id] = (out.drafts[id] || 0) + before[id]; });
+    var sprints = ((into && into.sprints) || []).concat(day.sprints || []);
+    if (sprints.length) out.sprints = sprints.sort(function (a, b) { return a.endedAt - b.endedAt; });
+    var goal = day.goal !== undefined ? day.goal : into && into.goal;
+    if (goal !== undefined) out.goal = goal;
+    return out;
+  }
+
+  function later(a, b) {
+    return (b || '') > (a || '') ? b : a;
+  }
+
+  /** The log the page shows: this device's and every other's added up. This device's is untouched. */
+  function merge(own, others) {
+    var logs = latestEach(others).map(function (d) { return d.log; }).concat([own]);
+    var out = { days: {}, celebrated: '' };
+    logs.forEach(function (log) {
+      Object.keys(log.days).forEach(function (key) { out.days[key] = addDay(out.days[key], log.days[key]); });
+      out.celebrated = later(out.celebrated, log.celebrated);
+      if (log.recapShown) out.recapShown = later(out.recapShown, log.recapShown);
+    });
+    return out;
+  }
+
+  function answer(result, field) {
+    var json = result.json;
+    if (result.status !== 200 || !json || !(field in json)) return { ok: false, status: result.status };
+    return { ok: true, devices: json.devices || null };
+  }
+
+  /** Every device's log: { ok: true, devices: [{ device, log, updatedAt }] }, or { ok: false, status }. */
+  function read(api) {
+    return api.get(ROUTE).then(function (r) { return answer(r, 'devices'); });
+  }
+
+  /** Sends this device's log, replacing what the account holds for it. */
+  function save(api, device, log) {
+    return api.put(ROUTE, { device: device, log: log }).then(function (r) { return answer(r, 'log'); });
+  }
+
+  /** The daily goal's note: signed in on the hosted app, today's words are added up across devices. */
+  function goalNote(signedIn) {
+    return signedIn ? ADDED_UP : HERE;
+  }
+
+  var WriteOnLogSync = {
+    DEVICE_KEY: DEVICE_KEY,
+    deviceId: deviceId,
+    mapOf: mapOf,
+    outgoing: outgoing,
+    incoming: incoming,
+    merge: merge,
+    read: read,
+    save: save,
+    goalNote: goalNote
+  };
+
+  root.WriteOnLogSync = WriteOnLogSync;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnLogSync;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On storage words
  * Where drafts and keys are kept, said truly for each way the app runs (slice DR3, issue #21;
  * the design review's findings 1 and 10). Opened as a file, as the iPad's build or in the desktop
@@ -31892,6 +32068,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
   var Milestones = globalThis.WriteOnMilestones;
+  var LogSync = globalThis.WriteOnLogSync;
   var LeftOff = globalThis.WriteOnLeftOff;
   var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
@@ -32001,6 +32178,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       reviewPen: 'red'
     },
     writingLog: WritingLog.empty(),
+    // The hosted app, signed in (W12b): the other devices' logs, added to this one's where it's shown.
+    otherLogs: [],
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
     // Margin notes by hand (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
@@ -32585,6 +32764,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
   }
 
+  /** The log shown: this device's, with every other signed-in device's added up (W12b; src/log-sync.js). */
+  function shownLog(own) {
+    var log = own || state.writingLog;
+    return state.otherLogs.length ? LogSync.merge(log, state.otherLogs) : log;
+  }
+
   /** Add the words just written to today, then move the bar and, once a day, celebrate the goal. */
   function logWordsWritten(docId, words) {
     var now = new Date();
@@ -32593,7 +32778,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (next === state.writingLog) return;
     if (state.sprint) state.sprint = Sprints.addWords(state.sprint, words);
     state.writingLog = next;
-    if (state.settings.goalConfetti && WritingLog.dueCelebration(next, state.settings.dailyGoal, now)) {
+    if (state.settings.goalConfetti && WritingLog.dueCelebration(shownLog(next), state.settings.dailyGoal, now)) {
       state.writingLog = WritingLog.celebrate(next, now);
       showConfetti();
     }
@@ -32609,7 +32794,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var shown = goal > 0 && state.settings.goalBar;
     bar.classList.toggle('wo-hidden', !shown);
     if (!shown) return;
-    var words = WritingLog.wordsOn(state.writingLog, new Date());
+    var words = WritingLog.wordsOn(shownLog(), new Date());
     var shownWords = Math.min(words, goal);
     bar.setAttribute('aria-valuemax', String(goal));
     bar.setAttribute('aria-valuenow', String(shownWords));
@@ -32688,7 +32873,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** One day of the grid: its number, its mark, whether it rested, was frozen or is today, and its milestones. */
-  function chainDayCell(day, h, todayKey, marks) {
+  function chainDayCell(day, h, todayKey, marks, log) {
     var td = document.createElement('td');
     var info = h.days[day.key] || { mark: '', rest: false, frozen: false };
     var dayOfWeek = new Date(day.key + 'T12:00:00').getDay();
@@ -32703,7 +32888,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     span.classList.toggle('wo-chain-frozen', info.frozen);
     span.classList.toggle('wo-chain-today', day.key === todayKey);
     if (day.key === todayKey) span.setAttribute('aria-current', 'date');
-    var label = WritingChain.describe(day.key, state.writingLog.days[day.key], { rest: rest, frozen: info.frozen });
+    var label = WritingChain.describe(day.key, log.days[day.key], { rest: rest, frozen: info.frozen });
     var milestones = Milestones.describeMarks(marks[day.key], draftTitle);
     span.classList.toggle('wo-chain-milestone', Boolean(milestones));
     span.setAttribute('aria-label', milestones ? label + ' ' + milestones : label);
@@ -32714,7 +32899,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   function renderChainCalendar() {
     var now = new Date();
-    var h = WritingChain.history(state.writingLog, WritingChain.options(state.settings), now);
+    var log = shownLog();
+    var h = WritingChain.history(log, WritingChain.options(state.settings), now);
     el('chainSummary').textContent = WritingChain.summary(h);
     el('chainMonthTitle').textContent = WritingChain.monthTitle(chainMonth.year, chainMonth.month);
     var grid = el('chainGrid');
@@ -32722,11 +32908,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var body = grid.tBodies[0];
     body.replaceChildren();
     var todayKey = WritingLog.dayKey(now);
-    var marks = state.settings.milestones ? Milestones.marks(state.writingLog, h) : {};
+    var marks = state.settings.milestones ? Milestones.marks(log, h) : {};
     el('chainMilestoneLegend').classList.toggle('wo-hidden', !state.settings.milestones);
     WritingChain.monthGrid(chainMonth.year, chainMonth.month).forEach(function (week) {
       var row = document.createElement('tr');
-      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey, marks)); });
+      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey, marks, log)); });
       body.appendChild(row);
     });
   }
@@ -32920,8 +33106,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (!state.settings.weeklyRecap) return;
     var now = new Date();
     loadWritingLog(); // another window may have shown it since
-    if (!Milestones.recapDue(state.writingLog, now)) return;
-    var recap = Milestones.recap(state.writingLog, now);
+    if (!Milestones.recapDue(shownLog(), now)) return;
+    var recap = Milestones.recap(shownLog(), now);
     if (!recap) return;
     state.writingLog = WritingLog.recapShown(state.writingLog, now);
     saveWritingLog();
@@ -48542,6 +48728,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
       return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
     }).then(function (run) {
+      return run.status === 'ok' && account.user === user ? syncWritingLog(user, run) : run;
+    }).then(function (run) {
       if (account.user === user) afterSyncPass(run);
       sync.running = null;
       if (!sync.again) return run;
@@ -49031,6 +49219,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var text = GoalsSync.note(Boolean(account.hosted && account.user), goalsSync.note);
     el('goalsAccountNote').textContent = text;
     el('goalsAccountNote').classList.toggle('wo-hidden', !text);
+    el('settingDailyGoalNote').textContent = LogSync.goalNote(Boolean(account.hosted && account.user));
   }
 
   /** Follows sign-in and sign-out (from renderAccountButton): the account's goals are read, or forgotten. */
@@ -49040,6 +49229,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       clearTimeout(goalsSync.timer);
       goalsSync = { userId: userId, loaded: false, known: null, timer: null, note: '' };
       if (userId) state.goalsReady = loadGoals(userId);
+      forgetOtherLogs();
     }
     renderGoalsAccountNote();
   }
@@ -49093,6 +49283,74 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (!goalsSync || !goalsFollowed() || GoalsSync.same(state.settings, goalsSync.known)) return;
     clearTimeout(goalsSync.timer);
     goalsSync.timer = setTimeout(sendGoals, GOALS_SEND_MS);
+  }
+
+  /*
+   * The hosted app: the writing log added up across devices (issue #23, W12b; docs/adr/0017; logic
+   * in src/log-sync.js). In each sync pass, signed in, this device sends its own log (only when it
+   * changed) under a random device id kept here, then reads every device's; the goal bar, confetti,
+   * chain calendar, milestones and recap show them added up (shownLog). This device still writes
+   * only its own log, so nothing is counted twice. A failure leaves the last logs read in place.
+   * Signed out, opened as a file, as the desktop app or the iPad's build, nothing here runs.
+   * ------------------------------------------------------------------------*/
+
+  var logSync = { sent: null };
+
+  function randomBytes(n) {
+    var bytes = new Uint8Array(n);
+    if (globalThis.crypto && globalThis.crypto.getRandomValues) return globalThis.crypto.getRandomValues(bytes);
+    return bytes.map(function () { return Math.floor(Math.random() * 256); });
+  }
+
+  function deviceId() {
+    var stored = null;
+    try {
+      stored = localStorage.getItem(LogSync.DEVICE_KEY);
+    } catch (_) {
+      // a new id this time; the account keeps the old one's log, still counted
+    }
+    var id = LogSync.deviceId(stored, randomBytes(16));
+    if (id !== stored) {
+      try { localStorage.setItem(LogSync.DEVICE_KEY, id); } catch (_) { /* as above */ }
+    }
+    return id;
+  }
+
+  /** Signed out or another account: only this device's words are shown again. */
+  function forgetOtherLogs() {
+    logSync = { sent: null };
+    if (!state.otherLogs.length) return;
+    state.otherLogs = [];
+    renderGoalBar();
+  }
+
+  function sendWritingLog(device, map) {
+    loadWritingLog(); // another window may have written since
+    var out = LogSync.outgoing(state.writingLog, map);
+    var text = JSON.stringify(out);
+    if (!Object.keys(out.days).length || text === logSync.sent) return Promise.resolve();
+    return LogSync.save(account.api, device, out).then(function (r) {
+      if (r.ok) logSync.sent = text;
+    });
+  }
+
+  function takeOtherLogs(devices, device, map) {
+    state.otherLogs = LogSync.incoming(devices, device, map).map(function (d) {
+      return Object.assign({}, d, { log: WritingLog.parse(JSON.stringify(d.log)) });
+    });
+    renderGoalBar();
+  }
+
+  /** After the drafts and shelves: this device's log up, every device's down. The pass's status stays. */
+  function syncWritingLog(user, run) {
+    var device = deviceId();
+    var map = LogSync.mapOf(Sync.book(syncBooks(), user.id));
+    return sendWritingLog(device, map).then(function () {
+      return LogSync.read(account.api);
+    }).then(function (r) {
+      if (r.ok && account.user === user) takeOtherLogs(r.devices, device, map);
+      return run;
+    });
   }
 
   function storeAiKey() {
@@ -49484,6 +49742,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
     getWritingLog: function () { return state.writingLog; },
+    getShownLog: function () { return shownLog(); },
     syncNow: syncNow,
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());

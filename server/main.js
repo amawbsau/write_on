@@ -29,6 +29,8 @@ var createAiChoice = require('./lib/ai-choice.js').createAiChoice;
 var aiChoiceRoutes = require('./lib/ai-choice-routes.js').aiChoiceRoutes;
 var createGoals = require('./lib/goals.js').createGoals;
 var goalsRoutes = require('./lib/goals-routes.js').goalsRoutes;
+var createWritingLogs = require('./lib/writing-logs.js').createWritingLogs;
+var writingLogsRoutes = require('./lib/writing-logs-routes.js').writingLogsRoutes;
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
@@ -42,6 +44,8 @@ var AI_RELAY_LIMIT = { max: 30, windowMs: 60000 };
 var AI_CHOICE_LIMIT = { max: 30, windowMs: 60000 };
 // Goals & habits kept with the account, per person: thirty changes a minute.
 var GOALS_LIMIT = { max: 30, windowMs: 60000 };
+// Each device's writing log kept with the account, per person: thirty saves a minute.
+var WRITING_LOG_LIMIT = { max: 30, windowMs: 60000 };
 // PDF from LaTeX, per person: six compiles a minute; each may take a CPU for thirty seconds.
 var PDF_LIMIT = { max: 6, windowMs: 60000 };
 
@@ -61,6 +65,7 @@ function routesFor(config, store, log, opts) {
   var shelves = createShelves({ db: store, keys: draftKeys });
   var aiChoice = createAiChoice({ db: store });
   var goals = createGoals({ db: store, keys: draftKeys });
+  var writingLogs = createWritingLogs({ db: store, keys: draftKeys });
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
   return combine([authRoutes({
@@ -70,9 +75,10 @@ function routesFor(config, store, log, opts) {
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
-  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, log: log }), sessions: sessions }),
+  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, log: log }), sessions: sessions }),
   aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice || AI_CHOICE_LIMIT) }),
   goalsRoutes({ goals: goals, sessions: sessions, limit: createRateLimiter(limits.goals || GOALS_LIMIT) }),
+  writingLogsRoutes({ writingLogs: writingLogs, sessions: sessions, limit: createRateLimiter(limits.writingLog || WRITING_LOG_LIMIT) }),
   aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
     limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) }),
@@ -121,4 +127,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT, AI_CHOICE_LIMIT: AI_CHOICE_LIMIT, GOALS_LIMIT: GOALS_LIMIT, PDF_LIMIT: PDF_LIMIT };
+module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT, AI_CHOICE_LIMIT: AI_CHOICE_LIMIT, GOALS_LIMIT: GOALS_LIMIT, WRITING_LOG_LIMIT: WRITING_LOG_LIMIT, PDF_LIMIT: PDF_LIMIT };
