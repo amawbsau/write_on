@@ -13,6 +13,8 @@
 // all null when none is kept); only the hosted page's providers and nothing but those two fields.
 // Goals & habits (W12a): `goals` is the account's record ({ goals, updatedAt }, both null when none
 // is kept); a save takes `{ goals }` with only the goals' fields (server/README.md, "Goals & habits").
+// The writing log (W12b): `writingLogs` holds each device's { device, log, updatedAt } by device id;
+// a save replaces that device's alone (server/README.md, "The writing log").
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -35,6 +37,7 @@ function fakeServer(user) {
   s.shelves = { shelves: null, head: null, updatedAt: null };
   s.aiChoice = { provider: null, model: null, updatedAt: null };
   s.goals = { goals: null, updatedAt: null };
+  s.writingLogs = {};
   s.save = function (body) {
     var d = s.drafts[body.id];
     if (body.id && !d) return [404, { error: 'not_found' }];
@@ -119,6 +122,18 @@ function fakeServer(user) {
       if (bad) return [400, { error: 'bad_goals' }];
       s.goals = { goals: JSON.parse(JSON.stringify(goals)), updatedAt: s.clock };
       return [200, JSON.parse(JSON.stringify(s.goals))];
+    },
+    'GET /api/writing-log': function () {
+      var devices = Object.keys(s.writingLogs).map(function (k) { return s.writingLogs[k]; });
+      return [200, JSON.parse(JSON.stringify({ devices: devices.sort(function (a, b) { return a.updatedAt - b.updatedAt; }) }))];
+    },
+    'PUT /api/writing-log': function (body) {
+      var bad = Object.keys(body).sort().join() !== 'device,log' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.device) ||
+        !body.log || typeof body.log.days !== 'object' || typeof body.log.celebrated !== 'string';
+      if (bad) return [400, { error: 'bad_log' }];
+      s.next += 1;
+      s.writingLogs[body.device] = { device: body.device, log: JSON.parse(JSON.stringify(body.log)), updatedAt: s.clock + s.next };
+      return [200, JSON.parse(JSON.stringify(s.writingLogs[body.device]))];
     },
     'GET /api/ai-keys': function () {
       return [200, { keys: Object.keys(s.aiKeys).sort().map(function (p) { return { provider: p, savedAt: s.aiKeys[p].savedAt }; }) }];

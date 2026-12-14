@@ -199,6 +199,34 @@ or `null` when none) and deleted with the account. Tests named `security: ...` i
 `test/goals-routes.test.js` hold that one person never reads or changes another's, and that
 nothing else is taken or kept.
 
+## The writing log
+
+Each signed-in device's writing log (issue #23, W12b;
+[ADR 0017](../docs/adr/0017-goals-follow-the-account.md)): the words it wrote per day and per
+draft, its sprints and each day's goal, as the page keeps it (`src/writing-log.js`). Every device
+sends only its own log, under a random device id it keeps; the page adds every device's up, so the
+goal bar, confetti, chain calendar, milestones and weekly recap count the words written on all of
+them. Nothing is added up on the server. Both routes need a session and reach only the signed-in
+person's own logs.
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/writing-log` | | `{ devices: [{ device, log, updatedAt }] }`, the least recently saved first; `[]` before the first save |
+| `PUT /api/writing-log` | `{ device, log }` | `{ device, log, updatedAt }`: that device's log, replaced; the others are kept |
+
+`device` is 8 to 64 letters, digits, `-` or `_`. `log` is `{ days, celebrated, recapShown? }`:
+`days` maps at most 400 dates (`YYYY-MM-DD`) to `{ words, drafts, sprints?, goal? }`, where
+`words` is a whole number, `drafts` maps at most 200 of the server's draft ids to whole numbers of
+words (1 or more), `sprints` is at most 100 `{ minutes (1 to 45), words, endedAt }` and `goal` is
+0 to 100,000; `celebrated` is a date or `''` and `recapShown` a date. Anything else is 400
+`bad_log` (400 `bad_device` for the id). A hundred devices a person at most (409
+`too_many_devices` for one more); a device not seen for a long time stays counted. Thirty saves a
+minute per person (429 `too_many_requests` with `Retry-After`); reading isn't limited. Sealed at
+rest under `WRITE_ON_DRAFT_KEYS`, bound to its owner and device; resealed by `rekey.js`, in the
+export as `writingLog` (the devices' list, `[]` when none) and deleted with the account. Tests named
+`security: ...` in `test/writing-logs-routes.test.js` hold that one person never reads or changes
+another's, and that nothing else is taken or kept.
+
 ## Account and admin
 
 Every route needs a session and reaches only the signed-in person's own account; the invitation
@@ -210,7 +238,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null` |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]` |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
@@ -422,7 +450,7 @@ Deploying, the nightly schedule and off-site copies are in
    under the new key; old ones still open under theirs, by the key id on each row.
 2. Reseal the old rows: `node server/rekey.js` with the same settings. It works in batches of 500,
    each its own transaction, so it can be stopped and run again; it prints how many versions,
-   sets of shelves and sets of goals it resealed.
+   sets of shelves, sets of goals and writing logs it resealed.
 3. Once it reports none left under an older key, drop the old key from the setting and restart.
    Keep the old key with the backups made before the rotation, which still need it.
 

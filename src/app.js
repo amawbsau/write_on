@@ -50,6 +50,7 @@
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
   var Milestones = globalThis.WriteOnMilestones;
+  var LogSync = globalThis.WriteOnLogSync;
   var LeftOff = globalThis.WriteOnLeftOff;
   var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
@@ -159,6 +160,8 @@
       reviewPen: 'red'
     },
     writingLog: WritingLog.empty(),
+    // The hosted app, signed in (W12b): the other devices' logs, added to this one's where it's shown.
+    otherLogs: [],
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
     // Margin notes by hand (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
@@ -743,6 +746,12 @@
     }
   }
 
+  /** The log shown: this device's, with every other signed-in device's added up (W12b; src/log-sync.js). */
+  function shownLog(own) {
+    var log = own || state.writingLog;
+    return state.otherLogs.length ? LogSync.merge(log, state.otherLogs) : log;
+  }
+
   /** Add the words just written to today, then move the bar and, once a day, celebrate the goal. */
   function logWordsWritten(docId, words) {
     var now = new Date();
@@ -751,7 +760,7 @@
     if (next === state.writingLog) return;
     if (state.sprint) state.sprint = Sprints.addWords(state.sprint, words);
     state.writingLog = next;
-    if (state.settings.goalConfetti && WritingLog.dueCelebration(next, state.settings.dailyGoal, now)) {
+    if (state.settings.goalConfetti && WritingLog.dueCelebration(shownLog(next), state.settings.dailyGoal, now)) {
       state.writingLog = WritingLog.celebrate(next, now);
       showConfetti();
     }
@@ -767,7 +776,7 @@
     var shown = goal > 0 && state.settings.goalBar;
     bar.classList.toggle('wo-hidden', !shown);
     if (!shown) return;
-    var words = WritingLog.wordsOn(state.writingLog, new Date());
+    var words = WritingLog.wordsOn(shownLog(), new Date());
     var shownWords = Math.min(words, goal);
     bar.setAttribute('aria-valuemax', String(goal));
     bar.setAttribute('aria-valuenow', String(shownWords));
@@ -846,7 +855,7 @@
   }
 
   /** One day of the grid: its number, its mark, whether it rested, was frozen or is today, and its milestones. */
-  function chainDayCell(day, h, todayKey, marks) {
+  function chainDayCell(day, h, todayKey, marks, log) {
     var td = document.createElement('td');
     var info = h.days[day.key] || { mark: '', rest: false, frozen: false };
     var dayOfWeek = new Date(day.key + 'T12:00:00').getDay();
@@ -861,7 +870,7 @@
     span.classList.toggle('wo-chain-frozen', info.frozen);
     span.classList.toggle('wo-chain-today', day.key === todayKey);
     if (day.key === todayKey) span.setAttribute('aria-current', 'date');
-    var label = WritingChain.describe(day.key, state.writingLog.days[day.key], { rest: rest, frozen: info.frozen });
+    var label = WritingChain.describe(day.key, log.days[day.key], { rest: rest, frozen: info.frozen });
     var milestones = Milestones.describeMarks(marks[day.key], draftTitle);
     span.classList.toggle('wo-chain-milestone', Boolean(milestones));
     span.setAttribute('aria-label', milestones ? label + ' ' + milestones : label);
@@ -872,7 +881,8 @@
 
   function renderChainCalendar() {
     var now = new Date();
-    var h = WritingChain.history(state.writingLog, WritingChain.options(state.settings), now);
+    var log = shownLog();
+    var h = WritingChain.history(log, WritingChain.options(state.settings), now);
     el('chainSummary').textContent = WritingChain.summary(h);
     el('chainMonthTitle').textContent = WritingChain.monthTitle(chainMonth.year, chainMonth.month);
     var grid = el('chainGrid');
@@ -880,11 +890,11 @@
     var body = grid.tBodies[0];
     body.replaceChildren();
     var todayKey = WritingLog.dayKey(now);
-    var marks = state.settings.milestones ? Milestones.marks(state.writingLog, h) : {};
+    var marks = state.settings.milestones ? Milestones.marks(log, h) : {};
     el('chainMilestoneLegend').classList.toggle('wo-hidden', !state.settings.milestones);
     WritingChain.monthGrid(chainMonth.year, chainMonth.month).forEach(function (week) {
       var row = document.createElement('tr');
-      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey, marks)); });
+      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey, marks, log)); });
       body.appendChild(row);
     });
   }
@@ -1078,8 +1088,8 @@
     if (!state.settings.weeklyRecap) return;
     var now = new Date();
     loadWritingLog(); // another window may have shown it since
-    if (!Milestones.recapDue(state.writingLog, now)) return;
-    var recap = Milestones.recap(state.writingLog, now);
+    if (!Milestones.recapDue(shownLog(), now)) return;
+    var recap = Milestones.recap(shownLog(), now);
     if (!recap) return;
     state.writingLog = WritingLog.recapShown(state.writingLog, now);
     saveWritingLog();
@@ -16745,6 +16755,8 @@
     sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
       return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
     }).then(function (run) {
+      return run.status === 'ok' && account.user === user ? syncWritingLog(user, run) : run;
+    }).then(function (run) {
       if (account.user === user) afterSyncPass(run);
       sync.running = null;
       if (!sync.again) return run;
@@ -17234,6 +17246,7 @@
     var text = GoalsSync.note(Boolean(account.hosted && account.user), goalsSync.note);
     el('goalsAccountNote').textContent = text;
     el('goalsAccountNote').classList.toggle('wo-hidden', !text);
+    el('settingDailyGoalNote').textContent = LogSync.goalNote(Boolean(account.hosted && account.user));
   }
 
   /** Follows sign-in and sign-out (from renderAccountButton): the account's goals are read, or forgotten. */
@@ -17243,6 +17256,7 @@
       clearTimeout(goalsSync.timer);
       goalsSync = { userId: userId, loaded: false, known: null, timer: null, note: '' };
       if (userId) state.goalsReady = loadGoals(userId);
+      forgetOtherLogs();
     }
     renderGoalsAccountNote();
   }
@@ -17296,6 +17310,74 @@
     if (!goalsSync || !goalsFollowed() || GoalsSync.same(state.settings, goalsSync.known)) return;
     clearTimeout(goalsSync.timer);
     goalsSync.timer = setTimeout(sendGoals, GOALS_SEND_MS);
+  }
+
+  /*
+   * The hosted app: the writing log added up across devices (issue #23, W12b; docs/adr/0017; logic
+   * in src/log-sync.js). In each sync pass, signed in, this device sends its own log (only when it
+   * changed) under a random device id kept here, then reads every device's; the goal bar, confetti,
+   * chain calendar, milestones and recap show them added up (shownLog). This device still writes
+   * only its own log, so nothing is counted twice. A failure leaves the last logs read in place.
+   * Signed out, opened as a file, as the desktop app or the iPad's build, nothing here runs.
+   * ------------------------------------------------------------------------*/
+
+  var logSync = { sent: null };
+
+  function randomBytes(n) {
+    var bytes = new Uint8Array(n);
+    if (globalThis.crypto && globalThis.crypto.getRandomValues) return globalThis.crypto.getRandomValues(bytes);
+    return bytes.map(function () { return Math.floor(Math.random() * 256); });
+  }
+
+  function deviceId() {
+    var stored = null;
+    try {
+      stored = localStorage.getItem(LogSync.DEVICE_KEY);
+    } catch (_) {
+      // a new id this time; the account keeps the old one's log, still counted
+    }
+    var id = LogSync.deviceId(stored, randomBytes(16));
+    if (id !== stored) {
+      try { localStorage.setItem(LogSync.DEVICE_KEY, id); } catch (_) { /* as above */ }
+    }
+    return id;
+  }
+
+  /** Signed out or another account: only this device's words are shown again. */
+  function forgetOtherLogs() {
+    logSync = { sent: null };
+    if (!state.otherLogs.length) return;
+    state.otherLogs = [];
+    renderGoalBar();
+  }
+
+  function sendWritingLog(device, map) {
+    loadWritingLog(); // another window may have written since
+    var out = LogSync.outgoing(state.writingLog, map);
+    var text = JSON.stringify(out);
+    if (!Object.keys(out.days).length || text === logSync.sent) return Promise.resolve();
+    return LogSync.save(account.api, device, out).then(function (r) {
+      if (r.ok) logSync.sent = text;
+    });
+  }
+
+  function takeOtherLogs(devices, device, map) {
+    state.otherLogs = LogSync.incoming(devices, device, map).map(function (d) {
+      return Object.assign({}, d, { log: WritingLog.parse(JSON.stringify(d.log)) });
+    });
+    renderGoalBar();
+  }
+
+  /** After the drafts and shelves: this device's log up, every device's down. The pass's status stays. */
+  function syncWritingLog(user, run) {
+    var device = deviceId();
+    var map = LogSync.mapOf(Sync.book(syncBooks(), user.id));
+    return sendWritingLog(device, map).then(function () {
+      return LogSync.read(account.api);
+    }).then(function (r) {
+      if (r.ok && account.user === user) takeOtherLogs(r.devices, device, map);
+      return run;
+    });
   }
 
   function storeAiKey() {
@@ -17687,6 +17769,7 @@
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
     getWritingLog: function () { return state.writingLog; },
+    getShownLog: function () { return shownLog(); },
     syncNow: syncNow,
     getStats: function () {
       return Core.computeDocumentStats(activeDoc());

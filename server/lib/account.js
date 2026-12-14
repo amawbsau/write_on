@@ -66,6 +66,7 @@ function createAccount(options) {
   var shelves = options.shelves;
   var aiChoice = options.aiChoice;
   var goals = options.goals;
+  var writingLogs = options.writingLogs;
   var log = options.log;
   var clock = options.clock || Date.now;
   var q = {};
@@ -116,7 +117,7 @@ function createAccount(options) {
       log.info('account deleted', { userId: user.id });
       return { deleted: true };
     },
-    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves, the AI choice and the goals (each null when none). */
+    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves, the AI choice and the goals (each null when none) and every device's writing log. */
     exportChunks: function* (user) {
       var list = drafts.list(user.id);
       yield '{"format":"write_on-export","version":1,"exportedAt":' + JSON.stringify(iso(clock())) + ',"user":' + JSON.stringify({ name: user.name }) + ',"drafts":[';
@@ -126,7 +127,7 @@ function createAccount(options) {
       }
       var choice = aiChoice.read(user.id);
       yield '],"shelves":' + JSON.stringify(shelves.read(user.id).shelves) + ',"aiChoice":' + JSON.stringify(choice.provider === null ? null : choice) +
-        ',"goals":' + JSON.stringify(goalsExport(goals.read(user.id))) + '}';
+        ',"goals":' + JSON.stringify(goalsExport(goals.read(user.id))) + ',"writingLog":' + JSON.stringify(writingLogs.read(user.id).devices) + '}';
       log.info('drafts exported', { userId: user.id, drafts: list.length });
     },
     /** Every invitation, newest first: its state and who made and used it, never a token. */

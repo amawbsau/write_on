@@ -42,6 +42,8 @@ server/lib/sessions.js
 server/lib/shelves-routes.js
 server/lib/shelves.js
 server/lib/tokens.js
+server/lib/writing-logs-routes.js
+server/lib/writing-logs.js
 server/lib/zip.js
 server/main.js
 server/pdf-worker.js
@@ -73,6 +75,7 @@ src/latex-bundle.js
 src/left-off.js
 src/line-nav.js
 src/links.js
+src/log-sync.js
 src/margin-notes.js
 src/marketing-checks.js
 src/md-formats.js

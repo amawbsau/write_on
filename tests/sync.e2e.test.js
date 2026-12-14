@@ -71,7 +71,7 @@ test('signed in, the drafts here go to the server with their meta, and an untouc
   assert.match(server.drafts.S1.text, /better/);
   var before = server.calls.length;
   await ctx.App.syncNow();
-  assert.deepEqual(server.calls.slice(before).map(function (c) { return c.key; }), ['GET /api/drafts', 'GET /api/shelves'], 'the shelves are read, not sent (CM12)');
+  assert.deepEqual(server.calls.slice(before).map(function (c) { return c.key; }), ['GET /api/drafts', 'GET /api/shelves', 'GET /api/writing-log'], 'the shelves (CM12) and the other devices\' writing logs (W12b) are read, not sent');
   await appDom.closeApp(ctx.dom);
 });
 

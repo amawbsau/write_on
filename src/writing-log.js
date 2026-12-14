@@ -1,7 +1,8 @@
 /*
  * Write_On Writing log
  * Words written per day and per draft, by the author's local date (slice K1 of the Keep writing
- * stream, issue #26). It stays on the device and is never sent. "Words written" is the words added
+ * stream, issue #26). It stays on the device; on the hosted app, signed in, a copy also goes to the
+ * account and every device's are added up where they're shown (W12b, src/log-sync.js). "Words written" is the words added
  * in an edit, not the draft's length: a paste counts, and cutting text never takes words back off
  * the day. The daily goal, its bar and its once-a-day confetti read from it. Each day also keeps its
  * sprints (slice K3): { minutes, words, endedAt }. `recapShown` is the day the weekly recap was last

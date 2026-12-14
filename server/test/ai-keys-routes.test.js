@@ -132,7 +132,7 @@ test('security: a key never appears in the database file, the log or any respons
     var exported = await record('GET', '/api/account/export');
     assert.equal(exported.status, 200);
     assert.equal(exported.json.drafts.length, 1);
-    assert.deepEqual(Object.keys(exported.json).sort(), ['aiChoice', 'drafts', 'exportedAt', 'format', 'goals', 'shelves', 'user', 'version']);
+    assert.deepEqual(Object.keys(exported.json).sort(), ['aiChoice', 'drafts', 'exportedAt', 'format', 'goals', 'shelves', 'user', 'version', 'writingLog']);
     await record('DELETE', del('gemini'));
     var log = s.lines.join('\n');
     assert.match(log, /"msg":"ai key saved","userId":"[^"]+","provider":"anthropic"/);
