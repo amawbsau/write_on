@@ -1743,7 +1743,7 @@ function appearanceLooks(page) {
   });
 }
 
-test('Appearance shows five swatches in five colours and seven markers that each look different', async function () {
+test('Appearance shows five swatches in five colours and three markers that each look different', async function () {
   var s = await openApp();
   try {
     await clickById(s.page, 'settingsBtn');
@@ -1751,11 +1751,11 @@ test('Appearance shows five swatches in five colours and seven markers that each
     assert.equal(looks.swatches.length, 5);
     looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
     assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 5, JSON.stringify(looks.swatches));
-    assert.equal(looks.markers.length, 7);
-    assert.equal(new Set(looks.markers).size, 7, JSON.stringify(looks.markers, null, 1));
+    assert.equal(looks.markers.length, 3);
+    assert.equal(new Set(looks.markers).size, 3, JSON.stringify(looks.markers, null, 1));
 
-    await s.page.click('#settingHighlight input[value="slip"]');
-    assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-hl'); }), 'slip');
+    await s.page.click('#settingHighlight input[value="superscript"]');
+    assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-hl'); }), 'superscript');
     assert.deepEqual((await appearanceLooks(s.page)).markers, looks.markers, 'the page\'s marker does not change the examples');
     assert.deepEqual(s.errors, []);
   } finally {

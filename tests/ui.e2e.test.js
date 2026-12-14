@@ -147,7 +147,7 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'dotted');
 
-  // Switch to gwilym-dark, Source Sans 3, Inter + Mono, Paper-Tint Slip, and Tufte Superscript Only
+  // Switch to gwilym-dark, Source Sans 3, Inter + Mono, Squiggle, and Tufte Superscript Only
   doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'gwilym-dark');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
@@ -160,8 +160,8 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
   assert.equal(doc.documentElement.getAttribute('data-font'), 'inter-mono');
 
-  doc.querySelector('#settingHighlight input[value="slip"]').click();
-  assert.equal(doc.documentElement.getAttribute('data-hl'), 'slip');
+  doc.querySelector('#settingHighlight input[value="squiggle"]').click();
+  assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
 
   doc.querySelector('#settingHighlight input[value="superscript"]').click();
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'superscript');
