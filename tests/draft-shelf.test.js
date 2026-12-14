@@ -123,3 +123,11 @@ test('an old draft titled "Untitled Draft" is shown as an empty title with the p
   assert.equal(Shelf.untitle({ title: 'Harbour', blocks: [] }), false);
   assert.equal(Shelf.untitle(null), false);
 });
+
+test('the tab and the window are named by the draft, then the app (DR10, finding 10)', function () {
+  assert.equal(Shelf.windowTitle('Roads and the council'), 'Roads and the council — Write_On');
+  assert.equal(Shelf.windowTitle('  Spaced  '), 'Spaced — Write_On');
+  assert.equal(Shelf.windowTitle(''), 'Untitled draft — Write_On');
+  assert.equal(Shelf.windowTitle(undefined), 'Untitled draft — Write_On');
+  assert.equal(Shelf.windowTitle('Untitled Draft'), 'Untitled draft — Write_On');
+});

@@ -1879,6 +1879,13 @@ html[data-pointer="touch"] .wo-page-footer-actions .wo-hint-inline {
   display: none;
 }
 
+/* Nor the takes' key list, or Midnight blue's "esc closes" ("return adds" stays: an iPad's
+ * keyboard has Return), by touch (DR10, finding 8). */
+html[data-pointer="touch"] #altKeys,
+html[data-pointer="touch"] .wo-mid-hint-keys {
+  display: none;
+}
+
 /* Inline Alternative Control */
 .wo-alt {
   display: inline;

@@ -309,7 +309,7 @@ test('Ghost from the right-click menu dims a selection, and Revive brings it bac
 // Slice 15e: Midnight blue's takes list keeps only the takes and the row they're typed in, so the
 // rarer actions on a take are on the right-click menu (a word's) and the paragraph menu (a
 // paragraph's), in every theme.
-test('Blind A/B, Stash unused, Link chord and Clear suggestions are on the right-click menu of a take', function () {
+test('Blind A/B, Stash unused, Switch with other choices and Clear suggestions are on the right-click menu of a take', function () {
   var ctx = open(1400);
   var doc = ctx.doc;
   var draft = openDraft(ctx, '# Notes\n\nThe {bright || >gleaming} lamp and the {old || worn} rope.\n');
@@ -322,7 +322,7 @@ test('Blind A/B, Stash unused, Link chord and Clear suggestions are on the right
   rightClick(ctx, doc.querySelector('.wo-alt'));
   ids.forEach(function (id) { assert.ok(shown(doc, id), id + ' on a take'); });
   assert.deepEqual(ids.map(function (id) { return doc.getElementById(id).textContent.trim(); }),
-    ['Blind A/B…', 'Stash Unused Takes', 'Link Chord', 'Clear Suggestions']);
+    ['Blind A/B…', 'Stash Unused Takes', 'Switch with other choices…', 'Clear Suggestions']);
   doc.getElementById('ctxBlindAltBtn').click();
   assert.ok(!doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'Blind A/B opens');
   doc.getElementById('closeBlindSettleBtn').click();
