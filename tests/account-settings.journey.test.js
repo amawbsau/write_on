@@ -97,9 +97,9 @@ async function join(p, link, name) {
   return codes;
 }
 
+/** The account settings, in the Account tab under the signed-in view, no second click (U11c). */
 async function openSettings(page) {
-  await page.click('#accountSettingsBtn');
-  await page.waitForSelector('[data-account-view="settings"]:not(.wo-hidden)');
+  await page.waitForSelector('#settingsPanel-account:not(.wo-hidden) [data-account-with="signedIn"]:not(.wo-hidden)');
   await page.waitForFunction(function () { return /recovery code/.test(document.getElementById('accountCodesLeft').textContent); });
 }
 
@@ -114,23 +114,21 @@ async function recoverWith(page, code) {
 }
 
 
-/** The account, as a person opens it since slice U10: Settings, its Account tab, then the button. */
+/** The account, as a person opens it since slice U11c: Settings and its Account tab, which holds it. */
 async function openAccountFromSettings(page) {
   if (await page.isHidden('#settingsModal')) await page.click('#settingsBtn');
   await page.click('#settingsTab-account');
-  await page.click('#accountBtn');
-  await page.waitForSelector('#accountModal:not(.wo-hidden)');
+  await page.waitForSelector('#settingsPanel-account:not(.wo-hidden)');
 }
 
-test('the owner and a writer manage their accounts from the account dialog', async function () {
+test('the owner and a writer manage their accounts from Settings\' Account tab', async function () {
   var owner = await person({ width: 390, height: 844 });
   var oldCodes = await join(owner, runInvite(env, ['--admin'], function () {}).url, 'Owner');
   await openSettings(owner.page);
-  assert.equal(await owner.page.evaluate(function () { return document.activeElement.id; }), 'accountSettingsHeading');
   assert.equal(await owner.page.$$eval('#accountPasskeys li', function (l) { return l.length; }), 1);
   assert.equal(await owner.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 0, 'the only passkey stays');
   assert.equal(await owner.page.textContent('#accountCodesLeft'), '10 recovery codes left.');
-  var overflow = await owner.page.$$eval('[data-account-view="settings"] button, #accountExportLink', function (els) {
+  var overflow = await owner.page.$$eval('[data-account-with="signedIn"] button, #accountExportLink', function (els) {
     return els.filter(function (e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth; }).map(function (e) { return e.id; });
   });
   assert.deepEqual(overflow, [], 'nothing runs off a phone\'s screen');
@@ -174,7 +172,6 @@ test('the owner and a writer manage their accounts from the account dialog', asy
   await statusMatches(owner.page, /only admin/);
 
   // A writer joins, writes, signs out everywhere, signs in again and deletes the account.
-  await owner.page.click('#accountSettingsBackBtn');
   await owner.page.click('#accountInviteBtn');
   await owner.page.waitForSelector('#accountInviteLinkRow:not(.wo-hidden)');
   var writer = await person();
@@ -187,10 +184,10 @@ test('the owner and a writer manage their accounts from the account dialog', asy
   await openSettings(writer.page);
   await writer.page.click('#accountSignOutEverywhereBtn');
   await writer.page.waitForSelector('[data-account-view="signedOut"]:not(.wo-hidden)');
-  assert.equal(await writer.page.textContent('#accountBtn'), 'Sign in');
+  assert.equal(await writer.page.textContent('#settingsAccountWho'), 'No one is signed in on this device.');
   assert.equal(await writer.page.evaluate(function () { return document.activeElement.id; }), 'accountSignInBtn');
   await openAt(writer, origin + '/');
-  assert.equal(await writer.page.textContent('#accountBtn'), 'Sign in', 'the session ended on the server');
+  assert.equal(await writer.page.textContent('#settingsAccountWho'), 'No one is signed in on this device.', 'the session ended on the server');
   await openAccountFromSettings(writer.page);
   await writer.page.click('#accountSignInBtn');
   await writer.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
@@ -232,7 +229,6 @@ test('a writer adds a passkey from another authenticator, signs in with it and r
   assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 2);
 
   // The new passkey signs in.
-  await writer.page.click('#accountSettingsBackBtn');
   await writer.page.click('#accountSignOutBtn');
   await writer.page.waitForSelector('[data-account-view="signedOut"]:not(.wo-hidden)');
   await writer.page.click('#accountSignInBtn');

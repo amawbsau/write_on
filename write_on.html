@@ -1592,11 +1592,6 @@ html .wo-editable .wo-ghost::spelling-error {
   content: none;
 }
 
-/* The account dialog opens over Settings, whose last tab it is on the hosted app (slice U10). */
-#accountModal {
-  z-index: 101;
-}
-
 .wo-block[data-type="h1"] .wo-editable {
   font-size: 1.75em;
   font-weight: 700;
@@ -7319,11 +7314,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 }
 
-/* The hosted app's account (src/account.js, docs/adr/0006 W4a): one view at a time. */
-.wo-account-modal {
-  width: 460px;
-}
-
+/* The hosted app's account (src/account.js, docs/adr/0006 W4a), in Settings' Account tab (U11c):
+ * one view at a time, signed in with the account settings under it. */
 .wo-account-body {
   display: flex;
   flex-direction: column;
@@ -8694,7 +8686,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       <div class="wo-mobile-group-label">File</div>
       <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
-      <button id="mobileAccountBtn" class="wo-btn wo-btn-ghost wo-hidden" type="button" aria-haspopup="dialog" aria-controls="accountModal">Account</button>
+      <button id="mobileAccountBtn" class="wo-btn wo-btn-ghost wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
     </nav>
 
@@ -9646,107 +9638,6 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       </div>
     </div>
 
-    <!-- The hosted app's account (docs/adr/0006, W4a, W8p): sign in, register from an invitation, recovery codes, invitations, account settings -->
-    <div id="accountModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="accountHeading">
-      <div class="wo-modal wo-account-modal">
-        <div class="wo-modal-head">
-          <div>
-            <h2 id="accountHeading">Your account</h2>
-            <span class="wo-setting-status">Your drafts stay on this device as well.</span>
-          </div>
-          <button id="closeAccountBtn" class="wo-icon-btn" type="button" aria-label="Close your account">×</button>
-        </div>
-        <div class="wo-modal-body wo-account-body">
-          <p id="accountStatus" class="wo-account-status" role="status" aria-live="polite"></p>
-
-          <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
-            <p>Sign in with the passkey you made when you joined.</p>
-            <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
-            <details class="wo-account-recover">
-              <summary>Lost your passkey? Use a recovery code</summary>
-              <div class="wo-setting-stack">
-                <label for="accountRecoveryCode">Recovery code</label>
-                <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-              </div>
-              <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
-            </details>
-          </section>
-
-          <section data-account-view="register" class="wo-account-view wo-hidden" aria-label="Join from an invitation">
-            <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
-            <div class="wo-setting-stack">
-              <label for="accountName">Your name</label>
-              <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
-            </div>
-            <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
-          </section>
-
-          <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
-            <h3 id="accountCodesHeading">Your recovery codes</h3>
-            <p>Each code signs you in once if you lose your passkey. They’re shown only now: copy them somewhere safe, such as a password manager.</p>
-            <ol id="accountCodesList" class="wo-account-codes"></ol>
-            <div class="wo-account-actions">
-              <button id="accountCopyCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy the codes</button>
-              <button id="accountCodesDoneBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">I’ve kept them</button>
-            </div>
-          </section>
-
-          <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
-            <p>Signed in as <strong id="accountUserName"></strong>.</p>
-            <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
-            <div class="wo-account-actions">
-              <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
-              <button id="accountSettingsBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Account settings</button>
-            </div>
-            <div id="accountAdmin" class="wo-account-admin wo-hidden">
-              <h3>Invitations</h3>
-              <p>Invite someone with a link. It works once, for seven days.</p>
-              <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
-              <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
-              <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
-                <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
-                <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
-              </div>
-              <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
-            </div>
-          </section>
-
-          <!-- Account settings (W8p): passkeys (adding one, W8q), new recovery codes, the export, signing out everywhere, deleting the account -->
-          <section data-account-view="settings" class="wo-account-view wo-hidden" aria-labelledby="accountSettingsHeading">
-            <h3 id="accountSettingsHeading" tabindex="-1">Account settings</h3>
-            <h4>Passkeys</h4>
-            <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
-            <p>Add one for another device or password manager, so you’re never down to one.</p>
-            <button id="accountAddPasskeyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Add a passkey</button>
-            <h4>Recovery codes</h4>
-            <p id="accountCodesLeft"></p>
-            <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
-            <h4>Your drafts</h4>
-            <p>Every draft kept on the server, with every version, in one file.</p>
-            <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export all drafts</a>
-            <h4>Signing out</h4>
-            <p>Ends every session of yours, on this device too. Drafts on each device stay there.</p>
-            <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
-            <h4>Deleting the account</h4>
-            <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
-            <button id="accountDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete the account…</button>
-            <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
-              <p id="accountConfirmText"></p>
-              <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
-                <label for="accountConfirmName">Your name, as it shows here</label>
-                <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
-              </div>
-              <div class="wo-account-actions">
-                <button id="accountConfirmCancelBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Cancel</button>
-                <button id="accountConfirmBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button"></button>
-              </div>
-            </div>
-            <button id="accountSettingsBackBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Back</button>
-          </section>
-        </div>
-      </div>
-    </div>
-
     <div id="historyModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="historyHeading">
       <div class="wo-modal wo-history-modal">
         <div class="wo-modal-head">
@@ -10326,11 +10217,94 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
               <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
             </div>
           </section>
-          <section id="settingsPanel-account" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-account">
+          <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
+          <section id="settingsPanel-account" class="wo-settings-group wo-account-body wo-hidden" role="tabpanel" aria-labelledby="settingsTab-account">
             <p id="settingsAccountWho" class="wo-setting-note">No one is signed in on this device.</p>
-            <div class="wo-setting-row">
-              <button id="accountBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button" title="Your Write_On account: sign in, sign out, account settings, invitations" aria-haspopup="dialog" aria-controls="accountModal"><span id="accountBtnText">Sign in</span></button>
-            </div>
+            <p class="wo-setting-note">Your drafts stay on this device as well.</p>
+            <p id="accountStatus" class="wo-account-status" role="status" aria-live="polite"></p>
+
+            <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
+              <p>Sign in with the passkey you made when you joined.</p>
+              <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
+              <details class="wo-account-recover">
+                <summary>Lost your passkey? Use a recovery code</summary>
+                <div class="wo-setting-stack">
+                  <label for="accountRecoveryCode">Recovery code</label>
+                  <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                </div>
+                <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
+              </details>
+            </section>
+
+            <section data-account-view="register" class="wo-account-view wo-hidden" aria-label="Join from an invitation">
+              <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
+              <div class="wo-setting-stack">
+                <label for="accountName">Your name</label>
+                <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
+              </div>
+              <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
+            </section>
+
+            <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
+              <h3 id="accountCodesHeading">Your recovery codes</h3>
+              <p>Each code signs you in once if you lose your passkey. They’re shown only now: copy them somewhere safe, such as a password manager.</p>
+              <ol id="accountCodesList" class="wo-account-codes"></ol>
+              <div class="wo-account-actions">
+                <button id="accountCopyCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy the codes</button>
+                <button id="accountCodesDoneBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">I’ve kept them</button>
+              </div>
+            </section>
+
+            <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
+              <p>Signed in as <strong id="accountUserName"></strong>.</p>
+              <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
+              <div class="wo-account-actions">
+                <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
+              </div>
+              <div id="accountAdmin" class="wo-account-admin wo-hidden">
+                <h3>Invitations</h3>
+                <p>Invite someone with a link. It works once, for seven days.</p>
+                <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
+                <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
+                <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
+                  <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
+                  <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
+                </div>
+                <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+              </div>
+            </section>
+
+            <!-- Account settings (W8p): passkeys (adding one, W8q), new recovery codes, the export, signing out everywhere, deleting the account; shown with the signed-in view, in place (U11c) -->
+            <section data-account-with="signedIn" class="wo-account-view wo-hidden" aria-labelledby="accountSettingsHeading">
+              <h3 id="accountSettingsHeading" tabindex="-1">Account settings</h3>
+              <h4>Passkeys</h4>
+              <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
+              <p>Add one for another device or password manager, so you’re never down to one.</p>
+              <button id="accountAddPasskeyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Add a passkey</button>
+              <h4>Recovery codes</h4>
+              <p id="accountCodesLeft"></p>
+              <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
+              <h4>Your drafts</h4>
+              <p>Every draft kept on the server, with every version, in one file.</p>
+              <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export all drafts</a>
+              <h4>Signing out</h4>
+              <p>Ends every session of yours, on this device too. Drafts on each device stay there.</p>
+              <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
+              <h4>Deleting the account</h4>
+              <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+              <button id="accountDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete the account…</button>
+              <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
+                <p id="accountConfirmText"></p>
+                <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
+                  <label for="accountConfirmName">Your name, as it shows here</label>
+                  <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="wo-account-actions">
+                  <button id="accountConfirmCancelBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Cancel</button>
+                  <button id="accountConfirmBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button"></button>
+                </div>
+              </div>
+            </section>
           </section>
         </div>
         </div>
@@ -40313,6 +40287,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       tabs[i].tabIndex = on ? 0 : -1;
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
+    if (tab.id === 'settingsTab-account') refreshAccountTab();
   }
 
   function bindSettingsSections() {
@@ -44055,33 +44030,34 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   }
 
   /**
-   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar): who is
-   * signed in and the button that opens the account; on phones More has it too.
+   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar), holding
+   * the account itself (U11c); on phones More opens it too. Signed out, the tab's first line says
+   * no one is; signed in, the signed-in view's own line says who.
    */
   function renderAccountButton() {
-    var btn = el('accountBtn');
-    var look = Account.button(account.user);
-    ['accountBtn', 'settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
+    ['settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
       el(id).classList.toggle('wo-hidden', !account.hosted);
     });
-    el('accountBtnText').textContent = look.text;
-    el('settingsAccountWho').textContent = look.who;
-    btn.title = look.title;
+    el('settingsAccountWho').textContent = Account.button(account.user).who;
+    el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user));
     renderServerHistoryButton();
     renderAiKeysForAccount();
     renderPdfForAccount();
   }
 
+  /** One view at a time; the account settings show with the signed-in view (data-account-with, U11c) and load as it shows. */
   function showAccountView(view) {
     account.view = view;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view]'), function (section) {
-      section.classList.toggle('wo-hidden', section.getAttribute('data-account-view') !== view);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view], [data-account-with]'), function (section) {
+      var of = section.getAttribute('data-account-view') || section.getAttribute('data-account-with');
+      section.classList.toggle('wo-hidden', of !== view);
     });
     el('accountUserName').textContent = account.user ? account.user.name : '';
     var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
     el('accountAdmin').classList.toggle('wo-hidden', !admin);
     hideAccountConfirm();
     if (admin) loadInvitations();
+    if (view === 'signedIn') showAccountSettings();
   }
 
   function defaultAccountView() {
@@ -44089,12 +44065,23 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return account.user ? 'signedIn' : 'signedOut';
   }
 
-  /** The account dialog. Opened from Settings, focus goes back to its button; otherwise to where it was. */
+  /**
+   * The account, in place in Settings' Account tab (U11c; the owner: "don't make people click again
+   * for no reason"), opened by the palette, More, an invitation and the sync status.
+   */
   function openAccount() {
+    if (el('settingsModal').classList.contains('wo-hidden')) {
+      closeAllPopoversExcept(null);
+      syncSettingsModalFields();
+      openAccessibleModal('settingsModal', document.activeElement);
+    }
+    showSettingsSection(el('settingsTab-account'));
+  }
+
+  /** The Account tab as it opens: the view for now, unless recovery codes are still waiting to be kept. */
+  function refreshAccountTab() {
     setAccountStatus('');
-    showAccountView(defaultAccountView());
-    var fromSettings = !el('settingsModal').classList.contains('wo-hidden');
-    openAccessibleModal('accountModal', fromSettings ? el('accountBtn') : null);
+    showAccountView(account.view === 'codes' ? 'codes' : defaultAccountView());
   }
 
   /** Signed in (by passkey, registration or a code): the button and the view follow. */
@@ -44229,8 +44216,6 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   }
 
   function bindAccount() {
-    el('accountBtn').addEventListener('click', openAccount);
-    el('closeAccountBtn').addEventListener('click', function () { closeAccessibleModal('accountModal'); });
     el('accountSignInBtn').addEventListener('click', signInWithPasskey);
     el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
     el('accountRecoverBtn').addEventListener('click', recoverWithCode);
@@ -44293,20 +44278,12 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     });
   }
 
-  function openAccountSettings() {
-    setAccountStatus('');
+  /** The account settings, under the signed-in view: the export's link, then the passkeys and codes left as they load. */
+  function showAccountSettings() {
     el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
     el('accountPasskeys').innerHTML = '';
     el('accountCodesLeft').textContent = '';
-    showAccountView('settings');
-    el('accountSettingsHeading').focus();
     return loadAccountSettings();
-  }
-
-  function closeAccountSettings() {
-    setAccountStatus('');
-    showAccountView('signedIn');
-    el('accountSettingsBtn').focus();
   }
 
   function removeAccountPasskey(id) {
@@ -44398,8 +44375,6 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   }
 
   function bindAccountSettings() {
-    el('accountSettingsBtn').addEventListener('click', openAccountSettings);
-    el('accountSettingsBackBtn').addEventListener('click', closeAccountSettings);
     el('accountPasskeys').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-remove-passkey]');
       if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
@@ -44520,6 +44495,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     account.user = null;
     stopSync();
     renderAccountButton();
+    showAccountView('signedOut');
     noteSync({ status: 'signedOut', waiting: false, kept: [] });
   }
 

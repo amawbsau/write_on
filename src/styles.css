@@ -1378,11 +1378,6 @@ html .wo-editable .wo-ghost::spelling-error {
   content: none;
 }
 
-/* The account dialog opens over Settings, whose last tab it is on the hosted app (slice U10). */
-#accountModal {
-  z-index: 101;
-}
-
 .wo-block[data-type="h1"] .wo-editable {
   font-size: 1.75em;
   font-weight: 700;
@@ -7105,11 +7100,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 }
 
-/* The hosted app's account (src/account.js, docs/adr/0006 W4a): one view at a time. */
-.wo-account-modal {
-  width: 460px;
-}
-
+/* The hosted app's account (src/account.js, docs/adr/0006 W4a), in Settings' Account tab (U11c):
+ * one view at a time, signed in with the account settings under it. */
 .wo-account-body {
   display: flex;
   flex-direction: column;

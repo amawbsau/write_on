@@ -11328,6 +11328,7 @@
       tabs[i].tabIndex = on ? 0 : -1;
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
+    if (tab.id === 'settingsTab-account') refreshAccountTab();
   }
 
   function bindSettingsSections() {
@@ -15070,33 +15071,34 @@
   }
 
   /**
-   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar): who is
-   * signed in and the button that opens the account; on phones More has it too.
+   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar), holding
+   * the account itself (U11c); on phones More opens it too. Signed out, the tab's first line says
+   * no one is; signed in, the signed-in view's own line says who.
    */
   function renderAccountButton() {
-    var btn = el('accountBtn');
-    var look = Account.button(account.user);
-    ['accountBtn', 'settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
+    ['settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
       el(id).classList.toggle('wo-hidden', !account.hosted);
     });
-    el('accountBtnText').textContent = look.text;
-    el('settingsAccountWho').textContent = look.who;
-    btn.title = look.title;
+    el('settingsAccountWho').textContent = Account.button(account.user).who;
+    el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user));
     renderServerHistoryButton();
     renderAiKeysForAccount();
     renderPdfForAccount();
   }
 
+  /** One view at a time; the account settings show with the signed-in view (data-account-with, U11c) and load as it shows. */
   function showAccountView(view) {
     account.view = view;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view]'), function (section) {
-      section.classList.toggle('wo-hidden', section.getAttribute('data-account-view') !== view);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view], [data-account-with]'), function (section) {
+      var of = section.getAttribute('data-account-view') || section.getAttribute('data-account-with');
+      section.classList.toggle('wo-hidden', of !== view);
     });
     el('accountUserName').textContent = account.user ? account.user.name : '';
     var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
     el('accountAdmin').classList.toggle('wo-hidden', !admin);
     hideAccountConfirm();
     if (admin) loadInvitations();
+    if (view === 'signedIn') showAccountSettings();
   }
 
   function defaultAccountView() {
@@ -15104,12 +15106,23 @@
     return account.user ? 'signedIn' : 'signedOut';
   }
 
-  /** The account dialog. Opened from Settings, focus goes back to its button; otherwise to where it was. */
+  /**
+   * The account, in place in Settings' Account tab (U11c; the owner: "don't make people click again
+   * for no reason"), opened by the palette, More, an invitation and the sync status.
+   */
   function openAccount() {
+    if (el('settingsModal').classList.contains('wo-hidden')) {
+      closeAllPopoversExcept(null);
+      syncSettingsModalFields();
+      openAccessibleModal('settingsModal', document.activeElement);
+    }
+    showSettingsSection(el('settingsTab-account'));
+  }
+
+  /** The Account tab as it opens: the view for now, unless recovery codes are still waiting to be kept. */
+  function refreshAccountTab() {
     setAccountStatus('');
-    showAccountView(defaultAccountView());
-    var fromSettings = !el('settingsModal').classList.contains('wo-hidden');
-    openAccessibleModal('accountModal', fromSettings ? el('accountBtn') : null);
+    showAccountView(account.view === 'codes' ? 'codes' : defaultAccountView());
   }
 
   /** Signed in (by passkey, registration or a code): the button and the view follow. */
@@ -15244,8 +15257,6 @@
   }
 
   function bindAccount() {
-    el('accountBtn').addEventListener('click', openAccount);
-    el('closeAccountBtn').addEventListener('click', function () { closeAccessibleModal('accountModal'); });
     el('accountSignInBtn').addEventListener('click', signInWithPasskey);
     el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
     el('accountRecoverBtn').addEventListener('click', recoverWithCode);
@@ -15308,20 +15319,12 @@
     });
   }
 
-  function openAccountSettings() {
-    setAccountStatus('');
+  /** The account settings, under the signed-in view: the export's link, then the passkeys and codes left as they load. */
+  function showAccountSettings() {
     el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
     el('accountPasskeys').innerHTML = '';
     el('accountCodesLeft').textContent = '';
-    showAccountView('settings');
-    el('accountSettingsHeading').focus();
     return loadAccountSettings();
-  }
-
-  function closeAccountSettings() {
-    setAccountStatus('');
-    showAccountView('signedIn');
-    el('accountSettingsBtn').focus();
   }
 
   function removeAccountPasskey(id) {
@@ -15413,8 +15416,6 @@
   }
 
   function bindAccountSettings() {
-    el('accountSettingsBtn').addEventListener('click', openAccountSettings);
-    el('accountSettingsBackBtn').addEventListener('click', closeAccountSettings);
     el('accountPasskeys').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-remove-passkey]');
       if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
@@ -15535,6 +15536,7 @@
     account.user = null;
     stopSync();
     renderAccountButton();
+    showAccountView('signedOut');
     noteSync({ status: 'signedOut', waiting: false, kept: [] });
   }
 
