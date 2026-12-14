@@ -32130,8 +32130,10 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-ghost:not(.wo-btn-publish) 
       rail.appendChild(pill);
     }
 
-    var editable = blockEl.querySelector('.wo-editable');
-    if (editable) blockEl.insertBefore(rail, editable);
+    // Before a list item's marker, so the indent moves the text but not the rail: every block's
+    // rail stays in one column (the owner's decision of 14 December 2026, slice U11a).
+    var before = blockEl.querySelector('.wo-list-marker') || blockEl.querySelector('.wo-editable');
+    if (before) before.parentNode.insertBefore(rail, before);
     else blockEl.appendChild(rail);
   }
 

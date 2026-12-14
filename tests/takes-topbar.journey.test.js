@@ -439,3 +439,49 @@ test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave foc
     await s.context.close();
   }
 });
+
+// The owner's decision of 14 December 2026 ("the sentence-length bars line up", slice U11a): in
+// Review an indented list item's text steps in, but its sentence-length rail stays in the column
+// of the paragraphs' rails, at every indent level and in every theme.
+['light', 'jason-midnight'].forEach(function (theme) {
+  test('in Review in ' + theme + ', every block\'s sentence-length rail has the same left edge, list items at indent 0, 1 and 2 included', async function () {
+    var s = await open(theme, { width: 1280, height: 900 });
+    try {
+      await s.page.evaluate(function () {
+        var C = window.WriteOnCore;
+        var App = window.WriteOnApp;
+        var doc = App.getDoc();
+        var item = function (text, level) { var b = C.createBlock('ul', [text]); if (level) b.indent = level; return b; };
+        doc.blocks = [
+          C.createBlock('p', ['A paragraph first. It has two sentences.']),
+          item('A list item at the top level. Short one.', 0),
+          item('An item one level in. Another sentence here.', 1),
+          item('An item two levels in. And one more.', 2),
+          C.createBlock('p', ['A paragraph after the list.'])
+        ];
+        App.switchDraft(doc.id);
+        App.toggleLabDrawer(true);
+        var box = document.getElementById('craftCadenceToggle');
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        App.setViewMode('review');
+      });
+      await s.page.evaluate(function () { window.WriteOnApp.toggleLabDrawer(false); });
+      await s.page.waitForFunction(function () { return document.querySelectorAll('.wo-block .wo-cadence-rail').length === 5; });
+      var edges = await s.page.evaluate(function () {
+        return Array.prototype.map.call(document.querySelectorAll('.wo-block'), function (b) {
+          var rail = b.querySelector('.wo-cadence-rail');
+          var text = b.querySelector('.wo-editable').getBoundingClientRect().left;
+          return { indent: b.getAttribute('data-indent') || '0', rail: rail.getBoundingClientRect().left, text: text, mode: document.documentElement.className };
+        });
+      });
+      edges.forEach(function (e) {
+        assert.ok(Math.abs(e.rail - edges[0].rail) <= 1, 'indent ' + e.indent + ': rail at ' + e.rail + ', the paragraph\'s at ' + edges[0].rail);
+      });
+      assert.ok(edges[3].text - edges[1].text >= 40, 'the list text still steps in: ' + edges.map(function (e) { return e.text; }).join(', '));
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
