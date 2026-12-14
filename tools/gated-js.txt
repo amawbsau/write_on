@@ -61,8 +61,8 @@ src/drafts.js
 src/feedback-only.js
 src/find.js
 src/focus-view.js
-src/full-screen.js
 src/folders.js
+src/full-screen.js
 src/history.js
 src/jargon.js
 src/lab-view.js
