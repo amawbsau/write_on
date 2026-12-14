@@ -279,7 +279,7 @@ test('a sceptic’s objections from a Claude reply with a thinking block first a
     ctx.App.toggleLabDrawer(true);
     var report = await ctx.App.askAiReader('sceptic');
     assert.equal(report.comments.length, 1);
-    assert.equal(sent[0].max_tokens, 4000);
+    assert.equal(sent[0].max_tokens, 8000, 'the AI readers ask for the report’s limit (WH12c)');
     assert.equal(byId(ctx, 'aiReadersSaying').textContent, 'I doubt it is really the best.');
 
     stop = 'max_tokens';

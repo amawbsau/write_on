@@ -8943,10 +8943,11 @@
 
   /*
    * A report's reply may hold the model's thinking before its answer (a current Claude model thinks
-   * when the request leaves `thinking` out, and the thinking counts against the limit): 4,000 tokens
-   * leaves room for both (WH12b; 1,500 cut reports off).
+   * when the request leaves `thinking` out, and the thinking counts against the limit): 8,000 tokens
+   * leaves room for both on a long draft (WH12c, the owner's decision of 14 December 2026; WH12b's
+   * 4,000 could run short, and 1,500 cut reports off).
    */
-  var REPORT_TOKENS = 4000;
+  var REPORT_TOKENS = 8000;
 
   /**
    * The provider's report for `prompt`, read as a reader's report is: pinned, wording cut. As

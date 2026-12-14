@@ -217,7 +217,7 @@ test('a Claude reply with a thinking block first shows the report (WH12b)', asyn
   await settle();
   assert.equal(asked.length, 1);
   assert.equal(asked[0].url, 'https://api.anthropic.com/v1/messages');
-  assert.equal(asked[0].body.max_tokens, 4000, 'room for the thinking and the report');
+  assert.equal(asked[0].body.max_tokens, 8000, 'room for the thinking and the report (WH12c)');
   assert.ok(!ctx.doc.getElementById('readerReportBody').classList.contains('wo-hidden'));
   assert.equal(ctx.doc.getElementById('readerReportSaying').textContent,
     'Timber houses outlast brick ones because damp rots walls.');

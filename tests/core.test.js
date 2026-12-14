@@ -1318,7 +1318,7 @@ function recorded(reply) {
   return { sent: sent, transport: transport };
 }
 
-var CLAUDE = { provider: 'anthropic', apiKey: 'test-key-not-real', model: 'claude-opus-5-5', maxTokens: 4000 };
+var CLAUDE = { provider: 'anthropic', apiKey: 'test-key-not-real', model: 'claude-opus-5-5', maxTokens: 8000 };
 
 test('a Claude reply whose first block is thinking is read from its first text block (WH12b)', async function () {
   var r = recorded(CLAUDE_THINKING_FIRST);
@@ -1387,7 +1387,7 @@ test('through the hosted app’s relay, a thinking-first Claude reply is read th
   assert.deepEqual(reply, { text: '{"saying":"Timber outlasts brick.","comments":[]}', cutOff: false });
   assert.equal(posted[0].path, '/api/ai/relay');
   assert.equal(posted[0].body.provider, 'anthropic');
-  assert.equal(posted[0].body.body.max_tokens, 4000);
+  assert.equal(posted[0].body.body.max_tokens, 8000);
   assert.equal(JSON.stringify(posted).indexOf(AiKeys.STORED), -1, 'the stand-in key is never sent');
 });
 
