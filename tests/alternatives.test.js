@@ -113,10 +113,67 @@ test('the main action is named for the take it keeps', function () {
   assert.equal(Alt.keepLabel(null), 'Keep this take');
 });
 
-test('the heading names the scope and counts the takes', function () {
-  assert.equal(Alt.scopeTitle('word', 3), 'Word · 3 takes');
-  assert.equal(Alt.scopeTitle('sentence', 2), 'Sentence · 2 takes');
-  assert.equal(Alt.scopeTitle('paragraph', 1), 'Paragraph · 1 take');
+// Slice U11a (#21, the owner's iPad feedback, 5A): the heading "Word · 3 takes" and its pager are
+// gone; the tabs name the scope and the rows count themselves.
+test('there is no heading counting the takes any more', function () {
+  assert.equal(Alt.scopeTitle, undefined);
+});
+
+// Slice U11a (1A): a paragraph's take reads as it will print, its words that differ from the
+// showing take marked and its cut words struck.
+function diffText(segments) {
+  return segments.map(function (s) {
+    return s.change === 'same' ? s.text : (s.change === 'added' ? '[+' + s.text + ']' : '[-' + s.text + ']');
+  }).join(' ');
+}
+
+test('wordDiff marks the words a take adds and strikes the words it cuts', function () {
+  var showing = 'Frequently you hesitate over a single word, and the piece truly needs it.';
+  var other = 'Often you stall over one word, and the piece needs it.';
+  assert.equal(
+    diffText(Alt.wordDiff(showing, other)),
+    '[-Frequently] [+Often] you [-hesitate] [+stall] over [-a single] [+one] word, and the piece [-truly] needs it.'
+  );
+});
+
+test('wordDiff: the same text is all the same; empty sides are all added or all cut', function () {
+  assert.deepEqual(Alt.wordDiff('a b', 'a  b'), [{ text: 'a b', change: 'same' }]);
+  assert.deepEqual(Alt.wordDiff('', 'new words'), [{ text: 'new words', change: 'added' }]);
+  assert.deepEqual(Alt.wordDiff('old words', ''), [{ text: 'old words', change: 'cut' }]);
+  assert.deepEqual(Alt.wordDiff(null, undefined), []);
+});
+
+test('wordDiff joins neighbouring words of one kind into one segment', function () {
+  assert.deepEqual(Alt.wordDiff('one two three', 'one four five three'), [
+    { text: 'one', change: 'same' },
+    { text: 'two', change: 'cut' },
+    { text: 'four five', change: 'added' },
+    { text: 'three', change: 'same' }
+  ]);
+});
+
+// Slice U11a (5B1): More's items in plain words, each with a one-line note.
+test('the link item reads "Switch with other choices…", or how to stop once linked', function () {
+  assert.equal(Alt.chordLabel(''), 'Switch with other choices…');
+  assert.equal(Alt.chordLabel(null), 'Switch with other choices…');
+  assert.equal(Alt.chordLabel('2'), 'Stop switching with other choices (#2)');
+  assert.match(Alt.CHORD_NOTE, /switching one switches them all/);
+});
+
+test('the set-aside note names the take kept and the takes moved to Overflow', function () {
+  assert.equal(Alt.asideNote('Frequently', ['Usually', 'Often']), 'Keeps “Frequently” and moves Usually and Often to Overflow, in case you want them later.');
+  assert.equal(Alt.asideNote('a', ['b', 'c', 'd']), 'Keeps “a” and moves b, c and d to Overflow, in case you want them later.');
+  assert.equal(Alt.asideNote('a', ['b']), 'Keeps “a” and moves b to Overflow, in case you want it later.');
+  assert.equal(Alt.asideNote('a', []), 'Keeps “a”; there are no other takes to set aside.');
+  assert.equal(Alt.asideNote('A whole paragraph take that runs on for a while', ['x']), 'Keeps “A whole paragraph take…” and moves x to Overflow, in case you want it later.');
+  assert.equal(
+    Alt.asideNote('a', ['A long other take that runs on and on and on']),
+    'Keeps “a” and moves the other take to Overflow, in case you want it later.'
+  );
+  assert.equal(
+    Alt.asideNote('a', ['b', 'A long other take that runs on and on and on']),
+    'Keeps “a” and moves the 2 other takes to Overflow, in case you want them later.'
+  );
 });
 
 // Slice 15f: a take typed in the takes list's last row previews on the page as it's typed.

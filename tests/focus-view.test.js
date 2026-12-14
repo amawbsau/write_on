@@ -59,3 +59,10 @@ test('the count line reads the draft, or the selection while there is one', func
   assert.equal(Focus.countLine({ words: 9, chars: 40 }, { words: 0, chars: 1 }), '0 words 1 char selected', 'a lone space is selected');
   assert.equal(Focus.countLine({}), '0 words 0 chars');
 });
+
+// Slice U11a (the owner's decision of 13 December 2026): a touch screen has no Esc, so the toast
+// says how to leave by touch.
+test('the toast on entering focus mode names Esc with a keyboard, and Leave focus by touch', function () {
+  assert.equal(Focus.enterToast(false), 'Focus mode: Esc leaves');
+  assert.equal(Focus.enterToast(true), 'Focus mode: tap Leave focus × to leave');
+});

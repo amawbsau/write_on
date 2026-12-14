@@ -299,6 +299,13 @@ function createSimulatedUser(dom) {
   };
 }
 
+/** Which take shows, of how many: "2 / 3", read from the takes' radios (the pager is gone, slice U11a). */
+function showingTake(doc) {
+  var radios = Array.prototype.slice.call(doc.querySelectorAll('#altOptionsList .wo-alt-radio'));
+  var at = radios.findIndex(function (r) { return r.getAttribute('aria-checked') === 'true'; });
+  return at + 1 + ' / ' + radios.length;
+}
+
 test('E2E Workflow 1: Simulated user exercises inline & paragraph alternatives with Style Guides active (no false duplicate or stale clicks)', async function () {
   var dom = createDom();
   var App = dom.window.WriteOnApp;
@@ -320,33 +327,33 @@ test('E2E Workflow 1: Simulated user exercises inline & paragraph alternatives w
   user.selectTextInBlock(1, 'completely');
   user.click('#selAltBtn');
   assert.ok(user.isVisible('#altPopover'));
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '1 / 2');
+  assert.equal(showingTake(doc), '1 / 2');
 
   // Enter "test" and click Add — must NOT give false "That option is already in the list"
   user.typeIntoInput('#altNewInput', 'test');
   user.click('#altAddForm button[type="submit"]');
   assert.ok(!doc.getElementById('toastContainer').textContent.includes('already in the list'));
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '2 / 2');
+  assert.equal(showingTake(doc), '2 / 2');
   assert.equal(doc.querySelector('.wo-alt .wo-alt-label').textContent, 'test');
 
   // Click choice 1 text input ("completely"), then click choice 2 row body ("test"), then radio button 1
   var optionInputs = doc.querySelectorAll('#altOptionsList .wo-alt-option-input');
   user.click(optionInputs[0]);
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '1 / 2');
+  assert.equal(showingTake(doc), '1 / 2');
   assert.equal(doc.querySelector('.wo-alt .wo-alt-label').textContent, 'completely');
 
   var optionRows = doc.querySelectorAll('#altOptionsList .wo-alt-option-row');
   user.click(optionRows[1]);
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '2 / 2');
+  assert.equal(showingTake(doc), '2 / 2');
   assert.equal(doc.querySelector('.wo-alt .wo-alt-label').textContent, 'test');
 
   user.click(doc.querySelectorAll('#altOptionsList .wo-alt-radio')[0]);
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '1 / 2');
+  assert.equal(showingTake(doc), '1 / 2');
 
   // Add "entirely" (3 / 3)
   user.typeIntoInput('#altNewInput', 'entirely');
   user.submitForm('#altAddForm');
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '3 / 3');
+  assert.equal(showingTake(doc), '3 / 3');
   assert.equal(doc.querySelector('.wo-alt .wo-alt-label').textContent, 'entirely');
 
   // Test TRUE duplicate handling ("Entirely") -> notifies user & focuses existing slot
@@ -357,15 +364,17 @@ test('E2E Workflow 1: Simulated user exercises inline & paragraph alternatives w
   // Add another distinct option "utterly" -> 4 / 4, stepper Next/Prev, Paragraph tab & Settle
   user.typeIntoInput('#altNewInput', 'utterly');
   user.submitForm('#altAddForm');
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '4 / 4');
-  user.click('#altPrevBtn');
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '3 / 4');
-  user.click('#altNextBtn');
-  assert.equal(doc.getElementById('altPopoverIndex').textContent, '4 / 4');
+  assert.equal(showingTake(doc), '4 / 4');
+  doc.activeElement.blur();
+  doc.body.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+  assert.equal(showingTake(doc), '3 / 4');
+  doc.body.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  assert.equal(showingTake(doc), '4 / 4');
 
   // Switch to Paragraph tab & compare Blind A/B then settle with Ctrl+Enter
   user.click('#altTabParagraph');
-  assert.equal(doc.getElementById('altPopoverTitle').textContent, 'Paragraph · 2 takes');
+  assert.ok(user.isVisible('#altOneVersion'), 'one version so far: the tab adds no copy (slice U11a)');
+  assert.equal(App.getDoc().blocks[1].variants.length, 1);
   user.typeIntoInput('#altNewInput', 'A distinct second paragraph take for comparison.');
   user.submitForm('#altAddForm');
   assert.equal(App.getDoc().blocks[1].variants.length, 2);

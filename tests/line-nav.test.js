@@ -240,3 +240,30 @@ test('the caret is on the first or last line, or neither', function () {
   assert.equal(LineNav.onEdgeLine(p.eds[0], text, 9, -1), true);
   assert.equal(LineNav.onEdgeLine(p.eds[0], text, 10, -1), false);
 });
+
+// Left and Right cross paragraphs (slice U11a, owner decision of 13 December 2026).
+test('sideways: Left and Right, plain or by word, are -1 and 1; Shift, Meta and other keys are 0', function () {
+  assert.equal(LineNav.sideways(key('ArrowLeft')), -1);
+  assert.equal(LineNav.sideways(key('ArrowRight')), 1);
+  assert.equal(LineNav.sideways(key('ArrowLeft', { altKey: true })), -1);
+  assert.equal(LineNav.sideways(key('ArrowRight', { ctrlKey: true })), 1);
+  assert.equal(LineNav.sideways(key('ArrowLeft', { shiftKey: true })), 0);
+  assert.equal(LineNav.sideways(key('ArrowRight', { metaKey: true })), 0);
+  assert.equal(LineNav.sideways(key('ArrowUp')), 0);
+  assert.equal(LineNav.sideways(key('a')), 0);
+});
+
+test('crosses: only a collapsed caret at the edge it points past crosses', function () {
+  var start = { collapsed: true, atStart: true, atEnd: false };
+  var end = { collapsed: true, atStart: false, atEnd: true };
+  var middle = { collapsed: true, atStart: false, atEnd: false };
+  var selection = { collapsed: false, atStart: true, atEnd: true };
+  assert.equal(LineNav.crosses(-1, start), true);
+  assert.equal(LineNav.crosses(1, start), false);
+  assert.equal(LineNav.crosses(1, end), true);
+  assert.equal(LineNav.crosses(-1, end), false);
+  assert.equal(LineNav.crosses(-1, middle), false);
+  assert.equal(LineNav.crosses(1, middle), false);
+  assert.equal(LineNav.crosses(-1, selection), false);
+  assert.equal(LineNav.crosses(0, start), false);
+});
