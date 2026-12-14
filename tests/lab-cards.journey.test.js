@@ -241,3 +241,45 @@ test('in every theme, no checkbox is drawn in the browser\'s own blue: each take
     }
   }
 });
+
+// The owner, 14 December 2026 ("the Overflow's writing box matches its cards", slice U11c): the box
+// where a note is written before "+ Stash Card" has the cards' face, size and line height, and grows
+// with its text so the whole note shows; once the card is stashed it is back to its starting height.
+test('in light and Midnight, Overflow\'s writing box is in the cards\' face, grows with the note and shrinks back once stashed', async function () {
+  var setups = [['light', IPAD, false], ['jason-midnight', IPAD, false], ['light', IPAD, true]];
+  for (var s = 0; s < setups.length; s += 1) {
+    var app = await openIn(setups[s][0], setups[s][1], setups[s][2]);
+    var where = setups[s][0] + (setups[s][2] ? ' by touch' : '');
+    try {
+      await app.page.evaluate(function () { window.WriteOnApp.toggleOverflowDrawer(true); });
+      await frames(app.page);
+      var type = await app.page.evaluate(function () {
+        function look(n) { var cs = getComputedStyle(n); return [cs.fontFamily, cs.fontSize, cs.lineHeight].join(' | '); }
+        return { box: look(document.getElementById('overflowInput')), card: look(document.querySelector('#overflowList .wo-card-text')) };
+      });
+      assert.equal(type.box, type.card, where + ': the box\'s type is the cards\'');
+      var start = await app.page.evaluate(function () { return document.getElementById('overflowInput').getBoundingClientRect().height; });
+      await app.page.focus('#overflowInput');
+      for (var i = 0; i < 6; i += 1) {
+        await app.page.keyboard.type('A line of the note, long enough to say something ' + i + '.');
+        await app.page.keyboard.press('Shift+Enter');
+      }
+      var grown = await app.page.evaluate(function () {
+        var box = document.getElementById('overflowInput');
+        return { scroll: box.scrollHeight, client: box.clientHeight, height: box.getBoundingClientRect().height };
+      });
+      assert.ok(grown.height > start, where + ': it grew from ' + start + ' to ' + grown.height);
+      assert.ok(Math.abs(grown.scroll - grown.client) <= 1, where + ': the whole note shows, no scrolling inside: ' + JSON.stringify(grown));
+      await app.page.click('#overflowAddForm button[type="submit"]');
+      await frames(app.page);
+      var after = await app.page.evaluate(function () {
+        return { value: document.getElementById('overflowInput').value, height: document.getElementById('overflowInput').getBoundingClientRect().height };
+      });
+      assert.equal(after.value, '', where + ': stashed');
+      assert.ok(Math.abs(after.height - start) < 0.5, where + ': back to ' + start + ', is ' + after.height);
+      assert.deepEqual(app.errors, []);
+    } finally {
+      await app.context.close();
+    }
+  }
+});

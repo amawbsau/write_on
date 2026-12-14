@@ -1981,16 +1981,26 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   line-height: 1.4;
 }
 
+/* The writing box in the cards' face, size and line height, as tall as its note (the owner,
+ * 14 December, U11c): app.js sets its height from its text, so nothing scrolls inside it. */
 .wo-overflow-form textarea {
   width: 100%;
   border: 1px solid var(--wo-border-strong);
   border-radius: 7px;
   background: var(--wo-sheet);
   color: var(--wo-ink);
-  font-family: var(--wo-font-sans);
-  font-size: 13px;
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
   padding: 8px 10px;
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
+}
+
+html[data-theme="jason-midnight"] #overflowInput {
+  font-family: var(--wo-mid-face);
+  font-size: 15px;
+  line-height: 22.5px;
 }
 
 .wo-overflow-form textarea:focus {
@@ -4652,13 +4662,21 @@ html[data-touch="true"] .wo-gutter-btn {
   .wo-title-input,
   .wo-alt-option-input,
   .wo-alt-add-form input,
-  .wo-overflow-form textarea,
   .wo-overflow-scratchpad,
   .wo-card-editor,
   .wo-budget-row input,
   .wo-modal input[type="text"],
   .wo-modal input[type="password"],
   .wo-modal select {
+    font-size: 16px;
+  }
+}
+
+/* On a phone the writing box keeps 16 px, so iOS doesn't zoom the page when it takes the focus;
+ * on the iPad and wider it is in the cards' size (U11c). */
+@media (pointer: coarse) and (max-width: 640px) {
+  .wo-overflow-form textarea,
+  html[data-theme="jason-midnight"] #overflowInput {
     font-size: 16px;
   }
 }

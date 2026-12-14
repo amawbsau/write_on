@@ -7164,6 +7164,14 @@
     if (window.innerWidth <= 640) toggleOverflowDrawer(false);
   }
 
+  /** The writing box as tall as its note, nothing scrolled inside; empty, its two rows again (U11c). */
+  function fitOverflowInput() {
+    var input = el('overflowInput');
+    input.style.height = '';
+    if (!input.value) return;
+    input.style.height = (input.scrollHeight + input.offsetHeight - input.clientHeight) + 'px';
+  }
+
   /** Stash the "Write a note…" field's text as a new card at the top; false when it was empty. */
   function addOverflowNoteFromInput() {
     var input = el('overflowInput');
@@ -7171,6 +7179,7 @@
     if (!txt) return false;
     activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: txt, createdAt: Date.now() });
     input.value = '';
+    fitOverflowInput();
     if (Audio) Audio.playSweep();
     refreshStatsAndLabIndicators();
     saveToStorage();
@@ -14439,6 +14448,7 @@
       ev.preventDefault();
       addOverflowNoteFromInput();
     });
+    el('overflowInput').addEventListener('input', fitOverflowInput);
     el('overflowInput').addEventListener('keydown', function (ev) {
       if (!isPlainEnter(ev) || ev.ctrlKey || ev.metaKey) return;
       ev.preventDefault();
