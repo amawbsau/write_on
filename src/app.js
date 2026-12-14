@@ -62,9 +62,11 @@
   var ReadersReport = globalThis.WriteOnReadersReport;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
+  var FullScreen = globalThis.WriteOnFullScreen;
   var Tutorial = globalThis.WriteOnTutorial;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
+  var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
   // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
@@ -274,8 +276,11 @@
     return -1;
   }
 
-  /** A toast; with `action` ({ label, run }) it carries a button and stays a few seconds longer (WH17's Undo). */
-  function showToast(message, action) {
+  /**
+   * A toast; with `action` ({ label, run }) it carries a button and stays a few seconds longer
+   * (WH17's Undo); `ms`, when given, is how long it stays.
+   */
+  function showToast(message, action, ms) {
     var container = el('toastContainer');
     if (!container) return;
     var node = document.createElement('div');
@@ -296,7 +301,7 @@
       node.appendChild(btn);
     }
     container.appendChild(node);
-    setTimeout(dismiss, action ? TOAST_ACTION_MS : 2400);
+    setTimeout(dismiss, ms || (action ? TOAST_ACTION_MS : 2400));
   }
 
   /* --------------------------------------------------------------------------
@@ -10462,8 +10467,19 @@
     window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
   }
 
-  /** Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. */
+  /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
+  function fullScreenEnv() {
+    var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
+    return { navigator: window.navigator, standaloneDisplay: standalone, scriptable: Boolean(window.scriptableAPI), electron: Boolean(window.electronAPI) };
+  }
+
+  /**
+   * Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. On an iPad
+   * entering it also says how to get full screen that stays while typing (U13).
+   */
   function toggleFullScreen() {
+    var tip = FullScreen.tip(fullScreenEnv(), !document.fullscreenElement);
+    if (tip) showToast(tip, null, FULL_SCREEN_TIP_MS);
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
       window.electronAPI.windowAction('toggleFullScreen');
     } else if (document.fullscreenElement && document.exitFullscreen) {

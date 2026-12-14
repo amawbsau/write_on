@@ -6,6 +6,15 @@
 
 /** The open step as drawn: where the card and ring are, and how readable its words and buttons are. */
 function lookAtStep(page) {
+  // Colours are measured once they have settled: a theme change fades the buttons (0.12 s), and a
+  // look mid-fade reads ink and fill as the same colour.
+  return page.evaluate(function () {
+    var settling = document.getAnimations().filter(function (a) { return !a.effect || a.effect.getComputedTiming().endTime !== Infinity; });
+    return Promise.all(settling.map(function (a) { return a.finished.catch(function () {}); }));
+  }).then(function () { return lookNow(page); });
+}
+
+function lookNow(page) {
   return page.evaluate(function () {
     function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
     function lum(c) {
