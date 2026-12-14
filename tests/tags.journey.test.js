@@ -96,26 +96,30 @@ test('a tag field offers the tags already used', async function () {
   await context.close();
 });
 
-test('on a phone, tag chips, a row\'s tag button and its field fit the sidebar, each a 44 px target', async function () {
+test('on a phone, tag chips, a row\'s `…` and its tag field fit the sidebar, each a 44 px target', async function () {
   var context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   var page = await context.newPage();
   await boot(page);
-  await page.click('#draftsMenuBtn');
-  await page.click('#newFolderBtn');
+  await page.tap('#draftsMenuBtn');
+  await page.tap('#newFolderBtn');
   await page.fill('#newFolderInput', 'Poems');
   await page.press('#newFolderInput', 'Enter');
-  await page.click('#draftsList [aria-label^="Tags for "] >> nth=0');
+  await page.tap('#draftsList .wo-draft-more >> nth=0');
+  await page.tap('.wo-popup-menu .wo-menu-item >> text="Tags…"');
   await page.fill('#draftsList .wo-tag-input', 'a tag with a long name');
   await page.press('#draftsList .wo-tag-input', 'Enter');
   var sizes = await page.evaluate(function () {
     var side = document.getElementById('draftsSidebar').getBoundingClientRect();
-    var nodes = document.querySelectorAll('#draftTagChips button, #draftsList .wo-draft-row button, #draftsList select, #draftsList .wo-tag-editor button, #draftsList .wo-tag-input');
-    return { right: side.right, items: Array.prototype.map.call(nodes, function (n) {
+    var nodes = Array.prototype.filter.call(document.querySelectorAll('#draftTagChips button, #draftsList .wo-draft-row button, #draftsList select, #draftsList .wo-tag-editor button, #draftsList .wo-tag-input'), function (n) {
+      return n.getClientRects().length > 0;
+    });
+    return { right: side.right, items: nodes.map(function (n) {
       var r = n.getBoundingClientRect();
       return { label: n.getAttribute('aria-label') || n.textContent, right: r.right, height: r.height, width: r.width };
     }) };
   });
-  assert.ok(sizes.items.length >= 8, JSON.stringify(sizes));
+  // The chip, the row, its `…` (which holds the row's actions by touch, DR2b), the tag's × and the field.
+  assert.ok(sizes.items.length >= 5, JSON.stringify(sizes));
   sizes.items.forEach(function (item) {
     assert.ok(item.right <= sizes.right + 0.5, item.label + ' fits: ' + JSON.stringify(item));
     assert.ok(item.height >= 44 && item.width >= 44, item.label + ' is a 44 px target: ' + JSON.stringify(item));
