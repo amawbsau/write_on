@@ -5395,8 +5395,8 @@ html[data-high-contrast="on"] select:focus-visible {
 }
 
 .wo-chain-goal {
-  background: var(--wo-accent-fill);
-  color: var(--wo-on-accent);
+  background: var(--wo-accent);
+  color: var(--wo-bg);
   font-weight: 600;
 }
 
@@ -6228,8 +6228,10 @@ html[data-theme="jason-midnight"] .wo-title-input {
   border-color: transparent;
 }
 
+/* The logo stays as quiet as the bar's icons (the owner, 13 December): the theme's first muted ink,
+ * kept here when DR8 raised the theme's muted ink for its words. */
 html[data-theme="jason-midnight"] .wo-brand {
-  color: var(--wo-ink-muted);
+  color: #79707a;
 }
 
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
