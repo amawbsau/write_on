@@ -98,7 +98,7 @@ test('what is sent: the title, the working text and the meta, less this device\'
   var b = Sync.body(d, 'Hello\n');
   assert.deepEqual(b, { title: 'Hello', text: 'Hello\n', meta: { brief: { audience: 'x' }, images: { i1: { dataUri: 'data:' } } } });
   assert.equal(d.meta.historySnapshots.length, 1, 'the draft itself is left alone');
-  assert.equal(Sync.body({ id: 'x' }, '').title, 'Untitled');
+  assert.equal(Sync.body({ id: 'x' }, '').title, '', 'an untitled draft sends an empty title (WH17: nothing is stored as the title)');
   assert.equal(Sync.body({ id: 'x', title: 'a'.repeat(1200), meta: null }, '').title.length, 1000, 'within the server\'s limit');
 });
 
@@ -254,6 +254,41 @@ test('a draft deleted on another device is kept here and sent again as a new dra
   assert.equal(run.saved, 1);
   assert.notEqual(book.map.d1.id, old);
   assert.equal(s.drafts[book.map.d1.id].text, 'Keep me');
+});
+
+test('finished and deleted travel as meta: a draft marked on one device is marked on the other (WH17)', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var docs = [doc('d1', 'Done', { finished: true }), doc('d2', 'Binned', { deletedAt: 1765000000000 })];
+  await Sync.pass(s.api, book, local(docs));
+  assert.equal(s.drafts[book.map.d1.id].meta.finished, true);
+  assert.equal(s.drafts[book.map.d2.id].meta.deletedAt, 1765000000000);
+  var other = { map: {}, gone: [] };
+  var run = await Sync.pass(s.api, other, local([]));
+  var out = Sync.apply(other, [], run.changes, helpers);
+  var byText = {};
+  out.docs.forEach(function (d) { byText[d.text] = d; });
+  assert.equal(byText.Done.meta.finished, true);
+  assert.equal(byText.Binned.meta.deletedAt, 1765000000000);
+});
+
+test('a draft in Recently deleted here, gone for good on another device, is dropped here, not sent again (WH17)', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var docs = [doc('d1', 'Binned', { deletedAt: 1765000000000 }), doc('d2', 'Kept')];
+  await Sync.pass(s.api, book, local(docs));
+  var old = book.map.d1.id;
+  delete s.drafts[old];
+  var run = await Sync.pass(s.api, book, local(docs));
+  assert.equal(run.saved, 0, 'nothing sent again');
+  assert.deepEqual(run.changes, [{ type: 'drop', localId: 'd1' }]);
+  assert.equal(book.map.d1, undefined);
+  var out = Sync.apply(book, docs, run.changes, helpers);
+  assert.deepEqual(out.docs.map(function (d) { return d.id; }), ['d2']);
+  assert.deepEqual(out.dropped, ['d1']);
+  assert.deepEqual(out.touched, []);
+  var again = Sync.apply(book, out.docs, run.changes, helpers);
+  assert.deepEqual(again.dropped, [], 'a draft already gone is not dropped twice');
 });
 
 test('a draft deleted on the server between the list and the save is sent again as new', async function () {

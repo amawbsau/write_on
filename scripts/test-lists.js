@@ -8,6 +8,7 @@ var UNIT = [
   'tests/storage-policy.test.js',
   'tests/toolbar.test.js',
   'tests/drafts.test.js',
+  'tests/draft-shelf.test.js',
   'tests/commands.test.js',
   'tests/find.test.js',
   'tests/alternatives.test.js',
@@ -111,6 +112,7 @@ var DOM = [
   'tests/mobile-actions.e2e.test.js',
   'tests/toolbar.e2e.test.js',
   'tests/drafts.e2e.test.js',
+  'tests/draft-shelf.e2e.test.js',
   'tests/palette.e2e.test.js',
   'tests/find.e2e.test.js',
   'tests/alternatives.e2e.test.js',
@@ -161,7 +163,7 @@ module.exports = {
   // The built write_on.html in jsdom (npm run test:dom): a short smoke set, not the journeys again
   // (docs/adr/0007-run-each-check-once.md).
   SMOKE: ['tests/built-page.smoke.test.js'],
-  BROWSER: ['tests/browser.journey.test.js', 'tests/markdown-formats.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/midnight-ipad.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/account-settings.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js', 'tests/ai-keys.journey.test.js', 'tests/todays-ink.journey.test.js', 'tests/read-aloud.journey.test.js', 'tests/snapshots.journey.test.js', 'tests/outline.journey.test.js', 'tests/more-sheet.journey.test.js', 'tests/show-words.journey.test.js', 'tests/lab-panel.journey.test.js', 'tests/lab-cards.journey.test.js'],
+  BROWSER: ['tests/browser.journey.test.js', 'tests/markdown-formats.journey.test.js', 'tests/ipad.journey.test.js', 'tests/midnight.journey.test.js', 'tests/midnight-ipad.journey.test.js', 'tests/keep-writing.journey.test.js', 'tests/server.journey.test.js', 'tests/server-auth.journey.test.js', 'tests/account.journey.test.js', 'tests/account-settings.journey.test.js', 'tests/sync.journey.test.js', 'tests/history.journey.test.js', 'tests/ai-keys.journey.test.js', 'tests/todays-ink.journey.test.js', 'tests/read-aloud.journey.test.js', 'tests/snapshots.journey.test.js', 'tests/draft-shelf.journey.test.js', 'tests/outline.journey.test.js', 'tests/more-sheet.journey.test.js', 'tests/show-words.journey.test.js', 'tests/lab-panel.journey.test.js', 'tests/lab-cards.journey.test.js'],
   ELECTRON: ['tests/electron.journey.test.js'],
   PACKAGE: ['tests/package.test.js'],
   VISUAL: ['tests/visual.playwright.test.js']

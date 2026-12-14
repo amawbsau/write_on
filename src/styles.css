@@ -923,6 +923,68 @@ button {
   align-self: stretch;
 }
 
+/* WH17: Drafts, Finished and Recently deleted, one entry each (folders join this list in WH18). */
+.wo-drafts-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--wo-border);
+  padding-top: 8px;
+}
+
+.wo-drafts-shelf {
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font: 12.5px var(--wo-font-sans);
+  color: var(--wo-ink-muted);
+  cursor: pointer;
+}
+
+.wo-drafts-shelf[aria-current="true"] {
+  background: var(--wo-accent-wash);
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-drafts-shelf:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-draft-row .wo-draft-act {
+  flex-shrink: 0;
+}
+
+.wo-draft-gone {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.wo-finished-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font: 600 12px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
+.wo-toast-act {
+  margin-left: 10px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
 .wo-menu-item {
   width: 100%;
   display: flex;
@@ -5417,6 +5479,8 @@ html[data-high-contrast="on"] select:focus-visible {
   #closeDraftsBtn,
   #backupDraftsBtn,
   .wo-draft-row .wo-icon-btn,
+  .wo-draft-row .wo-draft-act,
+  .wo-drafts-shelf,
   .wo-drafts-search,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
@@ -5602,6 +5666,7 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-float-btn,
   .wo-menu-item,
   .wo-drafts-search,
+  .wo-drafts-shelf,
   .wo-draft-select { min-width: 44px; min-height: 44px; }
   /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
    * a button in a crowded row would shrink until its one-line label spilled out of it. */

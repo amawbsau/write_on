@@ -23,7 +23,7 @@
     Object.keys(own).forEach(function (key) {
       if (LOCAL_ONLY.indexOf(key) === -1) meta[key] = own[key];
     });
-    return { title: String(doc.title || 'Untitled').slice(0, TITLE_LIMIT), text: text, meta: meta };
+    return { title: String(doc.title || '').slice(0, TITLE_LIMIT), text: text, meta: meta };
   }
 
   function hash(text, seed, factor) {
@@ -165,8 +165,13 @@
     var entry = b.map[item.id];
     if (!entry) return item.skip ? Promise.resolve(null) : create(api, b, item, run);
     if (!Object.prototype.hasOwnProperty.call(heads, entry.id)) {
-      // Deleted on another device: this copy is kept, as a new draft.
       delete b.map[item.id];
+      // In Recently deleted here and gone for good on another device: it goes here too (WH17).
+      if (item.body.meta.deletedAt) {
+        run.changes.push({ type: 'drop', localId: item.id });
+        return Promise.resolve(null);
+      }
+      // Deleted on another device: this copy is kept, as a new draft.
       return create(api, b, item, run);
     }
     if (heads[entry.id] !== entry.head) return fetchDraft(api, entry.id, run, towards(item, item.sum === entry.sum));
@@ -247,19 +252,28 @@
     out.touched.push(doc.id);
   }
 
-  var APPLY = { add: add, update: update, conflict: keepBoth };
+  /** Gone for good on another device while in Recently deleted here (WH17). */
+  function drop(b, out, change) {
+    var at = indexOfDoc(out.docs, change.localId);
+    if (at === -1) return;
+    out.docs.splice(at, 1);
+    out.dropped.push(change.localId);
+  }
+
+  var APPLY = { add: add, update: update, conflict: keepBoth, drop: drop };
 
   /**
    * What a pass fetched, applied to the drafts here (a new array; the page swaps it in).
    * `helpers.make(draft, old)` makes the page's draft from the server's (keeping `old`'s id and
    * what stays on this device); `helpers.sumOf(doc)` is the sum of what a draft would send.
    * A draft edited here since the pass began is never overwritten: both are kept. A draft deleted
-   * here meanwhile is not brought back. Gives { docs, touched (ids), kept (titles kept twice) }.
+   * here meanwhile is not brought back. Gives { docs, touched (ids), kept (titles kept twice),
+   * dropped (ids gone for good elsewhere while in Recently deleted here) }.
    */
   function apply(b, docs, changes, helpers) {
-    var out = { docs: docs.slice(), touched: [], kept: [] };
+    var out = { docs: docs.slice(), touched: [], kept: [], dropped: [] };
     changes.forEach(function (change) {
-      if (b.gone.indexOf(change.draft.id) !== -1) return;
+      if (change.draft && b.gone.indexOf(change.draft.id) !== -1) return;
       APPLY[change.type](b, out, change, helpers);
     });
     return out;

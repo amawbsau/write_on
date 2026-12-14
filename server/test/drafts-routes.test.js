@@ -138,6 +138,21 @@ test('a draft\'s meta goes in with a save and comes back from read and version r
   } finally { await s.running.close(); }
 });
 
+test('a finished flag and a deleted-at date travel in a draft\'s meta, and an untitled draft keeps an empty title (WH17)', async function () {
+  var s = await h.server();
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var made = (await call(s, 'POST', '/api/drafts', { title: '', text: 'One.', meta: { finished: true } }, { cookie: c })).json.draft;
+    var read = (await call(s, 'GET', q('/api/drafts/draft', made.id), undefined, { cookie: c })).json.draft;
+    assert.equal(read.title, '');
+    assert.deepEqual(read.meta, { finished: true });
+    var next = await call(s, 'POST', '/api/drafts', { id: made.id, base: made.head, title: '', text: 'One.', meta: { finished: true, deletedAt: 1765000000000 } }, { cookie: c });
+    assert.equal(next.status, 200);
+    read = (await call(s, 'GET', q('/api/drafts/draft', made.id), undefined, { cookie: c })).json.draft;
+    assert.deepEqual(read.meta, { finished: true, deletedAt: 1765000000000 });
+  } finally { await s.running.close(); }
+});
+
 test('security: a save with images in its meta may be larger than the text alone, within the meta\'s own limit', async function () {
   var s = await h.server();
   try {

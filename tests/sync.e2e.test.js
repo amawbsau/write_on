@@ -105,7 +105,7 @@ test('another device\'s drafts and edits come into the page; edited in both plac
   await appDom.closeApp(ctx.dom);
 });
 
-test('a draft deleted here is deleted on the server', async function () {
+test('a draft deleted here goes to Recently deleted on the server too; Delete now deletes it there (WH17)', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   await ready(ctx);
@@ -113,11 +113,53 @@ test('a draft deleted here is deleted on the server', async function () {
   await ctx.App.syncNow();
   assert.equal(server.texts().length, 1);
   ctx.doc.getElementById('draftsMenuBtn').click();
-  ctx.doc.querySelector('[aria-label="Delete draft ' + doc.title + '"]').click();
+  ctx.doc.querySelector('[aria-label="Delete draft Untitled draft"]').click();
+  await ctx.App.syncNow();
+  assert.equal(typeof server.drafts.S1.meta.deletedAt, 'number', 'the deleted-at date travels');
+  ctx.doc.querySelector('#draftsShelves [data-shelf="deleted"]').click();
+  ctx.doc.querySelector('[aria-label="Delete now Untitled draft"]').click();
   await ctx.App.syncNow();
   assert.deepEqual(server.texts(), []);
-  assert.equal(titles(ctx).indexOf(doc.title), -1);
+  assert.equal(ctx.App.getState().docs.indexOf(doc), -1);
   await appDom.closeApp(ctx.dom);
+});
+
+test('finished and deleted travel with the account: marked on one device, they show so on another (WH17)', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  var done = write(ctx, 'Finished piece.');
+  var binned = write(ctx, 'Binned piece.');
+  ctx.doc.getElementById('draftsMenuBtn').click();
+  ctx.App.markDraftFinished(done.id);
+  ctx.App.removeDraft(binned.id);
+  await ctx.App.syncNow();
+  function metaOf(words) {
+    return Object.keys(server.drafts).map(function (id) { return server.drafts[id]; }).filter(function (d) { return d.text.indexOf(words) !== -1; })[0].meta;
+  }
+  assert.equal(metaOf('Finished piece.').finished, true);
+  assert.equal(typeof metaOf('Binned piece.').deletedAt, 'number');
+  assert.equal(server.drafts.S1.title, '', 'an untitled draft is sent with an empty title');
+  await appDom.closeApp(ctx.dom);
+
+  var other = open(server);
+  await ready(other);
+  other.doc.getElementById('draftsMenuBtn').click();
+  function shelfOfText(words) {
+    var d = other.App.getState().docs.filter(function (x) { return x.blocks.some(function (b) { return b.variants[0] === words; }); })[0];
+    return other.win.WriteOnDraftShelf.shelfOf(d);
+  }
+  assert.equal(shelfOfText('Finished piece.'), 'finished');
+  assert.equal(shelfOfText('Binned piece.'), 'deleted');
+  assert.equal(other.doc.querySelector('#draftsShelves [data-shelf="finished"]').textContent, 'Finished (1)');
+  assert.equal(other.doc.querySelector('#draftsShelves [data-shelf="deleted"]').textContent, 'Recently deleted (1)');
+
+  // Moved back on this device, it is a draft again on the server.
+  var back = other.App.getState().docs.filter(function (x) { return other.win.WriteOnDraftShelf.shelfOf(x) === 'finished'; })[0];
+  other.App.moveDraftBack(back.id);
+  await other.App.syncNow();
+  assert.equal('finished' in metaOf('Finished piece.'), false);
+  await appDom.closeApp(other.dom);
 });
 
 test('a session that ended on the server leaves the drafts here and offers sign-in', async function () {

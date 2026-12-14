@@ -14,6 +14,7 @@
   var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
   var Drafts = globalThis.WriteOnDrafts;
+  var Shelf = globalThis.WriteOnDraftShelf;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
@@ -59,6 +60,7 @@
   var AiOptions = globalThis.WriteOnAiOptions;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
+  var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
   // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
   var STORAGE_LOG_KEY = 'writeon_log_v1';
@@ -199,6 +201,7 @@
     mathTarget: null,
     sourceMode: false,
     draftsOpen: false,
+    draftsShelf: 'drafts', // the list the Drafts sidebar shows (WH17): drafts, finished or deleted
     overflowOpen: false,
     labOpen: false,
     outlineOpen: false,
@@ -260,16 +263,29 @@
     return -1;
   }
 
-  function showToast(message) {
+  /** A toast; with `action` ({ label, run }) it carries a button and stays a few seconds longer (WH17's Undo). */
+  function showToast(message, action) {
     var container = el('toastContainer');
     if (!container) return;
     var node = document.createElement('div');
     node.className = 'wo-toast';
     node.textContent = message;
-    container.appendChild(node);
-    setTimeout(function () {
+    function dismiss() {
       if (node.parentNode) node.parentNode.removeChild(node);
-    }, 2400);
+    }
+    if (action) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-toast-act';
+      btn.textContent = action.label;
+      btn.addEventListener('click', function () {
+        dismiss();
+        action.run();
+      });
+      node.appendChild(btn);
+    }
+    container.appendChild(node);
+    setTimeout(dismiss, action ? TOAST_ACTION_MS : 2400);
   }
 
   /* --------------------------------------------------------------------------
@@ -963,7 +979,7 @@
   /** A draft's title, for a milestone or the recap; '' for a draft no longer here. */
   function draftTitle(docId) {
     for (var i = 0; i < state.docs.length; i += 1) {
-      if (state.docs[i].id === docId) return state.docs[i].title || 'Untitled';
+      if (state.docs[i].id === docId) return Shelf.title(state.docs[i].title);
     }
     return '';
   }
@@ -1838,8 +1854,7 @@
   }
 
   function safeFilename(title, ext) {
-    var clean = String(title || 'untitled')
-      .trim()
+    var clean = Shelf.title(title)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
@@ -1867,7 +1882,7 @@
       makeCodeEditable(editable, block);
       return editable;
     }
-    if (block.type === 'h1') editable.setAttribute('data-placeholder', 'Title…');
+    if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? Shelf.UNTITLED : 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
     renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
@@ -2602,24 +2617,78 @@
     }
   }
 
-  /** The drafts sidebar (slice 4): one row per draft that the search keeps, the current one marked. */
+  var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
+  var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
+
+  /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
+  function renderShelfButtons(counts) {
+    var buttons = el('draftsShelves').querySelectorAll('[data-shelf]');
+    for (var i = 0; i < buttons.length; i += 1) {
+      var shelf = buttons[i].getAttribute('data-shelf');
+      var n = shelf === 'drafts' ? 0 : counts[shelf];
+      buttons[i].textContent = SHELF_NAMES[shelf] + (n ? ' (' + n + ')' : '');
+      if (shelf === state.draftsShelf) buttons[i].setAttribute('aria-current', 'true');
+      else buttons[i].removeAttribute('aria-current');
+    }
+  }
+
+  /** The drafts sidebar (slice 4): one row per draft on the list shown (WH17) that the search keeps, the current one marked. */
   function renderDraftsList() {
     var list = el('draftsList');
     if (!list) return;
-    el('draftsCountLabel').textContent = 'Drafts (' + state.docs.length + ')';
+    var counts = Shelf.counts(state.docs);
+    el('draftsCountLabel').textContent = 'Drafts (' + counts.drafts + ')';
+    renderShelfButtons(counts);
     if (!state.draftsOpen) return;
     list.innerHTML = '';
     var now = Date.now();
-    var rows = Drafts.filter(state.docs.map(function (d) {
-      return Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
-    }), el('draftsSearchInput').value);
-    rows.forEach(function (r) { list.appendChild(draftRow(r)); });
+    var shelf = state.draftsShelf;
+    var query = el('draftsSearchInput').value;
+    var rows = Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
+      var row = Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
+      row.title = Shelf.title(d.title);
+      row.doc = d;
+      return row;
+    }), query);
+    rows.forEach(function (r) { list.appendChild(shelf === 'deleted' ? deletedRow(r, now) : draftRow(r, shelf)); });
     if (!rows.length) {
       var none = document.createElement('p');
       none.className = 'wo-drawer-sub';
-      none.textContent = 'No drafts match.';
+      none.textContent = query.trim() ? 'No drafts match.' : SHELF_EMPTY[shelf];
       list.appendChild(none);
     }
+  }
+
+  function showShelf(shelf) {
+    state.draftsShelf = SHELF_NAMES[shelf] ? shelf : 'drafts';
+    renderDraftsList();
+  }
+
+  function rowAction(text, label, run, className) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className || 'wo-btn wo-btn-ghost wo-btn-xs wo-draft-act';
+    btn.title = label.split(':')[0];
+    btn.setAttribute('aria-label', label);
+    btn.textContent = text;
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      run();
+    });
+    return btn;
+  }
+
+  /** A row in Recently deleted: when it goes for good, Restore and Delete now (WH17). */
+  function deletedRow(r, now) {
+    var row = document.createElement('div');
+    row.className = 'wo-draft-row';
+    var what = draftSpan('wo-draft-gone', '');
+    what.appendChild(draftSpan('wo-draft-select-title', r.title));
+    what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + Shelf.goneIn(r.doc, now)));
+    row.appendChild(what);
+    row.appendChild(rowAction('Restore', 'Restore ' + r.title, function () { restoreDraft(r.id, false); }));
+    row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, function () { deleteDraft(r.id); }));
+    return row;
   }
 
   function draftSpan(className, text) {
@@ -2629,7 +2698,7 @@
     return span;
   }
 
-  function draftRow(r) {
+  function draftRow(r, shelf) {
     var current = r.id === state.activeDocId;
     var row = document.createElement('div');
     row.className = 'wo-draft-row' + (current ? ' is-current' : '');
@@ -2649,18 +2718,13 @@
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
     row.appendChild(btn);
-    if (state.docs.length > 1) {
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'wo-icon-btn wo-icon-btn-sm';
-      del.title = 'Delete draft';
-      del.setAttribute('aria-label', 'Delete draft ' + r.title);
-      del.textContent = '×';
-      del.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        deleteDraft(r.id);
-      });
-      row.appendChild(del);
+    if (shelf === 'finished') {
+      row.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
+    } else {
+      row.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
+    }
+    if (Shelf.canDelete(state.docs, r.id)) {
+      row.appendChild(rowAction('×', 'Delete draft ' + r.title, function () { removeDraft(r.id); }, 'wo-icon-btn wo-icon-btn-sm'));
     }
     return row;
   }
@@ -2854,7 +2918,8 @@
     }
     refreshStyleReport(doc);
 
-    el('docTitleInput').value = doc.title || 'Untitled';
+    el('docTitleInput').value = Shelf.isUntitled(doc.title) ? '' : doc.title;
+    el('finishedNote').classList.toggle('wo-hidden', Shelf.shelfOf(doc) !== 'finished');
     var container = el('editorContainer');
     container.innerHTML = '';
 
@@ -3486,11 +3551,10 @@
 
       // Sync title if editing first H1
       if (block.type === 'h1' && findBlockIndex(doc, blockId) === 0 && !block.ghosted) {
+        // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
         var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
-        if (cleanTitle) {
-          doc.title = cleanTitle;
-          el('docTitleInput').value = cleanTitle;
-        }
+        doc.title = cleanTitle;
+        el('docTitleInput').value = cleanTitle;
       }
 
       refreshStatsAndLabIndicators();
@@ -10439,6 +10503,7 @@
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
         Object.assign(parsed.meta, Brief.stored(doc.meta));
         if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
+        Object.assign(parsed.meta, Shelf.stored(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -10452,10 +10517,13 @@
 
   function createNewDraft() {
     if (state.sourceMode) toggleSourceMode();
+    // No title yet: "Untitled draft" is the title line's placeholder (WH17).
     var newDoc = Core.createDocument({
-      title: 'Untitled Draft',
-      blocks: [Core.createBlock('h1', ['Untitled Draft']), Core.createBlock('p', [''])]
+      title: '',
+      blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])]
     });
+    newDoc.title = '';
+    state.draftsShelf = 'drafts';
     newDoc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
@@ -10476,17 +10544,107 @@
     openWhereLeftOff();
   }
 
-  function deleteDraft(docId) {
-    if (state.docs.length <= 1) return;
+  function draftById(docId) {
+    return state.docs.filter(function (d) { return d.id === docId; })[0] || null;
+  }
+
+  /** Show another draft in place of one that left the page's lists. */
+  function showDraftInstead(docId) {
+    if (state.sourceMode) toggleSourceMode();
+    state.activeDocId = docId;
+    state.trimProposals = [];
+  }
+
+  function afterShelfChange() {
+    renderPageBlocks();
+    saveToStorage();
+  }
+
+  /** The × (WH17): to Recently deleted at once, with "Draft deleted · Undo"; the last draft not deleted stays. */
+  function removeDraft(docId) {
+    var doc = draftById(docId);
+    if (!doc || !Shelf.canDelete(state.docs, docId)) return;
+    var wasShown = state.activeDocId === docId;
+    Shelf.markDeleted(doc, Date.now());
+    if (wasShown) showDraftInstead(Shelf.fallback(state.docs, docId));
+    afterShelfChange();
+    showToast('Draft deleted', { label: 'Undo', run: function () { restoreDraft(docId, wasShown); } });
+  }
+
+  /** Undo or Restore: back to the list it left, whole; `show` opens it again. */
+  function restoreDraft(docId, show) {
+    var doc = draftById(docId);
+    if (!doc) return;
+    Shelf.restore(doc);
+    if (show) showDraftInstead(docId);
+    afterShelfChange();
+  }
+
+  function markDraftFinished(docId) {
+    var doc = draftById(docId);
+    if (!doc) return;
+    Shelf.markFinished(doc);
+    afterShelfChange();
+  }
+
+  function moveDraftBack(docId) {
+    var doc = draftById(docId);
+    if (!doc) return;
+    Shelf.moveBack(doc);
+    afterShelfChange();
+  }
+
+  /** After a successful post: offer to mark the draft finished, never doing it by itself (WH17). */
+  function offerFinished(docId) {
+    var doc = draftById(docId);
+    if (!doc || Shelf.shelfOf(doc) !== 'drafts') return;
+    showToast('Mark as finished?', { label: 'Mark as finished', run: function () { markDraftFinished(docId); } });
+  }
+
+  /** Gone for good: its snapshots, its place and, signed in, the account's copy go with it. */
+  function forgetDraftForGood(docId) {
     forgetSyncedDraft(docId);
     forgetPlace(docId);
     forgetSnapshotArchive(docId);
+  }
+
+  /** Always a draft to show: one not deleted, made afresh if every draft was deleted elsewhere. */
+  function keepADraftShown() {
+    if (!Shelf.live(state.docs).length) {
+      var fresh = Core.createDocument({ blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])] });
+      fresh.title = '';
+      state.docs.unshift(fresh);
+    }
+    state.activeDocId = Shelf.fallback(state.docs, state.activeDocId);
+  }
+
+  /** Drafts deleted 30 days ago or more go for good. True if any went. */
+  function purgeDeletedDrafts() {
+    var out = Shelf.purge(state.docs, Date.now());
+    if (!out.gone.length) return false;
+    out.gone.forEach(forgetDraftForGood);
+    state.docs = out.docs;
+    keepADraftShown();
+    return true;
+  }
+
+  /** At boot: the old "Untitled Draft" titles become placeholders, expired drafts go, and a draft not deleted is shown. */
+  function tidyShelves() {
+    state.docs.forEach(Shelf.untitle);
+    purgeDeletedDrafts();
+    keepADraftShown();
+  }
+
+  /** Delete now, or 30 days on (WH17): gone for good. A draft not deleted yet goes only if another stays. */
+  function deleteDraft(docId) {
+    var doc = draftById(docId);
+    if (!doc) return;
+    if (Shelf.shelfOf(doc) !== 'deleted' && !Shelf.canDelete(state.docs, docId)) return;
+    forgetDraftForGood(docId);
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
     });
-    if (state.activeDocId === docId) {
-      state.activeDocId = state.docs[0].id;
-    }
+    keepADraftShown();
     renderPageBlocks();
     saveToStorage();
   }
@@ -11411,7 +11569,9 @@
 
   function renderPalette() {
     var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())), hosted: account.hosted });
-    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(state.docs, state.activeDocId));
+    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(Shelf.live(state.docs).map(function (d) {
+      return { id: d.id, title: Shelf.title(d.title) };
+    }), state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
     var list = el('paletteList');
@@ -13678,6 +13838,7 @@
         btn.disabled = true;
         btn.textContent = 'Sending…';
         try {
+          var postedId = state.activeDocId;
           var res = await publishCurrentDraftToGhost();
           var resBox = el('ghostPublishResult');
           renderPublishResultLink(
@@ -13689,6 +13850,7 @@
             res.status === 'published' ? 'View Live Post' : ''
           );
           showToast(res.status === 'published' ? 'Published to ' + name : 'Saved Ghost draft');
+          if (res.status === 'published') offerFinished(postedId);
         } catch (err) {
           var errBox = el('ghostPublishResult');
           if (errBox) {
@@ -13798,9 +13960,11 @@
         btn.disabled = true;
         btn.textContent = 'Publishing…';
         try {
+          var postedId = state.activeDocId;
           var res = await publishCurrentDraftToLinkedin();
           renderPublishResultLink(el('liPublishResult'), 'Posted to LinkedIn!', res.postUrl, 'View Post on LinkedIn');
           showToast('Published to LinkedIn');
+          offerFinished(postedId);
         } catch (err) {
           var errBox = el('liPublishResult');
           if (errBox) {
@@ -13926,6 +14090,11 @@
     });
     el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
     el('draftsSearchInput').addEventListener('input', renderDraftsList);
+    el('draftsShelves').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-shelf]');
+      if (btn) showShelf(btn.getAttribute('data-shelf'));
+    });
+    el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
     el('draftsSidebar').addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
@@ -14093,7 +14262,7 @@
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();
       if (!doc) return;
-      doc.title = el('docTitleInput').value || 'Untitled';
+      doc.title = el('docTitleInput').value;
       renderDraftsList();
       scheduleSave();
     });
@@ -15566,8 +15735,13 @@
     var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
     keepSyncBooks();
     showSyncStatus(Sync.message(run, new Date()));
-    if (applied.touched.length) {
+    if (applied.touched.length || applied.dropped.length) {
       state.docs = applied.docs;
+      applied.dropped.forEach(function (id) {
+        forgetPlace(id);
+        forgetSnapshotArchive(id);
+      });
+      keepADraftShown();
       renderPageBlocks();
       saveToStorage();
     }
@@ -15588,6 +15762,7 @@
       return sync.running;
     }
     if (state.sourceMode) return Promise.resolve(null);
+    if (purgeDeletedDrafts()) afterShelfChange();
     var user = account.user;
     sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
       if (account.user === user) afterSyncPass(run);
@@ -15984,6 +16159,7 @@
     bindSettingsSections();
     buildAppearanceChoices();
     loadFromStorage();
+    tidyShelves();
     rememberDraftTexts();
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
@@ -16138,6 +16314,11 @@
     createNewDraft: createNewDraft,
     switchDraft: switchDraft,
     deleteDraft: deleteDraft,
+    removeDraft: removeDraft,
+    restoreDraft: restoreDraft,
+    markDraftFinished: markDraftFinished,
+    moveDraftBack: moveDraftBack,
+    exportName: safeFilename,
     exportCleanMarkdown: exportCleanMarkdown,
     exportDocxFile: exportDocxFile,
     exportLatexFile: exportLatexFile,
