@@ -475,3 +475,50 @@ test('cards put away while AI is asked stay away when it answers', async functio
   assert.equal(cards(ctx).filter(function (c) { return /^ai-/.test(c.getAttribute('data-starter-id') || ''); }).length, 0);
   await appDom.closeApp(ctx.dom);
 });
+
+// K6c: the reader's own words, kept in Clear writing (customer words, CM10), come back as a card
+// from the author's writing. Use this starts a new piece from them; asking AI sends none of them.
+
+/** The app with the starter on and `words` kept as customer words, on a blank draft and nothing else. */
+async function withCustomerWords(words) {
+  var dom = appDom.openApp({
+    storage: { writeon_settings_v1: JSON.stringify({ starter: true, customerWords: words }) },
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      win.Math.random = function () { return 0.1; };
+    }
+  });
+  var win = dom.window;
+  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  await ctx.App.getState().recoveryReady;
+  ctx.App.getState().docs.length = 0;
+  await blankDraft(ctx);
+  return ctx;
+}
+
+test('a customer’s saved question comes back as a card; Use this starts a post that answers it', async function () {
+  var ctx = await withCustomerWords(['Will it be cold upstairs?']);
+  byId(ctx, 'starterBtn').click();
+  var theirs = cards(ctx).filter(function (c) { return /customer/.test(c.textContent); })[0];
+  assert.ok(theirs, 'the deal has the customer’s words: ' + cards(ctx).map(function (c) { return c.textContent; }).join(' | '));
+  assert.equal(theirs.getAttribute('data-starter-id'), 'c-will-it-be-cold-upstairs');
+  assert.match(theirs.textContent, /Will it be cold upstairs\?/);
+  theirs.click();
+  byId(ctx, 'starterBothBtn').click();
+  await settle();
+  assert.deepEqual(texts(activeDoc(ctx)), ['“Will it be cold upstairs?” The short answer, and why', 'I get asked this on every project, so here’s the answer once.']);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('asking AI for more sends none of the customer’s words', async function () {
+  var ctx = await withCustomerWords(['Will it be cold upstairs?']);
+  var sent = stubFetch(ctx, { status: 200, text: AI_REPLY });
+  withKey(ctx);
+  byId(ctx, 'starterBtn').click();
+  assert.ok(cards(ctx).some(function (c) { return /customer/.test(c.textContent); }), 'their words are on the table');
+  byId(ctx, 'starterAskAi').click();
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.indexOf('cold upstairs'), -1, 'the customer’s words are not sent');
+  await appDom.closeApp(ctx.dom);
+});
