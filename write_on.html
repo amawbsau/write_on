@@ -4482,6 +4482,9 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-point: #8a5a00;
   --wo-lens-vague: #6b4fa0;
   --wo-lens-end: #2f7a4f;
+  --wo-lens-buzzwords: #8c2f4f;
+  --wo-lens-stick: #4f6a2a;
+  --wo-lens-opening: #5a4ab0;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -4508,6 +4511,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-point: #e0b060;
   --wo-lens-vague: #b9a2e8;
   --wo-lens-end: #7fd0a0;
+  --wo-lens-buzzwords: #e57a9a;
+  --wo-lens-stick: #a6cf7a;
+  --wo-lens-opening: #a69cf0;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -4533,6 +4539,9 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-point { --wo-lens: var(--wo-lens-point); }
 .wo-lens-vague { --wo-lens: var(--wo-lens-vague); }
 .wo-lens-end { --wo-lens: var(--wo-lens-end); }
+.wo-lens-buzzwords { --wo-lens: var(--wo-lens-buzzwords); }
+.wo-lens-stick { --wo-lens: var(--wo-lens-stick); }
+.wo-lens-opening { --wo-lens: var(--wo-lens-opening); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
@@ -20498,12 +20507,17 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
  *   redundancies, redundant acronyms and hedges, BSD 3-Clause, Copyright © 2014–2015 Jordan
  *   Suchow, Michael Pacer and Lara A. Ross. Its lists from GNU diction (GPL) and After the
  *   Deadline (LGPL) are not taken;
- * - GOV.UK's A to Z style guide, its "Words to avoid" (read 13 December 2026), Crown copyright,
+ * - GOV.UK's A to Z style guide, its "Words to avoid" (read 13 December 2026, and again for issue
+ *   #42's buzzwords on 14 December 2026, when www.gov.uk/guidance/style-guide led to it), Crown copyright,
  *   Open Government Licence v3.0, as the page says ("All content is available under the Open
  *   Government Licence v3.0, except where otherwise stated"), credited with the licence's
  *   attribution line. Words whose ordinary sense is usually fine, many of them the guide's own
  *   exceptions ("agenda, unless it's for a meeting", "key, unless it unlocks something"), are
- *   left out: a phrase list can't tell the senses apart;
+ *   left out: a phrase list can't tell the senses apart. BUZZWORDS keeps more of them, the
+ *   buzzwords (deliver, drive, leverage, robust), for the clear writing and marketing checks, which
+ *   the author turns on for a draft that wants them. Still left out there: agenda, focus, key, land,
+ *   progress, advance, counter, combat, foster, promote, commit and strengthening, whose plain senses
+ *   (a meeting's agenda, building land, strengthening a beam) are too common in a builder's copy;
  * - plainlanguage.gov's "say / instead of" phrases, now kept in digital.gov's plain language
  *   guide (www.plainlanguage.gov redirects there; read 13 December 2026), a work of the U.S.
  *   Government in the public domain ("Most material on Digital.gov is free of copyright and may be
@@ -20561,12 +20575,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       notice: 'Copyright © 2014–2015, Jordan Suchow, Michael Pacer, and Lara A. Ross\n' + BSD3
     },
     {
-      id: 'govuk', name: 'GOV.UK style guide, “Words to avoid”', version: 'read 13 December 2026', licence: 'OGL-UK-3.0',
+      id: 'govuk', name: 'GOV.UK style guide, “Words to avoid”', version: 'read 14 December 2026', licence: 'OGL-UK-3.0',
       url: 'https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/style-guides/a-to-z-style-guide/',
       notice: 'Contains public sector information licensed under the Open Government Licence v3.0.\n' +
         'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\n\n' +
         '© Crown copyright. Words chosen by hand from the list, with GOV.UK’s plainer words; ' +
-        'GOV.UK does not endorse Write_On.'
+        'GOV.UK does not endorse Write_On. The licence: licences/open-government-licence-v3.md.'
     },
     {
       id: 'plainlanguage', name: 'plainlanguage.gov (digital.gov’s plain language guide)', version: 'read 13 December 2026',
@@ -20885,6 +20899,18 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
         'utilised=used|utilized=used|utilising=using|utilizing=using|going forward=from now on/in the future|' +
         'moving forward=from now on/in the future|in order to|ring fencing=separate|ring-fencing=separate|' +
         'ring fenced=separate|ring-fenced=separate|one-stop shop=website/service',
+    GB: 'deliver=make/create|delivers=makes/creates|delivered=made/created|delivering=making/creating|' +
+        'deploy=use/put into place|deploys=uses/puts into place|deployed=used/put into place|deploying=using|' +
+        'dialogue=discussion|' +
+        'impact=effect/influence|impacts=effects/influences|impacted=affected/influenced|impacting=affecting|' +
+        'leverage=use/influence|leverages=uses/influences|leveraged=used/influenced|leveraging=using|' +
+        'pledge=plan to|pledges=plans to|pledged=planned to|robust=well thought out/comprehensive|' +
+        'slim down=make smaller/reduce|slimming down=making smaller/reducing|' +
+        'tackle=solve/deal with|tackles=solves/deals with|tackled=solved/dealt with|tackling=solving/dealing with|' +
+        'transform|transforms|transformed|transforming|' +
+        'drive=create/cause|drives=creates/causes|driving=creating/causing|drove=created/caused|' +
+        'drive out=stop/prevent|drives out=stops/prevents|driving out=stopping/preventing|' +
+        'hub=website/service|portal=website/service',
     PG: 'a number of=several/a few/many|a sufficient number of=enough|at this point in time=now|is able to=can|' +
         'are able to=can|on a monthly basis=monthly|on the ground that=because|on the grounds that=because|' +
         'in order to=to|no fewer than=at least|has not yet attained=is under|an amount of'
@@ -21044,9 +21070,20 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return out;
   }
 
+  /**
+   * GOV.UK's buzzwords (issue #42, CM13): the words to avoid the govuk list leaves out, not one of
+   * LISTS, so only a lens that asks for it uses it.
+   */
+  var BUZZWORDS = {
+    id: 'govuk-buzzwords', label: 'GOV.UK buzzwords',
+    ask: function (w) { return quote(w) + ': GOV.UK asks for plain English here. What do you mean, exactly?'; },
+    entries: [{ source: 'govuk', phrases: DATA.GB }]
+  };
+
   var WriteOnPhraseLists = {
     SOURCES: SOURCES,
     LISTS: LISTS,
+    BUZZWORDS: BUZZWORDS,
     entries: entries,
     find: find
   };
@@ -21692,7 +21729,24 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return list.checked + ' of ' + list.total + ' checked';
   }
 
+  /** Who or what vouches for a claim: a customer named or quoted, a measured result, a certificate or an award. */
+  var PROOF = [
+    /\b(?:clients?|customers?|testimonials?|reviews?|Mr|Mrs|Ms|Miss|Dr)\b/i,
+    /\b(?:measured|tested|air test|blower[- ]door|monitored|metered|recorded|results?)\b/i,
+    /\b(?:certified|certification|certificate|accredited|accreditation|awards?|awarded|Passivhaus Institute?|PHI|BREEAM|EnerPHit|RIBA|AECB|CEPH|TrustMark|MCS)\b/i,
+    /[“"][^”"]{12,}[”"]/
+  ];
+
+  /**
+   * Whether a paragraph names a customer, a measured result or a certification (issue #42, CM13,
+   * after Cialdini's social proof): a claim without one has its card ask who else says so.
+   */
+  function namesProof(text) {
+    return PROOF.some(function (re) { return re.test(String(text)); });
+  }
+
   var WriteOnClaims = {
+    namesProof: namesProof,
     LISTS: LISTS,
     GREEN_NOTE: GREEN_NOTE,
     MAX_LENGTH: MAX_LENGTH,
@@ -21730,6 +21784,11 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
  * Specific (CM6): a vague word ("significantly", "excellent", "many", "highly experienced", "a
  * number of") is asked for the number or the telling detail, after Ogilvy; a figure in the same
  * sentence answers it.
+ *
+ * Balance the sources (CM13): GOV.UK's buzzwords (its words to avoid, the phrase lists' govuk list
+ * and its BUZZWORDS); a piece with no example, no number and no story, asked for one so it sticks
+ * (Chip and Dan Heath, Made to Stick); and a long first sentence, whose one job is to get the
+ * second read (Joseph Sugarman).
  *
  * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
  * matcher (WriteOnPhraseLists.find), with this module's lists in its shape. Pure: src/app.js reads
@@ -21981,7 +22040,69 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return { you: you, we: we, youShare: you + we ? you / (you + we) : 0, text: verdict(you, we) };
   }
 
+  /**
+   * GOV.UK's words to avoid in paragraphs ({ id, text }, plain text, in the page's order), with
+   * its plainer words where it gives them (issue #42, CM13). options: unquote, a function that
+   * blanks quotations out; skip, phrases never to ask about. Each: { kind: 'buzzword', blockId,
+   * index, words (as written), question }.
+   */
+  function buzzwords(paragraphs, options) {
+    var opts = options || {};
+    return PhraseLists.find(paragraphs, { lists: [PhraseLists.BUZZWORDS, 'govuk'], unquote: opts.unquote, skip: opts.skip })
+      .map(function (f) { return { kind: 'buzzword', blockId: f.blockId, index: f.index, words: f.words, question: f.question }; });
+  }
+
+  /** "For example", a scene, a story told: what makes an idea concrete enough to stick. */
+  var EXAMPLE = /\b(?:for example|for instance|such as|e\.g\.|imagine|picture this|case study|like the time)/i;
+  var STORY = new RegExp('\\b(?:last (?:year|winter|summer|spring|autumn|month|week)|one (?:day|morning|evening|night|winter)|' +
+    'told (?:us|me)|said|asked|remember|moved in|visited|met|once upon)\\b', 'i');
+
+  /** The fewest words a piece needs before it is asked for something concrete. */
+  var STICK_WORDS = 40;
+
+  function wordsIn(text) {
+    return (String(text).match(/\S+/g) || []).length;
+  }
+
+  /**
+   * One finding, at the first paragraph, for a piece of at least 40 words in paragraphs ({ id,
+   * text }) with no example, no number and no story anywhere (issue #42, CM13, after the Heaths'
+   * Made to Stick): { kind: 'concrete', blockId, index: 0, words: '', question }; else none.
+   */
+  function stick(paragraphs) {
+    var list = (paragraphs || []).filter(function (p) { return /\S/.test(p.text); });
+    var all = list.map(function (p) { return p.text; }).join('\n');
+    if (wordsIn(all) < STICK_WORDS || NUMBER.test(all) || EXAMPLE.test(all) || STORY.test(all)) return [];
+    return [{
+      kind: 'concrete', blockId: list[0].id, index: 0, words: '',
+      question: 'No example, no number and no story anywhere in this piece. Could you add one, so it sticks?'
+    }];
+  }
+
+  /** The most words a first sentence has before it is asked to be shorter. */
+  var OPENER_WORDS = 15;
+
+  /**
+   * A note for a long first sentence (more than 15 words) in the first paragraph with words in it
+   * (issue #42, CM13, after Sugarman: the first sentence's one job is to get the second read):
+   * { kind: 'firstSentence', blockId, index, words (the sentence), wordCount, question }; else none.
+   */
+  function opener(paragraphs) {
+    var first = (paragraphs || []).filter(function (p) { return /\S/.test(p.text); })[0];
+    if (!first) return [];
+    var s = sentences(String(first.text))[0];
+    var count = wordsIn(s.text);
+    if (count <= OPENER_WORDS) return [];
+    return [{
+      kind: 'firstSentence', blockId: first.id, index: s.start, words: s.text.trim(), wordCount: count,
+      question: 'The first sentence runs to ' + count + ' words. Its one job is to get the second read: could it be shorter?'
+    }];
+  }
+
   var WriteOnMarketingChecks = {
+    buzzwords: buzzwords,
+    stick: stick,
+    opener: opener,
     LISTS: LISTS,
     question: question,
     sentences: sentences,
@@ -23392,7 +23513,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     claim: 'circle', greenClaim: 'circle', vague: 'circle', slip: 'circle', nearEcho: 'circle',
     filler: 'cross', cut: 'cross', swap: 'cross',
     point: 'bracket', ending: 'bracket', longSentence: 'bracket', veryLongSentence: 'bracket',
-    sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket'
+    sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket',
+    concrete: 'bracket', firstSentence: 'bracket'
   };
 
   /** How a finding is marked: a phrase circled, crossed out or underlined; a whole paragraph bracketed. */
@@ -23421,7 +23543,10 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     veryLongSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
     passive: function (f) { return first(f) + ': who did it?'; },
     filler: function (f) { return 'Cut ' + f.matches.map(q).join(', ') + '?'; },
-    adverb: function (f) { return first(f) + ': a stronger verb?'; }
+    adverb: function (f) { return first(f) + ': a stronger verb?'; },
+    buzzword: function (f) { return first(f) + ': what do you mean, exactly?'; },
+    concrete: function () { return 'An example, a number or a story?'; },
+    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; }
   };
 
   function clip(text) {
@@ -23445,9 +23570,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     point: 'Minto, point first',
     jargon: 'Orwell',
     passive: 'Orwell',
-    filler: 'Orwell',
-    longSentence: 'Orwell',
-    veryLongSentence: 'Orwell'
+    filler: 'Strunk & White',
+    longSentence: 'Gowers, Plain Words',
+    veryLongSentence: 'Gowers, Plain Words',
+    buzzword: 'GOV.UK style guide',
+    concrete: 'Heath, Made to Stick',
+    firstSentence: 'Sugarman, the first sentence'
   };
 
   var LENS_NAMES = {
@@ -24696,6 +24824,22 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       grouped: true,
       describe: function (f) { return f.questions.join(' '); }
     },
+    buzzword: {
+      rank: 3,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    concrete: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    firstSentence: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     opener: {
       rank: 4,
       remedy: REMEDIES.show,
@@ -24791,6 +24935,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     { id: 'point', legend: 'Point first: an opening or a section that doesn’t lead with your one thing' },
     { id: 'vague', legend: 'Specific: vague words that want the number or the telling detail' },
     { id: 'end', legend: 'A strong end: a weak last paragraph, or the brief’s call to action missing' },
+    { id: 'buzzwords', legend: 'Buzzwords: GOV.UK’s words to avoid, with its plainer words' },
+    { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
+    { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -24882,6 +25029,19 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return { lens: 'end', kind: 'ending', blockId: e.blockId, match: e.words, severity: 'info', question: e.questions.join(' ') };
   }
 
+  /** A GOV.UK buzzword, the piece with nothing concrete, a long first sentence (issue #42, CM13). */
+  function fromBuzzword(b) {
+    return { lens: 'buzzwords', kind: 'buzzword', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
+  }
+
+  function fromStick(c) {
+    return { lens: 'stick', kind: 'concrete', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
+  }
+
+  function fromOpening(o) {
+    return { lens: 'opening', kind: 'firstSentence', blockId: o.blockId, match: o.words, severity: 'info', question: o.question, wordCount: o.wordCount };
+  }
+
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -24931,7 +25091,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
    * about, whose question gains "compared with what?") and the point first findings
    * (WriteOnSkim.check, CM5: one card a paragraph) and the vague words (WriteOnMarketingChecks.vague,
    * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
-   * (WriteOnSkim.ending, CM6: one card) and the rhythm view's repeated openers
+   * (WriteOnSkim.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
+   * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
+   * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -24950,14 +25112,16 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var claims = each(lenses, 'claims', fromClaim);
     var vague = each(lenses, 'vague', fromVague);
-    var said = lab.concat(style, claims, vague);
+    var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
+    var said = lab.concat(style, claims, vague, buzzwords);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
+      each(lenses, 'opening', fromOpening), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
@@ -37743,6 +37907,20 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return Marketing.vague(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
   }
 
+  /**
+   * Balance the sources (src/marketing-checks.js, issue #42 CM13), headings left out: GOV.UK's
+   * buzzwords (never checking what the author said never to), a piece with nothing concrete to
+   * stick, and a long first sentence.
+   */
+  function addSourcesLenses(lenses, doc, headings) {
+    var skip = state.settings.phraseNeverCheck;
+    lenses.buzzwords = craftLensReport('buzzwords ' + headings + ' ' + JSON.stringify(skip), doc, function () {
+      return Marketing.buzzwords(bodyParagraphs(doc), { unquote: Guides.withoutQuotes, skip: WatchList.stored(skip) });
+    });
+    lenses.stick = craftLensReport('stick ' + headings, doc, function () { return Marketing.stick(bodyParagraphs(doc)); });
+    lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
+  }
+
   /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
   function endingFound(doc, callToAction) {
     return Skim.ending(plainBlocks(doc), callToAction);
@@ -37826,6 +38004,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
       lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
       lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
+      addSourcesLenses(lenses, doc, headings);
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
@@ -37916,6 +38095,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return swatch;
   }
 
+  /** The lenses whose cards offer "Never check" for their words (GOV.UK's buzzwords too, CM13). */
+  var NEVER_CHECK_LENSES = ['phrases', 'repeats', 'buzzwords'];
+
   function labFindingCard(f) {
     var card = document.createElement('div');
     card.className = 'wo-card wo-finding-card';
@@ -37934,7 +38116,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
-    if (f.lens === 'phrases' || f.lens === 'repeats') appendNeverCheckButtons(acts, f.matches);
+    if (NEVER_CHECK_LENSES.indexOf(f.lens) !== -1) appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
@@ -38980,6 +39162,10 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return para ? para.text : '';
   }
 
+  /** A claim that names no customer, result or certification asks who else says so (CM13, Cialdini). */
+  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
+    'people like them more than they believe you (Cialdini, social proof).';
+
   /** On a claim's card: the proof that shares its paragraph's words, each to add after that paragraph. */
   function proofOffer(f) {
     var offered = Shelves.proofFor(state.settings.proofShelf, findingParagraph(f));
@@ -38991,6 +39177,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       return item;
     });
     var title = offered.length ? 'From your proof shelf:' : 'Your proof shelf is empty: what can you show for this?';
+    if (!Claims.namesProof(findingParagraph(f))) nodes.unshift(handText('p', 'wo-shelf-line wo-social-proof', SOCIAL_PROOF));
     return shelfOffer(title, nodes, 'proof', 'Proof shelf…');
   }
 

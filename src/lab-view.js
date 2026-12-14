@@ -132,6 +132,22 @@
       grouped: true,
       describe: function (f) { return f.questions.join(' '); }
     },
+    buzzword: {
+      rank: 3,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    concrete: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      describe: function (f) { return f.questions.join(' '); }
+    },
+    firstSentence: {
+      rank: 1,
+      remedy: REMEDIES.show,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     opener: {
       rank: 4,
       remedy: REMEDIES.show,
@@ -227,6 +243,9 @@
     { id: 'point', legend: 'Point first: an opening or a section that doesn’t lead with your one thing' },
     { id: 'vague', legend: 'Specific: vague words that want the number or the telling detail' },
     { id: 'end', legend: 'A strong end: a weak last paragraph, or the brief’s call to action missing' },
+    { id: 'buzzwords', legend: 'Buzzwords: GOV.UK’s words to avoid, with its plainer words' },
+    { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
+    { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -318,6 +337,19 @@
     return { lens: 'end', kind: 'ending', blockId: e.blockId, match: e.words, severity: 'info', question: e.questions.join(' ') };
   }
 
+  /** A GOV.UK buzzword, the piece with nothing concrete, a long first sentence (issue #42, CM13). */
+  function fromBuzzword(b) {
+    return { lens: 'buzzwords', kind: 'buzzword', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
+  }
+
+  function fromStick(c) {
+    return { lens: 'stick', kind: 'concrete', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
+  }
+
+  function fromOpening(o) {
+    return { lens: 'opening', kind: 'firstSentence', blockId: o.blockId, match: o.words, severity: 'info', question: o.question, wordCount: o.wordCount };
+  }
+
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -367,7 +399,9 @@
    * about, whose question gains "compared with what?") and the point first findings
    * (WriteOnSkim.check, CM5: one card a paragraph) and the vague words (WriteOnMarketingChecks.vague,
    * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
-   * (WriteOnSkim.ending, CM6: one card) and the rhythm view's repeated openers
+   * (WriteOnSkim.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
+   * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
+   * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -386,14 +420,16 @@
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
     var claims = each(lenses, 'claims', fromClaim);
     var vague = each(lenses, 'vague', fromVague);
-    var said = lab.concat(style, claims, vague);
+    var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
+    var said = lab.concat(style, claims, vague, buzzwords);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
-      each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
+      each(lenses, 'opening', fromOpening), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];

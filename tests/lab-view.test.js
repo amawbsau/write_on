@@ -569,3 +569,34 @@ test('the lenses that mark the page while ticked say how to clear their marks; t
     assert.equal(Lab.untickNote(lens), '', String(lens));
   });
 });
+
+// Balance the sources (issue #42, slice CM13): GOV.UK's buzzwords, the piece with nothing
+// concrete to stick and the long first sentence join the list like any other lens.
+test('a paragraph’s buzzwords are one card, and the phrase lists’ GOV.UK card on the same words gives way', function () {
+  var buzz = [
+    { kind: 'buzzword', blockId: 'p1', index: 3, words: 'deliver', question: '“deliver”: would “make” or “create” do?' },
+    { kind: 'buzzword', blockId: 'p1', index: 20, words: 'robust', question: '“robust”: would “well thought out” or “comprehensive” do?' }
+  ];
+  var phrase = { kind: 'phrase', list: 'govuk', blockId: 'p1', index: 40, words: 'going forward', question: 'GOV.UK.' };
+  var again = { kind: 'phrase', list: 'govuk', blockId: 'p1', index: 3, words: 'deliver', question: 'GOV.UK.' };
+  var list = Lab.worthALook(Lab.collect({ buzzwords: buzz, phrases: [phrase, again] }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['phrases:phrase', 'buzzwords:buzzword']);
+  var card = list.filter(function (f) { return f.lens === 'buzzwords'; })[0];
+  assert.equal(card.description, '“deliver”: would “make” or “create” do? “robust”: would “well thought out” or “comprehensive” do?');
+  assert.deepEqual(card.matches, ['deliver', 'robust']);
+  assert.match(Lab.legend(['buzzwords'])[0].text, /^Buzzwords: GOV\.UK’s words to avoid/);
+});
+
+test('the piece with nothing concrete and the long first sentence are one card each', function () {
+  var stick = [{ kind: 'concrete', blockId: 'p1', index: 0, words: '', question: 'No example, no number and no story.' }];
+  var opener = [{ kind: 'firstSentence', blockId: 'p1', index: 0, words: 'A long one.', wordCount: 22, question: 'The first sentence runs to 22 words.' }];
+  var list = Lab.worthALook(Lab.collect({ stick: stick, opening: opener }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.description; }), [
+    'opening:firstSentence:The first sentence runs to 22 words.',
+    'stick:concrete:No example, no number and no story.'
+  ]);
+  assert.equal(list[0].wordCount, 22, 'the word count goes with it, for the margin note');
+  assert.equal(list[0].remedy.id, 'show');
+  assert.match(Lab.legend(['stick'])[0].text, /^Concrete: /);
+  assert.match(Lab.legend(['opening'])[0].text, /^A short opener: /);
+});

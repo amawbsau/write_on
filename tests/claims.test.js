@@ -236,3 +236,17 @@ test('each kind has a label for the list', function () {
   assert.deepEqual(Object.keys(Claims.VERIFY_KINDS), ['number', 'date', 'name', 'quotation', 'absolute']);
   assert.equal(Claims.VERIFY_KINDS.date, 'Date');
 });
+
+// Balance the sources (issue #42, slice CM13): social proof, after Cialdini. A claim whose
+// paragraph names no customer, result or certification has its card offer the proof shelf with a
+// line asking who else says so.
+test('a paragraph names proof when it names a customer, a measured result or a certification', function () {
+  assert.equal(Claims.namesProof('Mrs Patel says it is the warmest house she has lived in.'), true);
+  assert.equal(Claims.namesProof('Our clients in Leeds call it the best.'), true);
+  assert.equal(Claims.namesProof('The air test measured 0.3 ACH, the best we have seen.'), true);
+  assert.equal(Claims.namesProof('Certified by the Passivhaus Institute, the only one in town.'), true);
+  assert.equal(Claims.namesProof('It won a RIBA award and is the best in Wales.'), true);
+  assert.equal(Claims.namesProof('As one owner put it, “we never think about the heating”. The best.'), true);
+  assert.equal(Claims.namesProof('We are the best Passivhaus designers in Wales.'), false);
+  assert.equal(Claims.namesProof(''), false);
+});
