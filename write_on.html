@@ -5922,31 +5922,71 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 }
 
-/* Where you left off (slice K5): the last line written, faint, along the bottom of the window until
-   the author writes again. It never takes a click or the focus. */
+/* Where you left off (slice K5): the last line written, faint, along the bottom of the window. Since
+   K7 it is a button that takes the writer back to the place, and it fades by itself at the first
+   edit or after a few seconds. It clears the on-screen keyboard (and, on a phone, the bar). */
 .wo-left-off-note {
   position: fixed;
   left: 50%;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
   z-index: 90;
   width: max-content;
   max-width: min(560px, calc(100vw - 32px));
   box-sizing: border-box;
   margin: 0;
-  padding: 6px 12px;
   transform: translateX(-50%);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.4s ease-out;
+}
+
+.wo-left-off-note:focus-within {
+  opacity: 0.9;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-left-off-note:hover {
+    opacity: 0.9;
+  }
+}
+
+.wo-left-off-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
   font-size: 0.95rem;
   line-height: 1.45;
-  opacity: 0.55;
-  pointer-events: none;
+  text-align: center;
   overflow-wrap: anywhere;
-  transition: opacity 0.4s ease-out;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.wo-left-off-btn:focus-visible {
+  outline: 2px solid var(--wo-ink);
+  outline-offset: 2px;
 }
 
 .wo-left-off-note.wo-hidden {
   display: none;
+}
+
+/* Fading out (K7): it stays in place, see-through and not to be tapped, while its opacity goes. */
+.wo-left-off-note.wo-hidden.wo-left-off-fading {
+  opacity: 0;
+  transition: opacity 0.3s ease-in, display 0.3s allow-discrete;
+}
+
+.wo-left-off-fading .wo-left-off-btn {
+  pointer-events: none;
 }
 
 .wo-left-off-label {
@@ -5963,6 +6003,12 @@ html[data-high-contrast="on"] select:focus-visible {
 @starting-style {
   .wo-left-off-note {
     opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .wo-left-off-note {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
   }
 }
 
@@ -9350,7 +9396,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
-  <p id="leftOffNote" class="wo-left-off-note wo-hidden" role="status"><span class="wo-left-off-label">You left off at</span> <span id="leftOffLine" class="wo-left-off-line"></span></p>
+  <p id="leftOffNote" class="wo-left-off-note wo-hidden" role="status"><button id="leftOffBtn" class="wo-left-off-btn" type="button"><span class="wo-left-off-label">You left off at</span> <span id="leftOffLine" class="wo-left-off-line"></span></button></p>
   <section id="recapCard" class="wo-recap-card wo-hidden" aria-labelledby="recapHeading">
     <div class="wo-recap-head">
       <h2 id="recapHeading">Last week</h2>
@@ -27712,6 +27758,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   var LINE_LIMIT = 120;
+  // The note "You left off at …" fades by itself this long after it shows (slice K7).
+  var FADE_AFTER_MS = 8000;
   // The end of a sentence: its stop, any closing quotes or brackets, then a space.
   var SENTENCE_END = /[.!?…]["'”’)\]]*\s+/g;
 
@@ -27842,8 +27890,24 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { blockId: place.block, offset: offset, line: lineBefore(blocks, index, offset) };
   }
 
+  /** How long the note shows before it fades by itself: none while the setting is off. */
+  function fadeDelay(settingOn) {
+    return settingOn === true ? FADE_AFTER_MS : null;
+  }
+
+  /**
+   * Whether an input clears the note: only one that changed the draft's text since the note showed
+   * (`shownText`, null with no note), not a caret move or a selection.
+   */
+  function clearsNote(shownText, nowText) {
+    return typeof shownText === 'string' && shownText !== nowText;
+  }
+
   var WriteOnLeftOff = {
     LINE_LIMIT: LINE_LIMIT,
+    FADE_AFTER_MS: FADE_AFTER_MS,
+    fadeDelay: fadeDelay,
+    clearsNote: clearsNote,
     parse: parse,
     serialize: serialize,
     remember: remember,
@@ -33178,7 +33242,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function keepEditPlace(e) {
     var editable = e.target && e.target.closest ? e.target.closest('#editorContainer .wo-editable') : null;
     if (!editable) return;
-    hideLeftOffNote();
+    fadeLeftOffNoteOnEdit();
     if (!state.settings.leftOff) return;
     var blockEl = editable.closest('.wo-block');
     var book = loadPlaces(); // another window may have written since
@@ -33209,14 +33273,52 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     sel.addRange(range);
   }
 
-  function hideLeftOffNote() {
-    el('leftOffNote').classList.add('wo-hidden');
+  // The note showing (slice K7): the place it takes the writer back to, the draft's text when it
+  // showed (an edit that changes it puts the note away) and its 8-second timer. Null when hidden.
+  var leftOffShowing = null;
+
+  /** The note goes: at once (Esc, another draft), or `fading` out (an edit, its timer). */
+  function hideLeftOffNote(fading) {
+    if (leftOffShowing) clearTimeout(leftOffShowing.timer);
+    leftOffShowing = null;
+    var note = el('leftOffNote');
+    note.classList.toggle('wo-left-off-fading', fading === true);
+    note.classList.add('wo-hidden');
   }
 
-  function showLeftOffNote(line) {
-    if (!line) return;
-    el('leftOffLine').textContent = '“' + line + '”';
-    el('leftOffNote').classList.remove('wo-hidden');
+  function fadeLeftOffNote() {
+    if (leftOffShowing) hideLeftOffNote(true);
+  }
+
+  /** An input in the page: the note fades once the draft's text has changed since it showed. */
+  function fadeLeftOffNoteOnEdit() {
+    if (leftOffShowing && LeftOff.clearsNote(leftOffShowing.text, pageText())) fadeLeftOffNote();
+  }
+
+  function showLeftOffNote(place) {
+    if (!place.line) return;
+    var quoted = '“' + place.line + '”';
+    el('leftOffLine').textContent = quoted;
+    el('leftOffBtn').setAttribute('aria-label', 'Back to where you left off: ' + quoted);
+    var note = el('leftOffNote');
+    note.classList.remove('wo-hidden', 'wo-left-off-fading');
+    leftOffShowing = { place: place, text: pageText(), timer: setTimeout(fadeLeftOffNote, LeftOff.fadeDelay(state.settings.leftOff)) };
+  }
+
+  /** The caret at the place in the open draft, scrolled into view; false when its block has gone. */
+  function caretToPlace(place) {
+    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + place.blockId + '"] .wo-editable');
+    if (!editable) return false;
+    placeCaretAt(editable, place.offset);
+    if (typeof editable.scrollIntoView === 'function') editable.scrollIntoView({ block: 'center' });
+    return true;
+  }
+
+  /** A tap on the note: back to where the writer left off (the caret may have moved since), and the note goes. */
+  function backToLeftOff() {
+    if (!leftOffShowing) return;
+    caretToPlace(leftOffShowing.place);
+    hideLeftOffNote();
   }
 
   function pageBlocks() {
@@ -33226,20 +33328,27 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
   }
 
+  function pageText() {
+    return pageBlocks().map(function (b) {
+      return b.text;
+    }).join('\n');
+  }
+
   /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. */
   function openWhereLeftOff() {
     hideLeftOffNote();
     if (!state.settings.leftOff) return;
     var place = LeftOff.placeIn(loadPlaces(), state.activeDocId, pageBlocks());
-    var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.blockId + '"] .wo-editable');
-    if (!editable) return;
-    placeCaretAt(editable, place.offset);
-    if (typeof editable.scrollIntoView === 'function') editable.scrollIntoView({ block: 'center' });
-    showLeftOffNote(place.line);
+    if (place && caretToPlace(place)) showLeftOffNote(place);
   }
 
   function bindLeftOff() {
     document.addEventListener('input', keepEditPlace);
+    // Pressing the note leaves the focus, and a touch keyboard, in the text; the click does the rest.
+    el('leftOffBtn').addEventListener('mousedown', function (e) {
+      e.preventDefault();
+    });
+    el('leftOffBtn').addEventListener('click', backToLeftOff);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') hideLeftOffNote();
     });

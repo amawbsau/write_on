@@ -10,6 +10,8 @@
   'use strict';
 
   var LINE_LIMIT = 120;
+  // The note "You left off at …" fades by itself this long after it shows (slice K7).
+  var FADE_AFTER_MS = 8000;
   // The end of a sentence: its stop, any closing quotes or brackets, then a space.
   var SENTENCE_END = /[.!?…]["'”’)\]]*\s+/g;
 
@@ -140,8 +142,24 @@
     return { blockId: place.block, offset: offset, line: lineBefore(blocks, index, offset) };
   }
 
+  /** How long the note shows before it fades by itself: none while the setting is off. */
+  function fadeDelay(settingOn) {
+    return settingOn === true ? FADE_AFTER_MS : null;
+  }
+
+  /**
+   * Whether an input clears the note: only one that changed the draft's text since the note showed
+   * (`shownText`, null with no note), not a caret move or a selection.
+   */
+  function clearsNote(shownText, nowText) {
+    return typeof shownText === 'string' && shownText !== nowText;
+  }
+
   var WriteOnLeftOff = {
     LINE_LIMIT: LINE_LIMIT,
+    FADE_AFTER_MS: FADE_AFTER_MS,
+    fadeDelay: fadeDelay,
+    clearsNote: clearsNote,
     parse: parse,
     serialize: serialize,
     remember: remember,
