@@ -8201,6 +8201,9 @@
     return swatch;
   }
 
+  /** The lenses whose cards offer "Never check" for their words (GOV.UK's buzzwords too, CM13). */
+  var NEVER_CHECK_LENSES = ['phrases', 'repeats', 'buzzwords'];
+
   function labFindingCard(f) {
     var card = document.createElement('div');
     card.className = 'wo-card wo-finding-card';
@@ -8219,7 +8222,7 @@
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
-    if (f.lens === 'phrases' || f.lens === 'repeats' || f.lens === 'buzzwords') appendNeverCheckButtons(acts, f.matches);
+    if (NEVER_CHECK_LENSES.indexOf(f.lens) !== -1) appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
