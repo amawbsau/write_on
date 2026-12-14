@@ -103,7 +103,7 @@
   ];
 
   var MAC_SYMBOLS = { Alt: '⌥', Shift: '⇧', Mod: '⌘' };
-  var MAC_KEYS = { Enter: '↩' };
+  var MAC_KEYS = { Enter: '↩\uFE0E' }; // text style, never an emoji keycap (slice U11a)
 
   /** True on macOS and iOS, where shortcuts use Cmd and are shown as symbols. */
   function isMac(platform) {

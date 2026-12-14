@@ -63,8 +63,11 @@ var M = {
   muted: 'rgb(121, 112, 122)',
   iconInk: 'rgb(92, 86, 93)',
   headingFace: 'Caveat', // Word 37, Sentence 60, Paragraph 71 px wide: Caveat at 20 px
-  headingSize: 20,
-  tabLefts: [24.5, 75, 148.5], // Word, Sentence, Paragraph: the glyphs' left edges
+  // The owner's decision of 13 December 2026 (slice U11a): the sidebars' headings 28 px, the tabs
+  // 24 px (Word 44.4 and Sentence 72 px wide) with 10 px between them.
+  headingSize: 28,
+  tabSize: 24,
+  tabLefts: [24.5, 78.9, 160.9], // Word, Sentence, Paragraph: the glyphs' left edges
   overflowHeadingLeft: 1293,
   hintSize: 11,
   hintMid: 897.5, // glyphs 893.5 to 901.5 (no descenders): the line's middle
@@ -510,7 +513,7 @@ async function openTakes(page) {
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
 }
 
-test('Midnight blue: the sidebar headings are handwritten, Caveat at 20 px, embedded', async function () {
+test('Midnight blue: the sidebar headings are handwritten, Caveat at 28 px and the tabs at 24 px, embedded', async function () {
   var s = await openSample('jason-midnight');
   try {
     await focusMode(s.page);
@@ -523,7 +526,7 @@ test('Midnight blue: the sidebar headings are handwritten, Caveat at 20 px, embe
     for (var id of ['#altTabWord', '#altTabSentence', '#altTabParagraph']) tabs.push(await rangeBox(s.page, id));
     tabs.forEach(function (t, i) {
       assert.match(t.family, /^Caveat\b/, t.text + ' in Caveat');
-      assert.equal(t.size, M.headingSize, t.text + ' size');
+      assert.equal(t.size, M.tabSize, t.text + ' size');
       near(t.left, M.tabLefts[i], 2, t.text + ' left');
     });
     assert.equal(tabs[0].color, M.accent, 'the open tab in the accent');

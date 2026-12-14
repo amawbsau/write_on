@@ -18,6 +18,8 @@
   --wo-ink-soft: #625d55;
   --wo-ghost-ink: rgba(28, 27, 24, 0.22);
   --wo-accent: #c86d1f;
+  /* The accent as text on the light chrome, at 4.5:1 or more (slice U11a); other themes' accent reads as it is. */
+  --wo-accent-ink: #a5540e;
   --wo-accent-hover: #ae5b15;
   --wo-accent-dotted: rgba(200, 109, 31, 0.50);
   --wo-accent-wash: rgba(200, 109, 31, 0.09);
@@ -58,6 +60,7 @@ html[data-theme="dark"] {
   --wo-ink-soft: #aaa49b;
   --wo-ghost-ink: rgba(236, 232, 225, 0.16);
   --wo-accent: #e58e3c;
+  --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #f09e50;
   --wo-accent-dotted: rgba(229, 142, 60, 0.52);
   --wo-accent-wash: rgba(229, 142, 60, 0.14);
@@ -92,6 +95,7 @@ html[data-theme="gwilym-light"] {
   --wo-ink-soft: #625f57;
   --wo-ghost-ink: rgba(17, 17, 17, 0.20);
   --wo-accent: #b22d2a;
+  --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #922320;
   --wo-accent-dotted: rgba(178, 45, 42, 0.50);
   --wo-accent-wash: rgba(178, 45, 42, 0.08);
@@ -124,6 +128,7 @@ html[data-theme="gwilym-dark"] {
   --wo-ink-soft: #b8b5aa;
   --wo-ghost-ink: rgba(236, 234, 224, 0.16);
   --wo-accent: #d17f7d;
+  --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #df9290;
   --wo-accent-dotted: rgba(209, 127, 125, 0.55);
   --wo-accent-wash: rgba(209, 127, 125, 0.14);
@@ -161,6 +166,7 @@ html[data-theme="jason-midnight"] {
   --wo-ink-dimmed: #534c57;
   --wo-ghost-ink: rgba(236, 200, 183, 0.32);
   --wo-accent: #7f79cf;
+  --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #9a95e0;
   --wo-accent-dotted: #4b4a8a;
   --wo-accent-wash: rgba(127, 121, 207, 0.14);
@@ -6100,7 +6106,7 @@ html[data-theme="jason-midnight"] {
   --wo-mid-heading: 202.5px;
 }
 
-html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head {
+html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close {
   position: absolute;
   top: 12px;
   right: 12px;
@@ -6335,7 +6341,7 @@ html[data-theme="jason-midnight"] .wo-min-hud {
   z-index: 56;
 }
 
-html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head,
+html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close,
 html[data-theme="jason-midnight"] #closeOverflowBtn,
 html[data-theme="jason-midnight"] #closeLabBtn {
   top: 56px;
@@ -6350,7 +6356,7 @@ html[data-theme="jason-midnight"] #closeLabBtn {
  * tabs, not on the first take's line, and the keys' hint follows the takes instead of being
  * pinned over a long one (slice U7). */
 @media (max-width: 960px) {
-  html[data-theme="jason-midnight"] .wo-alt-popover .wo-popover-head {
+  html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close {
     top: 8px;
   }
 
@@ -8324,4 +8330,318 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
 
 .wo-ideas-ai-takes .wo-ideas-small:empty {
   display: none;
+}
+
+/* ==========================================================================
+ * Slice U11a (issue #21; the owner's iPad feedback of 13 December): the takes popover and the
+ * top bar.
+ * ========================================================================*/
+
+/* File and Publish… are quiet like Tools; Publish… in the accent's ink, with no fill (2A). */
+.wo-topbar .wo-btn-publish,
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn-publish {
+  color: var(--wo-accent-ink, var(--wo-accent));
+  border-color: transparent;
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-topbar .wo-btn-publish:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-accent-ink, var(--wo-accent));
+  }
+}
+
+/* No heading or pager: × sits at the end of the tabs' row (5A). */
+.wo-alt-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--wo-border);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.wo-alt-tabs-row .wo-alt-scope-tabs {
+  flex: 1;
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tabs-row {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+/* A paragraph's take reads as it will print (1A). */
+.wo-alt-read-key {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-take {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-alt-read {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-alt-read-choice {
+  text-decoration: underline dotted var(--wo-accent);
+  text-underline-offset: 3px;
+}
+
+mark.wo-alt-diff {
+  color: inherit;
+  background: var(--wo-accent-wash);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+del.wo-alt-cut {
+  color: var(--wo-ink-soft);
+  text-decoration-color: var(--wo-accent);
+}
+
+.wo-alt-edit-btn {
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--wo-accent-ink, var(--wo-accent));
+  cursor: pointer;
+}
+
+.wo-alt-one-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+
+.wo-alt-one-version p,
+.wo-alt-para-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-para-hint {
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
+/* The Sentence tab's offer: nothing to add to or keep until there is a second version. */
+.wo-alt-popover.is-offer .wo-alt-add-form,
+.wo-alt-popover.is-offer .wo-alt-foot,
+.wo-alt-popover.is-offer #altKeys {
+  display: none;
+}
+
+/* More's items in plain words, each with its note; the menu opens in place under the foot's
+ * buttons, inside the popover, so it never covers Add (5B1). */
+.wo-alt-foot .wo-alt-more {
+  display: contents;
+}
+
+.wo-alt-foot .wo-alt-more-menu {
+  position: static;
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 2px 0 0;
+  box-shadow: none;
+}
+
+.wo-menu-item.wo-menu-item-noted {
+  display: grid;
+  gap: 2px;
+  white-space: normal;
+  text-align: left;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.wo-menu-note {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--wo-ink-soft);
+}
+
+/* The word on the page keeps its longest take's width while the popover is open (5C1). */
+.wo-alt.is-held {
+  display: inline-block;
+  text-indent: 0;
+}
+
+/* ⌘↩ drawn as text, never as an emoji keycap (4A). */
+kbd {
+  font-variant-emoji: text;
+}
+
+/* The light theme's add box: one ring, the accent border, not the accent and the outline. */
+.wo-alt-add-form input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The popover stays inside the window at 820 px tall: the takes scroll, the foot stays. */
+.wo-alt-popover {
+  max-height: calc(100vh - 16px);
+  display: flex;
+  flex-direction: column;
+}
+
+.wo-alt-popover.wo-hidden {
+  display: none;
+}
+
+.wo-alt-popover .wo-alt-options {
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+/* Midnight blue at 1180: the takes sidebar lies over the window's left; while it is open the
+ * page centres in the room right of it, as the Lab's does (U9), so no line starts under it. From
+ * 1366 px the 780 px column already starts clear of the 280 px sidebar, and stays put. */
+@media (min-width: 961px) and (max-width: 1365px) {
+  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-page-scroll {
+    padding-left: calc(var(--wo-mid-sidebar) + 28px);
+  }
+}
+
+.wo-key-return {
+  width: 0.85em;
+  height: 0.85em;
+  vertical-align: -0.1em;
+}
+
+/* Read aloud, not shown. */
+.wo-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Midnight blue's handwritten headings are larger (the owner's decision of 13 December): the
+ * sidebars' headings 28 px, the takes' tabs 24 px with 10 px between them (at 28 px "Paragraph"
+ * is clipped at the 280 px sidebar's edge). Overflow's heading keeps its line height, so its
+ * cards stay where they are. */
+html[data-theme="jason-midnight"] .wo-drawer-header h2 {
+  font-size: 28px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tab,
+html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
+  font-size: 24px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tab {
+  margin-right: 10px;
+}
+
+/* The larger tabs stay level with the title: their row starts 3.5 px higher. */
+html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
+  margin-top: 3px;
+  margin-bottom: 12px;
+}
+
+/* Overflow's heading sits on a line of its own: kept at the 19 px it had at 20 px, so the cards
+ * under it don't move. */
+html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header > div {
+  height: 19px;
+}
+
+/* Focus mode on a phone in Midnight blue (the owner's decision of 13 December): the keyboard icon
+ * beside "Leave focus ×", their middles level and their 44 px targets apart; the foot's icons on a
+ * band of the page's own colour, so the text passes under them rather than through them. */
+html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
+  top: 32.25px;
+  transform: translateY(-50%);
+}
+
+@media (pointer: coarse) and (max-width: 640px) {
+  html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+    right: 72px;
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"] .wo-min-hud::after {
+    content: '';
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 72px;
+    background: var(--wo-bg);
+    z-index: -1;
+    pointer-events: none;
+  }
+}
+
+/* Midnight blue's quiet top-bar buttons (File, Tools and the rest) in the lighter muted ink that
+ * Settings uses, at 6:1 rather than 3.8:1 (slice U11a). */
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn:not(.wo-btn-publish) {
+  color: #958c96;
+}
+
+/* A paragraph's take, read or being edited, runs the row's width as U7's textarea did; Edit sits
+ * on the line under it, at the end, beside who wrote it (slice U11a). */
+.wo-alt-option-row.is-multiline .wo-alt-take {
+  grid-column: 2 / 4;
+}
+
+.wo-alt-option-row.is-multiline > .wo-alt-read {
+  grid-column: 1 / 4;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-edit-btn {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+}
+
+.wo-alt-option-row.is-editing .wo-alt-edit-btn {
+  visibility: hidden;
+}
+
+.wo-alt-take .wo-alt-option-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Midnight blue: Edit shows, as × does, only while the take is focused or pointed at; tapping the
+ * take's text opens it too (slice U11a). */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-edit-btn {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .wo-alt-edit-btn {
+  display: inline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:hover .wo-alt-edit-btn {
+    display: inline;
+  }
 }

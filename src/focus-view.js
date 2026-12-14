@@ -77,13 +77,20 @@
     };
   }
 
+
+  /** The toast on entering focus mode: Esc with a keyboard; by touch, the way out on screen (slice U11a). */
+  function enterToast(touch) {
+    return touch ? 'Focus mode: tap Leave focus × to leave' : 'Focus mode: Esc leaves';
+  }
+
   var WriteOnFocusView = {
     duration: duration,
     added: added,
     savedWord: savedWord,
     focusLine: focusLine,
     countLine: countLine,
-    targetLine: targetLine
+    targetLine: targetLine,
+    enterToast: enterToast
   };
 
   root.WriteOnFocusView = WriteOnFocusView;

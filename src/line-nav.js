@@ -12,11 +12,31 @@
 
   var VERTICAL = { ArrowUp: -1, ArrowDown: 1 };
   var MODIFIERS = { Shift: true, Control: true, Alt: true, Meta: true };
+  var HORIZONTAL = { ArrowLeft: -1, ArrowRight: 1 };
 
   /** -1 for Up, 1 for Down (Shift allowed, to extend), 0 for any other key or chord. */
   function direction(ev) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return 0;
     return VERTICAL[ev.key] || 0;
+  }
+
+  /**
+   * -1 for Left, 1 for Right, plain or by word (Alt or Ctrl), for crossing paragraphs (slice U11a);
+   * 0 with Shift (it extends the selection within the paragraph), with Meta (the line's edge) or
+   * for any other key.
+   */
+  function sideways(ev) {
+    if (ev.shiftKey || ev.metaKey) return 0;
+    return HORIZONTAL[ev.key] || 0;
+  }
+
+  /**
+   * Whether Left (-1) or Right (1) crosses to the next text block: the caret is collapsed (a
+   * selection collapses as usual) and at the very start (Left) or end (Right) of its paragraph.
+   */
+  function crosses(dir, caret) {
+    if (!dir || !caret.collapsed) return false;
+    return dir < 0 ? caret.atStart : caret.atEnd;
   }
 
   /** Whether a key keeps the goal column: Up, Down, or a modifier pressed on its own. */
@@ -189,6 +209,8 @@
 
   var WriteOnLineNav = {
     direction: direction,
+    sideways: sideways,
+    crosses: crosses,
     keepsGoal: keepsGoal,
     nextTextBlock: nextTextBlock,
     groupLines: groupLines,
