@@ -8610,6 +8610,11 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
             <button id="menuExportTufteBook" class="wo-menu-item" type="button"><span>LaTeX, Tufte book (.tex)</span></button>
             <button id="menuExportTufteHandout" class="wo-menu-item" type="button"><span>LaTeX, Tufte handout (.tex)</span></button>
             <button id="menuExportHtml" class="wo-menu-item" type="button"><span>HTML with margin notes (.html)</span></button>
+            <div id="filePdfSection" class="wo-hidden">
+              <button id="menuPdfArticle" class="wo-menu-item" type="button"><span>PDF (.pdf)</span></button>
+              <button id="menuPdfTufteBook" class="wo-menu-item" type="button"><span>PDF, Tufte book (.pdf)</span></button>
+              <button id="menuPdfTufteHandout" class="wo-menu-item" type="button"><span>PDF, Tufte handout (.pdf)</span></button>
+            </div>
             <div id="fileShareSection" class="wo-hidden">
               <div class="wo-menu-divider"></div>
               <div class="wo-menu-section-label">Share</div>
@@ -14305,6 +14310,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
     if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
     if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
+    if (uses.graphics) lines.push('\\usepackage{graphicx}');
     lines.push('');
     if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -14322,16 +14328,21 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return [];
   }
 
-  /** The draft as a Tufte LaTeX book or handout (kind 'book' or 'handout'), rules only. */
-  function tufteLatex(doc, Core, kind) {
+  /**
+   * The draft as a Tufte LaTeX book or handout (kind 'book' or 'handout'), rules only. opts.images
+   * maps an image's src to its file in the export's zip (src/latex-bundle.js).
+   */
+  function tufteLatex(doc, Core, kind, opts) {
+    var images = (opts && opts.images) || {};
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
-    var run = function (t) { return latex(t, Core.formatLatexRuns, TUFTE); };
-    run.formatRuns = Core.formatLatexRuns;
+    var words = function (t) { return Core.formatLatexRuns(t, images); };
+    var run = function (t) { return latex(t, words, TUFTE); };
+    run.formatRuns = words;
     var headings = HEADINGS[kind] || HEADINGS.handout;
-    var uses = { math: usesMath(blocks, Core), strike: Core.usesStrike(blocks) };
+    var uses = { math: usesMath(blocks, Core), strike: Core.usesStrike(blocks), graphics: Object.keys(images).length > 0 };
     var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Core.escapeLatex);
     var i = 0;
     while (i < blocks.length) {
@@ -16237,16 +16248,21 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return out;
   }
 
-  function formatLatexRuns(text) {
+  /** An image: \\includegraphics when the export's zip holds its file (images maps src to it), else its placeholder. */
+  function latexImage(r, images) {
+    var file = images && images[r.src];
+    if (file) return '\\includegraphics[width=\\linewidth,height=0.75\\textheight,keepaspectratio]{' + file + '}';
+    return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
+  }
+
+  function formatLatexRuns(text, images) {
     var runs = parseInlineRuns(text);
     return runs
       .map(function (r) {
         if (r.math) {
           return r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$');
         }
-        if (r.image) {
-          return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
-        }
+        if (r.image) return latexImage(r, images);
         if (r.link) return latexLink(r);
         return latexStyled(r, escapeLatex(r.text));
       })
@@ -16310,14 +16326,15 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     });
   }
 
-  /** The article's LaTeX for text with notes: side notes as footnotes, margin notes in \\marginpar. */
-  function formatLatexWithNotes(text) {
-    return Notes.latex(text, formatLatexRuns);
-  }
-
-  function exportLatex(doc) {
+  /**
+   * The article's LaTeX: side notes as footnotes, margin notes in \\marginpar. opts.images maps an
+   * image's src to its file in the export's zip (src/latex-bundle.js); without it, images stay placeholders.
+   */
+  function exportLatex(doc, opts) {
+    var images = (opts && opts.images) || {};
     var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
-    var formatLatexRuns = formatLatexWithNotes;
+    var words = function (t) { return formatLatexRuns(t, images); };
+    var formatLatexWithNotes = function (t) { return Notes.latex(t, words); };
     var titleText = (doc && doc.title ? doc.title : '').trim();
     var hasLeadingH1 = cleanBlocks.length > 0 && cleanBlocks[0].type === 'h1';
     if (!titleText || titleText === 'Untitled') {
@@ -16344,6 +16361,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       lines.splice(4, 0, '\\usepackage{amsmath,amssymb}');
     }
     if (usesStrike(cleanBlocks)) lines.push('\\usepackage[normalem]{ulem}');
+    if (Object.keys(images).length) lines.push('\\usepackage{graphicx}');
     lines.push('');
 
     if (titleText && titleText !== 'Untitled') {
@@ -16372,7 +16390,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
       var b = cleanBlocks[i];
 
       if (b.type === 'ul' || b.type === 'ol') {
-        var list = latexList(cleanBlocks, i, formatLatexRuns);
+        var list = latexList(cleanBlocks, i, formatLatexWithNotes);
         lines = lines.concat(list.lines);
         i = list.next;
         continue;
@@ -16388,21 +16406,21 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
         lines.push('\\bigskip\\hrule\\bigskip');
         lines.push('');
       } else if (b.type === 'h1') {
-        lines.push('\\section*{' + formatLatexRuns(b.text) + '}');
+        lines.push('\\section*{' + formatLatexWithNotes(b.text) + '}');
         lines.push('');
       } else if (b.type === 'h2') {
-        lines.push('\\subsection*{' + formatLatexRuns(b.text) + '}');
+        lines.push('\\subsection*{' + formatLatexWithNotes(b.text) + '}');
         lines.push('');
       } else if (b.type === 'h3') {
-        lines.push('\\subsubsection*{' + formatLatexRuns(b.text) + '}');
+        lines.push('\\subsubsection*{' + formatLatexWithNotes(b.text) + '}');
         lines.push('');
       } else if (b.type === 'quote') {
         lines.push('\\begin{quote}');
-        lines.push(formatLatexRuns(b.text));
+        lines.push(formatLatexWithNotes(b.text));
         lines.push('\\end{quote}');
         lines.push('');
       } else {
-        lines.push(formatLatexRuns(b.text));
+        lines.push(formatLatexWithNotes(b.text));
         lines.push('');
       }
       i += 1;
@@ -28571,6 +28589,217 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
 
 ;
 /*
+ * Write_On's LaTeX exports with their images, and the hosted app's PDF (writing help 14d, issue #22;
+ * the owner's decision "images in exports", 13 December 2026; docs/adr/0006, "PDF from LaTeX").
+ * A LaTeX export of a draft that shows images becomes a zip: the .tex at its top and each image in
+ * images/, decoded from the draft's data URLs and named from its file name, so running LaTeX in the
+ * unzipped folder makes the PDF with its pictures. pdfTeX reads PNG and JPEG; any other image keeps
+ * its placeholder in the text. On the hosted app the page sends the same export to POST /api/pdf
+ * and gets the PDF back. Pure: the draft and Core in, names and bytes out; fetch is passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var DATA_URL = /^data:image\/(png|jpe?g);base64,([\s\S]+)$/i;
+  var LOCAL = 'wo-img://';
+  var MAX_STEM = 60;
+  var ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+  /* Base64, both ways ------------------------------------------------------------------------ */
+
+  var CODES = (function () {
+    var out = {};
+    for (var i = 0; i < ALPHABET.length; i += 1) out[ALPHABET[i]] = i;
+    return out;
+  })();
+
+  /** The bytes a base64 string holds; spaces, line breaks and padding are skipped. */
+  function fromBase64(text) {
+    var clean = String(text).replace(/[^A-Za-z0-9+/]/g, '');
+    var out = new Uint8Array(Math.floor(clean.length * 3 / 4));
+    var bits = 0;
+    var value = 0;
+    var at = 0;
+    for (var i = 0; i < clean.length; i += 1) {
+      value = (value << 6) | CODES[clean[i]];
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        out[at] = (value >> bits) & 0xff;
+        at += 1;
+      }
+    }
+    return out;
+  }
+
+  function sextet(n, shift) {
+    return ALPHABET[(n >> shift) & 63];
+  }
+
+  /** Bytes as base64, padded. */
+  function toBase64(bytes) {
+    var out = '';
+    for (var i = 0; i < bytes.length; i += 3) {
+      var left = bytes.length - i;
+      var n = (bytes[i] << 16) | ((left > 1 ? bytes[i + 1] : 0) << 8) | (left > 2 ? bytes[i + 2] : 0);
+      out += sextet(n, 18) + sextet(n, 12) + (left > 1 ? sextet(n, 6) : '=') + (left > 2 ? sextet(n, 0) : '=');
+    }
+    return out;
+  }
+
+  /* Which images, under what names ------------------------------------------------------------ */
+
+  /** The data URL and file name behind an image's address, or null when there is none. */
+  function source(src, images) {
+    if (src.indexOf(LOCAL) !== 0) return { dataUri: src, filename: '' };
+    var info = images[src.slice(LOCAL.length)];
+    return info && info.dataUri ? { dataUri: info.dataUri, filename: info.filename || '' } : null;
+  }
+
+  /** A file name pdfTeX and the server accept: letters, digits and hyphens, then .png or .jpg. */
+  function fileName(filename, ext, place, taken) {
+    var stem = String(filename).replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, MAX_STEM).replace(/-+$/, '');
+    if (!stem) stem = 'image-' + place;
+    var name = 'images/' + stem + '.' + ext;
+    for (var n = 2; taken[name]; n += 1) name = 'images/' + stem + '-' + n + '.' + ext;
+    taken[name] = true;
+    return name;
+  }
+
+  function imageSources(doc, Core) {
+    var out = [];
+    Core.resolveCleanBlocks(doc, { keepNotes: true }).forEach(function (b) {
+      if (b.type === 'code' || b.type === 'hr') return;
+      Core.parseInlineRuns(b.text).forEach(function (r) {
+        if (r.image && r.src && out.indexOf(r.src) === -1) out.push(r.src);
+      });
+    });
+    return out;
+  }
+
+  /**
+   * The draft's images for a LaTeX export: { files: [{ name, data }], paths: { src: name } }, each
+   * image the showing text uses once, in order, PNG and JPEG only.
+   */
+  function collect(doc, Core) {
+    var images = (doc && doc.meta && doc.meta.images) || {};
+    var found = { files: [], paths: {} };
+    var taken = {};
+    imageSources(doc, Core).forEach(function (src) {
+      var from = source(src, images);
+      var m = from && DATA_URL.exec(from.dataUri);
+      if (!m) return;
+      var name = fileName(from.filename, m[1].toLowerCase() === 'png' ? 'png' : 'jpg', found.files.length + 1, taken);
+      found.files.push({ name: name, data: fromBase64(m[2]) });
+      found.paths[src] = name;
+    });
+    return found;
+  }
+
+  /** The zip's entries: the .tex at the top, then the images. */
+  function entries(texName, tex, files) {
+    return [{ name: texName, data: tex }].concat(files);
+  }
+
+  /* The hosted app's PDF ---------------------------------------------------------------------- */
+
+  var FAILURES = {
+    401: 'Sign in again to make a PDF.',
+    413: 'The draft and its images are too large for a PDF.',
+    429: 'Too many PDFs in a minute. Wait a moment and try again.',
+    504: 'The PDF took too long to make (over 30 seconds).'
+  };
+  var ERRORS = {
+    busy: 'The PDF maker is busy. Try again in a few seconds.',
+    pdf_too_large: 'The PDF would be too large.',
+    pdf_unavailable: 'PDF isn’t available on this server just now.',
+    bad_tex: 'The export could not be read.'
+  };
+  var OFFLINE = 'Write_On’s server can’t be reached. Check the connection and try again.';
+
+  /** What POST /api/pdf is sent: the zip in base64 when there are images, else the LaTeX. */
+  function pdfBody(made) {
+    return made.zip ? { zip: toBase64(made.zip) } : { tex: made.tex };
+  }
+
+  function latexStop(json) {
+    var first = (json.lines || [])[0];
+    if (!first) return 'LaTeX stopped: the PDF could not be made.';
+    return 'LaTeX stopped' + (first.line ? ' at line ' + first.line : '') + ': ' + first.message;
+  }
+
+  /** What a failed PDF request says to the person. */
+  function pdfFailure(status, json) {
+    var error = json && json.error;
+    if (error === 'latex_failed') return latexStop(json);
+    if (error === 'bad_zip') return 'The export could not be read: ' + json.reason + '.';
+    return ERRORS[error] || FAILURES[status] || 'The PDF could not be made (' + status + '). Try again.';
+  }
+
+  function parseJson(text) {
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function settle(res) {
+    if (res.status === 200) {
+      return res.arrayBuffer().then(function (buf) { return { ok: true, pdf: new Uint8Array(buf) }; });
+    }
+    return res.text().then(function (text) {
+      return { ok: false, status: res.status, message: pdfFailure(res.status, parseJson(text)) };
+    });
+  }
+
+  /** POST /api/pdf through fetchImpl: { ok, pdf } or { ok: false, status, message }. */
+  function requestPdf(fetchImpl, body) {
+    var init = {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-Write-On': '1' },
+      body: JSON.stringify(body)
+    };
+    return Promise.resolve()
+      .then(function () { return fetchImpl('/api/pdf', init); })
+      .then(settle, function () { return { ok: false, status: 0, message: OFFLINE }; });
+  }
+
+  /** Whether the server has a compile worker answering (GET /api/pdf), through the account's API client. */
+  function pdfAvailable(api) {
+    return api.get('/api/pdf').then(function (r) {
+      return r.status === 200 && Boolean(r.json && r.json.available);
+    });
+  }
+
+  /** The PDF's file name from the export's: the article plain, the Tufte classes named. */
+  function pdfName(texName, kind) {
+    var stem = String(texName).replace(/\.tex$/, '');
+    return stem + (kind === 'article' ? '' : '-tufte-' + kind) + '.pdf';
+  }
+
+  var api = {
+    collect: collect,
+    entries: entries,
+    fromBase64: fromBase64,
+    toBase64: toBase64,
+    pdfBody: pdfBody,
+    pdfFailure: pdfFailure,
+    requestPdf: requestPdf,
+    pdfAvailable: pdfAvailable,
+    pdfName: pdfName
+  };
+
+  root.WriteOnLatexBundle = api;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -28758,6 +28987,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
   var Snapshots = globalThis.WriteOnSnapshots;
   var Starter = globalThis.WriteOnStarter;
   var Notes = globalThis.WriteOnNotes;
+  var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var ReadersReport = globalThis.WriteOnReadersReport;
@@ -39446,13 +39676,33 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return bytes;
   }
 
+  /**
+   * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
+   * { tex, texName, zip }, where zip, the .tex and images/, is there only when the draft shows images.
+   */
+  function latexMade(doc, kind) {
+    var found = LatexBundle.collect(doc, Core);
+    var opts = { images: found.paths };
+    var made = { tex: kind === 'article' ? Core.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
+    if (found.files.length) made.zip = Core.buildStoredZip(LatexBundle.entries(made.texName, made.tex, found.files));
+    return made;
+  }
+
+  function exportLatexZip(kind, label, doc, made) {
+    return exportTextFile({
+      kind: kind, filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: label + ' with images', data: made.zip
+    });
+  }
+
   async function exportLatexFile() {
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return '';
-    var tex = Core.exportLatex(doc);
-    var filename = safeFilename(doc.title, 'tex');
+    var made = latexMade(doc, 'article');
+    if (made.zip) return exportLatexZip('tex', 'LaTeX', doc, made);
+    var tex = made.tex;
+    var filename = made.texName;
     state.lastExport = { kind: 'tex', filename: filename, data: tex };
 
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
@@ -39474,11 +39724,14 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     return tex;
   }
 
-  /** Writes text out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
+  /** Writes text or bytes out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
   async function exportTextFile(file) {
     state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({ format: file.format, defaultName: file.filename, content: file.data });
+      var payload = { format: file.format, defaultName: file.filename };
+      if (typeof file.data === 'string') payload.content = file.data;
+      else payload.bytes = Array.from(file.data);
+      var res = await window.electronAPI.exportFile(payload);
       if (res && !res.canceled) showToast('Exported ' + file.label);
     } else if (isStandaloneWebApp()) {
       await shareFileOrDownload(file.filename, file.data, file.mime, false);
@@ -39494,9 +39747,54 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     closeAllPopoversExcept(null);
     var doc = activeDoc();
     if (!doc) return '';
+    var made = latexMade(doc, kind);
+    if (made.zip) return exportLatexZip('tex-tufte-' + kind, 'LaTeX, Tufte ' + kind, doc, made);
     return exportTextFile({
-      kind: 'tex-tufte-' + kind, filename: safeFilename(doc.title, 'tex'), format: 'tex', mime: 'application/x-tex;charset=utf-8',
-      label: 'LaTeX, Tufte ' + kind, data: Notes.tufteLatex(doc, Core, kind)
+      kind: 'tex-tufte-' + kind, filename: made.texName, format: 'tex', mime: 'application/x-tex;charset=utf-8',
+      label: 'LaTeX, Tufte ' + kind, data: made.tex
+    });
+  }
+
+  /*
+   * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
+   * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
+   * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
+   * Opened as a file, signed out, or as the desktop or iPad build, none of it shows or is asked.
+   */
+  var pdfOffer = { userId: null, available: false };
+
+  function showPdfOffer() {
+    el('filePdfSection').classList.toggle('wo-hidden', !(pdfOffer.available && account.user));
+  }
+
+  function renderPdfForAccount() {
+    var userId = account.user ? account.user.id : null;
+    if (userId === pdfOffer.userId) return showPdfOffer();
+    pdfOffer.userId = userId;
+    pdfOffer.available = false;
+    showPdfOffer();
+    if (!userId) return null;
+    state.pdfReady = LatexBundle.pdfAvailable(account.api).then(function (yes) {
+      pdfOffer.available = yes;
+      showPdfOffer();
+    });
+    return state.pdfReady;
+  }
+
+  async function exportPdfFile(kind) {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return null;
+    var made = latexMade(doc, kind);
+    showToast('Making the PDF…');
+    var got = await LatexBundle.requestPdf(fetch.bind(window), LatexBundle.pdfBody(made));
+    if (!got.ok) {
+      if (got.status === 401) serverSignedOut();
+      showToast(got.message);
+      return null;
+    }
+    return exportTextFile({
+      kind: 'pdf', filename: LatexBundle.pdfName(made.texName, kind), format: 'pdf', mime: 'application/pdf', label: 'PDF', data: got.pdf
     });
   }
 
@@ -42726,6 +43024,9 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     el('menuExportTufteBook').addEventListener('click', exportAfterCheck(noteExports['export-tufte-book']));
     el('menuExportTufteHandout').addEventListener('click', exportAfterCheck(noteExports['export-tufte-handout']));
     el('menuExportHtml').addEventListener('click', exportAfterCheck(exportHtmlFile));
+    [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
+      el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
+    });
     el('noteApplyBtn').addEventListener('click', function () { applyNotePopover(false); });
     el('noteDeleteBtn').addEventListener('click', function () { applyNotePopover(true); });
     el('noteCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
@@ -43677,6 +43978,7 @@ html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidde
     btn.title = look.title;
     renderServerHistoryButton();
     renderAiKeysForAccount();
+    renderPdfForAccount();
   }
 
   function showAccountView(view) {

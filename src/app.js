@@ -52,6 +52,7 @@
   var Snapshots = globalThis.WriteOnSnapshots;
   var Starter = globalThis.WriteOnStarter;
   var Notes = globalThis.WriteOnNotes;
+  var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var ReadersReport = globalThis.WriteOnReadersReport;
@@ -10740,13 +10741,33 @@
     return bytes;
   }
 
+  /**
+   * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
+   * { tex, texName, zip }, where zip, the .tex and images/, is there only when the draft shows images.
+   */
+  function latexMade(doc, kind) {
+    var found = LatexBundle.collect(doc, Core);
+    var opts = { images: found.paths };
+    var made = { tex: kind === 'article' ? Core.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
+    if (found.files.length) made.zip = Core.buildStoredZip(LatexBundle.entries(made.texName, made.tex, found.files));
+    return made;
+  }
+
+  function exportLatexZip(kind, label, doc, made) {
+    return exportTextFile({
+      kind: kind, filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: label + ' with images', data: made.zip
+    });
+  }
+
   async function exportLatexFile() {
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return '';
-    var tex = Core.exportLatex(doc);
-    var filename = safeFilename(doc.title, 'tex');
+    var made = latexMade(doc, 'article');
+    if (made.zip) return exportLatexZip('tex', 'LaTeX', doc, made);
+    var tex = made.tex;
+    var filename = made.texName;
     state.lastExport = { kind: 'tex', filename: filename, data: tex };
 
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
@@ -10768,11 +10789,14 @@
     return tex;
   }
 
-  /** Writes text out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
+  /** Writes text or bytes out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
   async function exportTextFile(file) {
     state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({ format: file.format, defaultName: file.filename, content: file.data });
+      var payload = { format: file.format, defaultName: file.filename };
+      if (typeof file.data === 'string') payload.content = file.data;
+      else payload.bytes = Array.from(file.data);
+      var res = await window.electronAPI.exportFile(payload);
       if (res && !res.canceled) showToast('Exported ' + file.label);
     } else if (isStandaloneWebApp()) {
       await shareFileOrDownload(file.filename, file.data, file.mime, false);
@@ -10788,9 +10812,54 @@
     closeAllPopoversExcept(null);
     var doc = activeDoc();
     if (!doc) return '';
+    var made = latexMade(doc, kind);
+    if (made.zip) return exportLatexZip('tex-tufte-' + kind, 'LaTeX, Tufte ' + kind, doc, made);
     return exportTextFile({
-      kind: 'tex-tufte-' + kind, filename: safeFilename(doc.title, 'tex'), format: 'tex', mime: 'application/x-tex;charset=utf-8',
-      label: 'LaTeX, Tufte ' + kind, data: Notes.tufteLatex(doc, Core, kind)
+      kind: 'tex-tufte-' + kind, filename: made.texName, format: 'tex', mime: 'application/x-tex;charset=utf-8',
+      label: 'LaTeX, Tufte ' + kind, data: made.tex
+    });
+  }
+
+  /*
+   * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
+   * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
+   * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
+   * Opened as a file, signed out, or as the desktop or iPad build, none of it shows or is asked.
+   */
+  var pdfOffer = { userId: null, available: false };
+
+  function showPdfOffer() {
+    el('filePdfSection').classList.toggle('wo-hidden', !(pdfOffer.available && account.user));
+  }
+
+  function renderPdfForAccount() {
+    var userId = account.user ? account.user.id : null;
+    if (userId === pdfOffer.userId) return showPdfOffer();
+    pdfOffer.userId = userId;
+    pdfOffer.available = false;
+    showPdfOffer();
+    if (!userId) return null;
+    state.pdfReady = LatexBundle.pdfAvailable(account.api).then(function (yes) {
+      pdfOffer.available = yes;
+      showPdfOffer();
+    });
+    return state.pdfReady;
+  }
+
+  async function exportPdfFile(kind) {
+    closeAllPopoversExcept(null);
+    var doc = activeDoc();
+    if (!doc) return null;
+    var made = latexMade(doc, kind);
+    showToast('Making the PDF…');
+    var got = await LatexBundle.requestPdf(fetch.bind(window), LatexBundle.pdfBody(made));
+    if (!got.ok) {
+      if (got.status === 401) serverSignedOut();
+      showToast(got.message);
+      return null;
+    }
+    return exportTextFile({
+      kind: 'pdf', filename: LatexBundle.pdfName(made.texName, kind), format: 'pdf', mime: 'application/pdf', label: 'PDF', data: got.pdf
     });
   }
 
@@ -14020,6 +14089,9 @@
     el('menuExportTufteBook').addEventListener('click', exportAfterCheck(noteExports['export-tufte-book']));
     el('menuExportTufteHandout').addEventListener('click', exportAfterCheck(noteExports['export-tufte-handout']));
     el('menuExportHtml').addEventListener('click', exportAfterCheck(exportHtmlFile));
+    [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
+      el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
+    });
     el('noteApplyBtn').addEventListener('click', function () { applyNotePopover(false); });
     el('noteDeleteBtn').addEventListener('click', function () { applyNotePopover(true); });
     el('noteCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
@@ -14971,6 +15043,7 @@
     btn.title = look.title;
     renderServerHistoryButton();
     renderAiKeysForAccount();
+    renderPdfForAccount();
   }
 
   function showAccountView(view) {
