@@ -198,3 +198,22 @@ test('no paragraphs, no findings', function () {
   assert.deepEqual(Phrases.find([]), []);
   assert.deepEqual(Phrases.find(paras(['']), {}), []);
 });
+
+// Balance the sources (issue #42, slice CM13): GOV.UK's words to avoid that the always-on list
+// leaves out, for the clear writing and marketing checks' buzzword lens. Not one of LISTS.
+test('GOV.UK’s buzzwords are a list of their own, from GOV.UK, not among the lists always used', function () {
+  assert.equal(Phrases.BUZZWORDS.id, 'govuk-buzzwords');
+  assert.equal(Phrases.LISTS.indexOf(Phrases.BUZZWORDS), -1);
+  var found = Phrases.find(paras(['We deliver robust leverage, empower and impact.']), { lists: [Phrases.BUZZWORDS, 'govuk'] });
+  assert.deepEqual(found.map(function (f) { return f.words + ':' + f.source; }),
+    ['deliver:govuk', 'robust:govuk', 'leverage:govuk', 'empower:govuk', 'impact:govuk']);
+  assert.equal(found[1].question, '“robust”: would “well thought out” or “comprehensive” do?');
+  assert.deepEqual(Phrases.find(paras(['A deliverable.']), { lists: [Phrases.BUZZWORDS] }), [], 'whole words only');
+});
+
+test('the GOV.UK source says when its list was read, under the Open Government Licence', function () {
+  var govuk = Phrases.SOURCES.filter(function (s) { return s.id === 'govuk'; })[0];
+  assert.equal(govuk.version, 'read 14 December 2026');
+  assert.equal(govuk.licence, 'OGL-UK-3.0');
+  assert.match(govuk.notice, /^Contains public sector information licensed under the Open Government Licence v3\.0\./);
+});

@@ -8013,6 +8013,20 @@
     return Marketing.vague(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
   }
 
+  /**
+   * Balance the sources (src/marketing-checks.js, issue #42 CM13), headings left out: GOV.UK's
+   * buzzwords (never checking what the author said never to), a piece with nothing concrete to
+   * stick, and a long first sentence.
+   */
+  function addSourcesLenses(lenses, doc, headings) {
+    var skip = state.settings.phraseNeverCheck;
+    lenses.buzzwords = craftLensReport('buzzwords ' + headings + ' ' + JSON.stringify(skip), doc, function () {
+      return Marketing.buzzwords(bodyParagraphs(doc), { unquote: Guides.withoutQuotes, skip: WatchList.stored(skip) });
+    });
+    lenses.stick = craftLensReport('stick ' + headings, doc, function () { return Marketing.stick(bodyParagraphs(doc)); });
+    lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
+  }
+
   /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
   function endingFound(doc, callToAction) {
     return Skim.ending(plainBlocks(doc), callToAction);
@@ -8096,6 +8110,7 @@
       lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
       lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
       lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
+      addSourcesLenses(lenses, doc, headings);
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
@@ -8204,7 +8219,7 @@
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
-    if (f.lens === 'phrases' || f.lens === 'repeats') appendNeverCheckButtons(acts, f.matches);
+    if (f.lens === 'phrases' || f.lens === 'repeats' || f.lens === 'buzzwords') appendNeverCheckButtons(acts, f.matches);
     if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
     if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
     card.appendChild(placeEl);
@@ -9250,6 +9265,10 @@
     return para ? para.text : '';
   }
 
+  /** A claim that names no customer, result or certification asks who else says so (CM13, Cialdini). */
+  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
+    'people like them more than they believe you (Cialdini, social proof).';
+
   /** On a claim's card: the proof that shares its paragraph's words, each to add after that paragraph. */
   function proofOffer(f) {
     var offered = Shelves.proofFor(state.settings.proofShelf, findingParagraph(f));
@@ -9261,6 +9280,7 @@
       return item;
     });
     var title = offered.length ? 'From your proof shelf:' : 'Your proof shelf is empty: what can you show for this?';
+    if (!Claims.namesProof(findingParagraph(f))) nodes.unshift(handText('p', 'wo-shelf-line wo-social-proof', SOCIAL_PROOF));
     return shelfOffer(title, nodes, 'proof', 'Proof shelf…');
   }
 
