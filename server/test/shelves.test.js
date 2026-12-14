@@ -1,0 +1,114 @@
+'use strict';
+
+// The author's shelves on the server (issue #42, CM12; docs/adr/0014): the proof shelf, customer
+// words and swipe file kept per person as one record, sealed at rest under the drafts keys, saved
+// on the version it was based on (a stale save is a conflict and changes nothing), checked for
+// shape and size, and resealed after a key rotation. HTTP and the rule that one person never
+// reaches another's shelves are in shelves-routes.test.js.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var crypto = require('node:crypto');
+var openDatabase = require('../lib/db.js').openDatabase;
+var encryption = require('../lib/encryption.js');
+var createShelves = require('../lib/shelves.js').createShelves;
+
+function newKey(id) {
+  return id + ':' + crypto.randomBytes(32).toString('base64');
+}
+
+function setup(spec) {
+  var db = openDatabase(':memory:');
+  db.createUser({ id: 'ada', name: 'Ada', admin: false, now: 1 });
+  db.createUser({ id: 'bo', name: 'Bo', admin: false, now: 1 });
+  var time = { now: 1000 };
+  var keys = encryption.parseKeys(spec || newKey('k1'));
+  return { db: db, time: time, shelves: createShelves({ db: db, keys: keys, clock: function () { return time.now; } }) };
+}
+
+var KEPT = {
+  proofShelf: [{ kind: 'result', text: 'Measured 0.4 ACH at n50', source: 'Test report' }],
+  customerWords: ['cold in the back bedroom'],
+  swipeFile: [{ text: 'Think small.', note: 'Bernbach' }]
+};
+
+function rejects(fn, status, code) {
+  assert.throws(fn, function (err) {
+    assert.equal(err.status, status);
+    assert.equal(err.code, code);
+    return true;
+  });
+}
+
+test('with nothing saved, a person\'s shelves read as none, with no version', function () {
+  var s = setup();
+  assert.deepEqual(s.shelves.read('ada'), { shelves: null, head: null, updatedAt: null });
+});
+
+test('the first save needs a base of null; the shelves read back whole, missing lists as empty', function () {
+  var s = setup();
+  var saved = s.shelves.save('ada', { base: null, shelves: { customerWords: ['warm feet'] } });
+  assert.equal(saved.conflict, false);
+  assert.equal(typeof saved.head, 'string');
+  assert.equal(saved.updatedAt, 1000);
+  assert.deepEqual(s.shelves.read('ada'), { shelves: { proofShelf: [], customerWords: ['warm feet'], swipeFile: [] }, head: saved.head, updatedAt: 1000 });
+  assert.deepEqual(s.shelves.read('bo').shelves, null, 'one person\'s shelves are theirs alone');
+});
+
+test('a save on the current version replaces the shelves; one on any other changes nothing and says what is current', function () {
+  var s = setup();
+  assert.deepEqual(s.shelves.save('ada', { base: 'gone', shelves: KEPT }), { conflict: true, head: null, updatedAt: null }, 'based on a version that isn\'t there');
+  var first = s.shelves.save('ada', { base: null, shelves: KEPT });
+  s.time.now = 2000;
+  var second = s.shelves.save('ada', { base: first.head, shelves: { customerWords: [] } });
+  assert.notEqual(second.head, first.head);
+  assert.deepEqual(s.shelves.read('ada').shelves.customerWords, []);
+  var stale = s.shelves.save('ada', { base: first.head, shelves: KEPT });
+  assert.deepEqual(stale, { conflict: true, head: second.head, updatedAt: 2000 });
+  var fresh = s.shelves.save('ada', { base: null, shelves: KEPT });
+  assert.equal(fresh.conflict, true, 'a first save when there already is one is stale too');
+  assert.deepEqual(s.shelves.read('ada').shelves.customerWords, []);
+});
+
+test('only the three shelves, as lists of text or flat records of text, within their limits', function () {
+  var s = setup();
+  var bad = [
+    undefined, null, [], 'shelves', { notes: [] }, { proofShelf: 'x' }, { customerWords: [1] },
+    { swipeFile: [{ text: { nested: true } }] }, { swipeFile: [{ text: 'x', pasted: 'notes' }] }, { customerWords: [null] },
+    { customerWords: new Array(101).fill('a') }, { customerWords: ['x'.repeat(1001)] }, { proofShelf: [{ text: 'x'.repeat(1001) }] }
+  ];
+  bad.forEach(function (shelves) {
+    rejects(function () { s.shelves.save('ada', { base: null, shelves: shelves }); }, 400, 'bad_shelves');
+  });
+  rejects(function () { s.shelves.save('ada', { shelves: KEPT }); }, 400, 'base_required');
+  rejects(function () { s.shelves.save('ada', { base: 7, shelves: KEPT }); }, 400, 'base_required');
+  var euros = '€'.repeat(1000);
+  var wide = { proofShelf: new Array(100).fill({ kind: euros, text: euros, source: euros, note: euros }) };
+  rejects(function () { s.shelves.save('ada', { base: null, shelves: wide }); }, 413, 'too_large');
+  assert.equal(s.shelves.read('ada').head, null, 'nothing was saved');
+});
+
+test('the shelves are sealed at rest, bound to their owner, and deleted with them', function () {
+  var s = setup();
+  s.shelves.save('ada', { base: null, shelves: KEPT });
+  var row = s.db.prepare('SELECT * FROM shelves').get();
+  assert.equal(Buffer.from(row.body).toString('utf8').indexOf('back bedroom'), -1, 'no plain text in the database');
+  assert.equal(row.key_id, 'k1');
+  s.db.prepare("UPDATE shelves SET user_id = 'bo'").run();
+  assert.throws(function () { s.shelves.read('bo'); }, 'moved to another person, it won\'t open');
+  s.db.prepare("UPDATE shelves SET user_id = 'ada'").run();
+  s.db.prepare("DELETE FROM users WHERE id = 'ada'").run();
+  assert.equal(s.db.prepare('SELECT COUNT(*) AS n FROM shelves').get().n, 0);
+});
+
+test('after a key rotation the shelves are resealed under the new key, a batch at a time', function () {
+  var oldKey = newKey('k1');
+  var s = setup(oldKey);
+  s.shelves.save('ada', { base: null, shelves: KEPT });
+  s.shelves.save('bo', { base: null, shelves: { customerWords: ['draughty'] } });
+  var keys = encryption.parseKeys(newKey('k2') + ',' + oldKey);
+  var rotated = createShelves({ db: s.db, keys: keys });
+  assert.deepEqual(rotated.reseal(1), { resealed: 1, remaining: 1 });
+  assert.deepEqual(rotated.reseal(), { resealed: 1, remaining: 0 });
+  assert.deepEqual(s.db.prepare('SELECT DISTINCT key_id FROM shelves').all().map(function (r) { return r.key_id; }), ['k2']);
+  assert.deepEqual(rotated.read('ada').shelves, KEPT);
+});

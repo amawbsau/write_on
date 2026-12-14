@@ -1,0 +1,147 @@
+/*
+ * Write_On Shelf Sync
+ * The proof shelf, customer words and swipe file synced with a signed-in author's account on the
+ * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js). Only these
+ * three lists leave the device, never the rest of the settings: the AI switches (aiSendShelves),
+ * keys, the glossary and pasted notes stay here. The account keeps one record, saved on the version
+ * it was read at; the book (src/sync.js's, under `shelves`) keeps the version and the lists last
+ * synced, so a three-way merge can tell an entry added on one side from one deleted on the other.
+ * Nothing kept on either side is lost: an entry goes only when one side deleted it and the other
+ * left it as it was. Pure: the page passes in the API client (WriteOnAccount.client).
+ */
+(function (root) {
+  'use strict';
+
+  var ROUTE = '/api/shelves';
+  var NAMES = ['proofShelf', 'customerWords', 'swipeFile'];
+  // A save that meets another device's save reads, merges and saves once more; then the next pass.
+  var TRIES = 2;
+
+  /** The three shelves of `settings`, copied: a list that isn't one is empty. */
+  function pick(settings) {
+    var own = settings || {};
+    var out = {};
+    NAMES.forEach(function (name) { out[name] = Array.isArray(own[name]) ? own[name].slice() : []; });
+    return out;
+  }
+
+  /** An entry's identity, as the shelves keep each once (src/shelves.js): its text, whatever its case. */
+  function keyOf(entry) {
+    return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
+  }
+
+  function same(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  function byKey(list) {
+    var out = {};
+    list.forEach(function (entry) {
+      var key = keyOf(entry);
+      if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = entry;
+    });
+    return out;
+  }
+
+  function has(index, key) {
+    return Object.prototype.hasOwnProperty.call(index, key);
+  }
+
+  /** Kept from a side that has an entry the other hasn't: added there, or changed there since. */
+  function keptAlone(entry, base) {
+    var key = keyOf(entry);
+    return !has(base, key) || !same(entry, base[key]);
+  }
+
+  /** One shelf merged: the other side's additions first, then this side's list in its order. */
+  function mergeList(baseList, mineList, theirsList) {
+    var base = byKey(baseList);
+    var mine = byKey(mineList);
+    var theirs = byKey(theirsList);
+    var out = theirsList.filter(function (entry) { return !has(mine, keyOf(entry)) && keptAlone(entry, base); });
+    mineList.forEach(function (entry) {
+      var key = keyOf(entry);
+      if (!has(theirs, key)) {
+        if (keptAlone(entry, base)) out.push(entry);
+        return;
+      }
+      var unchangedHere = has(base, key) && same(entry, base[key]);
+      out.push(unchangedHere ? theirs[key] : entry);
+    });
+    return out;
+  }
+
+  /** The three shelves merged against what was last synced (`base`; null for nothing yet). */
+  function merge(base, mine, theirs) {
+    var b = pick(base);
+    var m = pick(mine);
+    var t = pick(theirs);
+    var out = {};
+    NAMES.forEach(function (name) { out[name] = mergeList(b[name], m[name], t[name]); });
+    return out;
+  }
+
+  function halt(result) {
+    if (result.status === 0) return 'offline';
+    if (result.status === 401) return 'signedOut';
+    return null;
+  }
+
+  function isRecord(json) {
+    return Boolean(json) && typeof json === 'object' && 'head' in json;
+  }
+
+  /** What this book last synced, to merge from; nothing when the account holds no shelves (a new or restored account). */
+  function baseFor(b, remote) {
+    var last = b.shelves;
+    return remote.shelves && last && typeof last === 'object' ? last.last : null;
+  }
+
+  function save(api, b, remote, merged, tries, mine) {
+    return api.put(ROUTE, { base: remote.head, shelves: merged }).then(function (r) {
+      if (r.status === 200 && isRecord(r.json)) {
+        b.shelves = { head: r.json.head, last: merged };
+        return { status: 'ok', shelves: merged };
+      }
+      if (r.status === 409 && tries > 1) return attempt(api, b, mine, tries - 1);
+      return { status: halt(r) || 'failed', shelves: null };
+    });
+  }
+
+  function attempt(api, b, mine, tries) {
+    return api.get(ROUTE).then(function (r) {
+      if (halt(r)) return { status: halt(r), shelves: null };
+      if (r.status !== 200 || !isRecord(r.json)) return { status: 'failed', shelves: null };
+      var remote = r.json;
+      var merged = merge(baseFor(b, remote), mine, remote.shelves);
+      if (same(merged, pick(remote.shelves))) {
+        b.shelves = { head: remote.head, last: merged };
+        return { status: 'ok', shelves: merged };
+      }
+      return save(api, b, remote, merged, tries, mine);
+    });
+  }
+
+  /**
+   * One pass: reads the account's shelves, merges them with `mine` (this device's, from `pick`)
+   * against the book's last synced copy, and saves the result when the account's differs. Resolves
+   * to { status ('ok', 'offline', 'signedOut' or 'failed'), shelves (the merged lists, or null) }.
+   */
+  function pass(api, b, mine) {
+    return attempt(api, b, pick(mine), TRIES);
+  }
+
+  var WriteOnShelfSync = {
+    ROUTE: ROUTE,
+    NAMES: NAMES,
+    pick: pick,
+    merge: merge,
+    same: same,
+    pass: pass
+  };
+
+  root.WriteOnShelfSync = WriteOnShelfSync;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnShelfSync;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

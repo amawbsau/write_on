@@ -1,6 +1,6 @@
 /*
  * Write_On Tags
- * What a draft is about (writing help WH19, #91 item 1 "Tags and folders", ADR 0014). A draft has
+ * What a draft is about (writing help WH19, #91 item 1 "Tags and folders", ADR 0015). A draft has
  * any number of tags: `doc.meta.tags`, a list of short names, compared without regard to case. They
  * travel with the draft (stored with it, synced as meta, kept through a Source round trip) and are
  * separate from its folder (src/folders.js) and from Finished and Recently deleted

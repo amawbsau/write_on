@@ -23,6 +23,8 @@ var aiRelayRoutes = require('./lib/ai-relay-routes.js').aiRelayRoutes;
 var pdfRoutes = require('./lib/pdf-routes.js').pdfRoutes;
 var createAccount = require('./lib/account.js').createAccount;
 var createDrafts = require('./lib/drafts.js').createDrafts;
+var createShelves = require('./lib/shelves.js').createShelves;
+var shelvesRoutes = require('./lib/shelves-routes.js').shelvesRoutes;
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
@@ -46,7 +48,9 @@ function combine(tables) {
 function routesFor(config, store, log, opts) {
   var limits = Object.assign({}, LIMITS, opts.limits);
   var sessions = createSessions({ db: store });
-  var drafts = createDrafts({ db: store, keys: encryption.keysFor(config) });
+  var draftKeys = encryption.keysFor(config);
+  var drafts = createDrafts({ db: store, keys: draftKeys });
+  var shelves = createShelves({ db: store, keys: draftKeys });
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
   return combine([authRoutes({
@@ -55,7 +59,8 @@ function routesFor(config, store, log, opts) {
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover) },
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
-  accountRoutes({ account: createAccount({ db: store, drafts: drafts, log: log }), sessions: sessions }),
+  shelvesRoutes({ shelves: shelves, sessions: sessions }),
+  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, log: log }), sessions: sessions }),
   aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
     limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) }),

@@ -1,6 +1,6 @@
 'use strict';
 
-// Tags (writing help WH19, ADR 0014), in real Chromium with real storage: a draft's tags survive a
+// Tags (writing help WH19, ADR 0015), in real Chromium with real storage: a draft's tags survive a
 // reload, with the chip that filters the Drafts list; typing in a tag field offers the tags already
 // used; on a phone the chips, the row's tag button and its tag field fit the sidebar, each a 44 px
 // target, with folders' controls beside them. The rules are checked in jsdom (tests/tags.e2e.test.js).

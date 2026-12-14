@@ -1,6 +1,6 @@
 'use strict';
 
-// Tags (writing help WH19, #91 item 1, ADR 0014), in jsdom: a draft's row and the draft itself take
+// Tags (writing help WH19, #91 item 1, ADR 0015), in jsdom: a draft's row and the draft itself take
 // tags, suggesting the tags already used; the Drafts list's chips filter it with the search box (two
 // chips mean drafts with both); deleting a tag takes it off every draft, deletes none, and Undo puts
 // it back; a finished draft keeps its tags; a .md export starts with `tags: [a, b]` and opening it

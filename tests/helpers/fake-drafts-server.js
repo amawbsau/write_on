@@ -8,6 +8,7 @@
 // (server/README.md, "Account and admin"): `passkeys`, `codesLeft`, and `onlyAdmin` for the
 // account that can't be deleted; `deleted` once it is. Adding a passkey (W8q) pushes onto `passkeys`
 // with the credential the page sent; a finish without the ceremony just begun is `ceremony_expired`.
+// The author's shelves (CM12): `shelves` is the account's record ({ shelves, head, updatedAt }).
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -26,6 +27,8 @@ function fakeServer(user) {
   s.codesLeft = 10;
   s.onlyAdmin = false;
   s.deleted = false;
+  // The account's shelves (server/README.md, "The shelves"): one record, saved on its version.
+  s.shelves = { shelves: null, head: null, updatedAt: null };
   s.save = function (body) {
     var d = s.drafts[body.id];
     if (body.id && !d) return [404, { error: 'not_found' }];
@@ -77,6 +80,13 @@ function fakeServer(user) {
       if (at === 0) return [409, { error: 'current_version' }];
       list.splice(at, 1);
       return [200, { deleted: 1 }];
+    },
+    'GET /api/shelves': function () { return [200, JSON.parse(JSON.stringify(s.shelves))]; },
+    'PUT /api/shelves': function (body) {
+      if (body.base !== s.shelves.head) return [409, { error: 'conflict', head: s.shelves.head }];
+      s.shelves = { shelves: body.shelves, head: 'sh' + s.next, updatedAt: s.clock };
+      s.next += 1;
+      return [200, { head: s.shelves.head, updatedAt: s.clock }];
     },
     'GET /api/settings/history': function () { return [200, { retentionDays: s.retentionDays }]; },
     'PUT /api/settings/history': function (body) {

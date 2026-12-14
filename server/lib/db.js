@@ -38,7 +38,14 @@ var V3_AI_KEYS = [
   'CREATE INDEX ai_keys_key ON ai_keys (key_id)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS];
+// The author's shelves (shelves.js, ADR 0014): one record per person, sealed under the drafts
+// keys like their writing; deleted with the person.
+var V4_SHELVES = [
+  'CREATE TABLE shelves (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, head TEXT NOT NULL, updated_at INTEGER NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL)',
+  'CREATE INDEX shelves_key ON shelves (key_id)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

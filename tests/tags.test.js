@@ -1,6 +1,6 @@
 'use strict';
 
-// Tags (writing help WH19, #91 item 1 "Tags and folders", ADR 0014): what a draft is about, any
+// Tags (writing help WH19, #91 item 1 "Tags and folders", ADR 0015): what a draft is about, any
 // number, in doc.meta.tags; the tags already used, suggested; chips that filter the Drafts list;
 // `.md` front matter `tags: [a, b]` on export, read back on import.
 var test = require('node:test');

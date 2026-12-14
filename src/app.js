@@ -9425,7 +9425,8 @@
   /* --------------------------------------------------------------------------
    * The shelves (issue #42, CM10; src/shelves.js): the proof shelf, the reader's own words and the
    * swipe file, three tabs in the idea tools. Each is kept on this device as a setting, for every
-   * draft (the owner's "Storage" decision), and never sent anywhere. A claim's card offers the
+   * draft (the owner's "Storage" decision); signed in on the hosted app, they also sync with the
+   * author's account (CM12, ADR 0015), and are sent nowhere else. A claim's card offers the
    * proof, a feature's card the reader's words; pasted notes are read for recurring phrases and
    * not kept. The panels' ids start with the shelf's name: proofForm, proofList, proofEmpty...
    * ------------------------------------------------------------------------*/
@@ -9466,12 +9467,13 @@
   // The entry each shelf's form is editing, by its index; -1 while it adds a new one.
   var shelfEditing = { proof: -1, words: -1, swipe: -1 };
 
-  /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. */
+  /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
   function setShelf(name, list) {
     state.settings[SHELVES[name].setting] = SHELVES[name].kept(list);
     saveSettings();
     refreshStatsAndLabIndicators();
     renderIdeas();
+    syncSoon();
   }
 
   function shelfForm(name, index) {
@@ -16305,6 +16307,34 @@
     }
   }
 
+  /*
+   * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
+   * customer words and swipe file are merged with the account's and saved there. Only those three
+   * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
+   * them, stay on this device. What came in is merged with any change made here meanwhile.
+   */
+  var ShelfSync = globalThis.WriteOnShelfSync;
+  var SHELF_SETTINGS = { proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile };
+
+  function takeShelves(sent, merged) {
+    var here = ShelfSync.pick(state.settings);
+    var next = ShelfSync.merge(sent, here, merged);
+    if (ShelfSync.same(next, here)) return;
+    ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
+    saveSettings();
+    refreshStatsAndLabIndicators();
+    renderIdeas();
+  }
+
+  function syncShelves(user, run) {
+    var sent = ShelfSync.pick(state.settings);
+    return ShelfSync.pass(account.api, Sync.book(syncBooks(), user.id), sent).then(function (shelved) {
+      if (shelved.status === 'ok' && account.user === user) takeShelves(sent, shelved.shelves);
+      run.status = shelved.status;
+      return run;
+    });
+  }
+
   /** One pass now (or, while one runs, another straight after it). Resolves when it's done. */
   function syncNow() {
     if (!account.user) return Promise.resolve(null);
@@ -16316,6 +16346,8 @@
     if (purgeDeletedDrafts()) afterShelfChange();
     var user = account.user;
     sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
+      return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
+    }).then(function (run) {
       if (account.user === user) afterSyncPass(run);
       sync.running = null;
       if (!sync.again) return run;

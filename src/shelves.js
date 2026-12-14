@@ -1,7 +1,8 @@
 /*
  * Write_On shelves: the proof shelf, customer words and the swipe file
  * Clear writing and marketing (issue #42, slice CM10). Three small stores the author keeps on the
- * device, as settings (writeon_settings_v1), never sent anywhere (the owner's "Storage" decision):
+ * device, as settings (writeon_settings_v1), sent nowhere but the author's own account when signed
+ * in on the hosted app (CM12, src/shelf-sync.js; the owner's "Storage" decision):
  *   proofShelf:    [{ kind: 'result' | 'certification' | 'testimonial', text, source }]
  *   customerWords: ['the reader's own phrase', ...]
  *   swipeFile:     [{ text, note }]

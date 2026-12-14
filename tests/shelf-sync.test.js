@@ -1,0 +1,143 @@
+'use strict';
+
+// Syncing the shelves with the hosted app (issue #42, CM12; docs/adr/0014; src/shelf-sync.js):
+// only the three shelves are picked from the settings; a three-way merge against what was last
+// synced keeps every entry added on either side and drops one only when it was deleted on one side
+// and left alone on the other; a pass reads the account's record, merges, saves it on the version
+// it read, and tries again once after a conflict. The page's wiring: shelf-sync.e2e.test.js.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var ShelfSync = require('../src/shelf-sync.js');
+
+var EMPTY = { proofShelf: [], customerWords: [], swipeFile: [] };
+
+function shelves(words, proof, swipe) {
+  return { proofShelf: proof || [], customerWords: words || [], swipeFile: swipe || [] };
+}
+
+test('only the three shelves are picked from the settings: the AI switch, keys and the rest stay here', function () {
+  var settings = {
+    proofShelf: [{ kind: 'result', text: 'A', source: '' }], customerWords: ['b'], swipeFile: [{ text: 'C', note: '' }],
+    aiSendShelves: true, aiKey: 'DUMMY', glossary: [{ term: 'MVHR' }], theme: 'dark'
+  };
+  assert.deepEqual(ShelfSync.pick(settings), shelves(['b'], [{ kind: 'result', text: 'A', source: '' }], [{ text: 'C', note: '' }]));
+  assert.deepEqual(ShelfSync.pick({ customerWords: 'not a list' }), EMPTY);
+  assert.deepEqual(ShelfSync.pick(null), EMPTY);
+  var picked = ShelfSync.pick(settings);
+  picked.customerWords.push('changed');
+  assert.deepEqual(settings.customerWords, ['b'], 'a copy, not the settings\' own lists');
+});
+
+test('a merge keeps what either side added, and what the other side edited', function () {
+  var base = shelves(['warm', 'quiet']);
+  var mine = shelves(['mine new', 'warm', 'quiet']);
+  var theirs = shelves(['theirs new', 'warm', 'quiet']);
+  assert.deepEqual(ShelfSync.merge(base, mine, theirs).customerWords, ['theirs new', 'mine new', 'warm', 'quiet']);
+  var proofBase = shelves([], [{ kind: 'result', text: 'Measured', source: '' }]);
+  var proofTheirs = shelves([], [{ kind: 'result', text: 'Measured', source: 'PHPP' }]);
+  assert.deepEqual(ShelfSync.merge(proofBase, proofBase, proofTheirs).proofShelf, [{ kind: 'result', text: 'Measured', source: 'PHPP' }], 'their edit wins over no change here');
+  var proofMine = shelves([], [{ kind: 'testimonial', text: 'Measured', source: '' }]);
+  assert.deepEqual(ShelfSync.merge(proofBase, proofMine, proofTheirs).proofShelf, [{ kind: 'testimonial', text: 'Measured', source: '' }], 'edited on both sides, this side\'s stays');
+});
+
+test('a merge drops an entry deleted on one side and left alone on the other, matching text whatever its case', function () {
+  var base = shelves(['Warm', 'quiet', 'dry']);
+  assert.deepEqual(ShelfSync.merge(base, shelves(['Warm', 'dry']), shelves(['warm', 'quiet'])).customerWords, ['warm'], 'their change of case is an edit');
+  var swipeBase = shelves([], [], [{ text: 'Think small.', note: '' }]);
+  assert.deepEqual(ShelfSync.merge(swipeBase, swipeBase, EMPTY).swipeFile, [], 'deleted there');
+  assert.deepEqual(ShelfSync.merge(swipeBase, EMPTY, shelves([], [], [{ text: 'Think small.', note: 'edited' }])).swipeFile, [{ text: 'Think small.', note: 'edited' }], 'deleted here but edited there: kept');
+  assert.deepEqual(ShelfSync.merge(null, shelves(['a']), null).customerWords, ['a'], 'with nothing before, nothing is deleted');
+});
+
+function fakeApi(record) {
+  var api = { record: record || { shelves: null, head: null, updatedAt: null }, calls: [], next: 1, replies: {} };
+  api.get = function (route) {
+    api.calls.push('GET ' + route);
+    return Promise.resolve(api.replies.get || { status: 200, json: JSON.parse(JSON.stringify(api.record)) });
+  };
+  api.put = function (route, body) {
+    api.calls.push('PUT ' + route);
+    if (api.replies.put) return Promise.resolve(api.replies.put);
+    if (api.beforePut) api.beforePut();
+    if (body.base !== api.record.head) return Promise.resolve({ status: 409, json: { error: 'conflict', head: api.record.head } });
+    api.record = { shelves: body.shelves, head: 'h' + api.next++, updatedAt: 1 };
+    return Promise.resolve({ status: 200, json: { head: api.record.head, updatedAt: 1 } });
+  };
+  return api;
+}
+
+test('the first pass sends this device\'s shelves and notes what was synced in the book', async function () {
+  var api = fakeApi();
+  var book = { map: {}, gone: [] };
+  var run = await ShelfSync.pass(api, book, shelves(['warm feet']));
+  assert.equal(run.status, 'ok');
+  assert.deepEqual(run.shelves, shelves(['warm feet']));
+  assert.deepEqual(api.record.shelves, shelves(['warm feet']));
+  assert.deepEqual(book.shelves, { head: 'h1', last: shelves(['warm feet']) });
+  api.calls = [];
+  await ShelfSync.pass(api, book, shelves(['warm feet']));
+  assert.deepEqual(api.calls, ['GET /api/shelves'], 'nothing changed, nothing is sent');
+});
+
+test('with nothing on either side, nothing is sent', async function () {
+  var api = fakeApi();
+  var book = { map: {}, gone: [] };
+  var run = await ShelfSync.pass(api, book, EMPTY);
+  assert.deepEqual(run, { status: 'ok', shelves: EMPTY });
+  assert.deepEqual(api.calls, ['GET /api/shelves']);
+  assert.deepEqual(book.shelves, { head: null, last: EMPTY });
+});
+
+test('another device\'s shelves come in, merged with this one\'s; a deletion here goes out', async function () {
+  var api = fakeApi({ shelves: shelves(['from the phone']), head: 'p1', updatedAt: 1 });
+  var book = { map: {}, gone: [] };
+  var run = await ShelfSync.pass(api, book, shelves(['from the laptop']));
+  assert.deepEqual(run.shelves.customerWords, ['from the phone', 'from the laptop']);
+  assert.deepEqual(api.record.shelves.customerWords, ['from the phone', 'from the laptop']);
+  run = await ShelfSync.pass(api, book, shelves(['from the laptop']));
+  assert.deepEqual(api.record.shelves.customerWords, ['from the laptop'], 'deleted here, deleted there');
+  assert.deepEqual(run.shelves.customerWords, ['from the laptop']);
+});
+
+test('the account\'s record gone (a restore, a new account) is filled again from here, not emptied here', async function () {
+  var api = fakeApi();
+  var book = { map: {}, gone: [], shelves: { head: 'old', last: shelves(['kept here']) } };
+  var run = await ShelfSync.pass(api, book, shelves(['kept here']));
+  assert.deepEqual(run.shelves.customerWords, ['kept here']);
+  assert.deepEqual(api.record.shelves.customerWords, ['kept here']);
+});
+
+test('a save that meets another device\'s save merges again and saves once more', async function () {
+  var api = fakeApi({ shelves: shelves(['one']), head: 'p1', updatedAt: 1 });
+  var book = { map: {}, gone: [], shelves: { head: 'p1', last: shelves(['one']) } };
+  api.beforePut = function () {
+    api.beforePut = null;
+    api.record = { shelves: shelves(['one', 'from the phone meanwhile']), head: 'p2', updatedAt: 2 };
+  };
+  var run = await ShelfSync.pass(api, book, shelves(['mine', 'one']));
+  assert.equal(run.status, 'ok');
+  assert.deepEqual(api.record.shelves.customerWords, ['from the phone meanwhile', 'mine', 'one']);
+  assert.deepEqual(run.shelves, api.record.shelves);
+});
+
+test('offline, signed out, or a server that keeps refusing: the pass says so and the book is unchanged', async function () {
+  var book = { map: {}, gone: [] };
+  var api = fakeApi();
+  api.replies.get = { status: 0, json: null };
+  assert.equal((await ShelfSync.pass(api, book, shelves(['a']))).status, 'offline');
+  api.replies.get = { status: 401, json: null };
+  assert.equal((await ShelfSync.pass(api, book, shelves(['a']))).status, 'signedOut');
+  api.replies.get = { status: 500, json: null };
+  assert.equal((await ShelfSync.pass(api, book, shelves(['a']))).status, 'failed');
+  api.replies.get = { status: 200, json: null };
+  assert.equal((await ShelfSync.pass(api, book, shelves(['a']))).status, 'failed');
+  delete api.replies.get;
+  api.replies.put = { status: 0, json: null };
+  assert.equal((await ShelfSync.pass(api, book, shelves(['a']))).status, 'offline');
+  api.replies.put = { status: 413, json: { error: 'too_large' } };
+  assert.equal((await ShelfSync.pass(api, book, shelves(['a']))).status, 'failed');
+  api.replies.put = { status: 409, json: { error: 'conflict', head: 'x' } };
+  var stuck = await ShelfSync.pass(api, book, shelves(['a']));
+  assert.equal(stuck.status, 'failed', 'two conflicts in a row: it tries again at the next pass');
+  assert.equal('shelves' in book, false);
+});

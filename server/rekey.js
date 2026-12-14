@@ -1,7 +1,7 @@
 'use strict';
 
-// Reseals every draft version under the current drafts key, and every stored AI key under the
-// current AI keys key, after a rotation (server/README.md, "Rotating the drafts key"):
+// Reseals every draft version and every person's shelves under the current drafts key, and every
+// stored AI key under the current AI keys key, after a rotation (server/README.md, "Rotating the drafts key"):
 //   WRITE_ON_DRAFT_KEYS="<new id>:<new key>,<old id>:<old key>" node server/rekey.js
 // It reads the same settings as the server, works in batches (each its own transaction, so it
 // can be stopped and run again), and prints how many versions it resealed; never a key or text.
@@ -12,6 +12,7 @@ var db = require('./lib/db.js');
 var encryption = require('./lib/encryption.js');
 var createDrafts = require('./lib/drafts.js').createDrafts;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
+var createShelves = require('./lib/shelves.js').createShelves;
 
 /** Reseals in batches until nothing is left under an older key: the number resealed. */
 function resealAll(sealable) {
@@ -33,16 +34,18 @@ function run(env, write) {
   var keys = encryption.keysFor(config);
   var aiKeys = encryption.aiKeysFor(config);
   var store = db.openDatabase(db.databaseFile(config));
-  var total, aiTotal;
+  var total, shelvesTotal, aiTotal;
   try {
     total = resealAll(createDrafts({ db: store, keys: keys }));
+    shelvesTotal = resealAll(createShelves({ db: store, keys: keys }));
     aiTotal = resealAll(createAiKeys({ db: store, keys: aiKeys }));
   } finally {
     store.close();
   }
   write('Resealed ' + plural(total, 'version', 'versions') + ' under key "' + keys.current + '"; none is left under an older key.\n');
+  write('Resealed ' + plural(shelvesTotal, 'set of shelves', 'sets of shelves') + ' under key "' + keys.current + '"; none is left under an older key.\n');
   write('Resealed ' + plural(aiTotal, 'AI key', 'AI keys') + ' under key "' + aiKeys.current + '"; none is left under an older key.\n');
-  return { resealed: total, keyId: keys.current, aiKeys: { resealed: aiTotal, keyId: aiKeys.current } };
+  return { resealed: total, keyId: keys.current, shelves: shelvesTotal, aiKeys: { resealed: aiTotal, keyId: aiKeys.current } };
 }
 
 if (require.main === module) {
