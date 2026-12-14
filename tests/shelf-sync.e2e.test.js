@@ -56,14 +56,15 @@ function items(ctx, id) {
 
 test('signed in, the shelves go to the account with the drafts, and nothing else of the settings goes', async function () {
   var server = fakeServer(WRITER);
-  var ctx = open(server, Object.assign({ aiSendShelves: false, glossary: [{ term: 'MVHR', gloss: 'fresh air, heat kept' }] }, SHELVES));
+  var ctx = open(server, Object.assign({ aiSendShelves: false, jargonGlossary: [{ term: 'MVHR', gloss: 'fresh air, heat kept' }] }, SHELVES));
   await ready(ctx);
   var put = shelfCalls(server).filter(function (c) { return c.key === 'PUT /api/shelves'; });
   assert.equal(put.length, 1);
   assert.equal(put[0].headers['X-Write-On'], '1');
   assert.deepEqual(put[0].body, { base: null, shelves: SHELVES });
   assert.deepEqual(server.shelves.shelves, SHELVES);
-  assert.equal(JSON.stringify(server.calls).indexOf('MVHR'), -1, 'the glossary stays on this device');
+  assert.equal(settings(ctx).jargonGlossary[0].term, 'MVHR', 'the glossary is kept here');
+  assert.equal(JSON.stringify(server.calls).indexOf('MVHR'), -1, 'and stays on this device');
   assert.equal(settings(ctx).aiSendShelves, false, 'syncing doesn\'t turn on sending the shelves to an AI provider');
   assert.match(ctx.doc.getElementById('accountSyncStatus').textContent, /^Drafts synced at \d\d:\d\d\.$/);
   var book = JSON.parse(ctx.win.localStorage.getItem('writeon_sync_v1'));
