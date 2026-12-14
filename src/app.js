@@ -16,6 +16,7 @@
   var Drafts = globalThis.WriteOnDrafts;
   var Shelf = globalThis.WriteOnDraftShelf;
   var Folders = globalThis.WriteOnFolders;
+  var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
@@ -207,6 +208,9 @@
     sourceMode: false,
     draftsOpen: false,
     draftsShelf: 'drafts', // the list the Drafts sidebar shows (WH17): drafts, finished or deleted
+    draftTagFilter: [], // the tag chips chosen in the Drafts list (WH19); not stored
+    tagsRowId: null, // the Drafts row whose tag field is open (WH19)
+    tagsOnPageId: null, // the draft whose tag bar the palette opened, though it has no tags yet (WH19)
     overflowOpen: false,
     labOpen: false,
     outlineOpen: false,
@@ -2651,18 +2655,20 @@
     var now = Date.now();
     var shelf = state.draftsShelf;
     var query = el('draftsSearchInput').value;
-    var rows = Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
+    renderTagChips();
+    var rows = Tags.filter(Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
       var row = Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
       row.title = Shelf.title(d.title);
       row.doc = d;
       return row;
-    }), query);
+    }), query), state.draftTagFilter);
+    var searching = Boolean(query.trim() || state.draftTagFilter.length);
     if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
-    else renderFolderGroups(list, rows, shelf, Boolean(query.trim()));
+    else renderFolderGroups(list, rows, shelf, searching);
     if (!rows.length && !list.querySelector('.wo-folder')) {
       var none = document.createElement('p');
       none.className = 'wo-drawer-sub';
-      none.textContent = query.trim() ? 'No drafts match.' : SHELF_EMPTY[shelf];
+      none.textContent = searching ? 'No drafts match.' : SHELF_EMPTY[shelf];
       list.appendChild(none);
     }
   }
@@ -2675,13 +2681,13 @@
       showEmpty: shelf === 'drafts',
       searching: searching
     });
-    layout.loose.forEach(function (r) { list.appendChild(draftRow(r, shelf, folders)); });
+    layout.loose.forEach(function (r) { appendDraftRow(list, r, shelf, folders); });
     layout.groups.forEach(function (g) {
       var box = document.createElement('section');
       box.className = 'wo-folder';
       box.setAttribute('aria-label', 'Folder ' + g.name);
       box.appendChild(folderHead(g));
-      if (g.open) g.rows.forEach(function (r) { box.appendChild(draftRow(r, shelf, folders)); });
+      if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, shelf, folders); });
       if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
       list.appendChild(box);
     });
@@ -2775,6 +2781,136 @@
     });
   }
 
+  /** A draft's row, and its tag field below it while open (WH19). */
+  function appendDraftRow(parent, r, shelf, folders) {
+    parent.appendChild(draftRow(r, shelf, folders));
+    if (state.tagsRowId === r.id) parent.appendChild(tagEditor(r.doc, true));
+  }
+
+  /** The drafts whose tags the chips count and suggest: every one not in Recently deleted. */
+  function taggableDocs() {
+    return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
+  }
+
+  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag. */
+  function renderTagChips() {
+    var box = el('draftTagChips');
+    var live = taggableDocs();
+    state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
+    var used = Tags.used(live);
+    box.innerHTML = '';
+    box.classList.toggle('wo-hidden', !used.length);
+    used.forEach(function (u) {
+      var item = draftSpan('wo-tag-chip', '');
+      var btn = rowAction(u.name + ' (' + u.count + ')', 'Filter by tag ' + u.name, function () {
+        state.draftTagFilter = Tags.toggle(state.draftTagFilter, u.name);
+        renderDraftsList();
+      }, 'wo-tag-filter');
+      var chosen = Tags.toggle(state.draftTagFilter, u.name).length < state.draftTagFilter.length;
+      btn.setAttribute('aria-pressed', chosen ? 'true' : 'false');
+      item.appendChild(btn);
+      item.appendChild(rowAction('×', 'Delete tag ' + u.name, function () { deleteTag(u.name); }, 'wo-icon-btn wo-icon-btn-sm wo-tag-act'));
+      box.appendChild(item);
+    });
+  }
+
+  /** A draft's tags with a × each, and a field to add more that suggests the tags already used (WH19). */
+  function tagEditor(doc, onRow) {
+    var title = Shelf.title(doc.title);
+    var box = document.createElement('div');
+    box.className = 'wo-tag-editor' + (onRow ? ' wo-tag-editor-row' : '');
+    box.setAttribute('aria-label', 'Tags for this draft: ' + title);
+    Tags.tagsOf(doc).forEach(function (t) {
+      var item = draftSpan('wo-tag-chip', '#' + t);
+      item.appendChild(rowAction('×', 'Remove tag ' + t + ' from ' + title, function () {
+        Tags.removeFrom(doc, t);
+        tagsChanged();
+      }, 'wo-icon-btn wo-icon-btn-sm wo-tag-act'));
+      box.appendChild(item);
+    });
+    var form = document.createElement('form');
+    form.className = 'wo-tag-form';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'wo-tag-input';
+    input.maxLength = 120;
+    input.placeholder = 'Add a tag';
+    input.setAttribute('aria-label', 'Add a tag to ' + title);
+    input.setAttribute('list', 'tagSuggestions');
+    input.addEventListener('focus', function () { fillTagSuggestions(doc); });
+    input.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    form.appendChild(input);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      Tags.addTo(doc, input.value, Tags.used(state.docs).map(function (u) { return u.name; }));
+      tagsChanged();
+      var again = (onRow ? el('draftsList') : el('draftTags')).querySelector('.wo-tag-input');
+      if (again) again.focus();
+    });
+    box.appendChild(form);
+    return box;
+  }
+
+  function fillTagSuggestions(doc) {
+    var list = el('tagSuggestions');
+    list.innerHTML = '';
+    Tags.suggest(taggableDocs(), doc).forEach(function (t) {
+      var opt = document.createElement('option');
+      opt.value = t;
+      list.appendChild(opt);
+    });
+  }
+
+  /** After tags change: stored, the Drafts list and the page's tag bar drawn again. */
+  function tagsChanged() {
+    saveToStorage();
+    renderDraftsList();
+    renderPageTags();
+  }
+
+  /** The row's tag button: opens its tag field, or closes it. */
+  function toggleRowTags(docId) {
+    state.tagsRowId = state.tagsRowId === docId ? null : docId;
+    renderDraftsList();
+    var field = el('draftsList').querySelector('.wo-tag-editor-row .wo-tag-input');
+    if (field) field.focus();
+  }
+
+  /** The tag bar on the page: shown while the draft has tags, or once asked for from the palette. */
+  function renderPageTags() {
+    var bar = el('draftTags');
+    var doc = activeDoc();
+    var show = Boolean(doc) && (Tags.tagsOf(doc).length > 0 || state.tagsOnPageId === doc.id);
+    bar.classList.toggle('wo-hidden', !show);
+    bar.innerHTML = '';
+    if (show) bar.appendChild(tagEditor(doc, false));
+  }
+
+  /** "Tags for this draft" (the palette): the page's tag bar, with its field ready. */
+  function openPageTags() {
+    var doc = activeDoc();
+    if (!doc) return;
+    state.tagsOnPageId = doc.id;
+    renderPageTags();
+    el('draftTags').querySelector('.wo-tag-input').focus();
+  }
+
+  /** A tag chip's × (WH19): the tag comes off every draft, none is deleted; Undo puts it back. */
+  function deleteTag(name) {
+    var had = Tags.removeEverywhere(state.docs, name);
+    tagsChanged();
+    showToast('Tag deleted', {
+      label: 'Undo',
+      run: function () {
+        had.forEach(function (h) {
+          var doc = draftById(h.id);
+          if (doc) Tags.addTo(doc, h.tag);
+        });
+        tagsChanged();
+      }
+    });
+  }
+
   function showShelf(shelf) {
     state.draftsShelf = SHELF_NAMES[shelf] ? shelf : 'drafts';
     renderDraftsList();
@@ -2814,10 +2950,8 @@
     return span;
   }
 
-  function draftRow(r, shelf, folders) {
-    var current = r.id === state.activeDocId;
-    var row = document.createElement('div');
-    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+  /** A row's main button: opens the draft; shows its title, marks, first line, words and tags. */
+  function draftRowButton(r, current) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'wo-draft-select';
@@ -2829,12 +2963,24 @@
     btn.appendChild(head);
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
     btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    var tags = Tags.tagsOf(r.doc);
+    if (tags.length) btn.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
     btn.addEventListener('click', function () {
       switchDraft(r.id);
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
-    row.appendChild(btn);
+    return btn;
+  }
+
+  function draftRow(r, shelf, folders) {
+    var current = r.id === state.activeDocId;
+    var row = document.createElement('div');
+    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+    row.appendChild(draftRowButton(r, current));
     if (folders.length) row.appendChild(folderPicker(r, folders));
+    var tagBtn = rowAction('#', 'Tags for ' + r.title, function () { toggleRowTags(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act');
+    tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
+    row.appendChild(tagBtn);
     if (shelf === 'finished') {
       row.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
     } else {
@@ -2859,7 +3005,7 @@
   async function backupAllDrafts() {
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
-      return { title: d.title, content: Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
+      return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
     }));
     var bytes = Core.buildStoredZip(files);
     var filename = Drafts.backupName(now);
@@ -3039,6 +3185,7 @@
 
     el('docTitleInput').value = Shelf.isUntitled(doc.title) ? '' : doc.title;
     el('finishedNote').classList.toggle('wo-hidden', Shelf.shelfOf(doc) !== 'finished');
+    renderPageTags();
     var container = el('editorContainer');
     container.innerHTML = '';
 
@@ -9279,7 +9426,7 @@
    * The shelves (issue #42, CM10; src/shelves.js): the proof shelf, the reader's own words and the
    * swipe file, three tabs in the idea tools. Each is kept on this device as a setting, for every
    * draft (the owner's "Storage" decision); signed in on the hosted app, they also sync with the
-   * author's account (CM12, ADR 0014), and are sent nowhere else. A claim's card offers the
+   * author's account (CM12, ADR 0015), and are sent nowhere else. A claim's card offers the
    * proof, a feature's card the reader's words; pasted notes are read for recurring phrases and
    * not kept. The panels' ids start with the shelf's name: proofForm, proofList, proofEmpty...
    * ------------------------------------------------------------------------*/
@@ -10881,7 +11028,7 @@
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
         Object.assign(parsed.meta, Brief.stored(doc.meta));
         if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
-        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta));
+        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta), Tags.metaFields(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -11099,7 +11246,9 @@
       el('pageView').classList.remove('wo-hidden');
       el('sourceToggleBtn').classList.remove('is-active');
     }
-    var doc = Core.parseWorkingMarkdown(content, { filePath: filePath || null });
+    var front = Tags.readFrontMatter(content);
+    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
+    Tags.addTo(doc, front.tags.join(','));
     state.docs.unshift(doc);
     state.activeDocId = doc.id;
     state.trimProposals = [];
@@ -11267,7 +11416,7 @@
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return '';
-    var clean = Core.serializeCleanMarkdown(doc);
+    var clean = Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc);
     var filename = safeFilename(doc.title, 'clean.md');
     state.lastExport = { kind: 'clean-md', filename: filename, data: clean };
 
@@ -11582,7 +11731,7 @@
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return '';
-    var clean = Core.serializeCleanMarkdown(doc);
+    var clean = Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc);
     var filename = safeFilename(doc.title, 'clean.md');
     state.lastExport = { kind: 'share-clean-md', filename: filename, data: clean };
     await shareFileOrDownload(filename, clean, 'text/markdown;charset=utf-8', true);
@@ -11777,6 +11926,7 @@
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
     account: function () { openAccount(); },
+    draftTags: openPageTags,
     undo: performUndo,
     redo: performRedo,
     inlineAlt: function () {
@@ -16158,7 +16308,7 @@
   }
 
   /*
-   * The shelves (CM12, ADR 0014; logic in src/shelf-sync.js): after the drafts, the proof shelf,
+   * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
    * customer words and swipe file are merged with the account's and saved there. Only those three
    * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
    * them, stay on this device. What came in is merged with any change made here meanwhile.

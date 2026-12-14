@@ -27,6 +27,7 @@ var LOGIC_MODULES = {
   'src/drafts.js': [],
   'src/draft-shelf.js': [],
   'src/folders.js': [],
+  'src/tags.js': [],
   'src/commands.js': [],
   'src/find.js': [],
   'src/alternatives.js': [],
@@ -69,7 +70,7 @@ var LOGIC_MODULES = {
   'src/starter.js': [],
   'src/account.js': [], // fetch and the browser's passkeys are passed in (the hosted app's sign-in, ADR 0006)
   'src/sync.js': [], // the API client is passed in (the hosted app's drafts sync, ADR 0006)
-  'src/shelf-sync.js': [], // the API client is passed in (the shelves' sync, ADR 0014)
+  'src/shelf-sync.js': [], // the API client is passed in (the shelves' sync, ADR 0015)
   'src/history.js': [], // the API client is passed in (the hosted app's history, ADR 0006)
   'src/snapshots.js': [],
   'src/outline.js': [],

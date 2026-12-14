@@ -283,6 +283,17 @@ test('a draft\'s folder travels as meta: filed on one device, filed on the other
   assert.equal(out.docs[0].meta.folder, 'Poems');
 });
 
+test('a draft\'s tags travel as meta: tagged on one device, tagged on the other (WH19)', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  await Sync.pass(s.api, book, local([doc('d1', 'Tagged', { tags: ['sea', 'poetry'] })]));
+  assert.deepEqual(s.drafts[book.map.d1.id].meta.tags, ['sea', 'poetry']);
+  var other = { map: {}, gone: [] };
+  var run = await Sync.pass(s.api, other, local([]));
+  var out = Sync.apply(other, [], run.changes, helpers);
+  assert.deepEqual(out.docs[0].meta.tags, ['sea', 'poetry']);
+});
+
 test('a draft in Recently deleted here, gone for good on another device, is dropped here, not sent again (WH17)', async function () {
   var s = fakeServer();
   var book = { map: {}, gone: [] };

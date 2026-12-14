@@ -1245,6 +1245,75 @@ button {
   padding: 2px 4px;
 }
 
+/* WH19: tags. Chips under the search filter the Drafts list; a draft's tags on its row and above its page. */
+.wo-tag-chips,
+.wo-tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.wo-tag-editor-row {
+  margin: 0 0 4px 12px;
+}
+
+.wo-draft-tags-bar {
+  margin: 0 0 12px;
+}
+
+.wo-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  padding: 0 2px 0 8px;
+  font: 11.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
+.wo-tag-filter {
+  background: transparent;
+  border: none;
+  padding: 3px 2px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wo-tag-filter[aria-pressed="true"] {
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+.wo-tag-chip:has(.wo-tag-filter[aria-pressed="true"]) {
+  border-color: var(--wo-ink-soft);
+}
+
+.wo-tag-form {
+  display: inline-flex;
+}
+
+.wo-tag-input {
+  width: 9em;
+  font: 12px var(--wo-font-sans);
+  color: var(--wo-ink);
+  background: transparent;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.wo-draft-tags {
+  display: block;
+  font: 11px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .wo-draft-gone {
   flex: 1;
   min-width: 0;
@@ -5781,6 +5850,9 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-new-folder .wo-btn,
   .wo-folder-head .wo-draft-act,
   .wo-folder-toggle,
+  .wo-tag-filter,
+  .wo-tag-act,
+  .wo-tag-input,
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
   .wo-save-wrap { flex: 0 1 auto; min-width: 44px; min-height: 44px; }
@@ -5971,6 +6043,9 @@ html[data-high-contrast="on"] select:focus-visible {
   .wo-folder-head .wo-draft-act,
   .wo-folder-toggle,
   .wo-draft-folder,
+  .wo-tag-filter,
+  .wo-tag-act,
+  .wo-tag-input,
   .wo-draft-select { min-width: 44px; min-height: 44px; }
   /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
    * a button in a crowded row would shrink until its one-line label spilled out of it. */
@@ -9232,6 +9307,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
+        <!-- WH19: a chip per tag the drafts use; chosen chips filter the list with the search box. -->
+        <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
+        <datalist id="tagSuggestions"></datalist>
         <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
         <form id="newFolderForm" class="wo-new-folder wo-hidden">
           <input id="newFolderInput" class="wo-drafts-search" type="text" maxlength="60" placeholder="Folder name" aria-label="New folder's name" />
@@ -9277,6 +9355,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
           <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Drafts</button></p>
+          <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
+          <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
 
           <!-- Margin notes, by hand (issue #42, CM7): the Lab's findings as ink on the page, in Review -->
@@ -19485,6 +19565,235 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
 
 ;
 /*
+ * Write_On Tags
+ * What a draft is about (writing help WH19, #91 item 1 "Tags and folders", ADR 0015). A draft has
+ * any number of tags: `doc.meta.tags`, a list of short names, compared without regard to case. They
+ * travel with the draft (stored with it, synced as meta, kept through a Source round trip) and are
+ * separate from its folder (src/folders.js) and from Finished and Recently deleted
+ * (src/draft-shelf.js). The tags offered are the ones drafts already use; chips filter the Drafts
+ * list, a draft showing when it has every chosen tag. A `.md` export carries them as front matter,
+ * `tags: [a, b]`, and an import reads them back.
+ * Pure: src/app.js draws the chips and does the storing.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_TAG = 40;
+  var YAML_WORDS = /^(true|false|null|yes|no|on|off|y|n|~)$/i;
+  var PLAIN = /^[\p{L}][\p{L}\p{N} _.-]*$/u;
+
+  function key(name) {
+    return String(name).toLowerCase();
+  }
+
+  /** A tag as typed: one trimmed line, no leading #, no commas or brackets, at most 40 characters; '' if nothing is left. */
+  function cleanTag(name) {
+    var text = String(name == null ? '' : name).replace(/[,[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return text.replace(/^#+\s*/, '').slice(0, MAX_TAG).trim();
+  }
+
+  /** Clean names, each once whatever its case, the first spelling kept. */
+  function unique(names) {
+    var out = [];
+    var seen = {};
+    names.forEach(function (n) {
+      var name = typeof n === 'string' ? cleanTag(n) : '';
+      if (!name || seen[key(name)]) return;
+      seen[key(name)] = true;
+      out.push(name);
+    });
+    return out;
+  }
+
+  /** The draft's tags, or [] when it has none. */
+  function tagsOf(doc) {
+    var tags = doc && doc.meta && doc.meta.tags;
+    return Array.isArray(tags) ? unique(tags) : [];
+  }
+
+  function indexIn(names, name) {
+    var k = key(name);
+    for (var i = 0; i < names.length; i += 1) if (key(names[i]) === k) return i;
+    return -1;
+  }
+
+  function setTags(doc, tags) {
+    if (tags.length) doc.meta.tags = tags;
+    else delete doc.meta.tags;
+  }
+
+  /** Adds what was typed (several split on commas) to the draft; a tag already used keeps its spelling. Returns those added. */
+  function addTo(doc, typed, used) {
+    if (!doc.meta) doc.meta = {};
+    var known = used || [];
+    var tags = tagsOf(doc);
+    var added = [];
+    String(typed == null ? '' : typed).split(',').forEach(function (piece) {
+      var name = cleanTag(piece);
+      if (!name || indexIn(tags, name) !== -1) return;
+      var at = indexIn(known, name);
+      var spelt = at === -1 ? name : known[at];
+      tags.push(spelt);
+      added.push(spelt);
+    });
+    setTags(doc, tags);
+    return added;
+  }
+
+  /** Takes a tag off the draft, whatever its case. */
+  function removeFrom(doc, name) {
+    if (!doc.meta) return;
+    setTags(doc, tagsOf(doc).filter(function (t) { return key(t) !== key(name); }));
+  }
+
+  /** The tags drafts use: [{ name, count }], sorted by name. */
+  function used(docs) {
+    var byKey = {};
+    var out = [];
+    docs.forEach(function (d) {
+      tagsOf(d).forEach(function (t) {
+        var entry = byKey[key(t)];
+        if (!entry) {
+          entry = byKey[key(t)] = { name: t, count: 0 };
+          out.push(entry);
+        }
+        entry.count += 1;
+      });
+    });
+    return out.sort(function (a, b) { return key(a.name) < key(b.name) ? -1 : 1; });
+  }
+
+  /** The tags to suggest for a draft: those used, less its own. */
+  function suggest(docs, doc) {
+    var own = tagsOf(doc);
+    return used(docs).map(function (u) { return u.name; }).filter(function (t) { return indexIn(own, t) === -1; });
+  }
+
+  /** The rows whose draft (`row.doc`) has every chosen tag; none chosen keeps them all. */
+  function filter(rows, chosen) {
+    return rows.filter(function (r) {
+      var own = tagsOf(r.doc);
+      return chosen.every(function (t) { return indexIn(own, t) !== -1; });
+    });
+  }
+
+  /** The chosen chips, with this one chosen if it wasn't, dropped if it was. */
+  function toggle(chosen, name) {
+    var list = Array.isArray(chosen) ? chosen.slice() : [];
+    var at = indexIn(list, name);
+    if (at === -1) list.push(name);
+    else list.splice(at, 1);
+    return list;
+  }
+
+  /** The chosen chips that some draft still uses. */
+  function keepUsed(chosen, docs) {
+    var names = used(docs).map(function (u) { return u.name; });
+    return chosen.filter(function (t) { return indexIn(names, t) !== -1; });
+  }
+
+  /** Deletes a tag: it comes off every draft, and no draft is deleted. Returns [{ id, tag }] to put it back. */
+  function removeEverywhere(docs, name) {
+    var had = [];
+    docs.forEach(function (d) {
+      var own = tagsOf(d);
+      var at = indexIn(own, name);
+      if (at === -1) return;
+      had.push({ id: d.id, tag: own[at] });
+      removeFrom(d, name);
+    });
+    return had;
+  }
+
+  /** The tags field, for a Source round trip that rebuilds meta. */
+  function metaFields(meta) {
+    var tags = tagsOf({ meta: meta });
+    return tags.length ? { tags: tags } : {};
+  }
+
+  function yamlItem(tag) {
+    return PLAIN.test(tag) && !YAML_WORDS.test(tag) ? tag : JSON.stringify(tag);
+  }
+
+  /** The front matter a `.md` export starts with: `tags: [a, b]`, or '' with no tags. */
+  function frontMatter(tags) {
+    if (!tags.length) return '';
+    return '---\ntags: [' + tags.map(yamlItem).join(', ') + ']\n---\n\n';
+  }
+
+  function unquote(item) {
+    var text = item.trim();
+    if (/^"(?:[^"\\]|\\.)*"$/.test(text)) return JSON.parse(text);
+    if (/^'(?:[^']|'')*'$/.test(text)) return text.slice(1, -1).replace(/''/g, '\'');
+    return text;
+  }
+
+  function inlineItems(value) {
+    var inner = value.trim().replace(/^\[([\s\S]*)\]$/, '$1');
+    return inner.match(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,]+/g) || [];
+  }
+
+  /** The tags key's lines in the front matter: { at, count, items }, or null without one. */
+  function tagsEntry(inner) {
+    for (var at = 0; at < inner.length; at += 1) {
+      var m = /^tags\s*:(.*)$/i.exec(inner[at]);
+      if (!m) continue;
+      if (m[1].trim()) return { at: at, count: 1, items: inlineItems(m[1]) };
+      var items = [];
+      for (var i = at + 1; i < inner.length && /^\s*-\s+/.test(inner[i]); i += 1) items.push(inner[i].replace(/^\s*-\s+/, ''));
+      return { at: at, count: items.length + 1, items: items };
+    }
+    return null;
+  }
+
+  function closingLine(lines) {
+    if (lines[0].trim() !== '---') return -1;
+    for (var i = 1; i < lines.length; i += 1) if (/^(---|\.\.\.)$/.test(lines[i].trim())) return i;
+    return -1;
+  }
+
+  /**
+   * Reads a `.md` file's front matter: { tags, text }. The tags lines leave the text; the block goes
+   * too when they were all it held. Text without front matter, or with none naming tags, comes back as it was.
+   */
+  function readFrontMatter(text) {
+    var raw = String(text == null ? '' : text);
+    var lines = raw.split(/\r?\n/);
+    var end = closingLine(lines);
+    var inner = lines.slice(1, Math.max(end, 1));
+    var entry = end === -1 ? null : tagsEntry(inner);
+    if (!entry) return { tags: [], text: raw };
+    inner.splice(entry.at, entry.count);
+    var body = lines.slice(end + 1);
+    var rest = inner.join('\n').trim() ? ['---'].concat(inner, '---', body) : body;
+    return { tags: unique(entry.items.map(unquote)), text: rest.join('\n').replace(/^\n+/, '') };
+  }
+
+  var WriteOnTags = {
+    MAX_TAG: MAX_TAG,
+    cleanTag: cleanTag,
+    tagsOf: tagsOf,
+    addTo: addTo,
+    removeFrom: removeFrom,
+    used: used,
+    suggest: suggest,
+    filter: filter,
+    toggle: toggle,
+    keepUsed: keepUsed,
+    removeEverywhere: removeEverywhere,
+    metaFields: metaFields,
+    frontMatter: frontMatter,
+    readFrontMatter: readFrontMatter
+  };
+
+  root.WriteOnTags = WriteOnTags;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnTags;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Commands
  * The command registry (docs/reviews/2026-12-11-ui-slices.md, slices 5 and 5b): every toolbar,
  * menu, editing and global-shortcut action once, with the controls it clicks (or the action it
@@ -19551,6 +19860,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     command('drafts.show', 'Drafts', 'Show drafts', ['draftsMenuBtn'], { words: 'sidebar search switch' }),
     command('drafts.new', 'Drafts', 'New draft', ['newDraftBtn']),
     command('drafts.backup', 'Drafts', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
+    command('drafts.tags', 'Drafts', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
@@ -30336,6 +30646,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   var Drafts = globalThis.WriteOnDrafts;
   var Shelf = globalThis.WriteOnDraftShelf;
   var Folders = globalThis.WriteOnFolders;
+  var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
@@ -30527,6 +30838,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     sourceMode: false,
     draftsOpen: false,
     draftsShelf: 'drafts', // the list the Drafts sidebar shows (WH17): drafts, finished or deleted
+    draftTagFilter: [], // the tag chips chosen in the Drafts list (WH19); not stored
+    tagsRowId: null, // the Drafts row whose tag field is open (WH19)
+    tagsOnPageId: null, // the draft whose tag bar the palette opened, though it has no tags yet (WH19)
     overflowOpen: false,
     labOpen: false,
     outlineOpen: false,
@@ -32971,18 +33285,20 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     var now = Date.now();
     var shelf = state.draftsShelf;
     var query = el('draftsSearchInput').value;
-    var rows = Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
+    renderTagChips();
+    var rows = Tags.filter(Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
       var row = Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
       row.title = Shelf.title(d.title);
       row.doc = d;
       return row;
-    }), query);
+    }), query), state.draftTagFilter);
+    var searching = Boolean(query.trim() || state.draftTagFilter.length);
     if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
-    else renderFolderGroups(list, rows, shelf, Boolean(query.trim()));
+    else renderFolderGroups(list, rows, shelf, searching);
     if (!rows.length && !list.querySelector('.wo-folder')) {
       var none = document.createElement('p');
       none.className = 'wo-drawer-sub';
-      none.textContent = query.trim() ? 'No drafts match.' : SHELF_EMPTY[shelf];
+      none.textContent = searching ? 'No drafts match.' : SHELF_EMPTY[shelf];
       list.appendChild(none);
     }
   }
@@ -32995,13 +33311,13 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       showEmpty: shelf === 'drafts',
       searching: searching
     });
-    layout.loose.forEach(function (r) { list.appendChild(draftRow(r, shelf, folders)); });
+    layout.loose.forEach(function (r) { appendDraftRow(list, r, shelf, folders); });
     layout.groups.forEach(function (g) {
       var box = document.createElement('section');
       box.className = 'wo-folder';
       box.setAttribute('aria-label', 'Folder ' + g.name);
       box.appendChild(folderHead(g));
-      if (g.open) g.rows.forEach(function (r) { box.appendChild(draftRow(r, shelf, folders)); });
+      if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, shelf, folders); });
       if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
       list.appendChild(box);
     });
@@ -33095,6 +33411,136 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     });
   }
 
+  /** A draft's row, and its tag field below it while open (WH19). */
+  function appendDraftRow(parent, r, shelf, folders) {
+    parent.appendChild(draftRow(r, shelf, folders));
+    if (state.tagsRowId === r.id) parent.appendChild(tagEditor(r.doc, true));
+  }
+
+  /** The drafts whose tags the chips count and suggest: every one not in Recently deleted. */
+  function taggableDocs() {
+    return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
+  }
+
+  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag. */
+  function renderTagChips() {
+    var box = el('draftTagChips');
+    var live = taggableDocs();
+    state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
+    var used = Tags.used(live);
+    box.innerHTML = '';
+    box.classList.toggle('wo-hidden', !used.length);
+    used.forEach(function (u) {
+      var item = draftSpan('wo-tag-chip', '');
+      var btn = rowAction(u.name + ' (' + u.count + ')', 'Filter by tag ' + u.name, function () {
+        state.draftTagFilter = Tags.toggle(state.draftTagFilter, u.name);
+        renderDraftsList();
+      }, 'wo-tag-filter');
+      var chosen = Tags.toggle(state.draftTagFilter, u.name).length < state.draftTagFilter.length;
+      btn.setAttribute('aria-pressed', chosen ? 'true' : 'false');
+      item.appendChild(btn);
+      item.appendChild(rowAction('×', 'Delete tag ' + u.name, function () { deleteTag(u.name); }, 'wo-icon-btn wo-icon-btn-sm wo-tag-act'));
+      box.appendChild(item);
+    });
+  }
+
+  /** A draft's tags with a × each, and a field to add more that suggests the tags already used (WH19). */
+  function tagEditor(doc, onRow) {
+    var title = Shelf.title(doc.title);
+    var box = document.createElement('div');
+    box.className = 'wo-tag-editor' + (onRow ? ' wo-tag-editor-row' : '');
+    box.setAttribute('aria-label', 'Tags for this draft: ' + title);
+    Tags.tagsOf(doc).forEach(function (t) {
+      var item = draftSpan('wo-tag-chip', '#' + t);
+      item.appendChild(rowAction('×', 'Remove tag ' + t + ' from ' + title, function () {
+        Tags.removeFrom(doc, t);
+        tagsChanged();
+      }, 'wo-icon-btn wo-icon-btn-sm wo-tag-act'));
+      box.appendChild(item);
+    });
+    var form = document.createElement('form');
+    form.className = 'wo-tag-form';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'wo-tag-input';
+    input.maxLength = 120;
+    input.placeholder = 'Add a tag';
+    input.setAttribute('aria-label', 'Add a tag to ' + title);
+    input.setAttribute('list', 'tagSuggestions');
+    input.addEventListener('focus', function () { fillTagSuggestions(doc); });
+    input.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    form.appendChild(input);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      Tags.addTo(doc, input.value, Tags.used(state.docs).map(function (u) { return u.name; }));
+      tagsChanged();
+      var again = (onRow ? el('draftsList') : el('draftTags')).querySelector('.wo-tag-input');
+      if (again) again.focus();
+    });
+    box.appendChild(form);
+    return box;
+  }
+
+  function fillTagSuggestions(doc) {
+    var list = el('tagSuggestions');
+    list.innerHTML = '';
+    Tags.suggest(taggableDocs(), doc).forEach(function (t) {
+      var opt = document.createElement('option');
+      opt.value = t;
+      list.appendChild(opt);
+    });
+  }
+
+  /** After tags change: stored, the Drafts list and the page's tag bar drawn again. */
+  function tagsChanged() {
+    saveToStorage();
+    renderDraftsList();
+    renderPageTags();
+  }
+
+  /** The row's tag button: opens its tag field, or closes it. */
+  function toggleRowTags(docId) {
+    state.tagsRowId = state.tagsRowId === docId ? null : docId;
+    renderDraftsList();
+    var field = el('draftsList').querySelector('.wo-tag-editor-row .wo-tag-input');
+    if (field) field.focus();
+  }
+
+  /** The tag bar on the page: shown while the draft has tags, or once asked for from the palette. */
+  function renderPageTags() {
+    var bar = el('draftTags');
+    var doc = activeDoc();
+    var show = Boolean(doc) && (Tags.tagsOf(doc).length > 0 || state.tagsOnPageId === doc.id);
+    bar.classList.toggle('wo-hidden', !show);
+    bar.innerHTML = '';
+    if (show) bar.appendChild(tagEditor(doc, false));
+  }
+
+  /** "Tags for this draft" (the palette): the page's tag bar, with its field ready. */
+  function openPageTags() {
+    var doc = activeDoc();
+    if (!doc) return;
+    state.tagsOnPageId = doc.id;
+    renderPageTags();
+    el('draftTags').querySelector('.wo-tag-input').focus();
+  }
+
+  /** A tag chip's × (WH19): the tag comes off every draft, none is deleted; Undo puts it back. */
+  function deleteTag(name) {
+    var had = Tags.removeEverywhere(state.docs, name);
+    tagsChanged();
+    showToast('Tag deleted', {
+      label: 'Undo',
+      run: function () {
+        had.forEach(function (h) {
+          var doc = draftById(h.id);
+          if (doc) Tags.addTo(doc, h.tag);
+        });
+        tagsChanged();
+      }
+    });
+  }
+
   function showShelf(shelf) {
     state.draftsShelf = SHELF_NAMES[shelf] ? shelf : 'drafts';
     renderDraftsList();
@@ -33134,10 +33580,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return span;
   }
 
-  function draftRow(r, shelf, folders) {
-    var current = r.id === state.activeDocId;
-    var row = document.createElement('div');
-    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+  /** A row's main button: opens the draft; shows its title, marks, first line, words and tags. */
+  function draftRowButton(r, current) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'wo-draft-select';
@@ -33149,12 +33593,24 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     btn.appendChild(head);
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
     btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    var tags = Tags.tagsOf(r.doc);
+    if (tags.length) btn.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
     btn.addEventListener('click', function () {
       switchDraft(r.id);
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
     });
-    row.appendChild(btn);
+    return btn;
+  }
+
+  function draftRow(r, shelf, folders) {
+    var current = r.id === state.activeDocId;
+    var row = document.createElement('div');
+    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+    row.appendChild(draftRowButton(r, current));
     if (folders.length) row.appendChild(folderPicker(r, folders));
+    var tagBtn = rowAction('#', 'Tags for ' + r.title, function () { toggleRowTags(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act');
+    tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
+    row.appendChild(tagBtn);
     if (shelf === 'finished') {
       row.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
     } else {
@@ -33179,7 +33635,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   async function backupAllDrafts() {
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
-      return { title: d.title, content: Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
+      return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
     }));
     var bytes = Core.buildStoredZip(files);
     var filename = Drafts.backupName(now);
@@ -33359,6 +33815,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
 
     el('docTitleInput').value = Shelf.isUntitled(doc.title) ? '' : doc.title;
     el('finishedNote').classList.toggle('wo-hidden', Shelf.shelfOf(doc) !== 'finished');
+    renderPageTags();
     var container = el('editorContainer');
     container.innerHTML = '';
 
@@ -39599,7 +40056,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
    * The shelves (issue #42, CM10; src/shelves.js): the proof shelf, the reader's own words and the
    * swipe file, three tabs in the idea tools. Each is kept on this device as a setting, for every
    * draft (the owner's "Storage" decision); signed in on the hosted app, they also sync with the
-   * author's account (CM12, ADR 0014), and are sent nowhere else. A claim's card offers the
+   * author's account (CM12, ADR 0015), and are sent nowhere else. A claim's card offers the
    * proof, a feature's card the reader's words; pasted notes are read for recurring phrases and
    * not kept. The panels' ids start with the shelf's name: proofForm, proofList, proofEmpty...
    * ------------------------------------------------------------------------*/
@@ -41201,7 +41658,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
         Object.assign(parsed.meta, Brief.stored(doc.meta));
         if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
-        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta));
+        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta), Tags.metaFields(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -41419,7 +41876,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
       el('pageView').classList.remove('wo-hidden');
       el('sourceToggleBtn').classList.remove('is-active');
     }
-    var doc = Core.parseWorkingMarkdown(content, { filePath: filePath || null });
+    var front = Tags.readFrontMatter(content);
+    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
+    Tags.addTo(doc, front.tags.join(','));
     state.docs.unshift(doc);
     state.activeDocId = doc.id;
     state.trimProposals = [];
@@ -41587,7 +42046,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return '';
-    var clean = Core.serializeCleanMarkdown(doc);
+    var clean = Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc);
     var filename = safeFilename(doc.title, 'clean.md');
     state.lastExport = { kind: 'clean-md', filename: filename, data: clean };
 
@@ -41902,7 +42361,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return '';
-    var clean = Core.serializeCleanMarkdown(doc);
+    var clean = Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc);
     var filename = safeFilename(doc.title, 'clean.md');
     state.lastExport = { kind: 'share-clean-md', filename: filename, data: clean };
     await shareFileOrDownload(filename, clean, 'text/markdown;charset=utf-8', true);
@@ -42097,6 +42556,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
     account: function () { openAccount(); },
+    draftTags: openPageTags,
     undo: performUndo,
     redo: performRedo,
     inlineAlt: function () {
@@ -46478,7 +46938,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
   }
 
   /*
-   * The shelves (CM12, ADR 0014; logic in src/shelf-sync.js): after the drafts, the proof shelf,
+   * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
    * customer words and swipe file are merged with the account's and saved there. Only those three
    * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
    * them, stay on this device. What came in is merged with any change made here meanwhile.
