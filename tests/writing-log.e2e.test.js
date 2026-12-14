@@ -95,7 +95,7 @@ test('everything is off until the author turns it on', async function () {
   assert.equal(ctx.doc.getElementById('settingDailyGoal').value, '');
   assert.equal(ctx.doc.getElementById('settingGoalBar').checked, false);
   assert.equal(ctx.doc.getElementById('settingGoalConfetti').checked, false);
-  assert.ok(ctx.doc.getElementById('settingsPanel-writing').contains(ctx.doc.getElementById('settingDailyGoal')), 'the goal is in Writing');
+  assert.ok(ctx.doc.getElementById('settingsPanel-goals').contains(ctx.doc.getElementById('settingDailyGoal')), 'the goal is in Goals & habits (DR6)');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -261,7 +261,7 @@ function openFromCount(ctx) {
 
 var EVERY_DAY = { chainCalendar: true, chainRestDays: [], chainFreezes: 0 };
 
-test('the chain calendar is off until turned on, beside the goal in Settings > Writing', async function () {
+test('the chain calendar is off until turned on, beside the goal in Settings > Goals & habits', async function () {
   var ctx = await open();
   var s = storedSettings(ctx);
   assert.equal(s.chainCalendar, false);
@@ -272,7 +272,7 @@ test('the chain calendar is off until turned on, beside the goal in Settings > W
   assert.ok(ctx.doc.getElementById('chainCalendarBtn').classList.contains('wo-hidden'), 'not in the count popover');
   assert.ok(ctx.doc.getElementById('menuChainCalendar').classList.contains('wo-hidden'), 'not in the Tools menu');
   ctx.doc.getElementById('settingsBtn').click();
-  var writing = ctx.doc.getElementById('settingsPanel-writing');
+  var writing = ctx.doc.getElementById('settingsPanel-goals'); // Goals & habits (DR6)
   assert.ok(writing.contains(ctx.doc.getElementById('settingChainCalendar')));
   assert.equal(ctx.doc.getElementById('settingChainCalendar').checked, false);
   var rest = Array.prototype.filter.call(writing.querySelectorAll('[data-rest-day]'), function (b) { return b.checked; });
@@ -435,7 +435,7 @@ function toasts(ctx) {
   return Array.prototype.map.call(ctx.doc.querySelectorAll('#toastContainer .wo-toast'), function (n) { return n.textContent; });
 }
 
-test('sprints and the nudge are off until turned on, beside the goal and the chain in Settings > Writing', async function () {
+test('sprints and the nudge are off until turned on, beside the goal and the chain in Settings > Goals & habits', async function () {
   var ctx = await open();
   var s = storedSettings(ctx);
   assert.equal(s.sprints, false);
@@ -445,9 +445,9 @@ test('sprints and the nudge are off until turned on, beside the goal and the cha
   assert.ok(ctx.doc.getElementById('menuSprint').classList.contains('wo-hidden'), 'not in the Tools menu');
   assert.ok(sprintBar(ctx).classList.contains('wo-hidden'));
   ctx.doc.getElementById('settingsBtn').click();
-  var writing = ctx.doc.getElementById('settingsPanel-writing');
+  var writing = ctx.doc.getElementById('settingsPanel-goals'); // Goals & habits (DR6)
   ['settingSprints', 'settingNudge', 'settingNudgeAfter'].forEach(function (id) {
-    assert.ok(writing.contains(ctx.doc.getElementById(id)), id + ' is in Writing');
+    assert.ok(writing.contains(ctx.doc.getElementById(id)), id + ' is in Goals & habits');
   });
   assert.equal(ctx.doc.getElementById('settingSprints').checked, false);
   assert.equal(ctx.doc.getElementById('settingNudge').checked, false);
@@ -611,7 +611,7 @@ function lastWeekLog() {
   return log;
 }
 
-test('milestones and the weekly recap are off until turned on, beside the other switches in Settings > Writing', async function () {
+test('milestones and the weekly recap are off until turned on, beside the other switches in Settings > Goals & habits', async function () {
   var ctx = await open({ log: lastWeekLog(), docs: [HARBOUR] });
   var s = storedSettings(ctx);
   assert.equal(s.milestones, false);
@@ -619,9 +619,9 @@ test('milestones and the weekly recap are off until turned on, beside the other 
   assert.ok(recapCard(ctx).classList.contains('wo-hidden'), 'no recap while it is off');
   assert.equal(storedLog(ctx).recapShown, undefined, 'nothing is marked shown');
   ctx.doc.getElementById('settingsBtn').click();
-  var writing = ctx.doc.getElementById('settingsPanel-writing');
+  var writing = ctx.doc.getElementById('settingsPanel-goals'); // Goals & habits (DR6)
   ['settingMilestones', 'settingWeeklyRecap'].forEach(function (id) {
-    assert.ok(writing.contains(ctx.doc.getElementById(id)), id + ' is in Writing');
+    assert.ok(writing.contains(ctx.doc.getElementById(id)), id + ' is in Goals & habits');
     assert.equal(ctx.doc.getElementById(id).checked, false);
   });
   setSwitch(ctx, 'settingMilestones', true);

@@ -9175,11 +9175,11 @@
     });
   }
 
-  /** Settings, open at Writing with the glossary field focused. */
+  /** Settings, open at Checks with the glossary field focused. */
   function openGlossarySetting() {
     syncSettingsModalFields();
     openAccessibleModal('settingsModal', document.activeElement);
-    showSettingsSection(el('settingsTab-writing'));
+    showSettingsFor(el('settingJargonGlossary'));
     el('settingJargonGlossary').focus();
   }
 
@@ -12254,6 +12254,19 @@
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') refreshAccountTab();
+  }
+
+  /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
+  function showSettingsFor(control) {
+    var panel = control.closest('[role="tabpanel"]');
+    showSettingsSection(el(panel.getAttribute('aria-labelledby')));
+  }
+
+  /** "Skip to the page": the caret at the start of the first paragraph, or of the first block if none is one. */
+  function skipToPage() {
+    var blocks = activeDoc().blocks;
+    var first = blocks.filter(function (b) { return b.type === 'p'; })[0] || blocks[0];
+    focusBlock(first.id, false);
   }
 
   function bindSettingsSections() {
@@ -16993,6 +17006,7 @@
 
   function init() {
     bindSettingsSections();
+    el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
     tidyShelves();

@@ -7,7 +7,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-var SECTIONS = ['Appearance', 'Writing', 'Suggestions & AI', 'Publishing', 'Shortcuts', 'Drafts & backup'];
+// DR6 (issue #21): Writing split into Writing, Goals & habits and Checks.
+var SECTIONS = ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Publishing', 'Shortcuts', 'Drafts & backup'];
 
 function open() {
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
@@ -61,7 +62,7 @@ test('the arrow keys move along the section list and show each section', async f
   assert.equal(ctx.doc.activeElement, list[1]);
   assert.equal(shownPanels(ctx.doc)[0].id, list[1].getAttribute('aria-controls'));
   list[1].dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-  assert.equal(ctx.doc.activeElement, list[5]);
+  assert.equal(ctx.doc.activeElement, list[list.length - 1]);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -71,6 +72,13 @@ test('each section holds its settings, and the shortcuts list keeps its place', 
     settingTheme: 'Appearance', settingFont: 'Appearance', settingHighlight: 'Appearance', settingFontSize: 'Appearance',
     settingHighContrast: 'Appearance', settingGhostOpacity: 'Appearance', settingMinimalChrome: 'Appearance',
     settingSmartTypography: 'Writing', settingSpellcheck: 'Writing', settingAudio: 'Writing', formatDraftTypographyBtn: 'Writing',
+    settingReadAloudVoice: 'Writing', settingSnapshotKeep: 'Writing', settingLeftOff: 'Writing',
+    settingDailyGoal: 'Goals & habits', settingGoalBar: 'Goals & habits', settingGoalConfetti: 'Goals & habits',
+    settingChainCalendar: 'Goals & habits', settingChainRest1: 'Goals & habits', settingChainFreezes: 'Goals & habits',
+    settingChainBy: 'Goals & habits', settingChainWeekDays: 'Goals & habits', settingSprints: 'Goals & habits',
+    settingNudge: 'Goals & habits', settingNudgeAfter: 'Goals & habits', settingMilestones: 'Goals & habits',
+    settingWeeklyRecap: 'Goals & habits', settingStarter: 'Goals & habits',
+    settingPhraseListChecks: 'Checks', settingPhraseWatchList: 'Checks', settingPhraseNeverCheck: 'Checks', settingJargonGlossary: 'Checks',
     settingProvider: 'Suggestions & AI', forgetCredentialsBtn: 'Suggestions & AI',
     settingsPublishBtn: 'Publishing', shortcutsList: 'Shortcuts', settingsBackupBtn: 'Drafts & backup'
   };
@@ -80,6 +88,52 @@ test('each section holds its settings, and the shortcuts list keeps its place', 
     assert.equal(tab.textContent.trim(), where[id], id);
   });
   assert.ok(ctx.doc.querySelectorAll('#shortcutsList li').length > 10, 'the shortcuts list is filled');
+  await appDom.closeApp(ctx.dom);
+});
+
+// DR6 (issue #21): the arrow keys walk only the tabs shown, so the hidden Account tab is skipped
+// and Home and End reach the shown ends.
+test('the arrow keys skip a hidden tab, and wrap from the last shown tab to the first', async function () {
+  var ctx = open();
+  var all = Array.prototype.slice.call(ctx.doc.querySelectorAll('#settingsSections [role="tab"]'));
+  var list = tabs(ctx.doc);
+  assert.ok(all.length > list.length, 'Account is there but hidden on this page');
+  var last = list[list.length - 1];
+  last.click();
+  last.focus();
+  last.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  assert.equal(ctx.doc.activeElement, list[0]);
+  list[0].dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  assert.equal(ctx.doc.activeElement, last);
+  await appDom.closeApp(ctx.dom);
+});
+
+// DR6: each new tab's controls work as before: a change in the tab applies and is stored.
+test('Goals & habits and Checks each change and store their settings as before', async function () {
+  var ctx = open();
+  var byId = function (id) { return ctx.doc.getElementById(id); };
+  var stored = function () { return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')); };
+  byId('settingsTab-goals').click();
+  assert.equal(shown(ctx.doc, byId('settingDailyGoal')), true, 'the daily goal is shown in Goals & habits');
+  byId('settingDailyGoal').value = '500';
+  byId('settingDailyGoal').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  byId('settingSprints').click();
+  byId('settingChainCalendar').click();
+  byId('settingChainRest1').click();
+  assert.equal(stored().dailyGoal, 500);
+  assert.equal(stored().sprints, true);
+  assert.equal(stored().chainCalendar, true);
+  assert.ok(stored().chainRestDays.indexOf(1) !== -1, 'Monday is a rest day');
+  byId('settingsTab-checks').click();
+  assert.equal(shown(ctx.doc, byId('settingPhraseWatchList')), true, 'the watch list is shown in Checks');
+  byId('settingPhraseWatchList').value = 'pivot';
+  byId('settingPhraseWatchList').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  byId('settingPhraseWatchList').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.deepEqual(stored().phraseWatchList, ['pivot']);
+  byId('settingsTab-writing').click();
+  assert.equal(shown(ctx.doc, byId('settingSpellcheck')), true);
+  byId('settingSpellcheck').click();
+  assert.equal(stored().spellcheck, false);
   await appDom.closeApp(ctx.dom);
 });
 

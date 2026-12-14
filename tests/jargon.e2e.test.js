@@ -117,7 +117,7 @@ test('the glossary is edited in Settings, kept with the settings, and read by th
   var ctx = open([draft('doc-a', on('homeowner'), ['Each home has a cavity closer and MVHR.'])]);
   openLab(ctx);
   byId(ctx, 'settingsBtn').click();
-  byId(ctx, 'settingsTab-writing').click();
+  byId(ctx, 'settingsTab-checks').click();
   var field = byId(ctx, 'settingJargonGlossary');
   assert.equal(field.tagName, 'TEXTAREA');
   assert.equal(field.value, '');
@@ -145,7 +145,8 @@ test('“Edit the gloss” copies a term and its gloss into the glossary and ope
   assert.equal(saved[0].term, 'MVHR');
   assert.match(saved[0].gloss, /^Mechanical ventilation with heat recovery/);
   assert.equal(byId(ctx, 'settingsModal').classList.contains('wo-hidden'), false, 'Settings is open');
-  assert.equal(byId(ctx, 'settingsTab-writing').getAttribute('aria-selected'), 'true', 'at Writing');
+  assert.equal(byId(ctx, 'settingsTab-checks').getAttribute('aria-selected'), 'true', 'at Checks (DR6)');
+  assert.equal(byId(ctx, 'settingsPanel-checks').classList.contains('wo-hidden'), false, 'Checks is shown');
   assert.equal(ctx.doc.activeElement, byId(ctx, 'settingJargonGlossary'), 'at the glossary');
   assert.match(byId(ctx, 'settingJargonGlossary').value, /^MVHR = Mechanical ventilation/);
   await appDom.closeApp(ctx.dom);

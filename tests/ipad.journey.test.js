@@ -454,7 +454,7 @@ var LABEL_PLACES = [
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(r);
   })]
-].concat(['appearance', 'writing', 'ai', 'publishing', 'shortcuts', 'drafts'].map(function (tab) {
+].concat(['appearance', 'writing', 'goals', 'checks', 'ai', 'publishing', 'shortcuts', 'drafts'].map(function (tab) {
   return ['Settings > ' + tab, clickIn(['settingsBtn', 'settingsTab-' + tab])];
 }));
 
