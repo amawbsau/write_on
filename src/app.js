@@ -8728,21 +8728,32 @@
     el('readerReportStatus').textContent = text;
   }
 
-  /** The provider's report on the draft's paragraphs, cleaned and pinned; null when it sent none. */
-  async function fetchReadersReport(paragraphs) {
-    var prompt = ReadersReport.prompts(paragraphs);
-    var parsed = ReadersReport.parse(await Core.requestAiText({
-      provider: state.settings.provider,
-      apiKey: aiKeyParam(),
-      model: state.settings.model,
-      baseUrl: state.settings.baseUrl,
-      maxTokens: 1500
-    }, prompt.system, prompt.user, aiTransport()));
-    if (!parsed) return null;
-    var clean = FeedbackOnly.report(parsed);
+  /*
+   * A report's reply may hold the model's thinking before its answer (a current Claude model thinks
+   * when the request leaves `thinking` out, and the thinking counts against the limit): 4,000 tokens
+   * leaves room for both (WH12b; 1,500 cut reports off).
+   */
+  var REPORT_TOKENS = 4000;
+
+  /**
+   * The provider's report for `prompt`, read as a reader's report is: pinned, wording cut. As
+   * { report, why }: no report, and why, when the reply can't be read (cut off, no text, not one).
+   */
+  async function fetchAiReport(prompt, paragraphs) {
+    var reply = await Core.requestAiReply(aiParams(REPORT_TOKENS), prompt.system, prompt.user, aiTransport());
+    var read = ReadersReport.read(reply);
+    if (!read.body) return { report: null, why: read.why };
+    var clean = FeedbackOnly.report(read.body);
     var report = ReadersReport.pin(clean, paragraphs);
     report.wordingCut += clean.dropped;
-    return report;
+    return { report: report, why: '' };
+  }
+
+  /** The toast after asking for a report: why it failed, or `note` on the report that came. */
+  function reportToast(got, note) {
+    if (got.failed) return 'The AI didn’t answer (' + got.failed + '): the report is as it was';
+    if (got.value.why) return got.value.why + ': the report is as it was. Try again';
+    return note(got.value.report);
   }
 
   /** Ask the author's AI provider for a reader's report on the active draft. */
@@ -8756,19 +8767,15 @@
     state.readerAsking = true;
     renderReadersReport();
     readerStatus('Asking your AI provider…');
-    var report = null;
-    var failed = '';
-    try {
-      report = await fetchReadersReport(plainParagraphs(doc));
-    } catch (err) {
-      failed = (err && err.message) || 'error';
-    }
+    var paragraphs = plainParagraphs(doc);
+    var got = await aiAttempt(function () { return fetchAiReport(ReadersReport.prompts(paragraphs), paragraphs); });
+    var report = got.value && got.value.report;
     state.readerAsking = false;
     if (report) state.readerReport = { docId: doc.id, saying: report.saying, comments: report.comments };
     readerStatus('');
     renderReadersReport();
-    showToast(failed ? 'The AI didn’t answer (' + failed + '): the report is as it was' : ReadersReport.note(report));
-    return report;
+    showToast(reportToast(got, ReadersReport.note));
+    return report || null;
   }
 
   /* --------------------------------------------------------------------------
@@ -8903,16 +8910,6 @@
     return '';
   }
 
-  /** The provider's report for `prompt`, read as a reader's report is: pinned, wording cut; null when it sent none. */
-  async function fetchAiReport(prompt, paragraphs) {
-    var parsed = ReadersReport.parse(await Core.requestAiText(aiParams(1500), prompt.system, prompt.user, aiTransport()));
-    if (!parsed) return null;
-    var clean = FeedbackOnly.report(parsed);
-    var report = ReadersReport.pin(clean, paragraphs);
-    report.wordingCut += clean.dropped;
-    return report;
-  }
-
   /** Ask the author's AI provider to read the active draft as a sceptic or as the brief's reader. */
   async function askAiReader(kind) {
     var doc = activeDoc();
@@ -8927,16 +8924,15 @@
     renderAiReaders();
     el('aiReadersStatus').textContent = 'Asking your AI provider…';
     var got = await aiAttempt(function () { return fetchAiReport(prompt, paragraphs); });
-    var report = got.value;
-    var failed = got.failed;
+    var report = got.value && got.value.report;
     state.aiAsking = false;
     if (report) {
       state.aiReaders = { docId: doc.id, kind: kind, persona: AiOptions.persona(brief), saying: report.saying, comments: report.comments };
     }
     el('aiReadersStatus').textContent = '';
     renderAiReaders();
-    showToast(failed ? 'The AI didn’t answer (' + failed + '): the report is as it was' : AiOptions.reportNote(kind, report));
-    return report;
+    showToast(reportToast(got, function (r) { return AiOptions.reportNote(kind, r); }));
+    return report || null;
   }
 
   function wireAiOptions() {

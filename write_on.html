@@ -18149,6 +18149,32 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return [];
   }
 
+  /*
+   * Reading a provider's reply (WH12b). A current Claude model may send `thinking` blocks before
+   * its text, and a Gemini model may send thought parts: the answer is the first text block or part
+   * that isn't thinking. A reply that stopped at its token limit is cut off: its text is unfinished.
+   */
+  function isClaudeText(block) {
+    return typeof block.text === 'string' && (!block.type || block.type === 'text');
+  }
+
+  function isGeminiAnswer(part) {
+    return typeof part.text === 'string' && !part.thought;
+  }
+
+  function firstText(blocks, isAnswer) {
+    var hit = (Array.isArray(blocks) ? blocks : []).filter(function (b) { return b && isAnswer(b); })[0];
+    return hit ? hit.text : '';
+  }
+
+  function firstChoice(json) {
+    return json && Array.isArray(json.choices) ? json.choices[0] : null;
+  }
+
+  function firstCandidate(json) {
+    return json && Array.isArray(json.candidates) ? json.candidates[0] : null;
+  }
+
   function buildProviderHttpCall(cfg, systemPrompt, userPrompt) {
     var provider = (cfg && cfg.provider) || 'none';
     var apiKey = (cfg && cfg.apiKey) || '';
@@ -18175,7 +18201,10 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
           })
         },
         extractText: function (json) {
-          return json && Array.isArray(json.content) && json.content[0] ? json.content[0].text : '';
+          return firstText(json && json.content, isClaudeText);
+        },
+        cutOff: function (json) {
+          return Boolean(json) && json.stop_reason === 'max_tokens';
         }
       };
     }
@@ -18200,9 +18229,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
           })
         },
         extractText: function (json) {
-          return json && json.choices && json.choices[0] && json.choices[0].message
-            ? json.choices[0].message.content
-            : '';
+          var choice = firstChoice(json);
+          return choice && choice.message ? choice.message.content : '';
+        },
+        cutOff: function (json) {
+          var choice = firstChoice(json);
+          return Boolean(choice) && choice.finish_reason === 'length';
         }
       };
     }
@@ -18224,14 +18256,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
           })
         },
         extractText: function (json) {
-          return json &&
-            json.candidates &&
-            json.candidates[0] &&
-            json.candidates[0].content &&
-            json.candidates[0].content.parts &&
-            json.candidates[0].content.parts[0]
-            ? json.candidates[0].content.parts[0].text
-            : '';
+          var cand = firstCandidate(json);
+          return firstText(cand && cand.content && cand.content.parts, isGeminiAnswer);
+        },
+        cutOff: function (json) {
+          var cand = firstCandidate(json);
+          return Boolean(cand) && cand.finishReason === 'MAX_TOKENS';
         }
       };
     }
@@ -18255,6 +18285,9 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
         },
         extractText: function (json) {
           return json && json.message ? json.message.content : '';
+        },
+        cutOff: function (json) {
+          return Boolean(json) && json.done_reason === 'length';
         }
       };
     }
@@ -18309,6 +18342,17 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return candidates;
   }
 
+  /** A provider's reply as the callers read it: its JSON, its text, the model, whether it was cut off. */
+  function readReply(spec, text) {
+    var json = JSON.parse(text);
+    return {
+      parsedJson: json,
+      contentText: spec.extractText(json),
+      usedModel: spec.resolvedModel,
+      cutOff: spec.cutOff(json)
+    };
+  }
+
   async function executeProviderCall(params, systemPrompt, userPrompt, transportFn) {
     var p = params || {};
     var provider = p.provider || 'none';
@@ -18323,14 +18367,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     var transport = transportFn || defaultTransport;
     var res = await transport(reqSpec.url, reqSpec.options);
 
-    if (res && res.ok) {
-      var parsedOk = JSON.parse(res.text);
-      return {
-        parsedJson: parsedOk,
-        contentText: reqSpec.extractText(parsedOk),
-        usedModel: reqSpec.resolvedModel
-      };
-    }
+    if (res && res.ok) return readReply(reqSpec, res.text);
 
     if (res && res.status === 404) {
       var liveModels = [];
@@ -18350,12 +18387,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
         var retryRes = await transport(retrySpec.url, retrySpec.options);
         if (retryRes && retryRes.ok) {
           MODEL_RECOVERY_CACHE[cacheKey] = retrySpec.resolvedModel;
-          var parsedRetry = JSON.parse(retryRes.text);
-          return {
-            parsedJson: parsedRetry,
-            contentText: retrySpec.extractText(parsedRetry),
-            usedModel: retrySpec.resolvedModel
-          };
+          return readReply(retrySpec, retryRes.text);
         }
       }
 
@@ -18571,10 +18603,19 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
    * (the starter's "Ask AI for three more", K6b). With no provider or key, nothing is sent: ''.
    */
   async function requestAiText(params, systemPrompt, userPrompt, transportFn) {
+    return (await requestAiReply(params, systemPrompt, userPrompt, transportFn)).text;
+  }
+
+  /**
+   * The provider's reply as { text, cutOff } (WH12b): `cutOff` when it stopped at its token limit,
+   * so its text is unfinished. With no provider or key, nothing is sent: { text: '', cutOff: false }.
+   */
+  async function requestAiReply(params, systemPrompt, userPrompt, transportFn) {
     var p = params || {};
-    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) return '';
+    var none = { text: '', cutOff: false };
+    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) return none;
     var execRes = await executeProviderCall(p, systemPrompt, userPrompt, transportFn);
-    return execRes ? String(execRes.contentText || '') : '';
+    return execRes ? { text: String(execRes.contentText || ''), cutOff: execRes.cutOff } : none;
   }
 
   async function requestAiTrims(params, transportFn) {
@@ -18708,6 +18749,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     requestAiAlternatives: requestAiAlternatives,
     requestAiTrims: requestAiTrims,
     requestAiText: requestAiText,
+    requestAiReply: requestAiReply,
     LAB_GUIDE_LENSES: Guides ? Guides.LAB_GUIDE_LENSES : [],
     STYLE_GUIDES: Guides ? Guides.STYLE_GUIDES : [],
     needsIndefiniteAn: function (phrase) {
@@ -29779,6 +29821,24 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return { saying: text(body.saying), comments: Array.isArray(body.comments) ? body.comments : [] };
   }
 
+  var UNREAD = {
+    cutOff: 'The AI’s reply was cut off before it finished',
+    empty: 'The AI’s reply had no text in it',
+    form: 'The AI’s reply had no report Write_On could read'
+  };
+
+  /**
+   * A reply ({ text, cutOff } from WriteOnCore.requestAiReply) read as { body, why }: the report's
+   * body, or null and why it can't be read: cut off at its token limit, no text, or not a report.
+   */
+  function read(reply) {
+    var answer = String((reply && reply.text) || '');
+    var body = parse(answer);
+    if (body) return { body: body, why: '' };
+    if (reply && reply.cutOff) return { body: null, why: UNREAD.cutOff };
+    return { body: null, why: answer.trim() ? UNREAD.form : UNREAD.empty };
+  }
+
   function sentences(value) {
     return value ? value.split(/(?<=[.!?])\s+/) : [];
   }
@@ -29872,6 +29932,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     MAX_COMMENTS: MAX_COMMENTS,
     prompts: prompts,
     parse: parse,
+    read: read,
     pin: pin,
     place: place,
     note: note
@@ -39358,21 +39419,32 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     el('readerReportStatus').textContent = text;
   }
 
-  /** The provider's report on the draft's paragraphs, cleaned and pinned; null when it sent none. */
-  async function fetchReadersReport(paragraphs) {
-    var prompt = ReadersReport.prompts(paragraphs);
-    var parsed = ReadersReport.parse(await Core.requestAiText({
-      provider: state.settings.provider,
-      apiKey: aiKeyParam(),
-      model: state.settings.model,
-      baseUrl: state.settings.baseUrl,
-      maxTokens: 1500
-    }, prompt.system, prompt.user, aiTransport()));
-    if (!parsed) return null;
-    var clean = FeedbackOnly.report(parsed);
+  /*
+   * A report's reply may hold the model's thinking before its answer (a current Claude model thinks
+   * when the request leaves `thinking` out, and the thinking counts against the limit): 4,000 tokens
+   * leaves room for both (WH12b; 1,500 cut reports off).
+   */
+  var REPORT_TOKENS = 4000;
+
+  /**
+   * The provider's report for `prompt`, read as a reader's report is: pinned, wording cut. As
+   * { report, why }: no report, and why, when the reply can't be read (cut off, no text, not one).
+   */
+  async function fetchAiReport(prompt, paragraphs) {
+    var reply = await Core.requestAiReply(aiParams(REPORT_TOKENS), prompt.system, prompt.user, aiTransport());
+    var read = ReadersReport.read(reply);
+    if (!read.body) return { report: null, why: read.why };
+    var clean = FeedbackOnly.report(read.body);
     var report = ReadersReport.pin(clean, paragraphs);
     report.wordingCut += clean.dropped;
-    return report;
+    return { report: report, why: '' };
+  }
+
+  /** The toast after asking for a report: why it failed, or `note` on the report that came. */
+  function reportToast(got, note) {
+    if (got.failed) return 'The AI didn’t answer (' + got.failed + '): the report is as it was';
+    if (got.value.why) return got.value.why + ': the report is as it was. Try again';
+    return note(got.value.report);
   }
 
   /** Ask the author's AI provider for a reader's report on the active draft. */
@@ -39386,19 +39458,15 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     state.readerAsking = true;
     renderReadersReport();
     readerStatus('Asking your AI provider…');
-    var report = null;
-    var failed = '';
-    try {
-      report = await fetchReadersReport(plainParagraphs(doc));
-    } catch (err) {
-      failed = (err && err.message) || 'error';
-    }
+    var paragraphs = plainParagraphs(doc);
+    var got = await aiAttempt(function () { return fetchAiReport(ReadersReport.prompts(paragraphs), paragraphs); });
+    var report = got.value && got.value.report;
     state.readerAsking = false;
     if (report) state.readerReport = { docId: doc.id, saying: report.saying, comments: report.comments };
     readerStatus('');
     renderReadersReport();
-    showToast(failed ? 'The AI didn’t answer (' + failed + '): the report is as it was' : ReadersReport.note(report));
-    return report;
+    showToast(reportToast(got, ReadersReport.note));
+    return report || null;
   }
 
   /* --------------------------------------------------------------------------
@@ -39533,16 +39601,6 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     return '';
   }
 
-  /** The provider's report for `prompt`, read as a reader's report is: pinned, wording cut; null when it sent none. */
-  async function fetchAiReport(prompt, paragraphs) {
-    var parsed = ReadersReport.parse(await Core.requestAiText(aiParams(1500), prompt.system, prompt.user, aiTransport()));
-    if (!parsed) return null;
-    var clean = FeedbackOnly.report(parsed);
-    var report = ReadersReport.pin(clean, paragraphs);
-    report.wordingCut += clean.dropped;
-    return report;
-  }
-
   /** Ask the author's AI provider to read the active draft as a sceptic or as the brief's reader. */
   async function askAiReader(kind) {
     var doc = activeDoc();
@@ -39557,16 +39615,15 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     renderAiReaders();
     el('aiReadersStatus').textContent = 'Asking your AI provider…';
     var got = await aiAttempt(function () { return fetchAiReport(prompt, paragraphs); });
-    var report = got.value;
-    var failed = got.failed;
+    var report = got.value && got.value.report;
     state.aiAsking = false;
     if (report) {
       state.aiReaders = { docId: doc.id, kind: kind, persona: AiOptions.persona(brief), saying: report.saying, comments: report.comments };
     }
     el('aiReadersStatus').textContent = '';
     renderAiReaders();
-    showToast(failed ? 'The AI didn’t answer (' + failed + '): the report is as it was' : AiOptions.reportNote(kind, report));
-    return report;
+    showToast(reportToast(got, function (r) { return AiOptions.reportNote(kind, r); }));
+    return report || null;
   }
 
   function wireAiOptions() {

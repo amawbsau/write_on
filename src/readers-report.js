@@ -58,6 +58,24 @@
     return { saying: text(body.saying), comments: Array.isArray(body.comments) ? body.comments : [] };
   }
 
+  var UNREAD = {
+    cutOff: 'The AI’s reply was cut off before it finished',
+    empty: 'The AI’s reply had no text in it',
+    form: 'The AI’s reply had no report Write_On could read'
+  };
+
+  /**
+   * A reply ({ text, cutOff } from WriteOnCore.requestAiReply) read as { body, why }: the report's
+   * body, or null and why it can't be read: cut off at its token limit, no text, or not a report.
+   */
+  function read(reply) {
+    var answer = String((reply && reply.text) || '');
+    var body = parse(answer);
+    if (body) return { body: body, why: '' };
+    if (reply && reply.cutOff) return { body: null, why: UNREAD.cutOff };
+    return { body: null, why: answer.trim() ? UNREAD.form : UNREAD.empty };
+  }
+
   function sentences(value) {
     return value ? value.split(/(?<=[.!?])\s+/) : [];
   }
@@ -151,6 +169,7 @@
     MAX_COMMENTS: MAX_COMMENTS,
     prompts: prompts,
     parse: parse,
+    read: read,
     pin: pin,
     place: place,
     note: note
