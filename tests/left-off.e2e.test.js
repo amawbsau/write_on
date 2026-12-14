@@ -206,3 +206,120 @@ test('Esc puts the line away; turning the switch off forgets every place', async
   assert.equal(ctx.win.localStorage.getItem(PLACE_KEY), null, 'nothing kept once off');
   await appDom.closeApp(ctx.dom);
 });
+
+// K7, the note clears itself (issue #26, the owner's decision of 14 December 2026): it fades at the
+// first change to the text or after about 8 seconds, and a tap on it takes the writer back to the
+// place. Esc and opening another draft still put it away at once. Nothing stored changes.
+
+/** Holds back the app's 8-second timers so a journey can run them when it likes. */
+function holdFadeTimers(ctx) {
+  var held = [];
+  var real = ctx.win.setTimeout;
+  ctx.win.setTimeout = function (fn, ms) {
+    if (ms === ctx.win.WriteOnLeftOff.FADE_AFTER_MS) {
+      held.push(fn);
+      return -held.length;
+    }
+    return real.apply(ctx.win, arguments);
+  };
+  return held;
+}
+
+/** Harbour, written in and left, then opened again: the note showing. */
+async function returnToHarbour(ctx) {
+  var edited = await typeAtEnd(ctx, 1, ' Gulls followed them.');
+  ctx.App.switchDraft(ctx.letters);
+  ctx.App.switchDraft(ctx.harbour);
+  await settle();
+  assert.equal(noteShown(ctx), true);
+  return edited;
+}
+
+/** The caret at the start of editable `n`, as a tap or an arrow key would put it. */
+function moveCaret(ctx, n) {
+  var range = ctx.doc.createRange();
+  range.setStart(editables(ctx)[n].firstChild, 0);
+  range.collapse(true);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+}
+
+test('the note stays through a caret move and an input that changes nothing, and goes at the first letter typed', async function () {
+  var ctx = await openWithDrafts({ leftOff: true });
+  await returnToHarbour(ctx);
+  moveCaret(ctx, 0);
+  editables(ctx)[0].dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'formatBold' }));
+  await settle();
+  assert.equal(noteShown(ctx), true, 'nothing written yet');
+
+  await typeAtEnd(ctx, 2, 'x');
+  assert.equal(noteShown(ctx), false, 'a letter typed puts it away');
+  assert.ok(note(ctx).classList.contains('wo-left-off-fading'), 'it fades rather than vanishing');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the note fades by itself after 8 seconds; opening another draft cancels that and hides it at once', async function () {
+  var ctx = await openWithDrafts({ leftOff: true });
+  var held = holdFadeTimers(ctx);
+  await returnToHarbour(ctx);
+  assert.equal(held.length, 1, 'one timer, of 8 seconds');
+  held[0]();
+  assert.equal(noteShown(ctx), false, 'gone after the delay');
+  assert.ok(note(ctx).classList.contains('wo-left-off-fading'));
+
+  ctx.App.switchDraft(ctx.letters);
+  ctx.App.switchDraft(ctx.harbour);
+  await settle();
+  assert.equal(noteShown(ctx), true);
+  ctx.App.switchDraft(ctx.letters);
+  assert.equal(noteShown(ctx), false, 'another draft: put away');
+  assert.equal(note(ctx).classList.contains('wo-left-off-fading'), false, 'at once, with no fade');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('no timer and no note while the setting is off', async function () {
+  var ctx = await openWithDrafts();
+  var held = holdFadeTimers(ctx);
+  await typeAtEnd(ctx, 1, ' Gulls.');
+  ctx.App.switchDraft(ctx.letters);
+  ctx.App.switchDraft(ctx.harbour);
+  await settle();
+  assert.equal(noteShown(ctx), false);
+  assert.equal(held.length, 0);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the note is a button: clicking it puts the caret back at the place and puts the note away', async function () {
+  var ctx = await openWithDrafts({ leftOff: true });
+  var edited = await returnToHarbour(ctx);
+  var place = { blockId: blockIdOf(edited), offset: edited.textContent.length };
+  var button = ctx.doc.getElementById('leftOffBtn');
+  assert.equal(button.tagName, 'BUTTON');
+  assert.equal(button.getAttribute('type'), 'button');
+  assert.ok(note(ctx).contains(button));
+  assert.equal(button.getAttribute('aria-label'), 'Back to where you left off: “Gulls followed them.”');
+  assert.notEqual(ctx.doc.activeElement, button, 'opening the draft leaves the focus in the text');
+
+  moveCaret(ctx, 0);
+  assert.notDeepEqual(caret(ctx), place, 'the caret has moved away');
+  var down = new ctx.win.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  button.dispatchEvent(down);
+  assert.equal(down.defaultPrevented, true, 'pressing it leaves the focus (and a touch keyboard) where it is');
+  button.click();
+  assert.deepEqual(caret(ctx), place, 'back where the writer left off');
+  assert.ok(ctx.doc.activeElement.classList.contains('wo-editable'), 'ready to write');
+  assert.equal(noteShown(ctx), false);
+  assert.ok(storedPlaces(ctx).places[ctx.harbour], 'the place is still kept');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Esc still puts the note away at once', async function () {
+  var ctx = await openWithDrafts({ leftOff: true });
+  await returnToHarbour(ctx);
+  ctx.doc.body.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(noteShown(ctx), false);
+  assert.equal(note(ctx).classList.contains('wo-left-off-fading'), false);
+  await appDom.closeApp(ctx.dom);
+});

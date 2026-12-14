@@ -40,7 +40,7 @@ test.after(async function () {
 /** The app open with these settings stored, on a new empty draft with the caret in its paragraph. */
 async function openWith(settings, options) {
   var opts = options || {};
-  var context = await browser.newContext({ viewport: opts.viewport || DESKTOP, reducedMotion: opts.reducedMotion || 'no-preference' });
+  var context = await browser.newContext({ viewport: opts.viewport || DESKTOP, reducedMotion: opts.reducedMotion || 'no-preference', hasTouch: Boolean(opts.hasTouch) });
   await context.addInitScript(function (seed) {
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem('writeon_settings_v1', seed.settings);
@@ -543,6 +543,13 @@ async function leaveAndReturn(page, text) {
   await page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, first);
 }
 
+/** Waits out the note's fade (K7): 0.3 s, so well inside a second. */
+function noteGone(page) {
+  return page.waitForFunction(function () {
+    return getComputedStyle(document.getElementById('leftOffNote')).display === 'none';
+  }, null, { timeout: 1000 });
+}
+
 function leftOffBox(page) {
   return page.evaluate(function () {
     var note = document.getElementById('leftOffNote');
@@ -560,9 +567,15 @@ function leftOffBox(page) {
     var ink = getComputedStyle(probe).color;
     probe.remove();
     var s = getComputedStyle(note);
+    var button = document.getElementById('leftOffBtn');
+    var b = getComputedStyle(button);
+    var bar = document.querySelector('.wo-mobile-bar');
+    var barRect = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
     return {
-      display: s.display, opacity: Number(s.opacity), color: s.color, ink: ink,
-      transition: parseFloat(s.transitionDuration), pointerEvents: s.pointerEvents,
+      display: s.display, opacity: Number(s.opacity), color: b.color, ink: ink,
+      transition: parseFloat(s.transitionDuration), pointerEvents: b.pointerEvents,
+      buttonHeight: button.getBoundingClientRect().height,
+      barTop: barRect ? barRect.top : null,
       text: note.textContent,
       left: r.left, right: r.right, top: r.top, bottom: r.bottom,
       innerWidth: window.innerWidth, innerHeight: window.innerHeight,
@@ -584,11 +597,12 @@ THEMES.forEach(function (theme) {
     assert.match(box.text, /We rowed home/);
     assert.equal(box.color, box.ink, 'the theme\'s ink');
     assert.ok(box.opacity > 0.3 && box.opacity < 0.8, 'faint: ' + box.opacity);
-    assert.equal(box.pointerEvents, 'none', 'clicks go through it');
+    assert.equal(box.pointerEvents, 'auto', 'a tap on it takes the writer back (K7)');
     assert.ok(box.bottom <= box.innerHeight && box.left >= 0 && box.right <= box.innerWidth, 'inside the window');
 
     await write(app.page, '.');
-    assert.equal((await leftOffBox(app.page)).display, 'none', 'writing puts it away');
+    await noteGone(app.page);
+    assert.equal((await leftOffBox(app.page)).display, 'none', 'writing puts it away (it fades out first, K7)');
     assert.deepEqual(app.errors, []);
     await app.context.close();
   });
@@ -634,6 +648,84 @@ test('the last line fades in, and with reduced motion asked for it simply appear
   var still = await openWith({ leftOff: true }, { reducedMotion: 'reduce' });
   await leaveAndReturn(still.page, 'Gulls');
   assert.ok((await leftOffBox(still.page)).transition < 0.001);
+  await still.context.close();
+});
+
+// K7: the note clears itself. A tap on it takes the writer back to the place, typing fades it,
+// and it sits clear of the bottom bars, at the iPad's width and a phone's, by touch.
+
+/** The caret moved to the very start of the draft, as a tap elsewhere would leave it. */
+function caretToStart(page) {
+  return page.evaluate(function () {
+    var first = document.querySelector('#editorContainer .wo-editable');
+    first.focus();
+    var range = document.createRange();
+    range.setStart(first, 0);
+    range.collapse(true);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  });
+}
+
+[{ name: 'an iPad', viewport: { width: 1180, height: 820 } }, { name: 'a phone', viewport: PHONE }].forEach(function (screen) {
+  test('on ' + screen.name + ', a tap on the note takes the writer back to the place; typing fades it; it clears the bottom bar', async function () {
+    var app = await openWith({ leftOff: true }, { viewport: screen.viewport, hasTouch: true });
+    await leaveAndReturn(app.page, 'The tide turned. We rowed home');
+    await app.page.waitForTimeout(500);
+    var box = await leftOffBox(app.page);
+    assert.notEqual(box.display, 'none');
+    assert.ok(box.buttonHeight >= 44, 'a 44 px target: ' + box.buttonHeight);
+    assert.ok(box.bottom <= box.innerHeight && box.left >= 0 && box.right <= box.innerWidth, 'inside the window');
+    if (box.barTop !== null) assert.ok(box.bottom <= box.barTop, 'above the bottom bar: ' + box.bottom + ' / ' + box.barTop);
+
+    await caretToStart(app.page);
+    assert.equal((await leftOffBox(app.page)).caretOffset, 0, 'the caret has moved away');
+    await app.page.tap('#leftOffBtn');
+    await app.page.waitForTimeout(100);
+    box = await leftOffBox(app.page);
+    assert.equal(box.focusInEditable, true, 'the caret is in the text');
+    assert.equal(box.caretOffset, box.editableText.length, 'back where the writer left off');
+    assert.equal(box.display, 'none', 'and the note has gone');
+
+    await app.page.evaluate(function () {
+      var app = window.WriteOnApp;
+      var here = app.getState().activeDocId;
+      app.createNewDraft();
+      app.switchDraft(here);
+    });
+    await app.page.waitForTimeout(500);
+    assert.notEqual((await leftOffBox(app.page)).display, 'none', 'shown again on opening');
+    await app.page.keyboard.type('!');
+    await app.page.waitForTimeout(500);
+    assert.equal((await leftOffBox(app.page)).display, 'none', 'typing fades it away');
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  });
+});
+
+test('the note fades out unless reduced motion is asked for', async function () {
+  var moving = await openWith({ leftOff: true });
+  await leaveAndReturn(moving.page, 'Gulls');
+  await moving.page.waitForTimeout(500);
+  await moving.page.keyboard.type('!');
+  var fading = await moving.page.evaluate(function () {
+    var s = getComputedStyle(document.getElementById('leftOffNote'));
+    return { display: s.display, transition: parseFloat(s.transitionDuration) };
+  });
+  assert.notEqual(fading.display, 'none', 'still there while it fades');
+  assert.ok(fading.transition > 0.1);
+  await moving.page.waitForTimeout(500);
+  assert.equal((await leftOffBox(moving.page)).display, 'none', 'then gone');
+  await moving.context.close();
+
+  var still = await openWith({ leftOff: true }, { reducedMotion: 'reduce' });
+  await leaveAndReturn(still.page, 'Gulls');
+  await still.page.keyboard.type('!');
+  var at = await still.page.evaluate(function () {
+    return parseFloat(getComputedStyle(document.getElementById('leftOffNote')).transitionDuration);
+  });
+  assert.ok(at < 0.001);
   await still.context.close();
 });
 

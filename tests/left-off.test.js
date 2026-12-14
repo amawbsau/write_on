@@ -112,3 +112,20 @@ test('a long last line keeps its end, cut at a word, after an ellipsis', functio
   var unbroken = new Array(200).join('x');
   assert.equal(LeftOff.lastLine(unbroken, unbroken.length).length, LeftOff.LINE_LIMIT + 1, 'one long word is cut at the limit');
 });
+
+// K7: the note clears itself (issue #26, the owner's decision of 14 December 2026).
+
+test('the note fades after about 8 seconds, and has no timer while the setting is off', function () {
+  assert.equal(LeftOff.FADE_AFTER_MS, 8000);
+  assert.equal(LeftOff.fadeDelay(true), 8000);
+  assert.equal(LeftOff.fadeDelay(false), null);
+  assert.equal(LeftOff.fadeDelay(undefined), null);
+});
+
+test('the note clears on the first change to the text, not on a caret move or a selection', function () {
+  var shown = 'Harbour\nThe boats came in late.';
+  assert.equal(LeftOff.clearsNote(shown, shown), false, 'the text as it was: a caret move or a selection');
+  assert.equal(LeftOff.clearsNote(shown, shown + 'x'), true, 'a letter typed');
+  assert.equal(LeftOff.clearsNote(shown, 'Harbour\nThe boats came in.'), true, 'a word cut');
+  assert.equal(LeftOff.clearsNote(null, shown), false, 'no note shown: nothing to clear');
+});
