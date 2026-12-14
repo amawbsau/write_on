@@ -248,6 +248,6 @@ test('a draft the server doesn\'t have yet says so; a session that ended signs t
   await choose(ctx, 1);
   assert.match($(ctx, 'historyStatus').textContent, /signed out/);
   assert.equal(hidden(ctx, 'timelapseServerBtn'), true);
-  assert.match($(ctx, 'accountBtn').textContent, /Sign in/);
+  assert.match($(ctx, 'settingsAccountWho').textContent, /No one is signed in/);
   await appDom.closeApp(ctx.dom);
 });

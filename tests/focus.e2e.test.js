@@ -139,14 +139,16 @@ test('the leave button names Esc; the view modes and the Lab guide stay in the p
   assert.ok(!ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
 });
 
-test('Overflow\'s Use (once "Insert into Draft") is an outline button', function () {
+// Since U11c (the owner, 13 December) the card's buttons are quiet words with no box.
+test('Overflow\'s Use (once "Insert into Draft") is a quiet button, not the accent', function () {
   var ctx = open();
   ctx.App.sweepBlockToOverflow(ctx.App.getDoc().blocks[1].id);
   ctx.doc.getElementById('overflowToggleBtn').click();
   var insert = Array.prototype.filter.call(ctx.doc.querySelectorAll('#overflowList .wo-card button'), function (b) {
     return b.textContent === 'Use';
   })[0];
-  assert.ok(insert.classList.contains('wo-btn-outline'));
+  assert.ok(insert.classList.contains('wo-btn-quiet'));
+  assert.ok(!insert.classList.contains('wo-btn-outline'));
   assert.ok(!insert.classList.contains('wo-btn-accent'));
 });
 
@@ -543,4 +545,18 @@ test('Overflow: a card dragged into the draft is a move, not a copy', function (
   ctx.App.getState().draggedOverflowId = null;
   ctx.doc.querySelector('.wo-block[data-block-id="' + docModel.blocks[0].id + '"]').dispatchEvent(stray);
   assert.equal(stray.dataTransfer.dropEffect, 'none', 'other drags are left alone');
+});
+
+// U11c (the owner, 14 December): the writing box grows with its note, and is back to its rows once stashed.
+test('Overflow\'s writing box takes its note\'s height as it is typed, and drops it once the card is stashed', function () {
+  var ctx = open();
+  ctx.doc.getElementById('overflowToggleBtn').click();
+  var box = ctx.doc.getElementById('overflowInput');
+  box.value = 'A note\nover\nseveral lines';
+  box.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.match(box.style.height, /px$/, 'a height from its text');
+  box.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.equal(box.value, '');
+  assert.equal(box.style.height, '', 'its own two rows again');
+  assert.equal(ctx.App.getDoc().overflow[0].text, 'A note\nover\nseveral lines');
 });

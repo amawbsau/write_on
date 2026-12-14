@@ -4,8 +4,9 @@
 // for the browser's passkeys: the page shows the account only when /api/health answers as
 // Write_On's; an invitation link opens registration, clears the link, and shows the recovery codes
 // once; the person signs out and in again, or in with a recovery code; an admin makes, copies and
-// revokes invitations; failures are said in the dialog. Without fetch (a file, the iPad's and
-// Electron's builds) nothing shows. The real server and Chromium's passkeys: account.journey.test.js.
+// revokes invitations; failures are said in Settings' Account tab, which holds the account in place
+// (U11c). Without fetch (a file, the iPad's and Electron's builds) nothing shows. The real server and
+// Chromium's passkeys: account.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -31,7 +32,8 @@ function fakeServer(routes) {
 function hostedRoutes(user, extra) {
   return Object.assign({
     'GET /api/health': { status: 200, json: { status: 'ok', version: '1' } },
-    'GET /api/session': { status: 200, json: { user: user } }
+    'GET /api/session': { status: 200, json: { user: user } },
+    'GET /api/account': { status: 200, json: { user: user, passkeys: [{ id: 'cred-one', createdAt: 1, usedAt: 2 }], recoveryCodesLeft: 10 } }
   }, extra);
 }
 
@@ -65,13 +67,20 @@ function view(ctx) {
   return Array.prototype.filter.call(ctx.doc.querySelectorAll('[data-account-view]'), function (s) { return !s.classList.contains('wo-hidden'); })
     .map(function (s) { return s.getAttribute('data-account-view'); });
 }
+/** Settings, open at its Account tab. */
+function accountTabOpen(ctx) { return shown(ctx, 'settingsModal') && shown(ctx, 'settingsPanel-account'); }
+function who(ctx) { return byId(ctx, 'settingsAccountWho').textContent; }
+async function openTab(ctx) {
+  byId(ctx, 'settingsBtn').click();
+  byId(ctx, 'settingsTab-account').click();
+  await settle();
+}
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }
 async function ready(ctx) { await ctx.App.getState().accountReady; await settle(); }
 
 test('without fetch (a file, the iPad\'s and Electron\'s builds) the account never shows and nothing is asked', async function () {
   var ctx = open(null);
   assert.equal(ctx.App.getState().accountReady, null);
-  assert.equal(shown(ctx, 'accountBtn'), false);
   assert.equal(shown(ctx, 'settingsTab-account'), false, 'no Account tab in Settings (U10)');
   assert.equal(shown(ctx, 'mobileAccountBtn'), false);
   await appDom.closeApp(ctx.dom);
@@ -81,7 +90,7 @@ test('served by another server (a static one, the Windows launcher), the account
   var server = fakeServer({ 'GET /api/health': { status: 404, json: null } });
   var ctx = open(server, 'http://localhost/#invite=abcdefghijklmnopqrstuvwxyz');
   await ready(ctx);
-  assert.equal(shown(ctx, 'accountBtn'), false);
+  assert.equal(shown(ctx, 'settingsTab-account'), false);
   assert.deepEqual(server.calls.map(function (c) { return c.key; }), ['GET /api/health']);
   assert.equal(ctx.win.location.hash, '#invite=abcdefghijklmnopqrstuvwxyz', 'another server\'s link is left alone');
   await appDom.closeApp(ctx.dom);
@@ -97,9 +106,9 @@ test('an invitation link opens registration, clears the link, and shows the reco
   }));
   var ctx = open(server, 'http://localhost/?x=1#invite=abcdefghijklmnopqrstuvwxyz');
   await ready(ctx);
-  assert.equal(shown(ctx, 'accountBtn'), true);
-  assert.equal(byId(ctx, 'accountBtn').textContent, 'Sign in');
-  assert.equal(shown(ctx, 'accountModal'), true, 'the invitation opens the account');
+  assert.equal(shown(ctx, 'settingsTab-account'), true);
+  assert.equal(who(ctx), 'No one is signed in on this device.');
+  assert.equal(accountTabOpen(ctx), true, 'the invitation opens Settings at the Account tab');
   assert.deepEqual(view(ctx), ['register']);
   assert.equal(ctx.win.location.hash, '', 'the token leaves the address bar');
   assert.equal(ctx.win.location.search, '?x=1');
@@ -118,7 +127,6 @@ test('an invitation link opens registration, clears the link, and shows the reco
   assert.deepEqual(view(ctx), ['codes']);
   assert.deepEqual(Array.prototype.map.call(byId(ctx, 'accountCodesList').children, function (li) { return li.textContent; }), CODES);
   assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.', 'Settings\' Account says who (U10)');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
   assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
 
   byId(ctx, 'accountCopyCodesBtn').click();
@@ -144,7 +152,7 @@ test('a cancelled passkey is said in the dialog and nothing changes', async func
   await settle();
   assert.match(byId(ctx, 'accountStatus').textContent, /cancelled/);
   assert.deepEqual(view(ctx), ['register']);
-  assert.equal(byId(ctx, 'accountBtn').textContent, 'Sign in');
+  assert.equal(who(ctx), 'No one is signed in on this device.');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -160,22 +168,21 @@ test('signed out, the person signs in with a passkey; signs out; and back in wit
   }));
   var ctx = open(server);
   await ready(ctx);
-  assert.equal(shown(ctx, 'accountModal'), false, 'no invitation, so nothing opens by itself');
-  byId(ctx, 'accountBtn').click();
+  assert.equal(shown(ctx, 'settingsModal'), false, 'no invitation, so nothing opens by itself');
+  await openTab(ctx);
   assert.deepEqual(view(ctx), ['signedOut']);
 
   byId(ctx, 'accountSignInBtn').click();
   await settle();
   assert.deepEqual(view(ctx), ['signedIn']);
   assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Writer.', 'Settings\' Account says who (U10)');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
   assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
   assert.equal(shown(ctx, 'accountAdmin'), false, 'a writer sees no invitations');
 
   byId(ctx, 'accountSignOutBtn').click();
   await settle();
   assert.deepEqual(view(ctx), ['signedOut']);
-  assert.equal(byId(ctx, 'accountBtn').textContent, 'Sign in');
+  assert.equal(who(ctx), 'No one is signed in on this device.');
   assert.match(byId(ctx, 'accountStatus').textContent, /Signed out/);
 
   byId(ctx, 'accountRecoveryCode').value = 'BAD';
@@ -189,8 +196,8 @@ test('signed out, the person signs in with a passkey; signs out; and back in wit
   assert.match(byId(ctx, 'accountStatus').textContent, /8 left/);
   assert.equal(byId(ctx, 'accountRecoveryCode').value, '');
 
-  byId(ctx, 'closeAccountBtn').click();
-  assert.equal(shown(ctx, 'accountModal'), false);
+  byId(ctx, 'closeSettingsBtn').click();
+  assert.equal(shown(ctx, 'settingsModal'), false);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -205,10 +212,8 @@ test('an admin makes an invitation link, copies it, sees the list, and revokes o
   var ctx = open(server);
   await ready(ctx);
   assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.', 'Settings\' Account says who (U10)');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
   assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
-  byId(ctx, 'accountBtn').click();
-  await settle();
+  await openTab(ctx);
   assert.deepEqual(view(ctx), ['signedIn']);
   assert.equal(shown(ctx, 'accountAdmin'), true);
   var rows = byId(ctx, 'accountInvitations').querySelectorAll('li');
@@ -237,8 +242,6 @@ test('an admin makes an invitation link, copies it, sees the list, and revokes o
   await settle();
   assert.match(byId(ctx, 'accountStatus').textContent, /500/, 'a failed sign-out says so and keeps the person signed in');
   assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.', 'Settings\' Account says who (U10)');
-  assert.equal(byId(ctx, 'accountBtn').textContent.trim(), 'Account settings');
-  assert.equal(ctx.doc.querySelector('.wo-topbar #accountBtn'), null, 'the top bar names no one, and has no account button (U1, U10)');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -249,8 +252,7 @@ test('an admin\'s calls that fail are said: the list, a new invitation, a revoke
   }));
   var ctx = open(server);
   await ready(ctx);
-  byId(ctx, 'accountBtn').click();
-  await settle();
+  await openTab(ctx);
   assert.match(byId(ctx, 'accountStatus').textContent, /signed out/i);
   byId(ctx, 'accountInviteBtn').click();
   await settle();
@@ -266,8 +268,7 @@ test('a failed revoke says so', async function () {
   }));
   var ctx = open(server);
   await ready(ctx);
-  byId(ctx, 'accountBtn').click();
-  await settle();
+  await openTab(ctx);
   byId(ctx, 'accountInvitations').querySelector('[data-revoke]').click();
   await settle();
   assert.match(byId(ctx, 'accountStatus').textContent, /has been used/);
@@ -278,7 +279,7 @@ test('a failed passkey sign-in is said, and the person stays signed out', async 
   var server = fakeServer(hostedRoutes(null, { 'POST /api/auth/signin/begin': { status: 429, json: { error: 'too_many_requests' } } }));
   var ctx = open(server);
   await ready(ctx);
-  byId(ctx, 'accountBtn').click();
+  await openTab(ctx);
   byId(ctx, 'accountSignInBtn').click();
   await settle();
   assert.match(byId(ctx, 'accountStatus').textContent, /Too many tries/);
@@ -287,8 +288,15 @@ test('a failed passkey sign-in is said, and the person stays signed out', async 
 });
 
 // Slice U10 (the owner, 13 December 2026): the account leaves the top bar for Settings, its last
-// tab on the hosted app; the dialog is the same, and the palette and More still open it.
-test('on the hosted app the account is Settings\' last tab: who is signed in, and a button that opens the account and gets the focus back', async function () {
+// tab on the hosted app. Slice U11c (the owner, 13 December: "please show account settings here,
+// don't make people click again for no reason"): the tab holds the account itself, no second dialog;
+// the palette, More, an invitation and the sync status open Settings at it.
+function visibleIn(ctx, id) {
+  var node = byId(ctx, id);
+  return Boolean(node) && Boolean(node.closest('#settingsPanel-account')) && !node.closest('.wo-hidden');
+}
+
+test('on the hosted app the account is Settings\' last tab, and holds the account itself: no dialog, no second click', async function () {
   var server = fakeServer(hostedRoutes(OWNER, { 'GET /api/invitations': { status: 200, json: { invitations: [] } } }));
   var ctx = open(server);
   await ready(ctx);
@@ -296,31 +304,69 @@ test('on the hosted app the account is Settings\' last tab: who is signed in, an
   var tabs = Array.prototype.filter.call(ctx.doc.querySelectorAll('#settingsSections [role="tab"]'), function (t) { return !t.classList.contains('wo-hidden'); });
   assert.equal(tabs[tabs.length - 1].id, 'settingsTab-account', 'Account is the last tab');
   assert.equal(tabs[tabs.length - 1].textContent, 'Account');
-
-  byId(ctx, 'settingsBtn').click();
-  byId(ctx, 'settingsTab-account').click();
+  assert.equal(byId(ctx, 'accountModal'), null, 'no second dialog');
+  assert.equal(byId(ctx, 'accountSettingsBtn'), null, 'no button to click again');
+  await openTab(ctx);
   assert.equal(shown(ctx, 'settingsPanel-account'), true);
-  assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.');
-  byId(ctx, 'accountBtn').focus();
-  byId(ctx, 'accountBtn').click();
-  assert.equal(shown(ctx, 'accountModal'), true, 'the same account dialog');
-  assert.equal(shown(ctx, 'settingsModal'), true, 'over Settings');
-  byId(ctx, 'closeAccountBtn').click();
-  assert.equal(shown(ctx, 'accountModal'), false);
-  assert.equal(ctx.doc.activeElement, byId(ctx, 'accountBtn'), 'the focus goes back to the button');
+  assert.equal(byId(ctx, 'accountUserName').textContent, 'Owner');
   await appDom.closeApp(ctx.dom);
 });
 
-test('on the hosted app the palette and the phone\'s More sheet open the account too', async function () {
+test('the Account tab shows each state\'s controls itself: signed out, signed in, and an admin\'s invitations', async function () {
+  var signedOut = open(fakeServer(hostedRoutes(null)));
+  await ready(signedOut);
+  await openTab(signedOut);
+  ['accountSignInBtn', 'accountRecoveryCode', 'accountRecoverBtn'].forEach(function (id) {
+    assert.ok(byId(signedOut, id).closest('#settingsPanel-account') && !byId(signedOut, id).closest('.wo-hidden'), 'signed out: ' + id + ' in the tab');
+  });
+  assert.equal(visibleIn(signedOut, 'accountSignOutBtn'), false);
+  assert.equal(visibleIn(signedOut, 'accountDeleteBtn'), false);
+  assert.equal(shown(signedOut, 'settingsAccountWho'), true, 'says no one is signed in');
+  await appDom.closeApp(signedOut.dom);
+
+  var join = open(fakeServer(hostedRoutes(null)), 'http://localhost/#invite=abcdefghijklmnopqrstuvwxyz');
+  await ready(join);
+  assert.equal(visibleIn(join, 'accountName'), true, 'an invitation: the join form in the tab');
+  assert.equal(visibleIn(join, 'accountRegisterBtn'), true);
+  await appDom.closeApp(join.dom);
+
+  var writer = { id: 'u2', name: 'Writer', admin: false };
+  var server = fakeServer(hostedRoutes(writer));
+  var signedIn = open(server);
+  await ready(signedIn);
+  await openTab(signedIn);
+  ['accountSignOutBtn', 'accountSyncStatus', 'accountAddPasskeyBtn', 'accountNewCodesBtn', 'accountExportLink', 'accountSignOutEverywhereBtn', 'accountDeleteBtn'].forEach(function (id) {
+    assert.equal(visibleIn(signedIn, id), true, 'signed in: ' + id + ' in the tab');
+  });
+  assert.equal(shown(signedIn, 'settingsAccountWho'), false, 'the tab\'s own line says who, once');
+  assert.equal(byId(signedIn, 'accountPasskeys').querySelectorAll('li').length, 1, 'the passkeys loaded as the tab opened');
+  assert.equal(byId(signedIn, 'accountCodesLeft').textContent, '10 recovery codes left.');
+  assert.equal(visibleIn(signedIn, 'accountInviteBtn'), false, 'a writer sees no invitations');
+  assert.equal(visibleIn(signedIn, 'accountSignInBtn'), false);
+  await appDom.closeApp(signedIn.dom);
+
+  var admin = open(fakeServer(hostedRoutes(OWNER, { 'GET /api/invitations': { status: 200, json: { invitations: [] } } })));
+  await ready(admin);
+  await openTab(admin);
+  ['accountSignOutBtn', 'accountDeleteBtn', 'accountInviteAdmin', 'accountInviteBtn', 'accountInvitations'].forEach(function (id) {
+    assert.equal(visibleIn(admin, id), true, 'an admin: ' + id + ' in the tab');
+  });
+  await appDom.closeApp(admin.dom);
+});
+
+test('on the hosted app the palette and the phone\'s More sheet open Settings at the Account tab', async function () {
   var server = fakeServer(hostedRoutes(null));
   var ctx = open(server);
   await ready(ctx);
   ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'account.open'; })[0]);
-  assert.equal(shown(ctx, 'accountModal'), true, 'from the palette');
-  byId(ctx, 'closeAccountBtn').click();
+  assert.equal(accountTabOpen(ctx), true, 'from the palette');
+  assert.equal(byId(ctx, 'settingsTab-account').getAttribute('aria-selected'), 'true');
+  byId(ctx, 'closeSettingsBtn').click();
+  assert.equal(shown(ctx, 'settingsModal'), false);
   assert.equal(shown(ctx, 'mobileAccountBtn'), true, 'More has Account');
   byId(ctx, 'mobileAccountBtn').click();
-  assert.equal(shown(ctx, 'accountModal'), true, 'from More');
+  assert.equal(accountTabOpen(ctx), true, 'from More');
+  assert.deepEqual(view(ctx), ['signedOut']);
   await appDom.closeApp(ctx.dom);
 });
 

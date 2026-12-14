@@ -1384,11 +1384,6 @@ html .wo-editable .wo-ghost::spelling-error {
   content: none;
 }
 
-/* The account dialog opens over Settings, whose last tab it is on the hosted app (slice U10). */
-#accountModal {
-  z-index: 101;
-}
-
 .wo-block[data-type="h1"] .wo-editable {
   font-size: 1.75em;
   font-weight: 700;
@@ -1992,16 +1987,26 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   line-height: 1.4;
 }
 
+/* The writing box in the cards' face, size and line height, as tall as its note (the owner,
+ * 14 December, U11c): app.js sets its height from its text, so nothing scrolls inside it. */
 .wo-overflow-form textarea {
   width: 100%;
   border: 1px solid var(--wo-border-strong);
   border-radius: 7px;
   background: var(--wo-sheet);
   color: var(--wo-ink);
-  font-family: var(--wo-font-sans);
-  font-size: 13px;
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
   padding: 8px 10px;
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
+}
+
+html[data-theme="jason-midnight"] #overflowInput {
+  font-family: var(--wo-mid-face);
+  font-size: 15px;
+  line-height: 22.5px;
 }
 
 .wo-overflow-form textarea:focus {
@@ -2065,12 +2070,39 @@ html[data-hl="pencil"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   resize: vertical;
 }
 
-/* By touch, each card action (Use above all, as drag needs a mouse or pen) is a 44 px target. */
+/*
+ * Quiet buttons (slice U11c, the owner's decisions of 13 December): the Overflow's and the Lab's
+ * card actions, Show me, the shelf offers, Brief… and Ideas… are words in the card's size with no
+ * box, in the ink (the accent is under 4.5:1 as small text in the light theme). By touch each keeps a 44 px target
+ * (Use above all, as drag needs a mouse or pen) as an invisible hit area, not as its drawn size.
+ */
+.wo-btn.wo-btn-quiet {
+  position: relative;
+  padding: 2px 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
 @media (pointer: coarse) {
-  #overflowList .wo-card-actions .wo-btn {
+  .wo-btn.wo-btn-quiet {
     min-width: 44px;
-    min-height: 44px;
+    min-height: 0;
   }
+
+  .wo-btn.wo-btn-quiet::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+/* Every checkbox in the theme's accent, never the browser's own blue (U11c). */
+input[type="checkbox"] {
+  accent-color: var(--wo-accent);
 }
 
 .wo-empty-state {
@@ -4636,13 +4668,21 @@ html[data-touch="true"] .wo-gutter-btn {
   .wo-title-input,
   .wo-alt-option-input,
   .wo-alt-add-form input,
-  .wo-overflow-form textarea,
   .wo-overflow-scratchpad,
   .wo-card-editor,
   .wo-budget-row input,
   .wo-modal input[type="text"],
   .wo-modal input[type="password"],
   .wo-modal select {
+    font-size: 16px;
+  }
+}
+
+/* On a phone the writing box keeps 16 px, so iOS doesn't zoom the page when it takes the focus;
+ * on the iPad and wider it is in the cards' size (U11c). */
+@media (pointer: coarse) and (max-width: 640px) {
+  .wo-overflow-form textarea,
+  html[data-theme="jason-midnight"] #overflowInput {
     font-size: 16px;
   }
 }
@@ -6731,8 +6771,16 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 .wo-lab-cw-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* The Lab's header in rows (U11c): the switch's row, then Brief… and Ideas… side by side, left-aligned. */
+.wo-lab-cw-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 12px;
   flex-wrap: wrap;
 }
 
@@ -7076,11 +7124,8 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   }
 }
 
-/* The hosted app's account (src/account.js, docs/adr/0006 W4a): one view at a time. */
-.wo-account-modal {
-  width: 460px;
-}
-
+/* The hosted app's account (src/account.js, docs/adr/0006 W4a), in Settings' Account tab (U11c):
+ * one view at a time, signed in with the account settings under it. */
 .wo-account-body {
   display: flex;
   flex-direction: column;

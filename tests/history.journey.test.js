@@ -77,7 +77,7 @@ test('signed in, a draft\'s versions on the server are read, compared and restor
   await page.click('#accountRegisterBtn');
   await page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
   await page.click('#accountCodesDoneBtn');
-  await page.click('#closeAccountBtn');
+  await page.click('#closeSettingsBtn');
 
   // Two versions: the first words, then more.
   await page.evaluate(function () { window.WriteOnApp.createNewDraft(); });

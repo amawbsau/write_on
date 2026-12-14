@@ -516,8 +516,20 @@
     return null;
   }
 
+  /**
+   * The lenses that mark the page for as long as they are ticked (the Abstraction Thermometer's
+   * shading, Rhythm's bars): Show me's marks come and go, theirs stay until the lens is unticked,
+   * so their cards say so (slice U11c, the owner's decision of 13 December).
+   */
+  var MARKS_WHILE_TICKED = ['abstract', 'rhythm'];
+
+  function untickNote(lens) {
+    return MARKS_WHILE_TICKED.indexOf(lens) === -1 ? '' : 'Untick the lens to clear these marks';
+  }
+
   var WriteOnLabView = {
     LENS_IDS: LENS_IDS,
+    untickNote: untickNote,
     scores: scores,
     collect: collect,
     worthALook: worthALook,

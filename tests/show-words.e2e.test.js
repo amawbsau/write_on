@@ -149,3 +149,67 @@ test('the marks follow a resize, and go when the words have gone', async functio
   await new Promise(function (resolve) { ctx.win.requestAnimationFrame(function () { setTimeout(resolve, 0); }); });
   assert.equal(ctx.App.getState().shownWords, null, 'nothing left to mark');
 });
+
+// Slice U11c (the owner, 13 December 2026: "Show me can be undone"): while a finding's marks show,
+// its button reads Hide and takes them away; Esc does too; either way the button reads Show me again.
+function echoShowMe(ctx) {
+  ctx.doc.getElementById('craftEchoToggle').checked = true;
+  ctx.doc.getElementById('craftEchoToggle').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  return ctx.doc.querySelector('#echoRadarList .wo-show-me');
+}
+
+function press(ctx, target, key) {
+  target.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: key, bubbles: true }));
+}
+
+test('Show me then Hide: the marks go and the button reads Show me again; pressing it is not a click that clears', function () {
+  var ctx = open(['The tide came in, and the boats waited for the tide to settle.'], 300);
+  var show = echoShowMe(ctx);
+  assert.equal(show.textContent, 'Show me');
+  show.dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  show.click();
+  assert.equal(count(ctx, '.wo-shown-fill'), 2, 'marked');
+  assert.equal(show.textContent, 'Hide', 'the button takes them away now');
+  show.dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  assert.equal(count(ctx, '.wo-shown-fill'), 2, 'pressing Hide is not a click elsewhere');
+  show.click();
+  assert.equal(count(ctx, '.wo-shown-fill'), 0, 'Hide takes the marks away');
+  assert.equal(ctx.App.getState().shownWords, null);
+  assert.equal(show.textContent, 'Show me', 'and the button is back');
+  assert.equal(pulsed(ctx), 0);
+});
+
+test('Esc, typing and a click in the text clear the marks and put the button back', function () {
+  var ctx = open(['The tide came in, and the boats waited for the tide to settle.'], 300);
+  var show = echoShowMe(ctx);
+  show.click();
+  assert.equal(show.textContent, 'Hide');
+  press(ctx, ctx.doc.body, 'Escape');
+  assert.equal(count(ctx, '.wo-shown-fill'), 0, 'Esc takes the marks away');
+  assert.equal(show.textContent, 'Show me');
+  show.click();
+  ctx.doc.querySelector('.wo-editable').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.equal(show.textContent, 'Show me', 'typing');
+  show.click();
+  ctx.doc.querySelector('.wo-editable').dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  assert.equal(count(ctx, '.wo-shown-fill'), 0, 'a click in the text');
+  assert.equal(show.textContent, 'Show me');
+});
+
+test('a Lab card\'s Show me toggles to Hide; the next Show me puts the first back', function () {
+  var ctx = open([OPENER, 'The tide came in, and the boats waited for the tide to settle.'], 300);
+  ctx.doc.getElementById('craftCadenceToggle').checked = true;
+  ctx.doc.getElementById('craftCadenceToggle').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  ctx.App.toggleLabDrawer(true);
+  var card = ctx.doc.querySelector('#labFindingsList .wo-finding-card[data-lens="rhythm"]');
+  assert.ok(card, 'a rhythm card');
+  var show = card.querySelector('.wo-show-me');
+  assert.equal(show.textContent, 'Show me');
+  assert.match(card.textContent, /Untick the lens to clear these marks/, 'a lens that marks while ticked says so');
+  show.click();
+  assert.equal(show.textContent, 'Hide');
+  var echo = echoShowMe(ctx);
+  echo.click();
+  assert.equal(echo.textContent, 'Hide');
+  assert.equal(show.textContent, 'Show me', 'the first is back');
+});

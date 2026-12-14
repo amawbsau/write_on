@@ -80,7 +80,7 @@ test('signed in, a key kept on the server is used through the relay and never co
   await page.click('#accountRegisterBtn');
   await page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
   await page.click('#accountCodesDoneBtn');
-  await page.click('#closeAccountBtn');
+  await page.click('#closeSettingsBtn');
 
   await page.click('#settingsBtn');
   await page.click('#settingsTab-ai');
