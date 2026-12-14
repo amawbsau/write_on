@@ -49,6 +49,7 @@ var LOGIC_MODULES = {
   'src/read-aloud.js': [],
   'src/preflight.js': [],
   'src/notes.js': [],
+  'src/critic-markup.js': [],
   'src/lab-view.js': [],
   'src/focus-view.js': [],
   'src/line-nav.js': [],
