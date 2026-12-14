@@ -27,6 +27,7 @@ var LOGIC_MODULES = {
   'src/drafts.js': [],
   'src/draft-shelf.js': [],
   'src/folders.js': [],
+  'src/tags.js': [],
   'src/commands.js': [],
   'src/find.js': [],
   'src/alternatives.js': [],
