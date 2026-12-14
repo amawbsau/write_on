@@ -1,7 +1,7 @@
 'use strict';
 
 // Account settings in jsdom (docs/adr/0006, W8; the page's part, W8p), against the stand-in server:
-// signed in on the hosted app, the account dialog's "Account settings" lists the person's passkeys
+// signed in on the hosted app, Settings' Account tab shows, in place (U11c), the person's passkeys
 // (by number and dates, never their ids) and removes one after asking, never the last; makes new
 // recovery codes after asking and shows them once, as registration does, never storing them; links
 // the export; signs out everywhere, which signs this page out too; and deletes the account only
@@ -54,18 +54,24 @@ function view(ctx) {
 function status(ctx) { return $(ctx, 'accountStatus').textContent; }
 async function click(ctx, id) { $(ctx, id).click(); await settle(); }
 
-async function openSettings(ctx) {
-  await click(ctx, 'accountBtn');
-  await click(ctx, 'accountSettingsBtn');
-  assert.deepEqual(view(ctx), ['settings']);
+function who(ctx) { return $(ctx, 'settingsAccountWho').textContent; }
+async function openTab(ctx) {
+  await click(ctx, 'settingsBtn');
+  await click(ctx, 'settingsTab-account');
 }
 
-test('signed in, the settings list the passkeys by dates and link the export; Back returns', async function () {
+/** The Account tab, signed in: Account settings are sections of it, no second click (U11c). */
+async function openSettings(ctx) {
+  await openTab(ctx);
+  assert.deepEqual(view(ctx), ['signedIn']);
+  assert.equal(ctx.doc.querySelector('#settingsPanel-account [data-account-with="signedIn"]').classList.contains('wo-hidden'), false);
+}
+
+test('signed in, the Account tab lists the passkeys by dates and links the export, under Sign out', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   await ready(ctx);
   await openSettings(ctx);
-  assert.equal(ctx.doc.activeElement, $(ctx, 'accountSettingsHeading'));
   var rows = Array.prototype.map.call(ctx.doc.querySelectorAll('#accountPasskeys li span'), function (s) { return s.textContent; });
   assert.equal(rows.length, 2);
   assert.match(rows[0], /^Passkey 1: made \d{4}-\d\d-\d\d; last used/);
@@ -74,10 +80,9 @@ test('signed in, the settings list the passkeys by dates and link the export; Ba
   assert.equal($(ctx, 'accountCodesLeft').textContent, '10 recovery codes left.');
   assert.equal($(ctx, 'accountExportLink').getAttribute('href'), '/api/account/export');
   assert.equal($(ctx, 'accountExportLink').hasAttribute('download'), true);
-  assert.match(ctx.doc.querySelector('[data-account-view="settings"]').textContent, /Backups keep it for a while/);
-  await click(ctx, 'accountSettingsBackBtn');
-  assert.deepEqual(view(ctx), ['signedIn']);
-  assert.equal(ctx.doc.activeElement, $(ctx, 'accountSettingsBtn'));
+  assert.match(ctx.doc.querySelector('[data-account-with="signedIn"]').textContent, /Backups keep it for a while/);
+  var order = Array.prototype.map.call(ctx.doc.querySelectorAll('#settingsPanel-account #accountSignOutBtn, #settingsPanel-account #accountSettingsHeading'), function (n) { return n.id; });
+  assert.deepEqual(order, ['accountSignOutBtn', 'accountSettingsHeading'], 'Sign out, then the account settings');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -89,7 +94,7 @@ test('a passkey is added on this device, and the list then has it; the first can
   await ready(ctx);
   await openSettings(ctx);
   assert.equal(ctx.doc.querySelectorAll('[data-remove-passkey]').length, 0, 'the only passkey stays');
-  assert.match(ctx.doc.querySelector('[data-account-view="settings"]').textContent, /another device or password manager/);
+  assert.match(ctx.doc.querySelector('[data-account-with="signedIn"]').textContent, /another device or password manager/);
   await click(ctx, 'accountAddPasskeyBtn');
   assert.equal(passkey.asked.length, 1);
   assert.equal(passkey.asked[0].publicKey.challenge, 'Y2hhbGxlbmdl');
@@ -189,7 +194,7 @@ test('signing out everywhere signs this page out too, and syncing stops', async 
   await click(ctx, 'accountSignOutEverywhereBtn');
   assert.equal(server.user, null);
   assert.deepEqual(view(ctx), ['signedOut']);
-  assert.equal($(ctx, 'accountBtn').textContent, 'Sign in');
+  assert.equal(who(ctx), 'No one is signed in on this device.');
   assert.match(status(ctx), /Signed out everywhere/);
   assert.equal(ctx.doc.activeElement, $(ctx, 'accountSignInBtn'));
   var before = server.draftCalls().length;
@@ -231,21 +236,20 @@ test('deleting the account waits for the name, says why when refused, and keeps 
   assert.deepEqual(view(ctx), ['signedOut']);
   assert.match(status(ctx), /account is deleted/);
   assert.match(status(ctx), /drafts on this device are still here/);
-  assert.equal($(ctx, 'accountBtn').textContent, 'Sign in');
+  assert.equal(who(ctx), 'No one is signed in on this device.');
   assert.ok(ctx.win.localStorage.length >= draftsBefore, 'nothing on this device is cleared');
   await appDom.closeApp(ctx.dom);
 });
 
-test('a session that ended while the settings load signs the page out', async function () {
+test('a session that ended before the Account tab opens signs the page out', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   await ready(ctx);
-  await click(ctx, 'accountBtn');
   server.user = null;
-  await click(ctx, 'accountSettingsBtn');
+  await openTab(ctx);
   assert.deepEqual(view(ctx), ['signedOut']);
   assert.match(status(ctx), /signed out/);
-  assert.equal($(ctx, 'accountBtn').textContent, 'Sign in');
+  assert.equal(who(ctx), 'No one is signed in on this device.');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -253,11 +257,12 @@ test('signed out, or as a file, there are no account settings to reach', async f
   var server = fakeServer(null);
   var ctx = open(server);
   await ready(ctx);
-  await click(ctx, 'accountBtn');
+  await openTab(ctx);
   assert.deepEqual(view(ctx), ['signedOut']);
+  assert.equal(ctx.doc.querySelector('[data-account-with="signedIn"]').classList.contains('wo-hidden'), true);
   assert.equal(server.calls.some(function (c) { return /account/.test(c.key); }), false);
   await appDom.closeApp(ctx.dom);
   var file = open(null);
-  assert.equal(hidden(file, 'accountBtn'), true);
+  assert.equal(hidden(file, 'settingsTab-account'), true);
   await appDom.closeApp(file.dom);
 });

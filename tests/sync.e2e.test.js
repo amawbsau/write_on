@@ -127,7 +127,7 @@ test('a session that ended on the server leaves the drafts here and offers sign-
   write(ctx, 'Kept here.');
   server.user = null;
   await ctx.App.syncNow();
-  assert.equal(ctx.doc.getElementById('accountBtn').textContent, 'Sign in');
+  assert.equal(ctx.doc.getElementById('settingsAccountWho').textContent, 'No one is signed in on this device.');
   assert.match(ctx.doc.getElementById('toastContainer').textContent, /signed out/);
   assert.ok(ctx.App.getState().docs.some(function (d) { return /Kept here/.test(d.blocks[1] && d.blocks[1].variants[0]); }));
   var before = server.calls.length;
@@ -191,7 +191,7 @@ test('synced, the save status is calm; offline with changes waiting it comes for
   await ctx.App.syncNow();
   assert.deepEqual(status(ctx), { text: 'Offline: changes waiting', needs: true, act: 'account' });
   ctx.doc.getElementById('saveStatus').click();
-  assert.equal(ctx.doc.getElementById('accountModal').classList.contains('wo-hidden'), false, 'it opens the account, which says more');
+  assert.equal(ctx.doc.getElementById('settingsPanel-account').classList.contains('wo-hidden'), false, 'it opens Settings at the Account tab, which says more');
   assert.match(ctx.doc.getElementById('accountSyncStatus').textContent, /^Offline/);
   server.down = false;
   await ctx.App.syncNow();
@@ -228,7 +228,8 @@ test('signing out by hand is not a signed-out warning', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   await ready(ctx);
-  ctx.doc.getElementById('accountBtn').click();
+  ctx.doc.getElementById('settingsBtn').click();
+  ctx.doc.getElementById('settingsTab-account').click();
   ctx.doc.getElementById('accountSignOutBtn').click();
   await settle();
   assert.equal(status(ctx).needs, false);

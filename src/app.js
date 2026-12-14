@@ -7051,10 +7051,11 @@
     return ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.isComposing;
   }
 
-  function overflowCardButton(label, ghost, onClick) {
+  function overflowCardButton(label, onClick) {
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'wo-btn ' + (ghost ? 'wo-btn-ghost' : 'wo-btn-outline') + ' wo-btn-xs';
+    // Quiet words in the card's size, no box; by touch a 44 px target that isn't drawn (U11c).
+    btn.className = 'wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs';
     btn.textContent = label;
     btn.addEventListener('click', onClick);
     return btn;
@@ -7136,17 +7137,17 @@
 
     var actions = document.createElement('div');
     actions.className = 'wo-card-actions';
-    var useBtn = overflowCardButton('Use', false, function () {
+    var useBtn = overflowCardButton('Use', function () {
       useOverflowCard(card.id);
     });
     useBtn.classList.add('wo-card-use');
     useBtn.setAttribute('aria-label', 'Use: put this card into the page at the caret');
     actions.appendChild(useBtn);
-    actions.appendChild(overflowCardButton('Edit', false, edit));
-    actions.appendChild(overflowCardButton('Copy', false, function () {
+    actions.appendChild(overflowCardButton('Edit', edit));
+    actions.appendChild(overflowCardButton('Copy', function () {
       copyToClipboard(card.text, 'Copied Overflow card');
     }));
-    actions.appendChild(overflowCardButton('Delete', true, function () {
+    actions.appendChild(overflowCardButton('Delete', function () {
       doc.overflow.splice(idx, 1);
       refreshStatsAndLabIndicators();
       saveToStorage();
@@ -7163,6 +7164,14 @@
     if (window.innerWidth <= 640) toggleOverflowDrawer(false);
   }
 
+  /** The writing box as tall as its note, nothing scrolled inside; empty, its two rows again (U11c). */
+  function fitOverflowInput() {
+    var input = el('overflowInput');
+    input.style.height = '';
+    if (!input.value) return;
+    input.style.height = (input.scrollHeight + input.offsetHeight - input.clientHeight) + 'px';
+  }
+
   /** Stash the "Write a note…" field's text as a new card at the top; false when it was empty. */
   function addOverflowNoteFromInput() {
     var input = el('overflowInput');
@@ -7170,6 +7179,7 @@
     if (!txt) return false;
     activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: txt, createdAt: Date.now() });
     input.value = '';
+    fitOverflowInput();
     if (Audio) Audio.playSweep();
     refreshStatsAndLabIndicators();
     saveToStorage();
@@ -7453,17 +7463,11 @@
       acts.className = 'wo-card-actions';
       // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
       (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-        var synBtn = document.createElement('button');
-        synBtn.type = 'button';
-        synBtn.className = 'wo-btn wo-btn-outline wo-btn-xs';
-        synBtn.textContent = '+ Alt: ' + syn;
-        synBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
+        acts.appendChild(cardButton('+ Alt: ' + syn, function () {
           applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
-        });
-        acts.appendChild(synBtn);
+        }));
       });
-      acts.appendChild(labButton('Show me', 'wo-btn-outline', function () {
+      acts.appendChild(showMeButton('Show me', function () {
         showLabFinding({ kind: 'nearEcho', matches: [ec.word], blockId: ec.secondBlockId, alsoIn: [ec.firstBlockId] });
       }));
 
@@ -7579,7 +7583,41 @@
     }, function () {});
   }
 
+  /** The Show me whose marks are showing: it reads Hide and takes them away (U11c). */
+  var shownButton = null;
+
+  /** Show me, as a quiet button that reads Hide while its marks show; label names it to a screen reader. */
+  function showMeButton(label, show) {
+    var btn = cardButton('Show me', function () {
+      if (shownButton === btn) {
+        clearShownWords();
+        return;
+      }
+      show();
+      if (state.shownWords) holdShowMe(btn, true);
+    });
+    btn.classList.add('wo-show-me');
+    btn.setAttribute('data-show-label', label);
+    if (label !== 'Show me') btn.setAttribute('aria-label', label);
+    return btn;
+  }
+
+  function holdShowMe(btn, on) {
+    var label = btn.getAttribute('data-show-label');
+    btn.textContent = on ? 'Hide' : 'Show me';
+    if (label !== 'Show me') btn.setAttribute('aria-label', on ? label.replace(/^Show me/, 'Hide') : label);
+    shownButton = on ? btn : null;
+  }
+
+  /** Esc takes Show me's marks away first, when there are any. */
+  function escapeShownWords() {
+    if (!state.shownWords) return false;
+    clearShownWords();
+    return true;
+  }
+
   function clearShownWords() {
+    if (shownButton) holdShowMe(shownButton, false);
     clearTimeout(state.shownWordsTimer);
     state.shownWordsTimer = null;
     state.shownWords = null;
@@ -7685,8 +7723,8 @@
   /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */
   function bindShownWords() {
     el('editorContainer').addEventListener('input', clearShownWords);
-    document.addEventListener('pointerdown', function () {
-      if (state.shownWords) clearShownWords();
+    document.addEventListener('pointerdown', function (ev) {
+      if (state.shownWords && !(shownButton && shownButton.contains(ev.target))) clearShownWords();
     }, true);
     var queued = false;
     window.addEventListener('resize', function () {
@@ -7848,6 +7886,14 @@
     return btn;
   }
 
+  /**
+   * A Lab card's button, quiet (the owner's decisions of 13 December, U11c): words in the card's
+   * size with no box, and by touch a 44 px target that isn't drawn.
+   */
+  function cardButton(label, onClick) {
+    return labButton(label, 'wo-btn-ghost wo-btn-quiet', onClick);
+  }
+
   /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
   function ghostLabFinding(f) {
     var blk = findBlock(activeDoc(), f.blockId);
@@ -7917,9 +7963,8 @@
     msg.textContent = f.description;
     var acts = document.createElement('div');
     acts.className = 'wo-card-actions';
-    var remedyClass = f.remedy.id === 'suggestion' ? 'wo-btn-accent' : 'wo-btn-outline';
-    acts.appendChild(labButton(f.remedy.label, remedyClass, function () { LAB_REMEDIES[f.remedy.id](f); }));
-    acts.appendChild(labButton('Ignore', 'wo-btn-ghost', function () {
+    acts.appendChild(labRemedyButton(f));
+    acts.appendChild(cardButton('Ignore', function () {
       state.labIgnored[f.key] = true;
       refreshStatsAndLabIndicators();
     }));
@@ -7929,12 +7974,19 @@
     card.appendChild(placeEl);
     card.appendChild(msg);
     if (f.note) card.appendChild(cardNote(f.note));
+    if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
     card.appendChild(acts);
     if (SHELF_OFFERS[f.lens]) card.appendChild(SHELF_OFFERS[f.lens](f));
     card.addEventListener('click', function () {
       focusAndPulseBlock(f.blockId);
     });
     return card;
+  }
+
+  /** A card's remedy: Show me reads Hide while its marks show (U11c). */
+  function labRemedyButton(f) {
+    if (f.remedy.id === 'show') return showMeButton('Show me', function () { showLabFinding(f); });
+    return cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); });
   }
 
   function cardNote(text) {
@@ -7947,7 +7999,7 @@
   /** On a claim card, a tick for each claim to mark it as backed in this draft (issue #42, CM2). */
   function appendBackedButtons(acts, matches) {
     matches.forEach(function (words) {
-      var btn = labButton('✓ Backed: “' + words + '”', 'wo-btn-ghost', function () {
+      var btn = cardButton('✓ Backed: “' + words + '”', function () {
         setBackedClaims(activeDoc(), Claims.withBacked(activeDoc().meta.backedClaims, words));
       });
       btn.title = 'I can show the evidence: stop asking about this claim in this draft';
@@ -8022,8 +8074,7 @@
     label.appendChild(box);
     label.appendChild(kind);
     label.appendChild(words);
-    var show = labButton('Show me', 'wo-btn-ghost', function () { showLabFinding(thing); });
-    show.setAttribute('aria-label', 'Show me ' + Claims.VERIFY_KINDS[thing.kind].toLowerCase() + ' “' + thing.words + '”');
+    var show = showMeButton('Show me ' + Claims.VERIFY_KINDS[thing.kind].toLowerCase() + ' “' + thing.words + '”', function () { showLabFinding(thing); });
     row.appendChild(label);
     row.appendChild(show);
     return row;
@@ -8063,8 +8114,7 @@
     var said = document.createElement('p');
     said.className = 'wo-reader-comment';
     said.textContent = c.comment;
-    var show = labButton('Show me', 'wo-btn-ghost', function () { showLabFinding(c); });
-    show.setAttribute('aria-label', 'Show me “' + c.quote + '”');
+    var show = showMeButton('Show me “' + c.quote + '”', function () { showLabFinding(c); });
     row.appendChild(quote);
     row.appendChild(said);
     row.appendChild(show);
@@ -8327,7 +8377,7 @@
    */
   function appendGlossButtons(acts, matches) {
     matches.forEach(function (words) {
-      acts.appendChild(labButton('Edit the gloss of “' + words + '”', 'wo-btn-ghost', function () {
+      acts.appendChild(cardButton('Edit the gloss of “' + words + '”', function () {
         var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
         changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
         openGlossarySetting();
@@ -8346,7 +8396,7 @@
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
   function appendNeverCheckButtons(acts, matches) {
     matches.forEach(function (words) {
-      acts.appendChild(labButton('Never check “' + words + '”', 'wo-btn-ghost', function () {
+      acts.appendChild(cardButton('Never check “' + words + '”', function () {
         changePhraseSetting('phraseNeverCheck', WatchList.withPhrase(state.settings.phraseNeverCheck, words));
       }));
     });
@@ -8946,7 +8996,7 @@
     box.className = 'wo-shelf-offer';
     box.appendChild(handText('p', 'wo-shelf-offer-title', title));
     entries.forEach(function (node) { box.appendChild(node); });
-    box.appendChild(labButton(label, 'wo-btn-ghost', function () { openIdeas(null, tab); }));
+    box.appendChild(cardButton(label, function () { openIdeas(null, tab); }));
     return box;
   }
 
@@ -8969,7 +9019,7 @@
     var offered = Shelves.proofFor(state.settings.proofShelf, findingParagraph(f));
     var nodes = offered.map(function (e) {
       var item = offeredEntry(e.text, proofLine(e));
-      var add = labButton('Add after ¶' + f.paragraph, 'wo-btn-outline', function () { addProofAfter(f.blockId, e.text); });
+      var add = cardButton('Add after ¶' + f.paragraph, function () { addProofAfter(f.blockId, e.text); });
       add.setAttribute('aria-label', 'Add “' + e.text + '” after the claim');
       item.appendChild(add);
       return item;
@@ -11287,6 +11337,7 @@
       tabs[i].tabIndex = on ? 0 : -1;
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
+    if (tab.id === 'settingsTab-account') refreshAccountTab();
   }
 
   function bindSettingsSections() {
@@ -14397,6 +14448,7 @@
       ev.preventDefault();
       addOverflowNoteFromInput();
     });
+    el('overflowInput').addEventListener('input', fitOverflowInput);
     el('overflowInput').addEventListener('keydown', function (ev) {
       if (!isPlainEnter(ev) || ev.ctrlKey || ev.metaKey) return;
       ev.preventDefault();
@@ -14928,7 +14980,7 @@
       }
 
       if (ev.key === 'Escape') {
-        if (!activeModalContext && putStarterAway()) return;
+        if (!activeModalContext && (putStarterAway() || escapeShownWords())) return;
         if (escapeLeavesFocus()) {
           toggleMinimalChrome(false);
           return;
@@ -15029,33 +15081,34 @@
   }
 
   /**
-   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar): who is
-   * signed in and the button that opens the account; on phones More has it too.
+   * The account in Settings, its last tab on the hosted app (slice U10: off the top bar), holding
+   * the account itself (U11c); on phones More opens it too. Signed out, the tab's first line says
+   * no one is; signed in, the signed-in view's own line says who.
    */
   function renderAccountButton() {
-    var btn = el('accountBtn');
-    var look = Account.button(account.user);
-    ['accountBtn', 'settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
+    ['settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
       el(id).classList.toggle('wo-hidden', !account.hosted);
     });
-    el('accountBtnText').textContent = look.text;
-    el('settingsAccountWho').textContent = look.who;
-    btn.title = look.title;
+    el('settingsAccountWho').textContent = Account.button(account.user).who;
+    el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user));
     renderServerHistoryButton();
     renderAiKeysForAccount();
     renderPdfForAccount();
   }
 
+  /** One view at a time; the account settings show with the signed-in view (data-account-with, U11c) and load as it shows. */
   function showAccountView(view) {
     account.view = view;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view]'), function (section) {
-      section.classList.toggle('wo-hidden', section.getAttribute('data-account-view') !== view);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-account-view], [data-account-with]'), function (section) {
+      var of = section.getAttribute('data-account-view') || section.getAttribute('data-account-with');
+      section.classList.toggle('wo-hidden', of !== view);
     });
     el('accountUserName').textContent = account.user ? account.user.name : '';
     var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
     el('accountAdmin').classList.toggle('wo-hidden', !admin);
     hideAccountConfirm();
     if (admin) loadInvitations();
+    if (view === 'signedIn') showAccountSettings();
   }
 
   function defaultAccountView() {
@@ -15063,12 +15116,23 @@
     return account.user ? 'signedIn' : 'signedOut';
   }
 
-  /** The account dialog. Opened from Settings, focus goes back to its button; otherwise to where it was. */
+  /**
+   * The account, in place in Settings' Account tab (U11c; the owner: "don't make people click again
+   * for no reason"), opened by the palette, More, an invitation and the sync status.
+   */
   function openAccount() {
+    if (el('settingsModal').classList.contains('wo-hidden')) {
+      closeAllPopoversExcept(null);
+      syncSettingsModalFields();
+      openAccessibleModal('settingsModal', document.activeElement);
+    }
+    showSettingsSection(el('settingsTab-account'));
+  }
+
+  /** The Account tab as it opens: the view for now, unless recovery codes are still waiting to be kept. */
+  function refreshAccountTab() {
     setAccountStatus('');
-    showAccountView(defaultAccountView());
-    var fromSettings = !el('settingsModal').classList.contains('wo-hidden');
-    openAccessibleModal('accountModal', fromSettings ? el('accountBtn') : null);
+    showAccountView(account.view === 'codes' ? 'codes' : defaultAccountView());
   }
 
   /** Signed in (by passkey, registration or a code): the button and the view follow. */
@@ -15203,8 +15267,6 @@
   }
 
   function bindAccount() {
-    el('accountBtn').addEventListener('click', openAccount);
-    el('closeAccountBtn').addEventListener('click', function () { closeAccessibleModal('accountModal'); });
     el('accountSignInBtn').addEventListener('click', signInWithPasskey);
     el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
     el('accountRecoverBtn').addEventListener('click', recoverWithCode);
@@ -15267,20 +15329,12 @@
     });
   }
 
-  function openAccountSettings() {
-    setAccountStatus('');
+  /** The account settings, under the signed-in view: the export's link, then the passkeys and codes left as they load. */
+  function showAccountSettings() {
     el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
     el('accountPasskeys').innerHTML = '';
     el('accountCodesLeft').textContent = '';
-    showAccountView('settings');
-    el('accountSettingsHeading').focus();
     return loadAccountSettings();
-  }
-
-  function closeAccountSettings() {
-    setAccountStatus('');
-    showAccountView('signedIn');
-    el('accountSettingsBtn').focus();
   }
 
   function removeAccountPasskey(id) {
@@ -15372,8 +15426,6 @@
   }
 
   function bindAccountSettings() {
-    el('accountSettingsBtn').addEventListener('click', openAccountSettings);
-    el('accountSettingsBackBtn').addEventListener('click', closeAccountSettings);
     el('accountPasskeys').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-remove-passkey]');
       if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
@@ -15494,6 +15546,7 @@
     account.user = null;
     stopSync();
     renderAccountButton();
+    showAccountView('signedOut');
     noteSync({ status: 'signedOut', waiting: false, kept: [] });
   }
 

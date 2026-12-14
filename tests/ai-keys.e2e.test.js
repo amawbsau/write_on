@@ -227,7 +227,7 @@ test('the relay’s own error is shown; a session that ended signs the page out 
   await settle();
   assert.match($(ctx, 'testAiStatus').textContent, /signed out/);
   assert.equal(hidden(ctx, 'aiStoredRow'), true);
-  assert.equal($(ctx, 'accountBtn').textContent.trim(), 'Sign in');
+  assert.equal($(ctx, 'settingsAccountWho').textContent, 'No one is signed in on this device.');
   await appDom.closeApp(ctx.dom);
 });
 

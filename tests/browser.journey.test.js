@@ -2189,7 +2189,9 @@ test('on a phone, by touch, Overflow takes a typed note, edits a card in place, 
       var vw = document.documentElement.clientWidth;
       return Array.prototype.map.call(document.querySelectorAll('#overflowList .wo-card-actions .wo-btn'), function (b) {
         var r = b.getBoundingClientRect();
-        return { label: b.textContent, width: r.width, height: r.height, right: r.right, vw: vw };
+        // Since U11c the 44 px is an invisible hit area (::after), not the drawn size (the owner, 13 December).
+        var hit = parseFloat(getComputedStyle(b, '::after').height);
+        return { label: b.textContent, width: r.width, height: Math.max(r.height, hit), right: r.right, vw: vw };
       });
     });
     assert.deepEqual(sizes.map(function (x) { return x.label; }), ['Use', 'Edit', 'Copy', 'Delete']);
@@ -3693,7 +3695,8 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {
       await app.page.keyboard.press('Escape');
-      await app.page.focus('#labFindingsList .wo-btn-outline');
+      // A card's buttons are quiet since U11c (no box): the ring is checked on one of them.
+      await app.page.focus('#labFindingsList .wo-btn-quiet');
       await app.page.keyboard.press('Shift+Tab');
       await app.page.keyboard.press('Tab');
       await settled(app.page);
@@ -3741,7 +3744,7 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
           outline: Array.prototype.map.call(outline, read),
           ghost: Array.prototype.map.call(ghost, read),
           accent: Array.prototype.map.call(accent, function (b) { return getComputedStyle(b).color; }),
-          ring: focused && focused.matches('.wo-btn-outline') ? getComputedStyle(focused).outlineStyle + ' ' + getComputedStyle(focused).outlineWidth : 'no outline button focused'
+          ring: focused && focused.matches('.wo-btn') ? getComputedStyle(focused).outlineStyle + ' ' + getComputedStyle(focused).outlineWidth : 'no button focused'
         };
       });
       var theme = themes[t];

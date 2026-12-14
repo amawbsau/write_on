@@ -91,12 +91,11 @@ async function typeAtEnd(d, words) {
 }
 
 
-/** The account, as a person opens it since slice U10: Settings, its Account tab, then the button. */
+/** The account, as a person opens it since slice U11c: Settings and its Account tab, which holds it. */
 async function openAccountFromSettings(page) {
   if (await page.isHidden('#settingsModal')) await page.click('#settingsBtn');
   await page.click('#settingsTab-account');
-  await page.click('#accountBtn');
-  await page.waitForSelector('#accountModal:not(.wo-hidden)');
+  await page.waitForSelector('#settingsPanel-account:not(.wo-hidden)');
 }
 
 test('one person on two devices: drafts and their brief travel, both edits are kept, and a deletion goes', async function () {
@@ -107,7 +106,7 @@ test('one person on two devices: drafts and their brief travel, both edits are k
   await laptop.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
   var codes = await laptop.page.$$eval('#accountCodesList li', function (items) { return items.map(function (li) { return li.textContent; }); });
   await laptop.page.click('#accountCodesDoneBtn');
-  await laptop.page.click('#closeAccountBtn');
+  await laptop.page.click('#closeSettingsBtn');
 
   // Written on the laptop, with a brief.
   await laptop.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
@@ -124,8 +123,7 @@ test('one person on two devices: drafts and their brief travel, both edits are k
   await phone.page.fill('#accountRecoveryCode', codes[0]);
   await phone.page.click('#accountRecoverBtn');
   await phone.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
-  await phone.page.click('#closeAccountBtn');
-  await phone.page.click('#closeSettingsBtn'); // back to the page from Settings, where the account is (U10)
+  await phone.page.click('#closeSettingsBtn'); // back to the page from Settings, where the account is (U10, U11c)
   assert.equal(await syncNow(phone), 'ok');
   var onPhone = find(await drafts(phone), /Notes from the laptop\./);
   assert.equal(onPhone.length, 1, JSON.stringify(await drafts(phone)));
