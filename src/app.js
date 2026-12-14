@@ -2816,10 +2816,11 @@
     return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
   }
 
-  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag. */
+  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag.
+   *  Only the tags of the drafts on the list shown (DR2), so a chosen tag the list doesn't use is dropped. */
   function renderTagChips() {
     var box = el('draftTagChips');
-    var live = taggableDocs();
+    var live = Shelf.on(state.docs, state.draftsShelf);
     state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
     var used = Tags.used(live);
     box.innerHTML = '';
@@ -2974,21 +2975,26 @@
     return span;
   }
 
-  /** A row's main button: opens the draft; shows its title, marks, first line, words and tags. */
+  /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
+  function draftRowLine(r) {
+    var line = draftSpan('wo-draft-select-line', '');
+    line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
+    if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
+    var tags = Tags.tagsOf(r.doc);
+    if (tags.length) line.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
+    return line;
+  }
+
+  /** A row's main button: opens the draft; its title on a line of its own (DR2), then marks, words, tags and its first line. */
   function draftRowButton(r, current) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'wo-draft-select';
     if (current) btn.setAttribute('aria-current', 'true');
-    var head = draftSpan('wo-draft-select-head', '');
-    head.appendChild(draftSpan('wo-draft-select-title', r.title));
-    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
-    if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
-    btn.appendChild(head);
+    btn.appendChild(draftSpan('wo-draft-select-title', r.title));
+    btn.appendChild(draftRowLine(r));
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
-    btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
-    var tags = Tags.tagsOf(r.doc);
-    if (tags.length) btn.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
     btn.addEventListener('click', function () {
       switchDraft(r.id);
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);

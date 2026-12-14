@@ -1021,6 +1021,18 @@ button {
   border-radius: 6px;
 }
 
+/* DR2: in Drafts and Finished the title takes the row's whole width; the row's actions (folder,
+ * tags, finished, delete) sit on a line of their own under it, at its end. */
+.wo-draft-row:has(> .wo-draft-select) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0;
+}
+
+.wo-draft-row > .wo-draft-select {
+  flex: 1 1 100%;
+}
+
 .wo-draft-row.is-current {
   background: var(--wo-accent-wash);
 }
@@ -1038,18 +1050,35 @@ button {
 }
 
 .wo-draft-select-title {
-  display: block;
+  /* DR2: two lines, then an ellipsis; a long word breaks rather than spilling out. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .wo-draft-select-meta {
   display: block;
   font-size: 11px;
   color: var(--wo-ink-soft);
+}
+
+/* DR2: the line under the title: words and when edited, the marks, then the tags. */
+.wo-draft-select-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.wo-draft-select-line .wo-draft-select-meta {
+  flex-shrink: 0;
 }
 
 /* The drafts sidebar (slice 4): a drawer on the left, in place of the old drafts menu. */
@@ -1092,18 +1121,6 @@ button {
   }
 }
 
-.wo-draft-select-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.wo-draft-select-head .wo-draft-select-title {
-  flex: 1;
-  min-width: 0;
-}
-
 .wo-draft-first-line {
   display: block;
   margin: 2px 0;
@@ -1137,21 +1154,25 @@ button {
 }
 
 /* WH17: Drafts, Finished and Recently deleted, one entry each (folders join this list in WH18). */
+/* DR2: one small segmented switch under the search, so the list below takes the height. */
 .wo-drafts-shelves {
   display: flex;
-  flex-direction: column;
   gap: 2px;
-  border-top: 1px solid var(--wo-border);
-  padding-top: 8px;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 7px;
+  flex-shrink: 0;
 }
 
 .wo-drafts-shelf {
-  text-align: left;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
   background: transparent;
   border: none;
   border-radius: 5px;
-  padding: 5px 8px;
-  font: 12.5px var(--wo-font-sans);
+  padding: 3px 4px;
+  font: 11.5px/1.2 var(--wo-font-sans);
   color: var(--wo-ink-muted);
   cursor: pointer;
 }
@@ -1247,6 +1268,20 @@ button {
   gap: 4px;
 }
 
+/* DR2: the Drafts list's chips in one row that scrolls sideways. */
+.wo-tag-chips {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.wo-tag-chips .wo-tag-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .wo-tag-editor-row {
   margin: 0 0 4px 12px;
 }
@@ -1300,6 +1335,8 @@ button {
 
 .wo-draft-tags {
   display: block;
+  flex: 1 1 auto;
+  min-width: 0;
   font: 11px var(--wo-font-sans);
   color: var(--wo-ink-soft);
   overflow: hidden;
@@ -9417,7 +9454,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
-        <!-- WH19: a chip per tag the drafts use; chosen chips filter the list with the search box. -->
+        <!-- WH17: the draft lists; DR2: one small switch under the search, so the list takes the height. Folders (WH18) are groups within the list. -->
+        <nav id="draftsShelves" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
+          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
+        </nav>
+        <!-- WH19: a chip per tag the drafts on the list use (DR2: one row that scrolls sideways); chosen chips filter the list with the search box. -->
         <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
         <datalist id="tagSuggestions"></datalist>
         <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
@@ -9427,12 +9470,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <!-- WH17: the draft lists, one entry each. Folders (WH18) are groups within the list, separate from these. -->
-        <nav id="draftsShelves" class="wo-drafts-shelves" aria-label="Draft lists">
-          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
-        </nav>
         <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
       </aside>
 
@@ -33719,10 +33756,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
   }
 
-  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag. */
+  /** The Drafts list's tag chips (WH19): each filters the list with the search box; its × deletes the tag.
+   *  Only the tags of the drafts on the list shown (DR2), so a chosen tag the list doesn't use is dropped. */
   function renderTagChips() {
     var box = el('draftTagChips');
-    var live = taggableDocs();
+    var live = Shelf.on(state.docs, state.draftsShelf);
     state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
     var used = Tags.used(live);
     box.innerHTML = '';
@@ -33877,21 +33915,26 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return span;
   }
 
-  /** A row's main button: opens the draft; shows its title, marks, first line, words and tags. */
+  /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
+  function draftRowLine(r) {
+    var line = draftSpan('wo-draft-select-line', '');
+    line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+    if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
+    if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
+    var tags = Tags.tagsOf(r.doc);
+    if (tags.length) line.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
+    return line;
+  }
+
+  /** A row's main button: opens the draft; its title on a line of its own (DR2), then marks, words, tags and its first line. */
   function draftRowButton(r, current) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'wo-draft-select';
     if (current) btn.setAttribute('aria-current', 'true');
-    var head = draftSpan('wo-draft-select-head', '');
-    head.appendChild(draftSpan('wo-draft-select-title', r.title));
-    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
-    if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
-    btn.appendChild(head);
+    btn.appendChild(draftSpan('wo-draft-select-title', r.title));
+    btn.appendChild(draftRowLine(r));
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
-    btn.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
-    var tags = Tags.tagsOf(r.doc);
-    if (tags.length) btn.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
     btn.addEventListener('click', function () {
       switchDraft(r.id);
       if (window.innerWidth <= 960) toggleDraftsSidebar(false);
