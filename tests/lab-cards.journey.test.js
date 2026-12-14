@@ -243,7 +243,7 @@ test('in every theme, no checkbox is drawn in the browser\'s own blue: each take
 });
 
 // The owner, 14 December 2026 ("the Overflow's writing box matches its cards", slice U11c): the box
-// where a note is written before "+ Stash Card" has the cards' face, size and line height, and grows
+// where a note is written before "+ Stash card" has the cards' face, size and line height, and grows
 // with its text so the whole note shows; once the card is stashed it is back to its starting height.
 test('in light and Midnight, Overflow\'s writing box is in the cards\' face, grows with the note and shrinks back once stashed', async function () {
   var setups = [['light', IPAD, false], ['jason-midnight', IPAD, false], ['light', IPAD, true]];

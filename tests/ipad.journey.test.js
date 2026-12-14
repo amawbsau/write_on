@@ -319,7 +319,7 @@ test('the page carries the home-screen app\'s status bar style, an embedded touc
 // Slice T1 (issue #63): on an iPad, a tap on the floating selection toolbar runs the button once.
 // Each button keeps the selection by cancelling touchstart, which also cancels the tap's click.
 var TOOLBAR_TAPS = [
-  ['selAltBtn', '+ Alt makes an alternative', function (o) { return o.text === 'Walking {clears || clears} the head'; }],
+  ['selAltBtn', '+ Take makes a take', function (o) { return o.text === 'Walking {clears || clears} the head'; }],
   ['selSuggestBtn', '?? suggests alternatives', function (o) { return /^Walking \{clears \|\| [^{}]+\} the head$/.test(o.text); }],
   ['selGhostBtn', 'Ghost ghosts the selection', function (o) { return o.text === 'Walking {~~clears~~} the head'; }],
   ['selOverflowBtn', '→ Overflow sweeps it to the overflow', function (o) { return o.text === 'Walking the head' && o.swept === 1; }],

@@ -3,7 +3,7 @@
 // The Lab as three things worth a look (slice 9 of docs/reviews/2026-12-11-ui-slices.md, mockup 6),
 // in jsdom: three plain scores at the top, then the findings, most important first, each with its
 // paragraph, a plain description and its remedy (a long sentence gets a shorter take, filler is
-// ghosted, passive voice gets an active alternative, never Ghost), and each can be ignored. Trim,
+// ghosted, passive voice gets an active take, never Ghost), and each can be ignored. Trim,
 // the style guides and the craft lenses fold away below; the bars beside paragraphs get a legend;
 // the Lab button counts the findings and says so.
 var test = require('node:test');
@@ -61,13 +61,13 @@ test('the Lab opens on three plain counts, then the findings most important firs
 
   var list = cards(doc);
   assert.equal(list.length, 3);
-  assert.deepEqual(list.map(function (c) { return c.querySelector('.wo-finding-place').textContent; }), ['¶ 4', '¶ 2', '¶ 3']);
+  assert.deepEqual(list.map(function (c) { return c.querySelector('.wo-finding-place').textContent; }), ['¶ 3', '¶ 1', '¶ 2'], 'numbered from the first paragraph, the title not counted (DR4)');
   assert.match(list[0].textContent, /A very long sentence: 38 words/);
   assert.match(list[1].textContent, /Passive voice: “was written”/);
   assert.match(list[2].textContent, /Filler: “just”, “really”/);
 
   assert.ok(button(list[0], 'Try a shorter take'));
-  assert.ok(button(list[1], 'Add an active alternative'));
+  assert.ok(button(list[1], 'Add an active take'));
   assert.equal(button(list[1], 'Ghost these'), undefined, 'passive voice is never ghosted');
   assert.ok(button(list[2], 'Ghost these'));
   assert.ok(!list.some(function (c) { return c.getAttribute('data-lens') === 'echo'; }), 'Echo Radar keeps its repeats in its own list');
@@ -99,9 +99,9 @@ test('Ghost these ghosts the filler, and the finding goes', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('Add an active alternative makes the passive words an alternative and opens it', async function () {
+test('Add an active take makes the passive words a take and opens it', async function () {
   var ctx = open();
-  button(cards(ctx.doc)[1], 'Add an active alternative').click();
+  button(cards(ctx.doc)[1], 'Add an active take').click();
   assert.equal(source(ctx, 1), 'The report {was written || was written} by the committee.');
   assert.ok(!ctx.doc.getElementById('altPopover').classList.contains('wo-hidden'), 'the alternative is open to write in');
   await appDom.closeApp(ctx.dom);
@@ -208,7 +208,7 @@ test('the style guides’ findings rank into the list, with their lens and the r
   var doc = ctx.doc;
   var passive = cardFor(doc, /Passive voice/);
   assert.match(passive.textContent, /“was approved”, “was reduced”/, 'two passives in a paragraph are one card');
-  assert.ok(button(passive, 'Add an active alternative'));
+  assert.ok(button(passive, 'Add an active take'));
   assert.equal(cards(doc).filter(function (c) { return /Passive|Active Over Passive/.test(c.textContent); }).length, 1,
     'Orwell’s passives repeat nothing the Lab says');
 
@@ -217,7 +217,7 @@ test('the style guides’ findings rank into the list, with their lens and the r
   assert.equal(swap.getAttribute('data-lens'), 'style');
   assert.ok(swap.querySelector('.wo-lens-swatch.wo-lens-style'), 'with its lens’s colour');
   assert.equal(button(swap, 'Ghost it'), undefined);
-  button(swap, 'Stack as an alternative').click();
+  button(swap, 'Stack as a take').click();
   assert.match(source(ctx, 1), /\{leverage \|\| >use\}/, 'the better word is stacked as an alternative');
   await appDom.closeApp(ctx.dom);
 });
@@ -312,7 +312,7 @@ test('a draft that disagrees with itself gets one consistency card per clash, a 
   var spelling = cardFor(ctx.doc, /-ise twice, -ize once: which\?/);
   assert.ok(spelling, 'the -ise and -ize clash');
   assert.equal(spelling.getAttribute('data-lens'), 'consistency');
-  assert.match(spelling.textContent, /¶ 3/, 'at the paragraph where the draft first strays');
+  assert.match(spelling.textContent, /¶ 2/, 'at the paragraph where the draft first strays');
   assert.ok(button(spelling, 'Show me'), 'a question, never a fix');
   assert.ok(cardFor(ctx.doc, /“email” once, “e-mail” once: which\?/), 'the email and e-mail clash');
   var legend = Array.prototype.map.call(ctx.doc.querySelectorAll('#labLensLegend .wo-lens-legend-line'), function (l) { return l.getAttribute('data-lens'); });
@@ -346,7 +346,7 @@ test('a paragraph’s likely slips are one card of questions, and the draft is l
   assert.ok(card, 'the slips in the first paragraph');
   assert.equal(card.getAttribute('data-lens'), 'slips');
   assert.match(card.textContent, /“its a”: did you mean “it’s a”\?/, 'both asked on one card');
-  assert.match(card.textContent, /¶ 2/);
+  assert.match(card.textContent, /¶ 1/);
   assert.ok(button(card, 'Show me'), 'a question, never a fix');
   assert.ok(cardFor(ctx.doc, /“a apple”: did you mean “an apple”\?/), 'the next paragraph’s slip is its own card');
   var legend = Array.prototype.map.call(ctx.doc.querySelectorAll('#labLensLegend .wo-lens-legend-line'), function (l) { return l.getAttribute('data-lens'); });

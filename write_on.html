@@ -999,13 +999,6 @@ button {
   margin-bottom: 4px;
 }
 
-.wo-menu-brand {
-  margin-left: 6px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--wo-ink-soft);
-}
-
 .wo-menu-section-label {
   padding: 4px 10px;
   font-size: 11px;
@@ -1908,6 +1901,13 @@ html .wo-editable .wo-ghost::spelling-error {
 
 /* Key hints mean nothing to a finger: the full menu opened by touch leaves them out. */
 .wo-context-menu.is-touch kbd {
+  display: none;
+}
+
+/* Nor File's and Tools' keys, focus mode's Ctrl+K or the hint line under the page, by touch (DR4). */
+html[data-pointer="touch"] :is(#fileMenu, #toolsMenu) kbd,
+html[data-pointer="touch"] #minPaletteKey,
+html[data-pointer="touch"] .wo-page-footer-actions .wo-hint-inline {
   display: none;
 }
 
@@ -3908,6 +3908,7 @@ html.wo-mode-write .wo-spine-controls {
 }
 
 html.wo-mode-write .wo-ghost,
+html.wo-mode-write .wo-ghost-gap,
 html.wo-mode-write .wo-block.is-ghosted {
   display: none !important;
 }
@@ -9137,7 +9138,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <div class="wo-topbar-right">
         <div id="viewModeSwitch" class="wo-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
           <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
-          <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+          <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
           <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
         </div>
 
@@ -9154,7 +9155,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <div><strong id="statSentences">0</strong><span>Sentences</span></div>
               <div><strong id="statActiveChars">0</strong><span>Characters</span></div>
               <div><strong id="statGhostedWords">0</strong><span>Ghosted (excluded)</span></div>
-              <div><strong id="statAlternatives">0</strong><span>Open alternatives</span></div>
+              <div><strong id="statAlternatives">0</strong><span>Open takes</span></div>
             </div>
             <section class="wo-readability" aria-labelledby="readabilityTitle">
               <h3 id="readabilityTitle" class="wo-readability-title">Readability</h3>
@@ -9209,9 +9210,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
-            <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder (Spine): the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder <small class="wo-menu-brand">Spine</small></span><kbd></kbd></button>
-            <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Outline panel: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Outline panel</span></button>
-            <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud (Spoken Ear): hear the draft, sentence by sentence"><span>Read aloud <small class="wo-menu-brand">Spoken Ear</small></span><kbd></kbd></button>
+            <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder: the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder</span><kbd></kbd></button>
+            <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Paragraph notes: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Paragraph notes</span></button>
+            <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud: hear the draft, sentence by sentence"><span>Read aloud</span><kbd></kbd></button>
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
             <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
@@ -9284,7 +9285,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <span class="wo-phone-slot" data-phone-slot="draftsMenuBtn"></span>
       <button id="mobileBarOverflowBtn" class="wo-mobile-bar-btn" type="button" aria-controls="overflowDrawer">Overflow</button>
       <button id="mobileBarLabBtn" class="wo-mobile-bar-btn" type="button" aria-controls="labDrawer">Lab</button>
-      <button id="mobileFormatBtn" class="wo-mobile-bar-btn" type="button" aria-controls="selectionToolbar" title="Bold, italic, ghost or an alternative for the words at the caret">Format</button>
+      <button id="mobileFormatBtn" class="wo-mobile-bar-btn" type="button" aria-controls="selectionToolbar" title="Bold, italic, ghost or a take for the words at the caret">Format</button>
       <span class="wo-phone-slot" data-phone-slot="mobileMoreBtn"></span>
     </nav>
 
@@ -9293,7 +9294,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <!-- The view modes' switch (slices 15f and 15g): the top bar's shows only from 1280 px; from 1100 to 1279 px More's sheet is this row alone -->
       <div id="mobileViewModeSwitch" class="wo-mobile-mode-switch" role="radiogroup" aria-label="View: how much markup the page shows">
         <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
-        <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your alternatives, ghosts and takes">Edits</button>
+        <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
         <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
       </div>
       <div class="wo-mobile-group-label">Read &amp; review</div>
@@ -9403,7 +9404,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <div class="wo-find-options">
             <label><input id="findCase" type="checkbox" /> Match case</label>
             <label><input id="findWord" type="checkbox" /> Whole word</label>
-            <label><input id="findAlts" type="checkbox" /> Include alternatives</label>
+            <label><input id="findAlts" type="checkbox" /> Include takes</label>
             <label><input id="findGhosts" type="checkbox" /> Include ghosted text</label>
           </div>
         </div>
@@ -9464,7 +9465,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <button id="addParagraphBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">+ Add paragraph</button>
             <button id="starterBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page">Starter</button>
             <span class="wo-hint-inline">
-              Select text for <strong>+ Alt</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips options
+              Select text for <strong>+ Take</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips takes
             </span>
           </div>
         </div>
@@ -9512,7 +9513,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         </div>
 
         <!-- Spoken-Ear Pass Bar -->
-        <div id="earPassBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Spoken ear pass">
+        <div id="earPassBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Read-aloud pass">
           <div class="wo-walk-info">
             <strong id="earPassStatus">Ear Pass ready</strong>
             <span class="wo-walk-phrase">Press <kbd>Space</kbd> when a phrase sounds clunky to drop a stumble mark.</span>
@@ -9592,17 +9593,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <form id="overflowAddForm" class="wo-overflow-form">
           <textarea id="overflowInput" rows="2" aria-label="New Overflow card" placeholder="Write a note…" title="Enter adds the note; Shift+Enter starts a new line"></textarea>
           <div class="wo-overflow-form-actions">
-            <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">+ Stash Card</button>
+            <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">+ Stash card</button>
           </div>
         </form>
 
         <div id="overflowList" class="wo-drawer-list"></div>
 
         <div class="wo-overflow-scratch-wrap">
-          <label for="overflowScratchpad" class="wo-lab-section-title">Open Margin Notes &amp; Outline</label>
-          <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Type freeform notes, word ideas, or rough outlines here (saved with your draft)…"></textarea>
+          <label for="overflowScratchpad" class="wo-lab-section-title">Scratch notes</label>
+          <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Notes, word ideas, a rough outline: saved with this draft"></textarea>
         </div>
-        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the margin notes">· notes</button></p>
+        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the scratch notes">· notes</button></p>
       </aside>
 
       <!-- Place 3: The Lab & Editorial Desk Drawer -->
@@ -9738,7 +9739,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <label class="wo-craft-check"><input id="craftAbstractToggle" type="checkbox" /><span>Abstraction Thermometer</span></label>
               <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Semantic Echo Radar</span></label>
               <label class="wo-craft-check"><input id="craftRepeatsToggle" type="checkbox" /><span>Used often: words and phrases across the draft</span></label>
-              <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Spine View (Thesis X-Ray)</span></label>
+              <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Outline &amp; reorder</span></label>
               <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink Highlights</span></label>
             </div>
             <div id="rhythmView" class="wo-rhythm-view wo-hidden">
@@ -9760,7 +9761,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <aside id="outlineDrawer" class="wo-drawer wo-hidden" aria-labelledby="outlineTitle">
         <div class="wo-drawer-header">
           <div>
-            <h2 id="outlineTitle">Outline</h2>
+            <h2 id="outlineTitle">Paragraph notes</h2>
             <p class="wo-drawer-sub">Each paragraph’s job: its first sentence. Flags ask a question; notes stay with this draft, not its .md file.</p>
           </div>
           <button id="closeOutlineBtn" class="wo-icon-btn" type="button" title="Close the outline" aria-label="Close the outline">×</button>
@@ -9775,7 +9776,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     <!-- Floating Selection Toolbar -->
     <div id="selectionToolbar" class="wo-float-toolbar wo-hidden" role="toolbar" aria-label="Selection actions">
-      <button id="selAltBtn" class="wo-float-btn wo-float-btn-accent" type="button" title="Add inline alternatives (Ctrl+/)">+ Alt</button>
+      <button id="selAltBtn" class="wo-float-btn wo-float-btn-accent" type="button" title="Add a take (Ctrl+/)">+ Take</button>
       <button id="selSuggestBtn" class="wo-float-btn" type="button" title="Suggest phrasing variations (??)">??</button>
       <button id="selGhostBtn" class="wo-float-btn" type="button" title="Ghost selection (Ctrl+Shift+G)">Ghost</button>
       <button id="selOverflowBtn" class="wo-float-btn" type="button" title="Sweep to Overflow (Ctrl+Shift+O)">→ Overflow</button>
@@ -9796,10 +9797,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     </div>
 
     <!-- Alternative Stack Popover (Inline or Paragraph level, auto-docks left on wide screens) -->
-    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Alternatives">
+    <div id="altPopover" class="wo-popover wo-alt-popover wo-hidden" role="dialog" aria-label="Takes">
       <span class="wo-alt-pointer" aria-hidden="true"></span>
       <div class="wo-alt-tabs-row">
-        <div class="wo-alt-scope-tabs" role="tablist" aria-label="Alternative granularity">
+        <div class="wo-alt-scope-tabs" role="tablist" aria-label="Takes of a word, sentence or paragraph">
           <button id="altTabWord" class="wo-alt-tab is-active" type="button">Word</button>
           <button id="altTabSentence" class="wo-alt-tab" type="button">Sentence</button>
           <button id="altTabParagraph" class="wo-alt-tab" type="button">Paragraph</button>
@@ -9814,18 +9815,18 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </div>
       <p id="altParaHint" class="wo-alt-para-hint wo-hidden">Return adds a take · Shift+Return for a new line</p>
       <form id="altAddForm" class="wo-alt-add-form">
-        <input id="altNewInput" type="text" aria-label="New alternative wording" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
+        <input id="altNewInput" type="text" aria-label="New take" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
         <button id="altAiSuggestBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Ask for other takes (??)">?? Suggest</button>
       </form>
       <div class="wo-popover-foot wo-alt-foot">
-        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing and settle the alternative">Keep this take</button>
+        <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing and settle the choice">Keep this take</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
         <span class="wo-alt-more">
           <button id="altMoreBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for this alternative">
+          <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for these takes">
             <button id="altChordBtn" class="wo-menu-item wo-menu-item-noted" type="button" role="menuitem"><span id="altChordLabel" class="wo-menu-label">Switch with other choices…</span><span id="altChordNote" class="wo-menu-note"></span></button>
             <button id="altStashUnusedBtn" class="wo-menu-item wo-menu-item-noted" type="button" role="menuitem"><span class="wo-menu-label">Keep this, set the others aside</span><span id="altStashNote" class="wo-menu-note"></span></button>
             <button id="altClearBotBtn" class="wo-menu-item wo-hidden" type="button" role="menuitem" title="Drop the suggested takes that are not showing">Clear suggestions</button>
@@ -9844,7 +9845,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </div>
       <div class="wo-img-popover-body">
         <label class="wo-lab-section-title" for="imgCaptionInput">Caption &amp; Alt Text</label>
-        <input id="imgCaptionInput" type="text" aria-label="Image caption and alternative text" placeholder="Optional caption / alt text…" />
+        <input id="imgCaptionInput" type="text" aria-label="Image caption and alt text" placeholder="Optional caption / alt text…" />
         <div class="wo-img-width-row" aria-label="Ghost card width">
           <button class="wo-type-chip js-img-width" data-width="regular" type="button">Normal</button>
           <button class="wo-type-chip js-img-width" data-width="wide" type="button">Wide</button>
@@ -9929,7 +9930,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     <!-- Block Gutter Action Menu -->
     <div id="blockMenu" class="wo-menu wo-block-menu wo-hidden" role="menu">
-      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph Alternative</span><kbd></kbd></button>
+      <button id="blkAddAltBtn" class="wo-menu-item" type="button"><span>+ Paragraph take</span><kbd></kbd></button>
       <button id="blkFlipAltBtn" class="wo-menu-item" type="button"><span>Flip Next Take</span><kbd></kbd></button>
       <button id="blkSettleAltBtn" class="wo-menu-item" type="button"><span>Settle Paragraph Take</span></button>
       <button id="blkBlindAltBtn" class="wo-menu-item" type="button"><span>Blind A/B…</span></button>
@@ -9964,7 +9965,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
       <div id="ctxTokenSection" class="wo-ctx-section wo-hidden">
         <div id="ctxTokenLabel" class="wo-menu-section-label">Active Token</div>
-        <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open Alternative Stack…</span></button>
+        <button id="ctxEditAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Open takes…</span></button>
         <button id="ctxFlipAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Flip Next Option</span><kbd></kbd></button>
         <button id="ctxSettleAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Settle Active Option</span><kbd></kbd></button>
         <button id="ctxBlindAltBtn" class="wo-menu-item wo-hidden" type="button"><span>Blind A/B…</span></button>
@@ -9979,9 +9980,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
       <div class="wo-ctx-section">
         <div class="wo-menu-section-label">Write_On</div>
-        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Inline Alternative</span><kbd></kbd></button>
+        <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Take</span><kbd></kbd></button>
         <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest Phrasings</span></button>
-        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph Alternative</span><kbd></kbd></button>
+        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph take</span><kbd></kbd></button>
         <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost Paragraph</span><kbd></kbd></button>
         <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep to Overflow</span><kbd></kbd></button>
         <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side Note</span></button>
@@ -10586,7 +10587,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               </select>
             </div>
             <div class="wo-setting-row wo-setting-choices">
-              <span id="settingHighlightLabel" class="wo-setting-choices-label">Alternative marker</span>
+              <span id="settingHighlightLabel" class="wo-setting-choices-label">Take marker</span>
               <div id="settingHighlight" class="wo-choice-group" role="radiogroup" aria-labelledby="settingHighlightLabel"></div>
             </div>
             <div class="wo-setting-row">
@@ -10856,7 +10857,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </section>
 
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
-            <p class="wo-setting-note">Drafts are saved as you write, on this device only. A backup is one working .md file per draft, alternatives and ghosts included, in a .zip.</p>
+            <p class="wo-setting-note">Drafts are saved as you write, on this device only. A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
               <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
             </div>
@@ -18735,7 +18736,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       'Usually you hesitate over a single {word || >turn of phrase || beat}, test two openings side by side, or dim a sentence until you know whether the piece truly needs it.',
       '',
       ':::alt',
-      'Click any highlighted phrasing above—or press Alt+[ and Alt+]—to hear how each alternative lands inside the sentence without leaving your place.',
+      'In Edits, click a dotted phrase above—or press Alt+[ and Alt+]—to hear how each take lands inside the sentence without leaving your place.',
       '---',
       'Press Alt+[ or Alt+] on any underlined phrase to swap options right inside the rhythm of the page, then hit Ctrl+Enter when one finally settles.',
       ':::',
@@ -19923,13 +19924,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
     command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
     command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
-    command('overflow.extras', 'Actions', 'Overflow: new card and margin notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes' }),
+    command('overflow.extras', 'Actions', 'Overflow: new card and scratch notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes margin' }),
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
-    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { hint: 'Spine', keys: 'Mod+Shift+X' }),
+    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X' }),
     command('tools.readersReport', 'Actions', 'Reader’s report from your AI', [], { run: 'readersReport', words: 'ai comments' }),
-    command('tools.outlinePanel', 'Actions', 'Outline panel: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'spine paragraph job notes flags' }),
-    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { hint: 'Spoken Ear', keys: 'Mod+Shift+P' }),
-    command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { hint: 'Spoken Ear', words: 'read aloud listen speak caret' }),
+    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags' }),
+    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P' }),
+    command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { words: 'read aloud listen speak caret spoken ear' }),
     command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
     command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
@@ -19972,8 +19973,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
-    command('alt.inline', 'Actions', 'Add alternative', [], { run: 'inlineAlt', words: 'take option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
-    command('alt.paragraph', 'Actions', 'Add a paragraph alternative', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false, labels: ['ctxParaAltBtn', 'blkAddAltBtn'] }),
+    command('alt.inline', 'Actions', 'Add a take', [], { run: 'inlineAlt', words: 'alternative option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
+    command('alt.paragraph', 'Actions', 'Add a paragraph take', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false, labels: ['ctxParaAltBtn', 'blkAddAltBtn'] }),
     command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G', labels: ['ctxGhostBtn'] }),
     command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O', labels: ['ctxOverflowBtn'] }),
     command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false, labels: ['ctxBoldBtn', 'selBoldBtn'] }),
@@ -20497,7 +20498,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return (index + delta + count) % count;
   }
 
-  var WHERE_LABEL = { text: '', alternative: ' · in an alternative', ghost: ' · ghosted' };
+  var WHERE_LABEL = { text: '', alternative: ' · in a take', ghost: ' · ghosted' };
 
   /** "2 of 5", with where the match is; "No matches"; nothing while the query is empty. */
   function countLabel(query, matches, index) {
@@ -25406,7 +25407,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   var DESCRIBE = {
     takes: function (i) { return i.count + ' takes still open'; },
-    alts: function (i) { return plural(i.count, 'alternative', 'alternatives') + ' still open'; },
+    alts: function (i) { return plural(i.count, 'take', 'takes') + ' still open'; },
     ghosted: function () { return 'a ghosted paragraph, left out'; },
     ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
     heading: function () { return 'an empty heading'; },
@@ -25423,6 +25424,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return '¶ ' + (at + 1) + ': ' + text;
   }
 
+  /** The blocks a ¶ number counts (DR4): text paragraphs and list items, not titles, headings, rules or code. */
+  var NUMBERED = ['p', 'quote', 'ul', 'ol'];
+
+  /** The ids of the blocks that get a ¶ number, in the page's order: what describe and the Lab number by. */
+  function numbered(blocks) {
+    return blocks.filter(function (b) { return NUMBERED.indexOf(b.type || 'p') !== -1; }).map(function (b) { return b.id; });
+  }
+
   function summary(items) {
     var n = items.length;
     if (!n) return 'Nothing is still open in this draft.';
@@ -25432,6 +25441,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var WriteOnPreflight = {
     find: find,
     describe: describe,
+    numbered: numbered,
     summary: summary
   };
 
@@ -25465,12 +25475,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    */
   var REMEDIES = {
     shorter: { id: 'alternative', label: 'Try a shorter take' },
-    active: { id: 'alternative', label: 'Add an active alternative' },
+    active: { id: 'alternative', label: 'Add an active take' },
     verb: { id: 'alternative', label: 'Try a stronger verb' },
     another: { id: 'alternative', label: 'Try another take' },
     ghostAll: { id: 'ghost', label: 'Ghost these' },
     ghostOne: { id: 'ghost', label: 'Ghost it' },
-    suggestion: { id: 'suggestion', label: 'Stack as an alternative' },
+    suggestion: { id: 'suggestion', label: 'Stack as a take' },
     show: { id: 'show', label: 'Show me' }
   };
 
@@ -25878,12 +25888,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
 
-  function shownItem(f, kind, blockIds) {
+  function shownItem(f, kind, numbered) {
     var item = {
       lens: f.lens || 'lab',
       kind: f.kind,
       blockId: f.blockId,
-      paragraph: blockIds.indexOf(f.blockId) + 1,
+      paragraph: numbered.indexOf(f.blockId) + 1,
       severity: f.severity,
       matches: [f.match],
       remedy: kind.remedy
@@ -25896,7 +25906,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /** Each finding as shown, before ignoring: a grouped kind is one card per paragraph and lens. */
-  function gather(findings, blockIds) {
+  function gather(findings, numbered) {
     var shown = [];
     var groups = {};
     findings.forEach(function (f) {
@@ -25909,15 +25919,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         if (f.alsoIn) groups[group].alsoIn = (groups[group].alsoIn || []).concat(f.alsoIn);
         return;
       }
-      var item = shownItem(f, kind, blockIds);
+      var item = shownItem(f, kind, numbered);
       if (group) groups[group] = item;
       shown.push(item);
     });
     return shown;
   }
 
-  function place(f) {
-    return f.paragraph || Infinity;
+  /** Where a finding sits in the page (any block, a heading's too); last when its block has gone. */
+  function place(f, blockIds) {
+    var at = blockIds.indexOf(f.blockId);
+    return at === -1 ? Infinity : at;
   }
 
   function keyOf(f) {
@@ -25928,19 +25940,21 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /**
    * The findings worth a look, most important first, the Lab's before another lens's of the same
    * importance, then in the page's order: each with its key (what Ignore remembers), paragraph
-   * number (0 when the paragraph has gone), description and remedy. Findings whose key is in
-   * ignored are left out.
+   * number (0 when the paragraph has gone or is not numbered: numbered, Preflight.numbered's ids,
+   * counts only text paragraphs and list items, DR4; blockIds when it is not given), description
+   * and remedy. Findings whose key is in ignored are left out.
    */
-  function worthALook(findings, blockIds, ignored) {
-    return gather(findings, blockIds)
+  function worthALook(findings, blockIds, ignored, numbered) {
+    var counted = numbered || blockIds;
+    return gather(findings, counted)
       .map(function (f) {
         f.key = keyOf(f);
-        f.description = KINDS[f.kind].describe(f, blockIds);
+        f.description = KINDS[f.kind].describe(f, counted);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })
       .sort(function (a, b) {
-        return KINDS[a.kind].rank - KINDS[b.kind].rank || LENS_IDS.indexOf(a.lens) - LENS_IDS.indexOf(b.lens) || place(a) - place(b);
+        return KINDS[a.kind].rank - KINDS[b.kind].rank || LENS_IDS.indexOf(a.lens) - LENS_IDS.indexOf(b.lens) || place(a, blockIds) - place(b, blockIds);
       });
   }
 
@@ -32544,6 +32558,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
+    syncPointerMode();
     renderViewMode(mode);
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
@@ -32891,6 +32906,29 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         appendFormattedRuns(nt, tok.text);
         editable.appendChild(nt);
       }
+    }
+    Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost);
+  }
+
+  /**
+   * One space beside a ghost goes into its own span, which Write hides with the ghost (DR4), so
+   * "up front, {~~…~~} and" reads "up front, and" there. The page's text, and so the draft, is
+   * unchanged: the span is read back as the space it holds.
+   */
+  function gapBesideGhost(ghost) {
+    var prev = ghost.previousSibling;
+    var next = ghost.nextSibling;
+    var prevText = prev && prev.nodeType === 3 ? prev.nodeValue.replace(/\u200B/g, '') : '';
+    var nextSpace = next && next.nodeType === 3 && next.nodeValue.charAt(0) === ' ';
+    var gap = document.createElement('span');
+    gap.className = 'wo-ghost-gap';
+    gap.textContent = ' ';
+    if (/ $/.test(prevText) && (nextSpace || !next)) {
+      prev.nodeValue = prev.nodeValue.replace(/ (\u200B*)$/, '$1');
+      ghost.parentNode.insertBefore(gap, ghost);
+    } else if (!prevText && nextSpace) {
+      next.nodeValue = next.nodeValue.slice(1);
+      ghost.parentNode.insertBefore(gap, next);
     }
   }
 
@@ -33257,7 +33295,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * each a button that shows it.
    */
   function renderReadability(doc) {
-    var v = Readability.view(Readability.measure(bodyParagraphs(doc)), doc.blocks.map(function (b) { return b.id; }));
+    var v = Readability.view(Readability.measure(bodyParagraphs(doc)), Preflight.numbered(doc.blocks));
     el('readabilityEmpty').classList.toggle('wo-hidden', !v.empty);
     el('readabilityScores').classList.toggle('wo-hidden', v.empty);
     el('readEase').textContent = v.ease;
@@ -33708,7 +33746,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (current) btn.setAttribute('aria-current', 'true');
     var head = draftSpan('wo-draft-select-head', '');
     head.appendChild(draftSpan('wo-draft-select-title', r.title));
-    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open alternatives';
+    if (r.alternatives) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
     if (r.ghosts) head.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
     btn.appendChild(head);
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
@@ -33789,7 +33827,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         stBtn.type = 'button';
         stBtn.className = 'wo-ear-stumble-badge';
         stBtn.textContent = 'Ear!';
-        stBtn.title = 'Ear stumble — click to open phrasing alternatives';
+        stBtn.title = 'Ear stumble — click to open takes of the phrasing';
         stBtn.addEventListener('click', function (ev) {
           ev.stopPropagation();
           openBlockAltPopover(block.id, stBtn);
@@ -33975,7 +34013,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var gutterBtn = document.createElement('button');
       gutterBtn.type = 'button';
       gutterBtn.className = 'wo-gutter-btn';
-      gutterBtn.title = 'Block actions & paragraph alternatives';
+      gutterBtn.title = 'Block actions & paragraph takes';
 
       if (block.variants.length > 1) {
         gutterBtn.classList.add('has-badge', 'has-alts');
@@ -35113,6 +35151,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** Was the last touch, click or pen a finger? Before any, whether the device is a touch one. */
   function touchMode() {
     return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
+  }
+
+  /** By touch the page shows no key hints (DR4): data-pointer is "touch" or "fine", for styles.css. */
+  function syncPointerMode() {
+    document.documentElement.setAttribute('data-pointer', touchMode() ? 'touch' : 'fine');
   }
 
   /**
@@ -37023,7 +37066,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       }
       input.value = optText;
       if (around) input.size = Math.max(3, String(optText).length + 1);
-      input.setAttribute('aria-label', 'Alternative option ' + (idx + 1));
+      input.setAttribute('aria-label', 'Take ' + (idx + 1));
       input.addEventListener('focus', function () {
         activateAltOptionInPlace(idx);
       });
@@ -37664,7 +37707,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
     commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
     renderAltPopoverContent();
-    showToast('Linked chord #' + grp + ' across paired alternatives');
+    showToast('Linked chord #' + grp + ' across paired takes');
     return true;
   }
 
@@ -37683,7 +37726,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         if (firstAlt) {
           openInlineAltPopover(target.blockId, firstAlt.getAttribute('data-alt-id'), firstAlt);
         } else {
-          showToast('Highlight any word and press + Alt for word-level stacks');
+          showToast('Select any word and press + Take for its takes');
         }
       } else {
         renderAltPopoverContent();
@@ -37809,7 +37852,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         recordHistorySnapshot('Selected Blind A/B winner');
         refreshStatsAndLabIndicators();
         saveToStorage();
-        showToast('Blind A/B winner selected — alternatives retained');
+        showToast('Blind A/B winner selected — the other takes kept');
       }
       closeAccessibleModal('blindSettleModal');
       state.blindState = null;
@@ -38143,12 +38186,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               '" — connect AI in Settings or type your own'
           );
         } else {
-          showToast('No new distinct alternatives found');
+          showToast('No new distinct takes found');
         }
         return [];
       }
       showToast(
-        'Added ' + added.length + ' ' + res.source + ' alternative' + (added.length === 1 ? '' : 's')
+        'Added ' + added.length + ' ' + res.source + ' take' + (added.length === 1 ? '' : 's')
       );
       return added;
     } catch (err) {
@@ -38591,7 +38634,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (state.labOpen) renderLabDrawer();
     saveToStorage();
     if (Audio) Audio.playTick(1);
-    showToast('Stacked "' + suggestion + '" as alternative');
+    showToast('Stacked "' + suggestion + '" as a take');
     return true;
   }
 
@@ -38775,7 +38818,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       acts.className = 'wo-card-actions';
       // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
       (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-        acts.appendChild(cardButton('+ Alt: ' + syn, function () {
+        acts.appendChild(cardButton('+ Take: ' + syn, function () {
           applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
         }));
       });
@@ -39132,7 +39175,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var report = rhythmReport(doc);
     el('rhythmView').classList.toggle('wo-hidden', !report);
     if (!report) return;
-    el('rhythmSummary').textContent = Rhythm.summary(report, doc.blocks.map(function (b) { return b.id; }));
+    el('rhythmSummary').textContent = Rhythm.summary(report, Preflight.numbered(doc.blocks));
     el('rhythmLongestBtn').classList.toggle('wo-hidden', !report.longest);
   }
 
@@ -39192,7 +39235,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
-    return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored);
+    return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored, Preflight.numbered(doc.blocks));
   }
 
   /** The Lab button's tooltip: how many findings it counts, and its shortcut from the registry. */
@@ -41371,7 +41414,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     applySettingsToDom();
     if (el('craftSpineToggle')) el('craftSpineToggle').checked = state.spineView;
     renderPageBlocks();
-    showToast(state.spineView ? 'Spine View ON — opening sentences & reorder controls' : 'Spine View OFF');
+    showToast(state.spineView ? 'Outline & reorder on — opening sentences & reorder controls' : 'Outline & reorder off');
     return state.spineView;
   }
 
@@ -41517,7 +41560,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     updateEarPassUi();
     renderSingleBlock(cue.blockId);
     refreshStatsAndLabIndicators();
-    showToast('Dropped stumble tick — click Ear! badge later to open alternatives');
+    showToast('Dropped stumble tick — click Ear! badge later to open takes');
     return true;
   }
 
@@ -42049,7 +42092,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
   function renderPreflightList(listId, items, modalId) {
     var list = el(listId);
-    var ids = activeDoc().blocks.map(function (b) { return b.id; });
+    var ids = Preflight.numbered(activeDoc().blocks); // ¶ numbers as the Lab's (DR4)
     list.innerHTML = '';
     items.forEach(function (item) {
       var li = document.createElement('li');
@@ -43695,15 +43738,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
     el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxTokenLabel').textContent = altSpan ? 'Inline Alternative' : (ghostSpan ? 'Ghosted Text' : 'Active Token');
+    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted Text' : 'Active Token');
 
     // Dynamic Write_On labels
     el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
-      ? '+ Inline Alternative'
-      : (wordInfo ? '+ Alt on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph Alternative');
+      ? '+ Take'
+      : (wordInfo ? '+ Take on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph take');
     el('ctxParaAltLabel').textContent = blk.variants.length > 1
-      ? 'Paragraph Alternatives (' + (blk.activeVariant + 1) + '/' + blk.variants.length + ')…'
-      : '+ Paragraph Alternative';
+      ? 'Paragraph takes (' + (blk.activeVariant + 1) + '/' + blk.variants.length + ')…'
+      : '+ Paragraph take';
     el('ctxGhostLabel').textContent = selInfo
       ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
       : (blk.ghosted ? 'Restore Paragraph' : 'Ghost Paragraph');
@@ -46374,6 +46417,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
     document.addEventListener('pointerdown', function (ev) {
       if (ev.pointerType) state.lastPointerType = ev.pointerType;
+      syncPointerMode();
     }, true);
 
     // Selection tracking & outside click dismissal

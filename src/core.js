@@ -3232,7 +3232,7 @@
       'Usually you hesitate over a single {word || >turn of phrase || beat}, test two openings side by side, or dim a sentence until you know whether the piece truly needs it.',
       '',
       ':::alt',
-      'Click any highlighted phrasing above—or press Alt+[ and Alt+]—to hear how each alternative lands inside the sentence without leaving your place.',
+      'In Edits, click a dotted phrase above—or press Alt+[ and Alt+]—to hear how each take lands inside the sentence without leaving your place.',
       '---',
       'Press Alt+[ or Alt+] on any underlined phrase to swap options right inside the rhythm of the page, then hit Ctrl+Enter when one finally settles.',
       ':::',

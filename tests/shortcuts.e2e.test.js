@@ -229,7 +229,7 @@ test('inline alternative, Ghost, Sweep, Bold and Italic run from the registry', 
   await appDom.closeApp(ctx.dom);
 });
 
-test('the palette lists Undo, Redo, Ghost, Sweep and Add alternative, and runs them', async function () {
+test('the palette lists Undo, Redo, Ghost, Sweep and Add a take, and runs them', async function () {
   var ctx = open();
   openDraft(ctx);
   place(ctx, 'Take one');
@@ -238,7 +238,7 @@ test('the palette lists Undo, Redo, Ghost, Sweep and Add alternative, and runs t
 
   press(ctx, { key: 'k', ctrlKey: true });
   var labels = Array.prototype.map.call(ctx.doc.querySelectorAll('#paletteList .wo-palette-label'), function (n) { return n.textContent; });
-  ['Undo', 'Redo', 'Ghost the selection or paragraph', 'Sweep to Overflow', 'Add alternative'].forEach(function (label) {
+  ['Undo', 'Redo', 'Ghost the selection or paragraph', 'Sweep to Overflow', 'Add a take'].forEach(function (label) {
     assert.ok(labels.indexOf(label) !== -1, label + ' is in the palette');
   });
   ['Bold', 'Italic', 'Flip to the next take'].forEach(function (label) {

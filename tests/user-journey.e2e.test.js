@@ -323,7 +323,7 @@ test('E2E Workflow 1: Simulated user exercises inline & paragraph alternatives w
   user.typeIntoActiveEditable('This is a test of a completely fresh draft.');
   assert.equal(App.getDoc().blocks[1].variants[0], 'This is a test of a completely fresh draft.');
 
-  // Select "completely" and click "+ Alt" (which blurs editable -> #altNewInput)
+  // Select "completely" and click "+ Take" (which blurs editable -> #altNewInput)
   user.selectTextInBlock(1, 'completely');
   user.click('#selAltBtn');
   assert.ok(user.isVisible('#altPopover'));

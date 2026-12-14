@@ -80,8 +80,8 @@ test('on: a card for each word or phrase used often, its count and paragraphs, h
   tick(ctx, 'craftRepeatsToggle', true);
   assert.match(byId(ctx, 'craftRepeatsToggle').parentNode.textContent, /Used often/);
   assert.deepEqual(texts(usedOften(ctx)), [
-    '“net zero”: used 3 times, in ¶ 2, 3 and 4. Is each one needed?',
-    '“garden”: used 3 times, in ¶ 2, 3 and 4. Is each one needed?'
+    '“net zero”: used 3 times, in ¶ 1, 2 and 3. Is each one needed?',
+    '“garden”: used 3 times, in ¶ 1, 2 and 3. Is each one needed?'
   ], 'as often: the longer first');
   assert.deepEqual(buttons(usedOften(ctx)[1]), ['Show me', 'Ignore', 'Never check “garden”']);
   assert.ok(byId(ctx, 'labLensLegend').querySelector('[data-lens="repeats"]'), 'the legend names the lens');
@@ -106,7 +106,7 @@ test('Never check sets the word aside as a setting; Ignore sets the card aside',
   tick(ctx, 'craftRepeatsToggle', true);
   button(usedOften(ctx)[1], 'Never check “garden”').click();
   assert.equal(JSON.stringify(ctx.App.getState().settings.phraseNeverCheck), '["garden"]');
-  assert.deepEqual(texts(usedOften(ctx)), ['“net zero”: used 3 times, in ¶ 2, 3 and 4. Is each one needed?']);
+  assert.deepEqual(texts(usedOften(ctx)), ['“net zero”: used 3 times, in ¶ 1, 2 and 3. Is each one needed?']);
   button(usedOften(ctx)[0], 'Ignore').click();
   assert.deepEqual(usedOften(ctx), []);
 });
@@ -126,7 +126,7 @@ test('the list follows the draft: a change, another draft, and off again', funct
 });
 
 // The owner's decision of 13 December 2026: the offline synonyms stay, and nothing is shown that
-// isn't available. An Echo Radar card has a "+ Alt" chip only for a word with a synonym; ??, in the
+// isn't available. An Echo Radar card has a "+ Take" chip only for a word with a synonym; ??, in the
 // selection toolbar, the right-click menu and the takes list, is offered offline only for words the
 // offline generator has a take for, and always once an AI provider is set up.
 var SYNONYMS = [['p', 'The garden was quiet. Then the garden grew quiet again, and so on.']];
@@ -159,7 +159,7 @@ function setUpAi(ctx) {
   settings.apiKey = 'sk-offered-test';
 }
 
-test('an Echo Radar card has a “+ Alt” chip only for a word with a synonym, and Show me beside it', function () {
+test('an Echo Radar card has a “+ Take” chip only for a word with a synonym, and Show me beside it', function () {
   var ctx = open([draft('doc-a', SYNONYMS)]);
   openLab(ctx);
   var cards = Array.prototype.slice.call(byId(ctx, 'echoRadarList').querySelectorAll('.wo-finding-card'));
@@ -167,7 +167,7 @@ test('an Echo Radar card has a “+ Alt” chip only for a word with a synonym, 
   var quiet = cards.filter(function (c) { return /"quiet" repeats/.test(c.textContent); })[0];
   assert.ok(garden && quiet, cards.map(function (c) { return c.textContent; }).join(' | '));
   assert.deepEqual(buttons(garden), ['Show me'], 'no synonym for “garden”, so no chip');
-  assert.deepEqual(buttons(quiet), ['+ Alt: calm', '+ Alt: muted', '+ Alt: still', 'Show me']);
+  assert.deepEqual(buttons(quiet), ['+ Take: calm', '+ Take: muted', '+ Take: still', 'Show me']);
   button(garden, 'Show me').click();
   assert.deepEqual(pulsed(ctx), ['doc-a-b0']);
 });

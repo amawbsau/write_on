@@ -21,12 +21,12 @@
    */
   var REMEDIES = {
     shorter: { id: 'alternative', label: 'Try a shorter take' },
-    active: { id: 'alternative', label: 'Add an active alternative' },
+    active: { id: 'alternative', label: 'Add an active take' },
     verb: { id: 'alternative', label: 'Try a stronger verb' },
     another: { id: 'alternative', label: 'Try another take' },
     ghostAll: { id: 'ghost', label: 'Ghost these' },
     ghostOne: { id: 'ghost', label: 'Ghost it' },
-    suggestion: { id: 'suggestion', label: 'Stack as an alternative' },
+    suggestion: { id: 'suggestion', label: 'Stack as a take' },
     show: { id: 'show', label: 'Show me' }
   };
 
@@ -434,12 +434,12 @@
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
 
-  function shownItem(f, kind, blockIds) {
+  function shownItem(f, kind, numbered) {
     var item = {
       lens: f.lens || 'lab',
       kind: f.kind,
       blockId: f.blockId,
-      paragraph: blockIds.indexOf(f.blockId) + 1,
+      paragraph: numbered.indexOf(f.blockId) + 1,
       severity: f.severity,
       matches: [f.match],
       remedy: kind.remedy
@@ -452,7 +452,7 @@
   }
 
   /** Each finding as shown, before ignoring: a grouped kind is one card per paragraph and lens. */
-  function gather(findings, blockIds) {
+  function gather(findings, numbered) {
     var shown = [];
     var groups = {};
     findings.forEach(function (f) {
@@ -465,15 +465,17 @@
         if (f.alsoIn) groups[group].alsoIn = (groups[group].alsoIn || []).concat(f.alsoIn);
         return;
       }
-      var item = shownItem(f, kind, blockIds);
+      var item = shownItem(f, kind, numbered);
       if (group) groups[group] = item;
       shown.push(item);
     });
     return shown;
   }
 
-  function place(f) {
-    return f.paragraph || Infinity;
+  /** Where a finding sits in the page (any block, a heading's too); last when its block has gone. */
+  function place(f, blockIds) {
+    var at = blockIds.indexOf(f.blockId);
+    return at === -1 ? Infinity : at;
   }
 
   function keyOf(f) {
@@ -484,19 +486,21 @@
   /**
    * The findings worth a look, most important first, the Lab's before another lens's of the same
    * importance, then in the page's order: each with its key (what Ignore remembers), paragraph
-   * number (0 when the paragraph has gone), description and remedy. Findings whose key is in
-   * ignored are left out.
+   * number (0 when the paragraph has gone or is not numbered: numbered, Preflight.numbered's ids,
+   * counts only text paragraphs and list items, DR4; blockIds when it is not given), description
+   * and remedy. Findings whose key is in ignored are left out.
    */
-  function worthALook(findings, blockIds, ignored) {
-    return gather(findings, blockIds)
+  function worthALook(findings, blockIds, ignored, numbered) {
+    var counted = numbered || blockIds;
+    return gather(findings, counted)
       .map(function (f) {
         f.key = keyOf(f);
-        f.description = KINDS[f.kind].describe(f, blockIds);
+        f.description = KINDS[f.kind].describe(f, counted);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })
       .sort(function (a, b) {
-        return KINDS[a.kind].rank - KINDS[b.kind].rank || LENS_IDS.indexOf(a.lens) - LENS_IDS.indexOf(b.lens) || place(a) - place(b);
+        return KINDS[a.kind].rank - KINDS[b.kind].rank || LENS_IDS.indexOf(a.lens) - LENS_IDS.indexOf(b.lens) || place(a, blockIds) - place(b, blockIds);
       });
   }
 
