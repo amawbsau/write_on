@@ -51,6 +51,7 @@ var UNIT = [
   'tests/starter.test.js',
   'tests/account.test.js',
   'tests/sync.test.js',
+  'tests/shelf-sync.test.js',
   'tests/history.test.js',
   'tests/snapshots.test.js',
   'tests/outline.test.js',
@@ -89,6 +90,8 @@ var UNIT = [
   'server/test/drafts.test.js',
   'server/test/drafts-routes.test.js',
   'server/test/account-routes.test.js',
+  'server/test/shelves.test.js',
+  'server/test/shelves-routes.test.js',
   'server/test/ai-keys.test.js',
   'server/test/ai-keys-routes.test.js',
   'server/test/ai-relay.test.js',
@@ -155,6 +158,7 @@ var DOM = [
   'tests/account.e2e.test.js',
   'tests/account-settings.e2e.test.js',
   'tests/sync.e2e.test.js',
+  'tests/shelf-sync.e2e.test.js',
   'tests/history.e2e.test.js',
   'tests/ai-keys.e2e.test.js'
 ];

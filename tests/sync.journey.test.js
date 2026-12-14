@@ -2,7 +2,8 @@
 
 // Syncing drafts in real Chromium against a running server (docs/adr/0006, W4b): one person on
 // two devices (two browsers, a passkey on the laptop and a recovery code on the phone). A draft
-// written on the laptop, with its brief, reaches the phone; the phone's edit reaches the laptop;
+// written on the laptop, with its brief, reaches the phone, and so do the shelves' kept words (CM12);
+// the phone's edit and kept words reach the laptop;
 // edited on both before either syncs, both versions are kept as drafts on both devices; a draft
 // deleted on one goes from the server, and a device that still has it sends it again as new. Nothing is asked of any other origin, and the console stays
 // clean but for the server's answer to a conflict.
@@ -91,6 +92,25 @@ async function typeAtEnd(d, words) {
 }
 
 
+/** Keep the reader's words on the shelf, from the idea tools' Words tab (its button shows only with the draft's checks on). */
+async function keepWords(d, words) {
+  await d.page.evaluate(function () {
+    window.WriteOnApp.toggleLabDrawer(true);
+    document.getElementById('labIdeasBtn').click();
+    document.querySelector('[data-ideas-tab="words"]').click();
+  });
+  await d.page.evaluate(function (w) {
+    document.getElementById('wordsText').value = w;
+    document.getElementById('wordsForm').requestSubmit();
+    document.getElementById('closeIdeasBtn').click();
+    window.WriteOnApp.toggleLabDrawer(false);
+  }, words);
+}
+
+function shelf(d, name) {
+  return d.page.evaluate(function (n) { return window.WriteOnApp.getState().settings[n].slice(); }, name);
+}
+
 /** The account, as a person opens it since slice U11c: Settings and its Account tab, which holds it. */
 async function openAccountFromSettings(page) {
   if (await page.isHidden('#settingsModal')) await page.click('#settingsBtn');
@@ -98,7 +118,7 @@ async function openAccountFromSettings(page) {
   await page.waitForSelector('#settingsPanel-account:not(.wo-hidden)');
 }
 
-test('one person on two devices: drafts and their brief travel, both edits are kept, and a deletion goes', async function () {
+test('one person on two devices: drafts, their brief and the shelves travel, both edits are kept, and a deletion goes', async function () {
   var laptop = await device();
   await openAt(laptop, runInvite(env, ['--admin'], function () {}).url);
   await laptop.page.fill('#accountName', 'Writer');
@@ -113,6 +133,7 @@ test('one person on two devices: drafts and their brief travel, both edits are k
   await laptop.page.keyboard.type('Notes from the laptop.');
   await laptop.page.evaluate(function () { window.WriteOnApp.getDoc().meta.brief = { audience: 'Editors' }; });
   await laptop.page.waitForTimeout(400);
+  await keepWords(laptop, 'cold in the back bedroom');
   assert.equal(await syncNow(laptop), 'ok');
 
   // On the phone, signed in with a recovery code: the draft and its brief are there.
@@ -128,6 +149,14 @@ test('one person on two devices: drafts and their brief travel, both edits are k
   var onPhone = find(await drafts(phone), /Notes from the laptop\./);
   assert.equal(onPhone.length, 1, JSON.stringify(await drafts(phone)));
   assert.deepEqual(onPhone[0].brief, { audience: 'Editors' });
+
+  // The shelves travel too (CM12): the laptop's kept words are on the phone, the phone's reach the laptop.
+  assert.deepEqual(await shelf(phone, 'customerWords'), ['cold in the back bedroom']);
+  await keepWords(phone, 'warm feet at last');
+  assert.equal(await syncNow(phone), 'ok');
+  assert.equal(await syncNow(laptop), 'ok');
+  assert.deepEqual(await shelf(laptop, 'customerWords'), ['warm feet at last', 'cold in the back bedroom']);
+  assert.equal(await laptop.page.evaluate(function () { return window.WriteOnApp.getState().settings.aiSendShelves; }), false, 'sending them to an AI provider stays off');
 
   // The phone's edit reaches the laptop, into the open draft.
   await phone.page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, onPhone[0].id);

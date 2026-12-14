@@ -129,6 +129,28 @@ named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
 - **No plain text on disk**: a version's title, text and meta are sealed together; the database file,
   its write-ahead log and the logs never hold them.
 
+## The shelves
+
+The author's proof shelf, customer words and swipe file (issue #42, CM12;
+[ADR 0014](../docs/adr/0014-the-shelves-sync-with-an-account.md)), which the page keeps as settings,
+synced as one record per person. Both routes need a session and reach only the signed-in
+person's own record.
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/shelves` | | `{ shelves: { proofShelf, customerWords, swipeFile }, head, updatedAt }`; all three `null` before the first save |
+| `PUT /api/shelves` | `{ base, shelves }` | `{ head, updatedAt }`; or 409 `{ error: 'conflict', head }` when `base` isn't the current version (`null` before the first save), and nothing changes |
+
+`shelves` holds only those three lists (400 `bad_shelves` for anything else, pasted notes
+among them); a missing one is stored empty. Each list holds at most 100 entries, each a line of
+text or a flat record of `kind`, `text`, `source` and `note`, each up to 1,000 characters, and the
+whole is at most 1 MiB as JSON (413 `too_large`). Only the current record is kept, no history:
+the page merges another device's record with its own and saves the result on the version it
+read. It is sealed at rest under the drafts keys, bound to its owner and version, resealed by
+`rekey.js` after a rotation, in the export as `shelves` (`null` when none) and deleted with the
+account. Tests named `security: ...` in `test/shelves-routes.test.js` hold that one person never
+reads or changes another's, and that the database never holds it in plain form.
+
 ## Account and admin
 
 Every route needs a session and reaches only the signed-in person's own account; the invitation
@@ -140,7 +162,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }] }`, newest first |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null` |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
@@ -154,7 +176,7 @@ What they do, and why:
 - **The export** is written a version at a time, never held whole (a draft may be 8 MiB of text and 24 MiB of meta, with
   every version), and is never cached. It holds the text in plain form: it is the person's copy.
 - **Deleting an account** deletes the user, and with them (`ON DELETE CASCADE`) their identities,
-  recovery codes, sessions, drafts, versions and history settings; their passkeys are deleted in
+  recovery codes, sessions, drafts, versions, history settings and shelves; their passkeys are deleted in
   the same transaction (they hang off the identity's subject). Invitations they made or used are
   kept, without the name. The database overwrites deleted rows (`PRAGMA secure_delete`) and its
   write-ahead log is truncated at once, so nothing of the account is left in the live database
@@ -311,7 +333,7 @@ texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal`.
 
 ## Encryption at rest
 
-Each version's title and text are sealed with AES-256-GCM (`lib/encryption.js`) under a key from
+Each version's title and text, and each person's shelves, are sealed with AES-256-GCM (`lib/encryption.js`) under a key from
 `WRITE_ON_DRAFT_KEYS`, never from the database. Each row records the scheme (`aes-256-gcm`) and
 the key id; the sealed bytes are the 12-byte IV, the 16-byte tag and the ciphertext. The owner,
 draft and version ids are bound in as associated data, so a ciphertext copied into another row
@@ -351,7 +373,8 @@ Deploying, the nightly schedule and off-site copies are in
    `WRITE_ON_DRAFT_KEYS=k202701:<new>,k202612:<old>`. Restart the server. New versions are sealed
    under the new key; old ones still open under theirs, by the key id on each row.
 2. Reseal the old rows: `node server/rekey.js` with the same settings. It works in batches of 500,
-   each its own transaction, so it can be stopped and run again; it prints how many it resealed.
+   each its own transaction, so it can be stopped and run again; it prints how many versions and
+   sets of shelves it resealed.
 3. Once it reports none left under an older key, drop the old key from the setting and restart.
    Keep the old key with the backups made before the rotation, which still need it.
 
