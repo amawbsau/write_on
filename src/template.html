@@ -300,7 +300,13 @@
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
-        <!-- WH19: a chip per tag the drafts use; chosen chips filter the list with the search box. -->
+        <!-- WH17: the draft lists; DR2: one small switch under the search, so the list takes the height. Folders (WH18) are groups within the list. -->
+        <nav id="draftsShelves" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
+          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
+        </nav>
+        <!-- WH19: a chip per tag the drafts on the list use (DR2: one row that scrolls sideways); chosen chips filter the list with the search box. -->
         <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
         <datalist id="tagSuggestions"></datalist>
         <!-- WH18: a new folder's name; folders are groups in the list below, unfiled drafts at the top. -->
@@ -310,12 +316,6 @@
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <!-- WH17: the draft lists, one entry each. Folders (WH18) are groups within the list, separate from these. -->
-        <nav id="draftsShelves" class="wo-drafts-shelves" aria-label="Draft lists">
-          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
-        </nav>
         <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
       </aside>
 
