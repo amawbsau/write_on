@@ -74,7 +74,7 @@ test('signed in, the Account tab lists the passkeys by dates and links the expor
   await openSettings(ctx);
   var rows = Array.prototype.map.call(ctx.doc.querySelectorAll('#accountPasskeys li span'), function (s) { return s.textContent; });
   assert.equal(rows.length, 2);
-  assert.match(rows[0], /^Passkey 1: made \d{4}-\d\d-\d\d; last used/);
+  assert.match(rows[0], /^Passkey 1: made \d{1,2} [A-Z][a-z]{2} \d{4}; last used/);
   assert.match(rows[1], /^Passkey 2: .*not used yet$/);
   assert.equal($(ctx, 'accountPasskeys').textContent.indexOf('cred-'), -1, 'no passkey id is shown');
   assert.equal($(ctx, 'accountCodesLeft').textContent, '10 recovery codes left.');

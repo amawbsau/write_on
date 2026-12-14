@@ -228,10 +228,10 @@ test('the codes as text to copy, and the invitations as rows', function () {
     { id: 'e', admin: false, state: 'expired', expiresAt: at }
   ]);
   assert.deepEqual(rows, [
-    { id: 'p', label: 'Admin invitation', detail: 'waiting; expires 2026-12-20', canRevoke: true },
-    { id: 'u', label: 'Invitation', detail: 'used by Writer on 2026-12-20', canRevoke: false },
-    { id: 'n', label: 'Invitation', detail: 'used by a deleted account on 2026-12-20', canRevoke: false },
-    { id: 'e', label: 'Invitation', detail: 'expired 2026-12-20', canRevoke: true }
+    { id: 'p', label: 'Admin invitation', detail: 'waiting; expires 20 Dec 2026', canRevoke: true },
+    { id: 'u', label: 'Invitation', detail: 'used by Writer on 20 Dec 2026', canRevoke: false },
+    { id: 'n', label: 'Invitation', detail: 'used by a deleted account on 20 Dec 2026', canRevoke: false },
+    { id: 'e', label: 'Invitation', detail: 'expired 20 Dec 2026', canRevoke: true }
   ]);
   assert.deepEqual(Account.invitationRows(undefined), []);
 });
@@ -320,7 +320,7 @@ test('the account settings are read from /api/account', async function () {
   var api = Account.client(fakeFetch({ 'GET /api/account': { status: 200, json: summary } }));
   assert.deepEqual(await Account.settings(api), Object.assign({ ok: true }, summary));
   var down = Account.client(fakeFetch({ 'GET /api/account': new TypeError('offline') }));
-  assert.deepEqual(await Account.settings(down), { ok: false, message: Account.failure({ status: 0 }), signedOut: false });
+  assert.deepEqual(await Account.settings(down), { ok: false, message: Account.failure({ status: 0 }), signedOut: false, offline: true });
 });
 
 test('a 401 from any settings call says the person was signed out', async function () {
@@ -404,8 +404,8 @@ test('passkeys are listed by when they were made and last used, never by their i
   ]);
   assert.deepEqual(rows.map(function (r) { return r.id; }), ['cred-1', 'cred-2']);
   assert.equal(rows[0].label, 'Passkey 1');
-  assert.match(rows[0].detail, /^made 2026-12-1\d; last used 2026-12-1\d$/);
-  assert.match(rows[1].detail, /^made 2026-12-1\d; not used yet$/);
+  assert.match(rows[0].detail, /^made 1\d Dec 2026; last used 1\d Dec 2026$/);
+  assert.match(rows[1].detail, /^made 1\d Dec 2026; not used yet$/);
   rows.forEach(function (r) { assert.equal(r.detail.indexOf('cred'), -1); });
   assert.equal(rows[0].canRemove, true);
   assert.deepEqual(Account.passkeyRows(undefined), []);

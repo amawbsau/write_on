@@ -294,17 +294,21 @@
   }
 
   var MESSAGES = {
-    offline: 'Offline: your drafts are saved on this device and will sync when the server can be reached.',
+    offline: 'Offline. Changes are saved here and will sync when you’re back.',
     failed: 'Syncing didn’t work this time; your drafts are safe on this device and it will try again.',
     signedOut: 'You’ve been signed out, so your drafts stay on this device. Sign in again to sync them.'
   };
 
-  /** What the account says after a pass. */
-  function message(run, at) {
+  /** When the drafts last synced, beside the person's name in the account (DR3): "synced at 09:05". */
+  function syncedAt(at) {
+    return 'synced at ' + pad(at.getHours()) + ':' + pad(at.getMinutes());
+  }
+
+  /** What the account says under the name after a pass: nothing when all went well. */
+  function message(run) {
     if (run.status !== 'ok') return MESSAGES[run.status];
-    var text = 'Drafts synced at ' + pad(at.getHours()) + ':' + pad(at.getMinutes()) + '.';
-    if (run.failed > 0) text += ' ' + run.failed + ' couldn’t be saved to the server; they stay on this device.';
-    return text;
+    if (!(run.failed > 0)) return '';
+    return run.failed + (run.failed === 1 ? ' couldn’t be saved to the server; it stays on this device.' : ' couldn’t be saved to the server; they stay on this device.');
   }
 
   var WriteOnSync = {
@@ -318,7 +322,8 @@
     pass: pass,
     apply: apply,
     waiting: waiting,
-    message: message
+    message: message,
+    syncedAt: syncedAt
   };
 
   root.WriteOnSync = WriteOnSync;

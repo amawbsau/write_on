@@ -1715,7 +1715,7 @@
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
             <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
             <p class="wo-setting-note">
-              Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.
+              <span id="aiKeysNote">Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.</span>
               <strong>Overflow cards and ghosted text are never transmitted.</strong>
             </p>
             <div class="wo-setting-row">
@@ -1773,7 +1773,7 @@
               <span id="testAiStatus" class="wo-setting-status"></span>
             </div>
             <div class="wo-setting-row wo-security-note">
-              <span class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
+              <span id="aiCredentialsNote" class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
               <button id="forgetCredentialsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Forget credentials now</button>
             </div>
           </section>
@@ -1790,7 +1790,7 @@
           </section>
 
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
-            <p class="wo-setting-note">Drafts are saved as you write, on this device only. A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
+            <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
               <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
             </div>
@@ -1798,7 +1798,6 @@
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
           <section id="settingsPanel-account" class="wo-settings-group wo-account-body wo-hidden" role="tabpanel" aria-labelledby="settingsTab-account">
             <p id="settingsAccountWho" class="wo-setting-note">No one is signed in on this device.</p>
-            <p class="wo-setting-note">Your drafts stay on this device as well.</p>
             <p id="accountStatus" class="wo-account-status" role="status" aria-live="polite"></p>
 
             <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
@@ -1834,21 +1833,11 @@
             </section>
 
             <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
-              <p>Signed in as <strong id="accountUserName"></strong>.</p>
+              <p>Signed in as <strong id="accountUserName"></strong><span id="accountSyncedAt"></span></p>
               <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
               <div class="wo-account-actions">
-                <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
-              </div>
-              <div id="accountAdmin" class="wo-account-admin wo-hidden">
-                <h3>Invitations</h3>
-                <p>Invite someone with a link. It works once, for seven days.</p>
-                <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
-                <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
-                <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
-                  <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
-                  <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
-                </div>
-                <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+                <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="accountSignOutNote">Sign out</button>
+                <span id="accountSignOutNote" class="wo-setting-note">Signing out leaves your drafts on this device.</span>
               </div>
             </section>
 
@@ -1883,6 +1872,19 @@
                 </div>
               </div>
             </section>
+
+            <!-- Invitations (W4a), an admin's, after the person's own settings (DR3) -->
+            <div id="accountAdmin" class="wo-account-admin wo-hidden">
+              <h3>Invitations</h3>
+              <p>Invite someone with a link. It works once, for seven days.</p>
+              <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
+              <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
+              <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
+                <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
+                <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
+              </div>
+              <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+            </div>
           </section>
         </div>
         </div>

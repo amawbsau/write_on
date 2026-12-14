@@ -10782,7 +10782,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
             <h3>AI Suggestions (<code>??</code> &amp; The Lab)</h3>
             <p class="wo-setting-note">
-              Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.
+              <span id="aiKeysNote">Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.</span>
               <strong>Overflow cards and ghosted text are never transmitted.</strong>
             </p>
             <div class="wo-setting-row">
@@ -10840,7 +10840,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <span id="testAiStatus" class="wo-setting-status"></span>
             </div>
             <div class="wo-setting-row wo-security-note">
-              <span class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
+              <span id="aiCredentialsNote" class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
               <button id="forgetCredentialsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Forget credentials now</button>
             </div>
           </section>
@@ -10857,7 +10857,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </section>
 
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
-            <p class="wo-setting-note">Drafts are saved as you write, on this device only. A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
+            <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
               <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
             </div>
@@ -10865,7 +10865,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
           <section id="settingsPanel-account" class="wo-settings-group wo-account-body wo-hidden" role="tabpanel" aria-labelledby="settingsTab-account">
             <p id="settingsAccountWho" class="wo-setting-note">No one is signed in on this device.</p>
-            <p class="wo-setting-note">Your drafts stay on this device as well.</p>
             <p id="accountStatus" class="wo-account-status" role="status" aria-live="polite"></p>
 
             <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
@@ -10901,21 +10900,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             </section>
 
             <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
-              <p>Signed in as <strong id="accountUserName"></strong>.</p>
+              <p>Signed in as <strong id="accountUserName"></strong><span id="accountSyncedAt"></span></p>
               <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
               <div class="wo-account-actions">
-                <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out</button>
-              </div>
-              <div id="accountAdmin" class="wo-account-admin wo-hidden">
-                <h3>Invitations</h3>
-                <p>Invite someone with a link. It works once, for seven days.</p>
-                <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
-                <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
-                <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
-                  <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
-                  <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
-                </div>
-                <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+                <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="accountSignOutNote">Sign out</button>
+                <span id="accountSignOutNote" class="wo-setting-note">Signing out leaves your drafts on this device.</span>
               </div>
             </section>
 
@@ -10950,6 +10939,19 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
                 </div>
               </div>
             </section>
+
+            <!-- Invitations (W4a), an admin's, after the person's own settings (DR3) -->
+            <div id="accountAdmin" class="wo-account-admin wo-hidden">
+              <h3>Invitations</h3>
+              <p>Invite someone with a link. It works once, for seven days.</p>
+              <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
+              <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
+              <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
+                <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
+                <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
+              </div>
+              <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
+            </div>
           </section>
         </div>
         </div>
@@ -28304,13 +28306,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  /** "14 Dec 2026", as the save status writes a day (DR3). */
   function day(ms) {
     var d = new Date(ms);
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   }
 
   function invitationDetail(item) {
@@ -28338,7 +28339,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function settled(result, want) {
     var r = outcome(result, want);
-    if (!r.ok) r.signedOut = result.status === 401;
+    if (r.ok) return r;
+    r.signedOut = result.status === 401;
+    // Unreachable: the account says so once, from the sync (DR3), rather than "try again" here too.
+    if (result.status === 0) r.offline = true;
     return r;
   }
 
@@ -28827,17 +28831,21 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   var MESSAGES = {
-    offline: 'Offline: your drafts are saved on this device and will sync when the server can be reached.',
+    offline: 'Offline. Changes are saved here and will sync when you’re back.',
     failed: 'Syncing didn’t work this time; your drafts are safe on this device and it will try again.',
     signedOut: 'You’ve been signed out, so your drafts stay on this device. Sign in again to sync them.'
   };
 
-  /** What the account says after a pass. */
-  function message(run, at) {
+  /** When the drafts last synced, beside the person's name in the account (DR3): "synced at 09:05". */
+  function syncedAt(at) {
+    return 'synced at ' + pad(at.getHours()) + ':' + pad(at.getMinutes());
+  }
+
+  /** What the account says under the name after a pass: nothing when all went well. */
+  function message(run) {
     if (run.status !== 'ok') return MESSAGES[run.status];
-    var text = 'Drafts synced at ' + pad(at.getHours()) + ':' + pad(at.getMinutes()) + '.';
-    if (run.failed > 0) text += ' ' + run.failed + ' couldn’t be saved to the server; they stay on this device.';
-    return text;
+    if (!(run.failed > 0)) return '';
+    return run.failed + (run.failed === 1 ? ' couldn’t be saved to the server; it stays on this device.' : ' couldn’t be saved to the server; they stay on this device.');
   }
 
   var WriteOnSync = {
@@ -28851,7 +28859,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     pass: pass,
     apply: apply,
     waiting: waiting,
-    message: message
+    message: message,
+    syncedAt: syncedAt
   };
 
   root.WriteOnSync = WriteOnSync;
@@ -30413,6 +30422,66 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   root.WriteOnAiKeys = WriteOnAiKeys;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnAiKeys;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On storage words
+ * Where drafts and keys are kept, said truly for each way the app runs (slice DR3, issue #21;
+ * the design review's findings 1 and 10). Opened as a file, as the iPad's build or in the desktop
+ * app, drafts stay on the device and keys in the tab. On the hosted app (ADR 0006), signed in,
+ * drafts sync to the account, and a key may be kept on the server, encrypted, and used from there
+ * (decision 7). Pure: the page passes in { hosted, signedIn, keptKey, provider } and shows the words.
+ */
+(function (root) {
+  'use strict';
+
+  var DRAFTS = {
+    device: 'Drafts are saved as you write, on this device only.',
+    signedOut: 'Drafts are saved as you write, on this device. Sign in to keep them on your account too.',
+    signedIn: 'Drafts are saved as you write, on this device and on your account, and sync between your devices.'
+  };
+
+  var OFFLINE = {
+    alone: 'Works 100% offline with built-in rules by default.',
+    withProvider: 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it.'
+  };
+
+  var KEYS = {
+    tab: 'Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.',
+    server: 'A key you type is kept for this tab only, unless you choose Keep key on server: then it is kept there, encrypted, and used from the server, never sent back to this page.'
+  };
+
+  var CREDENTIALS = {
+    tab: 'Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.',
+    server: 'Closing this tab forgets the API, Ghost and LinkedIn secrets typed here. A key kept on the server stays there until you delete it.',
+    kept: 'Closing this tab forgets the Ghost and LinkedIn secrets and any key typed here. Your key kept on the server stays there, encrypted, until you delete it.'
+  };
+
+  function credentials(ctx) {
+    return ctx.keptKey ? CREDENTIALS.kept : CREDENTIALS.server;
+  }
+
+  /** { drafts, keys, credentials }: the Drafts tab's line, the AI tab's opening note and its note on secrets. */
+  function words(context) {
+    var ctx = context || {};
+    var account = Boolean(ctx.hosted && ctx.signedIn);
+    var drafts = DRAFTS.device;
+    if (ctx.hosted) drafts = account ? DRAFTS.signedIn : DRAFTS.signedOut;
+    var offline = ctx.provider && ctx.provider !== 'none' ? OFFLINE.withProvider : OFFLINE.alone;
+    return {
+      drafts: drafts,
+      keys: offline + ' ' + (account ? KEYS.server : KEYS.tab),
+      credentials: account ? credentials(ctx) : CREDENTIALS.tab
+    };
+  }
+
+  var WriteOnStorageWords = { words: words };
+
+  root.WriteOnStorageWords = WriteOnStorageWords;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnStorageWords;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -46602,15 +46671,21 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       el(id).classList.toggle('wo-hidden', !account.hosted);
     });
     el('settingsAccountWho').textContent = Account.button(account.user).who;
-    el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user));
+    showAccountWho();
     renderServerHistoryButton();
     renderAiKeysForAccount();
     renderPdfForAccount();
   }
 
+  /** "No one is signed in" leads the tab only while that is what it is: an invitation leads with its welcome (DR3). */
+  function showAccountWho() {
+    el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user) || account.view === 'register');
+  }
+
   /** One view at a time; the account settings show with the signed-in view (data-account-with, U11c) and load as it shows. */
   function showAccountView(view) {
     account.view = view;
+    showAccountWho();
     Array.prototype.forEach.call(document.querySelectorAll('[data-account-view], [data-account-with]'), function (section) {
       var of = section.getAttribute('data-account-view') || section.getAttribute('data-account-with');
       section.classList.toggle('wo-hidden', of !== view);
@@ -46834,6 +46909,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function loadAccountSettings() {
     return Account.settings(account.api).then(function (r) {
+      if (r.offline) {
+        showSyncStatus(Sync.message({ status: 'offline' })); // one line, the sync's own (DR3)
+        return false;
+      }
       if (!r.ok) return settingsFailed(r);
       renderPasskeys(r.passkeys);
       el('accountCodesLeft').textContent = Account.codesLeftText(r.recoveryCodesLeft);
@@ -47043,8 +47122,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return doc;
   }
 
-  function showSyncStatus(text) {
+  /**
+   * The account's sync, under the name: what needs saying, or nothing; and when it last synced,
+   * beside the name ("Signed in as Writer · synced at 04:43", DR3), kept while a pass fails.
+   */
+  function showSyncStatus(text, syncedAt) {
     el('accountSyncStatus').textContent = text;
+    if (syncedAt !== undefined) el('accountSyncedAt').textContent = syncedAt ? ' · ' + syncedAt : '';
   }
 
   /** What the last pass asks of the writer, for the save status (slice U1): null while signed out by hand or not syncing. */
@@ -47077,7 +47161,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var book = syncBooks()[account.user.id];
     var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
     keepSyncBooks();
-    showSyncStatus(Sync.message(run, new Date()));
+    showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
     if (applied.touched.length || applied.dropped.length) {
       state.docs = applied.docs;
       applied.dropped.forEach(function (id) {
@@ -47173,7 +47257,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     sync.every = null;
     window.removeEventListener('online', syncNow);
     window.removeEventListener('focus', syncWhenBack);
-    showSyncStatus('');
+    showSyncStatus('', '');
   }
 
   /** A draft deleted here goes from the server too, now or at the next pass. */
@@ -47433,6 +47517,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   var AiKeys = globalThis.WriteOnAiKeys;
   var aiKeys = { userId: null, keys: [] };
+  var StorageWords = globalThis.WriteOnStorageWords;
 
   /** Is the chosen provider's key kept on the server, for the person signed in here? */
   function aiRelayed() {
@@ -47458,7 +47543,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return promise;
   }
 
+  /** Where drafts and keys are kept, in words true for how the app runs now (DR3, src/storage-words.js). */
+  function renderStorageWords() {
+    var prov = state.settings.provider;
+    var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov });
+    el('settingsDraftsWhere').textContent = words.drafts;
+    el('aiKeysNote').textContent = words.keys;
+    el('aiCredentialsNote').textContent = words.credentials;
+  }
+
   function renderStoredAiKeys() {
+    renderStorageWords();
     var prov = state.settings.provider;
     var shown = Boolean(account.hosted && account.user) && AiKeys.storable(prov);
     el('aiStoredRow').classList.toggle('wo-hidden', !shown);

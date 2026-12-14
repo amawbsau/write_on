@@ -62,6 +62,7 @@ var UNIT = [
   'tests/latex-bundle.test.js',
   'tests/ai-options.test.js',
   'tests/ai-keys.test.js',
+  'tests/storage-words.test.js',
   'tests/electron-navigation.test.js',
   'tests/window-options.test.js',
   'tests/architecture.test.js',
@@ -165,6 +166,7 @@ var DOM = [
   'tests/shelf-sync.e2e.test.js',
   'tests/history.e2e.test.js',
   'tests/ai-keys.e2e.test.js',
+  'tests/storage-words.e2e.test.js',
   'tests/one-name.e2e.test.js'
 ];
 
