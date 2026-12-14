@@ -1583,6 +1583,7 @@
       // ignore
     }
     applySettingsToDom();
+    noteAiChoice(); // the hosted app, signed in: the provider and model go to the account (W11)
   }
 
   var VALID_THEMES = ['system', 'light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
@@ -17010,6 +17011,7 @@
 
   function renderStoredAiKeys() {
     renderStorageWords();
+    renderAiAccountNote();
     var prov = state.settings.provider;
     var shown = Boolean(account.hosted && account.user) && AiKeys.storable(prov);
     el('aiStoredRow').classList.toggle('wo-hidden', !shown);
@@ -17045,16 +17047,102 @@
     syncSettingsModalFields();
   }
 
-  /** Follows sign-in and sign-out (from renderAccountButton): the kept keys are loaded or forgotten. */
+  /** Follows sign-in and sign-out (from renderAccountButton): the account's AI choice and kept keys are loaded or forgotten. */
   function renderAiKeysForAccount() {
     if (account.hosted) withoutOllama();
     var userId = account.user ? account.user.id : null;
     if (userId === aiKeys.userId) return renderStoredAiKeys();
     aiKeys.userId = userId;
     aiKeys.keys = [];
+    forgetAiChoice(userId);
     renderStoredAiKeys();
     applySettingsToDom();
-    if (userId) aiKeysWork(loadStoredAiKeys());
+    if (userId) aiKeysWork(loadAiChoice(userId).then(function () { return account.user ? loadStoredAiKeys() : false; }));
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: the AI choice follows the account (issue #23, W11; docs/adr/0016; logic in
+   * src/ai-choice.js). Signed in, the provider and model chosen in Settings, AI are kept with the
+   * account, and every device signed in to it follows them, so a key kept on the server is used on
+   * each without choosing the provider again. At sign-in the account's choice is applied here (or,
+   * when it has none, this device's is sent up); a change made here is sent a moment later. Never a
+   * key. A failure says so quietly and keeps this device's choice. Signed out, opened as a file, as
+   * the desktop app or the iPad's build, nothing here runs and nothing is fetched.
+   * ------------------------------------------------------------------------*/
+
+  var AiChoice = globalThis.WriteOnAiChoice;
+  var AI_CHOICE_SEND_MS = 1000;
+  var aiChoice = { userId: null, loaded: false, known: null, timer: null, note: '' };
+
+  /** Is this device following the signed-in account's AI choice (read from it already)? */
+  function aiChoiceFollowed() {
+    return Boolean(account && account.user) && aiChoice.loaded && aiChoice.userId === account.user.id;
+  }
+
+  function forgetAiChoice(userId) {
+    clearTimeout(aiChoice.timer);
+    aiChoice.userId = userId;
+    aiChoice.loaded = false;
+    aiChoice.known = null;
+    aiChoice.timer = null;
+    aiChoice.note = '';
+  }
+
+  /** Under the provider: why the choice wasn't kept, or, while this device uses no provider with a kept key, which ones have one. */
+  function renderAiAccountNote() {
+    var signedIn = Boolean(account.hosted && account.user);
+    var keysLine = AiKeys.storable(state.settings.provider) ? '' : AiKeys.keptText(aiKeys.keys);
+    var text = signedIn ? aiChoice.note || keysLine : '';
+    el('aiAccountNote').textContent = text;
+    el('aiAccountNote').classList.toggle('wo-hidden', !text);
+  }
+
+  function aiChoiceFailed(result) {
+    if (result.signedOut) aiSignedOut();
+    aiChoice.note = result.message;
+    renderAiAccountNote();
+    return false;
+  }
+
+  function applyAiChoice(choice) {
+    state.settings.provider = choice.provider;
+    state.settings.model = choice.model;
+    saveSettings();
+    syncSettingsModalFields();
+  }
+
+  function loadAiChoice(userId) {
+    return AiChoice.read(account.api).then(function (r) {
+      if (aiChoice.userId !== userId) return false;
+      if (!r.ok) return aiChoiceFailed(r);
+      aiChoice.loaded = true;
+      aiChoice.known = r.choice;
+      var step = AiChoice.atSignIn(r.choice, AiChoice.of(state.settings));
+      if (step.apply) applyAiChoice(step.apply);
+      return step.send ? sendAiChoice() : true;
+    });
+  }
+
+  /** Sends this device's provider and model to the account, unless the account already holds them. */
+  function sendAiChoice() {
+    aiChoice.timer = null;
+    var choice = AiChoice.of(state.settings);
+    if (!aiChoiceFollowed() || !choice || AiChoice.same(choice, aiChoice.known)) return Promise.resolve(false);
+    state.aiChoiceSent = AiChoice.save(account.api, choice).then(function (r) {
+      if (!r.ok) return aiChoiceFailed(r);
+      aiChoice.known = r.choice;
+      aiChoice.note = '';
+      renderAiAccountNote();
+      return true;
+    });
+    return state.aiChoiceSent;
+  }
+
+  /** From saveSettings: a provider or model changed here while following the account is sent a moment later. */
+  function noteAiChoice() {
+    if (!aiChoice || !aiChoiceFollowed() || AiChoice.same(AiChoice.of(state.settings), aiChoice.known)) return;
+    clearTimeout(aiChoice.timer);
+    aiChoice.timer = setTimeout(sendAiChoice, AI_CHOICE_SEND_MS);
   }
 
   function storeAiKey() {

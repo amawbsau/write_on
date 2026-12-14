@@ -78,6 +78,7 @@ var LOGIC_MODULES = {
   'src/readers-report.js': [],
   'src/ai-options.js': [],
   'src/ai-keys.js': [], // the API client is passed in (the hosted app's stored AI keys and relay, ADR 0006)
+  'src/ai-choice.js': [], // the API client is passed in (the AI choice kept with the account, ADR 0016)
   'src/storage-words.js': [],
   'src/tour.js': [],
   'src/tutorial.js': [],

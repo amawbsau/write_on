@@ -6,7 +6,9 @@
 // which calls the provider (a stand-in here: the server's outbound fetch is stubbed, so nothing
 // leaves the machine) with the key, while no response to the page carries it and the page's storage
 // never holds it. Deleting it says so. At a phone's width the row fits. Nothing is asked of any
-// other origin and the console stays clean. The key is a stand-in made per run.
+// other origin and the console stays clean. The AI choice follows the account (W11, ADR 0016): a
+// second device signed in to the same account uses Anthropic and the kept key without choosing them.
+// The key is a stand-in made per run.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -127,4 +129,81 @@ test('signed in, a key kept on the server is used through the relay and never co
   assert.deepEqual(problems, []);
   assert.deepEqual(elsewhere, []);
   await context.close();
+});
+
+/** A device: a browser context with its own virtual passkey, watching for errors and other origins. */
+async function device() {
+  var context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  var page = await context.newPage();
+  var seen = { problems: [], elsewhere: [] };
+  page.on('pageerror', function (err) { seen.problems.push(err.message); });
+  page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
+  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
+  var cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
+  });
+  return { context: context, page: page, seen: seen };
+}
+
+test('the AI choice follows the account (W11): Anthropic and its kept key chosen on one device, another uses them through the relay', async function () {
+  var key = 'test-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var laptop = await device();
+  await laptop.page.goto(runInvite(env, [], function () {}).url);
+  await laptop.page.waitForSelector('.wo-editable');
+  await laptop.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
+  await laptop.page.fill('#accountName', 'Second writer');
+  await laptop.page.click('#accountRegisterBtn');
+  await laptop.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
+  var codes = await laptop.page.$$eval('#accountCodesList li', function (items) { return items.map(function (li) { return li.textContent; }); });
+  await laptop.page.click('#accountCodesDoneBtn');
+  await laptop.page.click('#settingsTab-ai');
+  await laptop.page.selectOption('#settingProvider', 'anthropic');
+  await laptop.page.fill('#settingApiKey', key);
+  await laptop.page.click('#aiStoreKeyBtn');
+  await laptop.page.waitForFunction(function () { return /kept on Write_On’s server, encrypted\. AI calls/.test(document.getElementById('aiStoredStatus').textContent); });
+  // The choice reaches the account a moment after it is made.
+  var kept = null;
+  for (var tries = 0; tries < 50 && !(kept && kept.provider === 'anthropic'); tries += 1) {
+    await laptop.page.waitForTimeout(100);
+    kept = await laptop.page.evaluate(function () { return fetch('/api/settings/ai').then(function (r) { return r.json(); }); });
+  }
+  assert.equal(kept.provider, 'anthropic');
+
+  // Another device, signed in with a recovery code: it starts on Offline and follows the account.
+  var phone = await device();
+  await phone.page.goto(origin + '/');
+  await phone.page.waitForSelector('.wo-editable');
+  await phone.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
+  assert.equal(await phone.page.evaluate(function () { return window.WriteOnApp.getState().settings.provider; }), 'none');
+  await phone.page.click('#settingsBtn');
+  await phone.page.click('#settingsTab-account');
+  await phone.page.click('.wo-account-recover summary');
+  await phone.page.fill('#accountRecoveryCode', codes[0]);
+  await phone.page.click('#accountRecoverBtn');
+  await phone.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
+  await phone.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.provider === 'anthropic'; });
+  await phone.page.evaluate(function () { return window.WriteOnApp.getState().aiKeysReady; });
+  await phone.page.click('#settingsTab-ai');
+  assert.equal(await phone.page.inputValue('#settingProvider'), 'anthropic');
+  assert.match(await phone.page.textContent('#aiStoredStatus'), /An? Anthropic key is kept/);
+  assert.equal(await phone.page.inputValue('#settingApiKey'), '', 'no key on this device');
+  await phone.page.click('#closeSettingsBtn');
+
+  // The Lab's reader's report goes through the relay with the kept key.
+  var before = outbound.length;
+  await phone.page.click('.wo-editable >> nth=-1');
+  await phone.page.keyboard.type('A paragraph for the reader to read.');
+  await phone.page.evaluate(function () { return window.WriteOnApp.askReadersReport(); });
+  assert.equal(outbound.length, before + 1);
+  assert.equal(outbound[before].url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(outbound[before].headers['x-api-key'], key, 'the server used the key kept from the other device');
+
+  [laptop, phone].forEach(function (d) {
+    assert.deepEqual(d.seen.problems, []);
+    assert.deepEqual(d.seen.elsewhere, []);
+  });
+  await laptop.context.close();
+  await phone.context.close();
 });

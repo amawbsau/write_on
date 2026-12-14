@@ -10,6 +10,8 @@ server/invite.js
 server/lib/account-routes.js
 server/lib/account.js
 server/lib/accounts.js
+server/lib/ai-choice-routes.js
+server/lib/ai-choice.js
 server/lib/ai-keys-routes.js
 server/lib/ai-keys.js
 server/lib/ai-relay-routes.js
@@ -44,6 +46,7 @@ server/pdf-worker.js
 server/rekey.js
 server/restore.js
 src/account.js
+src/ai-choice.js
 src/ai-keys.js
 src/ai-options.js
 src/alternatives.js

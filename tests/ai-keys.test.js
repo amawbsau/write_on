@@ -218,3 +218,12 @@ test('through the relay, the models are listed with the page’s own parsing', a
   var models = await Core.fetchProviderModels({ provider: 'openai', apiKey: AiKeys.STORED }, AiKeys.transport(api));
   assert.deepEqual(models, [{ id: 'gpt-4o', label: 'gpt-4o' }]);
 });
+
+test('the line that names the providers with a key kept on the account, shown while this device uses none of them', function () {
+  assert.equal(AiKeys.keptText([]), '');
+  assert.equal(AiKeys.keptText(null), '');
+  assert.equal(AiKeys.keptText([{ provider: 'anthropic', savedAt: 1 }]), 'Kept on your account: an Anthropic key. Choose Anthropic above to use it.');
+  assert.equal(AiKeys.keptText([{ provider: 'gemini', savedAt: 1 }]), 'Kept on your account: a Gemini key. Choose Gemini above to use it.');
+  assert.equal(AiKeys.keptText([{ provider: 'anthropic', savedAt: 1 }, { provider: 'openai', savedAt: 2 }]),
+    'Kept on your account: Anthropic and OpenAI keys. Choose one of them above to use its key.');
+});
