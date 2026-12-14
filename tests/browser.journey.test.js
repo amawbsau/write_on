@@ -3709,7 +3709,7 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
 // Slice U7, Safari: a button with no colour of the page's own is drawn in the browser's (white on
 // Safari's dark themes, where Chromium showed the theme's ink). A rule that matches every button
 // with no weight at all, added first, is what the browser's own default would be: no button may
-// keep it. The colours chosen on purpose stay: the accent buttons' white, Midnight blue's muted top bar.
+// keep it. The colours chosen on purpose stay: the ink on the accent buttons, Midnight blue's muted top bar.
 test('every button takes its text colour from the theme, in every theme, keeping the accent and the top bar\'s own', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
@@ -3749,6 +3749,7 @@ test('every button takes its text colour from the theme, in every theme, keeping
           inDrawer: plainButtonIn(document.getElementById('labDrawer') || document.querySelector('.wo-drawer')),
           inPopover: plainButtonIn(document.getElementById('altPopover')),
           accent: accent.map(function (b) { return getComputedStyle(b).color; }),
+          onAccent: ink('--wo-on-accent'),
           topbar: Array.prototype.map.call(document.querySelectorAll('.wo-topbar .wo-btn:not(.wo-btn-accent):not(.wo-btn-publish):not(.is-active)'), function (b) { return getComputedStyle(b).color; })
         };
       });
@@ -3756,7 +3757,8 @@ test('every button takes its text colour from the theme, in every theme, keeping
       assert.deepEqual(look.unset, [], theme + ': buttons left to the browser\'s own text colour');
       assert.equal(look.inDrawer, look.ink, theme + ': a plain button in a drawer is in the theme\'s ink');
       assert.equal(look.inPopover, look.ink, theme + ': a plain button in a popover is in the theme\'s ink');
-      assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === 'rgb(255, 255, 255)'; }), theme + ': accent buttons keep their white: ' + look.accent.join(', '));
+      // Slice DR8: the theme's own ink on the accent (white in light and Gwilym light, the paper in the dark themes).
+      assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === look.onAccent; }), theme + ': accent buttons in the ink on the accent, ' + look.onAccent + ': ' + look.accent.join(', '));
       if (theme === 'jason-midnight') {
         // Slice U11a: the top bar's quiet buttons in the lighter muted ink, about 6:1 (File reads as Tools).
         assert.ok(look.topbar.length > 0 && look.topbar.every(function (c) { return c === 'rgb(149, 140, 150)'; }), theme + ': the top bar\'s buttons keep one muted ink: ' + look.topbar.join(', '));
@@ -3827,6 +3829,7 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
           outline: Array.prototype.map.call(outline, read),
           ghost: Array.prototype.map.call(ghost, read),
           accent: Array.prototype.map.call(accent, function (b) { return getComputedStyle(b).color; }),
+          onAccent: ink('--wo-on-accent'),
           ring: focused && focused.matches('.wo-btn') ? getComputedStyle(focused).outlineStyle + ' ' + getComputedStyle(focused).outlineWidth : 'no button focused'
         };
       });
@@ -3850,7 +3853,8 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
           assert.notEqual(b.border, 'rgba(0, 0, 0, 0)', theme + ': and their outline');
         });
       }
-      assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === 'rgb(255, 255, 255)'; }), theme + ': accent buttons keep their white: ' + look.accent.join(', '));
+      // Slice DR8: the theme's own ink on the accent (white in light and Gwilym light, the paper in the dark themes).
+      assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === look.onAccent; }), theme + ': accent buttons in the ink on the accent, ' + look.onAccent + ': ' + look.accent.join(', '));
       assert.equal(look.ring, 'solid 2px', theme + ': the keyboard\'s focus ring shows');
       assert.deepEqual(app.errors, []);
     } finally {

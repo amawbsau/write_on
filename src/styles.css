@@ -14,13 +14,20 @@
   --wo-border: #e2ddd4;
   --wo-border-strong: #cfc8bc;
   --wo-ink: #1c1b18;
-  --wo-ink-muted: #6e6a63;
+  --wo-ink-muted: #67635c;
   --wo-ink-soft: #625d55;
   --wo-ghost-ink: rgba(28, 27, 24, 0.22);
   --wo-accent: #c86d1f;
   /* The accent as text on the light chrome, at 4.5:1 or more (slice U11a); other themes' accent reads as it is. */
   --wo-accent-ink: #a5540e;
   --wo-accent-hover: #ae5b15;
+  /* Slice DR8: a filled accent button's fill, its hover and the ink on it, at 4.5:1 or more in every theme
+   * (light keeps white words on a slightly deeper fill; the dark themes put their paper on the accent);
+   * and the accent as a small label (a count, a ¶, a tab) on its own wash, at 4.5:1 or more. */
+  --wo-accent-fill: #ae5b15;
+  --wo-accent-fill-hover: #974c0f;
+  --wo-on-accent: #ffffff;
+  --wo-accent-label: #8f4709;
   --wo-accent-dotted: rgba(200, 109, 31, 0.50);
   --wo-accent-wash: rgba(200, 109, 31, 0.09);
   --wo-accent-wash-strong: rgba(200, 109, 31, 0.16);
@@ -60,6 +67,11 @@ html[data-theme="dark"] {
   --wo-accent: #e58e3c;
   --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #f09e50;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #161513;
+  --wo-accent-label: var(--wo-accent);
+  --wo-danger-label: #e97f71;
   --wo-accent-dotted: rgba(229, 142, 60, 0.52);
   --wo-accent-wash: rgba(229, 142, 60, 0.14);
   --wo-accent-wash-strong: rgba(229, 142, 60, 0.24);
@@ -93,6 +105,10 @@ html[data-theme="gwilym-light"] {
   --wo-accent: #b22d2a;
   --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #922320;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #ffffff;
+  --wo-accent-label: var(--wo-accent);
   --wo-accent-dotted: rgba(178, 45, 42, 0.50);
   --wo-accent-wash: rgba(178, 45, 42, 0.08);
   --wo-accent-wash-strong: rgba(178, 45, 42, 0.16);
@@ -124,6 +140,10 @@ html[data-theme="gwilym-dark"] {
   --wo-accent: #d17f7d;
   --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #df9290;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #161614;
+  --wo-accent-label: #e3a3a1;
   --wo-accent-dotted: rgba(209, 127, 125, 0.55);
   --wo-accent-wash: rgba(209, 127, 125, 0.14);
   --wo-accent-wash-strong: rgba(209, 127, 125, 0.24);
@@ -152,14 +172,20 @@ html[data-theme="jason-midnight"] {
   --wo-border-strong: #2a2c42;
   --wo-ink: #ecc8b7;
   --wo-heading-ink: #f3ccbd;
-  --wo-ink-muted: #79707a;
-  --wo-ink-soft: #79707a;
+  /* Slice DR8: L1's lighter muted ink (#958c96, first used inside Settings) for the whole theme, so its
+   * small counts and labels read at 4.5:1 on the chrome, the popovers and a hovered row. */
+  --wo-ink-muted: #958c96;
+  --wo-ink-soft: #958c96;
   --wo-ink-faint: #26293b;
   --wo-ink-dimmed: #534c57;
   --wo-ghost-ink: rgba(236, 200, 183, 0.32);
   --wo-accent: #7f79cf;
   --wo-accent-ink: var(--wo-accent);
   --wo-accent-hover: #9a95e0;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #070a1e;
+  --wo-accent-label: #9a95e0;
   --wo-accent-dotted: #4b4a8a;
   --wo-accent-wash: rgba(127, 121, 207, 0.14);
   --wo-accent-wash-strong: rgba(127, 121, 207, 0.24);
@@ -659,13 +685,13 @@ button {
 }
 
 .wo-btn-accent {
-  background: var(--wo-accent);
-  color: #ffffff;
+  background: var(--wo-accent-fill);
+  color: var(--wo-on-accent);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .wo-btn-accent:hover {
-    background: var(--wo-accent-hover);
+    background: var(--wo-accent-fill-hover);
   }
 }
 
@@ -714,7 +740,7 @@ button {
   font-size: 11px;
   font-weight: 700;
   background: var(--wo-accent-wash-strong);
-  color: var(--wo-accent);
+  color: var(--wo-accent-label);
 }
 
 .wo-badge-muted {
@@ -997,12 +1023,13 @@ button {
 }
 
 .wo-draft-mark-alt {
-  color: var(--wo-accent);
+  color: var(--wo-accent-label);
   border-color: var(--wo-accent);
 }
 
+/* Ghosts told apart by a dashed edge, not by fading the word (slice DR8). */
 .wo-draft-mark-ghost {
-  opacity: 0.7;
+  border-style: dashed;
 }
 
 .wo-drafts-backup {
@@ -2605,13 +2632,14 @@ input[type="checkbox"] {
   border-radius: 4px;
   margin-bottom: 4px;
   background: var(--wo-warn-wash);
-  color: var(--wo-accent);
+  color: var(--wo-accent-label);
 }
 
 .wo-finding-kind.is-high,
 .wo-finding-place.is-high {
   background: var(--wo-danger-wash);
-  color: var(--wo-danger);
+  /* Slice DR8: Dark's danger as a small label on its wash, at 4.5:1; other themes' danger reads as it is. */
+  color: var(--wo-danger-label, var(--wo-danger));
 }
 
 /* Floating Selection Toolbar */
@@ -2659,13 +2687,13 @@ input[type="checkbox"] {
 }
 
 .wo-float-btn-accent {
-  background: var(--wo-accent);
-  color: #ffffff;
+  background: var(--wo-accent-fill);
+  color: var(--wo-on-accent);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .wo-float-btn-accent:hover {
-    background: var(--wo-accent-hover);
+    background: var(--wo-accent-fill-hover);
   }
 }
 
@@ -3746,7 +3774,12 @@ html.wo-look-windows :focus-visible {
 }
 
 html.wo-look-windows .wo-btn-accent {
-  background: var(--wo-system-accent, var(--wo-accent));
+  background: var(--wo-system-accent, var(--wo-accent-fill));
+}
+
+/* Windows' own accent is a deep colour drawn with white words, whatever the theme. */
+html.wo-look-windows[style*="--wo-system-accent"] .wo-btn-accent {
+  color: #ffffff;
 }
 
 /* Windows draws its caption buttons over the toolbar's end, which is where the window drags from. */
@@ -3921,7 +3954,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
 }
 
 .wo-alt-tab.is-active {
-  color: var(--wo-heading-ink, var(--wo-accent));
+  color: var(--wo-heading-ink, var(--wo-accent-label));
   background: var(--wo-accent-wash);
 }
 
@@ -4048,7 +4081,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
 
 .wo-guide-chip.is-active {
   border-color: var(--wo-accent);
-  color: var(--wo-accent);
+  color: var(--wo-accent-label);
   background: var(--wo-accent-wash);
 }
 
@@ -6211,8 +6244,10 @@ html[data-theme="jason-midnight"] .wo-title-input {
   border-color: transparent;
 }
 
+/* The logo stays as quiet as the bar's icons (the owner, 13 December): the theme's first muted ink,
+ * kept here when DR8 raised the theme's muted ink for its words. */
 html[data-theme="jason-midnight"] .wo-brand {
-  color: var(--wo-ink-muted);
+  color: #79707a;
 }
 
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
