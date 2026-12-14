@@ -1,0 +1,87 @@
+/*
+ * Write_On goals sync
+ * Goals & habits follow the account (issue #23, W12a; docs/adr/0017). Signed in on the hosted app,
+ * Settings › Goals & habits (the daily goal, goal bar, confetti, chain calendar with its rest days,
+ * freezes and how it counts, sprints, the nudge and its pause, milestones, the weekly recap, where
+ * you left off, the starter) is kept with the account (GET and PUT /api/settings/goals), and every
+ * device signed in to it follows it, as the AI choice does (src/ai-choice.js): at sign-in the
+ * account's goals are applied here, or, when the account has none yet, this device's are sent up; a
+ * change made here is sent. Only these fields leave the page; the look and feel and every other
+ * setting stay on the device. The offline page, the desktop app and the iPad builds never use this.
+ * Pure: the page passes in the API client (WriteOnAccount.client).
+ */
+(function (root) {
+  'use strict';
+
+  var FIELDS = ['dailyGoal', 'goalBar', 'goalConfetti', 'chainCalendar', 'chainRestDays', 'chainFreezes', 'chainBy',
+    'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
+  var ROUTE = '/api/settings/goals';
+
+  var FOLLOWING = 'Signed in, your Goals & habits follow your account on every device you sign in on.';
+  var OFFLINE = 'Can’t reach Write_On’s server, so your Goals & habits weren’t kept with your account. They’re kept on this device.';
+  var SIGNED_OUT = 'You’ve been signed out, so your Goals & habits weren’t kept with your account. Sign in again.';
+  var FAILED = 'Your Goals & habits couldn’t be kept with your account just now. They’re kept on this device.';
+
+  function failure(result) {
+    if (result.status === 401) return { ok: false, signedOut: true, message: SIGNED_OUT };
+    return { ok: false, signedOut: false, message: result.status === 0 ? OFFLINE : FAILED };
+  }
+
+  function copy(value) {
+    return Array.isArray(value) ? value.slice() : value;
+  }
+
+  /** The goals' fields of `settings` (copied), and nothing else. */
+  function of(settings) {
+    var s = settings || {};
+    var out = {};
+    FIELDS.forEach(function (name) { if (name in s) out[name] = copy(s[name]); });
+    return out;
+  }
+
+  function same(a, b) {
+    return Boolean(a && b) && JSON.stringify(of(a)) === JSON.stringify(of(b));
+  }
+
+  /** What to do at sign-in: apply the account's goals here, or send this device's when the account has none. */
+  function atSignIn(accountGoals, here) {
+    if (accountGoals) return same(accountGoals, here) ? {} : { apply: accountGoals };
+    return here ? { send: here } : {};
+  }
+
+  /** The account's answer as { ok: true, goals } (null when it has none), or a failure. */
+  function answer(result) {
+    var json = result.json;
+    if (result.status !== 200 || !json || !('goals' in json)) return failure(result);
+    return { ok: true, goals: json.goals };
+  }
+
+  function read(api) {
+    return api.get(ROUTE).then(answer);
+  }
+
+  function save(api, settings) {
+    return api.put(ROUTE, { goals: of(settings) }).then(answer);
+  }
+
+  /** The line under Goals & habits: signed in, that they follow the account, or why they weren't kept. */
+  function note(signedIn, message) {
+    if (!signedIn) return '';
+    return message || FOLLOWING;
+  }
+
+  var WriteOnGoalsSync = {
+    FIELDS: FIELDS,
+    of: of,
+    same: same,
+    atSignIn: atSignIn,
+    read: read,
+    save: save,
+    note: note
+  };
+
+  root.WriteOnGoalsSync = WriteOnGoalsSync;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnGoalsSync;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

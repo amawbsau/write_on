@@ -51,7 +51,14 @@ var V5_AI_CHOICE = [
   'CREATE TABLE ai_choice (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, provider TEXT NOT NULL, model TEXT NOT NULL, updated_at INTEGER NOT NULL)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE];
+// Goals & habits (goals.js, ADR 0017): one record per person, sealed under the drafts keys like
+// the shelves; deleted with the person.
+var V6_GOALS = [
+  'CREATE TABLE goals (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, updated_at INTEGER NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL)',
+  'CREATE INDEX goals_key ON goals (key_id)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
