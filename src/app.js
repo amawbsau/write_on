@@ -62,6 +62,7 @@
   var ReadersReport = globalThis.WriteOnReadersReport;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
+  var Tutorial = globalThis.WriteOnTutorial;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
@@ -10456,7 +10457,7 @@
    * Switch the view mode for the whole app and store it. Write and Edits close the Lab, its menu
    * included; entering Review recomputes the findings. Hiding never removes anything.
    */
-  function setViewMode(mode) {
+  function setViewMode(mode, quiet) {
     var next = ViewMode.normalize(mode, state.settings.skimView);
     if (!next) return currentViewMode();
     var prev = currentViewMode();
@@ -10472,7 +10473,7 @@
       renderPageBlocks();
       refreshStatsAndLabIndicators();
     }
-    if (prev !== next) showToast('View: ' + ViewMode.label(next));
+    if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
     renderViewMode(next);
     return next;
   }
@@ -12177,7 +12178,8 @@
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
     revisionPass: openRevisionPass,
     readersReport: openReadersReport,
-    tour: replayTour
+    tour: replayTour,
+    tutorial: openTutorialDraft
   };
 
   /**
@@ -17084,6 +17086,7 @@
     el('tourCount').textContent = Tour.count(tour.state);
     el('tourBackBtn').classList.toggle('wo-hidden', tour.state.index === 0);
     el('tourNextBtn').textContent = step.last ? 'Done' : 'Next';
+    el('tourTutorialBtn').classList.toggle('wo-hidden', !step.last);
     el('tourCard').classList.toggle('is-touch', touchMode());
     el('tourCard').setAttribute('data-control', step.control || 'page');
     placeTour();
@@ -17188,13 +17191,63 @@
     if (window.visualViewport) window.visualViewport[method]('resize', refreshTour);
   }
 
-  /** Take the tour again: what it came from closes first, and it starts at step 1. */
-  function replayTour() {
+  /** A Help item's menu, sheet or Settings closes before what it opens. */
+  function closeHelpSource() {
     closeAllPopoversExcept(null);
     el('mobileActions').classList.add('wo-hidden');
     el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
     if (!el('settingsModal').classList.contains('wo-hidden')) closeAccessibleModal('settingsModal');
+  }
+
+  /** Take the tour again: what it came from closes first, and it starts at step 1. */
+  function replayTour() {
+    closeHelpSource();
     setTimeout(startTour, 0);
+  }
+
+  /* --------------------------------------------------------------------------
+   * The tutorial draft (issue #21's tutorial, slice T2; its text is src/tutorial.js): an ordinary
+   * draft, "Learn Write_On by doing", made when asked for and opened again by its title.
+   * ------------------------------------------------------------------------*/
+
+  function tutorialContext() {
+    return {
+      touch: touchMode(),
+      mac: Commands.isMac(navigator.platform),
+      file: location.protocol === 'file:',
+      canShare: Toolbar.canShare(navigator)
+    };
+  }
+
+  /** A new tutorial draft at the top of Drafts, as New draft makes one. */
+  function makeTutorialDraft() {
+    var doc = Core.parseWorkingMarkdown(Tutorial.markdown(tutorialContext()), { title: Tutorial.TITLE });
+    doc.createdAt = Date.now(); // Today's Ink, as for any new draft
+    state.docs.unshift(doc);
+    return doc;
+  }
+
+  /**
+   * Open the tutorial draft: the one on the Drafts shelf by its title, else a new one at its top.
+   * Its takes and ghosts must be seen, so Write turns to Edits, and says so.
+   */
+  function openTutorialDraft() {
+    closeHelpSource();
+    var found = Tutorial.find(state.docs);
+    if (state.sourceMode) toggleSourceMode();
+    var doc = found || makeTutorialDraft();
+    state.draftsShelf = 'drafts';
+    state.activeDocId = doc.id;
+    state.trimProposals = [];
+    if (!found) state.activeBlockId = doc.blocks[1].id;
+    if (currentViewMode() === 'write') {
+      setViewMode('edits', true);
+      showToast('Showing Edits, so you can see the takes');
+    }
+    renderPageBlocks();
+    saveToStorage();
+    if (found) openWhereLeftOff();
+    else focusBlock(doc.blocks[1].id, false);
   }
 
   /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
@@ -17207,6 +17260,13 @@
     el('tourNextBtn').addEventListener('click', function () { stepTour(Tour.next); });
     el('tourBackBtn').addEventListener('click', function () { stepTour(Tour.back); });
     el('tourSkipBtn').addEventListener('click', function () { endTour(true); });
+    el('tourTutorialBtn').addEventListener('click', function () {
+      endTour(false);
+      openTutorialDraft();
+    });
+    ['menuTutorial', 'mobileTutorialBtn', 'settingsTutorialBtn'].forEach(function (id) {
+      el(id).addEventListener('click', openTutorialDraft);
+    });
     ['menuTour', 'mobileTourBtn', 'settingsTourBtn'].forEach(function (id) {
       el(id).addEventListener('click', replayTour);
     });
