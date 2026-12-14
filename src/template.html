@@ -163,6 +163,9 @@
             <div class="wo-menu-divider"></div>
             <button id="menuFind" class="wo-menu-item" type="button" title="Find in the draft"><span>Find…</span><kbd></kbd></button>
             <button id="menuReplace" class="wo-menu-item" type="button" title="Find and replace in the draft"><span>Replace…</span><kbd></kbd></button>
+            <div class="wo-menu-divider"></div>
+            <div class="wo-menu-section-label">Help</div>
+            <button id="menuTour" class="wo-menu-item" type="button" title="Tour of the controls: where things are, one at a time"><span>Tour of the controls</span></button>
           </div>
         </div>
 
@@ -248,6 +251,8 @@
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
       <button id="mobileAccountBtn" class="wo-btn wo-btn-ghost wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
+      <div class="wo-mobile-group-label">Help</div>
+      <button id="mobileTourBtn" class="wo-btn wo-btn-ghost" type="button">Tour of the controls</button>
     </nav>
 
     <!-- Focus mode (minimal chrome): a hairline towards the target, one quiet line, a small dock -->
@@ -1626,6 +1631,10 @@
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format Draft Typography</button>
             </div>
+            <div class="wo-setting-row">
+              <span class="wo-setting-status">Learn Write_On</span>
+              <button id="settingsTourBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Take the tour</button>
+            </div>
           </section>
 
           <section id="settingsPanel-goals" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-goals">
@@ -1934,6 +1943,20 @@
 
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
   </div>
+
+  <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
+       Outside #appRoot, so a dialog that makes the page inert doesn't take it too. -->
+  <div id="tourRing" class="wo-tour-ring wo-hidden" aria-hidden="true"></div>
+  <section id="tourCard" class="wo-tour-card wo-hidden" role="dialog" aria-modal="false" aria-labelledby="tourTitle" aria-describedby="tourText">
+    <h2 id="tourTitle" class="wo-tour-title" tabindex="-1"></h2>
+    <p id="tourText" class="wo-tour-text"></p>
+    <div class="wo-tour-foot">
+      <span id="tourCount" class="wo-tour-count"></span>
+      <button id="tourSkipBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-tour-skip" type="button">Skip tour</button>
+      <button id="tourBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Back</button>
+      <button id="tourNextBtn" class="wo-btn wo-btn-xs wo-tour-next" type="button">Next</button>
+    </div>
+  </section>
 
   <script>
 /*__INLINE_JS__*/

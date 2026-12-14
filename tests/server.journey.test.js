@@ -12,6 +12,7 @@ var os = require('node:os');
 var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var chromium = require('playwright').chromium;
+var withoutTour = require('./helpers/no-tour.js').withoutTour;
 var start = require('../server/main.js').start;
 
 var running;
@@ -19,7 +20,7 @@ var browser;
 
 test.before(async function () {
   running = await start({ PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-journey-')) }, { log: { info: function () {}, error: function () {} } });
-  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
 });
 
 test.after(async function () {

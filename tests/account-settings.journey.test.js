@@ -16,6 +16,7 @@ var os = require('node:os');
 var net = require('node:net');
 var path = require('node:path');
 var chromium = require('playwright').chromium;
+var withoutTour = require('./helpers/no-tour.js').withoutTour;
 var start = require('../server/main.js').start;
 var runInvite = require('../server/invite.js').run;
 
@@ -35,7 +36,7 @@ function freePort() {
 }
 
 test.before(async function () {
-  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
 });
 
 // A server per test: sign-in and registration are limited to ten a minute per client, and the

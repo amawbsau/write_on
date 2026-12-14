@@ -14,6 +14,7 @@ var fs = require('node:fs');
 var http = require('node:http');
 var path = require('node:path');
 var chromium = require('playwright').chromium;
+var withoutTour = require('./helpers/no-tour.js').withoutTour;
 
 var HTML = path.resolve(__dirname, '..', 'write_on.html');
 var PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
@@ -36,7 +37,7 @@ test.before(async function () {
   });
   await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
   baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
 });
 
 test.after(async function () {

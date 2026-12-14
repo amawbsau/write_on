@@ -7,6 +7,7 @@ var os = require('node:os');
 var path = require('node:path');
 var zlib = require('node:zlib');
 var { chromium } = require('playwright');
+var contextWithoutTour = require('./helpers/no-tour.js').contextWithoutTour;
 
 var ROOT = path.resolve(__dirname, '..');
 var HTML_URL = 'file://' + path.join(ROOT, 'write_on.html');
@@ -187,6 +188,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     deviceScaleFactor: 2,
     args: ['--no-sandbox', '--enable-spellchecking']
   });
+  await contextWithoutTour(context);
 
   try {
     var page = context.pages()[0] || (await context.newPage());
