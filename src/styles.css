@@ -975,6 +975,72 @@ button {
   flex-shrink: 0;
 }
 
+/* DR2b: a row's actions (folder, tags, finished, delete) in one wrapper. With a fine pointer they
+ * show on the row's hover and on focus within it, and always on the open draft's row. Hidden, they
+ * keep their place in the Tab order (opacity, not display) and lie over the end of the lines under
+ * the title, so rows take no extra line; on the open draft's row they keep a line of their own. */
+.wo-draft-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.wo-draft-row:has(> .wo-draft-acts) {
+  position: relative;
+}
+
+html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current) > .wo-draft-acts {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 2px 2px 2px 8px;
+  border-radius: 6px;
+  background: var(--wo-chrome);
+  box-shadow: -8px 0 8px -4px var(--wo-chrome);
+  opacity: 0;
+}
+
+html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current):focus-within > .wo-draft-acts {
+  opacity: 1;
+}
+
+/* The pointer over a hidden action is over its row, so the action shows before it can be pressed. */
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current):hover > .wo-draft-acts {
+    opacity: 1;
+  }
+}
+
+/* By touch, one `…` per row stands for them: a 44 px button that opens a small menu. */
+.wo-draft-more {
+  display: none;
+}
+
+html[data-pointer="touch"] .wo-draft-acts {
+  display: none;
+}
+
+html[data-pointer="touch"] .wo-draft-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* The menu by a row's `…` or a tag chip (DR2b): fixed, so the list's scroll doesn't clip it. */
+.wo-context-menu.wo-popup-menu {
+  width: auto;
+  min-width: 180px;
+  max-width: min(280px, calc(100vw - 16px));
+}
+
+html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
+  min-height: 44px;
+}
+
 /* WH18: folders as groups in the Drafts list, unfiled drafts above them. */
 .wo-new-folder {
   display: flex;
@@ -1073,6 +1139,10 @@ button {
 }
 
 .wo-tag-chip {
+  /* A long-press opens the chip's menu (DR2b), not the system's text callout. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   display: inline-flex;
   align-items: center;
   gap: 2px;

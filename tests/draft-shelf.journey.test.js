@@ -90,8 +90,10 @@ test('on a phone, the list entries and a row\'s buttons fit the sidebar, each a 
   await page.click('#draftsMenuBtn');
   var sizes = await page.evaluate(function () {
     var side = document.getElementById('draftsSidebar').getBoundingClientRect();
-    var nodes = document.querySelectorAll('#draftsShelves [data-shelf], #draftsList .wo-draft-row button');
-    return { right: side.right, items: Array.prototype.map.call(nodes, function (n) {
+    var nodes = Array.prototype.filter.call(document.querySelectorAll('#draftsShelves [data-shelf], #draftsList .wo-draft-row button'), function (n) {
+      return n.getClientRects().length > 0;
+    });
+    return { right: side.right, items: nodes.map(function (n) {
       var r = n.getBoundingClientRect();
       return { label: n.getAttribute('aria-label') || n.textContent, right: r.right, height: r.height, width: r.width };
     }) };

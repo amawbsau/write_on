@@ -2,7 +2,7 @@
 
 // Tags (writing help WH19, #91 item 1, ADR 0015), in jsdom: a draft's row and the draft itself take
 // tags, suggesting the tags already used; the Drafts list's chips filter it with the search box (two
-// chips mean drafts with both); deleting a tag takes it off every draft, deletes none, and Undo puts
+// chips mean drafts with both); deleting a tag (from its chip\'s context menu, DR2b) takes it off every draft, deletes none, and Undo puts
 // it back; a finished draft keeps its tags; a .md export starts with `tags: [a, b]` and opening it
 // reads them back; "Back up all drafts" carries them; they survive a Source round trip.
 // Reloads in Chromium: tests/tags.journey.test.js.
@@ -130,14 +130,17 @@ test('a chip opens the folder holding a match', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('deleting a tag takes it off every draft, deletes none, and Undo puts it back', async function () {
+test('deleting a tag (from its chip\'s context menu, DR2b) takes it off every draft, deletes none, and Undo puts it back', async function () {
   var ctx = open();
   var d = seed(ctx);
   var count = ctx.App.getState().docs.length;
   tagRow(ctx, 'Harbour', 'sea, poetry');
   tagRow(ctx, 'Recipes', 'poetry');
   chip(ctx, 'poetry').click();
-  $(ctx, '[aria-label="Delete tag poetry"]').click();
+  chip(ctx, 'poetry').dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  Array.prototype.filter.call(ctx.doc.querySelectorAll('.wo-popup-menu .wo-menu-item'), function (b) {
+    return b.textContent === 'Delete tag poetry';
+  })[0].click();
   assert.equal(ctx.App.getState().docs.length, count, 'no draft is deleted');
   assert.deepEqual(tagsOf(d.harbour), ['sea']);
   assert.deepEqual(tagsOf(d.recipes), []);
