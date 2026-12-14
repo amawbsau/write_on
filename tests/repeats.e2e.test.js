@@ -172,6 +172,20 @@ test('an Echo Radar card has a “+ Take” chip only for a word with a synonym,
   assert.deepEqual(pulsed(ctx), ['doc-a-b0']);
 });
 
+test('on the welcome draft the Lab lists no echo for “five” or “Without”, and no chip from another sense (DR11)', function () {
+  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
+  var ctx = { win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  openLab(ctx);
+  assert.equal(byId(ctx, 'craftEchoToggle').checked, true, 'Echo Radar is on by default');
+  var cards = Array.prototype.slice.call(byId(ctx, 'echoRadarList').querySelectorAll('.wo-finding-card'));
+  var said = texts(cards);
+  assert.ok(said.length > 0, 'some echoes are still found');
+  assert.ok(said.every(function (t) { return !/^"(five|Without|places)"/i.test(t); }), said.join(' | '));
+  var phrase = cards.filter(function (c) { return /^"phrase"/.test(c.querySelector('.wo-card-text').textContent); })[0];
+  assert.ok(phrase, said.join(' | '));
+  assert.deepEqual(buttons(phrase), ['Show me'], 'no “musical phrase”: the noun\'s first sense has no synonym');
+});
+
 test('offline, ?? is offered in the selection toolbar and the right-click menu only for a word with a take', function () {
   var ctx = open([draft('doc-a', SYNONYMS)]);
   var editable = ctx.doc.querySelector('.wo-block .wo-editable');

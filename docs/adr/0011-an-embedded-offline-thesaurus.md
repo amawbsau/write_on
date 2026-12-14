@@ -19,3 +19,4 @@ Offline, ?? had only the hand-written list in `src/core.js`: 149 headwords, chos
 - `write_on.html` grows from 2.32 MB to 3.62 MB, and the iPad and desktop builds by the same. The hosted app sends it gzipped.
 - The data is parsed once, the first time ?? looks a word up.
 - Replacing the source, or cutting it down, is a new run of the script and a new decision here.
+- **14 December 2026, slice DR11 (issue #21, design review 2 finding 5):** the script now marks where each part of speech's first sense ends (a `;` in the group; no word added or dropped, 5.6 KB more). ?? still offers every sense; Echo Radar's "+ Take" chips offer only the hand-written list and the first sense of the word's part of speech in its sentence (`Thesaurus.firstSense`, `Core.suggestEchoTakes`), and no chip when none is left.

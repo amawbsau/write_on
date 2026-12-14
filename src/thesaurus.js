@@ -89,9 +89,13 @@
     return ADJECTIVE_CUES.indexOf(before) !== -1 ? 'a' : '';
   }
 
+  /** A group: its part of speech, its synonyms, and how many come from its first sense (a ";" ends them). */
   function parseGroups(rest) {
     return rest.split('/').map(function (g) {
-      return { pos: g.charAt(0), words: g.slice(1).split(',') };
+      var body = g.slice(1);
+      var cut = body.indexOf(';');
+      var words = body.replace(';', ',').split(',').filter(Boolean);
+      return { pos: g.charAt(0), words: words, first: cut === -1 ? words.length : body.slice(0, cut).split(',').filter(Boolean).length };
     });
   }
 
@@ -156,6 +160,21 @@
     }
 
     /**
+     * Only the first sense of the word's part of speech (the hinted one, or else its commonest):
+     * its own entry's, or else its lemma's in its form. Echo Radar's chips (issue #21, slice DR11).
+     */
+    function firstSense(word, hint) {
+      var lower = String(word || '').toLowerCase();
+      if (!WORD.test(lower)) return [];
+      var found = groupsOf(lower, '').length ? { lemma: lower, form: '' } : lemmasOf(lower).filter(function (c) {
+        return groupsOf(c.lemma, c.form).length;
+      })[0];
+      if (!found) return [];
+      var group = ordered(groupsOf(found.lemma, found.form), hint)[0];
+      return unique(offered({ pos: group.pos, words: group.words.slice(0, group.first) }, found.form), [lower]);
+    }
+
+    /**
      * What ?? offers for a word (the owner's decision 3A): the hand-written list for the word,
      * then WordNet's; then, pooled in, the same for its other one-word takes, so their synonyms
      * add to the word's own rather than drift ahead of them.
@@ -172,7 +191,7 @@
       return unique(list, words);
     }
 
-    return { lookup: lookup, pool: pool };
+    return { lookup: lookup, firstSense: firstSense, pool: pool };
   }
 
   var sharedThesaurus = null;
