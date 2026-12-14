@@ -61,7 +61,7 @@ var M = {
   lab: { width: 45, height: 25, centreX: 774, centreY: 950 },
   // Slice 15c, from the frames at 10, 80 and 236 s.
   accent: 'rgb(127, 121, 207)',
-  muted: 'rgb(121, 112, 122)',
+  muted: 'rgb(149, 140, 150)', // slice DR8: L1's lighter muted ink for the whole theme (was the measured rgb(121, 112, 122), 4.0:1)
   iconInk: 'rgb(92, 86, 93)',
   headingFace: 'Caveat', // Word 37, Sentence 60, Paragraph 71 px wide: Caveat at 20 px
   // The owner's decision of 13 December 2026 (slice U11a): the sidebars' headings 28 px, the tabs
