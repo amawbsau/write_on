@@ -174,6 +174,7 @@
     var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
     if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
     if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
+    if (uses.graphics) lines.push('\\usepackage{graphicx}');
     lines.push('');
     if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -191,16 +192,21 @@
     return [];
   }
 
-  /** The draft as a Tufte LaTeX book or handout (kind 'book' or 'handout'), rules only. */
-  function tufteLatex(doc, Core, kind) {
+  /**
+   * The draft as a Tufte LaTeX book or handout (kind 'book' or 'handout'), rules only. opts.images
+   * maps an image's src to its file in the export's zip (src/latex-bundle.js).
+   */
+  function tufteLatex(doc, Core, kind, opts) {
+    var images = (opts && opts.images) || {};
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
-    var run = function (t) { return latex(t, Core.formatLatexRuns, TUFTE); };
-    run.formatRuns = Core.formatLatexRuns;
+    var words = function (t) { return Core.formatLatexRuns(t, images); };
+    var run = function (t) { return latex(t, words, TUFTE); };
+    run.formatRuns = words;
     var headings = HEADINGS[kind] || HEADINGS.handout;
-    var uses = { math: usesMath(blocks, Core), strike: Core.usesStrike(blocks) };
+    var uses = { math: usesMath(blocks, Core), strike: Core.usesStrike(blocks), graphics: Object.keys(images).length > 0 };
     var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Core.escapeLatex);
     var i = 0;
     while (i < blocks.length) {

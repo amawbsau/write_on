@@ -56,6 +56,7 @@ src/focus-view.js
 src/history.js
 src/jargon.js
 src/lab-view.js
+src/latex-bundle.js
 src/left-off.js
 src/line-nav.js
 src/links.js
