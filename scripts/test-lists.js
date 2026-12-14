@@ -122,6 +122,7 @@ var DOM = [
   'tests/claims.e2e.test.js',
   'tests/verify.e2e.test.js',
   'tests/marketing-checks.e2e.test.js',
+  'tests/balance-sources.e2e.test.js',
   'tests/jargon.e2e.test.js',
   'tests/channel-preview.e2e.test.js',
   'tests/prompt-cards.e2e.test.js',

@@ -42,7 +42,8 @@
     claim: 'circle', greenClaim: 'circle', vague: 'circle', slip: 'circle', nearEcho: 'circle',
     filler: 'cross', cut: 'cross', swap: 'cross',
     point: 'bracket', ending: 'bracket', longSentence: 'bracket', veryLongSentence: 'bracket',
-    sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket'
+    sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket',
+    concrete: 'bracket', firstSentence: 'bracket'
   };
 
   /** How a finding is marked: a phrase circled, crossed out or underlined; a whole paragraph bracketed. */
@@ -71,7 +72,10 @@
     veryLongSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
     passive: function (f) { return first(f) + ': who did it?'; },
     filler: function (f) { return 'Cut ' + f.matches.map(q).join(', ') + '?'; },
-    adverb: function (f) { return first(f) + ': a stronger verb?'; }
+    adverb: function (f) { return first(f) + ': a stronger verb?'; },
+    buzzword: function (f) { return first(f) + ': what do you mean, exactly?'; },
+    concrete: function () { return 'An example, a number or a story?'; },
+    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; }
   };
 
   function clip(text) {
@@ -95,9 +99,12 @@
     point: 'Minto, point first',
     jargon: 'Orwell',
     passive: 'Orwell',
-    filler: 'Orwell',
-    longSentence: 'Orwell',
-    veryLongSentence: 'Orwell'
+    filler: 'Strunk & White',
+    longSentence: 'Gowers, Plain Words',
+    veryLongSentence: 'Gowers, Plain Words',
+    buzzword: 'GOV.UK style guide',
+    concrete: 'Heath, Made to Stick',
+    firstSentence: 'Sugarman, the first sentence'
   };
 
   var LENS_NAMES = {

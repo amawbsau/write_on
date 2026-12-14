@@ -42,6 +42,9 @@ test('each kind gets its mark: claims and vague words circled, cuts crossed out,
   assert.equal(Notes.mark(finding('ending')), 'bracket');
   assert.equal(Notes.mark(finding('longSentence')), 'bracket');
   assert.equal(Notes.mark(finding('abstract')), 'bracket');
+  assert.equal(Notes.mark(finding('concrete')), 'bracket');
+  assert.equal(Notes.mark(finding('firstSentence')), 'bracket');
+  assert.equal(Notes.mark(finding('buzzword')), 'wavy');
   assert.equal(Notes.mark(finding('jargon')), 'wavy');
   assert.equal(Notes.mark(finding('benefit')), 'wavy');
   assert.equal(Notes.mark(finding('somethingNew')), 'wavy');
@@ -61,6 +64,9 @@ test('each note asks a short question in the margin’s voice, about the words i
   assert.equal(Notes.question(finding('passive', { matches: ['was built'] })), '“was built”: who did it?');
   assert.equal(Notes.question(finding('filler', { matches: ['very', 'really'] })), 'Cut “very”, “really”?');
   assert.equal(Notes.question(finding('adverb', { matches: ['quickly'] })), '“quickly”: a stronger verb?');
+  assert.equal(Notes.question(finding('buzzword', { matches: ['deliver'] })), '“deliver”: what do you mean, exactly?');
+  assert.equal(Notes.question(finding('concrete')), 'An example, a number or a story?');
+  assert.equal(Notes.question(finding('firstSentence', { wordCount: 22 })), '22 words to start. Shorter, to get the second read?');
   assert.equal(Notes.question(finding('slip', { questions: ['Its or it’s?'] })), 'Its or it’s?', 'else the finding’s own question');
   assert.equal(Notes.question(finding('consistency')), 'A description.', 'else its description');
   var long = finding('consistency', { description: 'word '.repeat(40).trim() });
@@ -78,6 +84,12 @@ test('each note has a tag naming the idea’s source', function () {
   assert.equal(Notes.source(finding('point')), 'Minto, point first');
   assert.equal(Notes.source(finding('jargon')), 'Orwell');
   assert.equal(Notes.source(finding('passive')), 'Orwell');
+  assert.equal(Notes.source(finding('longSentence')), 'Gowers, Plain Words', 'CM13: long sentences to Gowers');
+  assert.equal(Notes.source(finding('veryLongSentence')), 'Gowers, Plain Words');
+  assert.equal(Notes.source(finding('filler')), 'Strunk & White', 'filler: omit needless words');
+  assert.equal(Notes.source(finding('buzzword', { lens: 'buzzwords' })), 'GOV.UK style guide');
+  assert.equal(Notes.source(finding('concrete', { lens: 'stick' })), 'Heath, Made to Stick');
+  assert.equal(Notes.source(finding('firstSentence', { lens: 'opening' })), 'Sugarman, the first sentence');
   assert.equal(Notes.source(finding('swap', { lens: 'style', guideName: 'GOV.UK' })), 'GOV.UK', 'a style guide names itself');
   assert.equal(Notes.source(finding('slip', { lens: 'slips' })), 'Likely slips');
   assert.equal(Notes.source(finding('mystery', { lens: 'mystery' })), 'The Lab');

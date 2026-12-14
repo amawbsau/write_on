@@ -17,12 +17,17 @@
  *   redundancies, redundant acronyms and hedges, BSD 3-Clause, Copyright © 2014–2015 Jordan
  *   Suchow, Michael Pacer and Lara A. Ross. Its lists from GNU diction (GPL) and After the
  *   Deadline (LGPL) are not taken;
- * - GOV.UK's A to Z style guide, its "Words to avoid" (read 13 December 2026), Crown copyright,
+ * - GOV.UK's A to Z style guide, its "Words to avoid" (read 13 December 2026, and again for issue
+ *   #42's buzzwords on 14 December 2026, when www.gov.uk/guidance/style-guide led to it), Crown copyright,
  *   Open Government Licence v3.0, as the page says ("All content is available under the Open
  *   Government Licence v3.0, except where otherwise stated"), credited with the licence's
  *   attribution line. Words whose ordinary sense is usually fine, many of them the guide's own
  *   exceptions ("agenda, unless it's for a meeting", "key, unless it unlocks something"), are
- *   left out: a phrase list can't tell the senses apart;
+ *   left out: a phrase list can't tell the senses apart. BUZZWORDS keeps more of them, the
+ *   buzzwords (deliver, drive, leverage, robust), for the clear writing and marketing checks, which
+ *   the author turns on for a draft that wants them. Still left out there: agenda, focus, key, land,
+ *   progress, advance, counter, combat, foster, promote, commit and strengthening, whose plain senses
+ *   (a meeting's agenda, building land, strengthening a beam) are too common in a builder's copy;
  * - plainlanguage.gov's "say / instead of" phrases, now kept in digital.gov's plain language
  *   guide (www.plainlanguage.gov redirects there; read 13 December 2026), a work of the U.S.
  *   Government in the public domain ("Most material on Digital.gov is free of copyright and may be
@@ -80,12 +85,12 @@
       notice: 'Copyright © 2014–2015, Jordan Suchow, Michael Pacer, and Lara A. Ross\n' + BSD3
     },
     {
-      id: 'govuk', name: 'GOV.UK style guide, “Words to avoid”', version: 'read 13 December 2026', licence: 'OGL-UK-3.0',
+      id: 'govuk', name: 'GOV.UK style guide, “Words to avoid”', version: 'read 14 December 2026', licence: 'OGL-UK-3.0',
       url: 'https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/style-guides/a-to-z-style-guide/',
       notice: 'Contains public sector information licensed under the Open Government Licence v3.0.\n' +
         'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\n\n' +
         '© Crown copyright. Words chosen by hand from the list, with GOV.UK’s plainer words; ' +
-        'GOV.UK does not endorse Write_On.'
+        'GOV.UK does not endorse Write_On. The licence: licences/open-government-licence-v3.md.'
     },
     {
       id: 'plainlanguage', name: 'plainlanguage.gov (digital.gov’s plain language guide)', version: 'read 13 December 2026',
@@ -404,6 +409,18 @@
         'utilised=used|utilized=used|utilising=using|utilizing=using|going forward=from now on/in the future|' +
         'moving forward=from now on/in the future|in order to|ring fencing=separate|ring-fencing=separate|' +
         'ring fenced=separate|ring-fenced=separate|one-stop shop=website/service',
+    GB: 'deliver=make/create|delivers=makes/creates|delivered=made/created|delivering=making/creating|' +
+        'deploy=use/put into place|deploys=uses/puts into place|deployed=used/put into place|deploying=using|' +
+        'dialogue=discussion|' +
+        'impact=effect/influence|impacts=effects/influences|impacted=affected/influenced|impacting=affecting|' +
+        'leverage=use/influence|leverages=uses/influences|leveraged=used/influenced|leveraging=using|' +
+        'pledge=plan to|pledges=plans to|pledged=planned to|robust=well thought out/comprehensive|' +
+        'slim down=make smaller/reduce|slimming down=making smaller/reducing|' +
+        'tackle=solve/deal with|tackles=solves/deals with|tackled=solved/dealt with|tackling=solving/dealing with|' +
+        'transform|transforms|transformed|transforming|' +
+        'drive=create/cause|drives=creates/causes|driving=creating/causing|drove=created/caused|' +
+        'drive out=stop/prevent|drives out=stops/prevents|driving out=stopping/preventing|' +
+        'hub=website/service|portal=website/service',
     PG: 'a number of=several/a few/many|a sufficient number of=enough|at this point in time=now|is able to=can|' +
         'are able to=can|on a monthly basis=monthly|on the ground that=because|on the grounds that=because|' +
         'in order to=to|no fewer than=at least|has not yet attained=is under|an amount of'
@@ -563,9 +580,20 @@
     return out;
   }
 
+  /**
+   * GOV.UK's buzzwords (issue #42, CM13): the words to avoid the govuk list leaves out, not one of
+   * LISTS, so only a lens that asks for it uses it.
+   */
+  var BUZZWORDS = {
+    id: 'govuk-buzzwords', label: 'GOV.UK buzzwords',
+    ask: function (w) { return quote(w) + ': GOV.UK asks for plain English here. What do you mean, exactly?'; },
+    entries: [{ source: 'govuk', phrases: DATA.GB }]
+  };
+
   var WriteOnPhraseLists = {
     SOURCES: SOURCES,
     LISTS: LISTS,
+    BUZZWORDS: BUZZWORDS,
     entries: entries,
     find: find
   };

@@ -362,7 +362,24 @@
     return list.checked + ' of ' + list.total + ' checked';
   }
 
+  /** Who or what vouches for a claim: a customer named or quoted, a measured result, a certificate or an award. */
+  var PROOF = [
+    /\b(?:clients?|customers?|testimonials?|reviews?|Mr|Mrs|Ms|Miss|Dr)\b/i,
+    /\b(?:measured|tested|air test|blower[- ]door|monitored|metered|recorded|results?)\b/i,
+    /\b(?:certified|certification|certificate|accredited|accreditation|awards?|awarded|Passivhaus Institute?|PHI|BREEAM|EnerPHit|RIBA|AECB|CEPH|TrustMark|MCS)\b/i,
+    /[“"][^”"]{12,}[”"]/
+  ];
+
+  /**
+   * Whether a paragraph names a customer, a measured result or a certification (issue #42, CM13,
+   * after Cialdini's social proof): a claim without one has its card ask who else says so.
+   */
+  function namesProof(text) {
+    return PROOF.some(function (re) { return re.test(String(text)); });
+  }
+
   var WriteOnClaims = {
+    namesProof: namesProof,
     LISTS: LISTS,
     GREEN_NOTE: GREEN_NOTE,
     MAX_LENGTH: MAX_LENGTH,
