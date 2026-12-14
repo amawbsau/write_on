@@ -193,13 +193,22 @@ test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Pu
   assert.deepEqual(low, [], 'below 4.5:1 (3:1 for large text)');
 });
 
-test('in all five themes, the phone\'s bottom bar reads at 4.5:1 at 390 by touch', async function () {
+test('in all five themes, the phone\'s bottom bar and the page\'s tags line read at 4.5:1 at 390 by touch', async function () {
   var low = [];
   for (var t = 0; t < THEMES.length; t += 1) {
     var s = await open(THEMES[t], Object.assign({ touch: true }, PHONE));
     try {
       await s.page.waitForSelector('#mobileBar');
       low = low.concat(await lowIn(s.page, THEMES[t], 'phone bar', '#mobileBar'));
+      // The page's tags as one quiet line (DR9).
+      await seedDraft(s.page);
+      await s.page.evaluate(function () {
+        var App = window.WriteOnApp;
+        App.getDoc().meta.tags = ['council', 'roads'];
+        App.switchDraft(App.getDoc().id);
+      });
+      await s.page.waitForSelector('#draftTags .wo-page-tags-line');
+      low = low.concat(await lowIn(s.page, THEMES[t], 'page tags', '#draftTags'));
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();

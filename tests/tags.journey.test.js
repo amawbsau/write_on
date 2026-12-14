@@ -63,7 +63,7 @@ test('a draft\'s tags survive a reload, and its chip filters the list', async fu
   assert.deepEqual(await chips(page), ['poetry (1)', 'sea (1)']);
   assert.equal(await page.evaluate(function () { return document.activeElement.getAttribute('aria-label'); }), 'Add a tag to Harbour');
   await page.fill('#draftsSearchInput', '');
-  assert.equal(await page.textContent('#draftTags'), '#sea×#poetry×', 'the page shows its tags');
+  assert.equal(await page.textContent('#draftTags'), '#sea #poetry', 'the page shows its tags, as one line (DR9)');
   await page.waitForTimeout(400);
 
   await boot(page);
@@ -115,8 +115,12 @@ test('on a phone, tag chips, a row\'s `…` and its tag field fit the sidebar, e
       return n.getClientRects().length > 0;
     });
     return { right: side.right, items: nodes.map(function (n) {
+      // A control drawn small by touch keeps its 44 px target as its ::after (DR9).
       var r = n.getBoundingClientRect();
-      return { label: n.getAttribute('aria-label') || n.textContent, right: r.right, height: r.height, width: r.width };
+      var hit = getComputedStyle(n, '::after');
+      var hitHeight = hit.content === 'none' ? 0 : parseFloat(hit.height) || 0;
+      var hitWidth = hit.content === 'none' ? 0 : parseFloat(hit.width) || 0;
+      return { label: n.getAttribute('aria-label') || n.textContent, right: r.right, height: Math.max(r.height, hitHeight), width: Math.max(r.width, hitWidth) };
     }) };
   });
   // The chip, the row, its `…` (which holds the row's actions by touch, DR2b), the tag's × and the field.

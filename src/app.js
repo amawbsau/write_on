@@ -3005,8 +3005,14 @@
     input.addEventListener('focus', function () { fillTagSuggestions(doc); });
     input.addEventListener('click', function (ev) { ev.stopPropagation(); });
     form.appendChild(input);
+    if (!onRow) input.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      ev.stopPropagation();
+      closePageTags(ev);
+    });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
+      if (!onRow && !input.value.trim()) { closePageTags(); return; }
       Tags.addTo(doc, input.value, Tags.used(state.docs).map(function (u) { return u.name; }));
       tagsChanged();
       var again = (onRow ? el('draftsList') : el('draftTags')).querySelector('.wo-tag-input');
@@ -3041,23 +3047,54 @@
     if (field) field.focus();
   }
 
-  /** The tag bar on the page: shown while the draft has tags, or once asked for from the palette. */
+  /** The page's tags (DR9): one quiet line, "#council #roads", while the draft has tags; a click or tap
+   *  on it, or the palette, opens the editor in place, which Esc, Enter on an empty field or a press
+   *  outside close back to the line. */
   function renderPageTags() {
     var bar = el('draftTags');
     var doc = activeDoc();
-    var show = Boolean(doc) && (Tags.tagsOf(doc).length > 0 || state.tagsOnPageId === doc.id);
-    bar.classList.toggle('wo-hidden', !show);
+    var tags = doc ? Tags.tagsOf(doc) : [];
+    var editing = Boolean(doc) && state.tagsOnPageId === doc.id;
+    bar.classList.toggle('wo-hidden', !editing && !tags.length);
     bar.innerHTML = '';
-    if (show) bar.appendChild(tagEditor(doc, false));
+    if (editing) bar.appendChild(tagEditor(doc, false));
+    else if (tags.length) bar.appendChild(pageTagsLine(tags));
   }
 
-  /** "Tags for this draft" (the palette): the page's tag bar, with its field ready. */
+  function pageTagsLine(tags) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wo-page-tags-line';
+    btn.appendChild(draftSpan('wo-page-tags-text', tags.map(function (t) { return '#' + t; }).join(' ')));
+    btn.setAttribute('aria-label', 'Tags: ' + tags.join(', ') + '. Edit');
+    btn.addEventListener('click', openPageTags);
+    return btn;
+  }
+
+  /** "Tags for this draft" (the palette), or the line: the page's tag editor, with its field ready. */
   function openPageTags() {
     var doc = activeDoc();
     if (!doc) return;
     state.tagsOnPageId = doc.id;
     renderPageTags();
     el('draftTags').querySelector('.wo-tag-input').focus();
+  }
+
+  /** The editor back to the line; the focus to the line when it was in the editor. */
+  function closePageTags(ev) {
+    if (!state.tagsOnPageId) return;
+    if (ev) ev.preventDefault();
+    var bar = el('draftTags');
+    var hadFocus = bar.contains(document.activeElement);
+    state.tagsOnPageId = null;
+    renderPageTags();
+    var line = bar.querySelector('.wo-page-tags-line');
+    if (hadFocus && line) line.focus();
+  }
+
+  /** A press outside the page's open tag editor closes it. */
+  function closePageTagsOutside(ev) {
+    if (state.tagsOnPageId && !el('draftTags').contains(ev.target)) closePageTags();
   }
 
   /** A tag chip's Delete tag (WH19; in its context menu since DR2b): the tag comes off every draft, none is deleted; Undo puts it back. */
@@ -16027,6 +16064,8 @@
     bindContextMenu();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
+
+    document.addEventListener('pointerdown', closePageTagsOutside);
 
     // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
     document.addEventListener('pointerdown', function (ev) {

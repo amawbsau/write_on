@@ -112,7 +112,7 @@ function measure(page) {
       backup: box(document.getElementById('backupDraftsBtn')),
       shelves: box(shelves),
       shelfButtons: Array.prototype.map.call(shelves.querySelectorAll('button'), function (b) {
-        return { box: box(b), fits: b.scrollWidth <= b.clientWidth };
+        return { box: box(b), fits: b.scrollWidth <= b.clientWidth, hit: parseFloat(getComputedStyle(b, '::after').height) || 0 };
       }),
       chips: Array.prototype.map.call(chips.querySelectorAll('.wo-tag-chip'), box),
       chipsBox: box(chips),
@@ -138,7 +138,14 @@ function checkRows(m, where, touch) {
   m.rows.forEach(function (r) {
     var at = where + ', "' + r.title + '"';
     assert.ok(r.fits, at + ': the whole title shows');
-    assert.ok(r.titleBox.width >= r.rowBox.width - 40, at + ': the title has the row\'s width (' + Math.round(r.titleBox.width) + ' of ' + Math.round(r.rowBox.width) + ')');
+    var more = r.acts.filter(function (a) { return a.shown && /^Actions for/.test(a.label); })[0];
+    if (touch && more) {
+      // DR9: by touch the row's `…` sits at the end of the title's line; the title has the rest of it.
+      assert.ok(r.titleBox.width >= r.rowBox.width - 40 - more.box.width, at + ': the title has its line\'s width up to `…` (' + Math.round(r.titleBox.width) + ' of ' + Math.round(r.rowBox.width) + ')');
+      assert.ok(more.box.top <= r.titleBox.top + 4 && more.box.left >= r.titleBox.right - 0.5, at + ': `…` on the title\'s line, after it');
+    } else {
+      assert.ok(r.titleBox.width >= r.rowBox.width - 40, at + ': the title has the row\'s width (' + Math.round(r.titleBox.width) + ' of ' + Math.round(r.rowBox.width) + ')');
+    }
     r.acts.filter(function (a) { return a.shown; }).forEach(function (a) {
       assert.ok(a.box.right <= m.bar.right + 0.5 && a.box.left >= m.bar.left - 0.5, at + ': ' + a.label + ' inside the sidebar');
       if (touch) assert.ok(a.box.width >= 44 && a.box.height >= 44, at + ': ' + a.label + ' a 44 px target (' + a.box.width + ' × ' + a.box.height + ')');
@@ -192,7 +199,7 @@ test('the chips keep to one row that scrolls sideways; the lists are one switch 
       m.shelfButtons.forEach(function (b) {
         assert.ok(Math.abs(b.box.top - m.shelfButtons[0].box.top) < 1, where + ': the switch is one row');
         assert.ok(b.fits, where + ': each list\'s name fits its segment');
-        if (SIZES[s].touch) assert.ok(b.box.height >= 44, where + ': a 44 px target by touch');
+        if (SIZES[s].touch) assert.ok(Math.max(b.box.height, b.hit) >= 44, where + ': a 44 px target by touch (drawn small with its target as ::after, DR9)');
       });
       assert.ok(m.shelves.height <= (SIZES[s].touch ? 52 : 32), where + ': a small switch (' + m.shelves.height + ' px)');
       await opened.context.close();
