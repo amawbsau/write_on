@@ -37,8 +37,9 @@ async function boot(page) {
   await page.waitForSelector('.wo-editable');
 }
 
-async function addFolder(page, name) {
-  await page.click('#newFolderBtn');
+/** By touch (tap) or with the mouse: the last pointer decides whether rows show `…` (DR2b, DR4). */
+async function addFolder(page, name, tap) {
+  await page[tap ? 'tap' : 'click']('#newFolderBtn');
   await page.fill('#newFolderInput', name);
   await page.press('#newFolderInput', 'Enter');
 }
@@ -72,18 +73,34 @@ test('folders, a draft\'s folder and a closed folder survive a reload', async fu
   await context.close();
 });
 
-test('on a phone, a folder\'s controls and the folder picker fit the sidebar, each a 44 px target', async function () {
+test('on a phone, a folder\'s controls fit the sidebar and the row\'s Folder ▸ offers the folders, each a 44 px target', async function () {
   var context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   var page = await context.newPage();
   await boot(page);
-  await page.click('#draftsMenuBtn');
-  await addFolder(page, 'A folder with a long name for a phone');
-  await page.selectOption('#draftsList .wo-draft-folder >> nth=0', 'A folder with a long name for a phone');
-  await page.click('#newFolderBtn');
+  await page.tap('#draftsMenuBtn');
+  await addFolder(page, 'A folder with a long name for a phone', true);
+  // By touch a row's folder is chosen through its `…` menu, Folder ▸ (DR2b).
+  await page.tap('#draftsList .wo-draft-more >> nth=0');
+  await page.tap('.wo-popup-menu .wo-menu-item >> text="Folder ▸"');
+  var menu = await page.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll('.wo-popup-menu .wo-menu-item'), function (n) {
+      var r = n.getBoundingClientRect();
+      return { label: n.textContent, left: r.left, right: r.right, height: r.height, scroll: n.scrollWidth <= n.clientWidth };
+    });
+  });
+  assert.deepEqual(menu.map(function (i) { return i.label; }), ['✓ No folder', 'A folder with a long name for a phone']);
+  menu.forEach(function (item) {
+    assert.ok(item.left >= 0 && item.right <= 390, item.label + ' fits the window: ' + JSON.stringify(item));
+    assert.ok(item.height >= 44, item.label + ' is a 44 px target: ' + JSON.stringify(item));
+  });
+  await page.tap('.wo-popup-menu .wo-menu-item >> text="A folder with a long name for a phone"');
+  await page.tap('#newFolderBtn');
   var sizes = await page.evaluate(function () {
     var side = document.getElementById('draftsSidebar').getBoundingClientRect();
-    var nodes = document.querySelectorAll('#newFolderBtn, #newFolderForm .wo-btn, #newFolderInput, .wo-folder-head button, #draftsList .wo-draft-row button, #draftsList select');
-    return { right: side.right, items: Array.prototype.map.call(nodes, function (n) {
+    var nodes = Array.prototype.filter.call(document.querySelectorAll('#newFolderBtn, #newFolderForm .wo-btn, #newFolderInput, .wo-folder-head button, #draftsList .wo-draft-row button, #draftsList select'), function (n) {
+      return n.getClientRects().length > 0;
+    });
+    return { right: side.right, items: nodes.map(function (n) {
       var r = n.getBoundingClientRect();
       return { label: n.getAttribute('aria-label') || n.textContent, right: r.right, height: r.height, width: r.width };
     }) };
