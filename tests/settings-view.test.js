@@ -72,3 +72,12 @@ test('"System" is Warm paper in light and Dark paper in dark; every other theme 
   assert.equal(View.resolveTheme('gwilym-dark', false), 'gwilym-dark');
   assert.equal(View.resolveTheme('light', true), 'light');
 });
+
+// Slice DR12 (finding 12): on a phone the tabs are one row that scrolls sideways; the selected tab
+// is brought into view with a little of its neighbour showing, and a tab already in view stays put.
+test('scrollToShow brings a tab into a sideways row, and leaves one already in view', function () {
+  assert.equal(View.scrollToShow(0, 300, 100, 80), 0, 'in view: unchanged');
+  assert.equal(View.scrollToShow(0, 300, 400, 80), 400 + 80 - 300 + 24, 'past the right edge: its right edge in, with room');
+  assert.equal(View.scrollToShow(200, 300, 100, 80), 100 - 24, 'before the left edge: its left edge in, with room');
+  assert.equal(View.scrollToShow(200, 300, 10, 80), 0, 'never before the start');
+});

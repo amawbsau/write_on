@@ -461,3 +461,16 @@ test('the account in Settings says who is signed in, and its button opens the ac
   assert.deepEqual(Account.button(null), { text: 'Sign in', who: 'No one is signed in on this device.', title: 'Your Write_On account: sign in, sign out, account settings, invitations' });
   assert.deepEqual(Account.button({ name: 'Owner' }), { text: 'Account settings', who: 'Signed in as Owner.', title: 'Your Write_On account: sign out, account settings, invitations' });
 });
+
+// Slice DR12 (issue #21, design review 2, finding 9): while the page knows it is offline, the
+// account's status says nothing of it: the sync line already does, once.
+test('an unreachable server is marked offline, and the status leaves it to the sync line while the page knows', async function () {
+  var down = Account.client(function () { return Promise.reject(new TypeError('Failed to fetch')); });
+  var r = await Account.invitations(down);
+  assert.equal(r.ok, false);
+  assert.equal(r.offline, true);
+  assert.equal(Account.statusFor(r, true), '');
+  assert.equal(Account.statusFor(r, false), 'Can’t reach Write_On’s server. Check the connection and try again.');
+  var refused = { ok: false, message: 'Only an admin can do that.' };
+  assert.equal(Account.statusFor(refused, true), 'Only an admin can do that.');
+});

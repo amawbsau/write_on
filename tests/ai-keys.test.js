@@ -86,7 +86,7 @@ test('each failure says what happened; a 401 marks the page signed out', async f
     [[429, { error: 'too_many_requests' }], /Too many tries/],
     [[400, { error: 'bad_key' }], /8 to 1,000/],
     [[400, { error: 'bad_provider' }], /Anthropic, Gemini or OpenAI/],
-    [[0, null], /Can’t reach/],
+    [[0, null], /^Can’t reach Write_On’s server\.$/], // the app retries (DR12)
     [[500, { error: 'boom' }], /\(500\)/]
   ];
   for (var i = 0; i < cases.length; i += 1) {

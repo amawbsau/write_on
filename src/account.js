@@ -108,10 +108,20 @@
     return { ok: false, message: message };
   }
 
-  /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }. */
+  /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }, `offline` when unreachable. */
   function outcome(result, want) {
-    if (result.status !== want || !result.json) return failed(failure(result));
-    return Object.assign({ ok: true }, result.json);
+    if (result.status === want && result.json) return Object.assign({ ok: true }, result.json);
+    var r = failed(failure(result));
+    if (result.status === 0) r.offline = true;
+    return r;
+  }
+
+  /**
+   * The account's status line for a failed call (DR12): nothing for an unreachable server while
+   * the page already says it is offline (the sync line, DR3), so the tab says it once.
+   */
+  function statusFor(r, knownOffline) {
+    return r.offline && knownOffline ? '' : r.message;
   }
 
   /** What a passkey failure from the browser says. */
@@ -216,8 +226,6 @@
     var r = outcome(result, want);
     if (r.ok) return r;
     r.signedOut = result.status === 401;
-    // Unreachable: the account says so once, from the sync (DR3), rather than "try again" here too.
-    if (result.status === 0) r.offline = true;
     return r;
   }
 
@@ -371,6 +379,7 @@
 
   var WriteOnAccount = {
     mayBeHosted: mayBeHosted,
+    statusFor: statusFor,
     invitationIn: invitationIn,
     client: client,
     detect: detect,

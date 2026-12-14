@@ -2987,7 +2987,7 @@
           reqSpec.resolvedModel +
           '" was not found for ' +
           provider +
-          '. Click "Load Models" in Settings to pick an available model.'
+          '. Click "Load models" in Settings to pick an available model.'
       );
     }
 
