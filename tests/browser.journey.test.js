@@ -93,6 +93,9 @@ test('drafts come back from the recovery store when localStorage is cleared', as
     await s.page.evaluate(function () { localStorage.clear(); });
     await reload(s.page);
     assert.equal(await draftsContain(s.page, 'Kept only by the recovery store'), true);
+    // Nothing was lost, and the toast says so plainly (DR10, finding 11).
+    await s.page.waitForSelector('.wo-toast');
+    assert.equal(await s.page.textContent('.wo-toast'), 'Your last words are here.');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -111,7 +114,7 @@ test('with localStorage full, the newer recovery copy wins over the stale local 
       };
     });
     await addParagraph(s.page, 'Newest paragraph');
-    assert.equal(await s.page.textContent('#saveStatus'), 'Saved to recovery store');
+    assert.equal(await s.page.textContent('#saveStatus'), 'Saved on this device');
     assert.equal(await s.page.getAttribute('#saveStatus', 'class'), 'wo-save-status is-saved is-recovery is-needs', 'a full store comes forward (U1)');
     await reload(s.page);
     assert.equal(await draftsContain(s.page, 'Newest paragraph'), true);

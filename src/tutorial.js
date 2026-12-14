@@ -26,7 +26,7 @@
   function takes(ctx, w) {
     return {
       heading: '1. Takes',
-      why: 'A take is another way to say something, kept beside the words until you settle on one.',
+      why: 'A take is another way to say something, kept beside the words until you keep one.',
       practice: ['The fox made a {quick || >brisk || hasty} exit through the hedge, and the evening was *gentle* after that.'],
       steps: [
         w.pick('Flip *brisk*: with the caret in that sentence, press ' + w.key('Alt+]') + ' or ' + w.key('Alt+[') + '.',
@@ -34,7 +34,7 @@
         w.pick('Add your own: select *gentle* and press ' + w.key('Mod+/') + ', then type a word.',
           'Add your own: select *gentle*, tap + Take, then type a word.'),
         '?? on the new take line asks for ideas, offline: no AI account needed.',
-        w.pick('Settle it: ' + w.key('Mod+Enter') + ' keeps the take showing.', 'Settle it: tap Keep this take.'),
+        w.pick('Keep it: ' + w.key('Mod+Enter') + ' keeps the take showing.', 'Keep it: tap Keep…'),
         w.pick('The next paragraph has two takes: ' + w.key('Alt+]') + ' there flips them.',
           'The next paragraph has two takes: tap 1/2 in its margin and pick the other.')
       ],

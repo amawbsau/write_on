@@ -55,6 +55,10 @@ test('the desktop app boots the editor with its bridge and no page errors', { sk
   var s = await launch();
   try {
     assert.match(await s.win.title(), /Write_On/);
+    // The window takes the page's title: the draft's name, then the app's (DR10, finding 10).
+    var draft = await s.win.evaluate(function () { return window.WriteOnApp.getDoc().title; });
+    var windowTitle = await s.app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].getTitle(); });
+    assert.equal(windowTitle, draft + ' — Write_On');
     assert.equal(await s.win.evaluate(function () { return typeof window.electronAPI.saveFile; }), 'function');
     var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
     assert.equal(state.frameless, false);

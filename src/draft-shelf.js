@@ -134,6 +134,11 @@
     return isUntitled(t) ? UNTITLED : String(t).trim();
   }
 
+  /** The tab's and the window's name: the draft's, then the app's (DR10, finding 10). */
+  function windowTitle(t) {
+    return title(t) + ' — Write_On';
+  }
+
   /** A draft stored with the old literal title "Untitled Draft": an empty title (and heading) instead. True if changed. */
   function untitle(doc) {
     if (!doc || doc.title !== OLD_UNTITLED) return false;
@@ -165,6 +170,7 @@
     stored: stored,
     isUntitled: isUntitled,
     title: title,
+    windowTitle: windowTitle,
     untitle: untitle
   };
 

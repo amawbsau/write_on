@@ -118,3 +118,48 @@ test('in Write a hidden ghost takes one neighbouring space with it, on the page 
   assert.deepEqual(ctx.App.getDoc().blocks.map(function (b) { return b.variants.slice(); }), before, 'the draft is unchanged');
   await appDom.closeApp(ctx.dom);
 });
+
+// Slice DR10 (issue #21, design review 2, finding 6): choosing a take is "Keep" everywhere.
+test('choosing a take is "Keep" in every menu, the palette and the tutorial, never "Settle"', async function () {
+  var ctx = open();
+  var doc = ctx.doc;
+  function label(id) { return doc.querySelector('#' + id + ' > span').textContent; }
+  assert.equal(label('ctxSettleAltBtn'), 'Keep this take');
+  assert.equal(label('ctxFlipAltBtn'), 'Flip to the next take');
+  assert.equal(label('ctxChordAltBtn'), 'Switch with other choices…');
+  assert.equal(label('blkSettleAltBtn'), 'Keep this paragraph take');
+  assert.equal(label('blkFlipAltBtn'), 'Flip to the next take');
+  var settle = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'alt.settle'; })[0];
+  assert.equal(settle.label, 'Keep the take showing');
+  var seen = await openEverything(ctx);
+  var settles = seen.split('\n').filter(function (l) { return /\bsettles?\b/i.test(l); });
+  assert.deepEqual(settles, []);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the tutorial says Keep, by keys and by touch', function () {
+  var Tutorial = require('../src/tutorial.js');
+  [false, true].forEach(function (touch) {
+    var text = JSON.stringify(Tutorial.lessons({ touch: touch, mac: false }));
+    assert.doesNotMatch(text, /\bsettl(e|es|ing)\b/i);
+    if (touch) assert.match(text, /Keep it: tap Keep…/);
+  });
+});
+
+// Finding 10: the tab and the window name the draft first, the app's name after it.
+test('the tab names the draft and follows switching, typing the title and a new draft', async function () {
+  var ctx = open();
+  var doc = ctx.doc;
+  var App = ctx.App;
+  assert.equal(doc.title, App.getDoc().title + ' — Write_On', 'on boot');
+  var input = doc.getElementById('docTitleInput');
+  input.value = 'Roads and the council';
+  input.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.equal(doc.title, 'Roads and the council — Write_On', 'renamed');
+  var first = App.getDoc().id;
+  App.createNewDraft();
+  assert.equal(doc.title, 'Untitled draft — Write_On', 'a new draft has no title yet');
+  App.switchDraft(first);
+  assert.equal(doc.title, 'Roads and the council — Write_On', 'switched back');
+  await appDom.closeApp(ctx.dom);
+});

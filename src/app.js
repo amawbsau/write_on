@@ -566,7 +566,7 @@
     if (localOk || idbOk) {
       state.saveFailed = false;
       var file = savedFile(doc);
-      showSave(localOk ? 'saved' : 'recovery', file || (localOk ? 'Saved locally' : 'Saved to recovery store'),
+      showSave(localOk ? 'saved' : 'recovery', file || (localOk ? 'Saved locally' : 'Saved on this device'),
         localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
       syncScriptableState();
       syncSoon();
@@ -719,7 +719,7 @@
         }
         renderPageBlocks();
         openWhereLeftOff();
-        showToast('Restored your latest drafts from the recovery store');
+        showToast('Your last words are here.');
         return 'recovery';
       }
       if (bootNeedsFirstSave) {
@@ -2600,7 +2600,7 @@
     if (el('sessionStatsText')) {
       var ss = meta.sessionStats || {};
       el('sessionStatsText').textContent =
-        'Session: +' + (ss.drafted || 0) + ' edits · ' + (ss.ghosted || 0) + ' ghosted · ' + (ss.settled || 0) + ' settled';
+        'Session: +' + (ss.drafted || 0) + ' edits · ' + (ss.ghosted || 0) + ' ghosted · ' + (ss.settled || 0) + ' kept';
     }
   }
 
@@ -3530,6 +3530,7 @@
     refreshStyleReport(doc);
 
     el('docTitleInput').value = Shelf.isUntitled(doc.title) ? '' : doc.title;
+    document.title = Shelf.windowTitle(doc.title);
     el('finishedNote').classList.toggle('wo-hidden', Shelf.shelfOf(doc) !== 'finished');
     renderPageTags();
     var container = el('editorContainer');
@@ -4183,6 +4184,7 @@
         var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
+        document.title = Shelf.windowTitle(cleanTitle);
       }
 
       refreshStatsAndLabIndicators();
@@ -7607,12 +7609,12 @@
     }
 
     markSessionActivity(target.blockId, 'settled');
-    recordHistorySnapshot('Settled phrasing');
+    recordHistorySnapshot('Kept a take');
     refreshStatsAndLabIndicators();
     if (Audio) Audio.playSettle();
     el('altPopover').classList.add('wo-hidden');
     state.altTarget = null;
-    showToast(stashUnused ? 'Settled & stashed unused options' : 'Settled phrasing');
+    showToast(stashUnused ? 'Kept the take showing & stashed the others' : 'Kept the take showing');
     return true;
   }
 
@@ -15199,6 +15201,7 @@
       var doc = activeDoc();
       if (!doc) return;
       doc.title = el('docTitleInput').value;
+      document.title = Shelf.windowTitle(doc.title);
       renderDraftsList();
       scheduleSave();
     });
