@@ -1150,7 +1150,7 @@
   function keepEditPlace(e) {
     var editable = e.target && e.target.closest ? e.target.closest('#editorContainer .wo-editable') : null;
     if (!editable) return;
-    hideLeftOffNote();
+    fadeLeftOffNoteOnEdit();
     if (!state.settings.leftOff) return;
     var blockEl = editable.closest('.wo-block');
     var book = loadPlaces(); // another window may have written since
@@ -1181,14 +1181,52 @@
     sel.addRange(range);
   }
 
-  function hideLeftOffNote() {
-    el('leftOffNote').classList.add('wo-hidden');
+  // The note showing (slice K7): the place it takes the writer back to, the draft's text when it
+  // showed (an edit that changes it puts the note away) and its 8-second timer. Null when hidden.
+  var leftOffShowing = null;
+
+  /** The note goes: at once (Esc, another draft), or `fading` out (an edit, its timer). */
+  function hideLeftOffNote(fading) {
+    if (leftOffShowing) clearTimeout(leftOffShowing.timer);
+    leftOffShowing = null;
+    var note = el('leftOffNote');
+    note.classList.toggle('wo-left-off-fading', fading === true);
+    note.classList.add('wo-hidden');
   }
 
-  function showLeftOffNote(line) {
-    if (!line) return;
-    el('leftOffLine').textContent = '“' + line + '”';
-    el('leftOffNote').classList.remove('wo-hidden');
+  function fadeLeftOffNote() {
+    if (leftOffShowing) hideLeftOffNote(true);
+  }
+
+  /** An input in the page: the note fades once the draft's text has changed since it showed. */
+  function fadeLeftOffNoteOnEdit() {
+    if (leftOffShowing && LeftOff.clearsNote(leftOffShowing.text, pageText())) fadeLeftOffNote();
+  }
+
+  function showLeftOffNote(place) {
+    if (!place.line) return;
+    var quoted = '“' + place.line + '”';
+    el('leftOffLine').textContent = quoted;
+    el('leftOffBtn').setAttribute('aria-label', 'Back to where you left off: ' + quoted);
+    var note = el('leftOffNote');
+    note.classList.remove('wo-hidden', 'wo-left-off-fading');
+    leftOffShowing = { place: place, text: pageText(), timer: setTimeout(fadeLeftOffNote, LeftOff.fadeDelay(state.settings.leftOff)) };
+  }
+
+  /** The caret at the place in the open draft, scrolled into view; false when its block has gone. */
+  function caretToPlace(place) {
+    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + place.blockId + '"] .wo-editable');
+    if (!editable) return false;
+    placeCaretAt(editable, place.offset);
+    if (typeof editable.scrollIntoView === 'function') editable.scrollIntoView({ block: 'center' });
+    return true;
+  }
+
+  /** A tap on the note: back to where the writer left off (the caret may have moved since), and the note goes. */
+  function backToLeftOff() {
+    if (!leftOffShowing) return;
+    caretToPlace(leftOffShowing.place);
+    hideLeftOffNote();
   }
 
   function pageBlocks() {
@@ -1198,20 +1236,27 @@
     });
   }
 
+  function pageText() {
+    return pageBlocks().map(function (b) {
+      return b.text;
+    }).join('\n');
+  }
+
   /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. */
   function openWhereLeftOff() {
     hideLeftOffNote();
     if (!state.settings.leftOff) return;
     var place = LeftOff.placeIn(loadPlaces(), state.activeDocId, pageBlocks());
-    var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.blockId + '"] .wo-editable');
-    if (!editable) return;
-    placeCaretAt(editable, place.offset);
-    if (typeof editable.scrollIntoView === 'function') editable.scrollIntoView({ block: 'center' });
-    showLeftOffNote(place.line);
+    if (place && caretToPlace(place)) showLeftOffNote(place);
   }
 
   function bindLeftOff() {
     document.addEventListener('input', keepEditPlace);
+    // Pressing the note leaves the focus, and a touch keyboard, in the text; the click does the rest.
+    el('leftOffBtn').addEventListener('mousedown', function (e) {
+      e.preventDefault();
+    });
+    el('leftOffBtn').addEventListener('click', backToLeftOff);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') hideLeftOffNote();
     });

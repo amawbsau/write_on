@@ -5708,31 +5708,71 @@ html[data-high-contrast="on"] select:focus-visible {
   }
 }
 
-/* Where you left off (slice K5): the last line written, faint, along the bottom of the window until
-   the author writes again. It never takes a click or the focus. */
+/* Where you left off (slice K5): the last line written, faint, along the bottom of the window. Since
+   K7 it is a button that takes the writer back to the place, and it fades by itself at the first
+   edit or after a few seconds. It clears the on-screen keyboard (and, on a phone, the bar). */
 .wo-left-off-note {
   position: fixed;
   left: 50%;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
   z-index: 90;
   width: max-content;
   max-width: min(560px, calc(100vw - 32px));
   box-sizing: border-box;
   margin: 0;
-  padding: 6px 12px;
   transform: translateX(-50%);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.4s ease-out;
+}
+
+.wo-left-off-note:focus-within {
+  opacity: 0.9;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-left-off-note:hover {
+    opacity: 0.9;
+  }
+}
+
+.wo-left-off-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
   font-size: 0.95rem;
   line-height: 1.45;
-  opacity: 0.55;
-  pointer-events: none;
+  text-align: center;
   overflow-wrap: anywhere;
-  transition: opacity 0.4s ease-out;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.wo-left-off-btn:focus-visible {
+  outline: 2px solid var(--wo-ink);
+  outline-offset: 2px;
 }
 
 .wo-left-off-note.wo-hidden {
   display: none;
+}
+
+/* Fading out (K7): it stays in place, see-through and not to be tapped, while its opacity goes. */
+.wo-left-off-note.wo-hidden.wo-left-off-fading {
+  opacity: 0;
+  transition: opacity 0.3s ease-in, display 0.3s allow-discrete;
+}
+
+.wo-left-off-fading .wo-left-off-btn {
+  pointer-events: none;
 }
 
 .wo-left-off-label {
@@ -5749,6 +5789,12 @@ html[data-high-contrast="on"] select:focus-visible {
 @starting-style {
   .wo-left-off-note {
     opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .wo-left-off-note {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
   }
 }
 
