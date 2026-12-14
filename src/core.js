@@ -423,7 +423,7 @@
     var line = raw.trim();
     if (/^###\s+/.test(line)) return { type: 'h3', text: line.replace(/^###\s+/, '') };
     if (/^##\s+/.test(line)) return { type: 'h2', text: line.replace(/^##\s+/, '') };
-    if (/^#\s+/.test(line)) return { type: 'h1', text: line.replace(/^#\s+/, '') };
+    if (/^#(\s+|$)/.test(line)) return { type: 'h1', text: line.replace(/^#\s*/, '') };
     if (/^>\s?/.test(line)) return { type: 'quote', text: line.replace(/^>\s?/, '') };
     if (/^[-*+]\s+/.test(line)) return { type: 'ul', text: line.replace(/^[-*+]\s+/, '') };
     if (/^\d+\.\s+/.test(line)) return { type: 'ol', text: line.replace(/^\d+\.\s+/, '') };
@@ -651,8 +651,8 @@
       }
       ctx.stack.length = 0;
 
-      // Headings
-      if (/^#{1,3}\s+/.test(trimmed)) {
+      // Headings (a lone # is an empty title line, WH17)
+      if (/^(#{1,3}\s+|#$)/.test(trimmed)) {
         var hParsed = stripBlockPrefix(trimmed);
         blocks.push(createBlock(hParsed.type, [hParsed.text], 0, false));
         i += 1;
@@ -685,7 +685,7 @@
         if (
           nextTrim === '' ||
           /^:::/.test(nextTrim) ||
-          /^#{1,3}\s+/.test(nextTrim) ||
+          /^(#{1,3}\s+|#$)/.test(nextTrim) ||
           /^(---|\*\*\*|___)\s*$/.test(nextTrim) ||
           /^>\s?/.test(nextTrim) ||
           /^[-*+]\s+/.test(nextTrim) ||

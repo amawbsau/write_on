@@ -155,12 +155,16 @@ test('one person on two devices: drafts and their brief travel, both edits are k
   assert.equal(await syncNow(laptop), 'ok');
   assert.equal(find(await drafts(laptop), /again\./).length, 2);
 
-  // Deleted on the laptop, it goes from the server: the phone keeps its own copy, as a new draft.
+  // Deleted for good on the laptop, it goes from the server: the phone keeps its own copy, as a new draft.
   var gone = find(await drafts(laptop), /Laptop again\./)[0];
   await laptop.page.evaluate(function (id) {
     document.getElementById('draftsMenuBtn').click();
     var doc = window.WriteOnApp.getState().docs.filter(function (x) { return x.id === id; })[0];
-    document.querySelector('[aria-label="Delete draft ' + doc.title + '"]').click();
+    var title = window.WriteOnDraftShelf.title(doc.title);
+    document.querySelector('[aria-label="Delete draft ' + title + '"]').click();
+    // The × puts it in Recently deleted; Delete now there is gone for good (WH17).
+    document.querySelector('#draftsShelves [data-shelf="deleted"]').click();
+    document.querySelector('[aria-label="Delete now ' + title + '"]').click();
   }, gone.id);
   assert.equal(await syncNow(laptop), 'ok');
   function onServer() {
