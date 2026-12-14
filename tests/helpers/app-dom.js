@@ -55,6 +55,7 @@ function seedStorage(win, storage) {
  * options.url         page URL (default http://localhost/)
  * options.storage     localStorage entries to seed before the app boots
  * options.beforeParse called with the window before the page parses, for stubs
+ * options.firstRunTour leave the first-run tour on (the tour's own tests)
  */
 function openApp(options) {
   var opts = options || {};
@@ -63,6 +64,9 @@ function openApp(options) {
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse: function (win) {
+      // Every test boots a fresh page, so every one would open the tour of the controls (slice
+      // T1); only the tour's own tests ask for it.
+      if (!opts.firstRunTour) win.__WRITE_ON_NO_FIRST_RUN_TOUR__ = true;
       if (typeof opts.beforeParse === 'function') opts.beforeParse(win);
       seedStorage(win, opts.storage);
     }

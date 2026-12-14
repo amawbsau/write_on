@@ -12,6 +12,7 @@ var os = require('node:os');
 var net = require('node:net');
 var path = require('node:path');
 var chromium = require('playwright').chromium;
+var withoutTour = require('./helpers/no-tour.js').withoutTour;
 var start = require('../server/main.js').start;
 var runInvite = require('../server/invite.js').run;
 
@@ -35,7 +36,7 @@ test.before(async function () {
   origin = 'http://localhost:' + port;
   env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-journey-')) };
   running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
 });
 
 test.after(async function () {

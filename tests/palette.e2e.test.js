@@ -169,3 +169,12 @@ test('the toolbar shortcuts run from the registry, as the palette does', async f
   assert.equal(ctx.App.getState().sourceMode, true, 'Ctrl+U shows the source');
   await appDom.closeApp(ctx.dom);
 });
+
+test('the palette finds the tour of the controls by "tour" and by its other words', function () {
+  var ctx = open();
+  press(ctx, ctx.doc.body, 'k', { ctrl: true });
+  ['tour', 'tutorial', 'walkthrough', 'learn'].forEach(function (word) {
+    type(ctx, word);
+    assert.ok(options(ctx.doc).map(optionLabel).indexOf('Help: tour of the controls') !== -1, word + ' finds it');
+  });
+});
