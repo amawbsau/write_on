@@ -358,3 +358,63 @@ test('a deal has at most one card from the author’s writing: an unfinished dra
   var sources = hand.map(function (c) { return c.source; });
   assert.deepEqual(sources.filter(function (s) { return s === 'yours' || s === 'set-aside'; }), ['yours']);
 });
+
+// K6c: the reader's own words, kept in Clear writing's customer words (CM10), dealt as cards from
+// the author's writing. Rules turn a saved phrase into a starter: a customer's question into a
+// post that answers it, anything else into a post that starts from their words. None is sent to AI.
+
+var WORDS = ['Will it be cold upstairs?', 'we just want it to feel finished.', 'Can we keep the old floor', 'The radiators never warm up'];
+
+test('a customer’s question becomes a post that answers it; other words a post that starts from them', function () {
+  var cards = Starter.customerWords(WORDS);
+  assert.deepEqual(ids(cards), ['c-will-it-be-cold-upstairs', 'c-we-just-want-it-to-feel-finished', 'c-can-we-keep-the-old-floor'], 'at most three, newest first');
+  var asked = cards[0];
+  assert.equal(asked.source, 'customer');
+  assert.equal(asked.kind, 'work');
+  assert.equal(asked.tag, 'Your writing · a customer’s question');
+  assert.equal(asked.becomes, 'a post');
+  assert.equal(asked.title, '“Will it be cold upstairs?” The short answer, and why');
+  assert.match(asked.topic, /A customer asked: “Will it be cold upstairs\?”/);
+  var said = cards[1];
+  assert.equal(said.tag, 'Your writing · a customer’s words');
+  assert.equal(said.becomes, 'a post');
+  assert.equal(said.title, '“We just want it to feel finished”: what they mean, and what to do');
+  assert.match(said.first, /^“We just want it to feel finished,” a client told me\./);
+  assert.match(cards[2].tag, /question/, 'a question without its mark is still a question');
+  assert.equal(cards[2].title, '“Can we keep the old floor?” The short answer, and why');
+  cards.forEach(function (c) {
+    ['title', 'topic', 'why', 'angle', 'first', 'shape'].forEach(function (f) { assert.ok(c[f], c.id + ' ' + f); });
+    assert.equal(c.draftId, undefined, 'Use this starts a new piece');
+    assert.equal(c.asks, undefined);
+  });
+});
+
+test('customer words: blanks and repeats are left out, a long phrase is cut, anything else is none', function () {
+  var long = 'word '.repeat(60).trim();
+  var cards = Starter.customerWords(['  ', 'Is it warm?', 'is it warm?', long, 42]);
+  assert.deepEqual(ids(cards).slice(0, 1), ['c-is-it-warm']);
+  assert.equal(cards.length, 2);
+  assert.ok(/…/.test(cards[1].title), cards[1].title);
+  assert.ok(cards[1].title.length < 160, cards[1].title.length);
+  assert.equal(Starter.customerWords(['暖かい？'])[0].id, 'c-0', 'a phrase with no letters to slug keeps an id');
+  assert.deepEqual(Starter.customerWords(undefined), []);
+  assert.deepEqual(Starter.customerWords('not a list'), []);
+});
+
+test('a deal brings customer words in on a low draw, after an unfinished draft and a set-aside passage', function () {
+  var hand = Starter.deal({ today: DEC, drafts: [], customerWords: WORDS, random: sequence([0.99, 0.1, 0.0, 0.9, 0.0]) });
+  assert.deepEqual(hand.map(function (c) { return c.source; }), ['customer', 'built-in', 'built-in']);
+  var both = Starter.deal({ today: DEC, drafts: [HARBOUR_SET_ASIDE], customerWords: WORDS, random: sequence([0.99, 0.1, 0.0, 0.1, 0.0]) });
+  var mine = both.map(function (c) { return c.source; }).filter(function (s) { return s === 'set-aside' || s === 'customer'; });
+  assert.deepEqual(mine, ['set-aside'], 'at most one card from the author’s writing');
+  var shown = Starter.deal({ today: DEC, drafts: [], customerWords: WORDS.slice(0, 1), previous: ['c-will-it-be-cold-upstairs'], random: sequence([0.99, 0.0]) });
+  assert.equal(shown.filter(function (c) { return c.source === 'customer'; }).length, 0, 'not dealt again straight after being shown');
+});
+
+test('the AI prompt sends none of the customer’s words', function () {
+  var hand = [Starter.BUILT_IN[0]].concat(Starter.customerWords(WORDS));
+  var p = Starter.aiPrompt(hand, DEC);
+  ['cold upstairs', 'feel finished', 'old floor'].forEach(function (theirs) {
+    assert.equal((p.system + p.user).indexOf(theirs), -1, theirs + ' is not sent');
+  });
+});
