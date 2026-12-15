@@ -1,11 +1,12 @@
 /*
  * Write_On pages
- * Publishing a draft as a public, read-only page on the hosted Write_On (issue #158, PP1;
- * docs/adr/0023): the Publish dialog's third tab, shown only on the hosted app with someone signed
- * in. The page renders the article as the HTML-with-margin-notes export does (WriteOnNotes.article)
- * and sends it with the draft's id, title and an address from its title; the server rebuilds it from
- * its allowlist and serves it at /@name/slug with no script. The @name is claimed at the first
- * publish. Pure: the page passes in the API client (WriteOnAccount.client).
+ * Publishing a draft as a public, read-only page on the hosted Write_On (issue #158, PP1 and PP2;
+ * docs/adr/0023, 0024): the Publish dialog's third tab, shown only on the hosted app with someone
+ * signed in. The page renders the article as the HTML-with-margin-notes export does (WriteOnNotes.article)
+ * and sends it with the draft's id, title, an address from its title, the images it shows and whether
+ * search engines may list it; the server rebuilds it from its allowlist, keeps the images, and serves it
+ * at /@name/slug with no script. The @name is claimed at the first publish and can be changed, as can a
+ * page's address: old ones lead to the new. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
@@ -13,14 +14,20 @@
   var ROUTE = '/api/pages';
   var SLUG_MAX = 80;
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
+  var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   var HANDLE_FORM = 'An @name is 2 to 30 letters (a to z), digits or hyphens, not starting or ending with a hyphen.';
+  var SLUG_FORM = 'An address is up to 80 letters (a to z) and digits, with single hyphens between words.';
   var MESSAGES = {
     bad_handle: HANDLE_FORM,
     reserved_handle: 'That @name is kept for the site. Try another.',
     handle_taken: 'That @name is taken. Try another.',
-    handle_set: 'You already have an @name.',
+    slug_taken: 'Another of your pages has that address. Try another.',
+    bad_image: 'An image in this draft isn’t a PNG, JPEG, GIF or WebP, so it can’t go on a page.',
+    image_too_large: 'An image in this draft is over 5 MB. Make it smaller and publish again.',
+    images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
     no_handle: 'Choose your @name first: it’s part of the page’s address.',
     bad_page: 'This draft couldn’t be published as it is.',
     too_large: 'This draft is too long to publish as one page.',
@@ -53,13 +60,40 @@
     return HANDLE.test(handleOf(text)) ? '' : HANDLE_FORM;
   }
 
+  /** An address as typed, as the server keeps it: trimmed, lower case. */
+  function slugOf(text) {
+    return String(text || '').trim().toLowerCase();
+  }
+
+  /** Why an address can't be one, or '' when it can. */
+  function slugProblem(text) {
+    var slug = slugOf(text);
+    return slug.length <= SLUG_MAX && SLUG.test(slug) ? '' : SLUG_FORM;
+  }
+
+  /** The images an article shows, as the draft keeps them: { id: data URI }. */
+  function imagesOf(doc, html) {
+    var kept = (doc && doc.meta && doc.meta.images) || {};
+    var images = {};
+    String(html).replace(IMAGE_REF, function (all, id) {
+      if (kept[id] && kept[id].dataUri) images[id] = kept[id].dataUri;
+      return all;
+    });
+    return images;
+  }
+
   /**
    * What a publish sends: the draft's id (the server's, once synced, so every device publishes it at
-   * the same address; else this device's), its title, the address its title gives, the article.
+   * the same address; else this device's), its title, the address its title gives, the article (its
+   * images as the draft's wo-img://id: WriteOnNotes.article with keepImageRefs), the images it shows,
+   * and whether search engines may list it.
    */
-  function body(doc, article, draftId) {
+  function body(doc, article, draftId, options) {
     var title = String((doc && doc.title) || '').trim() || 'Untitled';
-    return { draftId: String(draftId || doc.id), title: title, slug: slugFor(title), html: article.html };
+    return {
+      draftId: String(draftId || doc.id), title: title, slug: slugFor(title), html: article.html,
+      images: imagesOf(doc, article.html), hideFromSearch: Boolean(options && options.hideFromSearch)
+    };
   }
 
   function failure(result) {
@@ -94,6 +128,14 @@
     return api.del(ROUTE + '/page?draftId=' + encodeURIComponent(draftId)).then(answer('page', function (r) { return { page: r.json.page }; }));
   }
 
+  /** Changes a page's address and whether search engines may list it: the page as it now is, or why not. */
+  function change(api, draftId, wanted) {
+    var problem = slugProblem(wanted.slug);
+    if (problem) return Promise.resolve({ ok: false, signedOut: false, message: problem });
+    var sent = { slug: slugOf(wanted.slug), hideFromSearch: Boolean(wanted.hideFromSearch) };
+    return api.put(ROUTE + '/page?draftId=' + encodeURIComponent(draftId), sent).then(answer('page', function (r) { return { page: r.json.page }; }));
+  }
+
   function pageOf(pages, draftId) {
     return (pages || []).filter(function (p) { return p.draftId === draftId; })[0] || null;
   }
@@ -118,18 +160,33 @@
       line: 'Published ' + dateOf(page.updatedAt) + '. It changes only when you publish again.' };
   }
 
+  function stateOf(page) {
+    if (page.state !== 'published') return 'Unpublished: its address answers “gone”';
+    return page.hideFromSearch ? 'Published, hidden from search engines' : 'Published';
+  }
+
+  /** The list of my pages as the tab shows it, in the server's order (the latest changed first). */
+  function listView(pages, origin) {
+    return (pages || []).map(function (p) {
+      return { draftId: p.draftId, title: p.title || '(unpublished)', address: origin + p.path, state: stateOf(p) };
+    });
+  }
+
   var WriteOnPages = {
     available: available,
     slugFor: slugFor,
     handleOf: handleOf,
     handleProblem: handleProblem,
+    slugProblem: slugProblem,
     body: body,
     load: load,
     claim: claim,
     publish: publish,
     unpublish: unpublish,
+    change: change,
     pageOf: pageOf,
-    view: view
+    view: view,
+    listView: listView
   };
 
   root.WriteOnPages = WriteOnPages;

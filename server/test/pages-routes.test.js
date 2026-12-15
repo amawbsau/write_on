@@ -39,7 +39,8 @@ test('signed out, every pages route answers 401', async function () {
       await call(s, 'GET', '/api/pages'),
       await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }),
       await call(s, 'POST', '/api/pages', PAGE),
-      await call(s, 'DELETE', '/api/pages/page?draftId=d-1')
+      await call(s, 'DELETE', '/api/pages/page?draftId=d-1'),
+      await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false })
     ];
     answers.forEach(function (res) {
       assert.equal(res.status, 401);
@@ -48,7 +49,7 @@ test('signed out, every pages route answers 401', async function () {
   } finally { await s.running.close(); }
 });
 
-test('a writer claims an @name once; it is lower case, unique, and reserved names are refused', async function () {
+test('a writer claims an @name; it is lower case, unique, and reserved names are refused', async function () {
   var s = await h.server();
   try {
     var people = await h.twoPeople(s);
@@ -69,9 +70,6 @@ test('a writer claims an @name once; it is lower case, unique, and reserved name
     var taken = await call(s, 'PUT', '/api/pages/handle', { handle: 'BO-WRITES' }, { cookie: people.ada });
     assert.equal(taken.status, 409);
     assert.deepEqual(taken.json, { error: 'handle_taken' });
-    var again = await call(s, 'PUT', '/api/pages/handle', { handle: 'another' }, { cookie: people.bo });
-    assert.equal(again.status, 409);
-    assert.deepEqual(again.json, { error: 'handle_set' }, 'changing it is PP2');
     assert.equal((await call(s, 'PUT', '/api/pages/handle', { handle: 'bo', extra: 1 }, { cookie: people.ada })).status, 400);
   } finally { await s.running.close(); }
 });
@@ -254,5 +252,128 @@ test('a writer\'s @name and pages are deleted with the account', async function 
       assert.equal(store.prepare('SELECT COUNT(*) AS n FROM pages').get().n, 0);
       assert.equal(store.prepare('SELECT COUNT(*) AS n FROM handles').get().n, 0);
     } finally { store.close(); }
+  } finally { await s.running.close(); }
+});
+
+// PP2 (docs/adr/0024): images, changing addresses and the @name, hiding from search engines.
+var PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+var WITH_IMAGE = Object.assign({}, PAGE, { html: '<p>A cat <img src="wo-img://img-1" alt="A cat"></p>', images: { 'img-1': 'data:image/png;base64,' + PNG.toString('base64') } });
+
+/** A GET of binary: the bytes as they came. */
+function fetchBytes(s, path, headers) {
+  return new Promise(function (resolve, reject) {
+    http.get(s.running.url + path, { headers: headers || {} }, function (res) {
+      var chunks = [];
+      res.on('data', function (c) { chunks.push(c); });
+      res.on('end', function () { resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });
+    }).on('error', reject);
+  });
+}
+
+test('a page\'s images are copied with it and served from the same origin, by their content\'s hash', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    assert.equal((await call(s, 'POST', '/api/pages', WITH_IMAGE, { cookie: people.bo })).status, 201);
+    var read = await visit(s, '/@bo/on-walking');
+    var src = /<img src="([^"]+)" alt="A cat"\/>/.exec(read.body)[1];
+    assert.match(src, /^\/@\/images\/[0-9a-f]{64}\.png$/);
+    var img = await fetchBytes(s, src, { Cookie: people.bo });
+    assert.equal(img.status, 200);
+    assert.deepEqual(img.body, PNG);
+    assert.equal(img.headers['content-type'], 'image/png');
+    assert.equal(img.headers['content-length'], String(PNG.length));
+    assert.equal(img.headers['x-content-type-options'], 'nosniff');
+    assert.equal(img.headers['content-security-policy'], "default-src 'none'; sandbox");
+    assert.equal(img.headers['cross-origin-resource-policy'], 'cross-origin', 'the sandboxed page\'s origin is opaque, so same-origin would block it');
+    assert.equal(img.headers['cache-control'], 'no-cache');
+    assert.equal(img.headers['set-cookie'], undefined);
+    assert.equal(img.headers['x-robots-tag'], undefined);
+    var etag = img.headers.etag;
+    assert.equal((await fetchBytes(s, src, { 'If-None-Match': etag })).status, 304);
+    var head = await visit(s, src, null, 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(head.body, '');
+    assert.equal((await fetchBytes(s, src.replace('.png', '.gif'))).status, 404);
+    assert.equal((await fetchBytes(s, '/@/images/' + '0'.repeat(64) + '.png')).status, 404);
+    await call(s, 'DELETE', '/api/pages/page?draftId=d-1', undefined, { cookie: people.bo });
+    assert.equal((await fetchBytes(s, src)).status, 404, 'unpublished, its images are gone at once');
+  } finally { await s.running.close(); }
+});
+
+test('security: an image is checked by its bytes and its size, whatever it is called', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    var svg = 'data:image/png;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="x()"/>').toString('base64');
+    var res = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { images: { 'img-1': svg } }), { cookie: people.bo });
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.json, { error: 'bad_image' });
+    var huge = Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]);
+    var big = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { images: { 'img-1': 'data:image/png;base64,' + huge.toString('base64') } }), { cookie: people.bo });
+    assert.equal(big.status, 413);
+    assert.deepEqual(big.json, { error: 'image_too_large' });
+    assert.equal((await visit(s, '/@bo/on-walking')).status, 404, 'nothing was published');
+  } finally { await s.running.close(); }
+});
+
+test('changing a page\'s address: the old one answers 301 to the new', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-2', slug: 'other' }), { cookie: people.bo });
+    var moved = await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'walking', hideFromSearch: false }, { cookie: people.bo });
+    assert.equal(moved.status, 200);
+    assert.equal(moved.json.page.path, '/@bo/walking');
+    var old = await visit(s, '/@bo/on-walking');
+    assert.equal(old.status, 301);
+    assert.equal(old.headers.location, '/@bo/walking');
+    assert.equal(old.headers['cache-control'], 'no-cache', 'not kept for ever: the writer may take the address back');
+    assert.equal((await visit(s, '/@bo/walking')).status, 200);
+    var taken = await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'other', hideFromSearch: false }, { cookie: people.bo });
+    assert.equal(taken.status, 409);
+    assert.deepEqual(taken.json, { error: 'slug_taken' });
+    var bad = await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'No Good', hideFromSearch: false }, { cookie: people.bo });
+    assert.deepEqual(bad.json, { error: 'bad_page' });
+    assert.equal((await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false }, { cookie: people.ada })).status, 404, 'only one\'s own');
+  } finally { await s.running.close(); }
+});
+
+test('changing the @name: every old address answers 301, and no one else can take the old name', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    var renamed = await call(s, 'PUT', '/api/pages/handle', { handle: 'bo-walks' }, { cookie: people.bo });
+    assert.deepEqual(renamed.json, { handle: 'bo-walks' });
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.pages[0].path, '/@bo-walks/on-walking');
+    var old = await visit(s, '/@bo/on-walking');
+    assert.equal(old.status, 301);
+    assert.equal(old.headers.location, '/@bo-walks/on-walking');
+    var taken = await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: people.ada });
+    assert.equal(taken.status, 409);
+    assert.deepEqual(taken.json, { error: 'handle_taken' });
+  } finally { await s.running.close(); }
+});
+
+test('hidden from search engines: the page and its images say noindex; listed by default', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    var made = await call(s, 'POST', '/api/pages', WITH_IMAGE, { cookie: people.bo });
+    assert.equal(made.json.page.hideFromSearch, false);
+    var open = await visit(s, '/@bo/on-walking');
+    assert.equal(open.headers['x-robots-tag'], undefined);
+    assert.doesNotMatch(open.body, /noindex/);
+    var src = /<img src="([^"]+)"/.exec(open.body)[1];
+    var hidden = await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'on-walking', hideFromSearch: true }, { cookie: people.bo });
+    assert.equal(hidden.json.page.hideFromSearch, true);
+    var read = await visit(s, '/@bo/on-walking');
+    assert.equal(read.headers['x-robots-tag'], 'noindex');
+    assert.match(read.body, /<meta name="robots" content="noindex" \/>/);
+    assert.equal((await fetchBytes(s, src)).headers['x-robots-tag'], 'noindex');
+    var first = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-2', hideFromSearch: true }), { cookie: people.bo });
+    assert.equal(first.json.page.hideFromSearch, true, 'chosen at the first publish');
   } finally { await s.running.close(); }
 });

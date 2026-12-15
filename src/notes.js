@@ -293,14 +293,15 @@
 
   /**
    * The draft's article with its notes in the margin: { title, html }, the title '' when it has none.
-   * The HTML export wraps it in a page; a published page (src/pages.js) sends it to the server.
+   * The HTML export wraps it in a page, its images embedded; a published page (src/pages.js) sends it
+   * to the server with `{ keepImageRefs: true }`, its images as the draft's wo-img://id, sent beside it.
    */
-  function article(doc, Core, renderRuns) {
+  function article(doc, Core, renderRuns, options) {
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
-    var opts = { imageUrlMap: imageMap(doc), parseInlineRuns: Core.parseInlineRuns };
+    var opts = { imageUrlMap: options && options.keepImageRefs ? {} : imageMap(doc), parseInlineRuns: Core.parseInlineRuns };
     var runs = function (t) { return renderRuns(t, opts).html; };
     var counter = { n: 0 };
     var inline = function (t, wide) { return htmlInline(t, runs, counter, wide); };

@@ -5,7 +5,9 @@
 // the page at its address, opened by a reader who isn't signed in, shows the draft in Write_On's
 // typography with its side note in the margin (behind a toggle on a phone), follows the reader's
 // dark setting and its own switch, and runs no script: not the writer's, not one slipped into the
-// response. Unpublished, the address answers 410 at once.
+// response. Unpublished, the address answers 410 at once. PP2 (docs/adr/0024): the draft's image is
+// copied with it and loads under the page's sandbox from the same origin; a changed address and @name
+// send readers on; "Hide from search engines" says noindex.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -177,5 +179,60 @@ test('security: what a writer sends is rebuilt, so the page they publish can\'t 
   assert.equal(await r.page.evaluate(function () { return window.ran; }), undefined);
   assert.deepEqual(r.seen.problems, []);
   await r.context.close();
+  await w.context.close();
+});
+
+var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+test('a page\'s image loads from the same origin under its sandbox; changed addresses send readers on; hidden says noindex', async function () {
+  var w = await writer();
+  await w.page.evaluate(function (png) {
+    var doc = window.WriteOnApp.getDoc();
+    doc.meta.images = { img_1: { id: 'img_1', dataUri: png } };
+    doc.blocks[1].variants[0] = 'A dot ![A dot](wo-img://img_1) to see.';
+  }, PNG);
+  await w.page.click('#publishModalBtn');
+  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
+  await w.page.click('#pubTabPage');
+  await w.page.fill('#pageHandleInput', 'dotter');
+  await w.page.click('#pagePublishBtn');
+  await w.page.waitForSelector('#pageAddressRow:not(.wo-hidden)');
+  var address = await w.page.textContent('#pageAddressLink');
+  assert.match(await w.page.textContent('#pageList'), /On walking.*Published/);
+
+  var r = await reader('light');
+  var res = await r.page.goto(address);
+  assert.equal(res.headers()['x-robots-tag'], undefined, 'listed by default');
+  var img = r.page.locator('article img');
+  await img.evaluate(function (el) { return el.complete || new Promise(function (ok) { el.onload = el.onerror = ok; }); });
+  assert.equal(await img.evaluate(function (el) { return el.naturalWidth; }), 1, 'the image loaded');
+  assert.equal(await img.getAttribute('alt'), 'A dot');
+  var src = await img.getAttribute('src');
+  assert.match(src, /^\/@\/images\/[0-9a-f]{64}\.png$/);
+  assert.deepEqual(r.seen.requests, [address, origin + src], 'the page and its image, both from here');
+  assert.deepEqual(r.seen.problems, []);
+  await r.context.close();
+
+  await w.page.click('#pageSlugDetails summary');
+  await w.page.fill('#pageSlugInput', 'a-dot');
+  await w.page.click('#pageSlugBtn');
+  await w.page.waitForFunction(function () { return /a-dot$/.test(document.getElementById('pageAddressLink').textContent); });
+  await w.page.click('#pageRenameDetails summary');
+  await w.page.fill('#pageRenameInput', 'dots');
+  await w.page.click('#pageRenameBtn');
+  await w.page.waitForFunction(function () { return /@dots\//.test(document.getElementById('pageAddressLink').textContent); });
+  await w.page.check('#pageHideCheck');
+  await w.page.waitForFunction(function () { return /Hidden/.test(document.getElementById('pagePublishResult').textContent); });
+
+  var moved = await reader('light');
+  var arrived = await moved.page.goto(address);
+  assert.equal(moved.page.url(), origin + '/@dots/a-dot', 'the old address leads to the new');
+  assert.equal(arrived.request().redirectedFrom().url(), address);
+  assert.equal(arrived.headers()['x-robots-tag'], 'noindex');
+  assert.equal(await moved.page.getAttribute('meta[name="robots"]', 'content'), 'noindex');
+  assert.equal(await moved.page.locator('article img').evaluate(function (el) { return el.naturalWidth; }), 1, 'its image at the same address');
+  await moved.context.close();
+  assert.deepEqual(w.seen.problems, []);
+  assert.deepEqual(w.seen.elsewhere, []);
   await w.context.close();
 });

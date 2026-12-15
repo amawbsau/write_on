@@ -39,11 +39,148 @@ test('the public read: a page, gone, or nothing; what it gives is only what the 
   s.pages.claim('u1', 'ada');
   s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p onclick="x">Hi</p>' });
   var found = s.pages.published('ada', 't');
-  assert.deepEqual(Object.keys(found).sort(), ['handle', 'html', 'publishedAt', 'title', 'updatedAt']);
+  assert.deepEqual(Object.keys(found).sort(), ['handle', 'hideFromSearch', 'html', 'publishedAt', 'title', 'updatedAt']);
   assert.equal(found.html, '<p>Hi</p>', 'kept already rebuilt');
   assert.equal(s.pages.published('ada', 'nope'), null);
   s.pages.unpublish('u1', 'd1');
   assert.deepEqual(s.pages.published('ada', 't'), { gone: true });
   assert.throws(function () { s.pages.unpublish('u1', null); }, { status: 404 });
+  s.db.close();
+});
+
+// PP2 (docs/adr/0024): images, changing addresses and the @name, hiding from search engines.
+var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+var GIF = 'data:image/gif;base64,' + Buffer.from('GIF89a-a-gif').toString('base64');
+
+function withPeople() {
+  var s = store();
+  s.db.createUser({ id: 'u2', name: 'Bo', admin: false, now: 1 });
+  s.pages.claim('u1', 'ada');
+  return s;
+}
+
+function count(s, sql) {
+  return s.db.prepare(sql).get().n;
+}
+
+test('a page\'s images are kept with it, only those it shows, once each, and read back by their path', function () {
+  var s = withPeople();
+  var page = s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p><img src="wo-img://a" alt="A"><img src="wo-img://b"><img src="wo-img://c"></p>',
+    images: { a: PNG, b: PNG, c: GIF, unused: GIF.replace('LWE', 'LWI') } }).page;
+  assert.equal(page.path, '/@ada/t');
+  var html = s.pages.published('ada', 't').html;
+  var paths = html.match(/\/@\/images\/[0-9a-f]{64}\.(png|gif)/g);
+  assert.equal(paths.length, 3);
+  assert.equal(paths[0], paths[1], 'the same bytes, one address');
+  assert.equal(count(s, 'SELECT COUNT(*) AS n FROM page_images'), 2, 'kept once each; the unshown one not at all');
+  var png = s.pages.image(paths[0].slice(10, 74), 'png');
+  assert.equal(png.type, 'image/png');
+  assert.equal(png.data.toString('base64'), PNG.split(',')[1]);
+  assert.equal(png.hideFromSearch, false);
+  assert.equal(s.pages.image(paths[0].slice(10, 74), 'gif'), null, 'its own kind only');
+  assert.equal(s.pages.image('0'.repeat(64), 'png'), null);
+  s.db.close();
+});
+
+test('publishing again replaces the images; unpublishing deletes them at once', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://a">', images: { a: PNG } });
+  var first = /images\/([0-9a-f]{64})/.exec(s.pages.published('ada', 't').html)[1];
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://a">', images: { a: GIF } });
+  assert.equal(s.pages.image(first, 'png'), null, 'the old image went with the old version');
+  var second = /images\/([0-9a-f]{64})/.exec(s.pages.published('ada', 't').html)[1];
+  assert.ok(s.pages.image(second, 'gif'));
+  s.pages.unpublish('u1', 'd1');
+  assert.equal(s.pages.image(second, 'gif'), null);
+  assert.equal(count(s, 'SELECT COUNT(*) AS n FROM page_images'), 0);
+  s.db.close();
+});
+
+test('an image two people publish is served while either page is up', function () {
+  var s = withPeople();
+  s.pages.claim('u2', 'bo');
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://a">', images: { a: PNG } });
+  s.pages.publish('u2', { draftId: 'd9', title: 'T', slug: 't', html: '<img src="wo-img://z">', images: { z: PNG } });
+  var hash = /images\/([0-9a-f]{64})/.exec(s.pages.published('ada', 't').html)[1];
+  s.pages.unpublish('u1', 'd1');
+  assert.ok(s.pages.image(hash, 'png'));
+  s.pages.unpublish('u2', 'd9');
+  assert.equal(s.pages.image(hash, 'png'), null);
+  s.db.close();
+});
+
+test('a page is indexable by default; hidden, it and its images say so', function () {
+  var s = withPeople();
+  var page = s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://a">', images: { a: PNG } }).page;
+  assert.equal(page.hideFromSearch, false);
+  assert.equal(s.pages.published('ada', 't').hideFromSearch, false);
+  var hash = /images\/([0-9a-f]{64})/.exec(s.pages.published('ada', 't').html)[1];
+  assert.equal(s.pages.change('u1', 'd1', { slug: 't', hideFromSearch: true }).hideFromSearch, true);
+  assert.equal(s.pages.published('ada', 't').hideFromSearch, true);
+  assert.equal(s.pages.image(hash, 'png').hideFromSearch, true);
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://a">', images: { a: PNG } });
+  assert.equal(s.pages.published('ada', 't').hideFromSearch, true, 'publishing again keeps it unless told');
+  assert.equal(s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '', hideFromSearch: false }).page.hideFromSearch, false);
+  assert.equal(s.pages.publish('u1', { draftId: 'd2', title: 'U', slug: 'u', html: '', hideFromSearch: true }).page.hideFromSearch, true);
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd2', title: 'U', slug: 'u', html: '', hideFromSearch: 'yes' }); }, { code: 'bad_page' });
+  s.db.close();
+});
+
+test('changing a page\'s address: the old one sends readers to the new, which no other page can take', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 'first', html: '<p>one</p>' });
+  s.pages.publish('u1', { draftId: 'd2', title: 'U', slug: 'other', html: '<p>two</p>' });
+  var moved = s.pages.change('u1', 'd1', { slug: 'second', hideFromSearch: false });
+  assert.equal(moved.path, '/@ada/second');
+  assert.equal(s.pages.published('ada', 'second').html, '<p>one</p>');
+  assert.deepEqual(s.pages.published('ada', 'first'), { moved: '/@ada/second' });
+  s.pages.change('u1', 'd1', { slug: 'third', hideFromSearch: false });
+  assert.deepEqual(s.pages.published('ada', 'first'), { moved: '/@ada/third' }, 'every old address, in one step');
+  assert.deepEqual(s.pages.published('ada', 'second'), { moved: '/@ada/third' });
+  assert.throws(function () { s.pages.change('u1', 'd1', { slug: 'other', hideFromSearch: false }); }, { status: 409, code: 'slug_taken' });
+  assert.throws(function () { s.pages.change('u1', 'd1', { slug: 'Bad slug', hideFromSearch: false }); }, { status: 400, code: 'bad_page' });
+  assert.throws(function () { s.pages.change('u1', 'nope', { slug: 'x', hideFromSearch: false }); }, { status: 404 });
+  assert.throws(function () { s.pages.change('u1', 'd1', { slug: 'x' }); }, { code: 'bad_page' });
+  assert.equal(s.pages.publish('u1', { draftId: 'd3', title: 'F', slug: 'first', html: '' }).page.slug, 'first-2', 'a new page doesn\'t take an old address');
+  assert.equal(s.pages.change('u1', 'd2', { slug: 'first', hideFromSearch: false }).slug, 'first', 'the writer may give it to another page');
+  assert.equal(s.pages.published('ada', 'first').html, '<p>two</p>');
+  assert.equal(s.pages.change('u1', 'd1', { slug: 'second', hideFromSearch: false }).slug, 'second', 'or take it back');
+  assert.deepEqual(s.pages.published('ada', 'third'), { moved: '/@ada/second' });
+  s.pages.unpublish('u1', 'd1');
+  assert.deepEqual(s.pages.published('ada', 'third'), { moved: '/@ada/second' }, 'an old address of a gone page leads to its 410');
+  assert.deepEqual(s.pages.published('ada', 'second'), { gone: true });
+  s.db.close();
+});
+
+test('changing the @name: every old address sends readers on, and no one else can take the old name', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p>one</p>' });
+  assert.equal(s.pages.claim('u1', 'Ada'), 'ada', 'the same name is no change');
+  assert.equal(s.pages.claim('u1', 'ada-writes'), 'ada-writes');
+  assert.equal(s.pages.handle('u1'), 'ada-writes');
+  assert.equal(s.pages.list('u1')[0].path, '/@ada-writes/t');
+  assert.deepEqual(s.pages.published('ada', 't'), { moved: '/@ada-writes/t' });
+  s.pages.change('u1', 'd1', { slug: 'u', hideFromSearch: false });
+  assert.deepEqual(s.pages.published('ada', 't'), { moved: '/@ada-writes/u' }, 'an old name and an old address together');
+  assert.equal(s.pages.published('ada', 'nothing'), null);
+  assert.throws(function () { s.pages.claim('u2', 'ada'); }, { status: 409, code: 'handle_taken' });
+  assert.throws(function () { s.pages.claim('u2', 'ada-writes'); }, { status: 409, code: 'handle_taken' });
+  s.pages.claim('u2', 'bo');
+  assert.throws(function () { s.pages.claim('u2', 'ada'); }, { status: 409, code: 'handle_taken' }, 'nor by changing to it');
+  assert.equal(s.pages.claim('u1', 'ada'), 'ada', 'the writer may take their old name back');
+  assert.equal(s.pages.published('ada', 'u').html, '<p>one</p>');
+  assert.deepEqual(s.pages.published('ada-writes', 'u'), { moved: '/@ada/u' });
+  s.db.close();
+});
+
+test('images, redirects and old names go with the account', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://a">', images: { a: PNG } });
+  s.pages.change('u1', 'd1', { slug: 'u', hideFromSearch: false });
+  s.pages.claim('u1', 'ada-two');
+  s.db.prepare('DELETE FROM users WHERE id = ?').run('u1');
+  ['page_images', 'slug_redirects', 'handle_redirects', 'pages', 'handles'].forEach(function (table) {
+    assert.equal(count(s, 'SELECT COUNT(*) AS n FROM ' + table), 0, table);
+  });
   s.db.close();
 });

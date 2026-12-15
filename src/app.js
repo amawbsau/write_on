@@ -15060,11 +15060,12 @@
   }
 
   /*
-   * Write_On page (issue #158, PP1; docs/adr/0023; logic in src/pages.js): Publish's third tab, on
-   * the hosted app with someone signed in. The @name is claimed at the first publish; the page's
-   * address shows with a copy button; Publish again and Unpublish. Nothing is sent until a button is
-   * pressed, and only to this app's own server. Opened as a file, as the desktop app or signed out,
-   * the tab doesn't show and nothing is asked.
+   * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): Publish's
+   * third tab, on the hosted app with someone signed in. The @name is claimed at the first publish; the
+   * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
+   * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
+   * list of my pages. Nothing is sent until a control is used, and only to this app's own server.
+   * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
    */
   var Pages = globalThis.WriteOnPages;
   var pagesKept = { handle: null, pages: [] };
@@ -15080,9 +15081,41 @@
     el('pagePublishResult').classList.toggle('wo-hidden', !message);
   }
 
-  function renderPagePanel() {
+  function pageListItem(item) {
+    var li = document.createElement('li');
+    var link = document.createElement('a');
+    link.href = item.address;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = item.address;
+    li.append(draftSpan('wo-page-list-title', item.title), link, draftSpan('wo-page-list-state', item.state));
+    return li;
+  }
+
+  function renderPageList() {
+    var items = Pages.listView(pagesKept.pages, location.origin);
+    el('pageListEmpty').classList.toggle('wo-hidden', items.length > 0);
+    el('pageList').replaceChildren.apply(el('pageList'), items.map(pageListItem));
+  }
+
+  /** The draft's page as kept, or null before its first publish. */
+  function activePage() {
     var doc = activeDoc();
-    var v = Pages.view(doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null, location.origin);
+    return doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null;
+  }
+
+  /** Hide from search engines, the address and the @name: what the page now has. */
+  function renderPageSettings(page) {
+    if (page) el('pageHideCheck').checked = page.hideFromSearch;
+    if (page) el('pageSlugInput').value = page.slug;
+    el('pageSlugDetails').classList.toggle('wo-hidden', !page);
+    el('pageRenameDetails').classList.toggle('wo-hidden', !pagesKept.handle);
+    el('pageRenameInput').placeholder = pagesKept.handle || '';
+  }
+
+  function renderPagePanel() {
+    var page = activePage();
+    var v = Pages.view(page, location.origin);
     ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
     el('pageStatusLine').textContent = v.line;
     el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
@@ -15090,6 +15123,8 @@
     if (v.address) el('pageAddressLink').setAttribute('href', v.address);
     el('pagePublishBtn').textContent = v.publish;
     el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
+    renderPageSettings(page);
+    renderPageList();
   }
 
   function pagesFailed(res) {
@@ -15104,6 +15139,7 @@
     el('pubTabPage').classList.toggle('wo-hidden', !on);
     pageResult('');
     if (!on) return null;
+    el('pageHideCheck').checked = false;
     renderPagePanel();
     state.pagesReady = Pages.load(account.api).then(function (res) {
       if (!res.ok) return pagesFailed(res);
@@ -15114,7 +15150,7 @@
   }
 
   function keepPage(page, message) {
-    pagesKept.pages = pagesKept.pages.filter(function (p) { return p.draftId !== page.draftId; }).concat(page);
+    pagesKept.pages = [page].concat(pagesKept.pages.filter(function (p) { return p.draftId !== page.draftId; }));
     renderPagePanel();
     pageResult(message);
   }
@@ -15133,8 +15169,8 @@
   async function publishPage() {
     var doc = activeDoc();
     if (!doc || !(await claimHandleFirst())) return;
-    var article = Notes.article(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns);
-    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc)));
+    var article = Notes.article(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns, { keepImageRefs: true });
+    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: el('pageHideCheck').checked }));
     if (!res.ok) return pagesFailed(res);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
@@ -15145,13 +15181,51 @@
     keepPage(res.page, 'Unpublished: the page is gone. Publishing again brings it back at the same address.');
   }
 
-  /** One change at a time: the buttons wait while it is sent. */
+  /** A published page's address or search setting changed at once; before its first publish, the setting goes with it. */
+  async function changePage(wanted, message) {
+    var page = activePage();
+    if (!page) return;
+    var res = await Pages.change(account.api, page.draftId, Object.assign({ slug: page.slug, hideFromSearch: page.hideFromSearch }, wanted));
+    if (!res.ok) {
+      renderPagePanel();
+      return pagesFailed(res);
+    }
+    keepPage(res.page, message);
+  }
+
+  function changeHidden() {
+    var hide = el('pageHideCheck').checked;
+    return changePage({ hideFromSearch: hide }, hide ? 'Hidden from search engines.' : 'Search engines may list it.');
+  }
+
+  function changeAddress() {
+    return changePage({ slug: el('pageSlugInput').value }, 'Address changed. The old one sends readers to the new.');
+  }
+
+  /** A new @name: every page moves to it, so the list is read again. */
+  async function renameHandle() {
+    var res = await Pages.claim(account.api, el('pageRenameInput').value);
+    if (!res.ok) {
+      el('pageRenameInput').focus();
+      return pagesFailed(res);
+    }
+    var loaded = await Pages.load(account.api);
+    if (!loaded.ok) return pagesFailed(loaded);
+    pagesKept = { handle: loaded.handle, pages: loaded.pages };
+    el('pageRenameInput').value = '';
+    renderPagePanel();
+    pageResult('Your @name is now @' + res.handle + '. Old addresses send readers on.');
+  }
+
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn'];
+
+  /** One change at a time: the controls wait while it is sent. */
   function pageAction(fn) {
     return function () {
-      ['pagePublishBtn', 'pageUnpublishBtn'].forEach(function (id) { el(id).disabled = true; });
+      PAGE_CONTROLS.forEach(function (id) { el(id).disabled = true; });
       pageResult('');
       state.pageSent = Promise.resolve(fn()).finally(function () {
-        ['pagePublishBtn', 'pageUnpublishBtn'].forEach(function (id) { el(id).disabled = false; });
+        PAGE_CONTROLS.forEach(function (id) { el(id).disabled = false; });
       });
       return state.pageSent;
     };
@@ -15161,6 +15235,9 @@
     el('pubTabPage').addEventListener('click', function () { switchPublishTab('page'); });
     el('pagePublishBtn').addEventListener('click', pageAction(publishPage));
     el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishPage));
+    el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
+    el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
+    el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
     el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }
 
