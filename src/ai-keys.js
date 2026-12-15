@@ -13,6 +13,8 @@
 (function (root) {
   'use strict';
 
+  var Articles = root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
+
   var PROVIDERS = ['anthropic', 'gemini', 'openai'];
   var NAMES = { anthropic: 'Anthropic', gemini: 'Gemini', openai: 'OpenAI' };
 
@@ -133,7 +135,7 @@
   function keptText(keys) {
     var names = (keys || []).map(function (k) { return NAMES[k.provider]; });
     if (!names.length) return '';
-    if (names.length === 1) return 'Kept on your account: ' + (/^[AEIOU]/.test(names[0]) ? 'an ' : 'a ') + names[0] + ' key. Choose ' + names[0] + ' above to use it.';
+    if (names.length === 1) return 'Kept on your account: ' + Articles.withArticle(names[0]) + ' key. Choose ' + names[0] + ' above to use it.';
     var list = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
     return 'Kept on your account: ' + list + ' keys. Choose one of them above to use its key.';
   }

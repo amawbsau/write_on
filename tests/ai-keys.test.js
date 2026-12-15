@@ -243,6 +243,7 @@ test('the line that names the providers with a key kept on the account, shown wh
   assert.equal(AiKeys.keptText(null), '');
   assert.equal(AiKeys.keptText([{ provider: 'anthropic', savedAt: 1 }]), 'Kept on your account: an Anthropic key. Choose Anthropic above to use it.');
   assert.equal(AiKeys.keptText([{ provider: 'gemini', savedAt: 1 }]), 'Kept on your account: a Gemini key. Choose Gemini above to use it.');
+  assert.equal(AiKeys.keptText([{ provider: 'openai', savedAt: 1 }]), 'Kept on your account: an OpenAI key. Choose OpenAI above to use it.');
   assert.equal(AiKeys.keptText([{ provider: 'anthropic', savedAt: 1 }, { provider: 'openai', savedAt: 2 }]),
     'Kept on your account: Anthropic and OpenAI keys. Choose one of them above to use its key.');
 });

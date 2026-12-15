@@ -21,6 +21,7 @@ var UNIT = [
   'tests/lab-view.test.js',
   'tests/lab-trust.test.js',
   'tests/consistency.test.js',
+  'tests/articles.test.js',
   'tests/slips.test.js',
   'tests/phrase-lists.test.js',
   'tests/watch-list.test.js',
