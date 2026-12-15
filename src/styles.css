@@ -8236,12 +8236,14 @@ html.wo-mode-skim .wo-page-footer-actions {
   --wo-pen-red: #b22d2a;
   --wo-pen-blue: #1f4fa3;
   --wo-pen-pencil: #55524c;
+  --wo-hand-source: #6e6a62;
 }
 
 html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
   --wo-pen-red: #f08c82;
   --wo-pen-blue: #8fb6ff;
   --wo-pen-pencil: #c4beb3;
+  --wo-hand-source: #958f86;
 }
 
 .wo-pen-red { --wo-pen: var(--wo-pen-red); }
@@ -8360,27 +8362,41 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-hand-item:nth-child(odd) .wo-hand-note { transform: rotate(-1.2deg); }
 .wo-hand-item:nth-child(even) .wo-hand-note { transform: rotate(0.8deg); }
 
+/* A note's number in a hand-drawn oval sized to its figures (CM7b, 5A; ringNumbers in app.js sets
+   the width and the path): the figures at its centre, 3 px clear of the stroke all round. */
 .wo-hand-n {
+  position: relative;
   display: inline-block;
-  min-width: 1.15em;
-  margin-right: 6px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
+  min-width: 1em;
+  margin-right: 4px;
   font-size: 0.75em;
-  line-height: 1.15em;
+  line-height: 1;
   text-align: center;
-  vertical-align: 2px;
 }
 
+.wo-hand-n svg {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wo-hand-oval {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* The idea's source, after the question, in the same hand in a lighter pencil grey, no box
+   (CM7b, 1D): 4.5:1 or more on each theme's paper. */
 .wo-hand-tag {
-  display: inline-block;
   margin-left: 6px;
-  padding: 0 6px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font: 600 11px/1.5 var(--wo-font-sans);
-  letter-spacing: 0.02em;
-  vertical-align: 3px;
+  color: var(--wo-hand-source);
+  font-size: 0.85em;
+  white-space: nowrap;
 }
 
 .wo-hand-note:focus-visible {

@@ -233,20 +233,57 @@
     return n(x) + ' ' + n(y);
   }
 
-  /** A loop round the words, a little more than once, each a little different by its seed. */
-  function circle(r, seed) {
-    var cx = (r.left + r.right) / 2;
-    var cy = (r.top + r.bottom) / 2;
-    var rx = (r.right - r.left) / 2 + 7;
-    var ry = (r.bottom - r.top) / 2 + 4;
-    var start = 2.6 + (seed % 5) * 0.35;
-    var d = [];
-    for (var k = 0; k <= 26; k += 1) {
-      var a = start + (k / 24) * Math.PI * 2;
-      var wobble = 1 + 0.05 * Math.sin(k * 1.7 + seed);
-      d.push((k ? 'L' : 'M') + pt(cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble));
+  /** One quarter-turn or less of a loop, as a cubic curve: from angle a0 at radius f0 to a1 at f1. */
+  function arc(o, a0, a1, f0, f1) {
+    var k = (4 / 3) * Math.tan((a1 - a0) / 4);
+    var at = function (a, f) { return { x: o.cx + Math.cos(a) * o.rx * f, y: o.cy + Math.sin(a) * o.ry * f }; };
+    var p0 = at(a0, f0);
+    var p1 = at(a1, f1);
+    return ' C' + pt(p0.x - k * f0 * o.rx * Math.sin(a0), p0.y + k * f0 * o.ry * Math.cos(a0)) + ' ' +
+      pt(p1.x + k * f1 * o.rx * Math.sin(a1), p1.y - k * f1 * o.ry * Math.cos(a1)) + ' ' + pt(p1.x, p1.y);
+  }
+
+  /** The pen's loop (CM7b, 6C): one smooth stroke a little more than once round, opening out so its end overlaps its start. */
+  function loop(o, start) {
+    var sweep = Math.PI * 2 + OVERLAP;
+    var parts = Math.ceil(sweep / (Math.PI / 2));
+    var f = function (i) { return 1 + GROW * i / parts; };
+    var d = 'M' + pt(o.cx + Math.cos(start) * o.rx, o.cy + Math.sin(start) * o.ry);
+    for (var i = 0; i < parts; i += 1) {
+      d += arc(o, start + sweep * i / parts, start + sweep * (i + 1) / parts, f(i), f(i + 1));
     }
-    return d.join(' ');
+    return d;
+  }
+
+  /** How far past its start the pen runs, in radians, and how far the loop opens out by its end. */
+  var OVERLAP = 0.5;
+  var GROW = 0.06;
+
+  /** A loop round the words, as wide as their line and a little more, each a little different by its seed. */
+  function circle(r, seed) {
+    return loop({
+      cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2,
+      rx: (r.right - r.left) / 2 + 7, ry: (r.bottom - r.top) / 2 + 4
+    }, 2.6 + (seed % 5) * 0.35);
+  }
+
+  /** How tall Caveat's figures stand, in em: what a number's oval clears. */
+  var FIGURE_HEIGHT = 0.72;
+
+  /** How far a number's oval keeps from its figures, in px: 3 clear and half the stroke. */
+  var OVAL_CLEAR = 4;
+
+  /**
+   * A number's oval (CM7b, 5A), sized to its figures (their width and height in px) and clear of
+   * them all round: the smallest ellipse round the figures' box grown by the clearance. Its box's
+   * size and the path within it, the figures at its centre.
+   */
+  function oval(figures, seed) {
+    var rx = (figures.width / 2 + OVAL_CLEAR) * Math.SQRT2;
+    var ry = (figures.height / 2 + OVAL_CLEAR) * Math.SQRT2;
+    var width = Math.ceil(2 * rx * (1 + GROW) + 2);
+    var height = Math.ceil(2 * ry * (1 + GROW) + 2);
+    return { width: width, height: height, d: loop({ cx: width / 2, cy: height / 2, rx: rx, ry: ry }, 3.4 + (seed % 3) * 0.5) };
   }
 
   /** A wavy line under the words. */
@@ -271,6 +308,27 @@
     var x = r.left - 16;
     return 'M' + pt(x + 7, r.top) + ' C' + pt(x, r.top) + ' ' + pt(x, r.top + 2) + ' ' + pt(x, r.top + 10) +
       ' L' + pt(x, r.bottom - 10) + ' C' + pt(x, r.bottom - 2) + ' ' + pt(x, r.bottom) + ' ' + pt(x + 7, r.bottom);
+  }
+
+  /** How far a paragraph's rule wobbles either side of its line, in px. */
+  var WOBBLE = 1.2;
+
+  /**
+   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A): a gently wavy rule down its
+   * height, leaning a touch, with no hooks, never right of x (8 px left of the gutter's contents).
+   */
+  function rule(r, x, seed) {
+    var lean = 2 + (seed % 2);
+    var parts = Math.max(2, Math.round((r.bottom - r.top) / 16));
+    var side = seed % 2 ? 1 : -1;
+    var line = function (t) { return x - 2 * WOBBLE - lean * (1 - t); };
+    var d = 'M' + pt(line(0), r.top);
+    for (var i = 0; i < parts; i += 1, side = -side) {
+      var mid = (i + 0.5) / parts;
+      d += ' Q' + pt(line(mid) + side * 2 * WOBBLE, r.top + (r.bottom - r.top) * mid) + ' ' +
+        pt(line((i + 1) / parts), r.top + (r.bottom - r.top) * (i + 1) / parts);
+    }
+    return d;
   }
 
   /** A curved arrow from the note to its words, with a head pointing at them. */
@@ -299,7 +357,10 @@
     room: room,
     placement: placement,
     stack: stack,
+    FIGURE_HEIGHT: FIGURE_HEIGHT,
     circle: circle,
+    oval: oval,
+    rule: rule,
     wavy: wavy,
     cross: cross,
     bracket: bracket,
