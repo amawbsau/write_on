@@ -307,8 +307,10 @@ test('The other themes keep their own headings and lists', async function () {
   var s = await open('gwilym-light', SAMPLE, { touch: false });
   try {
     var b = await blockBoxes(s.page);
-    assert.equal(b[4].weight, '700', 'H3 bold');
-    assert.equal(b[4].style, 'normal');
+    // U21 (the owner, 15 December 2026): outside Midnight blue, H3 is italic and regular too,
+    // under an upright bold H2; only the sizes and spacing stay the other themes' own.
+    assert.equal(b[4].weight, '400', 'H3 regular');
+    assert.equal(b[4].style, 'italic');
     assert.ok(b[2].size > 20, 'H2 larger than the text');
     assert.ok(b[7].top - b[6].bottom > 4, 'list items keep their gap');
     assert.deepEqual(s.errors, []);
