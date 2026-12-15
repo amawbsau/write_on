@@ -1,34 +1,51 @@
 'use strict';
 
-// Publishing pages over HTTP (issue #158, PP1 and PP2; docs/adr/0023, 0024). The API needs a session
+// Publishing pages over HTTP (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025). The API needs a session
 // and acts only on the signed-in person's own @name and pages (pages.js); changes have passed app.js's
-// CSRF check and are limited per person. The public pages and images are a prefix route given only the
-// pages store's two public reads: they read no session, set no cookie and answer under their own
-// policies (no script).
+// CSRF check and are limited per person. The public pages, images and indexes are a prefix route given
+// only the pages store's three public reads: they read no session, set no cookie and answer under their
+// own policies (no script).
 //
-//   GET    /api/pages                               -> { handle, pages }   handle null until claimed
+//   GET    /api/pages                               -> { handle, index, pages }   handle null until claimed
 //   PUT    /api/pages/handle  { handle }            -> { handle }   claims it, or changes it (old one redirects)
 //   POST   /api/pages  { draftId, title, slug, html, images?, hideFromSearch? }
 //                                                   -> 201 { page } new, 200 { page } published again
 //   PUT    /api/pages/page?draftId=  { slug, hideFromSearch } -> { page }   409 slug_taken
 //   DELETE /api/pages/page?draftId=                 -> { page }   state 'gone': the address answers 410
+//   PUT    /api/pages/index  { on }                 -> { index }   the writer's index on or off; 409 no_handle
+//   GET    /@handle                                 -> the index while on; 301 from an old @name; 404 while off
+//   GET    /@handle/feed.xml, /@handle/sitemap.xml  -> its RSS feed and sitemap, likewise
 //   GET    /@handle/slug                            -> the page; 301 from an old address; 410 once unpublished; 404
 //   GET    /@/images/<sha256>.<ext>                 -> an image a published page shows; 404 otherwise
 var http = require('./http.js');
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
+var pageIndex = require('./page-index.js');
 
 var HttpError = http.HttpError;
 var HANDLE_LIMIT = 1024;
 var CHANGE_LIMIT = 1024;
+var INDEX_LIMIT = 256;
 // The HTML (1.5 MiB with room) and the images as base64 (four bytes for every three).
 var PAGE_LIMIT = 1536 * 1024 + Math.ceil(pageImages.PAGE_MAX / 3) * 4 + 64 * 1024;
 var PUBLIC_PATH = /^\/@([a-z0-9-]+)\/([a-z0-9-]+)$/;
-// An image answers only as an image, and never as a page of its own.
-var IMAGE_CSP = "default-src 'none'; sandbox";
+// A slug is only [a-z0-9-], so a name with a dot can never be a page's.
+var INDEX_PATH = /^\/@([a-z0-9-]+)(\/feed\.xml|\/sitemap\.xml)?$/;
+// An image, a feed or a sitemap answers only as itself, and never as a page of its own.
+var FILE_CSP = "default-src 'none'; sandbox";
+var INDEX_FILES = {
+  '': function (index) { return { type: 'text/html; charset=utf-8', csp: pageHtml.CSP, body: pageIndex.indexPage(index) }; },
+  '/feed.xml': function (index, origin) { return { type: 'application/rss+xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.feed(Object.assign({ origin: origin }, index)) }; },
+  '/sitemap.xml': function (index, origin) { return { type: 'application/xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.sitemap(Object.assign({ origin: origin }, index)) }; }
+};
 
 function noindex(res, hidden) {
   if (hidden) res.setHeader('X-Robots-Tag', 'noindex');
+}
+
+function moved(res, location) {
+  res.writeHead(301, { Location: location, 'Content-Length': 0, 'Cache-Control': 'no-cache' });
+  res.end();
 }
 
 function send(req, res, headers, body) {
@@ -43,8 +60,7 @@ function pageAt(req, res, path, published) {
   if (!found) throw new HttpError(404, 'not_found');
   if (found.gone) throw new HttpError(410, 'gone');
   if (found.moved) {
-    res.writeHead(301, { Location: found.moved, 'Content-Length': 0, 'Cache-Control': 'no-cache' });
-    res.end();
+    moved(res, found.moved);
     return;
   }
   res.setHeader('Content-Security-Policy', pageHtml.CSP);
@@ -57,7 +73,7 @@ function imageAt(req, res, wanted, image) {
   var found = image(wanted.hash, wanted.ext);
   if (!found) throw new HttpError(404, 'not_found');
   var etag = '"' + wanted.hash + '"';
-  res.setHeader('Content-Security-Policy', IMAGE_CSP);
+  res.setHeader('Content-Security-Policy', FILE_CSP);
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   noindex(res, found.hideFromSearch);
   if (req.headers['if-none-match'] === etag) {
@@ -68,12 +84,29 @@ function imageAt(req, res, wanted, image) {
   send(req, res, { 'Content-Type': found.type, ETag: etag }, found.data);
 }
 
-/** The public reads by path: an image, or a page. */
+/** A writer's index, its feed or its sitemap, answered in full: 301 from an old @name, 404 while off. */
+function indexAt(req, res, m, reads) {
+  var found = reads.index(m[1]);
+  if (!found) throw new HttpError(404, 'not_found');
+  var file = m[2] || '';
+  if (found.moved) {
+    moved(res, found.moved + file);
+    return;
+  }
+  var made = INDEX_FILES[file](found, reads.origin);
+  res.setHeader('Content-Security-Policy', made.csp);
+  noindex(res, pageIndex.indexHidden(found.pages));
+  send(req, res, { 'Content-Type': made.type }, made.body);
+}
+
+/** The public reads by path: an image, an index (or its feed or sitemap), or a page. */
 function publicRoute(reads) {
   return function (req, res) {
     var path = new URL(req.url, 'http://x').pathname;
     var wanted = pageImages.pathOf(path);
+    var index = INDEX_PATH.exec(path);
     if (wanted) imageAt(req, res, wanted, reads.image);
+    else if (index) indexAt(req, res, index, reads);
     else pageAt(req, res, path, reads.published);
   };
 }
@@ -101,7 +134,7 @@ function pagesRoutes(options) {
       '/api/pages': {
         GET: function (req) {
           var userId = who(req);
-          return { json: { handle: pages.handle(userId), pages: pages.list(userId) } };
+          return { json: { handle: pages.handle(userId), index: pages.indexOn(userId), pages: pages.list(userId) } };
         },
         POST: async function (req) {
           var userId = changer(req);
@@ -127,10 +160,18 @@ function pagesRoutes(options) {
           var userId = changer(req);
           return { json: { page: pages.unpublish(userId, new URL(req.url, 'http://x').searchParams.get('draftId')) } };
         }
+      },
+      '/api/pages/index': {
+        PUT: async function (req) {
+          var userId = changer(req);
+          var body = await http.readJson(req, INDEX_LIMIT);
+          if (Object.keys(body).join() !== 'on') throw new HttpError(400, 'bad_index');
+          return { json: { index: pages.setIndex(userId, body.on) } };
+        }
       }
     },
     // Only the public reads go in: nothing here can reach a session or another store.
-    prefixes: { '/@': { GET: publicRoute({ published: pages.published, image: pages.image }) } }
+    prefixes: { '/@': { GET: publicRoute({ published: pages.published, image: pages.image, index: pages.index, origin: options.origin }) } }
   };
 }
 

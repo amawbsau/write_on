@@ -125,6 +125,7 @@ var UNIT = [
   'server/test/writing-logs-routes.test.js',
   'server/test/page-html.test.js',
   'server/test/page-images.test.js',
+  'server/test/page-index.test.js',
   'server/test/pages.test.js',
   'server/test/pages-routes.test.js',
   'server/test/ai-relay.test.js',

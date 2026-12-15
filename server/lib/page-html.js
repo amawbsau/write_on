@@ -225,7 +225,16 @@ var CSS = [
   '.sidenote:before{content:counter(sidenote) " ";left:0}',
   'input.margin-toggle,label.margin-toggle:not(.sidenote-number){display:none}',
   '.wo-page-foot{width:87.5%;max-width:1400px;margin:0 auto;padding:0 0 3rem;font-size:.85rem;color:var(--soft)}',
-  '@media (max-width:760px){.wo-page-head,article,.wo-page-foot{width:90%}article>*:not(.fullwidth){max-width:100%}',
+  '.wo-page-head a{color:inherit}',
+  '.wo-index{width:87.5%;max-width:1400px;margin:0 auto;padding:2rem 0 4rem}',
+  '.wo-index>*{max-width:55%}',
+  '.wo-index ol{list-style:none;margin:0;padding:0}',
+  '.wo-index li{margin:0 0 2.2rem}',
+  '.wo-index-title{font-size:1.45rem;line-height:1.25;text-decoration:none}',
+  '.wo-index-title:hover,.wo-index-title:focus-visible{text-decoration:underline}',
+  '.wo-index time{display:block;margin-top:.2rem;font-size:.85rem;color:var(--soft)}',
+  '.wo-index li p{margin:.4rem 0 0}',
+  '@media (max-width:760px){.wo-page-head,article,.wo-page-foot,.wo-index{width:90%}article>*:not(.fullwidth),.wo-index>*{max-width:100%}',
   'label.margin-toggle:not(.sidenote-number){display:inline;cursor:pointer}',
   '.sidenote,.marginnote{display:none}',
   '.margin-toggle:checked+.sidenote,.margin-toggle:checked+.marginnote{display:block;float:left;clear:both;width:95%;margin:1rem 2.5%}}'
@@ -272,16 +281,30 @@ function themeSwitch() {
 }
 
 /**
- * The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt,
- * updatedAt, hideFromSearch }.
+ * The server's own page around a body: { title, noindex, head (extra, already safe), byline (already
+ * escaped), body (already safe) }. The pages and the index (page-index.js) share it and its stylesheet.
  */
-function page(p) {
+function shell(o) {
   return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1" />\n' +
-    (p.hideFromSearch ? '<meta name="robots" content="noindex" />\n' : '') + '<title>' + escapeText(p.title) + '</title>\n' +
-    '<link rel="icon" href="data:," />\n<style>' + STYLE + '</style>\n</head>\n<body>\n<header class="wo-page-head"><span>@' + escapeText(p.handle) + ' · ' +
-    when(p) + '</span>' + themeSwitch() + '</header>\n<article>\n' + p.html + '\n</article>\n' +
-    '<footer class="wo-page-foot">Published with Write_On.</footer>\n</body>\n</html>\n';
+    (o.noindex ? '<meta name="robots" content="noindex" />\n' : '') + '<title>' + escapeText(o.title) + '</title>\n' +
+    '<link rel="icon" href="data:," />\n' + (o.head || '') + '<style>' + STYLE + '</style>\n</head>\n<body>\n<header class="wo-page-head"><span>' + o.byline +
+    '</span>' + themeSwitch() + '</header>\n' + o.body + '\n' +
+    '<footer class="wo-page-foot">' + (o.foot || 'Published with Write_On.') + '</footer>\n</body>\n</html>\n';
 }
 
-module.exports = { sanitise: sanitise, page: page, CSP: CSP };
+/** The writer's @name at a page's head: a link to their index when it is on (PP3). */
+function bylineOf(handle, index) {
+  var name = '@' + escapeText(handle);
+  return index ? '<a href="/@' + escapeAttr(handle) + '">' + name + '</a>' : name;
+}
+
+/**
+ * The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt,
+ * updatedAt, hideFromSearch, index }.
+ */
+function page(p) {
+  return shell({ title: p.title, noindex: p.hideFromSearch, byline: bylineOf(p.handle, p.index) + ' · ' + when(p), body: '<article>\n' + p.html + '\n</article>' });
+}
+
+module.exports = { sanitise: sanitise, page: page, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE };

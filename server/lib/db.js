@@ -83,7 +83,12 @@ var V9_PAGE_IMAGES_AND_REDIRECTS = [
   'CREATE INDEX handle_redirects_user ON handle_redirects (user_id)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS];
+// A writer's index (pages.js, ADR 0025): off until they turn it on; until then /@name answers 404.
+var V10_PAGE_INDEX = [
+  'ALTER TABLE handles ADD COLUMN index_on INTEGER NOT NULL DEFAULT 0'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

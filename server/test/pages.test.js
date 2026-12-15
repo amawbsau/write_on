@@ -39,7 +39,7 @@ test('the public read: a page, gone, or nothing; what it gives is only what the 
   s.pages.claim('u1', 'ada');
   s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p onclick="x">Hi</p>' });
   var found = s.pages.published('ada', 't');
-  assert.deepEqual(Object.keys(found).sort(), ['handle', 'hideFromSearch', 'html', 'publishedAt', 'title', 'updatedAt']);
+  assert.deepEqual(Object.keys(found).sort(), ['handle', 'hideFromSearch', 'html', 'index', 'publishedAt', 'title', 'updatedAt']);
   assert.equal(found.html, '<p>Hi</p>', 'kept already rebuilt');
   assert.equal(s.pages.published('ada', 'nope'), null);
   s.pages.unpublish('u1', 'd1');
@@ -182,5 +182,53 @@ test('images, redirects and old names go with the account', function () {
   ['page_images', 'slug_redirects', 'handle_redirects', 'pages', 'handles'].forEach(function (table) {
     assert.equal(count(s, 'SELECT COUNT(*) AS n FROM ' + table), 0, table);
   });
+  s.db.close();
+});
+
+// PP3 (docs/adr/0025): the index, off until the writer turns it on.
+test('the index is off until the writer turns it on; it needs an @name and a yes or no', function () {
+  var s = store();
+  assert.throws(function () { s.pages.setIndex('u1', true); }, { status: 409, code: 'no_handle' });
+  s.pages.claim('u1', 'ada');
+  assert.equal(s.pages.indexOn('u1'), false);
+  [undefined, 1, 'true', null].forEach(function (v) {
+    assert.throws(function () { s.pages.setIndex('u1', v); }, { status: 400, code: 'bad_index' }, String(v));
+  });
+  assert.equal(s.pages.setIndex('u1', true), true);
+  assert.equal(s.pages.indexOn('u1'), true);
+  assert.equal(s.pages.setIndex('u1', false), false);
+  assert.equal(s.pages.indexOn('u1'), false);
+  s.db.close();
+});
+
+test('the public index read: nothing while off; when on, only published pages, newest first, with their opening lines', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'First', slug: 'first', html: '<h1>First</h1><p>It <em>began</em>.</p>' });
+  s.pages.publish('u1', { draftId: 'd2', title: 'Second', slug: 'second', html: '<p>Then.</p>', hideFromSearch: true });
+  s.pages.publish('u1', { draftId: 'd3', title: 'Gone', slug: 'gone', html: '<p>Gone.</p>' });
+  s.pages.unpublish('u1', 'd3');
+  s.pages.publish('u1', { draftId: 'd1', title: 'First, again', slug: 'first', html: '<p>Again.</p>' });
+  assert.equal(s.pages.index('ada'), null, 'off');
+  assert.equal(s.pages.index('nobody'), null);
+  s.pages.setIndex('u1', true);
+  var index = s.pages.index('ada');
+  assert.deepEqual(Object.keys(index).sort(), ['handle', 'pages']);
+  assert.equal(index.handle, 'ada');
+  assert.deepEqual(index.pages.map(function (p) { return [p.slug, p.title, p.opening, p.hideFromSearch]; }),
+    [['second', 'Second', 'Then.', true], ['first', 'First, again', 'Again.', false]], 'newest first by first publish, the gone one left out');
+  assert.deepEqual(Object.keys(index.pages[0]).sort(), ['hideFromSearch', 'opening', 'publishedAt', 'slug', 'title', 'updatedAt']);
+  s.db.close();
+});
+
+test('an old @name leads to the index while it is on; a page says whether its writer\'s index is on', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p>x</p>' });
+  s.pages.claim('u1', 'ada-new');
+  assert.equal(s.pages.index('ada'), null, 'off: no redirect either');
+  assert.equal(s.pages.published('ada-new', 't').index, false);
+  s.pages.setIndex('u1', true);
+  assert.deepEqual(s.pages.index('ada'), { moved: '/@ada-new' });
+  assert.equal(s.pages.index('ada-new').handle, 'ada-new');
+  assert.equal(s.pages.published('ada-new', 't').index, true);
   s.db.close();
 });
