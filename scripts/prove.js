@@ -5,13 +5,22 @@
 // tree it proved. The pull request carries the block; CI's Proof check confirms it names the pull
 // request's head and that every required step passed. A new commit makes it stale.
 //
+// With --merge-main (what `npm run prove` runs; docs/adr/0018) it proves the head merged with
+// main: a detached worktree under a temp dir merges origin/main and every step runs there, so
+// the branch and its working tree are untouched. The block still names the head's tree (a new
+// commit still makes it stale) and records `merged-main` and `merged-tree`; the Proof check
+// accepts it while that main commit is on the pull request's base branch, so a later main does
+// not make it stale.
+//
 //   node scripts/prove.js                    # prove HEAD; prints the block
+//   node scripts/prove.js --merge-main       # prove HEAD merged with origin/main (--main <rev>)
 //   node scripts/prove.js --body pr.md       # and put the block into pr.md (replacing an old one)
 //   node scripts/prove.js --skip visual      # leave out a step (the block says so)
 //   node scripts/prove.js --verify pr.md     # CI: does pr.md hold a passing proof of HEAD's tree?
 //   node scripts/prove.js --verify-event "$GITHUB_EVENT_PATH" --repo pr   # the same, from a pull
 //                                            request event, with the pull request checked out in pr/
 var fs = require('fs');
+var os = require('os');
 var path = require('path');
 var spawnSync = require('child_process').spawnSync;
 
@@ -34,30 +43,93 @@ var STEPS = [
   { name: 'visual', cmd: ['npm', 'run', 'test:visual'], optional: true }
 ];
 
-function git(args) {
-  var r = spawnSync('git', args, { cwd: gitDir, encoding: 'utf8' });
+// The merge commit's author, so the merged tree doesn't depend on who proves.
+var IDENTITY = ['-c', 'user.name=Write_On proof', '-c', 'user.email=proof@write-on.invalid', '-c', 'commit.gpgsign=false'];
+// Installed, not tracked: the merged worktree borrows the checkout's (scripts/server-deps.js).
+var INSTALLED = ['node_modules', 'server/node_modules'];
+var LOCKFILES = ['package-lock.json', 'server/package-lock.json'];
+var SHA = '([0-9a-f]{40}|[0-9a-f]{64})';
+
+function git(args, cwd) {
+  var r = spawnSync('git', args, { cwd: cwd || gitDir, encoding: 'utf8' });
   if (r.status !== 0) throw new Error('git ' + args.join(' ') + ': ' + r.stderr);
   return r.stdout.trim();
 }
 
 /** The tree a commit holds: the same after a rebase or merge that leaves the change alike. */
-function treeOf(rev) {
-  return git(['rev-parse', rev + '^{tree}']);
+function treeOf(rev, cwd) {
+  return git(['rev-parse', rev + '^{tree}'], cwd);
 }
 
-function dirty() {
-  return git(['status', '--porcelain']);
+/** Whether commit `a` is on `b`'s history (false for a commit this clone doesn't have). */
+function isAncestor(a, b, cwd) {
+  return spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: cwd || gitDir }).status === 0;
 }
 
-function runStep(step) {
+/** Uncommitted changes, leaving out the installed folders a merged worktree links to. */
+function dirty(cwd) {
+  return git(['status', '--porcelain'], cwd).split('\n').filter(function (line) {
+    return line && INSTALLED.every(function (dir) { return line !== '?? ' + dir; });
+  }).join('\n');
+}
+
+function removeWorktree(repo, dir) {
+  if (!dir) return;
+  spawnSync('git', ['worktree', 'remove', '--force', dir], { cwd: repo });
+  fs.rmSync(dir, { recursive: true, force: true });
+  spawnSync('git', ['worktree', 'prune'], { cwd: repo });
+}
+
+/**
+ * Merge `mainRev` into a detached worktree of `repo`'s HEAD. Returns { contained, main } when the
+ * head already holds it; { main, conflicts } when the merge conflicts (aborted, nothing left);
+ * otherwise { main, dir, tree }, the worktree to prove in (removeWorktree when done).
+ */
+function mergeMain(repo, mainRev) {
+  var main = git(['rev-parse', mainRev + '^{commit}'], repo);
+  if (isAncestor(main, 'HEAD', repo)) return { contained: true, main: main };
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-proof-'));
+  git(['worktree', 'add', '--quiet', '--detach', dir, 'HEAD'], repo);
+  var r = spawnSync('git', IDENTITY.concat(['merge', '--no-ff', '--no-edit', '--quiet', main]), { cwd: dir, encoding: 'utf8' });
+  if (r.status === 0) return { main: main, dir: dir, tree: treeOf('HEAD', dir) };
+  var conflicts = git(['diff', '--name-only', '--diff-filter=U'], dir).split('\n').filter(Boolean);
+  spawnSync('git', ['merge', '--abort'], { cwd: dir });
+  removeWorktree(repo, dir);
+  return { main: main, conflicts: conflicts.length ? conflicts : ['(no file: ' + r.stderr.trim().split('\n')[0] + ')'] };
+}
+
+/** Give the merged worktree the checkout's installed dependencies, or install them if main changed the lockfiles. */
+function install(dir) {
+  var changed = spawnSync('git', ['diff', '--quiet', 'HEAD^1', 'HEAD', '--'].concat(LOCKFILES), { cwd: dir }).status !== 0;
+  if (changed) {
+    console.log('main changed a lockfile: npm ci in the merged worktree');
+    return spawnSync('npm', ['ci'], { cwd: dir, stdio: 'inherit', shell: process.platform === 'win32' }).status === 0;
+  }
+  INSTALLED.forEach(function (sub) {
+    var from = path.join(ROOT, sub);
+    if (fs.existsSync(from) && !fs.existsSync(path.join(dir, sub))) fs.symlinkSync(from, path.join(dir, sub), 'junction');
+  });
+  return true;
+}
+
+function runStep(step, cwd) {
   var started = Date.now();
   var shell = process.platform === 'win32';
-  var r = spawnSync(step.cmd[0], step.cmd.slice(1), { cwd: ROOT, stdio: 'inherit', shell: shell });
+  var r = spawnSync(step.cmd[0], step.cmd.slice(1), { cwd: cwd || ROOT, stdio: 'inherit', shell: shell });
   return { name: step.name, ok: r.status === 0, seconds: Math.round((Date.now() - started) / 1000) };
 }
 
-/** The proof block for these results. */
-function block(tree, commit, results, skipped) {
+/** The lines that say what a proof merged: nothing for a proof of the head alone. */
+function mergedLines(merged) {
+  if (!merged) return [];
+  var lines = ['merged-main: `' + merged.main + '`'];
+  if (merged.tree) lines.push('merged-tree: `' + merged.tree + '`');
+  if (merged.conflicts) lines.push('conflicts: ' + merged.conflicts.map(function (f) { return '`' + f + '`'; }).join(', '));
+  return lines;
+}
+
+/** The proof block for these results; `merged` ({ main, tree } or { main, conflicts }) when it merged main. */
+function block(tree, commit, results, skipped, merged) {
   var lines = [
     START,
     '### Proof',
@@ -72,7 +144,10 @@ function block(tree, commit, results, skipped) {
   lines.push(
     '',
     'tree: `' + tree + '`',
-    'commit: `' + commit + '`',
+    'commit: `' + commit + '`'
+  );
+  lines.push.apply(lines, mergedLines(merged));
+  lines.push(
     'node: `' + process.version + '` on `' + process.platform + '`, ' + new Date().toISOString(),
     END
   );
@@ -87,14 +162,30 @@ function withBlock(body, proof) {
   return body.replace(/\s*$/, '') + '\n\n' + proof + '\n';
 }
 
-/** Why a body's proof does not prove this tree (empty when it does). */
-function proofProblems(body, tree) {
+/** Why a merged proof's merge doesn't hold: it conflicted, or its main commit isn't on the base branch. */
+function mergeProblems(text, onBase) {
+  var merged = new RegExp('^merged-main: `' + SHA + '`', 'm').exec(text);
+  if (!merged) return [];
+  if (/^\| merge-main \| \*\*FAIL\*\* \|/m.test(text)) {
+    var files = /^conflicts: (.*)$/m.exec(text);
+    if (!files) return ['merge-main failed: installing main\'s dependencies in the merged worktree failed (see the proof\'s log)'];
+    return ['merge-main failed: it conflicts with main in ' + files[1].replace(/`/g, '') + ' (merge main, resolve, commit, prove again)'];
+  }
+  if (!onBase || !onBase(merged[1])) return ['the merged main ' + merged[1].slice(0, 12) + ' is not on the base branch: prove again'];
+  return [];
+}
+
+/**
+ * Why a body's proof does not prove this tree (empty when it does). `onBase(sha)` says whether a
+ * commit is on the pull request's base branch; a merged proof needs its main commit to be.
+ */
+function proofProblems(body, tree, onBase) {
   var start = body.indexOf(START);
   var end = body.indexOf(END);
   if (start === -1 || end < start) return ['no proof block: run `npm run prove -- --body <file>` and paste the block'];
   var text = body.slice(start, end);
-  var problems = [];
-  var proved = /tree: `([0-9a-f]{40}|[0-9a-f]{64})`/.exec(text);
+  var problems = mergeProblems(text, onBase);
+  var proved = new RegExp('^tree: `' + SHA + '`', 'm').exec(text);
   if (!proved) problems.push('the proof names no tree');
   else if (proved[1] !== tree) problems.push('the proof is of tree ' + proved[1].slice(0, 12) + ', not this one (' + tree.slice(0, 12) + '): prove again');
   STEPS.forEach(function (step) {
@@ -106,18 +197,21 @@ function proofProblems(body, tree) {
   return problems;
 }
 
-function verify(body, tree) {
-  var problems = proofProblems(body, tree);
+function verify(body, tree, onBase) {
+  var problems = proofProblems(body, tree, onBase);
   problems.forEach(function (p) { console.log('Proof: ' + p); });
   console.log(problems.length ? 'Proof check: FAILED' : 'Proof check: passed (tree ' + tree.slice(0, 12) + ')');
   return problems.length ? 1 : 0;
 }
 
 function parseArgs(argv) {
-  var opts = { skip: [] };
+  var opts = { skip: [], main: 'origin/main' };
   for (var i = 0; i < argv.length; i += 1) {
     var a = argv[i];
     if (a === '--body') opts.body = argv[++i];
+    else if (a === '--merge-main') opts.mergeMain = true;
+    else if (a === '--main') opts.main = argv[++i];
+    else if (a === '--base') opts.base = argv[++i];
     else if (a === '--skip') opts.skip.push(argv[++i]);
     else if (a === '--verify') opts.verify = argv[++i];
     else if (a === '--verify-event') opts.verifyEvent = argv[++i];
@@ -127,6 +221,46 @@ function parseArgs(argv) {
   return opts;
 }
 
+/** Fetch main (best effort: an offline proof merges the origin/main it has) and merge it into a worktree. */
+function mergeForProof(opts) {
+  if (opts.main === 'origin/main') {
+    var fetched = spawnSync('git', ['fetch', '--quiet', 'origin', 'main'], { cwd: ROOT, encoding: 'utf8' });
+    if (fetched.status !== 0) console.warn('Could not fetch origin main; merging the origin/main this clone has.\n' + fetched.stderr);
+  }
+  var m = mergeMain(ROOT, opts.main);
+  if (m.contained) console.log('The head already contains ' + opts.main + ': an ordinary proof.');
+  return m;
+}
+
+function runSteps(opts, cwd) {
+  var steps = STEPS.filter(function (s) { return opts.skip.indexOf(s.name) === -1; });
+  var results = steps.map(function (step) {
+    console.log('\n=== prove: ' + step.name + ' ===');
+    return runStep(step, cwd);
+  });
+  if (dirty(cwd)) {
+    results.push({ name: 'clean-after', ok: false, seconds: 0 });
+    console.error('The checks changed tracked files (a stale write_on.html?):\n' + dirty(cwd));
+  }
+  return results;
+}
+
+/** Run the steps on the head, or on the head merged with main; the results and what was merged. */
+function proveTree(opts) {
+  var m = opts.mergeMain ? mergeForProof(opts) : { contained: true };
+  if (m.conflicts) {
+    console.error('Merging ' + opts.main + ' conflicts in: ' + m.conflicts.join(', '));
+    return { results: [{ name: 'merge-main', ok: false, seconds: 0 }], skipped: [], merged: m };
+  }
+  if (m.contained) return { results: runSteps(opts), skipped: opts.skip };
+  try {
+    var results = install(m.dir) ? runSteps(opts, m.dir) : [{ name: 'merge-main', ok: false, seconds: 0 }];
+    return { results: results, skipped: opts.skip, merged: { main: m.main, tree: m.tree } };
+  } finally {
+    removeWorktree(ROOT, m.dir);
+  }
+}
+
 function prove(opts) {
   if (dirty()) {
     console.error('The checkout has uncommitted changes: commit them first, so the proof names what it tested.\n' + dirty());
@@ -134,16 +268,8 @@ function prove(opts) {
   }
   var tree = treeOf('HEAD');
   var commit = git(['rev-parse', 'HEAD']);
-  var steps = STEPS.filter(function (s) { return opts.skip.indexOf(s.name) === -1; });
-  var results = steps.map(function (step) {
-    console.log('\n=== prove: ' + step.name + ' ===');
-    return runStep(step);
-  });
-  if (dirty()) {
-    results.push({ name: 'clean-after', ok: false, seconds: 0 });
-    console.error('The checks changed tracked files (a stale write_on.html?):\n' + dirty());
-  }
-  var proof = block(tree, commit, results, opts.skip);
+  var run = proveTree(opts);
+  var proof = block(tree, commit, run.results, run.skipped, run.merged);
   console.log('\n' + proof);
   if (opts.body) {
     var bodyPath = path.resolve(opts.body);
@@ -151,21 +277,43 @@ function prove(opts) {
     fs.writeFileSync(bodyPath, withBlock(old, proof));
     console.log('\nWrote the proof into ' + bodyPath);
   }
-  return results.every(function (r) { return r.ok; }) ? 0 : 1;
+  return run.results.every(function (r) { return r.ok; }) ? 0 : 1;
+}
+
+/** Whether a commit is on the base branch: its fetched tip, or the event's base commit. */
+function baseCheck(refs) {
+  var tips = refs.filter(function (ref) {
+    return ref && spawnSync('git', ['rev-parse', '--verify', '--quiet', ref + '^{commit}'], { cwd: gitDir }).status === 0;
+  });
+  return function (sha) {
+    return tips.some(function (tip) { return isAncestor(sha, tip); });
+  };
 }
 
 function main(argv) {
   var opts = parseArgs(argv);
   if (opts.repo) gitDir = path.resolve(opts.repo);
-  if (opts.verify) return verify(fs.readFileSync(opts.verify, 'utf8'), treeOf('HEAD'));
+  if (opts.verify) return verify(fs.readFileSync(opts.verify, 'utf8'), treeOf('HEAD'), baseCheck([opts.base || 'origin/main']));
   if (opts.verifyEvent) {
     var event = JSON.parse(fs.readFileSync(opts.verifyEvent, 'utf8'));
     var pr = event.pull_request || {};
-    return verify(pr.body || '', treeOf(pr.head && pr.head.sha ? pr.head.sha : 'HEAD'));
+    var base = pr.base || {};
+    return verify(pr.body || '', treeOf(pr.head && pr.head.sha ? pr.head.sha : 'HEAD'),
+      baseCheck([base.ref ? 'origin/' + base.ref : '', base.sha]));
   }
   return prove(opts);
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { block: block, withBlock: withBlock, proofProblems: proofProblems, STEPS: STEPS, START: START, END: END };
+module.exports = {
+  block: block,
+  withBlock: withBlock,
+  proofProblems: proofProblems,
+  parseArgs: parseArgs,
+  mergeMain: mergeMain,
+  removeWorktree: removeWorktree,
+  STEPS: STEPS,
+  START: START,
+  END: END
+};

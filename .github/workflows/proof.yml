@@ -4,7 +4,9 @@ name: Proof
 # block in the pull request's body, written by `npm run prove -- --body <file>`, and fails unless
 # it proves the pull request's head tree with every required step passing. `edited` runs it again
 # when the proof is pasted in. It runs main's copy of scripts/prove.js, so a pull request can't
-# change the check that judges it (the pull request's own copy only until main has one).
+# change the check that judges it (the pull request's own copy only until main has one). A proof
+# of the head merged with main (docs/adr/0018) holds while the main commit it merged is on the
+# base branch: the pull request is checked out with full history, so that can be seen.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
@@ -29,6 +31,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pr
+          fetch-depth: 0
       - name: Check the proof in the pull request's body
         run: |
           tool=.ci-tools/scripts/prove.js
