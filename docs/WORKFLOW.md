@@ -19,8 +19,8 @@ The streams today: [UI slices (#21)](https://github.com/amawbsau/write_on/issues
 ## A slice
 
 A slice is about 400 changed lines outside tests (about 1,200 at the two-week rate, below). It
-starts from `main` and doesn't stack on another open pull request. It ends with a merged pull
-request and an updated stream issue.
+starts from `main` and doesn't stack on another open pull request. Its session ends when it hands
+the pull request on; the orchestrating session merges it and updates the stream's issue.
 
 If it turns out bigger, the session stops at a working point, lands that, and writes the
 remainder into the stream's issue as the next slice.
@@ -75,10 +75,47 @@ Before it writes code, the session:
 
 Several sessions may run at once when their slices pass this check.
 
-When Checks and the Proof check pass on its head, the session marks the pull request ready and
-sends the orchestrating session "<slice> ready: <url>" ("Merging"). When it merges, the session
-updates the stream's issue (Done so far, Next slice,
-Open questions), stops watching the pull request and says it can be archived.
+A session ends when it hands its pull request on
+([ADR 0018](adr/0018-prove-merged-with-main-and-end-at-the-handover.md), after MUAM's ADR 0093).
+With the code done and `npm run prove` passing, it:
+
+1. writes the handover in the pull request's description (below);
+2. marks the pull request ready;
+3. sends the orchestrating session one message, "<slice> ready: <url>";
+4. stops watching the pull request (`unsubscribe_pr_activity`) and ends its turn.
+
+It doesn't wait for CI, and it doesn't update the stream's issue. The orchestrating session
+merges when Checks, Proof and `land` pass ("Merging"), copies the handover's Done and Next slice
+into the stream's issue, and relays any CI failure back to the session, which wakes, fixes it,
+proves again and hands on again. A session that has asked the owner (`needs-owner`) stays
+subscribed until the answer comes, and hands on afterwards.
+
+### The handover
+
+The description has a `## Handover` section with four parts, as level-3 headings, none empty:
+
+```markdown
+## Handover
+
+### Done
+<what this pull request did, one line or a few>
+
+### What a user can now do
+<in a user's words; "Nothing new on the page" for a slice that changes only the workflow>
+
+### Next slice
+<written so that a fresh session can start from it alone: what to build, which files, its kind,
+and anything learnt that isn't in the repository>
+
+### Open questions
+<for the owner, or "None.">
+```
+
+It names its stream issue ("stream #N", "stream (#N)" or "Stream: #N", in the title or the
+description). The `land` commit status (`.github/workflows/land.yml`, `scripts/land.js`) checks
+both: *pending* while a draft or labelled `needs-owner`, *failure* if the handover is missing or
+incomplete or no stream is named, *success* otherwise. It is advice to the orchestrator, not a
+merge gate, and it runs `main`'s copy of its script.
 
 ## Asking the owner
 
@@ -141,9 +178,17 @@ git commit ...                  # the proof refuses uncommitted changes
 npm run prove -- --body pr.md   # writes the block into pr.md; paste it into the pull request
 ```
 
+`npm run prove` proves the head **merged with `main`** (`--merge-main`,
+[ADR 0018](adr/0018-prove-merged-with-main-and-end-at-the-handover.md)): it merges `origin/main`
+into a throw-away worktree of the head and runs every step there, leaving the branch untouched.
+The block names the head's tree and adds `merged-main` and `merged-tree`. A head that already
+contains `main` gets an ordinary proof. A conflict is one failed `merge-main` row naming the
+files: merge `main`, resolve, commit and prove again.
+
 The Proof workflow (`.github/workflows/proof.yml`) fails while the block is missing, names
 another tree, or shows a required step failed or skipped. A new commit makes it stale: prove
-again. Only `visual` may be skipped (`--skip visual`): it needs Chromium's spelling dictionary.
+again. A later `main` doesn't: a merged proof holds while the `main` commit it merged is on the
+base branch, which it always is once there. Only `visual` may be skipped (`--skip visual`): it needs Chromium's spelling dictionary.
 Each check runs once: the jsdom journeys run in the `coverage` step, on the source files, and the
 `dom` step is the smoke set on the built page ([ADR 0007](adr/0007-run-each-check-once.md)). So
 a slice runs `npm run prove` alone at the end, not `npm run check` and the suites before it.
@@ -159,14 +204,16 @@ floors, the smoke set on the build, the Chromium and Electron journeys. The Wind
 package and the visual suite run only in the proof. If CI fails, reproduce it locally, fix it,
 push the fix once. Re-run a job only after an infrastructure failure, and only once.
 
-Open pull requests as drafts; a session has one. Wait on pull request events
-(`subscribe_pr_activity`): CI results, comments and reviews wake the session. Never wait on a
-timed check-in.
+Open pull requests as drafts; a session has one. Never wait on a timed check-in. Once it has
+handed on, a session isn't subscribed to its pull request: the orchestrating session relays a CI
+failure to it.
 
 ## Merging
 
-The owner's orchestrating session merges every pull request whose Checks and Proof check pass on
-its head, after reviewing the diff (ADR 0005). Slice sessions don't merge, and the owner doesn't
+The owner's orchestrating session merges every pull request whose Checks, Proof and `land` pass
+on its head, after reviewing the diff (ADR 0005, ADR 0018); `land` is advice that the pull request
+was handed on, not a gate. It then copies the handover's Done and Next slice into the stream's
+issue. Slice sessions don't merge, and the owner doesn't
 approve pull requests. The description says what the pull request contains and what was tested,
 real files and real devices included.
 

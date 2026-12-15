@@ -77,6 +77,8 @@ var UNIT = [
   'tests/window-options.test.js',
   'tests/architecture.test.js',
   'tests/prove.test.js',
+  'tests/prove-merge.test.js',
+  'tests/land.test.js',
   'tests/import-build.test.js',
   'tests/test-lists.test.js',
   'tools/crap.test.mjs',
