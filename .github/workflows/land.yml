@@ -1,0 +1,52 @@
+name: Land
+
+# The `land` commit status (docs/adr/0018, after MUAM's ADR 0093): whether a pull request has been
+# handed on. Pending while a draft or labelled needs-owner; failure if the description's
+# `## Handover` is missing or incomplete, or it names no stream issue; success otherwise. Advice to
+# the orchestrating session, not a merge gate: the orchestrator still reviews every diff and
+# merges. It runs main's copy of scripts/land.js, so a pull request can't change how it is judged
+# (the pull request's own copy only until main has one), and reads nothing but the event. The job
+# is `judge`, not `land`: a run cancelled by a newer event leaves a cancelled check of its job's
+# name, which should not read as the status.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .ci-tools
+          sparse-checkout: scripts/land.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v7
+        if: hashFiles('.ci-tools/scripts/land.js') == ''
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: scripts/land.js
+          sparse-checkout-cone-mode: false
+      - name: Set the land status on the head
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          tool=.ci-tools/scripts/land.js
+          if [ ! -f "$tool" ]; then
+            echo "main has no scripts/land.js yet: using the pull request's copy"
+            tool=pr/scripts/land.js
+          fi
+          node "$tool"
