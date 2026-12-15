@@ -13,6 +13,8 @@
 (function (root) {
   'use strict';
 
+  var Articles = root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
+
   var PROVIDERS = ['anthropic', 'gemini', 'openai'];
   var NAMES = { anthropic: 'Anthropic', gemini: 'Gemini', openai: 'OpenAI' };
 
@@ -87,7 +89,7 @@
   function save(api, provider, key) {
     var clean = String(key || '').trim();
     if (!storable(provider)) return refused(FAILURES.bad_provider);
-    if (!clean) return refused('Type the key in the API key box first, then keep it on the server.');
+    if (!clean) return refused('Paste a key in the API key box first, then save it to your account.');
     if (!KEY_RULE.test(clean)) return refused(FAILURES.bad_key);
     return api.put('/api/ai-keys', { provider: provider, key: clean }).then(expect('key'));
   }
@@ -100,20 +102,40 @@
     return (keys || []).some(function (k) { return k.provider === provider; });
   }
 
-  /** The line under the API key in Settings, AI: is this provider's key kept on the server? */
-  function statusText(keys, provider) {
+  var PANEL = {
+    ready: function (name) {
+      return 'Ready: your ' + name + ' key is kept on your account, so AI works on every device you sign in on. Nothing else to do.';
+    },
+    replace: function (name) {
+      return 'Paste the new key above, then save it to your account. Until then, the ' + name + ' key already kept there is used.';
+    },
+    add: 'Paste a key to use AI. Keep it on your account to use it on every device.'
+  };
+
+  /**
+   * What Settings, AI shows for the chosen provider, signed in on the hosted app (W13; the owner's
+   * decision of 15 December 2026): `state` is 'ready' while its key is kept on the account (no key
+   * box: the key never comes back to the page, so an empty box would look as if none were set),
+   * 'replace' after Replace key… (the box, to save a new one), or 'add' while none is kept; `box`
+   * says whether the API key box shows, and `status` is the line under it.
+   */
+  function panel(keys, provider, replacing) {
     var name = NAMES[provider];
-    if (has(keys, provider)) {
-      return 'A ' + name + ' key is kept on Write_On’s server, encrypted. AI calls go through the server with it; it never comes back to this page.';
-    }
-    return 'No ' + name + ' key is kept on Write_On’s server. Type one above to use it for this session only, or keep it on the server, encrypted, to use it whenever you’re signed in.';
+    if (!has(keys, provider)) return { state: 'add', box: true, status: PANEL.add };
+    if (replacing) return { state: 'replace', box: true, status: PANEL.replace(name) };
+    return { state: 'ready', box: false, status: PANEL.ready(name) };
+  }
+
+  /** The question Remove key from your account asks before the key is deleted. */
+  function removeQuestion(provider) {
+    return 'Remove your ' + NAMES[provider] + ' key from your account? AI stops using it on every device you sign in on, until you save a key again.';
   }
 
   /** The line naming the providers whose key is kept on the account (empty when none), for a device using none of them. */
   function keptText(keys) {
     var names = (keys || []).map(function (k) { return NAMES[k.provider]; });
     if (!names.length) return '';
-    if (names.length === 1) return 'Kept on your account: ' + (/^[AEIOU]/.test(names[0]) ? 'an ' : 'a ') + names[0] + ' key. Choose ' + names[0] + ' above to use it.';
+    if (names.length === 1) return 'Kept on your account: ' + Articles.withArticle(names[0]) + ' key. Choose ' + names[0] + ' above to use it.';
     var list = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
     return 'Kept on your account: ' + list + ' keys. Choose one of them above to use its key.';
   }
@@ -182,7 +204,8 @@
     save: save,
     remove: remove,
     has: has,
-    statusText: statusText,
+    panel: panel,
+    removeQuestion: removeQuestion,
     keptText: keptText,
     relayRequest: relayRequest,
     transport: transport

@@ -57,6 +57,7 @@ src/ai-choice.js
 src/ai-keys.js
 src/ai-options.js
 src/alternatives.js
+src/articles.js
 src/brief.js
 src/channel-preview.js
 src/channels.js

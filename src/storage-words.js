@@ -22,7 +22,8 @@
 
   var KEYS = {
     tab: 'Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.',
-    server: 'A key you type is kept for this tab only, unless you choose Keep key on server: then it is kept there, encrypted, and used from the server, never sent back to this page.'
+    server: 'A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page.',
+    kept: 'Keys kept on your account are encrypted on Write_On’s server and never sent back to this page: AI calls go through the server with them.'
   };
 
   var CREDENTIALS = {
@@ -35,6 +36,10 @@
     return ctx.keptKey ? CREDENTIALS.kept : CREDENTIALS.server;
   }
 
+  function keys(ctx) {
+    return ctx.keptKey ? KEYS.kept : KEYS.server;
+  }
+
   /** { drafts, keys, credentials }: the Drafts tab's line, the AI tab's opening note and its note on secrets. */
   function words(context) {
     var ctx = context || {};
@@ -44,7 +49,7 @@
     var offline = ctx.provider && ctx.provider !== 'none' ? OFFLINE.withProvider : OFFLINE.alone;
     return {
       drafts: drafts,
-      keys: offline + ' ' + (account ? KEYS.server : KEYS.tab),
+      keys: offline + ' ' + (account ? keys(ctx) : KEYS.tab),
       credentials: account ? credentials(ctx) : CREDENTIALS.tab
     };
   }

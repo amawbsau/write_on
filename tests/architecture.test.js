@@ -33,6 +33,7 @@ var LOGIC_MODULES = {
   'src/alternatives.js': [],
   'src/settings-view.js': [],
   'src/consistency.js': [],
+  'src/articles.js': [],
   'src/slips.js': [],
   'src/phrase-lists.js': [],
   'src/watch-list.js': [],
