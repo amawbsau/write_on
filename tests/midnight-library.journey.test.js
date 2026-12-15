@@ -218,7 +218,9 @@ test('Midnight blue at 1180: with Skim view on, focus mode shows four dots, Skim
 // an open sidebar): the foot's icons (save, open, LinkedIn) and the dock (Library, LAB, the XYZ
 // box, the keyboard) stay clear of whichever sidebar is open, on the left (the Library, and from
 // 961 px a word's takes) or on the right (Overflow, the Lab), each still on screen and apart.
-var FOCUS_CONTROLS = ['minSaveBtn', 'minOpenBtn', 'minLinkedinBtn', 'minDraftsBtn', 'minLabBtn', 'minOverflowBtn', 'minPaletteBtn'];
+// Slice U17 adds the top row: the view dots, M↓ and "Leave focus ×", and the count line's text.
+var FOCUS_CONTROLS = ['minSaveBtn', 'minOpenBtn', 'minLinkedinBtn', 'minDraftsBtn', 'minLabBtn', 'minOverflowBtn', 'minPaletteBtn',
+  'minMarksBtn', 'minSourceBtn', 'minExpandChromeBtn', 'minFocusLine'];
 var SIDEBARS = [
   { id: 'draftsSidebar', open: function (page) { return page.evaluate(function () { document.getElementById('minDraftsBtn').click(); }); } },
   { id: 'altPopover', from: 961, open: function (page) { return page.tap('.wo-alt'); } },
@@ -230,7 +232,14 @@ function focusBoxes(page, sideId) {
   return page.evaluate(function (args) {
     function box(el) { var r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }
     var out = { side: box(document.getElementById(args.side)), width: innerWidth, height: innerHeight, controls: {} };
-    args.ids.forEach(function (id) { out.controls[id] = box(document.getElementById(id)); });
+    args.ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el.tagName !== 'P') { out.controls[id] = box(el); return; }
+      // The count line is a block as wide as the row: what matters is its text.
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      out.controls[id] = box(range);
+    });
     return out;
   }, { side: sideId, ids: FOCUS_CONTROLS });
 }
@@ -271,6 +280,29 @@ SIZES.slice(0, 2).forEach(function (size) {
       await settled(s.page);
       var left = await s.page.evaluate(function () { return document.getElementById('minSaveBtn').getBoundingClientRect().left; });
       assert.ok(Math.abs(left - 22.5) < 1, 'save is at 22.5 px: ' + left);
+    } finally {
+      await s.context.close();
+    }
+  });
+});
+
+// Slice U17: with no sidebar open the top row's controls are apart too (at 820 px "Leave focus ×"
+// lay over the dots, and M↓ over the keyboard), and on a wide window the dots stay where they were.
+SIZES.forEach(function (size) {
+  test('Midnight blue, ' + size.name + ': in focus mode with no sidebar open the controls don\'t overlap', async function () {
+    var s = await open(size);
+    try {
+      await focusMode(s.page);
+      await settled(s.page);
+      var b = await focusBoxes(s.page, 'minimalHud');
+      FOCUS_CONTROLS.forEach(function (id, i) {
+        var c = b.controls[id];
+        assert.ok(c.left >= 0 && c.right <= b.width, id + ' is on screen');
+        FOCUS_CONTROLS.slice(i + 1).forEach(function (other) {
+          assert.ok(!overlaps(c, b.controls[other]), id + ' and ' + other + ' don\'t overlap');
+        });
+      });
+      if (size.viewport.width >= 1000) assert.ok(Math.abs(b.controls.minMarksBtn.left - 740) < 1, 'the dots stay at 740 px: ' + b.controls.minMarksBtn.left);
     } finally {
       await s.context.close();
     }
