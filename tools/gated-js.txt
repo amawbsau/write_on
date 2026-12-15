@@ -80,6 +80,7 @@ src/goals-sync.js
 src/history.js
 src/jargon.js
 src/lab-view.js
+src/ladder.js
 src/latex-bundle.js
 src/left-off.js
 src/line-nav.js
@@ -94,6 +95,7 @@ src/outline.js
 src/pages.js
 src/phrase-lists.js
 src/piece-kinds.js
+src/positioning-laws.js
 src/positioning.js
 src/preflight.js
 src/problem-log.js

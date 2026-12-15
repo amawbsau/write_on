@@ -8737,6 +8737,159 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   justify-self: start;
 }
 
+/* The card read through the laws and the reader's ladder (issue #166, ML2; src/positioning-laws.js,
+   src/ladder.js): each field's law in a quiet line, the card's questions and the ladders in the
+   margin notes' hand and pen (Caveat, the pen the author picked for them), each tagged with its law. */
+.wo-positioning-laws {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--wo-rule, currentColor);
+  min-width: 0;
+}
+
+.wo-positioning-laws legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.wo-law-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-law-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.wo-law-asks,
+.wo-ladder-asks {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  color: var(--wo-pen);
+  font: 21px/1.1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-law-asks li,
+.wo-ladder-asks li {
+  margin-bottom: 6px;
+}
+
+.wo-law-source {
+  display: block;
+  font-size: 17px;
+  color: var(--wo-hand-source);
+}
+
+.wo-ladders h3 {
+  margin: 14px 0 2px;
+  font-size: 15px;
+}
+
+.wo-ladder {
+  margin: 10px 0 14px;
+}
+
+.wo-ladder-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wo-ladder-field {
+  margin: 0;
+  font: 22px/1.1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-ladder-drawing {
+  position: relative;
+  max-width: 380px;
+  color: var(--wo-pen);
+}
+
+.wo-ladder-drawing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wo-ladder-drawing path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.wo-ladder-rungs {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 12px 18px;
+}
+
+.wo-ladder-rung {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  box-sizing: border-box;
+  touch-action: none;
+}
+
+.wo-ladder-rung.is-dragging {
+  opacity: 0.55;
+}
+
+.wo-ladder-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--wo-ink);
+  cursor: grab;
+  font: 22px/1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-ladder-rung.is-you .wo-ladder-name {
+  color: var(--wo-pen);
+  text-decoration: underline wavy;
+  text-underline-offset: 4px;
+}
+
+.wo-ladder-rung .wo-btn {
+  min-width: 28px;
+  padding: 0 4px;
+}
+
+.wo-ladder-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-ladder-add input {
+  flex: 1;
+  min-width: 0;
+}
+
 .wo-shelf-form-actions {
   display: flex;
   flex-wrap: wrap;

@@ -18,16 +18,18 @@ var SHELVES = ['proofShelf', 'customerWords', 'swipeFile'];
 var KEPT_IF_LEFT_OUT = ['problemLog', 'positioning'];
 var NAMES = SHELVES.concat(KEPT_IF_LEFT_OUT);
 // What a record on each list may hold: the shelves' { kind, text, source } and { text, note }, a
-// problem's { text, who, heard, pain, now, fit } (heard a whole number) and the card's { kind, text }.
+// problem's { text, who, heard, pain, now, fit } (heard a whole number) and the card's { kind, text },
+// its reader's ladders with their rivals' names (rungs, a line each) and your rung (you, a whole
+// number; issue #166, ML2, docs/adr/0026).
 var SHELF_FIELDS = ['kind', 'text', 'source', 'note'];
 var FIELDS = {
   proofShelf: SHELF_FIELDS,
   customerWords: SHELF_FIELDS,
   swipeFile: SHELF_FIELDS,
   problemLog: ['text', 'who', 'heard', 'pain', 'now', 'fit'],
-  positioning: ['kind', 'text']
+  positioning: ['kind', 'text', 'rungs', 'you']
 };
-var COUNTS = { heard: true };
+var COUNTS = { heard: true, you: true };
 var COUNT_MAX = 100000;
 var ENTRIES_MAX = 100;
 var TEXT_MAX = 1000;
