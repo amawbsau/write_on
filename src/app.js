@@ -2165,8 +2165,39 @@
     if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? Shelf.UNTITLED : 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
-    renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
+    renderBlockText(editable, block);
     return editable;
+  }
+
+  /**
+   * A block's text on the page. A quote's typed opening mark is kept on the editable and not shown,
+   * as the page draws its own red one (U20): the text, and so every export, keeps it.
+   */
+  function renderBlockText(editable, block) {
+    var split = block.type === 'quote' ? Formats.quoteOpening(block.variants[block.activeVariant]) : null;
+    keepQuoteOpening(editable, split ? split.mark : '');
+    renderRawVariantIntoElement(editable, split ? split.rest : block.variants[block.activeVariant] || '');
+  }
+
+  function keepQuoteOpening(editable, mark) {
+    if (mark) editable.setAttribute('data-quote-open', mark);
+    else editable.removeAttribute('data-quote-open');
+  }
+
+  /** The opening mark a quote's editable keeps but doesn't show (U20); '' for anything else. */
+  function hiddenQuoteMark(node) {
+    return (node.getAttribute && node.getAttribute('data-quote-open')) || '';
+  }
+
+  /** A quote's opening mark, just typed or with its words just deleted, hidden or shown again; the caret keeps its place. */
+  function syncQuoteOpening(editable, text) {
+    var before = hiddenQuoteMark(editable);
+    var split = Formats.quoteOpening(text);
+    if (split.mark === before) return;
+    var caret = caretOffsetIn(editable);
+    keepQuoteOpening(editable, split.mark);
+    renderRawVariantIntoElement(editable, split.rest);
+    if (caret >= 0) placeCaretAt(editable, Math.max(0, caret + before.length - split.mark.length));
   }
 
   var BLOCK_KINDS = { h1: 'Heading', quote: 'Quotation', code: 'Code' };
@@ -2686,7 +2717,7 @@
   }
 
   function serializeEditableDom(editable) {
-    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : serializeDomNodes(editable);
+    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + serializeDomNodes(editable);
   }
 
   /* --------------------------------------------------------------------------
@@ -3877,7 +3908,7 @@
     if (editable && block.type === 'code') {
       renderCodeInto(editable, block.variants[block.activeVariant] || '');
     } else if (editable && block.type !== 'hr') {
-      renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
+      renderBlockText(editable, block);
       applyDecorativeOverlaysToBlock(editable, block);
     }
     var gutter = blockEl.querySelector('.wo-block-gutter');
@@ -4344,6 +4375,7 @@
       linkBareAddressAtCaret(editable, block, ev);
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
+      if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteOpening(editable, serialized);
       applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
@@ -5572,7 +5604,7 @@
     var beforeRange = document.createRange();
     beforeRange.setStart(editable, 0);
     beforeRange.setEnd(normRange.startContainer, normRange.startOffset);
-    var beforeMd = serializeDomNodes(beforeRange.cloneContents());
+    var beforeMd = hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents());
 
     var afterRange = document.createRange();
     afterRange.setStart(normRange.endContainer, normRange.endOffset);

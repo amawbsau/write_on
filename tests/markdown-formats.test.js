@@ -356,3 +356,23 @@ test('M2: LinkedIn: code keeps its lines, numbered items their numbers, nested i
   var post = Publish.formatDraftForLinkedin(Core.parseWorkingMarkdown(M2), Core).text;
   assert.equal(post, 'Harbour\n\nWas late on time.\n\nif (a || b) { go(); }\n\n  x = `y`;\n\n3. cast off\n4. haul in\n   • nets\n      • floats\n5. come home');
 });
+
+// Slice U20 (the owner, 15 December 2026): a quote whose text starts with its own opening mark
+// shows only the red mark the page draws; the typed one is kept in the text. Only a leading
+// mark with words after it is set apart, so a quote that is only a mark still shows it.
+test('U20: a quote\'s typed opening mark is set apart from the words after it', function () {
+  [['“Gulls waited.”', '“', 'Gulls waited.”'],
+    ['"Gulls"', '"', 'Gulls"'],
+    ['‘Gulls’', '‘', 'Gulls’'],
+    ["'Tis late", "'", 'Tis late'],
+    ['« Mouettes »', '« ', 'Mouettes »'],
+    ['„Möwen“', '„', 'Möwen“'],
+    ['  “Gulls', '  “', 'Gulls']
+  ].forEach(function (c) {
+    assert.deepEqual(Formats.quoteOpening(c[0]), { mark: c[1], rest: c[2] }, c[0]);
+  });
+  ['Gulls “waited”', '“', '“  ', '*“Gulls*', '{“Gulls || Terns}', '', '” closing'].forEach(function (text) {
+    assert.deepEqual(Formats.quoteOpening(text), { mark: '', rest: text }, JSON.stringify(text));
+  });
+  assert.deepEqual(Formats.quoteOpening(null), { mark: '', rest: '' });
+});

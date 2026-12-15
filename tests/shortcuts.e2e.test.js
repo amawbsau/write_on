@@ -416,3 +416,80 @@ test('Quote on a selection across paragraphs quotes them all, and a second press
   assert.deepEqual(types(), ['p', 'p', 'p'], 'all quotes become paragraphs');
   await appDom.closeApp(ctx.dom);
 });
+
+// Slice U20 (the owner, 15 December 2026): a quote that starts with its own opening mark shows
+// only the red mark the page draws; the typed one stays in the text, so every export keeps it.
+function quoteDraft(ctx, md) {
+  var draft = ctx.Core.parseWorkingMarkdown(md, { title: 'Harbour' });
+  ctx.App.getState().docs.push(draft);
+  ctx.App.switchDraft(draft.id);
+  return draft;
+}
+
+function typeInto(ctx, ed, node, at, text) {
+  node.nodeValue = node.nodeValue.slice(0, at) + text + node.nodeValue.slice(at);
+  var r = ctx.doc.createRange();
+  r.setStart(node, at + text.length);
+  ctx.win.getSelection().removeAllRanges();
+  ctx.win.getSelection().addRange(r);
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+}
+
+test('U20: a quote\'s typed opening mark is hidden on the page and kept in the text, the Markdown and the post', async function () {
+  var ctx = open();
+  quoteDraft(ctx, '# Harbour\n\n> “Gulls waited on the wall.”\n\nNets dried.');
+  var ed = editables(ctx)[blockWith(ctx, 'Gulls')];
+  assert.equal(ed.textContent, 'Gulls waited on the wall.”', 'one mark on screen: the red one the page draws');
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the wall.”', 'the typed mark is in the text');
+  assert.match(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), /^> “Gulls waited on the wall\.”$/m, 'and in the Markdown');
+  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc(), ctx.Core)), /“Gulls/, 'and in the post');
+
+  typeInto(ctx, ed, textNodeWith(ed, 'Gulls'), 0, 'The ');
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“The Gulls waited on the wall.”', 'typing at the start goes after the kept mark');
+  assert.equal(ed.textContent, 'The Gulls waited on the wall.”');
+
+  place(ctx, 'wall', true);
+  press(ctx, { key: 'b', ctrlKey: true });
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“The Gulls waited on the **wall**.”', 'formatting keeps the mark');
+
+  place(ctx, 'The');
+  var ev = press(ctx, { key: 'Backspace' });
+  assert.equal(ev.defaultPrevented, true, 'Backspace at the start of what shows is at the start of the quote');
+  assert.equal(blockOf(ctx, 'Gulls').type, 'p', 'it makes the quote a paragraph');
+  assert.match(editables(ctx)[blockWith(ctx, 'Gulls')].textContent, /^“The Gulls/, 'and the typed mark shows again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('U20: a mark typed at the start of a quote hides once words follow it, and comes back when they go', async function () {
+  var ctx = open();
+  quoteDraft(ctx, '# Harbour\n\n> Gulls waited.\n\nNets dried.');
+  var ed = editables(ctx)[blockWith(ctx, 'Gulls')];
+  typeInto(ctx, ed, textNodeWith(ed, 'Gulls'), 0, '“');
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited.', 'the typed mark is in the text');
+  assert.equal(ed.textContent, 'Gulls waited.', 'and hidden on the page');
+  var sel = ctx.win.getSelection();
+  var probe = ctx.doc.createRange();
+  probe.selectNodeContents(ed);
+  probe.setEnd(sel.focusNode, sel.focusOffset);
+  assert.equal(probe.toString(), '', 'the caret stays just after the mark, before "Gulls"');
+
+  quoteDraft(ctx, '# Harbour\n\n> “\n\nNets dried.');
+  ed = editables(ctx)[1];
+  assert.equal(ed.textContent, '“', 'a mark with nothing after it shows');
+  quoteDraft(ctx, '# Harbour\n\n> “G\n\nNets dried.');
+  ed = editables(ctx)[1];
+  assert.equal(ed.textContent, 'G');
+  var g = textNodeWith(ed, 'G');
+  g.nodeValue = '';
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+  assert.equal(ctx.App.getDoc().blocks[1].variants[0], '“', 'deleting the words keeps the mark');
+  assert.equal(ed.textContent, '“', 'and shows it again');
+
+  quoteDraft(ctx, '# Harbour\n\n“Gulls waited.\n\nNets dried.');
+  place(ctx, 'Gulls');
+  press(ctx, { key: "'", ctrlKey: true });
+  assert.equal(blockOf(ctx, 'Gulls').type, 'quote', 'a paragraph made a quote');
+  assert.equal(editables(ctx)[blockWith(ctx, 'Gulls')].textContent, 'Gulls waited.', 'hides its typed mark');
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited.');
+  await appDom.closeApp(ctx.dom);
+});
