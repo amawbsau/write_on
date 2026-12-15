@@ -107,6 +107,11 @@ test('a draft\'s experiment cards and other readers travel with its meta (issue 
   assert.deepEqual(Sync.body(doc('d1', 'Plan', meta), 'Plan\n').meta, meta);
 });
 
+test('a draft\'s link to its versions for other channels travels with its meta (issue #147, TS4; ADR 0022)', function () {
+  var meta = { sibling: { group: 'g-doc-a', channel: 'linkedin' } };
+  assert.deepEqual(Sync.body(doc('d1', 'Post', meta), 'Post\n').meta, meta);
+});
+
 test('a draft\'s sum changes with its text, title or meta, and not with what stays on this device', function () {
   var a = Sync.sum(Sync.body(doc('d', 'One', { brief: 1 }), 'One'));
   assert.equal(a, Sync.sum(Sync.body(doc('d', 'One', { brief: 1, historySnapshots: [9] }), 'One')));
