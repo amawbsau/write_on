@@ -167,12 +167,14 @@ person's own choice.
 
 | Route | Body | Gives |
 |---|---|---|
-| `GET /api/settings/ai` | | `{ provider, model, updatedAt }`; all `null` before the first save |
-| `PUT /api/settings/ai` | `{ provider, model }` | the same, now kept |
+| `GET /api/settings/ai` | | `{ provider, model, endpoint, apiVersion, updatedAt }`; all `null` before the first save |
+| `PUT /api/settings/ai` | `{ provider, model, endpoint?, apiVersion? }` | the same, now kept |
 
-`provider` is `none`, `anthropic`, `gemini` or `openai` (400 `bad_provider`; the hosted page
-offers no Ollama); `model` a string of at most 200 characters, `''` for the provider's default
-(400 `bad_model`). Any other field, a key among them, is 400 `bad_choice`: **never a key**. Thirty
+`provider` is `none`, `anthropic`, `gemini`, `openai` or `azure` (400 `bad_provider`; the hosted
+page offers no Ollama); `model` a string of at most 200 characters, `''` for the provider's default
+(400 `bad_model`). Azure OpenAI (W15) also keeps its resource's `endpoint` and `apiVersion`, each
+`''` or in the form the relay accepts ("The AI relay"; 400 `bad_endpoint`, `bad_version`); `''`
+for every other provider. Any other field, a key among them, is 400 `bad_choice`: **never a key**. Thirty
 changes a minute per person (429 `too_many_requests` with `Retry-After`); reading isn't limited.
 It isn't secret, so it isn't sealed; it is in the export as `aiChoice` (`null` when none) and
 deleted with the account. Tests named `security: ...` in `test/ai-choice-routes.test.js` hold that
@@ -275,7 +277,7 @@ What they do, and why:
 ## Stored AI keys
 
 A signed-in person may keep their AI provider keys on the server ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md),
-section 7), one per provider: `anthropic`, `gemini` or `openai`, the providers the page asks a key
+section 7), one per provider: `anthropic`, `azure`, `gemini` or `openai`, the providers the page asks a key
 for (Ollama runs on the person's own machine and needs none). The offline page and the desktop app
 keep keys for the session only, as before. All JSON, every route signed in (401 `not_signed_in`
 otherwise), and changes need this origin and `X-Write-On: 1` like every other.
@@ -318,7 +320,7 @@ every change, with this origin and `X-Write-On: 1`.
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/ai/relay` | `{ provider, call, model?, body? }` | `{ ok, status, text }`: the provider's own status and reply text |
+| `POST /api/ai/relay` | `{ provider, call, model?, body?, endpoint?, apiVersion? }` | `{ ok, status, text }`: the provider's own status and reply text |
 
 - **`call`** is `generate` (the page's prompt: `body` is the JSON object the page sends the
   provider today, `src/core.js`'s `buildProviderHttpCall`) or `models` (the provider's model list:
@@ -331,6 +333,15 @@ every change, with this origin and `X-Write-On: 1`.
   | `anthropic` | `api.anthropic.com` | `POST /v1/messages` | `GET /v1/models` | `x-api-key`, with `anthropic-version: 2023-06-01` |
   | `gemini` | `generativelanguage.googleapis.com` | `POST /v1beta/models/<model>:generateContent` | `GET /v1beta/models` | `x-goog-api-key` (never in the URL) |
   | `openai` | `api.openai.com` | `POST /v1/chat/completions` | `GET /v1/models` | `Authorization: Bearer` |
+  | `azure` | the writer's `endpoint` (below) | `POST /openai/deployments/<model>/chat/completions?api-version=<v>` | `GET /openai/deployments?api-version=<v>` | `api-key` |
+
+  **Azure OpenAI** (W15) is the one provider without a fixed host, since each writer has their own
+  resource, so it can't become an open proxy only by this rule: `endpoint` must be exactly
+  `https://<name>.openai.azure.com` or `https://<name>.cognitiveservices.azure.com`, `<name>`
+  matching `^[a-z0-9][a-z0-9-]{1,62}$` (no user-info, port, path, query or fragment; 400
+  `bad_endpoint`); `model` is the deployment, `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, needed for
+  `generate` (400 `bad_model`); `apiVersion` is a date, perhaps with `-preview` (400
+  `bad_version`). The server builds the URL from them, only these two paths.
 
   Redirects are refused. **Ollama is not relayed**: it runs on the writer's own machine at a URL
   they give, which the server can't reach and mustn't be told to fetch. The hosted page doesn't

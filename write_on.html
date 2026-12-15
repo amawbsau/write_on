@@ -12150,10 +12150,22 @@ html[data-theme="jason-midnight"] .wo-tour-title {
                 <option value="anthropic">Anthropic (Claude)</option>
                 <option value="openai">OpenAI</option>
                 <option value="gemini">Google Gemini</option>
+                <option value="azure">Azure OpenAI</option>
                 <option value="ollama">Local Ollama</option>
               </select>
             </div>
             <p id="aiAccountNote" class="wo-setting-status wo-hidden" role="status"></p>
+            <div id="aiAzureRows" class="wo-hidden">
+              <div class="wo-setting-row">
+                <label for="settingAzureEndpoint">Endpoint</label>
+                <input id="settingAzureEndpoint" type="text" inputmode="url" placeholder="https://your-resource.openai.azure.com" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="wo-setting-row">
+                <label for="settingAzureApiVersion">API version</label>
+                <input id="settingAzureApiVersion" type="text" autocomplete="off" spellcheck="false" />
+              </div>
+              <p id="aiAzureStatus" class="wo-setting-status wo-hidden" role="status"></p>
+            </div>
             <div id="aiKeyRow" class="wo-setting-row wo-hidden">
               <label for="settingApiKey">API key</label>
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
@@ -12175,7 +12187,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               </div>
             </div>
             <div id="aiModelRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
-              <label for="settingModelSelect">Model</label>
+              <label id="aiModelLabel" for="settingModelSelect">Model</label>
               <div class="wo-model-controls">
                 <div class="wo-model-select-row">
                   <select id="settingModelSelect" aria-label="Preset or loaded models"></select>
@@ -16957,6 +16969,127 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On Azure OpenAI
+ * Azure OpenAI as a provider (issue #23, W15; the owner's decision of 15 December 2026). The writer
+ * brings their own Azure resource: its endpoint, a deployment's name and an API version. The call is
+ * OpenAI's chat completion, sent to <endpoint>/openai/deployments/<deployment>/chat/completions with
+ * ?api-version=<v> and the key in an `api-key` header. The endpoint is accepted only in Azure's two
+ * forms, https://<name>.openai.azure.com and https://<name>.cognitiveservices.azure.com, the same
+ * rule the hosted app's relay holds (server/lib/ai-relay.js), so nothing is sent anywhere else.
+ * Pure: src/core.js builds the calls with it, and src/ai-keys.js reads a built URL back for the relay.
+ */
+(function (root) {
+  'use strict';
+
+  // The current generally available API version (Azure OpenAI's data plane); the writer may type another.
+  var DEFAULT_API_VERSION = '2024-10-21';
+  var HOST = /^[a-z0-9][a-z0-9-]{1,62}\.(?:openai|cognitiveservices)\.azure\.com$/;
+  var DEPLOYMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+  var API_VERSION = /^\d{4}-\d{2}-\d{2}(?:-preview)?$/;
+  var ROUTE = /^(https:\/\/[^/?#]+)\/openai\/deployments(?:\/([^/?#]+)\/chat\/completions)?\?api-version=([^&#]+)$/;
+
+  var PROBLEMS = {
+    endpoint: 'Azure OpenAI needs your resource’s endpoint, like https://your-resource.openai.azure.com, in Settings, AI.',
+    apiVersion: 'The API version is a date, like ' + DEFAULT_API_VERSION + ', perhaps with -preview after it.',
+    deployment: 'Type your Azure deployment’s name under Deployment in Settings, AI.'
+  };
+
+  function text(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  /** The endpoint as https://<host>, or null when it isn't one of Azure OpenAI's. */
+  function endpoint(raw) {
+    var found = /^https:\/\/([^/?#]+)\/?$/i.exec(text(raw));
+    var host = found ? found[1].toLowerCase() : '';
+    return HOST.test(host) ? 'https://' + host : null;
+  }
+
+  /** The API version: the default when none is typed, null when it isn't a date-like version. */
+  function apiVersion(raw) {
+    var v = text(raw);
+    if (!v) return DEFAULT_API_VERSION;
+    return API_VERSION.test(v) ? v : null;
+  }
+
+  function deployment(raw) {
+    var name = text(raw);
+    return DEPLOYMENT.test(name) ? name : null;
+  }
+
+  /** What stops a call, in words for Settings, or ''. `listing` asks for the deployments, so needs none. */
+  function problem(azure, name, listing) {
+    var a = azure || {};
+    if (!endpoint(a.endpoint)) return PROBLEMS.endpoint;
+    if (!apiVersion(a.apiVersion)) return PROBLEMS.apiVersion;
+    if (!listing && !deployment(name)) return PROBLEMS.deployment;
+    return '';
+  }
+
+  function checked(azure, name, listing) {
+    var why = problem(azure, name, listing);
+    if (why) throw new Error(why);
+    return '?api-version=' + apiVersion(azure.apiVersion);
+  }
+
+  /** The chat completion URL for a deployment; throws, in words, when the setup can't make one. */
+  function chatUrl(azure, name) {
+    var query = checked(azure, name, false);
+    return endpoint(azure.endpoint) + '/openai/deployments/' + deployment(name) + '/chat/completions' + query;
+  }
+
+  /** The URL that lists the resource's deployments. */
+  function modelsUrl(azure) {
+    var query = checked(azure, '', true);
+    return endpoint(azure.endpoint) + '/openai/deployments' + query;
+  }
+
+  function headers(key) {
+    return { 'api-key': key };
+  }
+
+  /** The deployments in a list's reply, as the model picker shows them: [{ id, label }]. */
+  function deployments(json) {
+    var data = json && Array.isArray(json.data) ? json.data : [];
+    return data
+      .filter(function (d) { return d && typeof d.id === 'string'; })
+      .map(function (d) { return { id: d.id, label: d.model ? d.id + ' (' + d.model + ')' : d.id }; });
+  }
+
+  /** A URL chatUrl or modelsUrl made, read back as { call, model?, endpoint, apiVersion }; null for any other. */
+  function route(url) {
+    var found = ROUTE.exec(String(url || ''));
+    if (!found || endpoint(found[1]) !== found[1]) return null;
+    var version = decodeURIComponent(found[3]);
+    if (!API_VERSION.test(version)) return null;
+    var out = { call: found[2] ? 'generate' : 'models' };
+    if (found[2]) out.model = decodeURIComponent(found[2]);
+    out.endpoint = found[1];
+    out.apiVersion = version;
+    return out;
+  }
+
+  var WriteOnAzureOpenAI = {
+    DEFAULT_API_VERSION: DEFAULT_API_VERSION,
+    endpoint: endpoint,
+    apiVersion: apiVersion,
+    deployment: deployment,
+    problem: problem,
+    chatUrl: chatUrl,
+    modelsUrl: modelsUrl,
+    headers: headers,
+    deployments: deployments,
+    route: route
+  };
+
+  root.WriteOnAzureOpenAI = WriteOnAzureOpenAI;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnAzureOpenAI;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
  * live stats, offline Lab & Trim engine, OOXML (.docx) & LaTeX (.tex) exporters,
@@ -16971,6 +17104,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
+  var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -19624,6 +19758,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       url =
         'https://generativelanguage.googleapis.com/v1beta/models?key=' +
         encodeURIComponent(apiKey);
+    } else if (provider === 'azure') {
+      return fetchAzureDeployments(p, transport);
     } else if (provider === 'ollama') {
       url = baseUrl.replace(/\/+$/, '') + '/api/tags';
     } else {
@@ -19698,6 +19834,21 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return [];
   }
 
+  /**
+   * Azure OpenAI's deployments (W15), for Load models: listed where the resource's API version
+   * still offers the list; otherwise the writer types the deployment's name, and the error says so.
+   */
+  async function fetchAzureDeployments(p, transport) {
+    var url = Azure.modelsUrl(p.azure);
+    var res = await transport(url, { method: 'GET', headers: Azure.headers(p.apiKey || '') });
+    if (!res || !res.ok) {
+      throw new Error(
+        'Azure didn’t list your deployments (' + (res ? res.status : 'network') + '). Type your deployment’s name instead.'
+      );
+    }
+    return Azure.deployments(JSON.parse(res.text));
+  }
+
   /*
    * Reading a provider's reply (WH12b). A current Claude model may send `thinking` blocks before
    * its text, and a Gemini model may send thought parts: the answer is the first text block or part
@@ -19722,6 +19873,34 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   function firstCandidate(json) {
     return json && Array.isArray(json.candidates) ? json.candidates[0] : null;
+  }
+
+  /** OpenAI's chat completion, as OpenAI and Azure OpenAI both take it: the URL and key header differ. */
+  function openAiChatCall(url, keyHeaders, model, systemPrompt, userPrompt) {
+    return {
+      resolvedModel: model,
+      url: url,
+      options: {
+        method: 'POST',
+        headers: Object.assign({ 'content-type': 'application/json' }, keyHeaders),
+        body: JSON.stringify({
+          model: model,
+          temperature: 0.7,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        })
+      },
+      extractText: function (json) {
+        var choice = firstChoice(json);
+        return choice && choice.message ? choice.message.content : '';
+      },
+      cutOff: function (json) {
+        var choice = firstChoice(json);
+        return Boolean(choice) && choice.finish_reason === 'length';
+      }
+    };
   }
 
   function buildProviderHttpCall(cfg, systemPrompt, userPrompt) {
@@ -19759,33 +19938,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
 
     if (provider === 'openai') {
-      return {
-        resolvedModel: model,
-        url: 'https://api.openai.com/v1/chat/completions',
-        options: {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: 'Bearer ' + apiKey
-          },
-          body: JSON.stringify({
-            model: model,
-            temperature: 0.7,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt }
-            ]
-          })
-        },
-        extractText: function (json) {
-          var choice = firstChoice(json);
-          return choice && choice.message ? choice.message.content : '';
-        },
-        cutOff: function (json) {
-          var choice = firstChoice(json);
-          return Boolean(choice) && choice.finish_reason === 'length';
-        }
-      };
+      return openAiChatCall('https://api.openai.com/v1/chat/completions', { authorization: 'Bearer ' + apiKey }, model, systemPrompt, userPrompt);
+    }
+
+    if (provider === 'azure') {
+      // OpenAI's request and reply at the writer's own resource (W15): the model is the deployment.
+      var url = Azure.chatUrl(cfg.azure, model);
+      return openAiChatCall(url, Azure.headers(apiKey), Azure.deployment(model), systemPrompt, userPrompt);
     }
 
     if (provider === 'gemini') {
@@ -19918,7 +20077,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     if (res && res.ok) return readReply(reqSpec, res.text);
 
-    if (res && res.status === 404) {
+    // A deployment Azure can't find isn't swapped for another of the writer's: they chose it (W15).
+    if (res && res.status === 404 && provider !== 'azure') {
       var liveModels = [];
       try {
         liveModels = await fetchProviderModels(p, transport);
@@ -34280,9 +34440,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   var Articles = root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
+  var Azure = root.WriteOnAzureOpenAI || (typeof require === 'function' ? require('./azure-openai.js') : null);
 
-  var PROVIDERS = ['anthropic', 'gemini', 'openai'];
-  var NAMES = { anthropic: 'Anthropic', gemini: 'Gemini', openai: 'OpenAI' };
+  var PROVIDERS = ['anthropic', 'azure', 'gemini', 'openai'];
+  var NAMES = { anthropic: 'Anthropic', azure: 'Azure OpenAI', gemini: 'Gemini', openai: 'OpenAI' };
 
   // What the page passes as its key while the server holds the real one. It is never sent: the
   // relay request carries only the provider, the call, the model and the body.
@@ -34304,7 +34465,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     not_signed_in: 'You’ve been signed out, so the keys on the server can’t be used. Sign in again.',
     not_found: 'There’s no key for that provider on the server.',
     bad_key: 'A key is 8 to 1,000 characters, with no spaces. Check it and try again.',
-    bad_provider: 'Only Anthropic, Gemini or OpenAI keys can be kept on the server.',
+    bad_provider: 'Only Anthropic, Azure OpenAI, Gemini or OpenAI keys can be kept on the server.',
+    bad_endpoint: 'The server didn’t accept that Azure OpenAI endpoint. Use https://your-resource.openai.azure.com.',
+    bad_version: 'The server didn’t accept that API version. Use a date, like 2024-10-21.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.',
     no_key: 'No key for this provider is kept on Write_On’s server. Keep one in Settings, AI, or choose another provider.',
     provider_unreachable: 'Write_On’s server couldn’t reach the provider. Try again in a moment.',
@@ -34415,7 +34578,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
   }
 
+  /** Azure OpenAI's calls (W15): the writer's resource, read back from a URL the page built. */
+  function azureRoute(url) {
+    var found = Azure.route(url);
+    return found ? Object.assign({ provider: 'azure' }, found) : null;
+  }
+
   function routeFor(url) {
+    var azure = azureRoute(url);
+    if (azure) return azure;
     var parts = /^https:\/\/([^/?#]+)([^?#]*)/.exec(String(url || ''));
     if (!parts) return null;
     var rules = ROUTES[parts[1]] || [];
@@ -34431,6 +34602,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var route = routeFor(url);
     if (!route) return null;
     var req = { provider: route.provider, call: route.call };
+    if (route.endpoint) Object.assign(req, { endpoint: route.endpoint, apiVersion: route.apiVersion });
     if (route.call === 'models') return req;
     var body = jsonObject((options || {}).body);
     if (!body) return null;
@@ -34498,8 +34670,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Azure = root.WriteOnAzureOpenAI || (typeof require === 'function' ? require('./azure-openai.js') : null);
+
   // The providers the hosted page offers: no Ollama there (the owner's decision of 13 December 2026).
-  var PROVIDERS = ['none', 'anthropic', 'gemini', 'openai'];
+  var PROVIDERS = ['none', 'anthropic', 'gemini', 'openai', 'azure'];
   var MODEL_MAX = 200;
   var ROUTE = '/api/settings/ai';
 
@@ -34512,21 +34686,35 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { ok: false, signedOut: false, message: result.status === 0 ? OFFLINE : FAILED };
   }
 
-  /** The choice in `settings` ({ provider, model }), or null when it isn't one the account can keep. */
+  /**
+   * Azure OpenAI's own settings (W15) travel with an Azure choice: the endpoint and API version, each
+   * only in a form the server accepts ('' otherwise, as while one is half typed). The model is the
+   * deployment's name.
+   */
+  function withAzure(choice, endpoint, apiVersion) {
+    if (choice.provider !== 'azure') return choice;
+    var version = String(apiVersion || '').trim();
+    choice.endpoint = Azure.endpoint(endpoint) || '';
+    choice.apiVersion = version && Azure.apiVersion(version) ? version : '';
+    return choice;
+  }
+
+  /** The choice in `settings` ({ provider, model }, with Azure's endpoint and version), or null when it isn't one the account can keep. */
   function of(settings) {
     var s = settings || {};
     var model = String(s.model || '').trim();
     if (PROVIDERS.indexOf(s.provider) === -1 || model.length > MODEL_MAX) return null;
-    return { provider: s.provider, model: model };
+    return withAzure({ provider: s.provider, model: model }, s.azureEndpoint, s.azureApiVersion);
   }
 
   function same(a, b) {
-    return Boolean(a && b) && a.provider === b.provider && a.model === b.model;
+    return Boolean(a && b) && a.provider === b.provider && a.model === b.model && a.endpoint === b.endpoint && a.apiVersion === b.apiVersion;
   }
 
   /** What to do at sign-in: apply the account's choice here, or send this device's when the account has none. */
   function atSignIn(accountChoice, here) {
-    var kept = of(accountChoice);
+    var c = accountChoice || {};
+    var kept = of({ provider: c.provider, model: c.model, azureEndpoint: c.endpoint, azureApiVersion: c.apiVersion });
     if (kept) return same(kept, here) ? {} : { apply: kept };
     return here ? { send: here } : {};
   }
@@ -34535,7 +34723,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function answer(result) {
     var json = result.json;
     if (result.status !== 200 || !json || !('provider' in json)) return failure(result);
-    return { ok: true, choice: json.provider === null ? null : { provider: json.provider, model: json.model } };
+    if (json.provider === null) return { ok: true, choice: null };
+    return { ok: true, choice: withAzure({ provider: json.provider, model: json.model }, json.endpoint, json.apiVersion) };
   }
 
   function read(api) {
@@ -34543,7 +34732,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function save(api, choice) {
-    return api.put(ROUTE, { provider: choice.provider, model: choice.model }).then(answer);
+    return api.put(ROUTE, withAzure({ provider: choice.provider, model: choice.model }, choice.endpoint, choice.apiVersion)).then(answer);
   }
 
   var WriteOnAiChoice = {
@@ -35998,6 +36187,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       apiKey: '',
       model: '',
       baseUrl: 'http://localhost:11434',
+      // Azure OpenAI (W15): the writer's resource and API version ('' for the default); the model is the deployment.
+      azureEndpoint: '',
+      azureApiVersion: '',
       ghost: {
         siteUrl: '',
         adminApiKey: '',
@@ -37350,7 +37542,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         provider: state.settings.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
-        baseUrl: state.settings.baseUrl
+        baseUrl: state.settings.baseUrl,
+        azure: aiAzure()
       }, prompt.system, prompt.user, aiTransport()));
     } catch (_) {
       more = null;
@@ -43782,6 +43975,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
+        azure: aiAzure(),
         targetText: targetText,
         surroundingText: surrounding,
         existingOptions: existingOptions,
@@ -44387,6 +44581,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
+        azure: aiAzure(),
         blocks: doc.blocks,
         guideIds: state.activeStyleGuides
       }, aiTransport()), state.settings);
@@ -45253,12 +45448,33 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var aiTakes = { blockId: null, takes: [], asking: false };
   var TAKES_FEEDBACK_ONLY = 'AI gives feedback only is on (Settings, AI), so the AI proposes no takes.';
 
+  /** Azure OpenAI's resource and API version (W15), for every AI call: used only when Azure is the provider. */
+  function aiAzure() {
+    return { endpoint: state.settings.azureEndpoint, apiVersion: state.settings.azureApiVersion };
+  }
+
+  /**
+   * Settings, AI with Azure OpenAI chosen (W15): its endpoint and API version, the model row named
+   * Deployment, and a line saying what is still missing before a call can be made.
+   */
+  function renderAzureRows() {
+    var azure = state.settings.provider === 'azure';
+    el('aiAzureRows').classList.toggle('wo-hidden', !azure);
+    el('aiModelLabel').textContent = azure ? 'Deployment' : 'Model';
+    el('settingModel').placeholder = azure ? 'Your deployment’s name' : 'Or type a model’s exact id';
+    el('settingAzureApiVersion').placeholder = Azure.DEFAULT_API_VERSION;
+    var missing = azure ? Azure.problem(aiAzure(), state.settings.model) : '';
+    el('aiAzureStatus').textContent = missing;
+    el('aiAzureStatus').classList.toggle('wo-hidden', !missing);
+  }
+
   function aiParams(maxTokens) {
     return {
       provider: state.settings.provider,
       apiKey: aiKeyParam(),
       model: state.settings.model,
       baseUrl: state.settings.baseUrl,
+      azure: aiAzure(),
       maxTokens: maxTokens
     };
   }
@@ -46740,6 +46956,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
+        azure: aiAzure(),
         blocks: doc.blocks,
         targetPercent: pct
       }, aiTransport()), state.settings);
@@ -51183,11 +51400,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('settingApiKey').value = state.settings.apiKey || '';
     el('settingModel').value = state.settings.model || '';
     el('settingBaseUrl').value = state.settings.baseUrl || 'http://localhost:11434';
+    el('settingAzureEndpoint').value = state.settings.azureEndpoint || '';
+    el('settingAzureApiVersion').value = state.settings.azureApiVersion || '';
 
     var prov = el('settingProvider').value;
     populateModelSelect(prov);
     el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
     el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
+    renderAzureRows();
     el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
     renderStoredAiKeys();
   }
@@ -52717,15 +52937,27 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       state.settings.model = val;
       el('settingModel').value = val;
       saveSettings();
+      renderAzureRows();
     });
     el('settingModel').addEventListener('input', function (e) {
       state.settings.model = e.target.value.trim();
       populateModelSelect(state.settings.provider);
       saveSettings();
+      renderAzureRows();
     });
     el('settingBaseUrl').addEventListener('input', function (e) {
       state.settings.baseUrl = e.target.value.trim();
       saveSettings();
+    });
+    el('settingAzureEndpoint').addEventListener('input', function (e) {
+      state.settings.azureEndpoint = e.target.value.trim();
+      saveSettings();
+      renderAzureRows();
+    });
+    el('settingAzureApiVersion').addEventListener('input', function (e) {
+      state.settings.azureApiVersion = e.target.value.trim();
+      saveSettings();
+      renderAzureRows();
     });
 
     el('loadModelsBtn').addEventListener('click', async function () {
@@ -52738,7 +52970,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         var models = await Core.fetchProviderModels({
           provider: prov,
           apiKey: aiKeyParam(),
-          baseUrl: state.settings.baseUrl
+          baseUrl: state.settings.baseUrl,
+          azure: aiAzure()
         }, aiTransport());
         if (!models || models.length === 0) {
           st.textContent = 'No models returned for this account.';
@@ -52777,6 +53010,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           apiKey: aiKeyParam(),
           model: state.settings.model,
           baseUrl: state.settings.baseUrl,
+          azure: aiAzure(),
           targetText: 'clear',
           surroundingText: 'Write a clear sentence.',
           level: 'word'
@@ -54317,6 +54551,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * ------------------------------------------------------------------------*/
 
   var AiKeys = globalThis.WriteOnAiKeys;
+  var Azure = globalThis.WriteOnAzureOpenAI;
   var aiKeys = { userId: null, keys: [], replacing: null, removing: null };
   var StorageWords = globalThis.WriteOnStorageWords;
 
@@ -54471,6 +54706,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function applyAiChoice(choice) {
     state.settings.provider = choice.provider;
     state.settings.model = choice.model;
+    if (choice.provider === 'azure') {
+      state.settings.azureEndpoint = choice.endpoint;
+      state.settings.azureApiVersion = choice.apiVersion;
+    }
     saveSettings();
     syncSettingsModalFields();
   }

@@ -145,11 +145,13 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.equal(v2.user('u1').name, 'Ada');
   v2.close();
   var after = inspect();
-  assert.equal(after.version, 10);
+  assert.equal(after.version, 11);
   ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
   var columns = new DatabaseSync(file);
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'index_on'; }), 'the index setting (PP3)');
+  var azure = columns.prepare("SELECT name FROM pragma_table_info('ai_choice')").all().map(function (c) { return c.name; });
+  assert.ok(azure.indexOf('endpoint') !== -1 && azure.indexOf('api_version') !== -1, 'Azure OpenAI\'s endpoint and API version (W15)');
   columns.close();
   openDatabase(file).close();
-  assert.equal(inspect().version, 10, 'opening again changes nothing');
+  assert.equal(inspect().version, 11, 'opening again changes nothing');
 });

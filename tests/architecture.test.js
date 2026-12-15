@@ -92,6 +92,7 @@ var LOGIC_MODULES = {
   'src/ai-options.js': [],
   'src/ai-keys.js': [], // the API client is passed in (the hosted app's stored AI keys and relay, ADR 0006)
   'src/ai-choice.js': [], // the API client is passed in (the AI choice kept with the account, ADR 0016)
+  'src/azure-openai.js': [], // Azure OpenAI's URLs and endpoint rule (W15); core.js and ai-keys.js call it
   'src/goals-sync.js': [], // the API client is passed in (Goals & habits kept with the account, ADR 0017)
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
   'src/pages.js': [], // the API client is passed in (publishing a draft as a Write_On page, ADR 0023)

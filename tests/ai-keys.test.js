@@ -31,8 +31,8 @@ function fakeApi(routes) {
   return { get: answer('GET'), post: answer('POST'), put: answer('PUT'), del: answer('DELETE'), calls: calls };
 }
 
-test('the providers the server keeps keys for are the three the page asks a key for, never Ollama', function () {
-  assert.deepEqual(AiKeys.PROVIDERS, ['anthropic', 'gemini', 'openai']);
+test('the providers the server keeps keys for are the four the page asks a key for, never Ollama', function () {
+  assert.deepEqual(AiKeys.PROVIDERS, ['anthropic', 'azure', 'gemini', 'openai']);
   assert.equal(AiKeys.storable('anthropic'), true);
   assert.equal(AiKeys.storable('ollama'), false);
   assert.equal(AiKeys.storable('none'), false);
@@ -65,7 +65,7 @@ test('a key that the server would refuse is not sent: empty, too short, with spa
   var spaced = await AiKeys.save(api, 'openai', 'abcd efgh ijkl');
   assert.match(spaced.message, /8 to 1,000/);
   var ollama = await AiKeys.save(api, 'ollama', standInKey());
-  assert.match(ollama.message, /Anthropic, Gemini or OpenAI/);
+  assert.match(ollama.message, /Anthropic, Azure OpenAI, Gemini or OpenAI/);
   assert.equal(api.calls.length, 0);
 });
 
@@ -85,7 +85,9 @@ test('each failure says what happened; a 401 marks the page signed out', async f
     [[401, { error: 'not_signed_in' }], /signed out/],
     [[429, { error: 'too_many_requests' }], /Too many tries/],
     [[400, { error: 'bad_key' }], /8 to 1,000/],
-    [[400, { error: 'bad_provider' }], /Anthropic, Gemini or OpenAI/],
+    [[400, { error: 'bad_provider' }], /Anthropic, Azure OpenAI, Gemini or OpenAI/],
+    [[400, { error: 'bad_endpoint' }], /Azure OpenAI endpoint/],
+    [[400, { error: 'bad_version' }], /API version/],
     [[0, null], /^Can’t reach Write_On’s server\.$/], // the app retries (DR12)
     [[500, { error: 'boom' }], /\(500\)/]
   ];
@@ -246,4 +248,20 @@ test('the line that names the providers with a key kept on the account, shown wh
   assert.equal(AiKeys.keptText([{ provider: 'openai', savedAt: 1 }]), 'Kept on your account: an OpenAI key. Choose OpenAI above to use it.');
   assert.equal(AiKeys.keptText([{ provider: 'anthropic', savedAt: 1 }, { provider: 'openai', savedAt: 2 }]),
     'Kept on your account: Anthropic and OpenAI keys. Choose one of them above to use its key.');
+});
+
+test('azure (W15): a call to the writer\'s resource is a relay request naming the endpoint, version and deployment', function () {
+  var azure = { endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2024-10-21' };
+  var spec = Core.buildProviderHttpCall({ provider: 'azure', apiKey: AiKeys.STORED, model: 'writer', azure: azure }, 's', 'u');
+  assert.deepEqual(AiKeys.relayRequest(spec.url, spec.options), {
+    provider: 'azure', call: 'generate', model: 'writer', endpoint: azure.endpoint, apiVersion: '2024-10-21', body: JSON.parse(spec.options.body)
+  });
+  assert.deepEqual(AiKeys.relayRequest(azure.endpoint + '/openai/deployments?api-version=2024-10-21', { method: 'GET' }), {
+    provider: 'azure', call: 'models', endpoint: azure.endpoint, apiVersion: '2024-10-21'
+  });
+  assert.equal(AiKeys.relayRequest('https://evil.example/openai/deployments?api-version=2024-10-21', { method: 'GET' }), null);
+  assert.equal(AiKeys.relayRequest(spec.url, { method: 'POST', body: 'not json' }), null);
+  assert.equal(AiKeys.storable('azure'), true);
+  assert.match(AiKeys.panel([{ provider: 'azure' }], 'azure').status, /your Azure OpenAI key is kept/);
+  assert.equal(AiKeys.keptText([{ provider: 'azure' }]), 'Kept on your account: an Azure OpenAI key. Choose Azure OpenAI above to use it.');
 });

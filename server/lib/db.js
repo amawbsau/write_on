@@ -88,7 +88,14 @@ var V10_PAGE_INDEX = [
   'ALTER TABLE handles ADD COLUMN index_on INTEGER NOT NULL DEFAULT 0'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX];
+// Azure OpenAI as a provider (ai-choice.js, W15; ADR 0016's amendment): the chosen resource's
+// endpoint and API version, kept with the choice; empty for every other provider. Never a key.
+var V11_AI_CHOICE_AZURE = [
+  "ALTER TABLE ai_choice ADD COLUMN endpoint TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE ai_choice ADD COLUMN api_version TEXT NOT NULL DEFAULT ''"
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_AI_CHOICE_AZURE];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

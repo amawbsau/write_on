@@ -21,7 +21,7 @@ var PROPER = [
 
 // Names of more than one word, and words that are names only here ("Word" the program).
 var NAMED = [
-  /Word \(\.docx\)/g, /Strunk & White/g, /Ries & Trout/g, /Source Sans/g, /Alegreya Sans/g, /Today['’]s Ink/g, /Time-Lapse/g,
+  /Word \(\.docx\)/g, /Azure OpenAI/g, /Strunk & White/g, /Ries & Trout/g, /Source Sans/g, /Alegreya Sans/g, /Today['’]s Ink/g, /Time-Lapse/g,
   /Plain English( Campaign)?/g, /The Economist/g, /Problem · Agitate · Solve/g, /Before · After · Bridge/g, /Diagnosis · Policy · Actions/g
 ];
 

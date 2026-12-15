@@ -28,7 +28,7 @@ test('a writer keeps a provider and model, reads them back and changes them', as
     var none = await call(s, 'GET', '/api/settings/ai', undefined, { cookie: c });
     assert.equal(none.status, 200);
     assert.equal(none.headers['cache-control'], 'no-store');
-    assert.deepEqual(none.json, { provider: null, model: null, updatedAt: null });
+    assert.deepEqual(none.json, { provider: null, model: null, endpoint: null, apiVersion: null, updatedAt: null });
     var saved = await call(s, 'PUT', '/api/settings/ai', { provider: 'anthropic', model: 'claude-sonnet-5-5' }, { cookie: c });
     assert.equal(saved.status, 200);
     assert.equal(saved.json.provider, 'anthropic');

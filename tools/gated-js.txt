@@ -60,6 +60,7 @@ src/ai-keys.js
 src/ai-options.js
 src/alternatives.js
 src/articles.js
+src/azure-openai.js
 src/brief.js
 src/channel-preview.js
 src/channels.js

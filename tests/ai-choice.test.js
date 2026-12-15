@@ -21,7 +21,7 @@ function fakeApi(routes) {
 }
 
 test('a choice is the provider and model only, from settings the hosted page offers', function () {
-  assert.deepEqual(AiChoice.PROVIDERS, ['none', 'anthropic', 'gemini', 'openai']);
+  assert.deepEqual(AiChoice.PROVIDERS, ['none', 'anthropic', 'gemini', 'openai', 'azure']);
   assert.deepEqual(AiChoice.of({ provider: 'anthropic', model: ' claude ', apiKey: 'never', baseUrl: 'x' }), { provider: 'anthropic', model: 'claude' });
   assert.deepEqual(AiChoice.of({ provider: 'none' }), { provider: 'none', model: '' });
   assert.equal(AiChoice.of({ provider: 'ollama', model: 'llama3' }), null, 'Ollama stays on the device');
@@ -79,4 +79,26 @@ test('failures say so in words; a 401 is a sign-out', async function () {
       assert.match(r.message, cases[i][2]);
     });
   }
+});
+
+test('azure (W15): the choice carries the endpoint and API version too, only valid ones, never the key', async function () {
+  var settings = { provider: 'azure', model: ' writer ', apiKey: 'never', azureEndpoint: 'https://My-Resource.openai.azure.com/', azureApiVersion: ' 2025-01-01-preview ' };
+  var choice = { provider: 'azure', model: 'writer', endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2025-01-01-preview' };
+  assert.deepEqual(AiChoice.of(settings), choice);
+  assert.deepEqual(AiChoice.of({ provider: 'azure', model: '', azureEndpoint: 'https://evil.example', azureApiVersion: 'latest' }), { provider: 'azure', model: '', endpoint: '', apiVersion: '' }, 'one the server would refuse is sent empty');
+  assert.deepEqual(AiChoice.of({ provider: 'openai', model: 'o', azureEndpoint: settings.azureEndpoint }), { provider: 'openai', model: 'o' }, 'only with Azure');
+  assert.equal(AiChoice.same(choice, Object.assign({}, choice, { endpoint: 'https://other.openai.azure.com' })), false);
+  assert.equal(AiChoice.same(choice, Object.assign({}, choice)), true);
+  var api = fakeApi({ 'GET /api/settings/ai': [200, Object.assign({ updatedAt: 5 }, choice)], 'PUT /api/settings/ai': [200, Object.assign({ updatedAt: 6 }, choice)] });
+  assert.deepEqual(await AiChoice.read(api), { ok: true, choice: choice });
+  assert.deepEqual(await AiChoice.save(api, choice), { ok: true, choice: choice });
+  assert.deepEqual(api.calls[1].body, choice);
+  api = fakeApi({ 'GET /api/settings/ai': [200, { provider: 'openai', model: 'o', endpoint: '', apiVersion: '', updatedAt: 5 }] });
+  assert.deepEqual(await AiChoice.read(api), { ok: true, choice: { provider: 'openai', model: 'o' } }, 'another provider\'s choice has no Azure fields');
+});
+
+test('azure (W15): at sign-in, the account\'s Azure endpoint and version are applied with its provider', function () {
+  var account = { provider: 'azure', model: 'writer', endpoint: 'https://my-resource.openai.azure.com', apiVersion: '' };
+  assert.deepEqual(AiChoice.atSignIn(account, { provider: 'none', model: '' }), { apply: account });
+  assert.deepEqual(AiChoice.atSignIn(account, Object.assign({}, account)), {});
 });

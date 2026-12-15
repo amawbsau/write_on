@@ -14,9 +14,10 @@
   'use strict';
 
   var Articles = root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
+  var Azure = root.WriteOnAzureOpenAI || (typeof require === 'function' ? require('./azure-openai.js') : null);
 
-  var PROVIDERS = ['anthropic', 'gemini', 'openai'];
-  var NAMES = { anthropic: 'Anthropic', gemini: 'Gemini', openai: 'OpenAI' };
+  var PROVIDERS = ['anthropic', 'azure', 'gemini', 'openai'];
+  var NAMES = { anthropic: 'Anthropic', azure: 'Azure OpenAI', gemini: 'Gemini', openai: 'OpenAI' };
 
   // What the page passes as its key while the server holds the real one. It is never sent: the
   // relay request carries only the provider, the call, the model and the body.
@@ -38,7 +39,9 @@
     not_signed_in: 'You’ve been signed out, so the keys on the server can’t be used. Sign in again.',
     not_found: 'There’s no key for that provider on the server.',
     bad_key: 'A key is 8 to 1,000 characters, with no spaces. Check it and try again.',
-    bad_provider: 'Only Anthropic, Gemini or OpenAI keys can be kept on the server.',
+    bad_provider: 'Only Anthropic, Azure OpenAI, Gemini or OpenAI keys can be kept on the server.',
+    bad_endpoint: 'The server didn’t accept that Azure OpenAI endpoint. Use https://your-resource.openai.azure.com.',
+    bad_version: 'The server didn’t accept that API version. Use a date, like 2024-10-21.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.',
     no_key: 'No key for this provider is kept on Write_On’s server. Keep one in Settings, AI, or choose another provider.',
     provider_unreachable: 'Write_On’s server couldn’t reach the provider. Try again in a moment.',
@@ -149,7 +152,15 @@
     }
   }
 
+  /** Azure OpenAI's calls (W15): the writer's resource, read back from a URL the page built. */
+  function azureRoute(url) {
+    var found = Azure.route(url);
+    return found ? Object.assign({ provider: 'azure' }, found) : null;
+  }
+
   function routeFor(url) {
+    var azure = azureRoute(url);
+    if (azure) return azure;
     var parts = /^https:\/\/([^/?#]+)([^?#]*)/.exec(String(url || ''));
     if (!parts) return null;
     var rules = ROUTES[parts[1]] || [];
@@ -165,6 +176,7 @@
     var route = routeFor(url);
     if (!route) return null;
     var req = { provider: route.provider, call: route.call };
+    if (route.endpoint) Object.assign(req, { endpoint: route.endpoint, apiVersion: route.apiVersion });
     if (route.call === 'models') return req;
     var body = jsonObject((options || {}).body);
     if (!body) return null;

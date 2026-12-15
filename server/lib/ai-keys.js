@@ -10,7 +10,7 @@ var HttpError = require('./http.js').HttpError;
 var encryption = require('./encryption.js');
 
 // The providers the page asks a key for (src/template.html; Ollama runs locally, keyless).
-var PROVIDERS = ['anthropic', 'gemini', 'openai'];
+var PROVIDERS = ['anthropic', 'azure', 'gemini', 'openai'];
 var KEY_MIN = 8;
 var KEY_MAX = 1000;
 // Printable ASCII without spaces: what every provider's keys are made of.

@@ -202,3 +202,24 @@ test('security: no key, prompt or reply appears in the log or the response; only
     assert.equal(log.indexOf(said), -1, 'the reply was logged');
   } finally { await s.running.close(); }
 });
+
+test('security: an Azure OpenAI call (W15) goes only to the writer\'s resource in Azure\'s form, never elsewhere', async function () {
+  var p = providers({ status: 200, text: '{"choices":[{"message":{"content":"fine"}}]}' });
+  var s = await h.server({ aiFetch: p.fetch });
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var key = dummy();
+    await withKey(s, c, 'azure', key);
+    var ask = { provider: 'azure', call: 'generate', endpoint: 'https://bo-writes.openai.azure.com', apiVersion: '2024-10-21', model: 'writer', body: { messages: [] } };
+    var res = await call(s, 'POST', RELAY, ask, { cookie: c });
+    assert.equal(res.status, 200);
+    assert.equal(p.sent[0].url, 'https://bo-writes.openai.azure.com/openai/deployments/writer/chat/completions?api-version=2024-10-21');
+    assert.equal(p.sent[0].init.headers['api-key'], key);
+    assert.equal(p.sent[0].init.redirect, 'error', 'redirects are never followed');
+    var elsewhere = await call(s, 'POST', RELAY, Object.assign({}, ask, { endpoint: 'https://bo-writes.openai.azure.com@evil.example' }), { cookie: c });
+    assert.equal(elsewhere.status, 400);
+    assert.deepEqual(elsewhere.json, { error: 'bad_endpoint' });
+    assert.equal(p.sent.length, 1);
+    assert.equal(JSON.stringify(res.json).indexOf(key), -1, 'the key never comes back');
+  } finally { await s.running.close(); }
+});
