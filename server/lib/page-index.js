@@ -2,8 +2,8 @@
 
 // A writer's index, its RSS feed and its sitemap (issue #158, PP3; docs/adr/0025). The index at /@name
 // lists their published pieces, newest first, each with its title, date and opening line, in the pages'
-// own page (page-html.js: the same stylesheet, allowed by the same hash, and no script). The feed and the
-// sitemap leave out the pages hidden from search engines. Every title and line is written here as text:
+// own page (page-html.js: the same stylesheet, allowed by the same hash, and no script). The index, the
+// feed and the sitemap leave out the pages hidden from search engines (the index too from PP5). Every title and line is written here as text:
 // escaped for HTML on the index, for XML in the feed and the sitemap.
 var pageHtml = require('./page-html.js');
 
@@ -78,24 +78,33 @@ function isoDay(ms) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+function listed(pages) {
+  return pages.filter(function (p) { return !p.hideFromSearch; });
+}
+
 function item(handle, p) {
   var esc = pageHtml.escapeText;
   var href = '/@' + pageHtml.escapeAttr(handle) + '/' + pageHtml.escapeAttr(p.slug);
-  return '<li><a class="wo-index-title" href="' + href + '"' + (p.hideFromSearch ? ' rel="nofollow"' : '') + '>' + esc(p.title) + '</a>' +
+  return '<li><a class="wo-index-title" href="' + href + '">' + esc(p.title) + '</a>' +
     '<time datetime="' + isoDay(p.publishedAt) + '">' + pageHtml.dateOf(p.publishedAt) + '</time>' +
     (p.opening ? '<p>' + esc(p.opening) + '</p>' : '') + '</li>';
 }
 
-/** The index page: { handle, pages: [{ slug, title, publishedAt, hideFromSearch, opening }] }, newest first. */
+/**
+ * The index page: { handle, typeface, pages: [{ slug, title, publishedAt, hideFromSearch, opening }] }, newest
+ * first. Pages hidden from search engines are left off it (the owner, PP5): they stay readable by their links.
+ */
 function indexPage(o) {
   var name = '@' + o.handle;
   var feedPath = '/@' + pageHtml.escapeAttr(o.handle) + '/feed.xml';
-  var list = o.pages.length ?
-    '<ol>\n' + o.pages.map(function (p) { return item(o.handle, p); }).join('\n') + '\n</ol>' :
+  var shown = listed(o.pages);
+  var list = shown.length ?
+    '<ol>\n' + shown.map(function (p) { return item(o.handle, p); }).join('\n') + '\n</ol>' :
     '<p>Nothing published yet.</p>';
   return pageHtml.shell({
+    typeface: o.typeface,
     title: name,
-    noindex: indexHidden(o.pages),
+    noindex: indexHidden(shown),
     head: '<link rel="alternate" type="application/rss+xml" title="' + pageHtml.escapeAttr(name) + '" href="' + feedPath + '" />\n',
     byline: pageHtml.escapeText(name),
     body: '<main class="wo-index">\n<h1>' + pageHtml.escapeText(name) + '</h1>\n' + list + '\n</main>',
@@ -107,10 +116,6 @@ function indexPage(o) {
 function xmlText(value) {
   return String(value).replace(NOT_XML, function (bad) { return bad.length === 2 ? bad[0] : ''; })
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-}
-
-function listed(pages) {
-  return pages.filter(function (p) { return !p.hideFromSearch; });
 }
 
 function feedItem(base, p) {

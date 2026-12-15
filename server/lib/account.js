@@ -55,9 +55,9 @@ function* draftChunks(drafts, userId, summary) {
   yield ']}';
 }
 
-/** The writer's pages as export text (PP4): their @name, old @names and index, then one page at a time. */
+/** The writer's pages as export text (PP4): their @name, old @names, index and typeface (PP5), then one page at a time. */
 function* pagesChunks(exported) {
-  var head = JSON.stringify({ handle: exported.handle, oldHandles: exported.oldHandles, index: exported.index });
+  var head = JSON.stringify({ handle: exported.handle, oldHandles: exported.oldHandles, index: exported.index, typeface: exported.typeface });
   yield head.slice(0, -1) + ',"pages":[';
   var n = 0;
   for (var page of exported.pages) {

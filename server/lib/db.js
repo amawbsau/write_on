@@ -88,7 +88,13 @@ var V10_PAGE_INDEX = [
   'ALTER TABLE handles ADD COLUMN index_on INTEGER NOT NULL DEFAULT 0'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX];
+// A writer's typeface for their pages and index (pages.js, page-fonts.js, ADR 0028): the reader's own serif
+// until they choose one of the app's embedded faces.
+var V11_PAGE_TYPEFACE = [
+  "ALTER TABLE handles ADD COLUMN typeface TEXT NOT NULL DEFAULT 'serif'"
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

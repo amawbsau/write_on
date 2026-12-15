@@ -5143,6 +5143,59 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   width: auto;
 }
 
+/* The typeface of a writer's published pages (issue #158, PP5; docs/adr/0028): one radio per face, each
+   named and previewed in itself (the app embeds every one of them). */
+.wo-typeface {
+  border: 0;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  min-width: 0;
+}
+
+.wo-typeface legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+}
+
+.wo-typeface-choices {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.wo-typeface-choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--wo-border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.wo-typeface-choice:has(input:checked) {
+  border-color: var(--wo-accent);
+}
+
+.wo-typeface-choice input {
+  margin-top: 0.3rem;
+}
+
+.wo-typeface-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.wo-typeface-sample {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.wo-typeface-note {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
 .wo-page-list {
   list-style: none;
   margin: 0;
@@ -11826,11 +11879,17 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           </section>
           <section class="wo-settings-group">
             <h3>Your pages</h3>
+            <!-- PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account; built from WriteOnPages.TYPEFACES -->
+            <fieldset id="pageTypefaceRow" class="wo-typeface wo-hidden" aria-describedby="pageTypefaceNote">
+              <legend>Typeface for your published pages</legend>
+              <div id="pageTypefaceChoices" class="wo-typeface-choices"></div>
+              <p id="pageTypefaceNote" class="wo-setting-note">Every page and your index change at once, with no need to publish again. Kept with your account, so it’s the same wherever you sign in.</p>
+            </fieldset>
             <div id="pageIndexRow" class="wo-setting-row wo-hidden">
               <label for="pageIndexCheck">An index of your pages</label>
               <input id="pageIndexCheck" type="checkbox" aria-describedby="pageIndexNote" />
             </div>
-            <p id="pageIndexNote" class="wo-setting-note wo-hidden">A public page at your @name’s own address: your published pages, newest first, each with its title, date and opening line, and an RSS feed. Off, your pages are reached only by their links. Pages hidden from search engines are listed there but left out of the feed.</p>
+            <p id="pageIndexNote" class="wo-setting-note wo-hidden">A public page at your @name’s own address: your published pages, newest first, each with its title, date and opening line, and an RSS feed. Off, your pages are reached only by their links. Pages hidden from search engines are left off it and its feed; they stay in your list here and readable by their links.</p>
             <div id="pageIndexLinks" class="wo-setting-row wo-hidden">
               <a id="pageIndexLink" target="_blank" rel="noopener"></a>
               <a id="pageFeedLink" target="_blank" rel="noopener">RSS feed</a>
@@ -12251,6 +12310,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <h4>Recovery codes</h4>
               <p id="accountCodesLeft"></p>
               <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
+              <!-- PP5 (docs/adr/0028): the same setting as Publish › Write_On page, on the hosted app -->
+              <h4 id="accountPagesHeading" class="wo-hidden">Your published pages</h4>
+              <fieldset id="accountTypefaceRow" class="wo-typeface wo-hidden">
+                <legend>Typeface for your published pages</legend>
+                <div id="accountTypefaceChoices" class="wo-typeface-choices"></div>
+                <p class="wo-setting-note">Every page and your index change at once.</p>
+              </fieldset>
+              <p id="accountTypefaceNone" class="wo-hidden">Your pages’ typeface is chosen once you have an @name: claim it at your first page, in Publish › Write_On page.</p>
               <h4>Your drafts</h4>
               <p>Every draft kept on the server, with every version, and your published pages with their images, in one file.</p>
               <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export everything</a>
@@ -34797,7 +34864,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  * search engines may list it; the server rebuilds it from its allowlist, keeps the images, and serves it
  * at /@name/slug with no script. The @name is claimed at the first publish and can be changed, as can a
  * page's address: old ones lead to the new. PP3 (docs/adr/0025): an index of the writer's pages at /@name,
- * with an RSS feed, off until they turn it on. Pure: the page passes in the API client (WriteOnAccount.client).
+ * with an RSS feed, off until they turn it on. PP5 (docs/adr/0028): the typeface of every page and the index,
+ * the writer's setting kept with their account. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
@@ -34808,6 +34876,19 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  // The typefaces a writer's pages may be set in, in the server's order (server/lib/page-fonts.js): the
+  // reader's own serif first, the default, then the app's embedded faces that suit reading (src/fonts.css).
+  // `family` is for the setting's preview, in the app, which has every one of them.
+  var TYPEFACES = [
+    { id: 'serif', label: 'Reader’s own serif', note: 'The serif already on each reader’s device: nothing to fetch.',
+      family: 'Charter, \'Iowan Old Style\', \'Sitka Text\', \'Palatino Linotype\', Georgia, serif' },
+    { id: 'alegreya-sans', label: 'Alegreya Sans', note: 'The app’s own humanist sans: warm, open and easy on a screen.',
+      family: '\'Alegreya Sans\', \'Gill Sans\', \'Gill Sans MT\', Calibri, sans-serif' },
+    { id: 'ibm-plex-mono', label: 'IBM Plex Mono', note: 'A typewriter’s even letters, as in the Midnight theme.',
+      family: '\'IBM Plex Mono\', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }
+  ];
+  var DEFAULT_TYPEFACE = 'serif';
 
   var HANDLE_FORM = 'An @name is 2 to 30 letters (a to z), digits or hyphens, not starting or ending with a hyphen.';
   var SLUG_FORM = 'An address is up to 80 letters (a to z) and digits, with single hyphens between words.';
@@ -34820,6 +34901,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     image_too_large: 'An image in this draft is over 5 MB. Make it smaller and publish again.',
     images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
     no_handle: 'Choose your @name first: it’s part of the page’s address.',
+    bad_typeface: 'That isn’t one of the typefaces Write_On offers for pages.',
     bad_page: 'This draft couldn’t be published as it is.',
     too_large: 'This draft is too long to publish as one page.',
     too_many_requests: 'That’s a lot of publishing for one minute. Wait a moment and try again.',
@@ -34902,8 +34984,21 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     };
   }
 
+  /** A typeface the setting offers, or the default for anything else. */
+  function typefaceOf(id) {
+    return TYPEFACES.some(function (f) { return f.id === id; }) ? id : DEFAULT_TYPEFACE;
+  }
+
   function load(api) {
-    return api.get(ROUTE).then(answer('pages', function (r) { return { handle: r.json.handle, index: r.json.index === true, pages: r.json.pages }; }));
+    return api.get(ROUTE).then(answer('pages', function (r) {
+      return { handle: r.json.handle, index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages };
+    }));
+  }
+
+  /** Sets the typeface of every page and the index, at once: the face now chosen, or why not. */
+  function setTypeface(api, id) {
+    if (typefaceOf(id) !== id) return Promise.resolve({ ok: false, signedOut: false, message: MESSAGES.bad_typeface });
+    return api.put(ROUTE + '/typeface', { typeface: id }).then(answer('typeface', function (r) { return { typeface: typefaceOf(r.json.typeface) }; }));
   }
 
   /** Turns the index of my pages on or off: whether it now is, or why not. */
@@ -34985,6 +35080,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     load: load,
     setIndex: setIndex,
     indexView: indexView,
+    TYPEFACES: TYPEFACES,
+    typefaceOf: typefaceOf,
+    setTypeface: setTypeface,
     claim: claim,
     publish: publish,
     unpublish: unpublish,
@@ -51283,11 +51381,83 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
    * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
    * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
-   * turned on. Nothing is sent until a control is used, and only to this app's own server.
+   * turned on. PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account, here
+   * and in the account's settings. Nothing is sent until a control is used, and only to this app's own server.
    * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
    */
   var Pages = globalThis.WriteOnPages;
-  var pagesKept = { handle: null, index: false, pages: [] };
+  var pagesKept = { handle: null, index: false, typeface: 'serif', pages: [] };
+
+  /** What the server says of my pages, kept for the tab and the account's settings. */
+  function keepPagesLoaded(res) {
+    pagesKept = { handle: res.handle, index: res.index, typeface: res.typeface, pages: res.pages };
+  }
+
+  var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
+
+  /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
+  function buildTypefaceChoices(boxId, name) {
+    var box = el(boxId);
+    if (box.childElementCount) return;
+    Pages.TYPEFACES.forEach(function (face) {
+      var label = document.createElement('label');
+      label.className = 'wo-typeface-choice';
+      var input = document.createElement('input');
+      input.type = 'radio';
+      input.name = name;
+      input.value = face.id;
+      var text = draftSpan('wo-typeface-text', '');
+      var sample = draftSpan('wo-typeface-sample', TYPEFACE_SAMPLE);
+      sample.style.fontFamily = face.family;
+      text.append(draftSpan('wo-typeface-name', face.label), sample, draftSpan('wo-typeface-note', face.note));
+      label.append(input, text);
+      box.append(label);
+    });
+  }
+
+  function renderTypefaceChoices(boxId) {
+    Array.prototype.forEach.call(el(boxId).querySelectorAll('input'), function (input) { input.checked = input.value === pagesKept.typeface; });
+  }
+
+  /** The typeface's line once it is set: the face's name, as the setting shows it. */
+  function typefaceSetLine(id) {
+    var face = Pages.TYPEFACES.filter(function (f) { return f.id === id; })[0];
+    var name = id === 'serif' ? 'the reader’s own serif' : face.label;
+    return 'Your pages and index are now set in ' + name + '.';
+  }
+
+  /** Sets my pages' typeface; either place shows what the server now has, and the line goes where it was asked. */
+  async function changeTypeface(id, say) {
+    var res = await Pages.setTypeface(account.api, id);
+    if (res.ok) pagesKept.typeface = res.typeface;
+    renderTypefaceChoices('pageTypefaceChoices');
+    renderAccountTypeface();
+    if (!res.ok && res.signedOut) serverSignedOut();
+    say(res.ok ? typefaceSetLine(res.typeface) : res.message);
+  }
+
+  /** In the account's settings, on the hosted app: the typeface once there is an @name, else where it starts. */
+  function renderAccountTypeface() {
+    var loaded = Boolean(state.accountPagesLoaded);
+    el('accountPagesHeading').classList.toggle('wo-hidden', !loaded);
+    el('accountTypefaceRow').classList.toggle('wo-hidden', !(loaded && pagesKept.handle));
+    el('accountTypefaceNone').classList.toggle('wo-hidden', !loaded || Boolean(pagesKept.handle));
+    renderTypefaceChoices('accountTypefaceChoices');
+  }
+
+  /** As the account's settings show: my pages' typeface, from the server, where pages can be published. */
+  function loadAccountPages() {
+    state.accountPagesLoaded = false;
+    renderAccountTypeface();
+    if (!Pages.available(account)) return null;
+    buildTypefaceChoices('accountTypefaceChoices', 'accountTypeface');
+    state.accountPagesReady = Pages.load(account.api).then(function (res) {
+      if (res.ok) keepPagesLoaded(res);
+      state.accountPagesLoaded = res.ok;
+      renderAccountTypeface();
+    });
+    return state.accountPagesReady;
+  }
 
   /** The id a draft's page is kept under: the server's once synced, so every device keeps one address. */
   function pageDraftId(doc) {
@@ -51332,6 +51502,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('pageRenameInput').placeholder = pagesKept.handle || '';
   }
 
+  /** The typeface of my pages: shown once there is an @name, as the index is. */
+  function renderPageTypeface() {
+    el('pageTypefaceRow').classList.toggle('wo-hidden', !pagesKept.handle);
+    renderTypefaceChoices('pageTypefaceChoices');
+  }
+
   /** The index of my pages: shown once there is an @name; its address and feed while on. */
   function renderPageIndex() {
     var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin);
@@ -51354,6 +51530,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('pagePublishBtn').textContent = v.publish;
     el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
     renderPageSettings(page);
+    renderPageTypeface();
     renderPageIndex();
     renderPageList();
   }
@@ -51371,10 +51548,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     pageResult('');
     if (!on) return null;
     el('pageHideCheck').checked = false;
+    buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
     renderPagePanel();
     state.pagesReady = Pages.load(account.api).then(function (res) {
       if (!res.ok) return pagesFailed(res);
-      pagesKept = { handle: res.handle, index: res.index, pages: res.pages };
+      keepPagesLoaded(res);
       return renderPagePanel();
     });
     return state.pagesReady;
@@ -51442,7 +51620,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
     var loaded = await Pages.load(account.api);
     if (!loaded.ok) return pagesFailed(loaded);
-    pagesKept = { handle: loaded.handle, index: loaded.index, pages: loaded.pages };
+    keepPagesLoaded(loaded);
     el('pageRenameInput').value = '';
     renderPagePanel();
     pageResult('Your @name is now @' + res.handle + '. Old addresses send readers on.');
@@ -51460,7 +51638,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
   }
 
-  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck'];
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow'];
 
   /** One change at a time: the controls wait while it is sent. */
   function pageAction(fn) {
@@ -51482,6 +51660,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
     el('pageIndexCheck').addEventListener('change', pageAction(changeIndex));
+    el('pageTypefaceChoices').addEventListener('change', function (e) {
+      return pageAction(function () { return changeTypeface(e.target.value, pageResult); })();
+    });
+    el('accountTypefaceChoices').addEventListener('change', function (e) {
+      el('accountTypefaceRow').disabled = true;
+      state.accountTypefaceSent = changeTypeface(e.target.value, setAccountStatus).finally(function () { el('accountTypefaceRow').disabled = false; });
+    });
     el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }
 
@@ -53654,6 +53839,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
     el('accountPasskeys').innerHTML = '';
     el('accountCodesLeft').textContent = '';
+    loadAccountPages();
     return loadAccountSettings();
   }
 

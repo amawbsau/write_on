@@ -57,14 +57,28 @@ test('the index of a writer with nothing published says so', function () {
   assert.match(pageIndex.indexPage({ handle: 'bo', pages: [] }), /Nothing published yet\./);
 });
 
-test('the index asks search engines not to list it when none of its pages may be; hidden pages are listed, not followed', function () {
+test('the index asks search engines not to list it when none of its pages may be', function () {
   assert.equal(pageIndex.indexHidden([]), true);
   assert.equal(pageIndex.indexHidden([piece({ hideFromSearch: true })]), true);
   assert.equal(pageIndex.indexHidden([piece({ hideFromSearch: true }), piece()]), false);
-  var html = pageIndex.indexPage({ handle: 'bo', pages: [piece({ hideFromSearch: true })] });
-  assert.match(html, /<meta name="robots" content="noindex" \/>/);
-  assert.match(html, /<a class="wo-index-title" href="\/@bo\/on-walking" rel="nofollow">On walking<\/a>/);
+  assert.match(pageIndex.indexPage({ handle: 'bo', pages: [] }), /<meta name="robots" content="noindex" \/>/);
   assert.doesNotMatch(pageIndex.indexPage({ handle: 'bo', pages: [piece()] }), /noindex|nofollow/);
+});
+
+// The owner, 15 December 2026 (PP5): "Hidden pages should stay available to the user, but shouldn't be on the index."
+test('a page hidden from search engines is left off the index, as off the feed and the sitemap', function () {
+  var html = pageIndex.indexPage({ handle: 'bo', pages: [piece({ slug: 'quiet', title: 'Quiet', hideFromSearch: true }), piece()] });
+  assert.doesNotMatch(html, /quiet|Quiet|nofollow/);
+  assert.match(html, /href="\/@bo\/on-walking"/);
+  var alone = pageIndex.indexPage({ handle: 'bo', pages: [piece({ hideFromSearch: true })] });
+  assert.match(alone, /Nothing published yet\./);
+  assert.match(alone, /<meta name="robots" content="noindex" \/>/);
+});
+
+test('the index is set in the writer\'s typeface, as their pages are (PP5)', function () {
+  var html = pageIndex.indexPage({ handle: 'bo', typeface: 'ibm-plex-mono', pages: [piece()] });
+  assert.ok(html.indexOf(pageHtml.styleFor('ibm-plex-mono')) !== -1);
+  assert.ok(pageIndex.indexPage({ handle: 'bo', pages: [] }).indexOf(pageHtml.STYLE) !== -1, 'the default without one');
 });
 
 test('security: a hostile title or line is text on the index, never markup', function () {

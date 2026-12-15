@@ -7,7 +7,8 @@
  * search engines may list it; the server rebuilds it from its allowlist, keeps the images, and serves it
  * at /@name/slug with no script. The @name is claimed at the first publish and can be changed, as can a
  * page's address: old ones lead to the new. PP3 (docs/adr/0025): an index of the writer's pages at /@name,
- * with an RSS feed, off until they turn it on. Pure: the page passes in the API client (WriteOnAccount.client).
+ * with an RSS feed, off until they turn it on. PP5 (docs/adr/0028): the typeface of every page and the index,
+ * the writer's setting kept with their account. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
@@ -18,6 +19,19 @@
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  // The typefaces a writer's pages may be set in, in the server's order (server/lib/page-fonts.js): the
+  // reader's own serif first, the default, then the app's embedded faces that suit reading (src/fonts.css).
+  // `family` is for the setting's preview, in the app, which has every one of them.
+  var TYPEFACES = [
+    { id: 'serif', label: 'Reader’s own serif', note: 'The serif already on each reader’s device: nothing to fetch.',
+      family: 'Charter, \'Iowan Old Style\', \'Sitka Text\', \'Palatino Linotype\', Georgia, serif' },
+    { id: 'alegreya-sans', label: 'Alegreya Sans', note: 'The app’s own humanist sans: warm, open and easy on a screen.',
+      family: '\'Alegreya Sans\', \'Gill Sans\', \'Gill Sans MT\', Calibri, sans-serif' },
+    { id: 'ibm-plex-mono', label: 'IBM Plex Mono', note: 'A typewriter’s even letters, as in the Midnight theme.',
+      family: '\'IBM Plex Mono\', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }
+  ];
+  var DEFAULT_TYPEFACE = 'serif';
 
   var HANDLE_FORM = 'An @name is 2 to 30 letters (a to z), digits or hyphens, not starting or ending with a hyphen.';
   var SLUG_FORM = 'An address is up to 80 letters (a to z) and digits, with single hyphens between words.';
@@ -30,6 +44,7 @@
     image_too_large: 'An image in this draft is over 5 MB. Make it smaller and publish again.',
     images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
     no_handle: 'Choose your @name first: it’s part of the page’s address.',
+    bad_typeface: 'That isn’t one of the typefaces Write_On offers for pages.',
     bad_page: 'This draft couldn’t be published as it is.',
     too_large: 'This draft is too long to publish as one page.',
     too_many_requests: 'That’s a lot of publishing for one minute. Wait a moment and try again.',
@@ -112,8 +127,21 @@
     };
   }
 
+  /** A typeface the setting offers, or the default for anything else. */
+  function typefaceOf(id) {
+    return TYPEFACES.some(function (f) { return f.id === id; }) ? id : DEFAULT_TYPEFACE;
+  }
+
   function load(api) {
-    return api.get(ROUTE).then(answer('pages', function (r) { return { handle: r.json.handle, index: r.json.index === true, pages: r.json.pages }; }));
+    return api.get(ROUTE).then(answer('pages', function (r) {
+      return { handle: r.json.handle, index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages };
+    }));
+  }
+
+  /** Sets the typeface of every page and the index, at once: the face now chosen, or why not. */
+  function setTypeface(api, id) {
+    if (typefaceOf(id) !== id) return Promise.resolve({ ok: false, signedOut: false, message: MESSAGES.bad_typeface });
+    return api.put(ROUTE + '/typeface', { typeface: id }).then(answer('typeface', function (r) { return { typeface: typefaceOf(r.json.typeface) }; }));
   }
 
   /** Turns the index of my pages on or off: whether it now is, or why not. */
@@ -195,6 +223,9 @@
     load: load,
     setIndex: setIndex,
     indexView: indexView,
+    TYPEFACES: TYPEFACES,
+    typefaceOf: typefaceOf,
+    setTypeface: setTypeface,
     claim: claim,
     publish: publish,
     unpublish: unpublish,

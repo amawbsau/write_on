@@ -85,10 +85,11 @@ test('the server keeps the article as the notes export renders it: the typograph
 });
 
 test('load: the @name and pages, or a failure in words', async function () {
-  var api = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', index: true, pages: [{ draftId: 'd1' }] } } });
-  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', index: true, pages: [{ draftId: 'd1' }] });
+  var api = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }] } } });
+  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }] });
   var older = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', pages: [] } } });
   assert.equal((await Pages.load(older)).index, false, 'an answer without the setting: off');
+  assert.equal((await Pages.load(older)).typeface, 'serif', 'an answer without the typeface: the default');
   var none = await Pages.load(fakeApi({}));
   assert.equal(none.ok, false);
   assert.match(none.message, /reach Write_On/);
@@ -240,4 +241,36 @@ test('what the tab says of the index: hidden before an @name; its address and fe
   assert.deepEqual(Pages.indexView(null, false, 'https://w.example'), { show: false, on: false, address: '', feed: '' });
   assert.deepEqual(Pages.indexView('ada', false, 'https://w.example'), { show: true, on: false, address: '', feed: '' });
   assert.deepEqual(Pages.indexView('ada', true, 'https://w.example'), { show: true, on: true, address: 'https://w.example/@ada', feed: 'https://w.example/@ada/feed.xml' });
+});
+
+// PP5 (the owner, 15 December 2026; docs/adr/0028): the typeface of a writer's pages is their setting.
+var pageFonts = require('../server/lib/page-fonts.js');
+
+test('the typefaces offered are the server\'s, in its order, the reader\'s own serif first; each named and previewed in its face', function () {
+  assert.deepEqual(Pages.TYPEFACES.map(function (f) { return f.id; }), pageFonts.ids());
+  assert.equal(Pages.TYPEFACES[0].label, 'Reader’s own serif');
+  Pages.TYPEFACES.forEach(function (f) {
+    assert.ok(f.label && f.note && f.family, f.id);
+    assert.doesNotMatch(f.family, /url\(|;|[{}]/, 'a font-family value only');
+  });
+  assert.match(Pages.TYPEFACES[1].family, /^'Alegreya Sans'/);
+  assert.match(Pages.TYPEFACES[2].family, /^'IBM Plex Mono'/);
+  assert.equal(Pages.typefaceOf('alegreya-sans'), 'alegreya-sans');
+  ['caveat', '', null, undefined, 'toString'].forEach(function (v) { assert.equal(Pages.typefaceOf(v), 'serif', String(v)); });
+});
+
+test('setTypeface: the face now chosen, or why not; nothing sent for a face not offered', async function () {
+  var api = fakeApi({ 'PUT /api/pages/typeface': { status: 200, json: { typeface: 'alegreya-sans' } } });
+  assert.deepEqual(await Pages.setTypeface(api, 'alegreya-sans'), { ok: true, typeface: 'alegreya-sans' });
+  assert.deepEqual(api.calls, [{ method: 'PUT', route: '/api/pages/typeface', body: { typeface: 'alegreya-sans' } }]);
+  var unknown = fakeApi({});
+  var out = await Pages.setTypeface(unknown, 'caveat');
+  assert.equal(out.ok, false);
+  assert.match(out.message, /isn’t one of the typefaces/);
+  assert.deepEqual(unknown.calls, []);
+  var refused = await Pages.setTypeface(fakeApi({ 'PUT /api/pages/typeface': { status: 400, json: { error: 'bad_typeface' } } }), 'serif');
+  assert.match(refused.message, /isn’t one of the typefaces/);
+  var early = await Pages.setTypeface(fakeApi({ 'PUT /api/pages/typeface': { status: 409, json: { error: 'no_handle' } } }), 'serif');
+  assert.match(early.message, /@name first/);
+  assert.match((await Pages.setTypeface(fakeApi({}), 'serif')).message, /reach Write_On/);
 });
