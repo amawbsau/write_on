@@ -1373,10 +1373,44 @@
               <input id="positioningUse" class="wo-setting-textarea" type="text" autocomplete="off" />
               <label for="positioningAvoid">Words you avoid, with commas between</label>
               <input id="positioningAvoid" class="wo-setting-textarea" type="text" autocomplete="off" />
+              <!-- Read through the laws (issue #166, ML2, option L4; src/positioning-laws.js): each field with its law's question -->
+              <fieldset id="positioningLaws" class="wo-positioning-laws">
+                <legend>Through the laws of positioning <span class="wo-ideas-small">(after Ries &amp; Trout)</span></legend>
+                <label for="positioningWord">The word you want to own</label>
+                <p class="wo-law-hint" data-law-field="word"></p>
+                <input id="positioningWord" class="wo-setting-textarea" type="text" maxlength="60" autocomplete="off" />
+                <div id="positioningWordSuggest" class="wo-law-suggest wo-hidden" aria-label="Words from your problem log"></div>
+                <label for="positioningFirstIn">The field you could be first in</label>
+                <p class="wo-law-hint" data-law-field="firstIn"></p>
+                <input id="positioningFirstIn" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+                <label for="positioningRung">The rung you’re on now</label>
+                <p class="wo-law-hint" data-law-field="rung"></p>
+                <input id="positioningRung" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+                <label for="positioningGivenUp">What you’ve given up</label>
+                <p class="wo-law-hint" data-law-field="givenUp"></p>
+                <input id="positioningGivenUp" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+                <label for="positioningRivalWords">Words rivals already hold, with commas between</label>
+                <p class="wo-law-hint" data-law-field="rivalWords"></p>
+                <input id="positioningRivalWords" class="wo-setting-textarea" type="text" autocomplete="off" />
+              </fieldset>
               <div class="wo-shelf-form-actions">
                 <button id="positioningSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep the card</button>
               </div>
             </form>
+            <ul id="positioningAsks" class="wo-law-asks" aria-label="The card’s questions, after Ries &amp; Trout"></ul>
+            <!-- The reader's ladder (issue #166, ML2, option L7; src/ladder.js): kept on the card, drawn by hand -->
+            <section id="positioningLadders" class="wo-ladders" aria-labelledby="positioningLaddersHeading">
+              <h3 id="positioningLaddersHeading">The reader’s ladder</h3>
+              <p class="wo-ideas-small">How buyers rank the names in each field you compete in. Drag a name up or down, or use its arrows.</p>
+              <div id="ladderList"></div>
+              <form id="ladderForm" class="wo-shelf-form">
+                <label for="ladderField">A field you compete in</label>
+                <input id="ladderField" class="wo-setting-textarea" type="text" maxlength="60" autocomplete="off" placeholder="Passivhaus consultants in Wales" />
+                <div class="wo-shelf-form-actions">
+                  <button id="ladderAddBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Draw a ladder</button>
+                </div>
+              </form>
+            </section>
           </section>
         </div>
       </div>

@@ -67,6 +67,7 @@ test('each note asks a short question in the margin’s voice, about the words i
   assert.equal(Notes.question(finding('buzzword', { matches: ['deliver'] })), '“deliver”: what do you mean, exactly?');
   assert.equal(Notes.question(finding('concrete')), 'An example, a number or a story?');
   assert.equal(Notes.question(finding('firstSentence', { wordCount: 22 })), '22 words to start. Shorter, to get the second read?');
+  assert.equal(Notes.question(finding('rivalWord', { matches: ['certified'] })), '“certified”: a rival’s word. Which word is yours?');
   assert.equal(Notes.question(finding('slip', { questions: ['Its or it’s?'] })), 'Its or it’s?', 'else the finding’s own question');
   assert.equal(Notes.question(finding('consistency')), 'A description.', 'else its description');
   var long = finding('consistency', { description: 'word '.repeat(40).trim() });
@@ -90,6 +91,7 @@ test('each note has a tag naming the idea’s source', function () {
   assert.equal(Notes.source(finding('buzzword', { lens: 'buzzwords' })), 'GOV.UK style guide');
   assert.equal(Notes.source(finding('concrete', { lens: 'stick' })), 'Heath, Made to Stick');
   assert.equal(Notes.source(finding('firstSentence', { lens: 'opening' })), 'Sugarman, the first sentence');
+  assert.equal(Notes.source(finding('rivalWord', { lens: 'positioning' })), 'Ries & Trout, Exclusivity', 'issue #166, ML2');
   assert.equal(Notes.source(finding('swap', { lens: 'style', guideName: 'GOV.UK' })), 'GOV.UK', 'a style guide names itself');
   assert.equal(Notes.source(finding('slip', { lens: 'slips' })), 'Likely slips');
   assert.equal(Notes.source(finding('mystery', { lens: 'mystery' })), 'The Lab');

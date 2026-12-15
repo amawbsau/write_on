@@ -629,6 +629,19 @@ test('a paragraph’s positioning questions are one card, and a phrase-list card
   assert.match(Lab.legend(['positioning'])[0].text, /^Positioning: /);
 });
 
+test('a word the positioning card lists as a rival’s is the positioning lens’s, its own card a paragraph (issue #166, ML2)', function () {
+  var found = [
+    { kind: 'positioning', blockId: 'p1', words: 'eco', question: 'Avoid “eco”.' },
+    { kind: 'rivalWord', blockId: 'p1', words: 'certified', question: 'A rival’s word: “certified”.' },
+    { kind: 'rivalWord', blockId: 'p1', words: 'fast', question: 'A rival’s word: “fast”.' }
+  ];
+  var list = Lab.worthALook(Lab.collect({ positioning: found }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.description; }), [
+    'positioning:positioning:Avoid “eco”.',
+    'positioning:rivalWord:A rival’s word: “certified”. A rival’s word: “fast”.'
+  ]);
+});
+
 // DR4 (issue #21): a card's ¶ counts only text paragraphs and list items (Preflight.numbered),
 // while the cards keep the page's order, a heading's finding among them.
 test('a card\'s ¶ number skips the title and headings, and the cards keep the page\'s order', function () {

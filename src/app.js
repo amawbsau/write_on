@@ -39,6 +39,8 @@
   var Shelves = globalThis.WriteOnShelves;
   var ProblemLog = globalThis.WriteOnProblemLog;
   var Positioning = globalThis.WriteOnPositioning;
+  var PositioningLaws = globalThis.WriteOnPositioningLaws;
+  var Ladder = globalThis.WriteOnLadder;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -8893,7 +8895,9 @@
     var card = state.settings.positioning;
     if (PieceKinds.checksPositioning(kind) && !Positioning.isEmpty(card)) {
       out.positioning = craftLensReport('positioning ' + headings + ' ' + JSON.stringify(card), doc, function () {
-        return Positioning.check(bodyParagraphs(doc), card);
+        var paragraphs = bodyParagraphs(doc);
+        // A word the card lists as a rival's (issue #166, ML2, after Ries & Trout's Exclusivity).
+        return Positioning.check(paragraphs, card).concat(PositioningLaws.check(paragraphs, Positioning.card(card)));
       });
     }
     return out;
@@ -10257,28 +10261,262 @@
   // The card's form keeps what is typed until it is kept, even if a sync redraws the tab meanwhile.
   var positioningEdited = false;
 
-  var POSITIONING_FIELDS = { who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent' };
+  var POSITIONING_FIELDS = {
+    who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent',
+    // Read through the laws (issue #166, ML2, option L4).
+    word: 'positioningWord', firstIn: 'positioningFirstIn', rung: 'positioningRung', givenUp: 'positioningGivenUp'
+  };
   var POSITIONING_PROOFS = ['positioningProof1', 'positioningProof2', 'positioningProof3'];
 
   function renderPositioning() {
     var empty = Positioning.isEmpty(state.settings.positioning);
     el('positioningEmpty').classList.toggle('wo-hidden', !empty);
+    renderLawAsks();
+    renderWordSuggest();
+    renderLadders();
     if (positioningEdited) return;
     var card = Positioning.card(state.settings.positioning);
     Object.keys(POSITIONING_FIELDS).forEach(function (f) { el(POSITIONING_FIELDS[f]).value = card[f]; });
     POSITIONING_PROOFS.forEach(function (id, i) { el(id).value = card.proofs[i] || ''; });
     el('positioningUse').value = card.use.join(', ');
     el('positioningAvoid').value = card.avoid.join(', ');
+    el('positioningRivalWords').value = card.rivalWords.join(', ');
   }
 
   function readPositioningForm() {
     var card = {
       proofs: POSITIONING_PROOFS.map(function (id) { return el(id).value; }),
       use: Positioning.words(el('positioningUse').value),
-      avoid: Positioning.words(el('positioningAvoid').value)
+      avoid: Positioning.words(el('positioningAvoid').value),
+      rivalWords: Positioning.words(el('positioningRivalWords').value),
+      ladders: Positioning.card(state.settings.positioning).ladders
     };
     Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = el(POSITIONING_FIELDS[f]).value; });
     return Positioning.fromCard(card);
+  }
+
+  /* The card and the reader's ladder read through the laws (issue #166, ML2, options L4 and L7;
+   * src/positioning-laws.js, src/ladder.js): the card's questions and the ladders in the margin
+   * notes' hand and pen, each tagged with its law, credited to Ries & Trout. Questions only. */
+
+  function inPen(node) {
+    MarginNotes.PENS.forEach(function (p) { node.classList.remove('wo-pen-' + p.id); });
+    node.classList.add('wo-pen-' + state.settings.reviewPen);
+  }
+
+  function lawAsk(a) {
+    var li = document.createElement('li');
+    li.appendChild(handText('span', 'wo-law-question', a.question));
+    li.appendChild(handText('span', 'wo-law-source', a.credit));
+    return li;
+  }
+
+  /** The card's own questions, once it holds something. */
+  function renderLawAsks() {
+    var holder = el('positioningAsks');
+    holder.innerHTML = '';
+    inPen(holder);
+    if (Positioning.isEmpty(state.settings.positioning)) return;
+    PositioningLaws.asks(Positioning.card(state.settings.positioning)).forEach(function (a) { holder.appendChild(lawAsk(a)); });
+  }
+
+  /** Words for the card from the problem log, what clients say most: one goes into the field, kept with the card. */
+  function renderWordSuggest() {
+    var holder = el('positioningWordSuggest');
+    var words = PositioningLaws.suggest(state.settings.problemLog, Positioning.card(state.settings.positioning));
+    holder.innerHTML = '';
+    holder.classList.toggle('wo-hidden', !words.length);
+    if (!words.length) return;
+    holder.appendChild(handText('span', 'wo-ideas-small', 'From your problem log:'));
+    words.forEach(function (w) {
+      holder.appendChild(ideaButton('Use “' + w + '”', 'wo-btn-outline wo-btn-xs', function () {
+        el('positioningWord').value = w;
+        positioningEdited = true;
+        el('positioningWord').focus();
+      }));
+    });
+  }
+
+  function ladders() {
+    return Positioning.card(state.settings.positioning).ladders;
+  }
+
+  /** Keep the ladders on the card (synced with it); then redraw them, focusing `focus` (a selector) if given. */
+  function keepLadders(next, focus) {
+    state.settings.positioning = Positioning.withLadders(state.settings.positioning, next);
+    saveSettings();
+    syncSoon();
+    renderPositioning();
+    var node = focus && el('ladderList').querySelector(focus);
+    if (node) node.focus();
+  }
+
+  function changeLadder(i, ladder, focus) {
+    var next = ladders();
+    next[i] = ladder;
+    keepLadders(next, focus);
+  }
+
+  function moveRung(i, from, to) {
+    changeLadder(i, Ladder.move(ladders()[i], from, to), '[data-ladder="' + i + '"] [data-rung="' + Math.max(0, Math.min(to, ladders()[i].rivals.length)) + '"] .wo-ladder-name');
+  }
+
+  function svgNode(name, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+
+  function ladderSvg(count, seed) {
+    var d = Ladder.drawing(count, seed);
+    var svg = svgNode('svg', { viewBox: '0 0 ' + d.width + ' ' + d.height, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
+    d.rails.concat(d.rungs).forEach(function (path) { svg.appendChild(svgNode('path', { d: path })); });
+    return svg;
+  }
+
+  function rungButton(label, aria, onClick) {
+    var btn = ideaButton(label, 'wo-btn-ghost wo-btn-xs', onClick);
+    btn.setAttribute('aria-label', aria);
+    return btn;
+  }
+
+  function ladderRungNode(i, r, j, count) {
+    var li = document.createElement('li');
+    li.className = 'wo-ladder-rung' + (r.you ? ' is-you' : '');
+    li.setAttribute('data-rung', String(j));
+    var name = rungButton(r.name, r.name + ', rung ' + (j + 1) + ' of ' + count + '. Drag, or use the arrow keys, to move it', function () {});
+    name.className = 'wo-ladder-name';
+    name.addEventListener('keydown', function (ev) {
+      var by = { ArrowUp: -1, ArrowDown: 1 }[ev.key];
+      if (!by) return;
+      ev.preventDefault();
+      moveRung(i, j, j + by);
+    });
+    li.appendChild(name);
+    li.appendChild(rungButton('↑', 'Move ' + r.name + ' up', function () { moveRung(i, j, j - 1); }));
+    li.appendChild(rungButton('↓', 'Move ' + r.name + ' down', function () { moveRung(i, j, j + 1); }));
+    if (!r.you) li.appendChild(rungButton('×', 'Take ' + r.name + ' off the ladder', function () { changeLadder(i, Ladder.removeRung(ladders()[i], j)); }));
+    return li;
+  }
+
+  function rivalForm(i, l) {
+    var form = document.createElement('form');
+    form.className = 'wo-ladder-add';
+    var input = document.createElement('input');
+    input.className = 'wo-setting-textarea';
+    input.type = 'text';
+    input.maxLength = 60;
+    input.setAttribute('aria-label', 'A rival in ' + l.field);
+    form.appendChild(input);
+    form.appendChild(ideaButton('Add a rival', 'wo-btn-outline wo-btn-xs', function () {}));
+    form.lastChild.type = 'submit';
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      changeLadder(i, Ladder.addRival(ladders()[i], input.value), '[data-ladder="' + i + '"] .wo-ladder-add input');
+    });
+    return form;
+  }
+
+  /** Offer an empty ladder for a narrower field, where you would be on the top rung (Category). */
+  function offerNarrower(l) {
+    var field = el('ladderField');
+    field.value = '';
+    field.placeholder = 'A narrower field than “' + l.field + '”';
+    field.focus();
+  }
+
+  function ladderAsksNode(l) {
+    var ul = document.createElement('ul');
+    ul.className = 'wo-ladder-asks';
+    ul.setAttribute('aria-label', 'Questions for this ladder, after Ries & Trout');
+    PositioningLaws.ladderAsks(l).forEach(function (a) {
+      var li = lawAsk(a);
+      if (a.narrower) li.appendChild(ideaButton('Sketch an empty ladder for a narrower field', 'wo-btn-outline wo-btn-xs', function () { offerNarrower(l); }));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function ladderNode(l, i) {
+    var box = document.createElement('div');
+    box.className = 'wo-ladder';
+    box.setAttribute('data-ladder', String(i));
+    var head = document.createElement('div');
+    head.className = 'wo-ladder-head';
+    head.appendChild(handText('p', 'wo-ladder-field', l.field));
+    head.appendChild(rungButton('Remove', 'Remove the ladder for ' + l.field, function () {
+      keepLadders(ladders().filter(function (x, k) { return k !== i; }));
+    }));
+    box.appendChild(head);
+    var rungs = Ladder.rungs(l);
+    var drawing = document.createElement('div');
+    drawing.className = 'wo-ladder-drawing';
+    drawing.appendChild(ladderSvg(rungs.length, i + l.field.length));
+    var ol = document.createElement('ol');
+    ol.className = 'wo-ladder-rungs';
+    ol.setAttribute('aria-label', l.field + ', the top rung first');
+    rungs.forEach(function (r, j) { ol.appendChild(ladderRungNode(i, r, j, rungs.length)); });
+    drawing.appendChild(ol);
+    box.appendChild(drawing);
+    if (!Ladder.full(l)) box.appendChild(rivalForm(i, l));
+    box.appendChild(ladderAsksNode(l));
+    return box;
+  }
+
+  function renderLadders() {
+    var holder = el('ladderList');
+    holder.innerHTML = '';
+    inPen(el('positioningLadders'));
+    ladders().forEach(function (l, i) { holder.appendChild(ladderNode(l, i)); });
+    el('ladderForm').classList.toggle('wo-hidden', ladders().length >= Positioning.MAX_LADDERS);
+  }
+
+  function addLadder() {
+    var ladder = Ladder.create(el('ladderField').value);
+    if (!ladder) return;
+    var known = ladders().some(function (l) { return l.field.toLowerCase() === ladder.field.toLowerCase(); });
+    if (known) {
+      showToast('There’s a ladder for that field already');
+      return;
+    }
+    el('ladderField').value = '';
+    el('ladderField').placeholder = 'Passivhaus consultants in Wales';
+    keepLadders(ladders().concat([ladder]));
+    showToast('Ladder drawn: you on the top rung');
+  }
+
+  // Dragging a name to another rung of its ladder (pointer, touch or pen); the arrows do the same.
+  var ladderDrag = null;
+
+  function rungFrom(node) {
+    var li = node && node.closest ? node.closest('.wo-ladder-rung') : null;
+    var box = li && li.closest('.wo-ladder');
+    return li ? { ladder: Number(box.getAttribute('data-ladder')), rung: Number(li.getAttribute('data-rung')), li: li } : null;
+  }
+
+  function wireLadders() {
+    Object.keys(PositioningLaws.FIELDS).forEach(function (f) {
+      var law = PositioningLaws.FIELDS[f];
+      document.querySelector('[data-law-field="' + f + '"]').textContent = PositioningLaws.LAWS[law.law].title + ' · ' + law.question;
+    });
+    el('ladderForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      addLadder();
+    });
+    el('ladderList').addEventListener('pointerdown', function (ev) {
+      if (!ev.target.classList.contains('wo-ladder-name')) return;
+      ladderDrag = rungFrom(ev.target);
+      ladderDrag.li.classList.add('is-dragging');
+    });
+    document.addEventListener('pointerup', function (ev) {
+      if (!ladderDrag) return;
+      var from = ladderDrag;
+      ladderDrag = null;
+      from.li.classList.remove('is-dragging');
+      var over = (document.elementFromPoint && document.elementFromPoint(ev.clientX, ev.clientY)) || ev.target;
+      var to = rungFrom(over);
+      if (to && to.ladder === from.ladder && to.rung !== from.rung) moveRung(from.ladder, from.rung, to.rung);
+    });
   }
 
   /** Keep the card as a setting, for every draft; redraw the Lab, whose positioning lens reads it. Signed in, it syncs. */
@@ -10308,6 +10546,7 @@
       ev.preventDefault();
       savePositioning();
     });
+    wireLadders();
   }
 
   function wireShelves() {
