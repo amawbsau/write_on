@@ -8,6 +8,8 @@
 (function (root) {
   'use strict';
 
+  var Articles = root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
+
   var NEXT = '\\s+([A-Za-z][\\w\'’-]*)';
 
   /** Comparisons that take than: better than, rather than. Not more or other: "once more then". */
@@ -24,11 +26,6 @@
     'cases', 'chances', 'reasons', 'friends', 'employees', 'customers', 'visitors', 'votes', 'sales',
     'files', 'lines', 'sentences', 'chapters', 'meetings', 'emails', 'cups', 'trips', 'deaths', 'births'
   ];
-
-  /** Words that start with a vowel letter but a consonant sound: a unit, a European, a one-off. */
-  var CONSONANT_SOUND = /^(?:one|once|eu|ewe|unic|unif|union|uniq|unis|unit|univ|unil|unan|uran|ure[a-z]|urin|uro|usa|use|usu|usur|uten|uter|util|utop|ubiq|uku)/i;
-  /** Words that start with an h that isn't sounded: an hour, an honest man. */
-  var SILENT_H = /^(?:hour|honest|honour|honor|heir)/i;
 
   function caseOf(model, word) {
     return model.charAt(0) === model.charAt(0).toUpperCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word;
@@ -47,22 +44,13 @@
     return /(?:^|[.!?:]\s+|^\s*["“‘'(]|[.!?:]\s+["“‘'(])$/.test(text.slice(0, at));
   }
 
-  function isInitials(word) {
-    return /^[A-Z](?:[A-Z]|-)/.test(word) || /^\d/.test(word);
-  }
-
-  function vowelSound(word) {
-    if (SILENT_H.test(word)) return true;
-    return /^[aeiou]/i.test(word) && !CONSONANT_SOUND.test(word);
-  }
-
   /** a or an against the next word's sound; a capital A inside a sentence is a name (Plan A). */
   function articleSlip(m, text) {
     var article = m[1];
     var word = m[2];
-    if (isInitials(word)) return null;
+    if (Articles.isInitials(word)) return null;
     if (article === 'A' && !startsSentence(text, m.index)) return null;
-    var wantsAn = vowelSound(word);
+    var wantsAn = Articles.articleFor(word) === 'an'; // the shared rule (src/articles.js)
     if (wantsAn === (article.length === 2)) return null;
     if (!wantsAn && /^h/i.test(word)) return null;
     return swapFirst(m, wantsAn ? 'an' : 'a');

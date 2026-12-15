@@ -42,13 +42,14 @@ test('hosted and signed out: drafts are on this device, and signing in keeps the
 test('hosted and signed in: drafts sync, and a key may be kept on the server', function () {
   var w = Words.words(IN);
   assert.equal(w.drafts, 'Drafts are saved as you write, on this device and on your account, and sync between your devices.');
-  assert.equal(w.keys, 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it. A key you type is kept for this tab only, unless you choose Keep key on server: then it is kept there, encrypted, and used from the server, never sent back to this page.');
+  assert.equal(w.keys, 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it. A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page.');
   assert.doesNotMatch(w.keys + w.credentials, /session-only|not written to browser storage/);
   assert.equal(w.credentials, 'Closing this tab forgets the API, Ghost and LinkedIn secrets typed here. A key kept on the server stays there until you delete it.');
 });
 
-test('hosted and signed in with a key kept: the note says it stays on the server', function () {
+test('hosted and signed in with a key kept: the notes say it stays on the server, encrypted, never sent back (W13)', function () {
   var w = Words.words(Object.assign({}, IN, { keptKey: true }));
+  assert.equal(w.keys, 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it. Keys kept on your account are encrypted on Write_On’s server and never sent back to this page: AI calls go through the server with them.');
   assert.equal(w.credentials, 'Closing this tab forgets the Ghost and LinkedIn secrets and any key typed here. Your key kept on the server stays there, encrypted, until you delete it.');
 });
 

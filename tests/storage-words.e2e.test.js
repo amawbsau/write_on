@@ -56,7 +56,7 @@ test('opened as a file, drafts stay on this device and keys in the tab, as befor
   var ai = words(ctx, 'settingsPanel-ai');
   assert.match(ai, /Works 100% offline with built-in rules by default\. Optional API and publishing credentials are kept in memory for this tab only/);
   assert.match(ai, /Credentials are session-only\. Closing this tab forgets API, Ghost and LinkedIn secrets\./);
-  assert.doesNotMatch(ai, /Keep key on server/);
+  assert.doesNotMatch(ai, /Save to your account/);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -99,15 +99,17 @@ test('hosted and signed in: drafts sync, a key may be kept on the server, and no
   select.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
   await settle();
   var ai = words(ctx, 'settingsPanel-ai');
-  assert.match(ai, /A key you type is kept for this tab only, unless you choose Keep key on server: then it is kept there, encrypted, and used from the server, never sent back to this page\./);
-  assert.match(ai, /Keep key on server/);
+  assert.match(ai, /A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page\./);
+  assert.match(ai, /Save to your account/);
   assert.doesNotMatch(ai, /session-only|not written to browser storage|100%/);
   assert.match(ai, /A key kept on the server stays there until you delete it\./);
 
   $(ctx, 'settingApiKey').value = 'sk-ant-kept-key-123';
   $(ctx, 'settingApiKey').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   await click(ctx, 'aiStoreKeyBtn');
-  assert.match(words(ctx, 'settingsPanel-ai'), /Your key kept on the server stays there, encrypted, until you delete it\./);
+  var kept = words(ctx, 'settingsPanel-ai');
+  assert.match(kept, /Your key kept on the server stays there, encrypted, until you delete it\./);
+  assert.match(kept, /Keys kept on your account are encrypted on Write_On’s server and never sent back to this page/);
   await appDom.closeApp(ctx.dom);
 });
 

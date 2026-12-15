@@ -93,7 +93,7 @@ test('a fresh device signed in to an account choosing Anthropic, with its key ke
   assert.equal(settings.model, 'claude-opus-5-5');
   assert.equal($(ctx, 'settingProvider').value, 'anthropic');
   assert.equal(hidden(ctx, 'aiStoredRow'), false);
-  assert.match($(ctx, 'aiStoredStatus').textContent, /An? Anthropic key is kept/);
+  assert.match($(ctx, 'aiStoredStatus').textContent, /^Ready: your Anthropic key is kept on your account/);
   assert.equal(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).provider, 'anthropic', 'kept on this device too');
   var direct = [];
   var serverFetch = ctx.win.fetch;

@@ -91,14 +91,18 @@ test('signed in, a key kept on the server is used through the relay and never co
   assert.deepEqual(offered, ['none', 'anthropic', 'openai', 'gemini'], 'the hosted page offers no Ollama');
   await page.selectOption('#settingProvider', 'anthropic');
   await page.waitForSelector('#aiStoredRow:visible');
-  assert.match(await page.textContent('#aiStoredStatus'), /No Anthropic key is kept/);
+  assert.match(await page.textContent('#aiStoredStatus'), /^Paste a key to use AI\./);
 
   await page.fill('#settingApiKey', key);
   await page.click('#aiStoreKeyBtn');
-  await page.waitForFunction(function () { return /kept on Write_On’s server, encrypted\. AI calls/.test(document.getElementById('aiStoredStatus').textContent); });
+  await page.waitForFunction(function () { return /^Ready: your Anthropic key is kept on your account/.test(document.getElementById('aiStoredStatus').textContent); });
 
-  // With the box emptied, the page holds no key at all: the server's is used.
+  // Kept, it reads as ready with no key box (W13). With the box emptied (through Replace key…, then
+  // Cancel), the page holds no key at all: the server's is used.
+  assert.equal(await page.isVisible('#settingApiKey'), false);
+  await page.click('#aiReplaceKeyBtn');
   await page.fill('#settingApiKey', '');
+  await page.click('#aiCancelReplaceBtn');
   await page.click('#testAiBtn');
   await page.waitForFunction(function () { return /Connected/.test(document.getElementById('testAiStatus').textContent); });
   assert.match(await page.textContent('#testAiStatus'), /bright/);
@@ -121,7 +125,8 @@ test('signed in, a key kept on the server is used through the relay and never co
   await page.setViewportSize({ width: 1200, height: 900 });
 
   await page.click('#aiDeleteStoredKeyBtn');
-  await page.waitForFunction(function () { return /No Anthropic key is kept/.test(document.getElementById('aiStoredStatus').textContent); });
+  await page.click('#aiRemoveYesBtn');
+  await page.waitForFunction(function () { return /^Paste a key to use AI\./.test(document.getElementById('aiStoredStatus').textContent); });
   var keys = await page.evaluate(function () { return fetch('/api/ai-keys').then(function (r) { return r.json(); }); });
   assert.deepEqual(keys, { keys: [] });
 
@@ -162,7 +167,7 @@ test('the AI choice follows the account (W11): Anthropic and its kept key chosen
   await laptop.page.selectOption('#settingProvider', 'anthropic');
   await laptop.page.fill('#settingApiKey', key);
   await laptop.page.click('#aiStoreKeyBtn');
-  await laptop.page.waitForFunction(function () { return /kept on Write_On’s server, encrypted\. AI calls/.test(document.getElementById('aiStoredStatus').textContent); });
+  await laptop.page.waitForFunction(function () { return /^Ready: your Anthropic key is kept on your account/.test(document.getElementById('aiStoredStatus').textContent); });
   // The choice reaches the account a moment after it is made.
   var kept = null;
   for (var tries = 0; tries < 50 && !(kept && kept.provider === 'anthropic'); tries += 1) {
@@ -187,7 +192,8 @@ test('the AI choice follows the account (W11): Anthropic and its kept key chosen
   await phone.page.evaluate(function () { return window.WriteOnApp.getState().aiKeysReady; });
   await phone.page.click('#settingsTab-ai');
   assert.equal(await phone.page.inputValue('#settingProvider'), 'anthropic');
-  assert.match(await phone.page.textContent('#aiStoredStatus'), /An? Anthropic key is kept/);
+  assert.match(await phone.page.textContent('#aiStoredStatus'), /^Ready: your Anthropic key is kept on your account/);
+  assert.equal(await phone.page.isVisible('#settingApiKey'), false, 'no empty key box (W13)');
   assert.equal(await phone.page.inputValue('#settingApiKey'), '', 'no key on this device');
   await phone.page.click('#closeSettingsBtn');
 
