@@ -9844,6 +9844,41 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
   }
 }
 
+/* U18 (the owner's decision of 15 December, option B): on a phone the view dots and M↓ join the
+ * top row between the count and the leave button, their middles level with it, each a 44 px
+ * target; centred in the room between the count's 60 px and "Leave ×" (about 136 px in from the
+ * right), at 360 px wide too. To fit, the count reads "162 w" (its title and accessible name the
+ * full count) and "Leave focus ×" reads "Leave ×" (its accessible name unchanged). */
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"] .wo-mid-views {
+    top: 32.25px;
+    left: calc(50vw - 82px);
+    gap: 0;
+    transform: translateY(-50%);
+  }
+
+  html[data-theme="jason-midnight"] .wo-mid-views .wo-mid-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  html[data-theme="jason-midnight"] #minCountText {
+    font-size: 0;
+  }
+
+  html[data-theme="jason-midnight"] #minCountText::after {
+    content: attr(data-short);
+    font-size: 12px;
+  }
+
+  html[data-theme="jason-midnight"] .wo-min-leave-word {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   html[data-theme="jason-midnight"] .wo-min-hud::after {
     content: '';
@@ -10427,7 +10462,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         </nav>
         <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
-          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave focus <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
+          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span class="wo-min-leave-word"> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
           <div id="minWinControls" class="wo-win-controls wo-hidden" aria-label="Window controls">
             <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimize">—</button>
             <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximize / Restore">□</button>
@@ -27694,19 +27729,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return 'M' + pt(r.left - 3, mid + tilt) + ' L' + pt(r.right + 3, mid - tilt);
   }
 
-  /** A bracket in the margin left of a paragraph. */
-  function bracket(r) {
-    var x = r.left - 16;
-    return 'M' + pt(x + 7, r.top) + ' C' + pt(x, r.top) + ' ' + pt(x, r.top + 2) + ' ' + pt(x, r.top + 10) +
-      ' L' + pt(x, r.bottom - 10) + ' C' + pt(x, r.bottom - 2) + ' ' + pt(x, r.bottom) + ' ' + pt(x + 7, r.bottom);
-  }
-
   /** How far a paragraph's rule wobbles either side of its line, in px. */
   var WOBBLE = 1.2;
 
   /**
-   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A): a gently wavy rule down its
-   * height, leaning a touch, with no hooks, never right of x (8 px left of the gutter's contents).
+   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A), and Show me's (U18): a gently
+   * wavy rule down its height, leaning a touch, with no hooks, never right of x (8 px left of the
+   * gutter's contents).
    */
   function rule(r, x, seed) {
     var lean = 2 + (seed % 2);
@@ -27754,7 +27783,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     rule: rule,
     wavy: wavy,
     cross: cross,
-    bracket: bracket,
     arrow: arrow
   };
 
@@ -29384,6 +29412,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return picked ? line + ' selected' : line;
   }
 
+  /**
+   * The count on a phone in Midnight blue (U18): the words alone, "162 w", the selection's while
+   * there is one; the full line stays the count's title and accessible name.
+   */
+  function shortCount(draft, selection) {
+    var c = selection && wholeCount(selection.chars) > 0 ? selection : draft;
+    return wholeCount(c.words) + ' w';
+  }
+
   /** The hairline: shown only with a target, filled in whole percents, full once past it. */
   function targetLine(words, target) {
     var count = wholeCount(words);
@@ -29409,6 +29446,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     savedWord: savedWord,
     focusLine: focusLine,
     countLine: countLine,
+    shortCount: shortCount,
     targetLine: targetLine,
     enterToast: enterToast
   };
@@ -38708,7 +38746,22 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var sel = window.getSelection ? window.getSelection() : null;
     var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
     var picked = text ? { words: Core.countWords(text), chars: text.length } : null;
-    el('minCountText').textContent = FocusView.countLine(state.focusCount || {}, picked);
+    var count = el('minCountText');
+    var line = FocusView.countLine(state.focusCount || {}, picked);
+    count.textContent = line;
+    count.setAttribute('aria-label', line);
+    count.setAttribute('data-short', FocusView.shortCount(state.focusCount || {}, picked));
+    syncFocusCountTitle();
+  }
+
+  /** A phone, where Midnight blue's count reads "162 w" (U18). */
+  var FOCUS_PHONE_QUERY = '(max-width: 640px)';
+
+  /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
+  function syncFocusCountTitle() {
+    var count = el('minCountText');
+    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
+    count.title = onPhone ? count.textContent : (count.getAttribute('data-view-title') || '');
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -44581,6 +44634,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
    * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
    * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
+   * the bracket the margin notes' wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
    * A where it hasn't (the fill alone). An overlay: the text and what is stored are untouched. The
    * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
    * ------------------------------------------------------------------------*/
@@ -44674,13 +44728,16 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** The marked paragraphs on the page: each one's id, text left and occurrences' rects. */
   function shownWordsPlaces(shown, origin) {
-    return ShowWords.places(shown.finding).map(function (id) {
+    return ShowWords.places(shown.finding).map(function (id, index) {
       var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + id + '"] .wo-editable');
       if (!editable || !editable.getClientRects().length) return null;
       var box = editable.getBoundingClientRect();
       var rails = editable.closest('.wo-block').querySelectorAll('.wo-cadence-rail');
       var left = ShowWords.edge(box.left, Array.prototype.map.call(rails, function (r) { return r.getBoundingClientRect().left; }));
-      return { id: id, edge: left, left: left - origin.left, found: occurrenceRects(editable, shown.words, origin) };
+      return {
+        id: id, edge: left, left: left - origin.left, gutter: gutterLeft(editable, origin), seed: index,
+        found: occurrenceRects(editable, shown.words, origin)
+      };
     }).filter(function (p) { return p && p.found.length; });
   }
 
@@ -44695,18 +44752,21 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     svg.appendChild(rect);
   }
 
+  /** How far B's note ends left of the rule's line: the rule's wobble and lean, and 14 px clear. */
+  var SHOWN_NOTE_GAP = 22;
+
   /**
-   * B's note, right-aligned before the bracket at the shown paragraph's first marked line. It ends
-   * 36 px left of the text (the bracket's 6 and its own 30), so at its widest it starts at the
-   * page's edge (U8 follow-up: it was 2 px past it).
+   * B's note, right-aligned before the rule at the shown paragraph's first marked line, at its
+   * widest starting at the page's edge (U8 follow-up: it was 2 px past it); room is from the
+   * page's edge to the rule's line.
    */
   function shownWordsNote(box, text, span, room) {
     var note = document.createElement('p');
     note.className = 'wo-shown-note';
     note.textContent = text;
-    note.style.left = (span.left - 30) + 'px';
+    note.style.left = (span.left - SHOWN_NOTE_GAP) + 'px';
     note.style.top = (span.top - 4) + 'px';
-    note.style.maxWidth = Math.max(60, room - 36) + 'px';
+    note.style.maxWidth = Math.max(60, room - SHOWN_NOTE_GAP) + 'px';
     box.appendChild(note);
     return note;
   }
@@ -44740,13 +44800,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       rects.forEach(function (r) { svgRect(svg, r, 'wo-shown-fill'); });
       if (layout === 'A') return;
       rects.forEach(function (r, i) { svgPath(svg, MarginNotes.circle(r, i + 1), 'wo-shown-circle'); });
-      var span = ShowWords.span(rects, p.left - 6);
-      svgPath(svg, MarginNotes.bracket(span), 'wo-shown-bracket');
+      var span = ShowWords.span(rects, Math.min(p.gutter, p.left) - 8);
+      svgPath(svg, MarginNotes.rule(span, span.left, p.seed), 'wo-shown-bracket');
       p.span = span;
     });
     if (layout !== 'B') return true;
     // A note that can't fit in the margin isn't drawn off the page: the marks are A instead.
-    return noteOnPage(shownWordsNote(box, ShowWords.note(shown.words, count), current.span, room), pageLeft) || drawShownWords(true);
+    var noteRoom = origin.left + current.span.left - pageLeft;
+    return noteOnPage(shownWordsNote(box, ShowWords.note(shown.words, count), current.span, noteRoom), pageLeft) || drawShownWords(true);
   }
 
   /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */
@@ -47200,7 +47261,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     dots.setAttribute('data-mode', mode);
     dots.setAttribute('aria-label', title);
     dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
-    el('minCountText').title = title;
+    el('minCountText').setAttribute('data-view-title', title);
+    syncFocusCountTitle();
   }
 
   /**
@@ -49030,6 +49092,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
     // step through the view modes. It keeps its own text.
     el('minCountText').addEventListener('click', commandActions.viewModeNext);
+    if (typeof window.matchMedia === 'function') {
+      var countMq = window.matchMedia(FOCUS_PHONE_QUERY);
+      if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
+    }
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
     });
