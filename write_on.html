@@ -9280,6 +9280,21 @@ html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
   font-size: 24px;
 }
 
+/* U14: "Library" at 28 px is wider than "Drafts" was; the Library's header keeps + New, + Folder
+ * and × inside the 280 px sidebar with tighter gaps and side padding (touch keeps DR9's targets). */
+html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+  gap: 4px;
+}
+
+html[data-theme="jason-midnight"] .wo-drafts-head-actions {
+  gap: 2px;
+}
+
+html[data-theme="jason-midnight"] .wo-drafts-head-actions .wo-btn {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 html[data-theme="jason-midnight"] .wo-alt-tab {
   margin-right: 10px;
 }
