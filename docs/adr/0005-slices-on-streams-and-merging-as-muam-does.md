@@ -1,6 +1,6 @@
 # Development runs as slices on streams, and the orchestrating session merges, adapted from MUAM
 
-**Status: accepted by the owner (12 December 2026: "Adopt, keep orchestration"; decisions 6, 7 and the answered decisions in 4 amended by the owner the same day, on #24). In force once this pull request merges. Decision 3 lapses on 24 December 2026 unless the owner extends it. It amends ADR 0001 decision 7.**
+**Status: accepted by the owner (12 December 2026: "Adopt, keep orchestration"; decisions 6, 7 and the answered decisions in 4 amended by the owner the same day, on #24). In force once this pull request merges. Decision 3 lapses on 24 December 2026 unless the owner extends it. It amends ADR 0001 decision 7. Decisions 6 and 10 are amended by ADR 0018 (15 December 2026): a session ends when it hands its pull request on, and the orchestrating session merges when Checks, Proof and `land` pass and updates the stream's issue.**
 
 ## Context
 

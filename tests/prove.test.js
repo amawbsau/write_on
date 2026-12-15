@@ -53,3 +53,66 @@ test('withBlock appends a proof, then replaces it rather than adding a second', 
   assert.ok(second.startsWith('Description\n\n'));
   assert.match(second, /tree: `d{40}`/);
 });
+
+// Proving the head merged with main (docs/adr/0018): the block still names the head's tree, so a
+// new commit makes it stale, and records what was merged; a later main doesn't make it stale.
+var MAIN = 'c'.repeat(40);
+var MERGED_TREE = 'd'.repeat(40);
+function onBase(sha) { return sha === MAIN; }
+
+test('a merged proof names the head tree and what it merged, and verifies while that main is on the base', function () {
+  var proof = Prove.block(TREE, COMMIT, results(), ['visual'], { main: MAIN, tree: MERGED_TREE });
+  assert.match(proof, /^tree: `a{40}`$/m, 'tree is the head tree');
+  assert.match(proof, /^merged-main: `c{40}`$/m);
+  assert.match(proof, /^merged-tree: `d{40}`$/m);
+  assert.deepEqual(Prove.proofProblems(proof, TREE, onBase), []);
+});
+
+test('a merged proof is stale on a new head commit, not on a later main', function () {
+  var proof = Prove.block(TREE, COMMIT, results(), ['visual'], { main: MAIN, tree: MERGED_TREE });
+  assert.match(Prove.proofProblems(proof, 'e'.repeat(40), onBase)[0], /not this one/);
+  function laterMain(sha) { return sha === MAIN; } // main has moved on; MAIN is still on it
+  assert.deepEqual(Prove.proofProblems(proof, TREE, laterMain), []);
+});
+
+test('a merged proof whose main commit is not on the base branch is refused, and so is one nothing can check', function () {
+  var proof = Prove.block(TREE, COMMIT, results(), ['visual'], { main: MAIN, tree: MERGED_TREE });
+  assert.match(Prove.proofProblems(proof, TREE, function () { return false; })[0], /merged main .* is not on the base branch/);
+  assert.match(Prove.proofProblems(proof, TREE)[0], /merged main .* is not on the base branch/);
+});
+
+test('an old-format proof (no merge) still verifies, with or without a base check', function () {
+  var proof = Prove.block(TREE, COMMIT, results(), ['visual']);
+  assert.doesNotMatch(proof, /merged-/);
+  assert.deepEqual(Prove.proofProblems(proof, TREE), []);
+  assert.deepEqual(Prove.proofProblems(proof, TREE, function () { return false; }), []);
+});
+
+test('a conflict with main is one failed merge-main row naming the files, and is refused', function () {
+  var proof = Prove.block(TREE, COMMIT, [{ name: 'merge-main', ok: false, seconds: 0 }], [],
+    { main: MAIN, conflicts: ['src/app.js', 'README.md'] });
+  assert.match(proof, /^\| merge-main \| \*\*FAIL\*\* \|/m);
+  assert.match(proof, /^conflicts: `src\/app.js`, `README.md`$/m);
+  assert.doesNotMatch(proof, /merged-tree/);
+  var problems = Prove.proofProblems(proof, TREE, onBase);
+  assert.equal(problems[0], 'merge-main failed: it conflicts with main in src/app.js, README.md (merge main, resolve, commit, prove again)');
+});
+
+test('parseArgs takes --merge-main, --main and --base', function () {
+  var opts = Prove.parseArgs(['--merge-main', '--main', 'abc', '--base', 'origin/x', '--body', 'pr.md']);
+  assert.equal(opts.mergeMain, true);
+  assert.equal(opts.main, 'abc');
+  assert.equal(opts.base, 'origin/x');
+  assert.equal(opts.body, 'pr.md');
+  assert.equal(Prove.parseArgs([]).main, 'origin/main');
+});
+
+test('npm run prove proves the head merged with main by default', function () {
+  var pkg = require('../package.json');
+  assert.equal(pkg.scripts.prove, 'node scripts/prove.js --merge-main');
+});
+
+test('the Proof workflow checks out full history, so the verifier can see main', function () {
+  var yml = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '.github', 'workflows', 'proof.yml'), 'utf8');
+  assert.match(yml, /path: pr\n\s+fetch-depth: 0/);
+});
