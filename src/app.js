@@ -9579,6 +9579,7 @@
     briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
     el('briefChecksToggle').checked = Brief.checksOn(meta);
     el('briefKind').value = PieceKinds.kindOf(meta);
+    renderBriefReaders();
     syncBriefAudienceOwn();
     syncBriefKind();
     openAccessibleModal('briefModal', trigger);
@@ -9592,9 +9593,9 @@
     var kind = el('briefKind').value;
     el('briefKindNote').textContent = PieceKinds.describe(kind).note;
     Array.prototype.forEach.call(el('briefForm').querySelectorAll('.wo-setting-stack'), function (stack) {
-      var field = stack.querySelector('[data-brief]');
+      var field = stack.querySelector('[data-brief], [data-brief-field]');
       if (!field) return;
-      var name = field.getAttribute('data-brief');
+      var name = field.getAttribute('data-brief') || field.getAttribute('data-brief-field');
       var label = stack.querySelector('label');
       if (!label.hasAttribute('data-plain')) label.setAttribute('data-plain', label.textContent);
       label.textContent = PieceKinds.fieldLabel(kind, name) || label.getAttribute('data-plain');
@@ -14074,9 +14075,9 @@
     return plan.cards;
   }
 
-  /** What the inputs show: the draft, its cards and its readers; drawn again only when that changes elsewhere. */
+  /** What the cards show: the draft and its cards; drawn again only when that changes elsewhere. */
   function planKey(doc) {
-    return doc.id + JSON.stringify([plan.cards, Readers.rows(ensureDocMeta(doc).readers)]);
+    return doc.id + JSON.stringify(plan.cards);
   }
 
   function setPlanCards(cards) {
@@ -14157,19 +14158,25 @@
       input.placeholder = pair[1];
       input.value = row[pair[0]];
       input.setAttribute('data-field', pair[0]);
+      input.id = 'briefReader-' + row.role + '-' + pair[0];
       input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
       input.addEventListener('input', function () {
         var rows = Readers.change(ensureDocMeta(activeDoc()).readers, row.role, pair[0], input.value);
         setPlanMeta('readers', Readers.stored({ readers: rows }));
-        plan.drawn = planKey(activeDoc());
-        renderPlanCounts();
       });
       box.appendChild(input);
     });
     return box;
   }
 
-  /** The inputs, drawn again only for another draft or another set of cards, so typing keeps its place. */
+  /** The brief's rows for who else reads this (TS2), drawn as the brief opens; shown by kind (syncBriefKind). */
+  function renderBriefReaders() {
+    var rows = el('briefReadersRows');
+    rows.innerHTML = '';
+    Readers.rows(ensureDocMeta(activeDoc()).readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
+  }
+
+  /** The cards, drawn again only for another draft or another set of cards, so typing keeps its place. */
   function renderPlanInputs() {
     var doc = activeDoc();
     var cards = planCards();
@@ -14179,9 +14186,6 @@
     var list = el('planExperimentsList');
     list.innerHTML = '';
     cards.forEach(function (c) { list.appendChild(experimentCard(c)); });
-    var rows = el('planReadersRows');
-    rows.innerHTML = '';
-    Readers.rows(ensureDocMeta(doc).readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
   }
 
   function missedItem(row) {
@@ -14256,25 +14260,35 @@
     });
     var missed = el('planReadersMissed');
     missed.innerHTML = '';
+    var named = Readers.named(ensureDocMeta(doc).readers).length;
+    el('planReadersNote').textContent = named
+      ? 'Who signs, pays, uses and can block, from the brief: those this draft says nothing to are below.'
+      : 'Name who signs, pays, uses and can block in the brief, and the Lab asks which of them this draft says nothing to.';
     Readers.unaddressed(ensureDocMeta(doc).readers, plainParagraphs(doc)).forEach(function (r) { missed.appendChild(missedItem(r)); });
     var pads = el('planEstimatesList');
     pads.innerHTML = '';
     Estimates.pads(codeBlocks(doc)).forEach(function (p, i) { pads.appendChild(estimateItem(p, i + 1)); });
   }
 
-  /** The Plan section, only while the draft has the checks on. */
+  /** The Plan section, only while the draft has the checks on; its parts follow the kind of piece (TS1). */
   function renderPlan() {
     var doc = activeDoc();
     var on = Boolean(doc) && Brief.checksOn(ensureDocMeta(doc));
     el('labPlan').classList.toggle('wo-hidden', !on);
     if (!on) return;
+    var parts = PieceKinds.planParts(draftKind(doc));
+    el('planExperiments').classList.toggle('wo-hidden', parts.indexOf('experiments') === -1);
+    el('planReaders').classList.toggle('wo-hidden', parts.indexOf('readers') === -1);
+    el('planEstimates').classList.toggle('wo-hidden', parts.indexOf('estimates') === -1);
     renderPlanInputs();
     renderPlanCounts();
+    if (parts.indexOf('experiments') === -1) el('labPlanCount').classList.add('wo-hidden');
   }
 
   function wirePlan() {
     el('planAddExperimentBtn').addEventListener('click', addExperimentCard);
     el('planAddEstimateBtn').addEventListener('click', insertEstimatePad);
+    el('planReadersBriefBtn').addEventListener('click', function () { openBrief(el('planReadersBriefBtn')); });
   }
 
   /*

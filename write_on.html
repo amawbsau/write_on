@@ -10266,20 +10266,20 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <summary>Plan <span id="labPlanCount" class="wo-badge wo-badge-muted wo-hidden"></span></summary>
           <div class="wo-lab-section wo-plan">
             <p class="wo-verify-intro">Checks for a plan. They ask questions; your words stay as they are.</p>
-            <div class="wo-plan-part" role="group" aria-labelledby="planExperimentsTitle">
+            <div id="planExperiments" class="wo-plan-part" role="group" aria-labelledby="planExperimentsTitle">
               <div id="planExperimentsTitle" class="wo-lab-section-title">Experiment cards</div>
               <p class="wo-plan-note">One for each assumption you haven’t tested. Set what would change your mind before you look.</p>
               <ol id="planExperimentsList" class="wo-plan-cards" aria-label="Experiment cards in this draft"></ol>
               <button id="planAddExperimentBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Experiment card</button>
             </div>
-            <div class="wo-plan-part" role="group" aria-labelledby="planReadersTitle">
+            <div id="planReaders" class="wo-plan-part" role="group" aria-labelledby="planReadersTitle">
               <div id="planReadersTitle" class="wo-lab-section-title">Who else reads this</div>
-              <p class="wo-plan-note">Beside the brief’s reader: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre).</p>
-              <div id="planReadersRows" class="wo-plan-readers"></div>
+              <p id="planReadersNote" class="wo-plan-note"></p>
+              <button id="planReadersBriefBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Name them in the brief…</button>
               <ul id="planReadersMissed" class="wo-plan-questions" aria-label="Readers this draft says nothing to"></ul>
               <p id="planReadersStatus" class="wo-reader-status" aria-live="polite"></p>
             </div>
-            <div class="wo-plan-part" role="group" aria-labelledby="planEstimatesTitle">
+            <div id="planEstimates" class="wo-plan-part" role="group" aria-labelledby="planEstimatesTitle">
               <div id="planEstimatesTitle" class="wo-lab-section-title">Estimate pads</div>
               <p class="wo-plan-note">A rough estimate from parts, each with a low and a high figure and where it came from (after Fermi and Hubbard). It sits in the draft as text.</p>
               <ul id="planEstimatesList" class="wo-plan-estimates" aria-label="Estimate pads in this draft"></ul>
@@ -10761,6 +10761,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <div class="wo-setting-stack">
             <label for="briefAwareness">How aware they are</label>
             <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
+          </div>
+          <div class="wo-setting-stack wo-brief-readers">
+            <label for="briefReader-signs-who" data-brief-field="readers">Who else reads this</label>
+            <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). The Lab’s Plan asks which of them the draft says nothing to.</p>
+            <div id="briefReadersRows" class="wo-plan-readers"></div>
           </div>
           <div class="wo-setting-stack">
             <label for="briefProblem">The problem, in the reader’s words</label>
@@ -24614,42 +24619,45 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
-  var ALL_FIELDS = ['audience', 'audienceOwn', 'awareness', 'problem', 'oneThing', 'proof', 'callToAction', 'tone'];
-  var PLAN_FIELDS = ['audience', 'audienceOwn', 'problem', 'oneThing', 'proof', 'tone'];
+  var ALL_FIELDS = ['audience', 'audienceOwn', 'awareness', 'readers', 'problem', 'oneThing', 'proof', 'callToAction', 'tone'];
+  var PLAN_FIELDS = ['audience', 'audienceOwn', 'readers', 'problem', 'oneThing', 'proof', 'tone'];
+  /** The Lab's Plan parts (TS2): experiment cards, the readers the draft says nothing to, estimate pads. */
+  var ALL_PARTS = ['experiments', 'readers', 'estimates'];
   var ALL_FRAMEWORKS = ['pas', 'aida', 'bab', 'kernel'];
 
   /**
    * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
    * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at, whether the sceptic reads it as a plan, and the line shown under the picker.
+   * opens at, whether the sceptic reads it as a plan, the Lab's Plan parts (TS2) and the line
+   * shown under the picker.
    */
   var KINDS = [
     {
       id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false,
+      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false, parts: ['readers'],
       note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
     },
     {
       id: 'proposal', label: 'Proposal or bid', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true,
+      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true, parts: ALL_PARTS,
       note: 'Checks for this kind: claims and proof, jargon and a call to action; the sceptic reads it as a plan.'
     },
     {
       id: 'problem', label: 'Problem statement', fields: PLAN_FIELDS,
       labels: { problem: 'The problem, in the words of those who have it', proof: 'How you know' },
-      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false,
+      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false, parts: ['readers', 'estimates'],
       note: 'Checks for this kind: claims, jargon and point first. No call to action, no “so what?”.'
     },
     {
       id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
       labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true,
+      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true, parts: ALL_PARTS,
       note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
     },
     {
       id: 'decision', label: 'Decision memo', fields: PLAN_FIELDS,
       labels: { problem: 'The decision to make', oneThing: 'The recommendation', proof: 'Evidence' },
-      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true,
+      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true, parts: ALL_PARTS,
       note: 'Checks for this kind: claims, jargon and point first. No call to action; the sceptic reads it as a plan.'
     }
   ];
@@ -24657,7 +24665,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** No kind chosen: every field, lens and scaffold as before kinds existed. */
   var NONE = {
     id: '', label: 'Not set', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, note: ''
+    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, parts: ALL_PARTS, note: ''
   };
 
   function isRecord(value) {
@@ -24741,6 +24749,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return k.plan ? k.label.toLowerCase() : '';
   }
 
+  /** The Lab's Plan parts this kind shows (TS2), in order. */
+  function planParts(id) {
+    return find(id).parts.slice();
+  }
+
   var WriteOnPieceKinds = {
     KINDS: KINDS.map(function (k) { return { id: k.id, label: k.label }; }),
     FIELDS: ALL_FIELDS,
@@ -24754,7 +24767,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     addsLens: addsLens,
     offersFramework: offersFramework,
     deck: deck,
-    planName: planName
+    planName: planName,
+    planParts: planParts
   };
 
   root.WriteOnPieceKinds = WriteOnPieceKinds;
@@ -42963,6 +42977,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
     el('briefChecksToggle').checked = Brief.checksOn(meta);
     el('briefKind').value = PieceKinds.kindOf(meta);
+    renderBriefReaders();
     syncBriefAudienceOwn();
     syncBriefKind();
     openAccessibleModal('briefModal', trigger);
@@ -42976,9 +42991,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var kind = el('briefKind').value;
     el('briefKindNote').textContent = PieceKinds.describe(kind).note;
     Array.prototype.forEach.call(el('briefForm').querySelectorAll('.wo-setting-stack'), function (stack) {
-      var field = stack.querySelector('[data-brief]');
+      var field = stack.querySelector('[data-brief], [data-brief-field]');
       if (!field) return;
-      var name = field.getAttribute('data-brief');
+      var name = field.getAttribute('data-brief') || field.getAttribute('data-brief-field');
       var label = stack.querySelector('label');
       if (!label.hasAttribute('data-plain')) label.setAttribute('data-plain', label.textContent);
       label.textContent = PieceKinds.fieldLabel(kind, name) || label.getAttribute('data-plain');
@@ -47458,9 +47473,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return plan.cards;
   }
 
-  /** What the inputs show: the draft, its cards and its readers; drawn again only when that changes elsewhere. */
+  /** What the cards show: the draft and its cards; drawn again only when that changes elsewhere. */
   function planKey(doc) {
-    return doc.id + JSON.stringify([plan.cards, Readers.rows(ensureDocMeta(doc).readers)]);
+    return doc.id + JSON.stringify(plan.cards);
   }
 
   function setPlanCards(cards) {
@@ -47541,19 +47556,25 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       input.placeholder = pair[1];
       input.value = row[pair[0]];
       input.setAttribute('data-field', pair[0]);
+      input.id = 'briefReader-' + row.role + '-' + pair[0];
       input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
       input.addEventListener('input', function () {
         var rows = Readers.change(ensureDocMeta(activeDoc()).readers, row.role, pair[0], input.value);
         setPlanMeta('readers', Readers.stored({ readers: rows }));
-        plan.drawn = planKey(activeDoc());
-        renderPlanCounts();
       });
       box.appendChild(input);
     });
     return box;
   }
 
-  /** The inputs, drawn again only for another draft or another set of cards, so typing keeps its place. */
+  /** The brief's rows for who else reads this (TS2), drawn as the brief opens; shown by kind (syncBriefKind). */
+  function renderBriefReaders() {
+    var rows = el('briefReadersRows');
+    rows.innerHTML = '';
+    Readers.rows(ensureDocMeta(activeDoc()).readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
+  }
+
+  /** The cards, drawn again only for another draft or another set of cards, so typing keeps its place. */
   function renderPlanInputs() {
     var doc = activeDoc();
     var cards = planCards();
@@ -47563,9 +47584,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var list = el('planExperimentsList');
     list.innerHTML = '';
     cards.forEach(function (c) { list.appendChild(experimentCard(c)); });
-    var rows = el('planReadersRows');
-    rows.innerHTML = '';
-    Readers.rows(ensureDocMeta(doc).readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
   }
 
   function missedItem(row) {
@@ -47640,25 +47658,35 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
     var missed = el('planReadersMissed');
     missed.innerHTML = '';
+    var named = Readers.named(ensureDocMeta(doc).readers).length;
+    el('planReadersNote').textContent = named
+      ? 'Who signs, pays, uses and can block, from the brief: those this draft says nothing to are below.'
+      : 'Name who signs, pays, uses and can block in the brief, and the Lab asks which of them this draft says nothing to.';
     Readers.unaddressed(ensureDocMeta(doc).readers, plainParagraphs(doc)).forEach(function (r) { missed.appendChild(missedItem(r)); });
     var pads = el('planEstimatesList');
     pads.innerHTML = '';
     Estimates.pads(codeBlocks(doc)).forEach(function (p, i) { pads.appendChild(estimateItem(p, i + 1)); });
   }
 
-  /** The Plan section, only while the draft has the checks on. */
+  /** The Plan section, only while the draft has the checks on; its parts follow the kind of piece (TS1). */
   function renderPlan() {
     var doc = activeDoc();
     var on = Boolean(doc) && Brief.checksOn(ensureDocMeta(doc));
     el('labPlan').classList.toggle('wo-hidden', !on);
     if (!on) return;
+    var parts = PieceKinds.planParts(draftKind(doc));
+    el('planExperiments').classList.toggle('wo-hidden', parts.indexOf('experiments') === -1);
+    el('planReaders').classList.toggle('wo-hidden', parts.indexOf('readers') === -1);
+    el('planEstimates').classList.toggle('wo-hidden', parts.indexOf('estimates') === -1);
     renderPlanInputs();
     renderPlanCounts();
+    if (parts.indexOf('experiments') === -1) el('labPlanCount').classList.add('wo-hidden');
   }
 
   function wirePlan() {
     el('planAddExperimentBtn').addEventListener('click', addExperimentCard);
     el('planAddEstimateBtn').addEventListener('click', insertEstimatePad);
+    el('planReadersBriefBtn').addEventListener('click', function () { openBrief(el('planReadersBriefBtn')); });
   }
 
   /*

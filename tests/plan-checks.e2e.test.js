@@ -153,22 +153,51 @@ function appDomParse(md) {
   return Core.parseWorkingMarkdown('# T\n\n' + md, { id: 'tmp' }).blocks.filter(function (b) { return b.type === 'code'; });
 }
 
-test('who else reads this: rows kept with the draft, and the readers the draft says nothing to', async function () {
+test('who else reads this: rows in the brief kept with the draft, and the Lab lists the readers the draft says nothing to', async function () {
   var ctx = open(ON);
   try {
-    var rows = ctx.doc.querySelectorAll('#planReadersRows .wo-plan-reader');
-    assert.deepEqual(texts(ctx.doc.querySelectorAll('#planReadersRows .wo-plan-role')), ['Signs', 'Pays', 'Uses', 'Can block']);
+    assert.match(byId(ctx, 'planReadersNote').textContent, /Name who signs/);
+    byId(ctx, 'planReadersBriefBtn').click();
+    assert.equal(shown(ctx, 'briefModal'), true, 'the Plan’s button opens the brief');
+    var stack = byId(ctx, 'briefReadersRows').closest('.wo-setting-stack');
+    assert.equal(stack.classList.contains('wo-hidden'), false, 'shown in the brief');
+    var rows = ctx.doc.querySelectorAll('#briefReadersRows .wo-plan-reader');
+    assert.deepEqual(texts(ctx.doc.querySelectorAll('#briefReadersRows .wo-plan-role')), ['Signs', 'Pays', 'Uses', 'Can block']);
+    assert.equal(ctx.doc.querySelector('label[for="briefReader-signs-who"]').textContent, 'Who else reads this');
     type(ctx, rows[2].querySelector('[data-field="who"]'), 'Tenants');
     type(ctx, rows[2].querySelector('[data-field="cares"]'), 'comfort, bills');
     type(ctx, rows[3].querySelector('[data-field="who"]'), 'Planning officer');
     type(ctx, rows[3].querySelector('[data-field="cares"]'), 'street elevation');
     assert.deepEqual(texts(ctx.doc.querySelectorAll('#planReadersMissed li .wo-plan-missed')),
       ['Nothing in this draft for Can block: Planning officer (street elevation)']);
+    assert.match(byId(ctx, 'planReadersNote').textContent, /from the brief/);
     var meta = await storedMeta(ctx);
     assert.deepEqual(meta.readers, [
       { role: 'uses', who: 'Tenants', cares: 'comfort, bills' },
       { role: 'blocks', who: 'Planning officer', cares: 'street elevation' }
     ]);
+    assert.equal('readers' in meta.brief, false, 'kept beside the brief, not in it');
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+});
+
+test('the Plan’s parts follow the kind of piece (TS1): a marketing piece shows only its readers', async function () {
+  var ctx = open(Object.assign({ pieceKind: 'marketing', experiments: [{ id: 'x1', belief: 'B' }] }, ON));
+  try {
+    assert.equal(shown(ctx, 'labPlan'), true);
+    assert.equal(shown(ctx, 'planReaders'), true);
+    assert.equal(shown(ctx, 'planExperiments'), false);
+    assert.equal(shown(ctx, 'planEstimates'), false);
+    assert.equal(shown(ctx, 'labPlanCount'), false, 'no untested count where the cards aren’t shown');
+    byId(ctx, 'labBriefBtn').click();
+    var kind = byId(ctx, 'briefKind');
+    kind.value = 'strategy';
+    kind.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+    assert.equal(shown(ctx, 'planExperiments'), true, 'a strategy shows its experiment cards');
+    assert.equal(shown(ctx, 'planEstimates'), true);
+    assert.equal(byId(ctx, 'labPlanCount').textContent, '1 untested');
+    assert.equal(byId(ctx, 'briefReadersRows').closest('.wo-setting-stack').classList.contains('wo-hidden'), false);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

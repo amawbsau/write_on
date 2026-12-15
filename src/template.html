@@ -629,20 +629,20 @@
           <summary>Plan <span id="labPlanCount" class="wo-badge wo-badge-muted wo-hidden"></span></summary>
           <div class="wo-lab-section wo-plan">
             <p class="wo-verify-intro">Checks for a plan. They ask questions; your words stay as they are.</p>
-            <div class="wo-plan-part" role="group" aria-labelledby="planExperimentsTitle">
+            <div id="planExperiments" class="wo-plan-part" role="group" aria-labelledby="planExperimentsTitle">
               <div id="planExperimentsTitle" class="wo-lab-section-title">Experiment cards</div>
               <p class="wo-plan-note">One for each assumption you haven’t tested. Set what would change your mind before you look.</p>
               <ol id="planExperimentsList" class="wo-plan-cards" aria-label="Experiment cards in this draft"></ol>
               <button id="planAddExperimentBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Experiment card</button>
             </div>
-            <div class="wo-plan-part" role="group" aria-labelledby="planReadersTitle">
+            <div id="planReaders" class="wo-plan-part" role="group" aria-labelledby="planReadersTitle">
               <div id="planReadersTitle" class="wo-lab-section-title">Who else reads this</div>
-              <p class="wo-plan-note">Beside the brief’s reader: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre).</p>
-              <div id="planReadersRows" class="wo-plan-readers"></div>
+              <p id="planReadersNote" class="wo-plan-note"></p>
+              <button id="planReadersBriefBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Name them in the brief…</button>
               <ul id="planReadersMissed" class="wo-plan-questions" aria-label="Readers this draft says nothing to"></ul>
               <p id="planReadersStatus" class="wo-reader-status" aria-live="polite"></p>
             </div>
-            <div class="wo-plan-part" role="group" aria-labelledby="planEstimatesTitle">
+            <div id="planEstimates" class="wo-plan-part" role="group" aria-labelledby="planEstimatesTitle">
               <div id="planEstimatesTitle" class="wo-lab-section-title">Estimate pads</div>
               <p class="wo-plan-note">A rough estimate from parts, each with a low and a high figure and where it came from (after Fermi and Hubbard). It sits in the draft as text.</p>
               <ul id="planEstimatesList" class="wo-plan-estimates" aria-label="Estimate pads in this draft"></ul>
@@ -1124,6 +1124,11 @@
           <div class="wo-setting-stack">
             <label for="briefAwareness">How aware they are</label>
             <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
+          </div>
+          <div class="wo-setting-stack wo-brief-readers">
+            <label for="briefReader-signs-who" data-brief-field="readers">Who else reads this</label>
+            <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). The Lab’s Plan asks which of them the draft says nothing to.</p>
+            <div id="briefReadersRows" class="wo-plan-readers"></div>
           </div>
           <div class="wo-setting-stack">
             <label for="briefProblem">The problem, in the reader’s words</label>
