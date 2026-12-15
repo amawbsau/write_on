@@ -45,7 +45,38 @@
     return article + ' ' + word;
   }
 
-  var WriteOnArticles = { articleFor: articleFor, withArticle: withArticle, isInitials: isInitials };
+  /** An article ending the text, after a space, quote, bracket or dash, or at its start: "I ate an ". */
+  var ARTICLE_AT_END = /(^|[\s"'“‘([—–-])(a|an|A|An)(\s+)$/;
+
+  /** Whether the text so far ends where a sentence starts: nothing yet, or a full stop and an opening quote. */
+  function atSentenceStart(text) {
+    return /(?:^|[.!?:])[\s"'“‘([]*$/.test(text);
+  }
+
+  /** A take's words with their formatting marks taken off: **orange** → orange. */
+  function plainTake(take) {
+    return String(take == null ? '' : take).replace(/[*_~`]+/g, '').trim();
+  }
+
+  /**
+   * The text before a take with its closing "a" or "an" matched to the take's first word (WH20,
+   * issue #22): "I ate an " before "pear" gives "I ate a ". The article keeps its case ("A pear"
+   * starts a sentence); a capital A inside a sentence is a name (Plan A) and stays, as the slips
+   * check reads it. No article just before, or no words in the take, and the text is as it was.
+   */
+  function matchArticle(before, take) {
+    var text = String(before == null ? '' : before);
+    var words = plainTake(take);
+    var m = text.match(ARTICLE_AT_END);
+    if (!m || !words) return text;
+    var head = text.slice(0, text.length - m[0].length) + m[1];
+    if (m[2] === 'A' && !atSentenceStart(head)) return text;
+    var article = articleFor(words);
+    if (m[2].charAt(0) === 'A') article = 'A' + article.slice(1);
+    return head + article + m[3];
+  }
+
+  var WriteOnArticles = { articleFor: articleFor, withArticle: withArticle, isInitials: isInitials, matchArticle: matchArticle };
 
   root.WriteOnArticles = WriteOnArticles;
   if (typeof module !== 'undefined' && module.exports) {
