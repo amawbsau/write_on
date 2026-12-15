@@ -291,6 +291,21 @@
     return '~~' + str.replace(/~~/g, '') + '~~';
   }
 
+  /* A quote's opening mark (slice U20) ---------------------------------------------------- */
+
+  var QUOTE_OPENING = /^\s*[\u201C"\u2018'\u00AB\u201E]\s*(?=\S)/;
+
+  /**
+   * A quote's text split into the opening mark it starts with (with the spaces round it) and the
+   * words after it. The page draws its own mark, so it shows `rest` and keeps `mark` in the text.
+   * A mark with no words after it, or one inside formatting or a take, is not set apart.
+   */
+  function quoteOpening(text) {
+    var str = String(text == null ? '' : text);
+    var m = QUOTE_OPENING.exec(str);
+    return m ? { mark: m[0], rest: str.slice(m[0].length) } : { mark: '', rest: str };
+  }
+
   var WriteOnFormats = {
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,
@@ -311,7 +326,8 @@
     fence: fence,
     codeTrigger: codeTrigger,
     retype: retype,
-    toggleStrike: toggleStrike
+    toggleStrike: toggleStrike,
+    quoteOpening: quoteOpening
   };
 
   root.WriteOnFormats = WriteOnFormats;

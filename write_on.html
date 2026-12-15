@@ -12927,6 +12927,21 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return '~~' + str.replace(/~~/g, '') + '~~';
   }
 
+  /* A quote's opening mark (slice U20) ---------------------------------------------------- */
+
+  var QUOTE_OPENING = /^\s*[\u201C"\u2018'\u00AB\u201E]\s*(?=\S)/;
+
+  /**
+   * A quote's text split into the opening mark it starts with (with the spaces round it) and the
+   * words after it. The page draws its own mark, so it shows `rest` and keeps `mark` in the text.
+   * A mark with no words after it, or one inside formatting or a take, is not set apart.
+   */
+  function quoteOpening(text) {
+    var str = String(text == null ? '' : text);
+    var m = QUOTE_OPENING.exec(str);
+    return m ? { mark: m[0], rest: str.slice(m[0].length) } : { mark: '', rest: str };
+  }
+
   var WriteOnFormats = {
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,
@@ -12947,7 +12962,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     fence: fence,
     codeTrigger: codeTrigger,
     retype: retype,
-    toggleStrike: toggleStrike
+    toggleStrike: toggleStrike,
+    quoteOpening: quoteOpening
   };
 
   root.WriteOnFormats = WriteOnFormats;
@@ -38359,8 +38375,39 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? Shelf.UNTITLED : 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
-    renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
+    renderBlockText(editable, block);
     return editable;
+  }
+
+  /**
+   * A block's text on the page. A quote's typed opening mark is kept on the editable and not shown,
+   * as the page draws its own red one (U20): the text, and so every export, keeps it.
+   */
+  function renderBlockText(editable, block) {
+    var split = block.type === 'quote' ? Formats.quoteOpening(block.variants[block.activeVariant]) : null;
+    keepQuoteOpening(editable, split ? split.mark : '');
+    renderRawVariantIntoElement(editable, split ? split.rest : block.variants[block.activeVariant] || '');
+  }
+
+  function keepQuoteOpening(editable, mark) {
+    if (mark) editable.setAttribute('data-quote-open', mark);
+    else editable.removeAttribute('data-quote-open');
+  }
+
+  /** The opening mark a quote's editable keeps but doesn't show (U20); '' for anything else. */
+  function hiddenQuoteMark(node) {
+    return (node.getAttribute && node.getAttribute('data-quote-open')) || '';
+  }
+
+  /** A quote's opening mark, just typed or with its words just deleted, hidden or shown again; the caret keeps its place. */
+  function syncQuoteOpening(editable, text) {
+    var before = hiddenQuoteMark(editable);
+    var split = Formats.quoteOpening(text);
+    if (split.mark === before) return;
+    var caret = caretOffsetIn(editable);
+    keepQuoteOpening(editable, split.mark);
+    renderRawVariantIntoElement(editable, split.rest);
+    if (caret >= 0) placeCaretAt(editable, Math.max(0, caret + before.length - split.mark.length));
   }
 
   var BLOCK_KINDS = { h1: 'Heading', quote: 'Quotation', code: 'Code' };
@@ -38880,7 +38927,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function serializeEditableDom(editable) {
-    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : serializeDomNodes(editable);
+    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + serializeDomNodes(editable);
   }
 
   /* --------------------------------------------------------------------------
@@ -40071,7 +40118,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (editable && block.type === 'code') {
       renderCodeInto(editable, block.variants[block.activeVariant] || '');
     } else if (editable && block.type !== 'hr') {
-      renderRawVariantIntoElement(editable, block.variants[block.activeVariant] || '');
+      renderBlockText(editable, block);
       applyDecorativeOverlaysToBlock(editable, block);
     }
     var gutter = blockEl.querySelector('.wo-block-gutter');
@@ -40538,6 +40585,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       linkBareAddressAtCaret(editable, block, ev);
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
+      if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteOpening(editable, serialized);
       applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
@@ -41766,7 +41814,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var beforeRange = document.createRange();
     beforeRange.setStart(editable, 0);
     beforeRange.setEnd(normRange.startContainer, normRange.startOffset);
-    var beforeMd = serializeDomNodes(beforeRange.cloneContents());
+    var beforeMd = hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents());
 
     var afterRange = document.createRange();
     afterRange.setStart(normRange.endContainer, normRange.endOffset);

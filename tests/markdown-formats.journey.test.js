@@ -480,3 +480,45 @@ test('M2: Strikethrough is on the desktop toolbar, not the touch one; struck wor
   assert.deepEqual(phone.errors, []);
   await phone.context.close();
 });
+
+// Slice U20 (the owner, 15 December 2026): a quote typed with its own opening mark shows one mark,
+// the red one the page draws; the typed one stays in the text, and the start of the quote can
+// still be reached and edited with the keyboard.
+test('U20: a quote typed as “text” shows one opening mark, keeps the typed one, and its start can still be edited', async function () {
+  var app = await openApp(DESKTOP, '# Harbour\n\nStart.');
+  var page = app.page;
+  await paragraph(page, 'Start.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('> "Gulls waited."');
+  var quote = page.locator('.wo-block[data-type="quote"] .wo-editable');
+  var shown = await quote.evaluate(function (ed) {
+    return { text: ed.innerText, mark: getComputedStyle(ed, '::before').content };
+  });
+  assert.match(shown.mark, /^"“"/, 'the red mark the page draws');
+  assert.equal(shown.text, 'Gulls waited.”', 'and no second, typed mark: ' + JSON.stringify(shown));
+  var blocks = await blocksOf(page);
+  assert.equal(blocks[2].type, 'quote');
+  assert.equal(blocks[2].text, '“Gulls waited.”', 'the typed mark is kept in the text');
+
+  await page.keyboard.press('Home');
+  await page.keyboard.type('The ');
+  assert.equal((await blocksOf(page))[2].text, '“The Gulls waited.”', 'Home and typing edit the start, after the kept mark');
+  await page.keyboard.press('Home');
+  for (var i = 0; i < 4; i += 1) await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.type('A ');
+  assert.equal((await blocksOf(page))[2].text, '“A Gulls waited.”', 'the caret moves and selects at the start');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Backspace');
+  blocks = await blocksOf(page);
+  assert.equal(blocks[2].type, 'p', 'Backspace at the start makes the quote a paragraph');
+  assert.equal(blocks[2].text, '“A Gulls waited.”');
+  assert.equal(await page.locator('.wo-block .wo-editable').nth(2).evaluate(function (ed) { return ed.innerText; }), '“A Gulls waited.”', 'and its mark shows again');
+
+  await reloadDraftWith(page, 'Gulls waited');
+  assert.equal((await blocksOf(page))[2].text, '“A Gulls waited.”', 'kept over a reload');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
