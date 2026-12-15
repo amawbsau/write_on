@@ -62,6 +62,8 @@ src/consistency.js
 src/critic-markup.js
 src/draft-shelf.js
 src/drafts.js
+src/estimates.js
+src/experiments.js
 src/feedback-only.js
 src/find.js
 src/focus-view.js
@@ -89,6 +91,7 @@ src/prompt-cards.js
 src/read-aloud.js
 src/readability.js
 src/readers-report.js
+src/readers.js
 src/repeats.js
 src/rhythm.js
 src/settings-view.js
