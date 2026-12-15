@@ -73,7 +73,7 @@ test('× deletes at once with "Draft deleted · Undo", and Undo puts the draft b
   assert.notEqual(ctx.App.getState().activeDocId, harbour.id, 'another draft is shown');
   var toast = ctx.doc.querySelector('#toastContainer .wo-toast:last-child');
   assert.match(toast.textContent, /^Draft deleted/);
-  assert.match(ctx.doc.getElementById('draftsCountLabel').textContent, /Drafts \(2\)/);
+  assert.match(ctx.doc.getElementById('draftsCountLabel').textContent, /Library \(2\)/);
   toastButton(ctx, 'Undo').click();
   assert.deepEqual(rowTitles(ctx).slice(1), ['Harbour', 'Recipes'], 'Undo brings it back to Drafts');
   assert.equal(ctx.App.getState().activeDocId, harbour.id, 'and shows it again');

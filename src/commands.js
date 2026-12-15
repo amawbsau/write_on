@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  var GROUPS = ['Actions', 'Drafts', 'Settings', 'Publish'];
+  var GROUPS = ['Actions', 'Library', 'Settings', 'Publish'];
 
   function command(id, group, label, controls, extra) {
     var c = { id: id, group: group, label: label, controls: controls };
@@ -62,10 +62,10 @@
     command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
     command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
     command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),
-    command('drafts.show', 'Drafts', 'Show drafts', ['draftsMenuBtn'], { words: 'sidebar search switch' }),
-    command('drafts.new', 'Drafts', 'New draft', ['newDraftBtn']),
-    command('drafts.backup', 'Drafts', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
-    command('drafts.tags', 'Drafts', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
+    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list' }),
+    command('drafts.new', 'Library', 'New draft', ['newDraftBtn']),
+    command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
+    command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
@@ -240,12 +240,12 @@
     }).filter(function (g) { return g.items.length > 0; });
   }
 
-  /** One command per draft, in the Drafts group; the current draft is marked. */
+  /** One command per draft, in the Library group; the current draft is marked. */
   function draftCommands(docs, activeId) {
     return (docs || []).map(function (doc) {
       return {
         id: 'draft:' + doc.id,
-        group: 'Drafts',
+        group: 'Library',
         label: doc.title || 'Untitled',
         hint: doc.id === activeId ? 'current' : '',
         draftId: doc.id

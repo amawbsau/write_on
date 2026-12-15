@@ -9280,6 +9280,21 @@ html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
   font-size: 24px;
 }
 
+/* U14: "Library" at 28 px is wider than "Drafts" was; the Library's header keeps + New, + Folder
+ * and × inside the 280 px sidebar with tighter gaps and side padding (touch keeps DR9's targets). */
+html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+  gap: 4px;
+}
+
+html[data-theme="jason-midnight"] .wo-drafts-head-actions {
+  gap: 2px;
+}
+
+html[data-theme="jason-midnight"] .wo-drafts-head-actions .wo-btn {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 html[data-theme="jason-midnight"] .wo-alt-tab {
   margin-right: 10px;
 }
@@ -9548,9 +9563,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
-        <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Drafts: search, switch, start or back up" aria-controls="draftsSidebar" aria-expanded="false">
+        <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Library: search, switch, start or back up" aria-controls="draftsSidebar" aria-expanded="false">
           <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <span id="draftsCountLabel">Drafts</span>
+          <span id="draftsCountLabel">Library</span>
         </button>
 
         <!-- The app icon's pen nib and wave (scripts/generate-icons.js, same coordinates), without its tile,
@@ -9741,7 +9756,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       </div>
     </header>
 
-    <!-- Phone (640 px and below): Drafts and More move into this bar (syncPhoneBar in app.js). -->
+    <!-- Phone (640 px and below): the Library and More move into this bar (syncPhoneBar in app.js). -->
     <nav id="mobileBar" class="wo-mobile-bar" aria-label="Writing places">
       <span class="wo-phone-slot" data-phone-slot="draftsMenuBtn"></span>
       <button id="mobileBarOverflowBtn" class="wo-mobile-bar-btn" type="button" aria-controls="overflowDrawer">Overflow</button>
@@ -9805,7 +9820,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       </div>
 
       <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
-        <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Drafts">Drafts</button>
+        <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Library">Library</button>
         <button id="minLabBtn" class="wo-min-chip" type="button" title="Lab: findings worth a look">Lab <span id="minLabCount">0</span></button>
         <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Overflow: passages set aside">Overflow <span id="minOverflowCount">0</span><svg class="wo-mid-xyz-icon" viewBox="0 0 25 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="23.4" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.6 4.8l3.6 7.9M8.2 4.8l-3.6 7.9M10.4 4.8l2.1 4 2.1-4M12.5 8.8v3.9M16.4 4.8h4l-4 7.9h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="minPaletteBtn" class="wo-min-chip" type="button" aria-label="Command palette" title="Command palette"><kbd id="minPaletteKey">Ctrl+K</kbd><svg class="wo-mid-key-icon" viewBox="0 0 25 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="23.4" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 5.5h.01M9.7 5.5h.01M13.3 5.5h.01M17 5.5h.01M5 8.7h.01M8.7 8.7h.01M12.5 8.7h.01M16.3 8.7h.01M20 8.7h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 12.6h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
@@ -9820,20 +9835,20 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     <!-- Main Split Area: Page + Optional Side Drawers -->
     <div class="wo-main-shell">
-      <!-- Place 0: Drafts Sidebar -->
-      <aside id="draftsSidebar" class="wo-drawer wo-drafts-sidebar wo-hidden" aria-label="Drafts">
+      <!-- Place 0: the Library (the drafts sidebar; U14 renamed the place, its ids stay) -->
+      <aside id="draftsSidebar" class="wo-drawer wo-drafts-sidebar wo-hidden" aria-label="Library">
         <div class="wo-drawer-header">
-          <h2>Drafts</h2>
+          <h2>Library</h2>
           <div class="wo-drafts-head-actions">
             <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
             <button id="newFolderBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false">+ Folder</button>
-            <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Drafts" aria-label="Close Drafts">×</button>
+            <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Library" aria-label="Close Library">×</button>
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
         <!-- WH17: the draft lists; DR2: one small switch under the search, so the list takes the height. Folders (WH18) are groups within the list. -->
         <nav id="draftsShelves" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
-          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Library</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
         </nav>
@@ -9878,7 +9893,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <!-- "Show me" marks the repeated words (slice U8): an overlay drawn over the page, never in the text -->
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
-          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Drafts</button></p>
+          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Library</button></p>
           <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
@@ -11043,7 +11058,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
-            <button id="settingsTab-drafts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-drafts" aria-selected="false" tabindex="-1">Drafts &amp; backup</button>
+            <button id="settingsTab-drafts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-drafts" aria-selected="false" tabindex="-1">Library &amp; backup</button>
             <!-- The hosted app only (src/account.js), as the top bar's account button was until slice U10. -->
             <button id="settingsTab-account" class="wo-settings-tab wo-hidden" type="button" role="tab" aria-controls="settingsPanel-account" aria-selected="false" tabindex="-1">Account</button>
           </div>
@@ -19716,7 +19731,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (sync.status === 'signedOut') return needs(known.text, known.title, known.act);
     if (kept.length) {
       var text = kept.length === 1 ? 'Kept twice: ' + kept[0] : kept.length + ' drafts kept twice';
-      return needs(text, 'Changed here and on another device, so both versions are kept as drafts. Click to see your drafts.', 'drafts');
+      return needs(text, 'Changed here and on another device, so both versions are kept as drafts. Click to open the Library.', 'drafts');
     }
     if (sync.status === 'offline' && sync.waiting) return needs(known.text, known.title, known.act);
     return null;
@@ -20546,7 +20561,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
-  var GROUPS = ['Actions', 'Drafts', 'Settings', 'Publish'];
+  var GROUPS = ['Actions', 'Library', 'Settings', 'Publish'];
 
   function command(id, group, label, controls, extra) {
     var c = { id: id, group: group, label: label, controls: controls };
@@ -20594,10 +20609,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
     command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
     command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),
-    command('drafts.show', 'Drafts', 'Show drafts', ['draftsMenuBtn'], { words: 'sidebar search switch' }),
-    command('drafts.new', 'Drafts', 'New draft', ['newDraftBtn']),
-    command('drafts.backup', 'Drafts', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
-    command('drafts.tags', 'Drafts', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
+    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list' }),
+    command('drafts.new', 'Library', 'New draft', ['newDraftBtn']),
+    command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
+    command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
@@ -20772,12 +20787,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }).filter(function (g) { return g.items.length > 0; });
   }
 
-  /** One command per draft, in the Drafts group; the current draft is marked. */
+  /** One command per draft, in the Library group; the current draft is marked. */
   function draftCommands(docs, activeId) {
     return (docs || []).map(function (doc) {
       return {
         id: 'draft:' + doc.id,
-        group: 'Drafts',
+        group: 'Library',
         label: doc.title || 'Untitled',
         hint: doc.id === activeId ? 'current' : '',
         draftId: doc.id
@@ -31813,8 +31828,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     { id: 'page', title: 'Your draft', controls: ['docTitleInput'], also: ['saveNib'],
       text: fixed('This is your draft. Write here; it saves as you go. The pen nib by the title lights up only when something needs you.') },
     { id: 'views', title: 'Three views', controls: ['viewModeSwitch', MORE], text: viewsText },
-    { id: 'drafts', title: 'Drafts', controls: ['draftsMenuBtn'],
-      text: fixed('Every draft you start is kept here. Switch, search or start a new one.') },
+    { id: 'drafts', title: 'Library', controls: ['draftsMenuBtn'],
+      text: fixed('Your Library keeps every draft you start. Switch, search or start a new one.') },
     { id: 'lab', title: 'The Lab', controls: ['labToggleBtn', 'mobileBarLabBtn', MORE],
       text: fixed('The Lab lists what’s worth a look: long sentences, repeats, filler. It changes nothing until you choose.') },
     { id: 'overflow', title: 'Overflow', controls: ['overflowToggleBtn', 'mobileBarOverflowBtn', MORE],
@@ -35115,7 +35130,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
   }
 
-  var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
+  var SHELF_NAMES = { drafts: 'Library', finished: 'Finished', deleted: 'Recently deleted' };
   var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
 
   /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
@@ -35135,7 +35150,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var list = el('draftsList');
     if (!list) return;
     var counts = Shelf.counts(state.docs);
-    el('draftsCountLabel').textContent = 'Drafts (' + counts.drafts + ')';
+    el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
     renderShelfButtons(counts);
     if (!state.draftsOpen) return;
     list.innerHTML = '';
@@ -35679,7 +35694,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
     acts.appendChild(tagBtn);
     if (shelf === 'finished') {
-      acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
+      acts.appendChild(rowAction('Move back', 'Move back to Library: ' + r.title, function () { moveDraftBack(r.id); }));
     } else {
       acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
     }
