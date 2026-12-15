@@ -1,0 +1,111 @@
+'use strict';
+
+// A writer's index, its feed and its sitemap (issue #158, PP3; docs/adr/0025): the opening line read
+// from a kept page, the index page around the list, and the RSS feed and sitemap as XML. The
+// "security:" tests feed them hostile titles and lines: nothing comes through as markup.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var pageIndex = require('../lib/page-index.js');
+var pageHtml = require('../lib/page-html.js');
+
+var DAY = 24 * 3600 * 1000;
+var T = Date.UTC(2026, 11, 15, 10, 30);
+
+function piece(over) {
+  return Object.assign({ slug: 'on-walking', title: 'On walking', publishedAt: T, updatedAt: T, hideFromSearch: false, opening: 'Steps and more.' }, over);
+}
+
+test('the opening line is the first paragraph\'s text, its notes left out', function () {
+  var html = '<h1>On walking</h1>\n<p></p>\n<p>Steps<label for="sn-1" class="margin-toggle sidenote-number"></label>' +
+    '<input type="checkbox" id="sn-1" class="margin-toggle"/><span class="sidenote">a <em>side</em> note</span> and <em>more</em>' +
+    '<label for="mn-2" class="margin-toggle">&#8853;</label><input type="checkbox" id="mn-2" class="margin-toggle"/><span class="marginnote">aside</span>.</p>\n<p>Second.</p>';
+  assert.equal(pageIndex.openingLine(html), 'Steps and more.');
+});
+
+test('the opening line decodes what the page escaped and closes up its spaces', function () {
+  assert.equal(pageIndex.openingLine('<p>  A &amp; B &lt;c&gt; &quot;d&quot; &#39;e&#39; &#x2014;\n f&nbsp;g &copy;  </p>'), 'A & B <c> "d" \'e\' — f g &copy;');
+  assert.equal(pageIndex.openingLine('<p>x <span class="katex"><math><semantics><mi>y</mi><annotation encoding="application/x-tex">y^2</annotation></semantics></math></span></p>'), 'x y');
+});
+
+test('a long opening line is cut at a word, with an ellipsis; no paragraph gives none', function () {
+  var long = pageIndex.openingLine('<p>' + 'word '.repeat(100) + '</p>');
+  assert.ok(long.length <= 201, long.length);
+  assert.match(long, /^word( word)*…$/);
+  assert.equal(pageIndex.openingLine('<p>' + 'x'.repeat(300) + '</p>').length, 201);
+  assert.equal(pageIndex.openingLine('<h1>Only a title</h1><pre><code>x</code></pre>'), '');
+  assert.equal(pageIndex.openingLine(''), '');
+  assert.equal(pageIndex.openingLine('<p>Cut off in the mid'), 'Cut off in the mid', 'a page read only in part still gives its start');
+});
+
+test('the index: the writer\'s pieces newest first, each with its title, date and opening line, and the feed', function () {
+  var html = pageIndex.indexPage({ handle: 'bo', pages: [piece(), piece({ slug: 'older', title: 'Older', publishedAt: T - 40 * DAY, opening: '' })] });
+  assert.match(html, /<title>@bo<\/title>/);
+  assert.match(html, /<link rel="alternate" type="application\/rss\+xml" title="@bo" href="\/@bo\/feed\.xml" \/>/);
+  var first = html.indexOf('href="/@bo/on-walking"');
+  var second = html.indexOf('href="/@bo/older"');
+  assert.ok(first !== -1 && second > first, 'in the order given');
+  assert.match(html, /<time datetime="2026-12-15">15 December 2026<\/time>/);
+  assert.match(html, /<p>Steps and more\.<\/p>/);
+  assert.doesNotMatch(html, /<p><\/p>/, 'no empty line for a piece without one');
+  assert.match(html, /<a href="\/@bo\/feed\.xml">RSS feed<\/a>/);
+  assert.doesNotMatch(html, /<script/i);
+  assert.match(html, /wo-theme-dark/, 'light, dark or the reader\'s setting, as the pages');
+  assert.ok(html.indexOf(pageHtml.STYLE) !== -1, 'the pages\' own stylesheet, so the policy\'s hash allows it');
+});
+
+test('the index of a writer with nothing published says so', function () {
+  assert.match(pageIndex.indexPage({ handle: 'bo', pages: [] }), /Nothing published yet\./);
+});
+
+test('the index asks search engines not to list it when none of its pages may be; hidden pages are listed, not followed', function () {
+  assert.equal(pageIndex.indexHidden([]), true);
+  assert.equal(pageIndex.indexHidden([piece({ hideFromSearch: true })]), true);
+  assert.equal(pageIndex.indexHidden([piece({ hideFromSearch: true }), piece()]), false);
+  var html = pageIndex.indexPage({ handle: 'bo', pages: [piece({ hideFromSearch: true })] });
+  assert.match(html, /<meta name="robots" content="noindex" \/>/);
+  assert.match(html, /<a class="wo-index-title" href="\/@bo\/on-walking" rel="nofollow">On walking<\/a>/);
+  assert.doesNotMatch(pageIndex.indexPage({ handle: 'bo', pages: [piece()] }), /noindex|nofollow/);
+});
+
+test('security: a hostile title or line is text on the index, never markup', function () {
+  var html = pageIndex.indexPage({ handle: 'bo', pages: [piece({ title: '<script>alert(1)</script>"&', opening: '<img src=x onerror=alert(1)> & </p>' })] });
+  assert.doesNotMatch(html, /<script>|<img/);
+  assert.match(html, />&lt;script&gt;alert\(1\)&lt;\/script&gt;"&amp;<\/a>/);
+  assert.match(html, /<p>&lt;img src=x onerror=alert\(1\)&gt; &amp; &lt;\/p&gt;<\/p>/);
+});
+
+test('the feed: RSS 2.0 with the writer\'s pieces as items, absolute addresses, leaving out pages hidden from search engines', function () {
+  var xml = pageIndex.feed({ handle: 'bo', origin: 'https://write.example', pages: [piece(), piece({ slug: 'quiet', title: 'Quiet', hideFromSearch: true })] });
+  assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<rss version="2\.0" xmlns:atom="http:\/\/www\.w3\.org\/2005\/Atom">/);
+  assert.match(xml, /<channel>\n<title>@bo<\/title>\n<link>https:\/\/write\.example\/@bo<\/link>/);
+  assert.match(xml, /<atom:link href="https:\/\/write\.example\/@bo\/feed\.xml" rel="self" type="application\/rss\+xml" \/>/);
+  assert.match(xml, /<item>\n<title>On walking<\/title>\n<link>https:\/\/write\.example\/@bo\/on-walking<\/link>\n<guid isPermaLink="true">https:\/\/write\.example\/@bo\/on-walking<\/guid>\n<pubDate>Tue, 15 Dec 2026 10:30:00 GMT<\/pubDate>\n<description>Steps and more\.<\/description>\n<\/item>/);
+  assert.doesNotMatch(xml, /quiet|Quiet/, 'hidden from search engines, so not in the feed');
+  assert.match(xml, /<\/channel>\n<\/rss>\n$/);
+});
+
+test('the feed keeps the newest fifty', function () {
+  var many = [];
+  for (var i = 0; i < 60; i += 1) many.push(piece({ slug: 'p' + i, title: 'P' + i }));
+  var xml = pageIndex.feed({ handle: 'bo', origin: 'https://w.example', pages: many });
+  assert.equal(xml.split('<item>').length - 1, 50);
+  assert.match(xml, /\/@bo\/p49</);
+  assert.doesNotMatch(xml, /\/@bo\/p50</);
+});
+
+test('security: the feed escapes every title and line for XML and drops what XML can\'t hold', function () {
+  var xml = pageIndex.feed({ handle: 'bo', origin: 'https://w.example', pages: [piece({ title: 'A <b> & "c" \'d\'\u0001\u0008￾\uD800', opening: ']]></description><script>x</script>' })] });
+  assert.match(xml, /<title>A &lt;b&gt; &amp; &quot;c&quot; &apos;d&apos;<\/title>/);
+  assert.match(xml, /<description>\]\]&gt;&lt;\/description&gt;&lt;script&gt;x&lt;\/script&gt;<\/description>/);
+  // eslint-disable-next-line no-control-regex
+  assert.doesNotMatch(xml, /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDFFF]/);
+  assert.equal(pageIndex.xmlText('a\tb\nc\r😀'), 'a\tb\nc\r😀', 'tabs, line ends and whole characters stay');
+});
+
+test('the sitemap lists the pages search engines may list, with when each changed', function () {
+  var xml = pageIndex.sitemap({ handle: 'bo', origin: 'https://w.example', pages: [piece({ updatedAt: T + DAY }), piece({ slug: 'quiet', hideFromSearch: true })] });
+  assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">\n/);
+  assert.match(xml, /<url><loc>https:\/\/w\.example\/@bo\/on-walking<\/loc><lastmod>2026-12-16<\/lastmod><\/url>/);
+  assert.doesNotMatch(xml, /quiet/);
+  assert.match(xml, /<\/urlset>\n$/);
+});

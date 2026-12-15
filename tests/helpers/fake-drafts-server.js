@@ -15,8 +15,8 @@
 // is kept); a save takes `{ goals }` with only the goals' fields (server/README.md, "Goals & habits").
 // The writing log (W12b): `writingLogs` holds each device's { device, log, updatedAt } by device id;
 // a save replaces that device's alone (server/README.md, "The writing log").
-// Published pages (PP1): `pages` is { handle, list } (the @name, null until claimed, and each page as
-// the server answers it); 'taken' is an @name someone else has, and an address another page has
+// Published pages (PP1): `pages` is { handle, index, list } (the @name, null until claimed, whether the
+// index is on (PP3; `indexFails` makes setting it fail), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has
 // (server/README.md, "Published pages").
 
 function reply(status, json) {
@@ -41,7 +41,7 @@ function fakeServer(user) {
   s.aiChoice = { provider: null, model: null, updatedAt: null };
   s.goals = { goals: null, updatedAt: null };
   s.writingLogs = {};
-  s.pages = { handle: null, list: [] };
+  s.pages = { handle: null, index: false, list: [] };
   function pageOf(draftId) {
     return s.pages.list.filter(function (p) { return p.draftId === draftId; })[0];
   }
@@ -162,7 +162,13 @@ function fakeServer(user) {
       return [200, typeof s.relayReply === 'function' ? s.relayReply(body) : s.relayReply];
     },
     'GET /api/pages': function () {
-      return [200, { handle: s.pages.handle, pages: s.pages.list.slice() }];
+      return [200, { handle: s.pages.handle, index: s.pages.index, pages: s.pages.list.slice() }];
+    },
+    'PUT /api/pages/index': function (body) {
+      if (!s.pages.handle) return [409, { error: 'no_handle' }];
+      if (s.pages.indexFails) return [500, { error: 'server_error' }];
+      s.pages.index = body.on;
+      return [200, { index: body.on }];
     },
     'PUT /api/pages/handle': function (body) {
       if (body.handle === 'taken') return [409, { error: 'handle_taken' }];

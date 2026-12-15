@@ -40,7 +40,8 @@ test('signed out, every pages route answers 401', async function () {
       await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }),
       await call(s, 'POST', '/api/pages', PAGE),
       await call(s, 'DELETE', '/api/pages/page?draftId=d-1'),
-      await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false })
+      await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false }),
+      await call(s, 'PUT', '/api/pages/index', { on: true })
     ];
     answers.forEach(function (res) {
       assert.equal(res.status, 401);
@@ -53,7 +54,7 @@ test('a writer claims an @name; it is lower case, unique, and reserved names are
   var s = await h.server();
   try {
     var people = await h.twoPeople(s);
-    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, pages: [] });
+    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, index: false, pages: [] });
     var bad = ['', 'a', '-bo', 'bo-', 'b o', 'bø', 'x'.repeat(31), 42];
     for (var i = 0; i < bad.length; i += 1) {
       var res = await call(s, 'PUT', '/api/pages/handle', { handle: bad[i] }, { cookie: people.bo });
@@ -196,7 +197,7 @@ test('security: changes from another site never reach the pages', async function
   } finally { await s.running.close(); }
 });
 
-test('a page that isn\'t one, or isn\'t published, is 404; the index /@name waits for PP3', async function () {
+test('a page that isn\'t one, or isn\'t published, is 404; so is the index /@name while it is off', async function () {
   var s = await h.server();
   try {
     await writer(s);
@@ -375,5 +376,148 @@ test('hidden from search engines: the page and its images say noindex; listed by
     assert.equal((await fetchBytes(s, src)).headers['x-robots-tag'], 'noindex');
     var first = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-2', hideFromSearch: true }), { cookie: people.bo });
     assert.equal(first.json.page.hideFromSearch, true, 'chosen at the first publish');
+  } finally { await s.running.close(); }
+});
+
+// PP3 (docs/adr/0025): the index at /@name, its feed and its sitemap.
+function setIndex(s, cookie, on, extra) {
+  return call(s, 'PUT', '/api/pages/index', { on: on }, Object.assign({ cookie: cookie }, extra));
+}
+
+test('the index is off until the writer turns it on: /@name, its feed and its sitemap answer 404 until then', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    var early = await setIndex(s, people.bo, true);
+    assert.equal(early.status, 409);
+    assert.deepEqual(early.json, { error: 'no_handle' });
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: people.bo });
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    for (var path of ['/@bo', '/@bo/feed.xml', '/@bo/sitemap.xml']) assert.equal((await visit(s, path)).status, 404, path);
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.index, false);
+    var on = await setIndex(s, people.bo, true);
+    assert.equal(on.status, 200);
+    assert.deepEqual(on.json, { index: true });
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.index, true);
+    assert.equal((await visit(s, '/@bo')).status, 200);
+    assert.equal((await visit(s, '/@bo/feed.xml')).status, 200);
+    assert.deepEqual((await setIndex(s, people.bo, false)).json, { index: false });
+    assert.equal((await visit(s, '/@bo')).status, 404, 'off again at once');
+    for (var bad of [{}, { on: 'yes' }, { on: true, more: 1 }]) {
+      var res = await call(s, 'PUT', '/api/pages/index', bad, { cookie: people.bo });
+      assert.equal(res.status, 400, JSON.stringify(bad));
+      assert.deepEqual(res.json, { error: 'bad_index' });
+    }
+  } finally { await s.running.close(); }
+});
+
+test('the index lists the writer\'s published pieces newest first, with title, date and opening line, and links its feed', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    await call(s, 'POST', '/api/pages', { draftId: 'd-2', title: 'Later', slug: 'later', html: '<p>And then.</p>' }, { cookie: people.bo });
+    await call(s, 'POST', '/api/pages', { draftId: 'd-3', title: 'Withdrawn', slug: 'withdrawn', html: '<p>No.</p>' }, { cookie: people.bo });
+    await call(s, 'DELETE', '/api/pages/page?draftId=d-3', undefined, { cookie: people.bo });
+    await setIndex(s, people.bo, true);
+    var read = await visit(s, '/@bo');
+    assert.equal(read.headers['content-type'], 'text/html; charset=utf-8');
+    var later = read.body.indexOf('href="/@bo/later"');
+    var first = read.body.indexOf('href="/@bo/on-walking"');
+    assert.ok(later !== -1 && first > later, 'newest first');
+    assert.match(read.body, /<p>Steps<\/p>/, 'the opening line, its note left out');
+    assert.doesNotMatch(read.body, /Withdrawn/);
+    assert.match(read.body, /href="\/@bo\/feed\.xml"/);
+    assert.equal(read.headers['x-robots-tag'], undefined);
+    assert.match((await visit(s, '/@bo/on-walking')).body, /<a href="\/@bo">@bo<\/a>/, 'a page leads to its writer\'s index');
+    assert.equal((await visit(s, '/@bo', null, 'HEAD')).body, '');
+  } finally { await s.running.close(); }
+});
+
+test('security: the index runs no script, reads no session, sets no cookie, and is held by the pages\' strict policy', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { title: '<script>t()</script>', html: '<p onclick="x()">&lt;img src=x onerror=y()&gt;</p>' }), { cookie: people.bo });
+    await setIndex(s, people.bo, true);
+    var read = await visit(s, '/@bo', people.bo);
+    assert.doesNotMatch(read.body, /<script|onclick|<img/i);
+    assert.match(read.body, /&lt;script&gt;t\(\)&lt;\/script&gt;/);
+    var csp = read.headers['content-security-policy'];
+    assert.match(csp, /^default-src 'none'/);
+    assert.doesNotMatch(csp, /script-src|connect-src|unsafe/);
+    assert.match(csp, /sandbox/);
+    var hash = /style-src 'sha256-([^']+)'/.exec(csp)[1];
+    var style = /<style>([^]*?)<\/style>/.exec(read.body)[1];
+    assert.equal(require('node:crypto').createHash('sha256').update(style).digest('base64'), hash, 'its one stylesheet is the one the policy allows');
+    assert.equal(read.headers['set-cookie'], undefined);
+    assert.equal(read.headers['cache-control'], 'no-cache');
+    assert.doesNotMatch(read.body, /Writer|Owner/, 'nothing of the account but its @name');
+  } finally { await s.running.close(); }
+});
+
+test('the feed is RSS of the pieces search engines may list; the sitemap too; both escaped XML under a policy of their own', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { title: 'Walks & <talks>' }), { cookie: people.bo });
+    await call(s, 'POST', '/api/pages', { draftId: 'd-2', title: 'Quiet', slug: 'quiet', html: '<p>Hush.</p>', hideFromSearch: true }, { cookie: people.bo });
+    await setIndex(s, people.bo, true);
+    var rss = await visit(s, '/@bo/feed.xml', people.bo);
+    assert.equal(rss.status, 200);
+    assert.equal(rss.headers['content-type'], 'application/rss+xml; charset=utf-8');
+    assert.equal(rss.headers['content-security-policy'], "default-src 'none'; sandbox");
+    assert.equal(rss.headers['set-cookie'], undefined);
+    assert.match(rss.body, /<title>Walks &amp; &lt;talks&gt;<\/title>\n<link>http:\/\/localhost:8080\/@bo\/on-walking<\/link>/);
+    assert.doesNotMatch(rss.body, /Quiet|quiet/);
+    var map = await visit(s, '/@bo/sitemap.xml');
+    assert.equal(map.headers['content-type'], 'application/xml; charset=utf-8');
+    assert.match(map.body, /<loc>http:\/\/localhost:8080\/@bo\/on-walking<\/loc>/);
+    assert.doesNotMatch(map.body, /quiet/);
+    var index = await visit(s, '/@bo');
+    assert.match(index.body, /href="\/@bo\/quiet" rel="nofollow">Quiet</, 'the index lists it, not to be followed');
+  } finally { await s.running.close(); }
+});
+
+test('an index whose pages are all hidden from search engines asks them not to list it', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await setIndex(s, people.bo, true);
+    var empty = await visit(s, '/@bo');
+    assert.equal(empty.headers['x-robots-tag'], 'noindex');
+    assert.match(empty.body, /Nothing published yet\./);
+    await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { hideFromSearch: true }), { cookie: people.bo });
+    assert.equal((await visit(s, '/@bo')).headers['x-robots-tag'], 'noindex');
+    await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'on-walking', hideFromSearch: false }, { cookie: people.bo });
+    assert.equal((await visit(s, '/@bo')).headers['x-robots-tag'], undefined);
+  } finally { await s.running.close(); }
+});
+
+test('an old @name\'s index, feed and sitemap answer 301 to the new; another writer\'s setting is their own', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'ada' }, { cookie: people.ada });
+    await setIndex(s, people.bo, true);
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo-walks' }, { cookie: people.bo });
+    var moved = { '/@bo': '/@bo-walks', '/@bo/feed.xml': '/@bo-walks/feed.xml', '/@bo/sitemap.xml': '/@bo-walks/sitemap.xml' };
+    for (var from of Object.keys(moved)) {
+      var res = await visit(s, from);
+      assert.equal(res.status, 301, from);
+      assert.equal(res.headers.location, moved[from]);
+      assert.equal(res.headers['cache-control'], 'no-cache');
+    }
+    assert.equal((await visit(s, '/@ada')).status, 404, 'Ada\'s index is off');
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.ada })).json.index, false);
+  } finally { await s.running.close(); }
+});
+
+test('the index setting is limited per person and needs this origin', async function () {
+  var s = await h.server({ limits: { pages: { max: 1, windowMs: 60000 } } });
+  try {
+    var people = await writer(s);
+    assert.equal((await setIndex(s, people.bo, true, { crossSite: true })).status, 403);
+    assert.equal((await setIndex(s, people.bo, true)).status, 429, 'the claim took the one change');
   } finally { await s.running.close(); }
 });

@@ -73,7 +73,7 @@ function routesFor(config, store, log, opts) {
   var writingLogs = createWritingLogs({ db: store, keys: draftKeys });
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
-  var pages = pagesRoutes({ pages: createPages({ db: store }), sessions: sessions, limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
+  var pages = pagesRoutes({ pages: createPages({ db: store }), sessions: sessions, origin: config.origin, limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
   var routes = combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,

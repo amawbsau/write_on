@@ -34,6 +34,7 @@ server/lib/latex.js
 server/lib/log.js
 server/lib/page-html.js
 server/lib/page-images.js
+server/lib/page-index.js
 server/lib/pages-routes.js
 server/lib/pages.js
 server/lib/pdf-routes.js

@@ -15064,11 +15064,12 @@
    * third tab, on the hosted app with someone signed in. The @name is claimed at the first publish; the
    * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
    * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
-   * list of my pages. Nothing is sent until a control is used, and only to this app's own server.
+   * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
+   * turned on. Nothing is sent until a control is used, and only to this app's own server.
    * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
    */
   var Pages = globalThis.WriteOnPages;
-  var pagesKept = { handle: null, pages: [] };
+  var pagesKept = { handle: null, index: false, pages: [] };
 
   /** The id a draft's page is kept under: the server's once synced, so every device keeps one address. */
   function pageDraftId(doc) {
@@ -15113,6 +15114,17 @@
     el('pageRenameInput').placeholder = pagesKept.handle || '';
   }
 
+  /** The index of my pages: shown once there is an @name; its address and feed while on. */
+  function renderPageIndex() {
+    var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin);
+    ['pageIndexRow', 'pageIndexNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !v.show); });
+    el('pageIndexCheck').checked = v.on;
+    el('pageIndexLinks').classList.toggle('wo-hidden', !v.on);
+    el('pageIndexLink').textContent = v.address;
+    el('pageIndexLink').setAttribute('href', v.address || '#');
+    el('pageFeedLink').setAttribute('href', v.feed || '#');
+  }
+
   function renderPagePanel() {
     var page = activePage();
     var v = Pages.view(page, location.origin);
@@ -15124,6 +15136,7 @@
     el('pagePublishBtn').textContent = v.publish;
     el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
     renderPageSettings(page);
+    renderPageIndex();
     renderPageList();
   }
 
@@ -15143,7 +15156,7 @@
     renderPagePanel();
     state.pagesReady = Pages.load(account.api).then(function (res) {
       if (!res.ok) return pagesFailed(res);
-      pagesKept = { handle: res.handle, pages: res.pages };
+      pagesKept = { handle: res.handle, index: res.index, pages: res.pages };
       return renderPagePanel();
     });
     return state.pagesReady;
@@ -15211,13 +15224,25 @@
     }
     var loaded = await Pages.load(account.api);
     if (!loaded.ok) return pagesFailed(loaded);
-    pagesKept = { handle: loaded.handle, pages: loaded.pages };
+    pagesKept = { handle: loaded.handle, index: loaded.index, pages: loaded.pages };
     el('pageRenameInput').value = '';
     renderPagePanel();
     pageResult('Your @name is now @' + res.handle + '. Old addresses send readers on.');
   }
 
-  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn'];
+  /** The index of my pages on or off, at once. */
+  async function changeIndex() {
+    var res = await Pages.setIndex(account.api, el('pageIndexCheck').checked);
+    if (!res.ok) {
+      renderPageIndex();
+      return pagesFailed(res);
+    }
+    pagesKept.index = res.index;
+    renderPageIndex();
+    pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
+  }
+
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck'];
 
   /** One change at a time: the controls wait while it is sent. */
   function pageAction(fn) {
@@ -15238,6 +15263,7 @@
     el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
+    el('pageIndexCheck').addEventListener('change', pageAction(changeIndex));
     el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }
 

@@ -144,3 +144,9 @@ test('the policy allows no script, no connection and no framing', function () {
     assert.ok(csp.indexOf(part) !== -1, part);
   });
 });
+
+test('a page\'s @name leads to its writer\'s index only while the index is on (PP3)', function () {
+  var p = { title: 'T', html: '<p>x</p>', handle: 'bo', publishedAt: 0, updatedAt: 0 };
+  assert.match(pageHtml.page(p), /<span>@bo · 1 January 1970<\/span>/);
+  assert.match(pageHtml.page(Object.assign({ index: true }, p)), /<span><a href="\/@bo">@bo<\/a> · 1 January 1970<\/span>/);
+});

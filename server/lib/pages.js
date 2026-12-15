@@ -1,15 +1,17 @@
 'use strict';
 
-// Published pages (issue #158, PP1 and PP2; docs/adr/0023, 0024): a writer's @name, and each draft they
+// Published pages (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025): a writer's @name, and each draft they
 // publish as a public, read-only page at /@name/slug. Public by the writer's own act each time, so kept
 // as ready-to-serve HTML, not sealed; the HTML is rebuilt from the allowlist (page-html.js) before it is
 // kept, with the images it shows (page-images.js). One page per draft: publishing again replaces it and
 // its images at the same address; unpublishing empties it, deletes its images and leaves the address
 // answering 410 Gone. Changing a page's address or the @name keeps the old ones leading to it, and no
-// one else can take them. Deleted with the person (db.js, ON DELETE CASCADE).
+// one else can take them. A writer may turn on an index of their published pages at /@name (PP3); it is
+// off until they do. Deleted with the person (db.js, ON DELETE CASCADE).
 var HttpError = require('./http.js').HttpError;
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
+var pageIndex = require('./page-index.js');
 
 var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
 var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -17,6 +19,8 @@ var SLUG_MAX = 80;
 var DRAFT_ID = /^[A-Za-z0-9_-]{1,100}$/;
 var TITLE_MAX = 300;
 var HTML_MAX = 1000000;
+// The index reads only the start of each page: enough for its opening line, bounded however long the page.
+var OPENING_READ = 8000;
 var FIELDS = ['draftId', 'title', 'slug', 'html', 'images', 'hideFromSearch'];
 
 // Names that are, or may become, the site's own (an address, a route, a role) or that mislead.
@@ -46,7 +50,13 @@ var SQL = {
   dropOldSlug: 'DELETE FROM slug_redirects WHERE user_id = ? AND slug = ?',
   dropImages: 'DELETE FROM page_images WHERE user_id = ? AND draft_id = ?',
   addImage: 'INSERT OR IGNORE INTO page_images (user_id, draft_id, hash, type, data) VALUES (?, ?, ?, ?, ?)',
-  public: 'SELECT handle, title, html, hide_from_search, published_at, updated_at, state FROM pages WHERE handle = ? AND slug = ?',
+  public: 'SELECT p.handle, p.title, p.html, p.hide_from_search, p.published_at, p.updated_at, p.state, h.index_on FROM pages p JOIN handles h ON h.user_id = p.user_id WHERE p.handle = ? AND p.slug = ?',
+  indexOn: 'SELECT index_on FROM handles WHERE user_id = ?',
+  setIndex: 'UPDATE handles SET index_on = ? WHERE user_id = ?',
+  // A writer by their @name or an old one, with their @name now and whether their index is on.
+  writer: 'SELECT h.user_id, h.handle, h.index_on FROM handles h WHERE h.handle = $name UNION ALL ' +
+    'SELECT h.user_id, h.handle, h.index_on FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name LIMIT 1',
+  pieces: "SELECT slug, title, substr(html, 1, " + OPENING_READ + ") AS start, hide_from_search, published_at, updated_at FROM pages WHERE user_id = ? AND state = 'published' ORDER BY published_at DESC, slug",
   // An old address: the page its writer's @name (or an old one) and its slug (or an old one) lead to now.
   moved: 'SELECT p.handle, p.slug FROM pages p WHERE p.user_id = (' +
     'SELECT user_id FROM handles WHERE handle = $name UNION ALL SELECT user_id FROM handle_redirects WHERE handle = $name LIMIT 1) ' +
@@ -102,6 +112,14 @@ function toPage(row) {
   return {
     draftId: row.draft_id, slug: row.slug, path: '/@' + row.handle + '/' + row.slug, title: row.title,
     state: row.state, hideFromSearch: row.hide_from_search === 1, publishedAt: row.published_at, updatedAt: row.updated_at
+  };
+}
+
+/** A piece on the index: its address, title, dates, whether search engines may list it, and its opening line. */
+function toPiece(row) {
+  return {
+    slug: row.slug, title: row.title, publishedAt: row.published_at, updatedAt: row.updated_at,
+    hideFromSearch: row.hide_from_search === 1, opening: pageIndex.openingLine(row.start)
   };
 }
 
@@ -208,7 +226,23 @@ function createPages(options) {
       return moved ? { moved: '/@' + moved.handle + '/' + moved.slug } : null;
     }
     if (row.state !== 'published') return { gone: true };
-    return { handle: row.handle, title: row.title, html: row.html, hideFromSearch: row.hide_from_search === 1, publishedAt: row.published_at, updatedAt: row.updated_at };
+    return { handle: row.handle, title: row.title, html: row.html, hideFromSearch: row.hide_from_search === 1, publishedAt: row.published_at, updatedAt: row.updated_at, index: row.index_on === 1 };
+  }
+
+  /** Turns the person's index on or off: whether it is now on. */
+  function setIndex(userId, on) {
+    if (!handle(userId)) throw new HttpError(409, 'no_handle');
+    if (typeof on !== 'boolean') throw bad('bad_index');
+    q.setIndex.run(Number(on), userId);
+    return on;
+  }
+
+  /** The public index read: { handle, pages } newest first, { moved: '/@name' } from an old @name, or null while off. */
+  function index(name) {
+    var writer = q.writer.get({ name: name });
+    if (!writer || writer.index_on !== 1) return null;
+    if (writer.handle !== name) return { moved: '/@' + writer.handle };
+    return { handle: writer.handle, pages: q.pieces.all(writer.user_id).map(toPiece) };
   }
 
   /** An image a published page shows, by its hash and kind: { type, data, hideFromSearch }, or null. */
@@ -235,7 +269,14 @@ function createPages(options) {
         return toPage(q.ofDraft.get(userId, String(draftId)));
       });
     },
+    /** Whether the person's index is on. */
+    indexOn: function (userId) {
+      var row = q.indexOn.get(userId);
+      return Boolean(row && row.index_on === 1);
+    },
+    setIndex: setIndex,
     published: published,
+    index: index,
     image: image
   };
 }
