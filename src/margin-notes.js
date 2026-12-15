@@ -90,6 +90,7 @@
   }
 
   var SOURCES = {
+    badStrategy: 'Rumelt',
     claim: 'Hopkins',
     greenClaim: 'CMA Green Claims Code',
     benefit: 'Ogilvy',

@@ -27,6 +27,8 @@
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
+  var PieceKinds = globalThis.WriteOnPieceKinds;
+  var Strategy = globalThis.WriteOnStrategy;
   var Claims = globalThis.WriteOnClaims;
   var Spell = globalThis.WriteOnSpellcheck;
   var Marketing = globalThis.WriteOnMarketingChecks;
@@ -8745,6 +8747,29 @@
     lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
   }
 
+  /** The draft's kind of piece (src/piece-kinds.js, issue #147 TS1), '' for none. */
+  function draftKind(doc) {
+    return PieceKinds.kindOf(ensureDocMeta(doc));
+  }
+
+  /** The brief as the checks read it for the draft's kind (a strategy's has no call to action); null while the checks are off. */
+  function draftBrief(doc) {
+    return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(ensureDocMeta(doc)));
+  }
+
+  /**
+   * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
+   * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt).
+   */
+  function kindLenses(lenses, doc, headings) {
+    var kind = draftKind(doc);
+    var out = PieceKinds.lenses(kind, lenses);
+    if (PieceKinds.addsLens(kind, 'badStrategy')) {
+      out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
+    }
+    return out;
+  }
+
   /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
   function endingFound(doc, callToAction) {
     return Skim.ending(plainBlocks(doc), callToAction);
@@ -8824,11 +8849,12 @@
       var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
       lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
       lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
-      var brief = Brief.forChecks(doc.meta);
+      var brief = draftBrief(doc);
       lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
       lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
       lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
       addSourcesLenses(lenses, doc, headings);
+      lenses = kindLenses(lenses, doc, headings);
     }
     if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
     var ids = doc.blocks.map(function (b) { return b.id; });
@@ -9192,7 +9218,7 @@
 
   /** The brief as the AI options read it, or null while the draft has the checks off. */
   function aiBrief() {
-    return Brief.forChecks(ensureDocMeta(activeDoc()));
+    return draftBrief(activeDoc());
   }
 
   function aiTakeItem(text) {
@@ -9291,7 +9317,7 @@
 
   function aiReaderPrompts(kind, brief, paragraphs) {
     var shelves = AiOptions.shelvesFor(state.settings);
-    var ctx = { brief: brief, paragraphs: paragraphs, shelves: shelves };
+    var ctx = { brief: brief, paragraphs: paragraphs, shelves: shelves, plan: PieceKinds.planName(draftKind(activeDoc())) };
     return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
   }
 
@@ -9484,7 +9510,7 @@
     var meta = ensureDocMeta(activeDoc());
     var on = Brief.checksOn(meta);
     el('labClearWritingToggle').checked = on;
-    var rows = on ? Brief.summary(meta.brief) : [];
+    var rows = on ? briefRows(meta) : [];
     var list = el('labBriefSummary');
     list.innerHTML = '';
     rows.forEach(function (row) {
@@ -9500,6 +9526,13 @@
     renderYouWeMeter(on);
     if (on) renderAiReaders();
     el('labIdeasBtn').classList.toggle('wo-hidden', !on);
+  }
+
+  /** The brief's summary rows, its kind first, without the fields the kind doesn't ask for (#147 TS1). */
+  function briefRows(meta) {
+    var kind = PieceKinds.kindOf(meta);
+    var rows = Brief.summary(PieceKinds.briefFor(kind, Brief.normalize(meta.brief)));
+    return kind ? [{ label: 'Kind', text: PieceKinds.describe(kind).label }].concat(rows) : rows;
   }
 
   /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
@@ -9536,12 +9569,41 @@
     var brief = Brief.normalize(meta.brief);
     briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
     el('briefChecksToggle').checked = Brief.checksOn(meta);
+    el('briefKind').value = PieceKinds.kindOf(meta);
     syncBriefAudienceOwn();
+    syncBriefKind();
     openAccessibleModal('briefModal', trigger);
+  }
+
+  /**
+   * The brief's form for its kind of piece (#147 TS1): its note, the fields it asks for under its
+   * own names, the rest hidden (and kept: they show again if the kind changes back).
+   */
+  function syncBriefKind() {
+    var kind = el('briefKind').value;
+    el('briefKindNote').textContent = PieceKinds.describe(kind).note;
+    Array.prototype.forEach.call(el('briefForm').querySelectorAll('.wo-setting-stack'), function (stack) {
+      var field = stack.querySelector('[data-brief]');
+      if (!field) return;
+      var name = field.getAttribute('data-brief');
+      var label = stack.querySelector('label');
+      if (!label.hasAttribute('data-plain')) label.setAttribute('data-plain', label.textContent);
+      label.textContent = PieceKinds.fieldLabel(kind, name) || label.getAttribute('data-plain');
+      stack.classList.toggle('wo-hidden', !PieceKinds.showsField(kind, name));
+    });
+  }
+
+  /** Keep the draft's kind of piece in its own record, beside the brief, only when it has one. */
+  function setDraftKind(doc, kind) {
+    var meta = ensureDocMeta(doc);
+    delete meta.pieceKind;
+    Object.assign(meta, PieceKinds.stored({ pieceKind: kind }));
   }
 
   function onBriefEdited() {
     syncBriefAudienceOwn();
+    syncBriefKind();
+    setDraftKind(activeDoc(), el('briefKind').value);
     setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
     refreshStatsAndLabIndicators();
     refreshChannelPreviewsIfOpen();
@@ -9568,6 +9630,7 @@
   function wireBrief() {
     fillBriefChoices(el('briefAudience'), Brief.AUDIENCES);
     fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
+    fillBriefChoices(el('briefKind'), PieceKinds.KINDS);
     el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
     el('publishBriefBtn').addEventListener('click', function () { openBrief(el('publishBriefBtn')); });
     el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
@@ -9590,11 +9653,27 @@
    * goes to Overflow when the author keeps it, and the rungs otherwise last while the app is open.
    * ------------------------------------------------------------------------*/
 
-  var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
+  var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {}, kind: '' };
+
+  /** When the draft's kind of piece differs from the last one opened, the cards start at its group (#147 TS1). */
+  function ideasFollowKind() {
+    var kind = draftKind(activeDoc());
+    if (kind === ideas.kind) return;
+    Object.assign(ideas, { kind: kind, deck: PieceKinds.deck(kind), index: 0 });
+  }
+
+  /** The scaffolds the draft's kind offers; with no kind, all of them. */
+  function renderScaffolds() {
+    var kind = draftKind(activeDoc());
+    Array.prototype.forEach.call(el('ideasFrameworks').children, function (box) {
+      box.classList.toggle('wo-hidden', !PieceKinds.offersFramework(kind, box.getAttribute('data-framework')));
+    });
+  }
 
   function openIdeas(trigger, tab) {
     if (!Brief.checksOn(ensureDocMeta(activeDoc()))) return;
     if (tab) ideas.tab = tab;
+    ideasFollowKind();
     renderIdeas();
     openAccessibleModal('ideasModal', trigger);
   }
@@ -9609,7 +9688,7 @@
       panel.classList.toggle('wo-hidden', panel.getAttribute('data-ideas-panel') !== ideas.tab);
     });
     var render = {
-      cards: renderIdeaCard, scaffolds: function () {}, headlines: renderWorkshop, ladder: renderLadder,
+      cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder,
       proof: renderShelf, words: renderWords, swipe: renderShelf
     };
     render[ideas.tab]();
@@ -10731,7 +10810,7 @@
 
   /** The one thing, and the questions keyed by paragraph, only while the draft has the checks on. */
   function skimPoint(doc) {
-    var brief = Brief.forChecks(doc.meta);
+    var brief = draftBrief(doc);
     if (!brief) return { asked: {}, ended: {}, oneThing: '' };
     var asked = {};
     pointFound(doc, brief.oneThing).forEach(function (f) { asked[f.blockId] = f; });
@@ -11424,7 +11503,7 @@
         if (doc.meta.ghostPost && !parsed.meta.ghostPost) parsed.meta.ghostPost = doc.meta.ghostPost;
         if (doc.meta.featureImageRef && !parsed.meta.featureImageRef) parsed.meta.featureImageRef = doc.meta.featureImageRef;
         if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
-        Object.assign(parsed.meta, Brief.stored(doc.meta));
+        Object.assign(parsed.meta, Brief.stored(doc.meta), PieceKinds.stored(doc.meta));
         if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
         Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta), Tags.metaFields(doc.meta));
       }
