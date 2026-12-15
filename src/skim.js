@@ -245,8 +245,22 @@
     return n > 1 ? 'Your one thing runs to ' + n + ' sentences. Can you say it in one?' : '';
   }
 
+  function sameWords(a, b) {
+    var norm = function (t) { return String(t || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
+    return norm(a) !== '' && norm(a) === norm(b);
+  }
+
+  /**
+   * Whether a skim already shows its title: a heading says it (the page's title, usually its H1).
+   * Skim view then leaves out its own title line, so the title shows once (U15).
+   */
+  function titleInItems(skim) {
+    return skim.items.some(function (item) { return item.kind === 'heading' && sameWords(skim.title, item.text); });
+  }
+
   var WriteOnSkim = {
     view: view,
+    titleInItems: titleInItems,
     check: check,
     ending: ending,
     overlap: overlap,

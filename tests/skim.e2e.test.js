@@ -266,3 +266,42 @@ test('opened with Skim view on and in Skim, the fourth dot is there and lit', as
   assert.equal(byId(ctx, 'minMarksBtn').getAttribute('data-mode'), 'skim');
   await appDom.closeApp(ctx.dom);
 });
+
+// U15 (issue #21, the owner's decision of 15 December 2026): Skim shows the draft's title once.
+function titled(id, title) {
+  var d = draft(id, title);
+  d.blocks.unshift({ id: id + '-h', type: 'h1', variants: [title], activeVariant: 0 });
+  return d;
+}
+
+function count(text, part) {
+  return text.split(part).length - 1;
+}
+
+test('Skim view shows the title exactly once: the page\'s heading stays, Skim\'s own title line goes', async function () {
+  var ctx = open([titled('doc-a', 'Case study')], { skimView: true });
+  ctx.App.setViewMode('skim');
+  var box = byId(ctx, 'skimView');
+  assert.equal(count(box.textContent, 'Case study'), 1);
+  assert.equal(box.querySelector('.wo-skim-title'), null, 'no title line of Skim\'s own');
+  assert.equal(box.querySelector('.wo-skim-heading .wo-skim-go').textContent, 'Case study', 'the page\'s title, as a line that goes to it');
+  assert.deepEqual(lines(ctx).slice(1), [
+    'first: The Joneses bought their 1930s semi in 2015.',
+    'bold: Boldbills',
+    'heading: The team',
+    'first: Our directors met at university in 1998.',
+    'heading: Heating',
+    'first: The heat pump runs for an hour a day.',
+    'last: Last lineCall us to see it.'
+  ], 'everything else in Skim is as it was');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a draft with no heading for its title keeps Skim\'s title line, so the title still shows once', async function () {
+  var ctx = open([draft('doc-a', 'Case study')], { skimView: true });
+  ctx.App.setViewMode('skim');
+  var box = byId(ctx, 'skimView');
+  assert.equal(count(box.textContent, 'Case study'), 1);
+  assert.equal(box.querySelector('.wo-skim-title').textContent, 'Case study');
+  await appDom.closeApp(ctx.dom);
+});

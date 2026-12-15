@@ -233,3 +233,12 @@ test('an ending that doesn’t ask for the brief’s call to action is asked to'
   assert.deepEqual(Skim.ending(blocks(['Our homes are warm.', 'Come and visit it on an open day.']), CTA), [], 'the same ask in other words');
   assert.deepEqual(Skim.ending(blocks(['Warm.', 'Learn more on an open day visit.']), CTA)[0].questions.length, 1, 'a weak phrase in a paragraph that asks for it');
 });
+
+test('the title is in the skim already when a heading says it, so Skim doesn\'t repeat it (U15)', function () {
+  var item = function (kind, text) { return { kind: kind, blockId: 'b', text: text }; };
+  assert.equal(Skim.titleInItems({ title: 'Settling Into the Right Words', items: [item('heading', 'Settling Into the Right Words'), item('first', 'Most.')] }), true);
+  assert.equal(Skim.titleInItems({ title: '  A garden   log ', items: [item('heading', 'a garden log')] }), true, 'spacing and case aside');
+  assert.equal(Skim.titleInItems({ title: 'Case study', items: [item('heading', 'The team')] }), false);
+  assert.equal(Skim.titleInItems({ title: 'Case study', items: [item('first', 'Case study')] }), false, 'only a heading is the page\'s title');
+  assert.equal(Skim.titleInItems({ title: '', items: [item('heading', '')] }), false, 'no title, nothing to repeat');
+});

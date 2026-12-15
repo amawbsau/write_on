@@ -11017,7 +11017,8 @@
     var skim = Skim.view(Core.resolveCleanBlocks(doc), { title: doc.title, plain: Core.stripMarkdownFormatting });
     var point = skimPoint(doc);
     box.innerHTML = '';
-    box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
+    // The title once (U15): the page's heading when it says the title, else Skim's own line.
+    if (!Skim.titleInItems(skim)) box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
     if (point.oneThing) {
       box.appendChild(skimLine('p', 'wo-skim-one', 'Your one thing: ' + point.oneThing));
       var note = Skim.oneSentence(point.oneThing);
