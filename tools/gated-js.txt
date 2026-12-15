@@ -81,12 +81,14 @@ src/history.js
 src/jargon.js
 src/lab-view.js
 src/latex-bundle.js
+src/law-week.js
 src/left-off.js
 src/line-nav.js
 src/links.js
 src/log-sync.js
 src/margin-notes.js
 src/marketing-checks.js
+src/marketing-laws.js
 src/md-formats.js
 src/milestones.js
 src/notes.js

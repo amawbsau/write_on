@@ -163,10 +163,12 @@ test('a Source edit keeps the kind', async function () {
   }
 });
 
-test('the idea tools follow the kind: Plans cards first, the strategy kernel the only scaffold', async function () {
+test('the idea tools follow the kind: Laws cards first (#166 ML1), then Plans, the strategy kernel the only scaffold', async function () {
   var ctx = open(STRATEGY);
   try {
     byId(ctx, 'labIdeasBtn').click();
+    assert.match(byId(ctx, 'ideasCardLine').textContent, /^Laws · 1 of 22 · after Ries & Trout, Leadership$/);
+    ctx.doc.querySelector('[data-deck="plans"]').click();
     assert.match(byId(ctx, 'ideasCardText').textContent, /^It’s a year from now and this plan has failed\. Write three reasons why\./);
     assert.match(byId(ctx, 'ideasCardLine').textContent, /^Plans · 1 of 8 · after Klein, pre-mortem$/);
     ctx.doc.querySelector('[data-ideas-tab="scaffolds"]').click();

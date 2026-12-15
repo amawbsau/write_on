@@ -322,6 +322,8 @@
           <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
         </nav>
+        <!-- A law a week (issue #166, ML1; src/law-week.js): one quiet line while the course is on -->
+        <button id="lawWeekLine" class="wo-law-week-line wo-hidden" type="button" aria-haspopup="dialog" aria-controls="lawWeekModal"></button>
         <!-- WH19: a chip per tag the drafts on the list use (DR2: one row that scrolls sideways); chosen chips filter the list with the search box. -->
         <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
         <datalist id="tagSuggestions"></datalist>
@@ -575,6 +577,8 @@
             <button id="labIdeasBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
+          <!-- A law a week (issue #166, ML1): the week's one question, while the course is on and the checks are -->
+          <p id="labLawWeek" class="wo-lab-law-week wo-hidden"><span id="labLawWeekText"></span> <span id="labLawWeekSource" class="wo-law-week-source"></span></p>
           <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
             <span class="wo-backed-claims-label">Backed in this draft</span>
             <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
@@ -1170,6 +1174,40 @@
       </div>
     </div>
 
+    <!-- A law a week (issue #166, ML1; src/law-week.js): opened from the Library's line while the course is on -->
+    <div id="lawWeekModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="lawWeekHeading">
+      <div class="wo-modal wo-law-week-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="lawWeekHeading">A law a week</h2>
+            <span id="lawWeekWhere" class="wo-setting-status"></span>
+          </div>
+          <button id="closeLawWeekBtn" class="wo-icon-btn" type="button" aria-label="Close a law a week">×</button>
+        </div>
+        <div class="wo-modal-body wo-law-week-body">
+          <section id="lawWeekLaw" aria-labelledby="lawWeekTitle">
+            <h3 id="lawWeekTitle" class="wo-law-week-title"></h3>
+            <p id="lawWeekText" class="wo-law-week-text"></p>
+            <ul id="lawWeekQuestions" class="wo-law-week-questions" aria-label="This week’s questions"></ul>
+            <p id="lawWeekExercise" class="wo-law-week-exercise"></p>
+            <button id="lawWeekExerciseBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Open the exercise as a draft</button>
+            <div class="wo-setting-stack">
+              <label for="lawWeekNote">Your note on this law, in one line</label>
+              <input id="lawWeekNote" class="wo-setting-textarea" type="text" maxlength="280" />
+            </div>
+          </section>
+          <section id="lawWeekDone" class="wo-hidden" aria-label="The course done">
+            <p>Twenty-two weeks done. Your notes come out as a draft, your own commentary on the laws. Then start again if you like: your notes are kept.</p>
+            <div class="wo-ideas-actions">
+              <button id="lawWeekNotesBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Put my notes in a draft</button>
+              <button id="lawWeekAgainBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Start again</button>
+            </div>
+          </section>
+          <p id="lawWeekCredit" class="wo-law-week-credit"></p>
+        </div>
+      </div>
+    </div>
+
     <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
     <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
       <div class="wo-modal wo-ideas-modal">
@@ -1195,13 +1233,16 @@
           <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
             <div id="ideasDecks" class="wo-ideas-decks" role="group" aria-label="Group of cards"></div>
             <figure class="wo-ideas-card">
+              <strong id="ideasCardTitle" class="wo-ideas-card-title wo-hidden"></strong>
               <blockquote id="ideasCardText" aria-live="polite"></blockquote>
+              <ul id="ideasCardQuestions" class="wo-ideas-card-questions wo-hidden" aria-label="Questions for this piece"></ul>
               <figcaption id="ideasCardLine"></figcaption>
             </figure>
             <div class="wo-ideas-actions">
               <button id="ideasPrevBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Previous</button>
               <button id="ideasNextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Next card</button>
               <button id="ideasCardOverflowBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Answer it in Overflow</button>
+              <button id="ideasRandomLawBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Stuck? One of Ries &amp; Trout’s laws, drawn at random">A law at random</button>
             </div>
           </section>
           <section id="ideasScaffolds" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabScaffolds" data-ideas-panel="scaffolds">
@@ -1903,6 +1944,11 @@
               <label for="settingStarter">Starter, from the page and the Tools menu</label>
             </div>
             <p id="settingStarterNote" class="wo-setting-note">Only when you ask: three things to write, from a built-in list, your unfinished drafts, the time of year and questions for you. Starters you keep stay on this device.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingLawWeek" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLawWeekNote" />
+              <label for="settingLawWeek">A law a week: Ries &amp; Trout’s 22 laws of marketing</label>
+            </div>
+            <p id="settingLawWeekNote" class="wo-setting-note">A 22-week course from today: each week one law in a quiet line in the Library, its question in drafts with the checks on, a ten-minute exercise and a one-line note. The start date and your notes stay on this device, or with your account when you are signed in. Turning it off keeps your notes.</p>
           </section>
 
           <section id="settingsPanel-checks" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-checks">

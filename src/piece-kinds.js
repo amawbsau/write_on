@@ -20,14 +20,14 @@
   /**
    * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
    * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at, whether the sceptic reads it as a plan, the Lab's Plan parts (TS2), whether it
+   * opens at (Laws, first for a marketing piece or a strategy, issue #166 ML1), whether the sceptic reads it as a plan, the Lab's Plan parts (TS2), whether it
    * speaks for the business (so the positioning card's lens reads it, #147 TS3) and the line
    * shown under the picker.
    */
   var KINDS = [
     {
       id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false, positioning: true, parts: ['readers'],
+      frameworks: ['pas', 'aida', 'bab'], deck: 'laws', plan: false, positioning: true, parts: ['readers'],
       note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
     },
     {
@@ -44,7 +44,7 @@
     {
       id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
       labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false, parts: ALL_PARTS,
+      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'laws', plan: true, positioning: false, parts: ALL_PARTS,
       note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
     },
     {
