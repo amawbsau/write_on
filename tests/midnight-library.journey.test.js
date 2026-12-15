@@ -213,3 +213,66 @@ test('Midnight blue at 1180: with Skim view on, focus mode shows four dots, Skim
     await s.context.close();
   }
 });
+
+// Slice U16 (issue #21, the same rule as the owner's U15 decision: nothing in focus mode overlaps
+// an open sidebar): the foot's icons (save, open, LinkedIn) and the dock (Library, LAB, the XYZ
+// box, the keyboard) stay clear of whichever sidebar is open, on the left (the Library, and from
+// 961 px a word's takes) or on the right (Overflow, the Lab), each still on screen and apart.
+var FOCUS_CONTROLS = ['minSaveBtn', 'minOpenBtn', 'minLinkedinBtn', 'minDraftsBtn', 'minLabBtn', 'minOverflowBtn', 'minPaletteBtn'];
+var SIDEBARS = [
+  { id: 'draftsSidebar', open: function (page) { return page.evaluate(function () { document.getElementById('minDraftsBtn').click(); }); } },
+  { id: 'altPopover', from: 961, open: function (page) { return page.tap('.wo-alt'); } },
+  { id: 'overflowDrawer', open: function (page) { return page.evaluate(function () { document.getElementById('minOverflowBtn').click(); }); } },
+  { id: 'labDrawer', open: function (page) { return page.evaluate(function () { document.getElementById('labToggleBtn').click(); }); } }
+];
+
+function focusBoxes(page, sideId) {
+  return page.evaluate(function (args) {
+    function box(el) { var r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }
+    var out = { side: box(document.getElementById(args.side)), width: innerWidth, height: innerHeight, controls: {} };
+    args.ids.forEach(function (id) { out.controls[id] = box(document.getElementById(id)); });
+    return out;
+  }, { side: sideId, ids: FOCUS_CONTROLS });
+}
+
+SIZES.slice(0, 2).forEach(function (size) {
+  SIDEBARS.forEach(function (sidebar) {
+    if (sidebar.from && size.viewport.width < sidebar.from) return;
+    test('Midnight blue, ' + size.name + ': in focus mode the foot and the dock are clear of the open ' + sidebar.id, async function () {
+      var s = await open(size);
+      try {
+        await focusMode(s.page);
+        await sidebar.open(s.page);
+        await s.page.waitForSelector('#' + sidebar.id + ':not(.wo-hidden)');
+        await settled(s.page);
+        var b = await focusBoxes(s.page, sidebar.id);
+        FOCUS_CONTROLS.forEach(function (id, i) {
+          var c = b.controls[id];
+          assert.ok(c.right > c.left, id + ' is shown');
+          assert.ok(c.left >= 0 && c.right <= b.width && c.bottom <= b.height, id + ' is on screen');
+          assert.ok(!overlaps(c, b.side), id + ' (' + c.left.toFixed(1) + '–' + c.right.toFixed(1) + ') is clear of ' + sidebar.id + ' (' + b.side.left + '–' + b.side.right + ')');
+          FOCUS_CONTROLS.slice(i + 1).forEach(function (other) {
+            assert.ok(!overlaps(c, b.controls[other]), id + ' and ' + other + ' don\'t overlap');
+          });
+        });
+        assert.deepEqual(s.errors, []);
+      } finally {
+        await s.context.close();
+      }
+    });
+  });
+
+  test('Midnight blue, ' + size.name + ': with the Library closed again the foot is back at the bottom left', async function () {
+    var s = await open(size);
+    try {
+      await focusMode(s.page);
+      await openLibrary(s.page);
+      await s.page.evaluate(function () { document.getElementById('closeDraftsBtn').click(); });
+      await settled(s.page);
+      var left = await s.page.evaluate(function () { return document.getElementById('minSaveBtn').getBoundingClientRect().left; });
+      assert.ok(Math.abs(left - 22.5) < 1, 'save is at 22.5 px: ' + left);
+    } finally {
+      await s.context.close();
+    }
+  });
+});

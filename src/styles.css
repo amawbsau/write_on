@@ -9184,6 +9184,47 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
   }
 }
 
+/* U16: the same rule for the foot and the dock. With a sidebar open on the left, the foot's icons
+ * (save, open, LinkedIn) start 22.5 px in from its edge, as they do from the window's. With
+ * Overflow or the Lab open on the right, the XYZ box and the keyboard stand 22.5 px in from its
+ * edge. Below 961 px, where the page doesn't narrow beside a sidebar, the dock's Library moves left
+ * with them, and LAB centres in the room either sidebar leaves. */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-mid-foot,
+  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-mid-foot {
+    left: calc(var(--wo-mid-sidebar) + 22.5px);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 960px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-mid-foot {
+    left: 322.5px;
+  }
+
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-dock #minLabBtn {
+    left: calc(50% + 150px);
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock {
+    padding-right: calc(var(--wo-mid-sidebar) + 46px);
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minLabBtn,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minLabBtn {
+    left: calc(50% - var(--wo-mid-sidebar) / 2);
+  }
+}
+
+@media (min-width: 641px) {
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minOverflowBtn,
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minPaletteBtn,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minOverflowBtn,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minPaletteBtn {
+    right: calc(var(--wo-mid-sidebar) + 22.5px);
+  }
+}
+
 html[data-theme="jason-midnight"] .wo-alt-tab {
   margin-right: 10px;
 }
