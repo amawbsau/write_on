@@ -6904,6 +6904,7 @@ html[data-theme="jason-midnight"] .wo-mid-xyz-icon {
 }
 
 html[data-theme="jason-midnight"] #minMarksBtn svg { width: 26px; height: 17px; }
+html[data-theme="jason-midnight"] #minMarksBtn[data-dots="4"] svg { width: 34.5px; }
 html[data-theme="jason-midnight"] #minSourceBtn svg { width: 25.5px; height: 18px; margin-top: -0.5px; }
 html[data-theme="jason-midnight"] .wo-mid-foot svg { width: 17.5px; height: 17.5px; }
 html[data-theme="jason-midnight"] .wo-mid-key-icon,
@@ -6915,11 +6916,13 @@ html[data-theme="jason-midnight"] #minMarksBtn {
   color: var(--wo-accent);
 }
 
-/* The three dots are the view modes (slice 16): Write, Edits, Review, the dot of the mode filled. */
+/* The dots are the view modes (slice 16): Write, Edits, Review, and Skim while Settings turns it
+ * on (U15); the dot of the mode filled. */
 #minMarksBtn .wo-mid-dot { fill: none; }
 #minMarksBtn[data-mode="write"] [data-dot="write"],
 #minMarksBtn[data-mode="edits"] [data-dot="edits"],
-#minMarksBtn[data-mode="review"] [data-dot="review"] {
+#minMarksBtn[data-mode="review"] [data-dot="review"],
+#minMarksBtn[data-mode="skim"] [data-dot="skim"] {
   fill: currentColor;
 }
 
@@ -9123,6 +9126,62 @@ html[data-theme="jason-midnight"] .wo-drafts-head-actions {
 html[data-theme="jason-midnight"] .wo-drafts-head-actions .wo-btn {
   padding-left: 6px;
   padding-right: 6px;
+}
+
+/* U15 (the owner's decision of 15 December): "+ New" sat hard against the handwritten "Library".
+ * Where the sidebar is 280 px (from 961 px) the heading, 12 px, + New, + Folder and × don't fit one
+ * row, by touch least of all, so × stays at the heading's row's end and + New and + Folder go on a
+ * row of their own under the heading. Under 961 px the sidebar is 300 px and they fit one row with
+ * 12 px or more to spare. */
+html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+  column-gap: 12px;
+}
+
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: start;
+    column-gap: 2px;
+    row-gap: 12px;
+  }
+
+  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+
+  html[data-theme="jason-midnight"] .wo-drafts-head-actions {
+    display: contents;
+  }
+
+  html[data-theme="jason-midnight"] #closeDraftsBtn {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  html[data-theme="jason-midnight"] #newDraftBtn,
+  html[data-theme="jason-midnight"] #newFolderBtn {
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+
+/* U15: in focus mode the count line starts after a sidebar open on the left, 24 px in from its
+ * edge as it is from the window's, never over its heading: the Library at every width from 641 px,
+ * and a word's takes where they are a sidebar (961 px and up). Overflow and the Lab open on the
+ * right. (The HUD's left padding is 16 px and the line's margin 8 px.) */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line,
+  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-min-line {
+    margin-left: calc(var(--wo-mid-sidebar) + 8px);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 960px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line {
+    margin-left: 308px;
+  }
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab {

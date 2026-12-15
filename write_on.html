@@ -7118,6 +7118,7 @@ html[data-theme="jason-midnight"] .wo-mid-xyz-icon {
 }
 
 html[data-theme="jason-midnight"] #minMarksBtn svg { width: 26px; height: 17px; }
+html[data-theme="jason-midnight"] #minMarksBtn[data-dots="4"] svg { width: 34.5px; }
 html[data-theme="jason-midnight"] #minSourceBtn svg { width: 25.5px; height: 18px; margin-top: -0.5px; }
 html[data-theme="jason-midnight"] .wo-mid-foot svg { width: 17.5px; height: 17.5px; }
 html[data-theme="jason-midnight"] .wo-mid-key-icon,
@@ -7129,11 +7130,13 @@ html[data-theme="jason-midnight"] #minMarksBtn {
   color: var(--wo-accent);
 }
 
-/* The three dots are the view modes (slice 16): Write, Edits, Review, the dot of the mode filled. */
+/* The dots are the view modes (slice 16): Write, Edits, Review, and Skim while Settings turns it
+ * on (U15); the dot of the mode filled. */
 #minMarksBtn .wo-mid-dot { fill: none; }
 #minMarksBtn[data-mode="write"] [data-dot="write"],
 #minMarksBtn[data-mode="edits"] [data-dot="edits"],
-#minMarksBtn[data-mode="review"] [data-dot="review"] {
+#minMarksBtn[data-mode="review"] [data-dot="review"],
+#minMarksBtn[data-mode="skim"] [data-dot="skim"] {
   fill: currentColor;
 }
 
@@ -9337,6 +9340,62 @@ html[data-theme="jason-midnight"] .wo-drafts-head-actions {
 html[data-theme="jason-midnight"] .wo-drafts-head-actions .wo-btn {
   padding-left: 6px;
   padding-right: 6px;
+}
+
+/* U15 (the owner's decision of 15 December): "+ New" sat hard against the handwritten "Library".
+ * Where the sidebar is 280 px (from 961 px) the heading, 12 px, + New, + Folder and × don't fit one
+ * row, by touch least of all, so × stays at the heading's row's end and + New and + Folder go on a
+ * row of their own under the heading. Under 961 px the sidebar is 300 px and they fit one row with
+ * 12 px or more to spare. */
+html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+  column-gap: 12px;
+}
+
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: start;
+    column-gap: 2px;
+    row-gap: 12px;
+  }
+
+  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+
+  html[data-theme="jason-midnight"] .wo-drafts-head-actions {
+    display: contents;
+  }
+
+  html[data-theme="jason-midnight"] #closeDraftsBtn {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  html[data-theme="jason-midnight"] #newDraftBtn,
+  html[data-theme="jason-midnight"] #newFolderBtn {
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+
+/* U15: in focus mode the count line starts after a sidebar open on the left, 24 px in from its
+ * edge as it is from the window's, never over its heading: the Library at every width from 641 px,
+ * and a word's takes where they are a sidebar (961 px and up). Overflow and the Lab open on the
+ * right. (The HUD's left padding is 16 px and the line's margin 8 px.) */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line,
+  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-min-line {
+    margin-left: calc(var(--wo-mid-sidebar) + 8px);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 960px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line {
+    margin-left: 308px;
+  }
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab {
@@ -28220,6 +28279,19 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
   }
 
+  // Focus mode's dots (slice 16, U15): one per mode offered, DOT_STEP apart, DOT_EDGE in from each end.
+  var DOT_STEP = 8.5;
+  var DOT_EDGE = 4.5;
+
+  /** Where focus mode's dots go: each mode's centre, and the width of the box that holds them. */
+  function dots(skimOn) {
+    var list = modes(skimOn);
+    return {
+      width: 2 * DOT_EDGE + DOT_STEP * (list.length - 1),
+      dots: list.map(function (mode, i) { return { mode: mode, cx: DOT_EDGE + DOT_STEP * i }; })
+    };
+  }
+
   var WriteOnViewMode = {
     MODES: MODES,
     SKIM: SKIM,
@@ -28233,7 +28305,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     shows: shows,
     recomputes: recomputes,
     forLab: forLab,
-    switchTitle: switchTitle
+    switchTitle: switchTitle,
+    dots: dots
   };
 
   root.WriteOnViewMode = WriteOnViewMode;
@@ -45028,10 +45101,31 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     renderHandInk();
     var title = ViewMode.switchTitle(mode, state.settings.skimView);
     var dots = el('minMarksBtn');
+    renderModeDots(dots, state.settings.skimView);
     dots.setAttribute('data-mode', mode);
     dots.setAttribute('aria-label', title);
     dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
     el('minCountText').title = title;
+  }
+
+  /**
+   * Focus mode's dots, one per mode offered (U15): Skim's fourth joins at the same spacing while
+   * Settings turns Skim view on, and the box and the line under the dots widen with it.
+   */
+  function renderModeDots(btn, skimOn) {
+    var layout = ViewMode.dots(skimOn);
+    var svg = btn.querySelector('svg');
+    var first = svg.querySelector('.wo-mid-dot');
+    var line = svg.querySelector('.wo-mid-on');
+    Array.prototype.forEach.call(svg.querySelectorAll('.wo-mid-dot'), function (c) { if (c !== first) svg.removeChild(c); });
+    layout.dots.forEach(function (d, i) {
+      var dot = i === 0 ? first : svg.insertBefore(first.cloneNode(false), line);
+      dot.setAttribute('data-dot', d.mode);
+      dot.setAttribute('cx', String(d.cx));
+    });
+    svg.setAttribute('viewBox', '0 0 ' + layout.width + ' 17');
+    line.setAttribute('width', String(layout.width));
+    btn.setAttribute('data-dots', String(layout.dots.length));
   }
 
   /**

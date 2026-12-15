@@ -10880,10 +10880,31 @@
     renderHandInk();
     var title = ViewMode.switchTitle(mode, state.settings.skimView);
     var dots = el('minMarksBtn');
+    renderModeDots(dots, state.settings.skimView);
     dots.setAttribute('data-mode', mode);
     dots.setAttribute('aria-label', title);
     dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
     el('minCountText').title = title;
+  }
+
+  /**
+   * Focus mode's dots, one per mode offered (U15): Skim's fourth joins at the same spacing while
+   * Settings turns Skim view on, and the box and the line under the dots widen with it.
+   */
+  function renderModeDots(btn, skimOn) {
+    var layout = ViewMode.dots(skimOn);
+    var svg = btn.querySelector('svg');
+    var first = svg.querySelector('.wo-mid-dot');
+    var line = svg.querySelector('.wo-mid-on');
+    Array.prototype.forEach.call(svg.querySelectorAll('.wo-mid-dot'), function (c) { if (c !== first) svg.removeChild(c); });
+    layout.dots.forEach(function (d, i) {
+      var dot = i === 0 ? first : svg.insertBefore(first.cloneNode(false), line);
+      dot.setAttribute('data-dot', d.mode);
+      dot.setAttribute('cx', String(d.cx));
+    });
+    svg.setAttribute('viewBox', '0 0 ' + layout.width + ' 17');
+    line.setAttribute('width', String(layout.width));
+    btn.setAttribute('data-dots', String(layout.dots.length));
   }
 
   /**
