@@ -8793,6 +8793,93 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   font-size: 13px;
 }
 
+/* The Laws group (issue #166, ML1): a law's title above its line, its questions below. */
+.wo-ideas-card-title {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wo-ink-soft, inherit);
+}
+
+.wo-ideas-card-questions {
+  margin: -6px 0 12px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* A law a week (issue #166, ML1): a quiet line in the Library, the week's question in the Lab. */
+.wo-law-week-line {
+  display: block;
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--wo-ink-soft, inherit);
+  font: italic 12.5px var(--wo-font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wo-law-week-line:focus-visible {
+  color: var(--wo-ink);
+  text-decoration: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-law-week-line:hover {
+    color: var(--wo-ink);
+    text-decoration: underline;
+  }
+}
+
+.wo-lab-law-week {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.wo-law-week-source {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.wo-law-week-body {
+  display: grid;
+  gap: 10px;
+}
+
+.wo-law-week-title {
+  margin: 0;
+  font-family: var(--wo-font-serif);
+  font-size: 22px;
+}
+
+.wo-law-week-text {
+  margin: 4px 0 8px;
+  font-family: var(--wo-font-serif);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.wo-law-week-questions {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.wo-law-week-exercise {
+  margin: 0 0 8px;
+}
+
+.wo-law-week-credit {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
 .wo-ideas-frameworks {
   display: grid;
   gap: 10px;
@@ -10176,6 +10263,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
         </nav>
+        <!-- A law a week (issue #166, ML1; src/law-week.js): one quiet line while the course is on -->
+        <button id="lawWeekLine" class="wo-law-week-line wo-hidden" type="button" aria-haspopup="dialog" aria-controls="lawWeekModal"></button>
         <!-- WH19: a chip per tag the drafts on the list use (DR2: one row that scrolls sideways); chosen chips filter the list with the search box. -->
         <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
         <datalist id="tagSuggestions"></datalist>
@@ -10429,6 +10518,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <button id="labIdeasBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
+          <!-- A law a week (issue #166, ML1): the week's one question, while the course is on and the checks are -->
+          <p id="labLawWeek" class="wo-lab-law-week wo-hidden"><span id="labLawWeekText"></span> <span id="labLawWeekSource" class="wo-law-week-source"></span></p>
           <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
             <span class="wo-backed-claims-label">Backed in this draft</span>
             <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
@@ -11024,6 +11115,40 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       </div>
     </div>
 
+    <!-- A law a week (issue #166, ML1; src/law-week.js): opened from the Library's line while the course is on -->
+    <div id="lawWeekModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="lawWeekHeading">
+      <div class="wo-modal wo-law-week-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="lawWeekHeading">A law a week</h2>
+            <span id="lawWeekWhere" class="wo-setting-status"></span>
+          </div>
+          <button id="closeLawWeekBtn" class="wo-icon-btn" type="button" aria-label="Close a law a week">×</button>
+        </div>
+        <div class="wo-modal-body wo-law-week-body">
+          <section id="lawWeekLaw" aria-labelledby="lawWeekTitle">
+            <h3 id="lawWeekTitle" class="wo-law-week-title"></h3>
+            <p id="lawWeekText" class="wo-law-week-text"></p>
+            <ul id="lawWeekQuestions" class="wo-law-week-questions" aria-label="This week’s questions"></ul>
+            <p id="lawWeekExercise" class="wo-law-week-exercise"></p>
+            <button id="lawWeekExerciseBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Open the exercise as a draft</button>
+            <div class="wo-setting-stack">
+              <label for="lawWeekNote">Your note on this law, in one line</label>
+              <input id="lawWeekNote" class="wo-setting-textarea" type="text" maxlength="280" />
+            </div>
+          </section>
+          <section id="lawWeekDone" class="wo-hidden" aria-label="The course done">
+            <p>Twenty-two weeks done. Your notes come out as a draft, your own commentary on the laws. Then start again if you like: your notes are kept.</p>
+            <div class="wo-ideas-actions">
+              <button id="lawWeekNotesBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Put my notes in a draft</button>
+              <button id="lawWeekAgainBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Start again</button>
+            </div>
+          </section>
+          <p id="lawWeekCredit" class="wo-law-week-credit"></p>
+        </div>
+      </div>
+    </div>
+
     <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
     <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
       <div class="wo-modal wo-ideas-modal">
@@ -11049,13 +11174,16 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
             <div id="ideasDecks" class="wo-ideas-decks" role="group" aria-label="Group of cards"></div>
             <figure class="wo-ideas-card">
+              <strong id="ideasCardTitle" class="wo-ideas-card-title wo-hidden"></strong>
               <blockquote id="ideasCardText" aria-live="polite"></blockquote>
+              <ul id="ideasCardQuestions" class="wo-ideas-card-questions wo-hidden" aria-label="Questions for this piece"></ul>
               <figcaption id="ideasCardLine"></figcaption>
             </figure>
             <div class="wo-ideas-actions">
               <button id="ideasPrevBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Previous</button>
               <button id="ideasNextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Next card</button>
               <button id="ideasCardOverflowBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Answer it in Overflow</button>
+              <button id="ideasRandomLawBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Stuck? One of Ries &amp; Trout’s laws, drawn at random">A law at random</button>
             </div>
           </section>
           <section id="ideasScaffolds" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabScaffolds" data-ideas-panel="scaffolds">
@@ -11757,6 +11885,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <label for="settingStarter">Starter, from the page and the Tools menu</label>
             </div>
             <p id="settingStarterNote" class="wo-setting-note">Only when you ask: three things to write, from a built-in list, your unfinished drafts, the time of year and questions for you. Starters you keep stay on this device.</p>
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingLawWeek" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLawWeekNote" />
+              <label for="settingLawWeek">A law a week: Ries &amp; Trout’s 22 laws of marketing</label>
+            </div>
+            <p id="settingLawWeekNote" class="wo-setting-note">A 22-week course from today: each week one law in a quiet line in the Library, its question in drafts with the checks on, a ten-minute exercise and a one-line note. The start date and your notes stay on this device, or with your account when you are signed in. Turning it off keeps your notes.</p>
           </section>
 
           <section id="settingsPanel-checks" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-checks">
@@ -24757,6 +24890,334 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On marketing laws
+ * Marketing laws (issue #166, slice ML1): the 22 laws of Al Ries and Jack Trout, The 22 Immutable
+ * Laws of Marketing (1993), named by their titles in the book's order and credited "Ries & Trout".
+ * The owner's decision of 15 December 2026: the app's own words, credited. Each one-line
+ * paraphrase (the draft wording the owner accepted), question and exercise is written fresh;
+ * nothing quotes or closely paraphrases the book. Kept here, in one place, so the wording is easy
+ * to change. Used by the prompt cards' Laws group (src/prompt-cards.js) and the course, a law a
+ * week (src/law-week.js). Pure data and lookups.
+ */
+(function (root) {
+  'use strict';
+
+  var CREDIT = 'Ries & Trout';
+  var BOOK = 'Al Ries and Jack Trout, The 22 Immutable Laws of Marketing (1993)';
+
+  function law(id, title, line, questions, exercise) {
+    return { id: id, title: title, line: line, questions: questions, exercise: exercise };
+  }
+
+  /** The laws, in the book's order. The first question is the one a week's draft is asked. */
+  var LAWS = [
+    law('leadership', 'Leadership', 'People remember who opened a field far longer than who later did it a little better.', [
+      'What field could you be the first name in, even a small one?',
+      'When your readers think of this field, whose name comes first? Is it yours?'
+    ], 'List the fields you work in. Beside each, write the name a client would think of first.'),
+    law('category', 'Category', 'If someone else opened the field, define a new one that you can open yourself.', [
+      'If you can’t be first in this field, what newer or narrower field could you open?',
+      'What would a client call that field, in their own words?'
+    ], 'Write five names for a field you could be first in. Keep the plainest one.'),
+    law('mind', 'Mind', 'What counts is whose name the buyer learnt first, whoever reached the market first.', [
+      'Which name does your reader already know for this, and how did they learn it?',
+      'What would make yours the name they learn first?'
+    ], 'Write down where your last three clients first heard of you, then what that tells you.'),
+    law('perception', 'Perception', 'You compete on what buyers believe about you. A product’s merits only count once they are believed.', [
+      'What does your reader believe about you before they read this?',
+      'Which of your merits don’t readers believe yet, and what would make them?'
+    ], 'Write what a doubtful client believes about you, in their words. Then one line of proof for each belief you want to change.'),
+    law('focus', 'Focus', 'Aim to be the name that comes up when a buyer thinks of one word.', [
+      'What one word should a reader link to you after reading this?',
+      'Does the piece say that word, or ten others?',
+      'Could a rival use the same word about themselves?'
+    ], 'Write ten words you would like to be known for. Cross out all but one.'),
+    law('exclusivity', 'Exclusivity', 'A word a rival already holds in buyers’ minds can’t be taken by saying it louder.', [
+      'Does a rival already own the word you lean on here?',
+      'Which word is still free for you to take?'
+    ], 'Write your three strongest rivals and the word each one owns. Then a word none of them has.'),
+    law('ladder', 'Ladder', 'Buyers rank the names in a field. Plan from the rung you are really on.', [
+      'Which rung are you really on in your reader’s mind: first, second, further down?',
+      'Does this piece speak from that rung, or from one above it?'
+    ], 'Draw the ladder for your field: who is on each rung in a client’s mind? Put yourself where they would.'),
+    law('duality', 'Duality', 'Over the years most fields settle into a contest between two main names.', [
+      'Who are the two main names in your field? Is one of them you?',
+      'If not, are you fighting for third place, or for a field of your own?'
+    ], 'Name the two leaders in your field and why each is one of the two. Then what it would take to join them.'),
+    law('opposite', 'Opposite', 'If you are second, define yourself against the leader instead of copying them.', [
+      'What does the leader stand for, and what is its opposite that you could stand for?',
+      'Does this piece copy the leader’s claims?'
+    ], 'Write the leader’s three main claims. Beside each, the honest opposite that is true of you.'),
+    law('division', 'Division', 'A field splits into smaller fields as it matures, and each split is an opening.', [
+      'Has your field split into smaller ones? Which part is growing?',
+      'Is there a part of the field that nobody is the name for yet?'
+    ], 'List the parts your field has split into over the last ten years. Mark the one nobody leads.'),
+    law('perspective', 'Perspective', 'Some moves pay this quarter and cost you later. Judge marketing over years.', [
+      'What does this do for you in five years, not just this quarter?',
+      'Would a discount or a stunt here cost you later?'
+    ], 'Pick a recent marketing move. Write what it did this month, then what it might do over three years.'),
+    law('line-extension', 'Line Extension', 'Putting a trusted name on more and more things tends to blur what it stands for.', [
+      'Is your name going on something it doesn’t stand for?',
+      'If you add this service, what does your name still mean?'
+    ], 'List everything you offer. Mark what your name stands for, then ask what the rest does to it.'),
+    law('sacrifice', 'Sacrifice', 'Standing for something means giving up some services, some clients or the urge to change the message.', [
+      'Which enquiries will you turn away this year?',
+      'Does this piece still try to win the work you have given up?'
+    ], 'List three kinds of work you would stop taking. Beside each, what you would gain by stopping.'),
+    law('attributes', 'Attributes', 'For each quality one firm is known for, another can be known for its opposite.', [
+      'What quality is the leader known for, and what opposite quality could you be known for?',
+      'Is the quality you claim here already someone else’s?'
+    ], 'Write the quality each rival is known for. Then one strong, opposite quality that is yours.'),
+    law('candor', 'Candor', 'Admitting a real weakness earns belief, and the admission can lead to a strength.', [
+      'What is the honest catch in what you offer, and have you said it?',
+      'Can the weakness lead the reader to a strength, the reason it is worth it?'
+    ], 'Write one real weakness of your service, then the strength that comes with it, in two sentences.'),
+    law('singularity', 'Singularity', 'In most situations one bold move does more than many small efforts.', [
+      'What is the one bold move here, instead of many small ones?',
+      'If you could do only one thing this year, what would it be?'
+    ], 'List the small efforts in your plan. Then write the one move that could do more than all of them.'),
+    law('unpredictability', 'Unpredictability', 'Nobody can forecast the market or their rivals. Plan to adapt, not to predict.', [
+      'What in this plan rests on a forecast, and what if it’s wrong?',
+      'How will you notice early, and change course?'
+    ], 'Write the three forecasts your plan rests on. Beside each, what you would do if it went the other way.'),
+    law('success', 'Success', 'Doing well breeds overconfidence, and overconfidence stops you listening to buyers.', [
+      'Is a recent success making you stop listening to clients?',
+      'What have clients told you lately that you haven’t acted on?'
+    ], 'Write the last three things clients told you. Mark any you have brushed aside.'),
+    law('failure', 'Failure', 'Expect some things to fail. Notice early and stop, instead of defending them.', [
+      'What isn’t working that you are still defending?',
+      'When would you stop it, and how will you know?'
+    ], 'Name one thing in your marketing that isn’t working. Write when you will stop it and what you will do instead.'),
+    law('hype', 'Hype', 'How loudly something is talked up says little about how it is really doing.', [
+      'Is this piece louder than its proof?',
+      'Apart from what’s said about it, how is it really doing?'
+    ], 'Pick something your field is excited about. Write what the numbers really show.'),
+    law('acceleration', 'Acceleration', 'Build on long-running trends, not on passing fads.', [
+      'Is this built on a long trend, or on a passing fad?',
+      'Will it still matter to your clients in ten years?'
+    ], 'List three things your clients care about now. Mark which were true ten years ago and will be in ten more.'),
+    law('resources', 'Resources', 'An idea needs money and time behind it before it reaches buyers’ minds.', [
+      'What money and time does this idea need to reach your readers?',
+      'Is the plan paid for, or hoping?'
+    ], 'Write what it would cost, in time and money, to put your idea in front of a hundred of the right readers.')
+  ];
+
+  /** The law with this id, or null. */
+  function find(id) {
+    for (var i = 0; i < LAWS.length; i += 1) {
+      if (LAWS[i].id === id) return LAWS[i];
+    }
+    return null;
+  }
+
+  /** The law at a place in the book's order, wrapping both ways. */
+  function at(index) {
+    var n = LAWS.length;
+    return LAWS[((Math.trunc(Number(index)) || 0) % n + n) % n];
+  }
+
+  /** The credit, as the margin notes and prompt cards tag a writer: "Ries & Trout, Focus". */
+  function source(l) {
+    return CREDIT + ', ' + l.title;
+  }
+
+  var WriteOnMarketingLaws = {
+    CREDIT: CREDIT,
+    BOOK: BOOK,
+    LAWS: LAWS,
+    law: find,
+    at: at,
+    source: source
+  };
+
+  root.WriteOnMarketingLaws = WriteOnMarketingLaws;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMarketingLaws;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On a law a week
+ * Marketing laws (issue #166, slice ML1, option L5): an opt-in 22-week course in Ries & Trout's
+ * laws (src/marketing-laws.js). Each week the Library shows one law in a quiet line, a draft with
+ * the checks on is asked its one question, its ten-minute exercise opens as an ordinary draft, and
+ * the author keeps a one-line note on it. After 22 weeks the notes come out as a draft and the
+ * course can start again. Kept as one list in the settings (lawWeek), synced with an account in
+ * the shelves' record (docs/adr/0026): the start date { kind: 'start', text: 'YYYY-MM-DD' } and a
+ * note per law { kind: 'note', law, text }. Off until turned on: an empty list is no course.
+ * Pure: today's date is passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var Laws = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
+
+  var WEEKS = Laws.LAWS.length;
+  var NOTE_MAX = 280;
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  var NOTES_TITLE = 'My notes on the ' + WEEKS + ' laws';
+
+  function two(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  /** A day as the list keeps it: the local date, YYYY-MM-DD. */
+  function dateKey(date) {
+    return date.getFullYear() + '-' + two(date.getMonth() + 1) + '-' + two(date.getDate());
+  }
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function oneLine(text) {
+    return String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
+  }
+
+  function isStart(e) {
+    return e.kind === 'start' && DATE.test(String(e.text));
+  }
+
+  function isNote(e) {
+    return e.kind === 'note' && Boolean(Laws.law(e.law)) && Boolean(oneLine(e.text));
+  }
+
+  /** The list as stored: the first start that is a date, the first note on each known law; nothing else. */
+  function list(value) {
+    var seen = {};
+    var out = [];
+    (Array.isArray(value) ? value : []).filter(isRecord).forEach(function (e) {
+      var key = e.kind + ':' + (e.kind === 'note' ? e.law : '');
+      if (seen[key] || !(isStart(e) || isNote(e))) return;
+      seen[key] = true;
+      out.push(e.kind === 'start' ? { kind: 'start', text: e.text } : { kind: 'note', law: e.law, text: oneLine(e.text) });
+    });
+    return out;
+  }
+
+  function startOf(entries) {
+    var s = list(entries).filter(function (e) { return e.kind === 'start'; })[0];
+    return s ? s.text : '';
+  }
+
+  function isOn(entries) {
+    return Boolean(startOf(entries));
+  }
+
+  function notesOf(entries) {
+    return list(entries).filter(function (e) { return e.kind === 'note'; });
+  }
+
+  /** Turned on (or started again) today: the start date first, the notes kept. */
+  function begin(entries, today) {
+    return [{ kind: 'start', text: dateKey(today) }].concat(notesOf(entries));
+  }
+
+  /** Turned off: the start goes, the notes stay. */
+  function stop(entries) {
+    return notesOf(entries);
+  }
+
+  function dayNumber(key) {
+    var m = DATE.exec(key);
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / DAY_MS;
+  }
+
+  /**
+   * Where the course is today: { week (1 to 22, 23 once done), of, law (null once done), finished,
+   * line (the Library's quiet line), note (the author's note on the law) }; null while it is off.
+   */
+  function current(entries, today) {
+    var start = startOf(entries);
+    if (!start) return null;
+    var days = Math.max(0, dayNumber(dateKey(today)) - dayNumber(start));
+    var week = Math.min(Math.floor(days / 7) + 1, WEEKS + 1);
+    var finished = week > WEEKS;
+    var l = finished ? null : Laws.at(week - 1);
+    return {
+      week: week, of: WEEKS, law: l, finished: finished,
+      line: finished ? WEEKS + ' weeks done · your notes on the laws' : 'Week ' + week + ' of ' + WEEKS + ' · ' + l.title + ' · after ' + Laws.CREDIT,
+      note: l ? note(entries, l.id) : ''
+    };
+  }
+
+  /** The week's one question for a draft with the checks on, credited; null while off or once done. */
+  function question(entries, today) {
+    var now = current(entries, today);
+    if (!now || now.finished) return null;
+    return { week: now.week, law: now.law.id, text: now.law.title + ': ' + now.law.questions[0], source: Laws.source(now.law) };
+  }
+
+  function note(entries, lawId) {
+    var n = notesOf(entries).filter(function (e) { return e.law === lawId; })[0];
+    return n ? n.text : '';
+  }
+
+  /** The list with the note on a law set to one line of `text`; an empty one removes it. */
+  function withNote(entries, lawId, text) {
+    var kept = list(entries).filter(function (e) { return !(e.kind === 'note' && e.law === lawId); });
+    var line = oneLine(text);
+    if (!line || !Laws.law(lawId)) return kept;
+    return kept.concat([{ kind: 'note', law: lawId, text: line }]);
+  }
+
+  function block(type, text) {
+    return { type: type, text: text };
+  }
+
+  /** The week's exercise as an ordinary draft: the law credited, ten minutes' work, its questions, room to write. */
+  function exercise(now) {
+    var l = now.law;
+    var title = 'Week ' + now.week + ' of ' + now.of + ': ' + l.title;
+    var blocks = [
+      block('h1', title),
+      block('p', l.title + ', after ' + Laws.CREDIT + ': ' + l.line),
+      block('h2', 'Ten minutes'),
+      block('p', l.exercise),
+      block('p', ''),
+      block('h2', 'Questions to answer')
+    ].concat(l.questions.map(function (q) { return block('p', q); }), [block('p', '')]);
+    return { title: title, blocks: blocks };
+  }
+
+  /** The notes as a draft, a section a law in the book's order, crediting the book. */
+  function notesDraft(entries) {
+    var blocks = [
+      block('h1', NOTES_TITLE),
+      block('p', 'One line a week on each of the laws in ' + Laws.BOOK + '.')
+    ];
+    Laws.LAWS.forEach(function (l) {
+      var text = note(entries, l.id);
+      if (text) blocks.push(block('h2', l.title), block('p', text));
+    });
+    return { title: NOTES_TITLE, blocks: blocks };
+  }
+
+  var WriteOnLawWeek = {
+    WEEKS: WEEKS,
+    NOTE_MAX: NOTE_MAX,
+    list: list,
+    isOn: isOn,
+    begin: begin,
+    stop: stop,
+    current: current,
+    question: question,
+    note: note,
+    withNote: withNote,
+    exercise: exercise,
+    notesDraft: notesDraft
+  };
+
+  root.WriteOnLawWeek = WriteOnLawWeek;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnLawWeek;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On prompt cards and idea tools
  * Clear writing and marketing (issue #42, slice CM9): for getting ideas moving. A deck of prompt
  * cards in three groups (Clarity, Marketing, Stuck), with cards after Ogilvy, Sutherland,
@@ -24765,11 +25226,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
  * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
  * Thinking and strategy (issue #147, TS1) adds a fourth group, Plans (pre-mortem cards after Gary
- * Klein, a red team, and Rumelt's questions), and the strategy kernel as a scaffold.
+ * Klein, a red team, and Rumelt's questions), and the strategy kernel as a scaffold. Marketing laws
+ * (issue #166, ML1) adds a fifth, Laws: Ries & Trout's 22 laws, each card the law's title, the app's
+ * one line and its questions (src/marketing-laws.js), and a card drawn at random when stuck.
  * Pure: src/app.js shows them, only when the author opens them, and does what the author asks.
  */
 (function (root) {
   'use strict';
+
+  var Laws = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
 
   function card(text, source) {
     return source ? { text: text, source: source } : { text: text };
@@ -24828,6 +25293,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         card('What are you choosing not to do? If nothing, it isn’t a strategy yet.', 'Rumelt'),
         card('Take one action away. Does the plan still hold? If so, does that action follow from the policy?', 'Rumelt')
       ]
+    },
+    {
+      id: 'laws', label: 'Laws', cards: Laws.LAWS.map(function (l) {
+        return { text: l.line, source: Laws.source(l), title: l.title, questions: l.questions };
+      })
     }
   ];
 
@@ -24845,7 +25315,21 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var i = ((Math.trunc(Number(index)) || 0) % total + total) % total;
     var c = d.cards[i];
     var line = d.label + ' · ' + (i + 1) + ' of ' + total + (c.source ? ' · after ' + c.source : '');
-    return { text: c.text, source: c.source || '', position: i + 1, total: total, index: i, line: line };
+    return {
+      text: c.text, source: c.source || '', title: c.title || '', questions: c.questions || [],
+      position: i + 1, total: total, index: i, line: line
+    };
+  }
+
+  /** What a card leaves in Overflow to answer: a law's questions under its title, else the card. */
+  function answerText(c) {
+    if (!c.questions.length) return c.text;
+    return c.title + ' (after ' + Laws.CREDIT + '): ' + c.questions.join(' ');
+  }
+
+  /** A card's place in a group drawn at random, `random` returning [0, 1) as Math.random does. */
+  function randomIndex(deckId, random) {
+    return Math.floor(random() * deck(deckId).cards.length);
   }
 
   /** The frameworks, in the order offered: each part's heading and its prompt. */
@@ -25018,6 +25502,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     RUNGS: RUNGS,
     deck: deck,
     card: cardAt,
+    answerText: answerText,
+    randomIndex: randomIndex,
     framework: framework,
     scaffoldLevel: scaffoldLevel,
     scaffold: scaffold,
@@ -25061,14 +25547,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /**
    * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
    * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at, whether the sceptic reads it as a plan, the Lab's Plan parts (TS2), whether it
+   * opens at (Laws, first for a marketing piece or a strategy, issue #166 ML1), whether the sceptic reads it as a plan, the Lab's Plan parts (TS2), whether it
    * speaks for the business (so the positioning card's lens reads it, #147 TS3) and the line
    * shown under the picker.
    */
   var KINDS = [
     {
       id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false, positioning: true, parts: ['readers'],
+      frameworks: ['pas', 'aida', 'bab'], deck: 'laws', plan: false, positioning: true, parts: ['readers'],
       note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
     },
     {
@@ -25085,7 +25571,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     {
       id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
       labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false, parts: ALL_PARTS,
+      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'laws', plan: true, positioning: false, parts: ALL_PARTS,
       note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
     },
     {
@@ -31020,7 +31506,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  * Write_On Shelf Sync
  * The proof shelf, customer words and swipe file synced with a signed-in author's account on the
  * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js), and with them
- * the problem log and positioning card (issue #147, TS3; docs/adr/0021). Only these five lists
+ * the problem log and positioning card (issue #147, TS3; docs/adr/0021) and a law a week's start and
+ * notes (issue #166, ML1; docs/adr/0026). Only these six lists
  * leave the device, never the rest of the settings: the AI switches (aiSendShelves),
  * keys, the glossary and pasted notes stay here. The account keeps one record, saved on the version
  * it was read at; the book (src/sync.js's, under `shelves`) keeps the version and the lists last
@@ -31032,8 +31519,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   var ROUTE = '/api/shelves';
-  // The three shelves (CM12), and the problem log and positioning card (#147 TS3, docs/adr/0021).
-  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning'];
+  // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
+  // law a week (#166 ML1, docs/adr/0026).
+  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning', 'lawWeek'];
   // A save that meets another device's save reads, merges and saves once more; then the next pass.
   var TRIES = 2;
 
@@ -31055,7 +31543,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return String((entry && entry.kind) || '') + '\n' + keyOf(entry);
   }
 
-  var KEYS = { positioning: kindKeyOf };
+  /** A law a week's entry is known by its kind and law (src/law-week.js): one start, one note a law. */
+  function lawKeyOf(entry) {
+    return String((entry && entry.kind) || '') + '\n' + String((entry && entry.law) || '');
+  }
+
+  var KEYS = { positioning: kindKeyOf, lawWeek: lawKeyOf };
 
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
@@ -34897,6 +35390,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       // for every draft, kept here and synced with an account like the shelves (ADR 0021).
       problemLog: [],
       positioning: [],
+      // A law a week (issue #166, ML1; src/law-week.js, ADR 0026): its start date and notes; empty, it is off.
+      lawWeek: [],
       // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
@@ -35375,6 +35870,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
     state.settings.problemLog = ProblemLog.list(state.settings.problemLog);
     state.settings.positioning = Positioning.list(state.settings.positioning);
+    state.settings.lawWeek = LawWeek.list(state.settings.lawWeek);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
@@ -36356,6 +36852,111 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (t && (t.id === 'docTitleInput' || (t.closest && t.closest('#editorContainer')))) putStarterAway();
   }
 
+  /*
+   * A law a week (issue #166, ML1; logic in src/law-week.js, ADR 0026): an opt-in 22-week course in
+   * Ries & Trout's laws (src/marketing-laws.js). Its start date and notes are a setting that syncs
+   * with the shelves; turned off, the notes stay.
+   */
+  var LawWeek = globalThis.WriteOnLawWeek;
+  var MarketingLaws = globalThis.WriteOnMarketingLaws;
+
+  function lawWeekNow() {
+    return LawWeek.current(state.settings.lawWeek, new Date());
+  }
+
+  function setLawWeek(list) {
+    state.settings.lawWeek = LawWeek.list(list);
+    saveSettings();
+    renderLawWeek();
+    syncSoon();
+  }
+
+  function renderLawWeekLine() {
+    var now = lawWeekNow();
+    el('lawWeekLine').classList.toggle('wo-hidden', !now);
+    el('lawWeekLine').textContent = now ? now.line : '';
+  }
+
+  /** The week's one question in the Lab, while the course is on and this draft has the checks on. */
+  function renderLabLawWeek(checksOn) {
+    var ask = checksOn ? LawWeek.question(state.settings.lawWeek, new Date()) : null;
+    el('labLawWeek').classList.toggle('wo-hidden', !ask);
+    el('labLawWeekText').textContent = ask ? 'Week ' + ask.week + ' · ' + ask.text : '';
+    el('labLawWeekSource').textContent = ask ? 'after ' + ask.source : '';
+  }
+
+  function renderLawWeek() {
+    renderLawWeekLine();
+    el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
+    renderLabLawWeek(Brief.checksOn(ensureDocMeta(activeDoc())));
+    if (!el('lawWeekModal').classList.contains('wo-hidden')) renderLawWeekModal();
+  }
+
+  function renderLawWeekModal() {
+    var now = lawWeekNow();
+    if (!now) {
+      closeAccessibleModal('lawWeekModal');
+      return;
+    }
+    el('lawWeekWhere').textContent = now.line;
+    el('lawWeekLaw').classList.toggle('wo-hidden', now.finished);
+    el('lawWeekDone').classList.toggle('wo-hidden', !now.finished);
+    if (now.finished) return;
+    el('lawWeekTitle').textContent = now.law.title;
+    el('lawWeekText').textContent = now.law.line;
+    var list = el('lawWeekQuestions');
+    list.innerHTML = '';
+    now.law.questions.forEach(function (q) {
+      var li = document.createElement('li');
+      li.textContent = q;
+      list.appendChild(li);
+    });
+    el('lawWeekExercise').textContent = 'Ten minutes: ' + now.law.exercise;
+    if (document.activeElement !== el('lawWeekNote')) el('lawWeekNote').value = now.note;
+  }
+
+  /** The course's exercise or notes as a new, ordinary draft; the draft open stays as it is. */
+  function openLawWeekDraft(made, message) {
+    closeAccessibleModal('lawWeekModal');
+    createNewDraft();
+    var doc = activeDoc();
+    doc.title = made.title;
+    doc.blocks = made.blocks.map(function (b) { return Core.createBlock(b.type, [b.text]); });
+    renderPageBlocks();
+    renderDraftsList();
+    focusBlock(doc.blocks[doc.blocks.length - 1].id, true);
+    saveToStorage();
+    showToast(message);
+  }
+
+  function bindLawWeek() {
+    el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In Write_On’s own words.';
+    el('settingLawWeek').addEventListener('change', function (e) {
+      var list = state.settings.lawWeek;
+      setLawWeek(e.target.checked ? LawWeek.begin(list, new Date()) : LawWeek.stop(list));
+    });
+    el('lawWeekLine').addEventListener('click', function () {
+      renderLawWeekModal();
+      openAccessibleModal('lawWeekModal', el('lawWeekLine'));
+    });
+    el('closeLawWeekBtn').addEventListener('click', function () { closeAccessibleModal('lawWeekModal'); });
+    el('lawWeekNote').addEventListener('input', function (e) {
+      var now = lawWeekNow();
+      if (now && now.law) setLawWeek(LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value));
+    });
+    el('lawWeekExerciseBtn').addEventListener('click', function () {
+      openLawWeekDraft(LawWeek.exercise(lawWeekNow()), 'This week’s exercise is in a new draft');
+    });
+    el('lawWeekNotesBtn').addEventListener('click', function () {
+      openLawWeekDraft(LawWeek.notesDraft(state.settings.lawWeek), 'Your notes on the laws are in a new draft');
+    });
+    el('lawWeekAgainBtn').addEventListener('click', function () {
+      setLawWeek(LawWeek.begin(state.settings.lawWeek, new Date()));
+      showToast('A law a week starts again: your notes are kept');
+    });
+    el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
+  }
+
   function bindStarter() {
     el('settingStarter').addEventListener('change', function (e) {
       state.settings.starter = Boolean(e.target.checked);
@@ -36391,6 +36992,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
     el('settingLeftOff').checked = state.settings.leftOff;
     el('settingStarter').checked = state.settings.starter;
+    el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
   }
 
   function saveSettings() {
@@ -37567,6 +38169,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function renderDraftsList() {
     var list = el('draftsList');
     if (!list) return;
+    renderLawWeekLine();
     var counts = Shelf.counts(state.docs);
     el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
     renderShelfButtons(counts);
@@ -44294,6 +44897,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     renderYouWeMeter(on);
     if (on) renderAiReaders();
     el('labIdeasBtn').classList.toggle('wo-hidden', !on);
+    renderLabLawWeek(on);
   }
 
   /** The brief's summary rows, its kind first, without the fields the kind doesn't ask for (#147 TS1). */
@@ -44478,7 +45082,17 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-deck') === ideas.deck));
     });
     var c = PromptCards.card(ideas.deck, ideas.index);
+    el('ideasCardTitle').textContent = c.title;
+    el('ideasCardTitle').classList.toggle('wo-hidden', !c.title);
     el('ideasCardText').textContent = c.text;
+    var questions = el('ideasCardQuestions');
+    questions.innerHTML = '';
+    c.questions.forEach(function (q) {
+      var li = document.createElement('li');
+      li.textContent = q;
+      questions.appendChild(li);
+    });
+    questions.classList.toggle('wo-hidden', !c.questions.length);
     el('ideasCardLine').textContent = c.line;
   }
 
@@ -45039,7 +45653,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('ideasPrevBtn').addEventListener('click', function () { stepIdeaCard(-1); });
     el('ideasNextBtn').addEventListener('click', function () { stepIdeaCard(1); });
     el('ideasCardOverflowBtn').addEventListener('click', function () {
-      keepInOverflow(PromptCards.card(ideas.deck, ideas.index).text, 'Card kept in Overflow: answer it there');
+      keepInOverflow(PromptCards.answerText(PromptCards.card(ideas.deck, ideas.index)), 'Card kept in Overflow: answer it there');
+    });
+    el('ideasRandomLawBtn').addEventListener('click', function () {
+      ideas.deck = 'laws';
+      ideas.index = PromptCards.randomIndex('laws', Math.random);
+      renderIdeaCard();
     });
     el('ideasTakeForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -51128,6 +51747,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     bindHandInk();
     bindShownWords();
     bindStarter();
+    bindLawWeek();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -52443,7 +53063,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var ShelfSync = globalThis.WriteOnShelfSync;
   var SHELF_SETTINGS = {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    problemLog: ProblemLog.list, positioning: Positioning.list
+    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
   };
 
   function takeShelves(sent, merged) {
@@ -52454,6 +53074,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     saveSettings();
     refreshStatsAndLabIndicators();
     renderIdeas();
+    renderLawWeek();
   }
 
   function syncShelves(user, run) {

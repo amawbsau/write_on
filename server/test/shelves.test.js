@@ -154,3 +154,29 @@ test('a problem holds only its own fields, how often heard a whole number; the c
   });
   assert.equal(s.shelves.read('ada').head, null, 'nothing was saved');
 });
+
+// A law a week (issue #166, ML1; docs/adr/0026): its start date and notes ride in the same record.
+var LAW_WEEK = [{ kind: 'start', text: '2026-12-14' }, { kind: 'note', law: 'focus', text: 'Measured.' }];
+
+test('a law a week is kept with the shelves, sealed, and kept as it was when a save from an older page leaves it out', function () {
+  var s = setup();
+  var first = s.shelves.save('ada', { base: null, shelves: Object.assign({ lawWeek: LAW_WEEK }, KEPT) });
+  assert.deepEqual(s.shelves.read('ada').shelves.lawWeek, LAW_WEEK);
+  var row = s.db.prepare('SELECT * FROM shelves').get();
+  assert.equal(Buffer.from(row.body).toString('utf8').indexOf('Measured'), -1, 'no plain text in the database');
+  var older = s.shelves.save('ada', { base: first.head, shelves: Object.assign({ problemLog: PROBLEMS }, KEPT) });
+  assert.deepEqual(s.shelves.read('ada').shelves.lawWeek, LAW_WEEK, 'a page from before ML1 keeps it');
+  s.shelves.save('ada', { base: older.head, shelves: { lawWeek: [] } });
+  assert.deepEqual(s.shelves.read('ada').shelves.lawWeek, [], 'a page that sends it empty empties it');
+});
+
+test('a law a week holds only its kinds, laws and lines of text', function () {
+  var s = setup();
+  [
+    { lawWeek: [{ kind: 'start', text: '2026-12-14', who: 'x' }] }, { lawWeek: [{ kind: 'note', law: 'focus', text: 3 }] },
+    { lawWeek: ['loose'] }, { lawWeek: 'week' }, { lawWeek: [{ kind: 'note', law: 'focus', text: 'x'.repeat(1001) }] }
+  ].forEach(function (shelves) {
+    rejects(function () { s.shelves.save('ada', { base: null, shelves: shelves }); }, 400, 'bad_shelves');
+  });
+  assert.equal(s.shelves.read('ada').head, null, 'nothing was saved');
+});

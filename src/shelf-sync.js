@@ -2,7 +2,8 @@
  * Write_On Shelf Sync
  * The proof shelf, customer words and swipe file synced with a signed-in author's account on the
  * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js), and with them
- * the problem log and positioning card (issue #147, TS3; docs/adr/0021). Only these five lists
+ * the problem log and positioning card (issue #147, TS3; docs/adr/0021) and a law a week's start and
+ * notes (issue #166, ML1; docs/adr/0026). Only these six lists
  * leave the device, never the rest of the settings: the AI switches (aiSendShelves),
  * keys, the glossary and pasted notes stay here. The account keeps one record, saved on the version
  * it was read at; the book (src/sync.js's, under `shelves`) keeps the version and the lists last
@@ -14,8 +15,9 @@
   'use strict';
 
   var ROUTE = '/api/shelves';
-  // The three shelves (CM12), and the problem log and positioning card (#147 TS3, docs/adr/0021).
-  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning'];
+  // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
+  // law a week (#166 ML1, docs/adr/0026).
+  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning', 'lawWeek'];
   // A save that meets another device's save reads, merges and saves once more; then the next pass.
   var TRIES = 2;
 
@@ -37,7 +39,12 @@
     return String((entry && entry.kind) || '') + '\n' + keyOf(entry);
   }
 
-  var KEYS = { positioning: kindKeyOf };
+  /** A law a week's entry is known by its kind and law (src/law-week.js): one start, one note a law. */
+  function lawKeyOf(entry) {
+    return String((entry && entry.kind) || '') + '\n' + String((entry && entry.law) || '');
+  }
+
+  var KEYS = { positioning: kindKeyOf, lawWeek: lawKeyOf };
 
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
