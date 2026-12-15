@@ -171,3 +171,27 @@ test('without room, the notes sit at the page’s foot and each mark carries its
   assert.equal(box.querySelectorAll('.wo-hand-num').length, notes(ctx).length);
   assert.equal(box.querySelectorAll('.wo-hand-arrow').length, 0);
 });
+
+// Slice CM7b (the owner's fixes of 15 December 2026): each number in a hand-drawn oval, the
+// source's name after the question with no box, and a paragraph's bracket a wavy rule with no
+// hooks. jsdom has no layout, so every mark falls back to its paragraph's bracket here; the
+// Chromium journey measures where they land.
+test('By hand: each number sits in a hand-drawn oval, the source follows the question, and a paragraph’s bracket is a wavy rule', function () {
+  var ctx = open([draft('doc-a', ON)], { reviewNotes: 'hand' });
+  notes(ctx).forEach(function (note, i) {
+    var n = note.querySelector('.wo-hand-n');
+    assert.equal(n.textContent, String(i + 1), 'the number reads as itself');
+    var svg = n.querySelector('svg');
+    assert.ok(svg, 'an oval round number ' + (i + 1));
+    assert.equal(svg.getAttribute('aria-hidden'), 'true');
+    assert.match(svg.querySelector('.wo-hand-oval').getAttribute('d'), /^M[\d. -]+( C[\d. -]+)+$/, 'one smooth stroke');
+    assert.ok(Number(svg.getAttribute('width')) > 6 && Number(svg.getAttribute('height')) > 6);
+    var parts = Array.prototype.map.call(note.children, function (c) { return c.className; });
+    assert.deepEqual(parts, ['wo-hand-n', 'wo-hand-q', 'wo-hand-tag'], 'the source after the question');
+  });
+  var marks = byId(ctx, 'handInk').querySelectorAll('.wo-hand-mark');
+  assert.ok(marks.length > 0);
+  Array.prototype.forEach.call(marks, function (m) {
+    assert.match(m.getAttribute('d'), /^M[\d. -]+( Q[\d. -]+)+$/, 'a wavy rule, no hooks: ' + m.getAttribute('d'));
+  });
+});

@@ -155,7 +155,7 @@ test('a finished draft keeps its folder: Finished shows it grouped, Move back pu
   $(ctx, '[aria-label="Mark as finished: Harbour"]').click();
   $(ctx, '#draftsShelves [data-shelf="finished"]').click();
   assert.deepEqual(layout(ctx), ['[▾ Poems (1)]', '  Harbour'], 'empty folders show on Drafts only');
-  $(ctx, '[aria-label="Move back to Library: Harbour"]').click();
+  $(ctx, '[aria-label="Move back to Drafts: Harbour"]').click();
   $(ctx, '#draftsShelves [data-shelf="drafts"]').click();
   assert.equal(d.harbour.meta.folder, 'Poems');
   assert.deepEqual(layout(ctx).slice(-3), ['[▾ Poems (1)]', '  Harbour', '[▾ Empty (0)]']);

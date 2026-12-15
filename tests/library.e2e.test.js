@@ -31,7 +31,11 @@ function visibleText(doc) {
 var PIECES = [
   /Drafts are saved as you write/g,
   /Drafts on each device stay there/g,
-  /Drafts on this device stay/g
+  /Drafts on this device stay/g,
+  // The owner's decision of 15 December 2026 (#21): inside the Library, the first tab and where a
+  // finished draft goes back to say Drafts.
+  /^Drafts( \(\d+\))?$/g,
+  /Move back to Drafts(: .*)?/g
 ];
 
 function offenders(text) {
@@ -65,20 +69,22 @@ test('the top bar reads "Library (n)" and opens the list headed Library', async 
   assert.equal(sidebar.getAttribute('aria-label'), 'Library');
   assert.equal(sidebar.querySelector('.wo-drawer-header h2').textContent, 'Library');
   assert.equal(doc.getElementById('closeDraftsBtn').getAttribute('aria-label'), 'Close Library');
-  assert.equal(doc.querySelector('.wo-drafts-shelf[data-shelf="drafts"]').textContent, 'Library');
+  // The owner's decision of 15 December 2026 (#21): inside the Library, the first tab says Drafts.
+  assert.deepEqual(Array.prototype.map.call(doc.querySelectorAll('.wo-drafts-shelf'), function (b) { return b.textContent.replace(/ \(\d+\)$/, ''); }),
+    ['Drafts', 'Finished', 'Recently deleted']);
   assert.equal(doc.getElementById('newDraftBtn').textContent.trim().replace(/^\+\s*/, ''), 'New', 'a new piece is still a draft');
   await appDom.closeApp(ctx.dom);
 });
 
-test('a finished draft moves back to the Library', async function () {
+test('a finished draft moves back to Drafts', async function () {
   var ctx = open();
   var doc = ctx.doc;
   seedFinished(ctx);
   doc.getElementById('draftsMenuBtn').click();
   doc.querySelector('.wo-drafts-shelf[data-shelf="finished"]').click();
-  var back = doc.querySelector('[aria-label="Move back to Library: Harbour"]');
-  assert.ok(back, 'the row\'s action names the Library');
-  assert.equal(doc.getElementById('finishedMoveBackBtn').textContent, 'Move back to Library');
+  var back = doc.querySelector('[aria-label="Move back to Drafts: Harbour"]');
+  assert.ok(back, 'the row\'s action names Drafts');
+  assert.equal(doc.getElementById('finishedMoveBackBtn').textContent, 'Move back to Drafts');
   back.click();
   assert.ok(!ctx.App.getState().docs.filter(function (d) { return d.title === 'Harbour'; })[0].meta.finished);
   await appDom.closeApp(ctx.dom);
