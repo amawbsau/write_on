@@ -462,9 +462,10 @@ html[data-font="alegreya"] .wo-block[data-type="h1"] .wo-editable {
   line-height: 1.08;
 }
 
+/* Heading 2 upright and bold, Heading 3 italic and regular (slice U21, the owner, 15 December
+ * 2026: "italic moves down"), in Alegreya Sans's embedded bold and italic faces (fonts.css). */
 html[data-font="alegreya"] .wo-block[data-type="h2"] .wo-editable {
-  font-style: italic;
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0;
 }
 
@@ -486,11 +487,6 @@ html[data-font="source-sans"] {
 html[data-font="source-sans"] .wo-block[data-type="h1"] .wo-editable {
   font-weight: 400;
   letter-spacing: -0.005em;
-}
-
-html[data-font="source-sans"] .wo-block[data-type="h2"] .wo-editable {
-  font-style: italic;
-  font-weight: 400;
 }
 
 html[data-font="source-sans"] .wo-places-group .wo-btn,
@@ -2040,9 +2036,12 @@ html .wo-editable .wo-ghost::spelling-error {
   letter-spacing: -0.015em;
 }
 
+/* Heading 3 is italic and regular weight, below Heading 2's bold upright, so no smaller heading
+ * looks stronger than the one above it (slice U21, the owner, 15 December 2026). */
 .wo-block[data-type="h3"] .wo-editable {
   font-size: 1.12em;
-  font-weight: 700;
+  font-style: italic;
+  font-weight: 400;
   line-height: 1.38;
 }
 
