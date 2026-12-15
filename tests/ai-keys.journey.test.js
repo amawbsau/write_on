@@ -88,7 +88,7 @@ test('signed in, a key kept on the server is used through the relay and never co
   await page.click('#settingsBtn');
   await page.click('#settingsTab-ai');
   var offered = await page.$$eval('#settingProvider option', function (os) { return os.map(function (o) { return o.value; }); });
-  assert.deepEqual(offered, ['none', 'anthropic', 'openai', 'gemini'], 'the hosted page offers no Ollama');
+  assert.deepEqual(offered, ['none', 'anthropic', 'openai', 'gemini', 'azure'], 'the hosted page offers no Ollama');
   await page.selectOption('#settingProvider', 'anthropic');
   await page.waitForSelector('#aiStoredRow:visible');
   assert.match(await page.textContent('#aiStoredStatus'), /^Paste a key to use AI\./);
