@@ -132,19 +132,23 @@ named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
 ## The shelves
 
 The author's proof shelf, customer words and swipe file (issue #42, CM12;
-[ADR 0014](../docs/adr/0014-the-shelves-sync-with-an-account.md)), which the page keeps as settings,
-synced as one record per person. Both routes need a session and reach only the signed-in
+[ADR 0014](../docs/adr/0014-the-shelves-sync-with-an-account.md)), and their problem log and
+positioning card (issue #147, TS3; [ADR 0021](../docs/adr/0021-the-problem-log-and-positioning-card-sync-with-the-shelves.md)),
+which the page keeps as settings, synced as one record per person. Both routes need a session and reach only the signed-in
 person's own record.
 
 | Route | Body | Gives |
 |---|---|---|
-| `GET /api/shelves` | | `{ shelves: { proofShelf, customerWords, swipeFile }, head, updatedAt }`; all three `null` before the first save |
+| `GET /api/shelves` | | `{ shelves: { proofShelf, customerWords, swipeFile, problemLog?, positioning? }, head, updatedAt }`; all three `null` before the first save |
 | `PUT /api/shelves` | `{ base, shelves }` | `{ head, updatedAt }`; or 409 `{ error: 'conflict', head }` when `base` isn't the current version (`null` before the first save), and nothing changes |
 
-`shelves` holds only those three lists (400 `bad_shelves` for anything else, pasted notes
-among them); a missing one is stored empty. Each list holds at most 100 entries, each a line of
-text or a flat record of `kind`, `text`, `source` and `note`, each up to 1,000 characters, and the
-whole is at most 1 MiB as JSON (413 `too_large`). Only the current record is kept, no history:
+`shelves` holds only those five lists (400 `bad_shelves` for anything else, pasted notes
+among them); a missing shelf is stored empty, while a missing `problemLog` or `positioning` is kept
+as it was (so a save from an older page, which knows only the shelves, never empties them). Each
+list holds at most 100 entries: on a shelf, a line of text or a flat record of `kind`, `text`,
+`source` and `note`; in the problem log, a flat record of `text`, `who`, `heard` (a whole number to
+100,000), `pain`, `now` and `fit`; on the card, a flat record of `kind` and `text`; each text up to
+1,000 characters, and the whole at most 1 MiB as JSON (413 `too_large`). Only the current record is kept, no history:
 the page merges another device's record with its own and saves the result on the version it
 read. It is sealed at rest under the drafts keys, bound to its owner and version, resealed by
 `rekey.js` after a rotation, in the export as `shelves` (`null` when none) and deleted with the

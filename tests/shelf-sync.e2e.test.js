@@ -61,8 +61,9 @@ test('signed in, the shelves go to the account with the drafts, and nothing else
   var put = shelfCalls(server).filter(function (c) { return c.key === 'PUT /api/shelves'; });
   assert.equal(put.length, 1);
   assert.equal(put[0].headers['X-Write-On'], '1');
-  assert.deepEqual(put[0].body, { base: null, shelves: SHELVES });
-  assert.deepEqual(server.shelves.shelves, SHELVES);
+  var sent = Object.assign({ problemLog: [], positioning: [] }, SHELVES);
+  assert.deepEqual(put[0].body, { base: null, shelves: sent }, 'with the problem log and positioning card (#147 TS3), empty here');
+  assert.deepEqual(server.shelves.shelves, sent);
   assert.equal(settings(ctx).jargonGlossary[0].term, 'MVHR', 'the glossary is kept here');
   assert.equal(JSON.stringify(server.calls).indexOf('MVHR'), -1, 'and stays on this device');
   assert.equal(settings(ctx).aiSendShelves, false, 'syncing doesn\'t turn on sending the shelves to an AI provider');

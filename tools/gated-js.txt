@@ -87,7 +87,9 @@ src/notes.js
 src/outline.js
 src/phrase-lists.js
 src/piece-kinds.js
+src/positioning.js
 src/preflight.js
+src/problem-log.js
 src/prompt-cards.js
 src/read-aloud.js
 src/readability.js

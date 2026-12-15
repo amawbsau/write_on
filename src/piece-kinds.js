@@ -20,36 +20,37 @@
   /**
    * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
    * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at, whether the sceptic reads it as a plan, the Lab's Plan parts (TS2) and the line
+   * opens at, whether the sceptic reads it as a plan, the Lab's Plan parts (TS2), whether it
+   * speaks for the business (so the positioning card's lens reads it, #147 TS3) and the line
    * shown under the picker.
    */
   var KINDS = [
     {
       id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false, parts: ['readers'],
+      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false, positioning: true, parts: ['readers'],
       note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
     },
     {
       id: 'proposal', label: 'Proposal or bid', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true, parts: ALL_PARTS,
+      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true, positioning: true, parts: ALL_PARTS,
       note: 'Checks for this kind: claims and proof, jargon and a call to action; the sceptic reads it as a plan.'
     },
     {
       id: 'problem', label: 'Problem statement', fields: PLAN_FIELDS,
       labels: { problem: 'The problem, in the words of those who have it', proof: 'How you know' },
-      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false, parts: ['readers', 'estimates'],
+      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false, positioning: false, parts: ['readers', 'estimates'],
       note: 'Checks for this kind: claims, jargon and point first. No call to action, no “so what?”.'
     },
     {
       id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
       labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true, parts: ALL_PARTS,
+      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false, parts: ALL_PARTS,
       note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
     },
     {
       id: 'decision', label: 'Decision memo', fields: PLAN_FIELDS,
       labels: { problem: 'The decision to make', oneThing: 'The recommendation', proof: 'Evidence' },
-      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true, parts: ALL_PARTS,
+      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false, parts: ALL_PARTS,
       note: 'Checks for this kind: claims, jargon and point first. No call to action; the sceptic reads it as a plan.'
     }
   ];
@@ -57,7 +58,7 @@
   /** No kind chosen: every field, lens and scaffold as before kinds existed. */
   var NONE = {
     id: '', label: 'Not set', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, parts: ALL_PARTS, note: ''
+    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, positioning: true, parts: ALL_PARTS, note: ''
   };
 
   function isRecord(value) {
@@ -135,6 +136,11 @@
     return find(id).deck;
   }
 
+  /** Whether the positioning card's lens reads this kind (#147 TS3): a piece that speaks for the business, or one with no kind. */
+  function checksPositioning(id) {
+    return find(id).positioning;
+  }
+
   /** The kind's name for an AI prompt when the sceptic should read it as a plan, else ''. */
   function planName(id) {
     var k = find(id);
@@ -160,7 +166,8 @@
     offersFramework: offersFramework,
     deck: deck,
     planName: planName,
-    planParts: planParts
+    planParts: planParts,
+    checksPositioning: checksPositioning
   };
 
   root.WriteOnPieceKinds = WriteOnPieceKinds;

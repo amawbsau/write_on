@@ -83,6 +83,11 @@ test('the sceptic reads a plan as a plan: strategies, decisions and proposals', 
   assert.equal(Kinds.planName(''), '');
 });
 
+test('the positioning card’s lens reads a piece that speaks for the business, or one with no kind (issue #147, TS3)', function () {
+  assert.deepEqual(['', 'marketing', 'proposal', 'problem', 'strategy', 'decision', 'unknown'].map(Kinds.checksPositioning),
+    [true, true, true, false, false, false, true]);
+});
+
 test('who else reads this (TS2) is a brief field every kind shows, and the Plan parts follow the kind', function () {
   assert.ok(Kinds.FIELDS.indexOf('readers') !== -1);
   ['', 'marketing', 'proposal', 'problem', 'strategy', 'decision'].forEach(function (id) {

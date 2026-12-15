@@ -1,8 +1,9 @@
 /*
  * Write_On Shelf Sync
  * The proof shelf, customer words and swipe file synced with a signed-in author's account on the
- * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js). Only these
- * three lists leave the device, never the rest of the settings: the AI switches (aiSendShelves),
+ * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js), and with them
+ * the problem log and positioning card (issue #147, TS3; docs/adr/0021). Only these five lists
+ * leave the device, never the rest of the settings: the AI switches (aiSendShelves),
  * keys, the glossary and pasted notes stay here. The account keeps one record, saved on the version
  * it was read at; the book (src/sync.js's, under `shelves`) keeps the version and the lists last
  * synced, so a three-way merge can tell an entry added on one side from one deleted on the other.
@@ -13,11 +14,12 @@
   'use strict';
 
   var ROUTE = '/api/shelves';
-  var NAMES = ['proofShelf', 'customerWords', 'swipeFile'];
+  // The three shelves (CM12), and the problem log and positioning card (#147 TS3, docs/adr/0021).
+  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning'];
   // A save that meets another device's save reads, merges and saves once more; then the next pass.
   var TRIES = 2;
 
-  /** The three shelves of `settings`, copied: a list that isn't one is empty. */
+  /** The lists of `settings` that sync, copied: a list that isn't one is empty. */
   function pick(settings) {
     var own = settings || {};
     var out = {};
@@ -30,15 +32,22 @@
     return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
   }
 
+  /** The positioning card's entry is known by its kind too (src/positioning.js): a word may be both used and avoided. */
+  function kindKeyOf(entry) {
+    return String((entry && entry.kind) || '') + '\n' + keyOf(entry);
+  }
+
+  var KEYS = { positioning: kindKeyOf };
+
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
-  function byKey(list) {
+  function byKey(list, key) {
     var out = {};
     list.forEach(function (entry) {
-      var key = keyOf(entry);
-      if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = entry;
+      var k = key(entry);
+      if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = entry;
     });
     return out;
   }
@@ -48,36 +57,37 @@
   }
 
   /** Kept from a side that has an entry the other hasn't: added there, or changed there since. */
-  function keptAlone(entry, base) {
-    var key = keyOf(entry);
-    return !has(base, key) || !same(entry, base[key]);
+  function keptAlone(entry, base, key) {
+    var k = key(entry);
+    return !has(base, k) || !same(entry, base[k]);
   }
 
   /** One shelf merged: the other side's additions first, then this side's list in its order. */
-  function mergeList(baseList, mineList, theirsList) {
-    var base = byKey(baseList);
-    var mine = byKey(mineList);
-    var theirs = byKey(theirsList);
-    var out = theirsList.filter(function (entry) { return !has(mine, keyOf(entry)) && keptAlone(entry, base); });
+  function mergeList(baseList, mineList, theirsList, keyFn) {
+    var key = keyFn || keyOf;
+    var base = byKey(baseList, key);
+    var mine = byKey(mineList, key);
+    var theirs = byKey(theirsList, key);
+    var out = theirsList.filter(function (entry) { return !has(mine, key(entry)) && keptAlone(entry, base, key); });
     mineList.forEach(function (entry) {
-      var key = keyOf(entry);
-      if (!has(theirs, key)) {
-        if (keptAlone(entry, base)) out.push(entry);
+      var k = key(entry);
+      if (!has(theirs, k)) {
+        if (keptAlone(entry, base, key)) out.push(entry);
         return;
       }
-      var unchangedHere = has(base, key) && same(entry, base[key]);
-      out.push(unchangedHere ? theirs[key] : entry);
+      var unchangedHere = has(base, k) && same(entry, base[k]);
+      out.push(unchangedHere ? theirs[k] : entry);
     });
     return out;
   }
 
-  /** The three shelves merged against what was last synced (`base`; null for nothing yet). */
+  /** The lists merged against what was last synced (`base`; null for nothing yet). */
   function merge(base, mine, theirs) {
     var b = pick(base);
     var m = pick(mine);
     var t = pick(theirs);
     var out = {};
-    NAMES.forEach(function (name) { out[name] = mergeList(b[name], m[name], t[name]); });
+    NAMES.forEach(function (name) { out[name] = mergeList(b[name], m[name], t[name], KEYS[name]); });
     return out;
   }
 

@@ -1,6 +1,6 @@
 # The shelves sync with an account: one sealed record per person, merged three ways on the page
 
-**Status: accepted, 14 December 2026.** The owner's decision "13 December 2026, the shelves sync with an account" is recorded in issue #42: when the author has signed in to the hosted app, the proof shelf, customer words and swipe file sync to their account with the rest of their writing (W4's sync); without an account they stay on the device only, as now; pasted notes read for recurring phrases are still never stored. Slice CM12 brings this.
+**Status: accepted, 14 December 2026. Amended 15 December 2026 by [ADR 0021](0021-the-problem-log-and-positioning-card-sync-with-the-shelves.md):** the record also carries the problem log and positioning card (issue #147, TS3), so "the three lists" below are five; the rest stands. The owner's decision "13 December 2026, the shelves sync with an account" is recorded in issue #42: when the author has signed in to the hosted app, the proof shelf, customer words and swipe file sync to their account with the rest of their writing (W4's sync); without an account they stay on the device only, as now; pasted notes read for recurring phrases are still never stored. Slice CM12 brings this.
 
 ## Context
 

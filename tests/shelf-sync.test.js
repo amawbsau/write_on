@@ -9,18 +9,21 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var ShelfSync = require('../src/shelf-sync.js');
 
-var EMPTY = { proofShelf: [], customerWords: [], swipeFile: [] };
+var EMPTY = { proofShelf: [], customerWords: [], swipeFile: [], problemLog: [], positioning: [] };
 
-function shelves(words, proof, swipe) {
-  return { proofShelf: proof || [], customerWords: words || [], swipeFile: swipe || [] };
+function shelves(words, proof, swipe, problems, positioning) {
+  return { proofShelf: proof || [], customerWords: words || [], swipeFile: swipe || [], problemLog: problems || [], positioning: positioning || [] };
 }
 
-test('only the three shelves are picked from the settings: the AI switch, keys and the rest stay here', function () {
+var PROBLEM = { text: 'Overheating in the loft', who: 'self-builders', heard: 7, pain: 'costly', now: '', fit: 'fits' };
+
+test('only the shelves, the problem log and the positioning card are picked from the settings: the AI switch, keys and the rest stay here', function () {
   var settings = {
     proofShelf: [{ kind: 'result', text: 'A', source: '' }], customerWords: ['b'], swipeFile: [{ text: 'C', note: '' }],
+    problemLog: [PROBLEM], positioning: [{ kind: 'avoid', text: 'eco' }],
     aiSendShelves: true, aiKey: 'DUMMY', glossary: [{ term: 'MVHR' }], theme: 'dark'
   };
-  assert.deepEqual(ShelfSync.pick(settings), shelves(['b'], [{ kind: 'result', text: 'A', source: '' }], [{ text: 'C', note: '' }]));
+  assert.deepEqual(ShelfSync.pick(settings), shelves(['b'], [{ kind: 'result', text: 'A', source: '' }], [{ text: 'C', note: '' }], [PROBLEM], [{ kind: 'avoid', text: 'eco' }]));
   assert.deepEqual(ShelfSync.pick({ customerWords: 'not a list' }), EMPTY);
   assert.deepEqual(ShelfSync.pick(null), EMPTY);
   var picked = ShelfSync.pick(settings);
@@ -47,6 +50,31 @@ test('a merge drops an entry deleted on one side and left alone on the other, ma
   assert.deepEqual(ShelfSync.merge(swipeBase, swipeBase, EMPTY).swipeFile, [], 'deleted there');
   assert.deepEqual(ShelfSync.merge(swipeBase, EMPTY, shelves([], [], [{ text: 'Think small.', note: 'edited' }])).swipeFile, [{ text: 'Think small.', note: 'edited' }], 'deleted here but edited there: kept');
   assert.deepEqual(ShelfSync.merge(null, shelves(['a']), null).customerWords, ['a'], 'with nothing before, nothing is deleted');
+});
+
+test('the problem log merges as a shelf: a problem heard again on one side takes that count, one added on each side is kept', function () {
+  var base = shelves([], [], [], [PROBLEM]);
+  var heard = Object.assign({}, PROBLEM, { heard: 8 });
+  var added = { text: 'Mould behind wardrobes', who: '', heard: 1, pain: 'severe', now: '', fit: 'partly' };
+  assert.deepEqual(ShelfSync.merge(base, shelves([], [], [], [PROBLEM, added]), shelves([], [], [], [heard])).problemLog, [heard, added]);
+  assert.deepEqual(ShelfSync.merge(base, base, shelves()).problemLog, [], 'deleted there, untouched here: gone');
+});
+
+test('the positioning card knows an entry by its kind and text: a word both used and avoided stays twice', function () {
+  var base = shelves([], [], [], [], [{ kind: 'who', text: 'builders' }]);
+  var mine = shelves([], [], [], [], [{ kind: 'who', text: 'builders' }, { kind: 'use', text: 'measured' }]);
+  var theirs = shelves([], [], [], [], [{ kind: 'who', text: 'builders' }, { kind: 'avoid', text: 'Measured' }]);
+  assert.deepEqual(ShelfSync.merge(base, mine, theirs).positioning, [
+    { kind: 'avoid', text: 'Measured' }, { kind: 'who', text: 'builders' }, { kind: 'use', text: 'measured' }
+  ]);
+});
+
+test('a record saved by an older page, with no problem log or card, deletes nothing here', function () {
+  var old = { proofShelf: [], customerWords: ['a'], swipeFile: [] };
+  var here = shelves(['a'], [], [], [PROBLEM], [{ kind: 'avoid', text: 'eco' }]);
+  var merged = ShelfSync.merge(shelves(['a']), here, old);
+  assert.deepEqual(merged.problemLog, [PROBLEM]);
+  assert.deepEqual(merged.positioning, [{ kind: 'avoid', text: 'eco' }]);
 });
 
 function fakeApi(record) {
