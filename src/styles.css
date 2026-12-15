@@ -9420,6 +9420,16 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   color: var(--wo-ink);
 }
 
+.wo-channels-make {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wo-channels-siblings li {
+  font-style: normal;
+}
+
 .wo-plan-range {
   font-weight: 600;
   overflow-wrap: anywhere;

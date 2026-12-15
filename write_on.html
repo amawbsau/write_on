@@ -9634,6 +9634,16 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   color: var(--wo-ink);
 }
 
+.wo-channels-make {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wo-channels-siblings li {
+  font-style: normal;
+}
+
 .wo-plan-range {
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -10285,6 +10295,21 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <ul id="planEstimatesList" class="wo-plan-estimates" aria-label="Estimate pads in this draft"></ul>
               <button id="planAddEstimateBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
             </div>
+          </div>
+        </details>
+
+        <!-- One idea, many channels (issue #147, TS4): linked versions for other channels, and where they disagree. Only while the draft has the checks on. -->
+        <details id="labChannels" class="wo-lab-fold wo-hidden">
+          <summary>Channels <span id="labChannelsCount" class="wo-badge wo-badge-muted wo-hidden"></span></summary>
+          <div class="wo-lab-section wo-plan">
+            <p class="wo-verify-intro">One idea, many channels: linked versions of this draft for LinkedIn, an email, a web page and a case study. The Lab asks questions; your words stay as they are.</p>
+            <label class="wo-plan-field" for="channelsThisSelect"><span>This draft</span><select id="channelsThisSelect" class="wo-setting-textarea"></select></label>
+            <ul id="channelsSiblings" class="wo-plan-questions wo-channels-siblings" aria-label="This draft’s other versions"></ul>
+            <div id="channelsMake" class="wo-channels-make" role="group" aria-label="Make a linked version for"></div>
+            <p id="channelsNote" class="wo-plan-note"></p>
+            <ul id="channelsQuestions" class="wo-plan-questions" aria-label="Where the versions disagree"></ul>
+            <div id="channelsPreview" class="wo-preview-list" aria-label="This draft in its channel"></div>
+            <button id="channelsLeaveBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button">Unlink this draft</button>
           </div>
         </details>
 
@@ -31790,6 +31815,269 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On channels: one idea, many channels (issue #147, slice TS4, option M2)
+ * From one draft the author makes linked versions for LinkedIn, an email, a web page and a case
+ * study: sibling drafts that share a group, each with its channel. The link is kept in each
+ * draft's own record (doc.meta.sibling = { group, channel }, the owner's decision of
+ * 15 December 2026); channel '' is the original. A check across the group asks where a figure,
+ * a claim or the call to action disagrees between siblings ("75% lower bills" here, "80% lower"
+ * there). It only asks, offline; it never rewrites. Pure: src/app.js makes the drafts, reads
+ * their paragraphs and draws the questions and each sibling's channel preview (CM8).
+ */
+(function (root) {
+  'use strict';
+
+  var Claims = root.WriteOnClaims || (typeof require === 'function' ? require('./claims.js') : null);
+
+  /** The channels a sibling can be for, in the order they are offered, and the CM8 previews each shows. */
+  var CHANNELS = [
+    { id: 'linkedin', label: 'LinkedIn post', the: 'the LinkedIn post', previews: ['linkedin'] },
+    { id: 'email', label: 'Email', the: 'the email', previews: ['email'] },
+    { id: 'web', label: 'Web page', the: 'the web page', previews: ['search', 'ghost'] },
+    { id: 'casestudy', label: 'Case study', the: 'the case study', previews: ['search', 'ghost'] }
+  ];
+  var ORIGINAL = { id: '', label: 'The original', the: 'the original', previews: [] };
+  /** The kinds of piece that offer channels (TS1): a marketing piece, and a draft with no kind. */
+  var KINDS = ['', 'marketing'];
+  var GROUP = /^[A-Za-z0-9_-]{1,80}$/;
+  var STOP = ['a', 'an', 'the', 'of', 'in', 'on', 'to', 'for', 'and', 'or', 'by', 'per', 'than', 'at', 'with',
+    'our', 'your', 'their', 'its', 'is', 'are', 'was', 'be', 'up', 'me', 'us', 'now', 'today', 'free'];
+  var CTA_VERBS = ['book', 'call', 'email', 'contact', 'get', 'download', 'sign', 'register', 'join', 'visit',
+    'read', 'ask', 'request', 'reply', 'try', 'start', 'talk', 'arrange', 'find', 'see', 'subscribe', 'follow',
+    'message', 'ring', 'phone', 'write', 'apply', 'buy', 'order', 'claim', 'learn', 'discover', 'watch', 'come'];
+  /** Words that may come before the verb that asks: "Please book…", "Then download…". */
+  var LEAD = ['then', 'so', 'now', 'just', 'please', 'do'];
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function channelOf(id) {
+    return CHANNELS.filter(function (c) { return c.id === id; })[0] || ORIGINAL;
+  }
+
+  function isChannel(id) {
+    return id === '' || CHANNELS.some(function (c) { return c.id === id; });
+  }
+
+  /** The draft's link to its siblings, { group, channel }, or null when it has none (or a broken one). */
+  function linkOf(meta) {
+    var s = isRecord(meta) && isRecord(meta.sibling) ? meta.sibling : null;
+    if (!s || typeof s.group !== 'string' || !GROUP.test(s.group)) return null;
+    return { group: s.group, channel: isChannel(s.channel) ? s.channel : '' };
+  }
+
+  /** What the draft stores: the link only when it has one. */
+  function stored(meta) {
+    var link = linkOf(meta);
+    return link ? { sibling: link } : {};
+  }
+
+  /** The group a draft's new sibling joins: its own, or one named after it. */
+  function groupFor(doc) {
+    var link = linkOf(doc && doc.meta);
+    return link ? link.group : 'g-' + String(doc && doc.id || 'draft').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 70);
+  }
+
+  /** Whether a draft of this kind is offered channels: a marketing piece, no kind, or one already linked. */
+  function offered(kind, meta) {
+    return KINDS.indexOf(kind || '') !== -1 || Boolean(linkOf(meta));
+  }
+
+  /** The drafts in the group, in the order given. */
+  function members(docs, group) {
+    return (Array.isArray(docs) ? docs : []).filter(function (d) {
+      var link = linkOf(d && d.meta);
+      return Boolean(link) && link.group === group;
+    });
+  }
+
+  /** The channels nobody in the group is for yet; a draft with no link is the original. */
+  function missing(docs) {
+    var taken = docs.map(function (d) {
+      var link = linkOf(d.meta);
+      return link ? link.channel : '';
+    });
+    return CHANNELS.filter(function (c) { return taken.indexOf(c.id) === -1; });
+  }
+
+  /** "Retrofit that pays · LinkedIn post": a sibling's title, without a channel the source's title already ends with. */
+  function siblingTitle(title, channel) {
+    var base = String(title || '').trim();
+    CHANNELS.forEach(function (c) {
+      var tail = ' · ' + c.label;
+      if (base.slice(-tail.length) === tail) base = base.slice(0, -tail.length);
+    });
+    return (base || 'Untitled') + ' · ' + channelOf(channel).label;
+  }
+
+  /* --------------------------------------------------------------------------
+   * The check across the group
+   * ------------------------------------------------------------------------*/
+
+  function words(text) {
+    return String(text || '').toLowerCase().match(/[a-zÀ-ɏ]+/g) || [];
+  }
+
+  function content(list) {
+    return list.filter(function (w) { return STOP.indexOf(w) === -1; });
+  }
+
+  /** What a figure measures: its unit and the first word after it, else the last before it ("75% lower"). */
+  function figureKey(text, f) {
+    var after = content(words(text.slice(f.index + f.words.length).split(/[.!?;:]/)[0]))[0];
+    var before = content(words(text.slice(0, f.index).split(/[.!?;:]/).pop())).pop();
+    var unit = /%|per\s?cent/i.test(f.words) ? '%' : f.words.replace(/^£|[\d.,\s]+/g, '').toLowerCase() || '£';
+    var word = after || before;
+    if (!word) return null;
+    return { key: unit + ':' + word.slice(0, 5), shown: after ? f.words + ' ' + after : f.words, value: value(f.words) };
+  }
+
+  /** A figure's amount, for comparing: "£1,200" and "£1200" are the same; "75%" and "75 per cent" are too. */
+  function value(figure) {
+    var m = String(figure).replace(/,/g, '').match(/\d+(?:\.\d+)?/);
+    var scale = (String(figure).match(/\b(?:k|m|bn|million|billion)\b/i) || [''])[0].toLowerCase();
+    return String(Number(m[0])) + scale;
+  }
+
+  function place(sib, p, shown) {
+    return { docId: sib.id, channel: sib.channel, blockId: p.id, words: shown };
+  }
+
+  /** Each sibling's figures by what they measure: { key: { docId: { values, place } } }. */
+  function figuresBy(siblings) {
+    var by = {};
+    siblings.forEach(function (sib) {
+      (sib.paragraphs || []).forEach(function (p) {
+        var text = String(p.text || '');
+        Claims.figures(text).forEach(function (f) {
+          var k = figureKey(text, f);
+          if (!k) return;
+          var forKey = by[k.key] = by[k.key] || {};
+          var mine = forKey[sib.id] = forKey[sib.id] || { values: [], place: place(sib, p, k.shown) };
+          if (mine.values.indexOf(k.value) === -1) mine.values.push(k.value);
+        });
+      });
+    });
+    return by;
+  }
+
+  function shareAny(a, b) {
+    return a.some(function (v) { return b.indexOf(v) !== -1; });
+  }
+
+  /** Two siblings disagree on a figure when they give it and share no value for it. */
+  function clashes(entries) {
+    return entries.some(function (a, i) {
+      return entries.slice(i + 1).some(function (b) { return !shareAny(a.values, b.values); });
+    });
+  }
+
+  function named(pl) {
+    return '“' + pl.words + '” in ' + channelOf(pl.channel).the;
+  }
+
+  function figureFindings(siblings) {
+    var by = figuresBy(siblings);
+    return Object.keys(by).map(function (key) {
+      var entries = Object.keys(by[key]).map(function (id) { return by[key][id]; });
+      if (entries.length < 2 || !clashes(entries)) return null;
+      var places = entries.map(function (e) { return e.place; });
+      return { kind: 'figure', places: places, question: places.map(named).join('; ') + '. Which is right?' };
+    }).filter(Boolean);
+  }
+
+  /** The claims (CM2: superlatives, green and certification claims) one sibling alone makes. */
+  function claimFindings(siblings) {
+    var by = {};
+    siblings.forEach(function (sib) {
+      Claims.find(sib.paragraphs || []).filter(function (c) { return c.kind !== 'figure'; }).forEach(function (c) {
+        var w = c.words.toLowerCase();
+        var forClaim = by[w] = by[w] || {};
+        if (!forClaim[sib.id]) forClaim[sib.id] = { docId: sib.id, channel: sib.channel, blockId: c.blockId, words: c.words };
+      });
+    });
+    return Object.keys(by).map(function (w) {
+      var places = Object.keys(by[w]).map(function (id) { return by[w][id]; });
+      if (places.length !== 1) return null;
+      var the = channelOf(places[0].channel).the;
+      return { kind: 'claim', places: places,
+        question: 'Only ' + the + ' says “' + places[0].words + '”. Does it hold for the others too, or for none of them?' };
+    }).filter(Boolean);
+  }
+
+  function sentences(text) {
+    return String(text || '').match(/[^.!?]+[.!?]*/g) || [];
+  }
+
+  /** The draft's call to action: the last sentence of its last paragraphs that starts with a verb that asks. */
+  function callToAction(paragraphs) {
+    var found = null;
+    (paragraphs || []).slice(-2).forEach(function (p) {
+      sentences(p.text).forEach(function (s) {
+        var list = words(s);
+        while (LEAD.indexOf(list[0]) !== -1) list.shift();
+        if (CTA_VERBS.indexOf(list[0]) !== -1) found = { blockId: p.id, words: s.trim(), key: content(list) };
+      });
+    });
+    return found;
+  }
+
+  /** The same ask: the same verb, and a word in common when either says more than the verb. */
+  function sameAsk(a, b) {
+    if (a[0] !== b[0]) return false;
+    if (a.length === 1 || b.length === 1) return a.length === b.length;
+    return shareAny(a.slice(1), b.slice(1));
+  }
+
+  function ctaFindings(siblings) {
+    var places = [];
+    var keys = [];
+    siblings.forEach(function (sib) {
+      var cta = callToAction(sib.paragraphs);
+      if (!cta) return;
+      places.push({ docId: sib.id, channel: sib.channel, blockId: cta.blockId, words: cta.words });
+      keys.push(cta.key);
+    });
+    var differ = keys.some(function (k) { return !sameAsk(k, keys[0]); });
+    if (!differ) return [];
+    return [{ kind: 'cta', places: places, question: 'The calls to action differ: ' + places.map(named).join('; ') + '. Is it the same ask?' }];
+  }
+
+  /**
+   * Where the group's drafts disagree. siblings: [{ id, channel, paragraphs: [{ id, text }] }],
+   * plain text, headings left out. Each finding: { kind ('figure', 'claim' or 'cta'), question,
+   * places: [{ docId, channel, blockId, words }] }. Nothing for a group of fewer than two.
+   */
+  function compare(siblings) {
+    var list = Array.isArray(siblings) ? siblings : [];
+    if (list.length < 2) return [];
+    return figureFindings(list).concat(claimFindings(list), ctaFindings(list));
+  }
+
+  var WriteOnChannels = {
+    CHANNELS: CHANNELS,
+    ORIGINAL: ORIGINAL,
+    channelOf: channelOf,
+    linkOf: linkOf,
+    stored: stored,
+    groupFor: groupFor,
+    offered: offered,
+    members: members,
+    missing: missing,
+    siblingTitle: siblingTitle,
+    callToAction: callToAction,
+    compare: compare
+  };
+
+  root.WriteOnChannels = WriteOnChannels;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnChannels;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On's AI-key options (issue #42, CM11)
  * With an AI key set, the draft's clear writing and marketing checks on, and only when the author
  * asks each time: more headline takes, a sceptic's objections, and a persona reader's report from
@@ -33432,6 +33720,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
   var ChannelPreview = globalThis.WriteOnChannelPreview;
+  var Channels = globalThis.WriteOnChannels;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Shelves = globalThis.WriteOnShelves;
   var Rhythm = globalThis.WriteOnRhythm;
@@ -43551,6 +43840,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     renderPhraseSources();
     renderLabClearWriting();
     renderPlan();
+    renderChannels();
     if (!state.labReport) state.labReport = Core.analyzeLab(activeDoc());
     var scoresEl = el('labScores');
     var listEl = el('labFindingsList');
@@ -44955,7 +45245,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         Object.assign(parsed.meta, Brief.stored(doc.meta), PieceKinds.stored(doc.meta));
         if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
         Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta), Tags.metaFields(doc.meta));
-        Object.assign(parsed.meta, Experiments.stored(doc.meta), Readers.stored(doc.meta));
+        Object.assign(parsed.meta, Experiments.stored(doc.meta), Readers.stored(doc.meta), Channels.stored(doc.meta));
       }
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
@@ -47690,6 +47980,157 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /*
+   * One idea, many channels (issue #147, slice TS4, src/channels.js): linked versions of a draft
+   * for LinkedIn, an email, a web page and a case study. Each is a draft of its own; the link is a
+   * group and a channel in each one's own record (doc.meta.sibling, the owner's decision of
+   * 15 December 2026). Shown only while the draft has the checks on, for a marketing piece, a
+   * draft with no kind or one already linked. The check across the group asks where a figure, a
+   * claim or the call to action disagrees; each sibling shows its channel's previews (CM8).
+   * ------------------------------------------------------------------------*/
+
+  /** The draft's group, deleted drafts left out; [] while it has no link. */
+  function draftSiblings(doc) {
+    var link = Channels.linkOf(ensureDocMeta(doc));
+    return link ? Channels.members(Shelf.live(state.docs), link.group) : [];
+  }
+
+  function channelOfDraft(doc) {
+    var link = Channels.linkOf(doc.meta);
+    return link ? link.channel : '';
+  }
+
+  function setDraftChannel(doc, channel) {
+    ensureDocMeta(doc).sibling = { group: Channels.groupFor(doc), channel: channel };
+    scheduleSave();
+  }
+
+  /** A linked copy of the draft for a channel, with its brief, kind, folder and tags; opened at once. */
+  function makeSibling(channel) {
+    if (state.sourceMode) toggleSourceMode();
+    var doc = activeDoc();
+    var meta = ensureDocMeta(doc);
+    if (!Channels.linkOf(meta)) setDraftChannel(doc, '');
+    var title = Channels.siblingTitle(doc.title, channel);
+    var copy = Core.parseWorkingMarkdown(Core.serializeWorkingMarkdown(doc), { meta: { images: meta.images } });
+    if (copy.blocks[0].type === 'h1') copy.blocks[0] = Core.createBlock('h1', [title]);
+    copy.title = title;
+    copy.createdAt = Date.now();
+    Object.assign(ensureDocMeta(copy), Brief.stored(meta), PieceKinds.stored(meta), Folders.metaFields(meta), Tags.metaFields(meta));
+    copy.meta.sibling = { group: Channels.linkOf(meta).group, channel: channel };
+    state.docs.unshift(copy);
+    switchDraft(copy.id);
+    renderDraftsList();
+    showToast('Linked version made: ' + title);
+    return copy;
+  }
+
+  function leaveSiblings() {
+    delete ensureDocMeta(activeDoc()).sibling;
+    scheduleSave();
+    renderChannels();
+    showToast('This draft is no longer linked to its other versions');
+  }
+
+  /** Open a sibling (or stay) and show the words a question is about. */
+  function showSiblingPlace(pl) {
+    if (pl.docId !== state.activeDocId) switchDraft(pl.docId);
+    focusAndPulseBlock(pl.blockId);
+  }
+
+  function siblingItem(d) {
+    var li = document.createElement('li');
+    li.setAttribute('data-doc-id', d.id);
+    var name = document.createElement('span');
+    name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + Shelf.title(d.title);
+    li.appendChild(name);
+    li.appendChild(document.createTextNode(' '));
+    li.appendChild(labButton('Open', 'wo-btn-ghost', function () { switchDraft(d.id); }));
+    return li;
+  }
+
+  function channelQuestion(f) {
+    var li = document.createElement('li');
+    li.setAttribute('data-kind', f.kind);
+    var said = document.createElement('span');
+    said.textContent = f.question;
+    li.appendChild(said);
+    f.places.forEach(function (pl) {
+      li.appendChild(document.createTextNode(' '));
+      var btn = labButton(Channels.channelOf(pl.channel).label, 'wo-btn-ghost wo-channels-place', function () { showSiblingPlace(pl); });
+      btn.title = 'Show “' + pl.words + '”';
+      li.appendChild(btn);
+    });
+    return li;
+  }
+
+  /** What this draft shows in its channel's places (CM8): a LinkedIn post its fold, an email its inbox row. */
+  function renderSiblingPreview(doc) {
+    var ids = Channels.channelOf(channelOfDraft(doc)).previews;
+    var list = el('channelsPreview');
+    list.innerHTML = '';
+    list.classList.toggle('wo-hidden', !ids.length);
+    var body = bodyParagraphs(doc);
+    ChannelPreview.previews({
+      title: doc.title,
+      linkedin: body.map(function (p) { return p.text; }).join('\n\n'),
+      opening: ChannelPreview.opening(body),
+      brief: Brief.forChecks(doc.meta)
+    }).channels.filter(function (c) { return ids.indexOf(c.id) !== -1; })
+      .forEach(function (c) { list.appendChild(channelPreviewNode(c)); });
+  }
+
+  function renderChannelGroup(doc, group) {
+    var others = group.filter(function (d) { return d.id !== doc.id; });
+    var list = el('channelsSiblings');
+    list.innerHTML = '';
+    others.forEach(function (d) { list.appendChild(siblingItem(d)); });
+    var makers = el('channelsMake');
+    makers.innerHTML = '';
+    Channels.missing(group.length ? group : [doc]).forEach(function (c) {
+      makers.appendChild(labButton('+ ' + c.label, 'wo-btn-outline', function () { makeSibling(c.id); }));
+    });
+    var found = Channels.compare(group.map(function (d) {
+      return { id: d.id, channel: channelOfDraft(d), paragraphs: bodyParagraphs(d) };
+    }));
+    var questions = el('channelsQuestions');
+    questions.innerHTML = '';
+    found.forEach(function (f) { questions.appendChild(channelQuestion(f)); });
+    el('labChannelsCount').textContent = String(found.length);
+    el('labChannelsCount').classList.toggle('wo-hidden', !found.length);
+    el('channelsNote').textContent = others.length
+      ? 'Where these versions disagree on a figure, a claim or the call to action:' + (found.length ? '' : ' nowhere, so far.')
+      : 'Make a linked version for another channel, and the Lab asks where they disagree.';
+  }
+
+  /** The Channels section, only while the draft has the checks on and its kind offers channels. */
+  function renderChannels() {
+    var doc = activeDoc();
+    var meta = doc ? ensureDocMeta(doc) : {};
+    var on = Boolean(doc) && Brief.checksOn(meta) && Channels.offered(draftKind(doc), meta);
+    el('labChannels').classList.toggle('wo-hidden', !on);
+    if (!on) return;
+    el('channelsThisSelect').value = channelOfDraft(doc);
+    el('channelsLeaveBtn').classList.toggle('wo-hidden', !Channels.linkOf(meta));
+    renderChannelGroup(doc, draftSiblings(doc));
+    renderSiblingPreview(doc);
+  }
+
+  function wireChannels() {
+    var pick = el('channelsThisSelect');
+    [Channels.ORIGINAL].concat(Channels.CHANNELS).forEach(function (c) {
+      var option = document.createElement('option');
+      option.value = c.id;
+      option.textContent = c.label;
+      pick.appendChild(option);
+    });
+    pick.addEventListener('change', function () {
+      setDraftChannel(activeDoc(), pick.value);
+      renderChannels();
+    });
+    el('channelsLeaveBtn').addEventListener('click', leaveSiblings);
+  }
+
+  /*
    * The outline beside the page (writing help item 10, src/outline.js): each paragraph's job, its
    * flags and the author's one-line note. The on-page Spine view stays as it is (the owner's
    * decision); this panel sits beside it. Notes live in doc.meta.paragraphNotes, which sync
@@ -49046,6 +49487,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
     wireBrief();
     wirePlan();
+    wireChannels();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
