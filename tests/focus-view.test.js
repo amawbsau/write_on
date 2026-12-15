@@ -75,3 +75,20 @@ test('the toast on entering focus mode names Esc with a keyboard, and Leave focu
   assert.equal(Focus.enterToast(false), 'Focus mode: Esc leaves');
   assert.equal(Focus.enterToast(true), 'Focus mode: tap Leave focus × to leave');
 });
+
+// Slice U19 (the owner's decision of 15 December 2026): on a phone in Midnight blue, where the
+// leave button reads "Leave ×", the hint says so in the owner's words; other screens unchanged.
+test('on a phone in Midnight blue, the hint names "Leave ×"', function () {
+  assert.equal(Focus.enterToast(true, true), 'Focus mode: tap Leave × to leave focus');
+  assert.equal(Focus.enterToast(true, false), 'Focus mode: tap Leave focus × to leave');
+  assert.equal(Focus.enterToast(false, true), 'Focus mode: Esc leaves', 'with a keyboard, Esc as before');
+});
+
+// Slice U19: a tap on the phone's short count shows the full count, in words.
+test('the full count spells out words and characters, the draft\'s or the selection\'s', function () {
+  assert.equal(Focus.fullCount({ words: 162, chars: 942 }), '162 words, 942 characters');
+  assert.equal(Focus.fullCount({ words: 1, chars: 1 }), '1 word, 1 character');
+  assert.equal(Focus.fullCount({ words: 162, chars: 942 }, { words: 5, chars: 26 }), '5 words, 26 characters selected');
+  assert.equal(Focus.fullCount({ words: 9, chars: 40 }, { words: 0, chars: 0 }), '9 words, 40 characters');
+  assert.equal(Focus.fullCount({}), '0 words, 0 characters');
+});

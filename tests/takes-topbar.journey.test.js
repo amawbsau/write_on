@@ -433,7 +433,8 @@ test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave foc
     var toast = await s.page.evaluate(function () {
       return Array.prototype.map.call(document.querySelectorAll('.wo-toast'), function (t) { return t.textContent; }).join('|');
     });
-    assert.match(toast, /tap Leave focus × to leave/);
+    // Since U19 (the owner's wording, 15 December 2026) the hint names the phone's "Leave ×".
+    assert.match(toast, /tap Leave × to leave focus/);
     assert.doesNotMatch(toast, /Esc/);
     assert.deepEqual(s.errors, []);
   } finally {

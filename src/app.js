@@ -2772,6 +2772,23 @@
   /** A phone, where Midnight blue's count reads "162 w" (U18). */
   var FOCUS_PHONE_QUERY = '(max-width: 640px)';
 
+  /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
+  function midnightPhone() {
+    return document.documentElement.getAttribute('data-theme') === 'jason-midnight' &&
+      typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
+  }
+
+  /**
+   * A tap on the count: on a phone in Midnight blue it shows the full count (U19, the dots step the
+   * views there); elsewhere it steps the views, as since slice 16.
+   */
+  function onFocusCountTap() {
+    if (!midnightPhone()) return commandActions.viewModeNext();
+    var sel = window.getSelection ? window.getSelection() : null;
+    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
+    showToast(FocusView.fullCount(state.focusCount || {}, text ? { words: Core.countWords(text), chars: text.length } : null));
+  }
+
   /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
   function syncFocusCountTitle() {
     var count = el('minCountText');
@@ -11258,7 +11275,7 @@
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
     saveSettings();
     refreshStatsAndLabIndicators();
-    showToast(nextMinimal ? FocusView.enterToast(touchMode()) : 'Toolbar back');
+    showToast(nextMinimal ? FocusView.enterToast(touchMode(), midnightPhone()) : 'Toolbar back');
     return state.settings.chrome;
   }
 
@@ -13129,8 +13146,9 @@
    */
   function bindCommandButtons() {
     // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
-    // step through the view modes. It keeps its own text.
-    el('minCountText').addEventListener('click', commandActions.viewModeNext);
+    // step through the view modes. It keeps its own text. On a phone in Midnight blue a tap shows
+    // the full count instead (U19).
+    el('minCountText').addEventListener('click', onFocusCountTap);
     if (typeof window.matchMedia === 'function') {
       var countMq = window.matchMedia(FOCUS_PHONE_QUERY);
       if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
