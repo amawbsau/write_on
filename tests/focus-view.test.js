@@ -60,6 +60,15 @@ test('the count line reads the draft, or the selection while there is one', func
   assert.equal(Focus.countLine({}), '0 words 0 chars');
 });
 
+// Slice U18 (the owner's decision of 15 December 2026): on a phone the count reads "162 w", the
+// full line in its title and accessible name; a selection's words while there is one.
+test('the short count reads the words alone, the draft\'s or the selection\'s', function () {
+  assert.equal(Focus.shortCount({ words: 162, chars: 942 }), '162 w');
+  assert.equal(Focus.shortCount({ words: 162, chars: 942 }, { words: 5, chars: 26 }), '5 w');
+  assert.equal(Focus.shortCount({ words: 9, chars: 40 }, { words: 0, chars: 0 }), '9 w', 'an empty selection is no selection');
+  assert.equal(Focus.shortCount({}), '0 w');
+});
+
 // Slice U11a (the owner's decision of 13 December 2026): a touch screen has no Esc, so the toast
 // says how to leave by touch.
 test('the toast on entering focus mode names Esc with a keyboard, and Leave focus by touch', function () {

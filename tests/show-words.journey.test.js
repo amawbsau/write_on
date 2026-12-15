@@ -114,6 +114,11 @@ function lookAtMarks(page, words) {
       note: note ? { rect: rect(note), text: note.textContent, font: getComputedStyle(note).fontFamily, contrast: contrast(getComputedStyle(note).color, page) } : null,
       fillColour: fill ? getComputedStyle(fill).fill : null,
       textLeft: document.querySelector('#editorContainer .wo-editable').getBoundingClientRect().left,
+      gutterLeft: Array.prototype.reduce.call(document.querySelectorAll('#editorContainer .wo-block-gutter > *, #editorContainer .wo-list-marker'), function (left, part) {
+        var r = part.getBoundingClientRect();
+        return r.width > 0 ? Math.min(left, r.left) : left;
+      }, document.querySelector('#editorContainer .wo-editable').getBoundingClientRect().left),
+      bracketPaths: Array.prototype.map.call(box.querySelectorAll('.wo-shown-bracket'), function (p) { return p.getAttribute('d'); }),
       pulsed: document.querySelectorAll('.wo-block.is-pulse').length,
       scrollWidth: document.documentElement.scrollWidth,
       width: document.documentElement.clientWidth
@@ -148,6 +153,8 @@ test('at desktop width, in all five themes, Show me on a repeated opener draws B
       assert.equal(m.brackets.length, 1, where + 'one bracket');
       var b = m.brackets[0];
       assert.ok(b.right < m.textLeft, where + 'the bracket is left of the text');
+      assert.ok(/Q/.test(m.bracketPaths[0]) && !/C/.test(m.bracketPaths[0]), where + 'the margin notes\' wavy rule (U18): ' + m.bracketPaths[0]);
+      assert.ok(b.right <= m.gutterLeft - 6, where + 'the rule is clear of the handle, the takes counter and bullets: ' + b.right + ' vs ' + m.gutterLeft);
       assert.ok(b.top <= m.words[0].top + 1 && b.bottom >= m.words[1].bottom - 1, where + 'the bracket joins both lines');
       assert.equal(m.note.text, '“You…” twice');
       assert.match(m.note.font, /Caveat/, where + 'the note is in Caveat');

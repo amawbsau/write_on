@@ -179,8 +179,7 @@ test('the hand-drawn marks are SVG paths around, under, through or beside the wo
   var cross = Notes.cross(r, 1);
   var c = numbers(cross);
   assert.ok(c[0] <= 100 && c[2] >= 160 && c[1] > 50 && c[1] < 70, 'a line through the words: ' + cross);
-  var bracket = Notes.bracket(r);
-  assert.ok(Math.max.apply(null, numbers(bracket).filter(function (_, i) { return i % 2 === 0; })) < 100, 'left of the paragraph: ' + bracket);
+  assert.equal(Notes.bracket, undefined, 'the hooked bracket is gone: Show me draws the wavy rule too (U18)');
 });
 
 test('an arrow runs from the note to its words and ends in a head pointing at them', function () {

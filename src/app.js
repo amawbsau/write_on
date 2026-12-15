@@ -2755,7 +2755,22 @@
     var sel = window.getSelection ? window.getSelection() : null;
     var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
     var picked = text ? { words: Core.countWords(text), chars: text.length } : null;
-    el('minCountText').textContent = FocusView.countLine(state.focusCount || {}, picked);
+    var count = el('minCountText');
+    var line = FocusView.countLine(state.focusCount || {}, picked);
+    count.textContent = line;
+    count.setAttribute('aria-label', line);
+    count.setAttribute('data-short', FocusView.shortCount(state.focusCount || {}, picked));
+    syncFocusCountTitle();
+  }
+
+  /** A phone, where Midnight blue's count reads "162 w" (U18). */
+  var FOCUS_PHONE_QUERY = '(max-width: 640px)';
+
+  /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
+  function syncFocusCountTitle() {
+    var count = el('minCountText');
+    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
+    count.title = onPhone ? count.textContent : (count.getAttribute('data-view-title') || '');
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -8628,6 +8643,7 @@
    * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
    * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
    * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
+   * the bracket the margin notes' wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
    * A where it hasn't (the fill alone). An overlay: the text and what is stored are untouched. The
    * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
    * ------------------------------------------------------------------------*/
@@ -8721,13 +8737,16 @@
 
   /** The marked paragraphs on the page: each one's id, text left and occurrences' rects. */
   function shownWordsPlaces(shown, origin) {
-    return ShowWords.places(shown.finding).map(function (id) {
+    return ShowWords.places(shown.finding).map(function (id, index) {
       var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + id + '"] .wo-editable');
       if (!editable || !editable.getClientRects().length) return null;
       var box = editable.getBoundingClientRect();
       var rails = editable.closest('.wo-block').querySelectorAll('.wo-cadence-rail');
       var left = ShowWords.edge(box.left, Array.prototype.map.call(rails, function (r) { return r.getBoundingClientRect().left; }));
-      return { id: id, edge: left, left: left - origin.left, found: occurrenceRects(editable, shown.words, origin) };
+      return {
+        id: id, edge: left, left: left - origin.left, gutter: gutterLeft(editable, origin), seed: index,
+        found: occurrenceRects(editable, shown.words, origin)
+      };
     }).filter(function (p) { return p && p.found.length; });
   }
 
@@ -8742,18 +8761,21 @@
     svg.appendChild(rect);
   }
 
+  /** How far B's note ends left of the rule's line: the rule's wobble and lean, and 14 px clear. */
+  var SHOWN_NOTE_GAP = 22;
+
   /**
-   * B's note, right-aligned before the bracket at the shown paragraph's first marked line. It ends
-   * 36 px left of the text (the bracket's 6 and its own 30), so at its widest it starts at the
-   * page's edge (U8 follow-up: it was 2 px past it).
+   * B's note, right-aligned before the rule at the shown paragraph's first marked line, at its
+   * widest starting at the page's edge (U8 follow-up: it was 2 px past it); room is from the
+   * page's edge to the rule's line.
    */
   function shownWordsNote(box, text, span, room) {
     var note = document.createElement('p');
     note.className = 'wo-shown-note';
     note.textContent = text;
-    note.style.left = (span.left - 30) + 'px';
+    note.style.left = (span.left - SHOWN_NOTE_GAP) + 'px';
     note.style.top = (span.top - 4) + 'px';
-    note.style.maxWidth = Math.max(60, room - 36) + 'px';
+    note.style.maxWidth = Math.max(60, room - SHOWN_NOTE_GAP) + 'px';
     box.appendChild(note);
     return note;
   }
@@ -8787,13 +8809,14 @@
       rects.forEach(function (r) { svgRect(svg, r, 'wo-shown-fill'); });
       if (layout === 'A') return;
       rects.forEach(function (r, i) { svgPath(svg, MarginNotes.circle(r, i + 1), 'wo-shown-circle'); });
-      var span = ShowWords.span(rects, p.left - 6);
-      svgPath(svg, MarginNotes.bracket(span), 'wo-shown-bracket');
+      var span = ShowWords.span(rects, Math.min(p.gutter, p.left) - 8);
+      svgPath(svg, MarginNotes.rule(span, span.left, p.seed), 'wo-shown-bracket');
       p.span = span;
     });
     if (layout !== 'B') return true;
     // A note that can't fit in the margin isn't drawn off the page: the marks are A instead.
-    return noteOnPage(shownWordsNote(box, ShowWords.note(shown.words, count), current.span, room), pageLeft) || drawShownWords(true);
+    var noteRoom = origin.left + current.span.left - pageLeft;
+    return noteOnPage(shownWordsNote(box, ShowWords.note(shown.words, count), current.span, noteRoom), pageLeft) || drawShownWords(true);
   }
 
   /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */
@@ -11010,7 +11033,8 @@
     dots.setAttribute('data-mode', mode);
     dots.setAttribute('aria-label', title);
     dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
-    el('minCountText').title = title;
+    el('minCountText').setAttribute('data-view-title', title);
+    syncFocusCountTitle();
   }
 
   /**
@@ -12840,6 +12864,10 @@
     // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
     // step through the view modes. It keeps its own text.
     el('minCountText').addEventListener('click', commandActions.viewModeNext);
+    if (typeof window.matchMedia === 'function') {
+      var countMq = window.matchMedia(FOCUS_PHONE_QUERY);
+      if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
+    }
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
     });

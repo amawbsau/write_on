@@ -303,19 +303,13 @@
     return 'M' + pt(r.left - 3, mid + tilt) + ' L' + pt(r.right + 3, mid - tilt);
   }
 
-  /** A bracket in the margin left of a paragraph. */
-  function bracket(r) {
-    var x = r.left - 16;
-    return 'M' + pt(x + 7, r.top) + ' C' + pt(x, r.top) + ' ' + pt(x, r.top + 2) + ' ' + pt(x, r.top + 10) +
-      ' L' + pt(x, r.bottom - 10) + ' C' + pt(x, r.bottom - 2) + ' ' + pt(x, r.bottom) + ' ' + pt(x + 7, r.bottom);
-  }
-
   /** How far a paragraph's rule wobbles either side of its line, in px. */
   var WOBBLE = 1.2;
 
   /**
-   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A): a gently wavy rule down its
-   * height, leaning a touch, with no hooks, never right of x (8 px left of the gutter's contents).
+   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A), and Show me's (U18): a gently
+   * wavy rule down its height, leaning a touch, with no hooks, never right of x (8 px left of the
+   * gutter's contents).
    */
   function rule(r, x, seed) {
     var lean = 2 + (seed % 2);
@@ -363,7 +357,6 @@
     rule: rule,
     wavy: wavy,
     cross: cross,
-    bracket: bracket,
     arrow: arrow
   };
 

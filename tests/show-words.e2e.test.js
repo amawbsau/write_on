@@ -67,6 +67,8 @@ test('with room left of the text, a repeated opener is filled, circled, brackete
   assert.equal(count(ctx, '.wo-shown-fill'), 2, 'a fill each “You”');
   assert.equal(count(ctx, '.wo-shown-circle'), 2, 'a circle each');
   assert.equal(count(ctx, '.wo-shown-bracket'), 1, 'one bracket for the paragraph');
+  var d = box(ctx).querySelector('.wo-shown-bracket').getAttribute('d');
+  assert.ok(/Q/.test(d) && !/C/.test(d), 'the margin notes\' wavy rule, not the hooked bracket (U18): ' + d);
   assert.equal(box(ctx).querySelector('.wo-shown-note').textContent, '“You…” twice');
   assert.equal(box(ctx).getAttribute('aria-hidden'), 'true');
   assert.equal(pulsed(ctx), 0, 'the words are marked instead of the paragraph');
