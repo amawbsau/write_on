@@ -9225,6 +9225,35 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
   }
 }
 
+/* U17: the same rule for the top row. The view dots and M↓ (68 px wide) keep 24 px clear of
+ * "Leave focus ×" (whose left edge is 164.5 px in from the right), so on an iPad upright they move
+ * left of it rather than under it. With Overflow or the Lab open, "Leave focus ×" moves in by the
+ * sidebar's width, staying left of the keyboard as it does without one, and the dots and M↓ with
+ * it; in the desktop app, where the window controls hold the row's end in flow, the row's margin
+ * does the same below 961 px (from 961 px the page narrows beside the sidebar). */
+@media (min-width: 641px) {
+  html[data-theme="jason-midnight"] .wo-mid-views {
+    left: min(740px, calc(100vw - 256.5px));
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-mid-views,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-mid-views {
+    left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 256.5px));
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+    right: calc(var(--wo-mid-sidebar) + 60px);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 960px) {
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right {
+    margin-right: calc(var(--wo-mid-sidebar) + 46px);
+  }
+}
+
 html[data-theme="jason-midnight"] .wo-alt-tab {
   margin-right: 10px;
 }
