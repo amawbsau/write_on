@@ -31,6 +31,8 @@ var createGoals = require('./lib/goals.js').createGoals;
 var goalsRoutes = require('./lib/goals-routes.js').goalsRoutes;
 var createWritingLogs = require('./lib/writing-logs.js').createWritingLogs;
 var writingLogsRoutes = require('./lib/writing-logs-routes.js').writingLogsRoutes;
+var createPages = require('./lib/pages.js').createPages;
+var pagesRoutes = require('./lib/pages-routes.js').pagesRoutes;
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
@@ -46,6 +48,8 @@ var AI_CHOICE_LIMIT = { max: 30, windowMs: 60000 };
 var GOALS_LIMIT = { max: 30, windowMs: 60000 };
 // Each device's writing log kept with the account, per person: thirty saves a minute.
 var WRITING_LOG_LIMIT = { max: 30, windowMs: 60000 };
+// Claiming an @name, publishing and unpublishing pages, per person: thirty a minute.
+var PAGES_LIMIT = { max: 30, windowMs: 60000 };
 // PDF from LaTeX, per person: six compiles a minute; each may take a CPU for thirty seconds.
 var PDF_LIMIT = { max: 6, windowMs: 60000 };
 
@@ -57,6 +61,7 @@ function combine(tables) {
   }, {});
 }
 
+/** The routes, and the prefix routes (the public pages, given only the pages store). */
 function routesFor(config, store, log, opts) {
   var limits = Object.assign({}, LIMITS, opts.limits);
   var sessions = createSessions({ db: store });
@@ -68,7 +73,8 @@ function routesFor(config, store, log, opts) {
   var writingLogs = createWritingLogs({ db: store, keys: draftKeys });
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
-  return combine([authRoutes({
+  var pages = pagesRoutes({ pages: createPages({ db: store }), sessions: sessions, limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
+  var routes = combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover) },
@@ -82,7 +88,8 @@ function routesFor(config, store, log, opts) {
   aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
     limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) }),
-  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf || PDF_LIMIT) })]);
+  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf || PDF_LIMIT) }), pages.routes]);
+  return { routes: routes, prefixes: pages.prefixes };
 }
 
 function sealedWith(keys) {
@@ -97,7 +104,7 @@ async function start(env, options) {
   var page = await fs.promises.readFile(config.page);
   var store = db.openDatabase(db.databaseFile(config));
   var routes = routesFor(config, store, log, opts);
-  var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
+  var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes.routes, prefixes: routes.prefixes }));
   await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
   var port = server.address().port;
   log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', version: version });
@@ -127,4 +134,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT, AI_CHOICE_LIMIT: AI_CHOICE_LIMIT, GOALS_LIMIT: GOALS_LIMIT, WRITING_LOG_LIMIT: WRITING_LOG_LIMIT, PDF_LIMIT: PDF_LIMIT };
+module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT, AI_CHOICE_LIMIT: AI_CHOICE_LIMIT, GOALS_LIMIT: GOALS_LIMIT, WRITING_LOG_LIMIT: WRITING_LOG_LIMIT, PAGES_LIMIT: PAGES_LIMIT, PDF_LIMIT: PDF_LIMIT };

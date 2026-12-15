@@ -65,7 +65,14 @@ var V7_WRITING_LOGS = [
   'CREATE INDEX writing_logs_key ON writing_logs (key_id)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS];
+// Published pages (pages.js, ADR 0023): each person's @name, and their pages, public by their own
+// act so kept unsealed and ready to serve; a gone page keeps its address and no HTML. Deleted with the person.
+var V8_PAGES = [
+  'CREATE TABLE handles (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, handle TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)',
+  'CREATE TABLE pages (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, handle TEXT NOT NULL, slug TEXT NOT NULL, draft_id TEXT NOT NULL, title TEXT NOT NULL, html TEXT NOT NULL, hide_from_search INTEGER NOT NULL, published_at INTEGER, updated_at INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY (user_id, draft_id), UNIQUE (handle, slug))'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

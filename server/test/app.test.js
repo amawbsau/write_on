@@ -249,3 +249,26 @@ test('an error with a wait says when to come back; one with no text of its own s
   assert.equal(res.headers['retry-after'], '7');
   assert.equal(res.body, 'too_many_requests');
 });
+
+test('a prefix route answers paths under it that no route has; an exact route still wins', function () {
+  var app = createApp({
+    config: { origin: 'https://keepwriti.ng' }, page: PAGE, version: '0.1.0', log: { info: function () {}, error: function () {} },
+    routes: { '/@exact': { GET: function () { return { json: { exact: true } }; } } },
+    prefixes: { '/@': { GET: function (req) { return { json: { prefixed: req.url } }; } } }
+  });
+  var under = fakeResponse();
+  app({ method: 'GET', url: '/@ada/page', headers: {} }, under);
+  assert.deepEqual(JSON.parse(under.body), { prefixed: '/@ada/page' });
+  var exact = fakeResponse();
+  app({ method: 'GET', url: '/@exact', headers: {} }, exact);
+  assert.deepEqual(JSON.parse(exact.body), { exact: true });
+  var outside = fakeResponse();
+  app({ method: 'GET', url: '/ada/page', headers: {} }, outside);
+  assert.equal(outside.statusCode, 404);
+  var gone = fakeResponse();
+  var HttpError = require('../lib/http.js').HttpError;
+  createApp({ config: { origin: 'https://keepwriti.ng' }, page: PAGE, version: '0.1.0', log: { info: function () {}, error: function () {} },
+    prefixes: { '/@': { GET: function () { throw new HttpError(410, 'gone'); } } } })({ method: 'GET', url: '/@a/b', headers: {} }, gone);
+  assert.equal(gone.statusCode, 410);
+  assert.equal(gone.body, 'Gone');
+});

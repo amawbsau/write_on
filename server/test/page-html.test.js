@@ -1,0 +1,120 @@
+'use strict';
+
+// A published page's HTML (issue #158, PP1; docs/adr/0023): what the page's renderer makes is kept
+// as it is; anything else is dropped or shown as text, so no script can come through. The "security:"
+// tests feed it hostile input.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var pageHtml = require('../lib/page-html.js');
+
+var clean = pageHtml.sanitise;
+
+test('the renderer\'s own output is kept as it is', function () {
+  var made = [
+    '<h1>A title</h1>',
+    '<h2>Part</h2><h3>Sub</h3>',
+    '<p>Plain, <em>em</em>, <strong>strong</strong>, <strong><em>both</em></strong>, <code>x</code>, <s>gone</s>.</p>',
+    '<p>A side note<label for="sn-1" class="margin-toggle sidenote-number"></label><input type="checkbox" id="sn-1" class="margin-toggle"/><span class="sidenote">its words</span> and a margin note<label for="mn-2" class="margin-toggle">&#8853;</label><input type="checkbox" id="mn-2" class="margin-toggle"/><span class="marginnote">aside</span>.</p>',
+    '<p><span class="newthought">New thought</span> begins.</p>',
+    '<div class="fullwidth">',
+    '<p>Wide <span class="inline-note">(inline)</span></p>',
+    '</div>',
+    '<blockquote><p>Quoted</p></blockquote>',
+    '<ul>\n<li>one</li>\n<li>two<ol start="3"><li>three</li></ol></li>\n</ul>',
+    '<pre><code class="language-js">if (a &lt; b &amp;&amp; c) {}</code></pre>',
+    '<hr />',
+    '<p><a href="https://example.com/a?b=1&amp;c=2">a link</a>, <a href="mailto:me@example.com">mail</a>, <a href="#top">here</a>.</p>',
+    '<p><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mfrac><mn>1</mn><mi>y</mi></mfrac></mrow><annotation encoding="application/x-tex">x^2+\\frac{1}{y}</annotation></semantics></math></span></p>',
+    '<p>&ldquo;Quotes&rdquo; &amp; &#169; &#x2014; and café.</p>'
+  ].join('\n');
+  assert.equal(clean(made), made.replace('<hr />', '<hr/>'));
+});
+
+test('security: script, style and frames never come through: the tags go, their text stays as text', function () {
+  var out = clean('<p>a</p><script>alert(1)</script><style>p{}</style><iframe src="x"></iframe><object data="x"></object><embed src="x"><svg onload="x()"><circle/></svg>');
+  assert.doesNotMatch(out, /<script|<style|<iframe|<object|<embed|<svg|<circle/i);
+  assert.match(out, /^<p>a<\/p>/);
+  assert.equal(out.indexOf('<', 8), -1, 'no other tag at all');
+});
+
+test('security: event handlers, style and unknown attributes are dropped', function () {
+  var out = clean('<p onclick="x()" style="color:red" data-x="1" class="a">t</p><a href="https://e.x" onmouseover="y()" target="_blank">l</a><span ONCLICK=z() class="sidenote">s</span>');
+  assert.equal(out, '<p>t</p><a href="https://e.x">l</a><span class="sidenote">s</span>');
+});
+
+test('security: only http, https, mailto and fragment links keep their address', function () {
+  var bad = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java&#115;cript:alert(1)', 'javascript&#58;alert(1)', '&#106;avascript:x', ' javascript:x', 'data:text/html,<script>', 'vbscript:x', '//evil.example/x', 'file:///etc/passwd', 'jav\tascript:x'];
+  bad.forEach(function (href) {
+    var out = clean('<a href="' + href.replace(/"/g, '&quot;').replace(/</g, '&lt;') + '">x</a>');
+    assert.equal(out, '<a>x</a>', href);
+  });
+  assert.equal(clean('<a href="HTTPS://e.x/p">x</a>'), '<a href="HTTPS://e.x/p">x</a>');
+});
+
+test('security: images are left out until PP2 copies them', function () {
+  assert.equal(clean('<p>a<img src="data:image/png;base64,AAAA" alt="x" onerror="y()" />b</p>'), '<p>ab</p>');
+  assert.equal(clean('<figure><img src="https://e.x/i.png"><figcaption>c</figcaption></figure>'), 'c');
+});
+
+test('security: attribute values are checked and re-escaped', function () {
+  assert.equal(clean('<span class="sidenote&quot; onclick=&quot;x()">s</span>'), '<span>s</span>');
+  assert.equal(clean('<input type="text" id="sn-1" class="margin-toggle"/>'), '');
+  assert.equal(clean('<input type="checkbox" id="x y" class="margin-toggle" checked/>'), '<input type="checkbox" class="margin-toggle"/>');
+  assert.equal(clean('<label for="sn-1&quot;&gt;">x</label>'), '<label>x</label>');
+  assert.equal(clean('<ol start="3x"><li>a</li></ol>'), '<ol><li>a</li></ol>');
+  assert.equal(clean('<a href="https://e.x/&quot;onclick=&quot;x">l</a>'), '<a href="https://e.x/&quot;onclick=&quot;x">l</a>');
+  assert.equal(clean('<math xmlns="http://evil.example" display="inline"><mi mathvariant="bold" href="javascript:x">x</mi></math>'), '<math display="inline"><mi mathvariant="bold">x</mi></math>');
+});
+
+test('security: stray markup is shown as text, never as a tag', function () {
+  assert.equal(clean('a < b > c'), 'a &lt; b &gt; c');
+  assert.equal(clean('<!-- hidden --><p>x</p>'), '&lt;!-- hidden --&gt;<p>x</p>');
+  assert.equal(clean('<p>x</p><![CDATA[<script>]]>'), '<p>x</p>&lt;![CDATA[]]&gt;');
+  assert.equal(clean('<p/onclick=x()>t</p>'), '&lt;p/onclick=x()&gt;t');
+  assert.equal(clean('<p\nonclick="x">t</p>'), '<p>t</p>');
+  assert.equal(clean('<scr<script>ipt>'), '&lt;scr' + 'ipt&gt;');
+  assert.equal(clean('&bogus; &amp &#xZZ; &#0;'), '&bogus; &amp;amp &amp;#xZZ; &#0;');
+});
+
+test('unclosed elements are closed and stray closing tags dropped', function () {
+  assert.equal(clean('<div class="fullwidth"><p>open'), '<div class="fullwidth"><p>open</p></div>');
+  assert.equal(clean('</div></article></body><p>x</p></p>'), '<p>x</p>');
+  assert.equal(clean('<p><em>a</p>b'), '<p><em>a</em></p>b');
+  assert.equal(clean('<em>a<p>b</em>c'), '<em>a<p>b</p></em>c');
+  assert.equal(clean('<div><p><div>x'), '<div><p><div>x</div></p></div>');
+});
+
+test('the page around a fragment: title escaped, theme switch, no script, the stylesheet\'s hash in the policy', function () {
+  var page = pageHtml.page({ title: 'Tom & <Jerry>', html: '<p>Body</p>', handle: 'ada', publishedAt: Date.UTC(2026, 11, 15), updatedAt: Date.UTC(2026, 11, 15) });
+  assert.match(page, /^<!DOCTYPE html>/);
+  assert.match(page, /<title>Tom &amp; &lt;Jerry&gt;<\/title>/);
+  assert.match(page, /<article>\n<p>Body<\/p>\n<\/article>/);
+  assert.match(page, /@ada/);
+  assert.match(page, /15 December 2026/);
+  assert.match(page, /name="wo-theme"[^>]*value="system"[^>]*checked/);
+  assert.match(page, /value="light"/);
+  assert.match(page, /value="dark"/);
+  assert.doesNotMatch(page, /<script|https?:\/\//);
+  assert.deepEqual(page.match(/<link[^>]*>/g), ['<link rel="icon" href="data:," />'], 'only its own empty icon: no favicon is asked for');
+  var css = /<style>([\s\S]*?)<\/style>/.exec(page)[1];
+  var hash = require('node:crypto').createHash('sha256').update(css).digest('base64');
+  assert.match(pageHtml.CSP, new RegExp("style-src 'sha256-" + hash.replace(/[+/]/g, '\\$&') + "'"));
+  assert.match(css, /prefers-color-scheme: ?dark/);
+  assert.match(css, /\.sidenote/);
+  assert.doesNotMatch(css, /@import|url\(/);
+});
+
+test('a page republished later says when it was updated', function () {
+  var page = pageHtml.page({ title: 'T', html: '', handle: 'ada', publishedAt: Date.UTC(2026, 11, 1), updatedAt: Date.UTC(2026, 11, 15) });
+  assert.match(page, /1 December 2026/);
+  assert.match(page, /updated 15 December 2026/);
+});
+
+test('the policy allows no script, no connection and no framing', function () {
+  var csp = pageHtml.CSP;
+  assert.match(csp, /^default-src 'none'/);
+  assert.doesNotMatch(csp, /script-src|connect-src|unsafe/);
+  ["img-src 'self'", "font-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", 'sandbox'].forEach(function (part) {
+    assert.ok(csp.indexOf(part) !== -1, part);
+  });
+});

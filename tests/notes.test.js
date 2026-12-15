@@ -215,6 +215,17 @@ test('HTML export shows side notes, margin notes, new thoughts and full-width bl
   assert.match(Notes.html(Core.parseWorkingMarkdown('Just words.'), Core, Publish.renderHtmlRuns), /<title>Untitled<\/title>/);
 });
 
+test('the article alone, as a published page takes it: its title and the body the HTML export wraps', function () {
+  var doc = Core.parseWorkingMarkdown('# Margins & more\n\n' + NOTED_FILE.split('\n').slice(2).join('\n'));
+  var article = Notes.article(doc, Core, Publish.renderHtmlRuns);
+  assert.equal(article.title, 'Margins & more');
+  assert.match(article.html, /^<h1>Margins &amp; more<\/h1>/);
+  assert.match(article.html, /<span class="sidenote">/);
+  assert.doesNotMatch(article.html, /<html|<head|<style|<article/);
+  assert.ok(Notes.html(doc, Core, Publish.renderHtmlRuns).indexOf('<article>\n' + article.html + '\n</article>') !== -1);
+  assert.equal(Notes.article(Core.parseWorkingMarkdown('Just words.'), Core, Publish.renderHtmlRuns).title, '');
+});
+
 test('Word export turns notes into real footnotes, and leaves a draft without notes as it was', function () {
   var footnotes = [];
   var runs = Notes.docxRuns('a^[b]c[Then]{.newthought}[m]{.marginnote}', function (t) { return '<r>' + t + '</r>'; }, footnotes);

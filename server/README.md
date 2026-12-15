@@ -411,6 +411,33 @@ JPEG through the built images, refuses a zip-slip archive, and tries `\write18`,
 real tests locally: `apt-get install texlive-latex-base texlive-latex-recommended
 texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal`.
 
+## Published pages
+
+A signed-in writer publishes a draft as a public, read-only page (issue #158, PP1;
+[ADR 0023](../docs/adr/0023-published-pages-are-sanitised-html-served-with-no-script.md)). The page
+renders the article as the HTML-with-margin-notes export does and sends it; the server rebuilds it
+from an allowlist of what that renderer makes (`lib/page-html.js`: no script, style, frame, form,
+event handler, image or `javascript:` link survives) and keeps it, unsealed because it is public by
+the writer's own act, until they unpublish. The API needs a session and reaches only the person's
+own @name and pages; changes are thirty a minute per person (429 `too_many_requests`).
+
+| Route | Body | Gives |
+|---|---|---|
+| `GET /api/pages` | | `{ handle, pages }`: the @name (`null` until claimed) and each page, latest first |
+| `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken`, `handle_set` (changing it is PP2) |
+| `POST /api/pages` | `{ draftId, title, slug, html }` | 201 `{ page }` the first time, 200 `{ page }` again (same address, new content); 409 `no_handle`; 400 `bad_page`; 413 over 1.5 MiB |
+| `DELETE /api/pages/page?draftId=` | | `{ page }` with `state: 'gone'`: its title and HTML deleted, its address kept |
+| `GET /@handle/slug` | | The page, with no session read or cookie set; 410 once unpublished; 404 otherwise |
+
+A page is `{ draftId, slug, path, title, state, publishedAt, updatedAt }`. One page per draft: a
+draft's first publish takes `slug` (or `slug-2`, `slug-3`… if taken under the @name), and every
+later publish keeps it. The public page has its own Content-Security-Policy, `default-src 'none'`,
+its one inline stylesheet allowed by hash, `sandbox`, no script; it follows the reader's light or
+dark setting, with a three-way switch that needs no script. `@handle` alone is 404 until the index
+(PP3). Handles and pages are deleted with the account. Tests named `security: ...` in
+`test/page-html.test.js` and `test/pages-routes.test.js` hold the allowlist, the policy and that no
+one publishes, lists or unpublishes as another.
+
 ## Encryption at rest
 
 Each version's title and text, and each person's shelves, are sealed with AES-256-GCM (`lib/encryption.js`) under a key from
@@ -470,7 +497,7 @@ id it needs (never a key).
 |---|---|
 | `main.js` | Starts the server from the environment; stops cleanly on SIGTERM and SIGINT |
 | `lib/config.js` | The settings, checked |
-| `lib/app.js` | The request handler: the routes, the error responses, the request log |
+| `lib/app.js` | The request handler: the routes and prefix routes, the error responses, the request log |
 | `lib/headers.js` | The security headers on every response |
 | `lib/log.js` | JSON logging with secrets redacted |
 | `lib/http.js` | Errors with an HTTP status, the JSON body reader (64 KiB), the client's address |
@@ -489,6 +516,7 @@ id it needs (never a key).
 | `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
 | `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
 | `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
+| `lib/pages.js`, `lib/pages-routes.js`, `lib/page-html.js` | Published pages: @names and pages; their API and the public `/@name/slug`; the allowlist and the page around it |
 | `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |
