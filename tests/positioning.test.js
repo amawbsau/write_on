@@ -32,9 +32,13 @@ test('a card becomes a list of { kind, text } and back, blanks left out', functi
   ]);
   assert.deepEqual(Positioning.card(list), {
     who: CARD.who, problem: CARD.problem, different: CARD.different,
-    proofs: ['40 homes tested', 'PHPP certified'], use: ['measured', 'comfort'], avoid: ['eco', 'cutting-edge']
+    proofs: ['40 homes tested', 'PHPP certified'], use: ['measured', 'comfort'], avoid: ['eco', 'cutting-edge'],
+    word: '', firstIn: '', rung: '', givenUp: '', rivalWords: [], ladders: []
   });
-  assert.deepEqual(Positioning.card(null), { who: '', problem: '', different: '', proofs: [], use: [], avoid: [] });
+  assert.deepEqual(Positioning.card(null), {
+    who: '', problem: '', different: '', proofs: [], use: [], avoid: [],
+    word: '', firstIn: '', rung: '', givenUp: '', rivalWords: [], ladders: []
+  });
 });
 
 test('the stored list is tidied: known kinds only, one who, problem and difference, three proofs, each word once', function () {
@@ -102,4 +106,65 @@ test('a piece that uses none of the card\'s words, nor who it serves, is asked o
   assert.deepEqual(Positioning.check(paras([long]), Positioning.fromCard({ avoid: ['eco'] })), [], 'a card with no words to use asks nothing about drift');
   assert.deepEqual(Positioning.check(paras([long]), []), []);
   assert.deepEqual(Positioning.check(null, list), []);
+});
+
+// The card read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0027): four more
+// fields (the word to own, the field you could be first in, the rung you're on, what you've given
+// up), the words rivals hold, and the reader's ladders, all entries of the same list.
+var LAWS_CARD = {
+  word: ' measured ', firstIn: 'homes checked a year after handover', rung: 'third, behind two larger practices',
+  givenUp: 'SAP-only jobs', rivalWords: ['certified', 'Certified', 'fast'],
+  ladders: [
+    { field: 'Passivhaus consultants, Wales', rivals: ['Hafod Building Physics', ' Tyddyn Energy ', ''], you: 2 },
+    { field: '', rivals: ['x'], you: 0 }
+  ]
+};
+
+test('the laws\' fields, rivals\' words and ladders are entries of the card\'s list, and come back as the card', function () {
+  var list = Positioning.fromCard(LAWS_CARD);
+  assert.deepEqual(list, [
+    { kind: 'word', text: 'measured' },
+    { kind: 'firstIn', text: 'homes checked a year after handover' },
+    { kind: 'rung', text: 'third, behind two larger practices' },
+    { kind: 'givenUp', text: 'SAP-only jobs' },
+    { kind: 'rivalWord', text: 'certified' },
+    { kind: 'rivalWord', text: 'fast' },
+    { kind: 'ladder', text: 'Passivhaus consultants, Wales', rungs: 'Hafod Building Physics\nTyddyn Energy', you: 2 }
+  ]);
+  var c = Positioning.card(list);
+  assert.equal(c.word, 'measured');
+  assert.equal(c.firstIn, 'homes checked a year after handover');
+  assert.equal(c.rung, 'third, behind two larger practices');
+  assert.equal(c.givenUp, 'SAP-only jobs');
+  assert.deepEqual(c.rivalWords, ['certified', 'fast']);
+  assert.deepEqual(c.ladders, [{ field: 'Passivhaus consultants, Wales', rivals: ['Hafod Building Physics', 'Tyddyn Energy'], you: 2 }]);
+  var empty = Positioning.card([]);
+  assert.deepEqual([empty.word, empty.firstIn, empty.rung, empty.givenUp, empty.rivalWords, empty.ladders], ['', '', '', '', [], []]);
+});
+
+test('a ladder is tidied: each rival once, seven at most, your rung within it, five ladders at most, each field once', function () {
+  var eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  var list = Positioning.list([
+    { kind: 'ladder', text: 'one', rungs: 'A\na\n\nB', you: 9 },
+    { kind: 'ladder', text: 'One', rungs: 'C', you: 0 },
+    { kind: 'ladder', text: 'two', rungs: eight.join('\n'), you: -1 },
+    { kind: 'ladder', text: 'three', rungs: 5, you: 'x' },
+    { kind: 'ladder', text: 'four' }, { kind: 'ladder', text: 'five' }, { kind: 'ladder', text: 'six' }
+  ]);
+  assert.deepEqual(list, [
+    { kind: 'ladder', text: 'one', rungs: 'A\nB', you: 2 },
+    { kind: 'ladder', text: 'two', rungs: eight.slice(0, 7).join('\n'), you: 0 },
+    { kind: 'ladder', text: 'three', rungs: '', you: 0 },
+    { kind: 'ladder', text: 'four', rungs: '', you: 0 },
+    { kind: 'ladder', text: 'five', rungs: '', you: 0 }
+  ]);
+});
+
+test('the ladders can be replaced in the list, leaving every other entry as it was', function () {
+  var list = Positioning.fromCard(Object.assign({}, CARD, LAWS_CARD));
+  var next = Positioning.withLadders(list, [{ field: 'Retrofit assessors', rivals: [], you: 0 }]);
+  assert.deepEqual(next.filter(function (e) { return e.kind !== 'ladder'; }), list.filter(function (e) { return e.kind !== 'ladder'; }));
+  assert.deepEqual(Positioning.card(next).ladders, [{ field: 'Retrofit assessors', rivals: [], you: 0 }]);
+  assert.deepEqual(Positioning.withLadders(null, null), []);
+  assert.equal(Positioning.isEmpty(next), false);
 });

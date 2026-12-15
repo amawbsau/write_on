@@ -9038,6 +9038,159 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   justify-self: start;
 }
 
+/* The card read through the laws and the reader's ladder (issue #166, ML2; src/positioning-laws.js,
+   src/ladder.js): each field's law in a quiet line, the card's questions and the ladders in the
+   margin notes' hand and pen (Caveat, the pen the author picked for them), each tagged with its law. */
+.wo-positioning-laws {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--wo-rule, currentColor);
+  min-width: 0;
+}
+
+.wo-positioning-laws legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.wo-law-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-law-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.wo-law-asks,
+.wo-ladder-asks {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  color: var(--wo-pen);
+  font: 21px/1.1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-law-asks li,
+.wo-ladder-asks li {
+  margin-bottom: 6px;
+}
+
+.wo-law-source {
+  display: block;
+  font-size: 17px;
+  color: var(--wo-hand-source);
+}
+
+.wo-ladders h3 {
+  margin: 14px 0 2px;
+  font-size: 15px;
+}
+
+.wo-ladder {
+  margin: 10px 0 14px;
+}
+
+.wo-ladder-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wo-ladder-field {
+  margin: 0;
+  font: 22px/1.1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-ladder-drawing {
+  position: relative;
+  max-width: 380px;
+  color: var(--wo-pen);
+}
+
+.wo-ladder-drawing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wo-ladder-drawing path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.wo-ladder-rungs {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 12px 18px;
+}
+
+.wo-ladder-rung {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  box-sizing: border-box;
+  touch-action: none;
+}
+
+.wo-ladder-rung.is-dragging {
+  opacity: 0.55;
+}
+
+.wo-ladder-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--wo-ink);
+  cursor: grab;
+  font: 22px/1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+.wo-ladder-rung.is-you .wo-ladder-name {
+  color: var(--wo-pen);
+  text-decoration: underline wavy;
+  text-underline-offset: 4px;
+}
+
+.wo-ladder-rung .wo-btn {
+  min-width: 28px;
+  padding: 0 4px;
+}
+
+.wo-ladder-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-ladder-add input {
+  flex: 1;
+  min-width: 0;
+}
+
 .wo-shelf-form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -11349,10 +11502,44 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <input id="positioningUse" class="wo-setting-textarea" type="text" autocomplete="off" />
               <label for="positioningAvoid">Words you avoid, with commas between</label>
               <input id="positioningAvoid" class="wo-setting-textarea" type="text" autocomplete="off" />
+              <!-- Read through the laws (issue #166, ML2, option L4; src/positioning-laws.js): each field with its law's question -->
+              <fieldset id="positioningLaws" class="wo-positioning-laws">
+                <legend>Through the laws of positioning <span class="wo-ideas-small">(after Ries &amp; Trout)</span></legend>
+                <label for="positioningWord">The word you want to own</label>
+                <p class="wo-law-hint" data-law-field="word"></p>
+                <input id="positioningWord" class="wo-setting-textarea" type="text" maxlength="60" autocomplete="off" />
+                <div id="positioningWordSuggest" class="wo-law-suggest wo-hidden" aria-label="Words from your problem log"></div>
+                <label for="positioningFirstIn">The field you could be first in</label>
+                <p class="wo-law-hint" data-law-field="firstIn"></p>
+                <input id="positioningFirstIn" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+                <label for="positioningRung">The rung you’re on now</label>
+                <p class="wo-law-hint" data-law-field="rung"></p>
+                <input id="positioningRung" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+                <label for="positioningGivenUp">What you’ve given up</label>
+                <p class="wo-law-hint" data-law-field="givenUp"></p>
+                <input id="positioningGivenUp" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+                <label for="positioningRivalWords">Words rivals already hold, with commas between</label>
+                <p class="wo-law-hint" data-law-field="rivalWords"></p>
+                <input id="positioningRivalWords" class="wo-setting-textarea" type="text" autocomplete="off" />
+              </fieldset>
               <div class="wo-shelf-form-actions">
                 <button id="positioningSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep the card</button>
               </div>
             </form>
+            <ul id="positioningAsks" class="wo-law-asks" aria-label="The card’s questions, after Ries &amp; Trout"></ul>
+            <!-- The reader's ladder (issue #166, ML2, option L7; src/ladder.js): kept on the card, drawn by hand -->
+            <section id="positioningLadders" class="wo-ladders" aria-labelledby="positioningLaddersHeading">
+              <h3 id="positioningLaddersHeading">The reader’s ladder</h3>
+              <p class="wo-ideas-small">How buyers rank the names in each field you compete in. Drag a name up or down, or use its arrows.</p>
+              <div id="ladderList"></div>
+              <form id="ladderForm" class="wo-shelf-form">
+                <label for="ladderField">A field you compete in</label>
+                <input id="ladderField" class="wo-setting-textarea" type="text" maxlength="60" autocomplete="off" placeholder="Passivhaus consultants in Wales" />
+                <div class="wo-shelf-form-actions">
+                  <button id="ladderAddBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Draw a ladder</button>
+                </div>
+              </form>
+            </section>
           </section>
         </div>
       </div>
@@ -26290,6 +26477,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  * blank fields are filled); a draft with the checks on that uses a word the card avoids, or drifts
  * from it (uses none of its words and doesn't name who it serves), gets a quiet question. Nothing
  * is rewritten. Pure: src/app.js draws the card and stores what the author keeps.
+ *
+ * Read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0027): the same list also
+ * holds the word you want to own, the field you could be first in, the rung you're on now, what
+ * you've given up, the words rivals hold, and the reader's ladders, each a { kind: 'ladder', text:
+ * the field, rungs: the rivals' names top first, one a line, you: your rung, 0 the top }.
  */
 (function (root) {
   'use strict';
@@ -26298,10 +26490,17 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var MAX_WORD = 60;
   var MAX_WORDS = 20;
   var MAX_PROOFS = 3;
+  var MAX_LADDERS = 5;
+  var MAX_RIVALS = 7;
 
   /** The kinds of entry, and how many of each a card keeps. */
-  var KINDS = { who: 1, problem: 1, different: 1, proof: MAX_PROOFS, use: MAX_WORDS, avoid: MAX_WORDS };
-  var ORDER = ['who', 'problem', 'different', 'proof', 'use', 'avoid'];
+  var KINDS = {
+    who: 1, problem: 1, different: 1, proof: MAX_PROOFS, use: MAX_WORDS, avoid: MAX_WORDS,
+    word: 1, firstIn: 1, rung: 1, givenUp: 1, rivalWord: MAX_WORDS, ladder: MAX_LADDERS
+  };
+  var ORDER = ['who', 'problem', 'different', 'proof', 'use', 'avoid', 'word', 'firstIn', 'rung', 'givenUp', 'rivalWord', 'ladder'];
+  /** The kinds that hold a word or short phrase, not a sentence. */
+  var SHORT = { use: true, avoid: true, word: true, rivalWord: true, ladder: true };
 
   /** The fewest words a piece needs before it is asked whether it has drifted from the card. */
   var DRIFT_WORDS = 40;
@@ -26318,10 +26517,32 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return Object.prototype.hasOwnProperty.call(obj, key);
   }
 
+  /** A ladder's rivals' names, top first: each once whatever its case, seven at most. */
+  function rivalsOf(value) {
+    var seen = {};
+    return (Array.isArray(value) ? value : []).map(function (n) { return clip(n, MAX_WORD); }).filter(function (n) {
+      var key = n.toLowerCase();
+      if (!n || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    }).slice(0, MAX_RIVALS);
+  }
+
+  /** Your rung on a ladder of `rivals` names: a whole number from 0 (the top) to below them all. */
+  function rungOf(value, rivals) {
+    return Number.isInteger(value) ? Math.min(Math.max(value, 0), rivals.length) : 0;
+  }
+
+  function ladderEntry(text, item) {
+    var rivals = rivalsOf(typeof item.rungs === 'string' ? item.rungs.split('\n') : []);
+    return { kind: 'ladder', text: text, rungs: rivals.join('\n'), you: rungOf(item.you, rivals) };
+  }
+
   function entryOf(item) {
     if (!isRecord(item) || !has(KINDS, item.kind)) return null;
-    var text = clip(item.text, KINDS[item.kind] === MAX_WORDS ? MAX_WORD : MAX_TEXT);
-    return text ? { kind: item.kind, text: text } : null;
+    var text = clip(item.text, SHORT[item.kind] ? MAX_WORD : MAX_TEXT);
+    if (!text) return null;
+    return item.kind === 'ladder' ? ladderEntry(text, item) : { kind: item.kind, text: text };
   }
 
   /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
@@ -26346,32 +26567,59 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return stored.filter(function (e) { return e.kind === kind; }).map(function (e) { return e.text; });
   }
 
-  /** The card for the form: { who, problem, different, proofs, use, avoid }. */
+  /** A stored ladder as the card shows it: { field, rivals (top first), you }. */
+  function ladderOf(e) {
+    return { field: e.text, rivals: e.rungs ? e.rungs.split('\n') : [], you: e.you };
+  }
+
+  var SINGLE = ['who', 'problem', 'different', 'word', 'firstIn', 'rung', 'givenUp'];
+
+  /**
+   * The card for the form: { who, problem, different, proofs, use, avoid, word, firstIn, rung,
+   * givenUp, rivalWords, ladders }, each ladder { field, rivals, you }.
+   */
   function card(value) {
     var stored = list(value);
-    return {
-      who: texts(stored, 'who')[0] || '',
-      problem: texts(stored, 'problem')[0] || '',
-      different: texts(stored, 'different')[0] || '',
-      proofs: texts(stored, 'proof'),
-      use: texts(stored, 'use'),
-      avoid: texts(stored, 'avoid')
-    };
+    var out = {};
+    SINGLE.forEach(function (kind) { out[kind] = texts(stored, kind)[0] || ''; });
+    out.proofs = texts(stored, 'proof');
+    out.use = texts(stored, 'use');
+    out.avoid = texts(stored, 'avoid');
+    out.rivalWords = texts(stored, 'rivalWord');
+    out.ladders = stored.filter(function (e) { return e.kind === 'ladder'; }).map(ladderOf);
+    return out;
   }
 
   function many(value) {
     return Array.isArray(value) ? value : [];
   }
 
+  /** A card's ladder ({ field, rivals, you }) as its stored entry. */
+  function toEntry(l) {
+    var ladder = isRecord(l) ? l : {};
+    return { kind: 'ladder', text: ladder.field, rungs: many(ladder.rivals).join('\n'), you: ladder.you };
+  }
+
+  function textEntries(kind, values) {
+    return values.map(function (text) { return { kind: kind, text: text }; });
+  }
+
   /** The form's card as the stored list, blanks left out. */
   function fromCard(value) {
     var c = isRecord(value) ? value : {};
-    var parts = { who: [c.who], problem: [c.problem], different: [c.different], proof: many(c.proofs), use: many(c.use), avoid: many(c.avoid) };
+    var plural = { proof: c.proofs, use: c.use, avoid: c.avoid, rivalWord: c.rivalWords };
     var out = [];
     ORDER.forEach(function (kind) {
-      parts[kind].forEach(function (text) { out.push({ kind: kind, text: text }); });
+      if (kind === 'ladder') out = out.concat(many(c.ladders).map(toEntry));
+      else out = out.concat(textEntries(kind, SINGLE.indexOf(kind) !== -1 ? [c[kind]] : many(plural[kind])));
     });
     return list(out);
+  }
+
+  /** The stored list with its ladders replaced by `ladders` (the card's { field, rivals, you }). */
+  function withLadders(value, ladders) {
+    var kept = list(value).filter(function (e) { return e.kind !== 'ladder'; });
+    return list(kept.concat(many(ladders).map(toEntry)));
   }
 
   /** Words typed with commas or semicolons between them, one each. */
@@ -26457,7 +26705,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var WriteOnPositioning = {
     KINDS: ORDER,
     MAX_PROOFS: MAX_PROOFS,
+    MAX_LADDERS: MAX_LADDERS,
+    MAX_RIVALS: MAX_RIVALS,
     list: list,
+    withLadders: withLadders,
     card: card,
     fromCard: fromCard,
     words: words,
@@ -26469,6 +26720,361 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   root.WriteOnPositioning = WriteOnPositioning;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnPositioning;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On positioning, read through the laws
+ * Marketing laws (issue #166, slice ML2, options L4 and L7): the positioning card and the reader's
+ * ladder ask the questions of Al Ries and Jack Trout's laws of positioning, named by title and
+ * credited, in the app's own words (the owner's decision of 15 December 2026: nothing quotes or
+ * closely paraphrases the book). The card's four fields (the word to own, the field you could be
+ * first in, the rung you're on, what you've given up) each carry a law's question, and the card
+ * asks its own (Focus, Exclusivity, Category, Ladder, Sacrifice); a draft with the checks on that
+ * claims a word the card lists as a rival's gets a quiet question; the problem log suggests the
+ * word from what clients say most; each ladder asks by Ladder, Duality, Opposite, Category and
+ * Division, and offers an empty ladder for a narrower field. Questions only; nothing is rewritten.
+ * Pure: src/app.js draws them. The card itself is src/positioning.js's.
+ */
+(function (root) {
+  'use strict';
+
+  // The laws' titles, wording and credit are ML1's, in one place (src/marketing-laws.js).
+  var Shared = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
+  var CREDIT = Shared.CREDIT;
+  var FULL_CREDIT = Shared.BOOK;
+
+  /** The laws ML2 uses, each { title, line } as src/marketing-laws.js words it. */
+  var LAWS = {};
+  ['focus', 'exclusivity', 'category', 'ladder', 'sacrifice', 'duality', 'opposite', 'division'].forEach(function (id) {
+    var l = Shared.law(id);
+    LAWS[id] = { title: l.title, line: l.line };
+  });
+
+  /** The card's new fields: the law each answers and the question beside it. */
+  var FIELDS = {
+    word: { law: 'focus', question: 'Which one word should bring your name to a buyer’s mind?' },
+    firstIn: { law: 'category', question: 'If someone else opened your field, which narrower one could you be first in?' },
+    rung: { law: 'ladder', question: 'Where do buyers really put you in that field, counting from the top?' },
+    givenUp: { law: 'sacrifice', question: 'What work, clients or messages have you given up to stand for your word?' },
+    rivalWords: { law: 'exclusivity', question: 'Which words do your rivals already hold in buyers’ minds?' }
+  };
+
+  /** "Ries & Trout, Ladder": the tag a question carries. */
+  function credit(law) {
+    return CREDIT + ', ' + LAWS[law].title;
+  }
+
+  function ask(law, question, more) {
+    return Object.assign({ law: law, question: question, credit: credit(law) }, more || {});
+  }
+
+  function lower(text) {
+    return String(text || '').toLowerCase();
+  }
+
+  function cardOf(value) {
+    var c = value && typeof value === 'object' ? value : {};
+    return { word: c.word || '', firstIn: c.firstIn || '', rung: c.rung || '', givenUp: c.givenUp || '', rivalWords: c.rivalWords || [] };
+  }
+
+  var SEVERAL = /,|;|\/|&|\band\b/i;
+  var TOP = /^\s*(first|top|1st|number one|no\.? ?1)\b/i;
+
+  function focusAsks(c) {
+    if (!c.word) return [ask('focus', 'No word yet. Which one word should bring your name to mind?')];
+    if (SEVERAL.test(c.word)) return [ask('focus', '“' + c.word + '” holds more than one idea. Which one would you keep?')];
+    return [];
+  }
+
+  function exclusivityAsks(c) {
+    var held = c.rivalWords.some(function (w) { return lower(w) === lower(c.word); });
+    if (!c.word || !held) return [];
+    return [ask('exclusivity', 'Your card lists “' + c.word + '” as a rival’s word too. Can you take it by saying it louder, or is there a word nobody holds yet?')];
+  }
+
+  /**
+   * The card's own questions ({ law, question, credit }), in the laws' order: Focus (no word, or a
+   * word that is several ideas), Exclusivity (your word is a rival's), Category (no field to be
+   * first in), Ladder (a rung below the top) and Sacrifice (nothing given up).
+   */
+  function asks(value) {
+    var c = cardOf(value);
+    var out = focusAsks(c).concat(exclusivityAsks(c));
+    if (!c.firstIn) out.push(ask('category', 'Which field, however narrow, could you be first in?'));
+    if (c.rung && !TOP.test(c.rung)) out.push(ask('ladder', 'You’re “' + c.rung + '”. What can that rung say that the top one can’t?'));
+    if (!c.givenUp) out.push(ask('sacrifice', 'Nothing given up yet. What will you turn away to stand for your word?'));
+    return out;
+  }
+
+  function escape(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** A word or phrase as a whole-word pattern, whatever its case. */
+  function pattern(word) {
+    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + escape(word) + ')(?![\\p{L}\\p{N}])', 'iu');
+  }
+
+  function rivalQuestion(word) {
+    return 'Your positioning card lists “' + lower(word) + '” as a rival’s word. Saying it louder won’t take it from them ' +
+      '(Exclusivity, after Ries & Trout). Which word is yours?';
+  }
+
+  /**
+   * A draft's paragraphs ({ id, text }) against the card's rivals' words: each one claimed, once a
+   * paragraph, at its place, as { kind: 'rivalWord', blockId, index, words, question }; the Lab shows
+   * them with the positioning lens, and the margin notes credit Ries & Trout, Exclusivity.
+   */
+  function check(paragraphs, value) {
+    var rivals = cardOf(value).rivalWords;
+    var out = [];
+    (paragraphs || []).forEach(function (p) {
+      rivals.forEach(function (word) {
+        var m = pattern(word).exec(p.text);
+        if (!m) return;
+        out.push({
+          kind: 'rivalWord', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
+          question: rivalQuestion(word)
+        });
+      });
+    });
+    return out;
+  }
+
+  var COMMON = ('the and for with from that this they them their there have has had was were are not but can cannot ' +
+    'into onto over under behind about after before when what which who how why our your you its it\'s than then ' +
+    'just very more most much many some any all every each one two get got too also only even still such').split(' ');
+
+  function wordsOf(text) {
+    return lower(text).match(/[\p{L}\p{N}'’-]+/gu) || [];
+  }
+
+  function tally(log) {
+    var counts = {};
+    var order = [];
+    (Array.isArray(log) ? log : []).forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      var weight = Math.max(1, Number(p.heard) || 0);
+      wordsOf(p.text).forEach(function (w) {
+        if (w.length < 3 || COMMON.indexOf(w) !== -1) return;
+        if (!counts[w]) order.push(w);
+        counts[w] = (counts[w] || 0) + weight;
+      });
+    });
+    return { counts: counts, order: order };
+  }
+
+  /** Up to three words for the card, from the problem log: the words clients use most, each weighted by how often its problem is heard. */
+  function suggest(log, value) {
+    var t = tally(log);
+    var kept = lower(cardOf(value).word);
+    return t.order.filter(function (w) { return w !== kept; }).sort(function (a, b) {
+      return t.counts[b] - t.counts[a] || t.order.indexOf(a) - t.order.indexOf(b);
+    }).slice(0, 3);
+  }
+
+  var NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  var ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+
+  function number(n) {
+    return NUMBERS[n - 1] || String(n);
+  }
+
+  function ordinal(n) {
+    return ORDINALS[n - 1] || n + 'th';
+  }
+
+  function capital(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function dualityAsk(at) {
+    return at === 0 ?
+      ask('duality', 'Who’s second here? Most fields come down to two names: make it you and them, not you and many.') :
+      ask('duality', 'Most fields come down to two names. Can you be one of the two here, or is this the wrong ladder?');
+  }
+
+  function belowTop(l, at) {
+    var n = at + 1;
+    var out = [ask('ladder', 'Rung ' + number(n) + '. What can a ' + ordinal(n) + ' rung say that the top one can’t?')];
+    if (at === 1) out.push(ask('opposite', 'Second to ' + l.rivals[0] + '. What do they stand for that you could be the opposite of?'));
+    else out.push(dualityAsk(at));
+    out.push(ask('category', 'Is there a narrower ladder where you’d be first?', { narrower: true }));
+    return out;
+  }
+
+  /**
+   * A ladder's questions ({ law, question, credit }; Category's with `narrower`, the offer of an
+   * empty ladder for a narrower field): alone on it, Ladder asks who a buyer would name first;
+   * below the top, Ladder, then Opposite (second) or Duality, then Category; on top, Duality; six
+   * names or more, Division.
+   */
+  function ladderAsks(ladder) {
+    var l = { rivals: (ladder && ladder.rivals) || [], you: (ladder && ladder.you) || 0 };
+    if (!l.rivals.length) return [ask('ladder', 'Nobody else on this ladder yet. Whose name would a buyer give before yours?')];
+    var out = l.you > 0 ? belowTop(l, l.you) : [dualityAsk(0)];
+    var names = l.rivals.length + 1;
+    if (names >= 6) out.push(ask('division', capital(number(names)) + ' names on one ladder. Has the field split into smaller ones, each an opening?'));
+    return out;
+  }
+
+  var WriteOnPositioningLaws = {
+    CREDIT: CREDIT,
+    FULL_CREDIT: FULL_CREDIT,
+    LAWS: LAWS,
+    FIELDS: FIELDS,
+    credit: credit,
+    asks: asks,
+    check: check,
+    suggest: suggest,
+    ladderAsks: ladderAsks
+  };
+
+  root.WriteOnPositioningLaws = WriteOnPositioningLaws;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPositioningLaws;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On reader's ladder
+ * Marketing laws (issue #166, slice ML2, option L7): a picture of the buyer's mind, one ladder per
+ * field you compete in, with your name and your rivals' on its rungs, top first, which you move up
+ * and down; drawn by hand like the margin notes (src/margin-notes.js), two wobbly rails and a rung
+ * between each name. A ladder is { field, rivals (top first, yours left out), you (your rung, 0 the
+ * top) }, kept on the positioning card (src/positioning.js, which tidies it). Its questions are
+ * src/positioning-laws.js's. Pure: src/app.js draws it and keeps what the author changes.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_RIVALS = 7;
+  var MAX_NAME = 60;
+
+  /** The drawing's width, each name's row and the rails' overhang, in px of its viewBox. */
+  var WIDTH = 300;
+  var ROW = 44;
+  var PAD = 12;
+
+  function clip(value) {
+    return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME) : '';
+  }
+
+  function copy(l) {
+    return { field: l.field, rivals: l.rivals.slice(), you: l.you };
+  }
+
+  /** The rungs top first: the rivals' names with yours at your rung, each { name, you }. */
+  function rungs(ladder) {
+    var l = ladder || {};
+    var out = (l.rivals || []).map(function (name) { return { name: name, you: false }; });
+    out.splice(l.you || 0, 0, { name: 'You', you: true });
+    return out;
+  }
+
+  function fromRungs(field, list) {
+    return {
+      field: field,
+      rivals: list.filter(function (r) { return !r.you; }).map(function (r) { return r.name; }),
+      you: list.map(function (r) { return r.you; }).indexOf(true)
+    };
+  }
+
+  /** A new ladder for `field`, you alone on its top rung; null for no field. */
+  function create(field) {
+    var name = clip(field);
+    return name ? { field: name, rivals: [], you: 0 } : null;
+  }
+
+  /** The ladder with rung `from` moved to rung `to` (kept within the ladder); unchanged for no such rung. */
+  function move(ladder, from, to) {
+    var list = rungs(ladder);
+    if (from < 0 || from >= list.length) return copy(ladder);
+    var rung = list.splice(from, 1)[0];
+    list.splice(Math.min(Math.max(to, 0), list.length), 0, rung);
+    return fromRungs(ladder.field, list);
+  }
+
+  function full(ladder) {
+    return ladder.rivals.length >= MAX_RIVALS;
+  }
+
+  /** The ladder with a rival added on the bottom rung: once, whatever its case, and seven at most. */
+  function addRival(ladder, name) {
+    var n = clip(name);
+    var known = ladder.rivals.some(function (r) { return r.toLowerCase() === n.toLowerCase(); });
+    var out = copy(ladder);
+    if (n && !known && !full(ladder)) out.rivals.push(n);
+    return out;
+  }
+
+  /** The ladder with rung `index` taken off, unless it's yours. */
+  function removeRung(ladder, index) {
+    var list = rungs(ladder);
+    if (!list[index] || list[index].you) return copy(ladder);
+    list.splice(index, 1);
+    return fromRungs(ladder.field, list);
+  }
+
+  function n(v) {
+    return String(Math.round(v * 10) / 10);
+  }
+
+  /** A pen stroke from (x0, y0) to (x1, y1) that wobbles a little either side, differently by its seed. */
+  function stroke(x0, y0, x1, y1, seed) {
+    var parts = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 40));
+    var nx = -(y1 - y0) / Math.hypot(x1 - x0, y1 - y0);
+    var ny = (x1 - x0) / Math.hypot(x1 - x0, y1 - y0);
+    var d = 'M' + n(x0) + ' ' + n(y0);
+    for (var i = 0; i < parts; i += 1) {
+      var wobble = (((seed + i * 7) % 5) - 2) * 0.8;
+      var mid = (i + 0.5) / parts;
+      var end = (i + 1) / parts;
+      d += ' Q' + n(x0 + (x1 - x0) * mid + nx * wobble) + ' ' + n(y0 + (y1 - y0) * mid + ny * wobble) +
+        ' ' + n(x0 + (x1 - x0) * end) + ' ' + n(y0 + (y1 - y0) * end);
+    }
+    return d;
+  }
+
+  /**
+   * The ladder drawn for `count` names (one at least): { width, height, rails, rungs }, the paths
+   * of its two rails, leaning in a touch, and of a rung above, between and below the names, each a
+   * little aslant. The same seed draws the same ladder.
+   */
+  function drawing(count, seed) {
+    var rows = Math.max(1, count);
+    var height = rows * ROW + 2 * PAD;
+    var s = Math.abs(seed || 0);
+    var rails = [stroke(PAD + 2, 0, PAD, height, s), stroke(WIDTH - PAD - 2, 0, WIDTH - PAD, height, s + 3)];
+    var steps = [];
+    for (var i = 0; i <= rows; i += 1) {
+      var y = PAD + i * ROW;
+      var tilt = ((s + i) % 3) - 1;
+      steps.push(stroke(PAD + 1, y + tilt, WIDTH - PAD - 1, y - tilt, s + i));
+    }
+    return { width: WIDTH, height: height, rails: rails, rungs: steps };
+  }
+
+  var WriteOnLadder = {
+    MAX_RIVALS: MAX_RIVALS,
+    WIDTH: WIDTH,
+    ROW: ROW,
+    PAD: PAD,
+    rungs: rungs,
+    create: create,
+    move: move,
+    full: full,
+    addRival: addRival,
+    removeRung: removeRung,
+    drawing: drawing
+  };
+
+  root.WriteOnLadder = WriteOnLadder;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnLadder;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -26826,7 +27432,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     adverb: function (f) { return first(f) + ': a stronger verb?'; },
     buzzword: function (f) { return first(f) + ': what do you mean, exactly?'; },
     concrete: function () { return 'An example, a number or a story?'; },
-    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; }
+    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; },
+    rivalWord: function (f) { return first(f) + ': a rival’s word. Which word is yours?'; }
   };
 
   function clip(text) {
@@ -26856,7 +27463,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     veryLongSentence: 'Gowers, Plain Words',
     buzzword: 'GOV.UK style guide',
     concrete: 'Heath, Made to Stick',
-    firstSentence: 'Sugarman, the first sentence'
+    firstSentence: 'Sugarman, the first sentence',
+    rivalWord: 'Ries & Trout, Exclusivity'
   };
 
   var LENS_NAMES = {
@@ -28199,6 +28807,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       grouped: true,
       describe: function (f) { return f.questions.join(' '); }
     },
+    rivalWord: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     badStrategy: {
       rank: 1,
       remedy: REMEDIES.show,
@@ -28414,9 +29028,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { lens: 'badStrategy', kind: 'badStrategy', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
   }
 
-  /** A word the positioning card avoids, or a piece that drifts from it (WriteOnPositioning.check, #147 TS3). */
+  /**
+   * A word the positioning card avoids, or a piece that drifts from it (WriteOnPositioning.check, #147
+   * TS3), or a word it lists as a rival's (kind rivalWord, WriteOnPositioningLaws.check, #166 ML2).
+   */
   function fromPositioning(p) {
-    return { lens: 'positioning', kind: 'positioning', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
+    return { lens: 'positioning', kind: p.kind === 'rivalWord' ? 'rivalWord' : 'positioning', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
   function fromCompare(c) {
@@ -35313,6 +35930,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Shelves = globalThis.WriteOnShelves;
   var ProblemLog = globalThis.WriteOnProblemLog;
   var Positioning = globalThis.WriteOnPositioning;
+  var PositioningLaws = globalThis.WriteOnPositioningLaws;
+  var Ladder = globalThis.WriteOnLadder;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -44190,7 +44809,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var card = state.settings.positioning;
     if (PieceKinds.checksPositioning(kind) && !Positioning.isEmpty(card)) {
       out.positioning = craftLensReport('positioning ' + headings + ' ' + JSON.stringify(card), doc, function () {
-        return Positioning.check(bodyParagraphs(doc), card);
+        var paragraphs = bodyParagraphs(doc);
+        // A word the card lists as a rival's (issue #166, ML2, after Ries & Trout's Exclusivity).
+        return Positioning.check(paragraphs, card).concat(PositioningLaws.check(paragraphs, Positioning.card(card)));
       });
     }
     return out;
@@ -45554,28 +46175,262 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   // The card's form keeps what is typed until it is kept, even if a sync redraws the tab meanwhile.
   var positioningEdited = false;
 
-  var POSITIONING_FIELDS = { who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent' };
+  var POSITIONING_FIELDS = {
+    who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent',
+    // Read through the laws (issue #166, ML2, option L4).
+    word: 'positioningWord', firstIn: 'positioningFirstIn', rung: 'positioningRung', givenUp: 'positioningGivenUp'
+  };
   var POSITIONING_PROOFS = ['positioningProof1', 'positioningProof2', 'positioningProof3'];
 
   function renderPositioning() {
     var empty = Positioning.isEmpty(state.settings.positioning);
     el('positioningEmpty').classList.toggle('wo-hidden', !empty);
+    renderLawAsks();
+    renderWordSuggest();
+    renderLadders();
     if (positioningEdited) return;
     var card = Positioning.card(state.settings.positioning);
     Object.keys(POSITIONING_FIELDS).forEach(function (f) { el(POSITIONING_FIELDS[f]).value = card[f]; });
     POSITIONING_PROOFS.forEach(function (id, i) { el(id).value = card.proofs[i] || ''; });
     el('positioningUse').value = card.use.join(', ');
     el('positioningAvoid').value = card.avoid.join(', ');
+    el('positioningRivalWords').value = card.rivalWords.join(', ');
   }
 
   function readPositioningForm() {
     var card = {
       proofs: POSITIONING_PROOFS.map(function (id) { return el(id).value; }),
       use: Positioning.words(el('positioningUse').value),
-      avoid: Positioning.words(el('positioningAvoid').value)
+      avoid: Positioning.words(el('positioningAvoid').value),
+      rivalWords: Positioning.words(el('positioningRivalWords').value),
+      ladders: Positioning.card(state.settings.positioning).ladders
     };
     Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = el(POSITIONING_FIELDS[f]).value; });
     return Positioning.fromCard(card);
+  }
+
+  /* The card and the reader's ladder read through the laws (issue #166, ML2, options L4 and L7;
+   * src/positioning-laws.js, src/ladder.js): the card's questions and the ladders in the margin
+   * notes' hand and pen, each tagged with its law, credited to Ries & Trout. Questions only. */
+
+  function inPen(node) {
+    MarginNotes.PENS.forEach(function (p) { node.classList.remove('wo-pen-' + p.id); });
+    node.classList.add('wo-pen-' + state.settings.reviewPen);
+  }
+
+  function lawAsk(a) {
+    var li = document.createElement('li');
+    li.appendChild(handText('span', 'wo-law-question', a.question));
+    li.appendChild(handText('span', 'wo-law-source', a.credit));
+    return li;
+  }
+
+  /** The card's own questions, once it holds something. */
+  function renderLawAsks() {
+    var holder = el('positioningAsks');
+    holder.innerHTML = '';
+    inPen(holder);
+    if (Positioning.isEmpty(state.settings.positioning)) return;
+    PositioningLaws.asks(Positioning.card(state.settings.positioning)).forEach(function (a) { holder.appendChild(lawAsk(a)); });
+  }
+
+  /** Words for the card from the problem log, what clients say most: one goes into the field, kept with the card. */
+  function renderWordSuggest() {
+    var holder = el('positioningWordSuggest');
+    var words = PositioningLaws.suggest(state.settings.problemLog, Positioning.card(state.settings.positioning));
+    holder.innerHTML = '';
+    holder.classList.toggle('wo-hidden', !words.length);
+    if (!words.length) return;
+    holder.appendChild(handText('span', 'wo-ideas-small', 'From your problem log:'));
+    words.forEach(function (w) {
+      holder.appendChild(ideaButton('Use “' + w + '”', 'wo-btn-outline wo-btn-xs', function () {
+        el('positioningWord').value = w;
+        positioningEdited = true;
+        el('positioningWord').focus();
+      }));
+    });
+  }
+
+  function ladders() {
+    return Positioning.card(state.settings.positioning).ladders;
+  }
+
+  /** Keep the ladders on the card (synced with it); then redraw them, focusing `focus` (a selector) if given. */
+  function keepLadders(next, focus) {
+    state.settings.positioning = Positioning.withLadders(state.settings.positioning, next);
+    saveSettings();
+    syncSoon();
+    renderPositioning();
+    var node = focus && el('ladderList').querySelector(focus);
+    if (node) node.focus();
+  }
+
+  function changeLadder(i, ladder, focus) {
+    var next = ladders();
+    next[i] = ladder;
+    keepLadders(next, focus);
+  }
+
+  function moveRung(i, from, to) {
+    changeLadder(i, Ladder.move(ladders()[i], from, to), '[data-ladder="' + i + '"] [data-rung="' + Math.max(0, Math.min(to, ladders()[i].rivals.length)) + '"] .wo-ladder-name');
+  }
+
+  function svgNode(name, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+
+  function ladderSvg(count, seed) {
+    var d = Ladder.drawing(count, seed);
+    var svg = svgNode('svg', { viewBox: '0 0 ' + d.width + ' ' + d.height, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
+    d.rails.concat(d.rungs).forEach(function (path) { svg.appendChild(svgNode('path', { d: path })); });
+    return svg;
+  }
+
+  function rungButton(label, aria, onClick) {
+    var btn = ideaButton(label, 'wo-btn-ghost wo-btn-xs', onClick);
+    btn.setAttribute('aria-label', aria);
+    return btn;
+  }
+
+  function ladderRungNode(i, r, j, count) {
+    var li = document.createElement('li');
+    li.className = 'wo-ladder-rung' + (r.you ? ' is-you' : '');
+    li.setAttribute('data-rung', String(j));
+    var name = rungButton(r.name, r.name + ', rung ' + (j + 1) + ' of ' + count + '. Drag, or use the arrow keys, to move it', function () {});
+    name.className = 'wo-ladder-name';
+    name.addEventListener('keydown', function (ev) {
+      var by = { ArrowUp: -1, ArrowDown: 1 }[ev.key];
+      if (!by) return;
+      ev.preventDefault();
+      moveRung(i, j, j + by);
+    });
+    li.appendChild(name);
+    li.appendChild(rungButton('↑', 'Move ' + r.name + ' up', function () { moveRung(i, j, j - 1); }));
+    li.appendChild(rungButton('↓', 'Move ' + r.name + ' down', function () { moveRung(i, j, j + 1); }));
+    if (!r.you) li.appendChild(rungButton('×', 'Take ' + r.name + ' off the ladder', function () { changeLadder(i, Ladder.removeRung(ladders()[i], j)); }));
+    return li;
+  }
+
+  function rivalForm(i, l) {
+    var form = document.createElement('form');
+    form.className = 'wo-ladder-add';
+    var input = document.createElement('input');
+    input.className = 'wo-setting-textarea';
+    input.type = 'text';
+    input.maxLength = 60;
+    input.setAttribute('aria-label', 'A rival in ' + l.field);
+    form.appendChild(input);
+    form.appendChild(ideaButton('Add a rival', 'wo-btn-outline wo-btn-xs', function () {}));
+    form.lastChild.type = 'submit';
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      changeLadder(i, Ladder.addRival(ladders()[i], input.value), '[data-ladder="' + i + '"] .wo-ladder-add input');
+    });
+    return form;
+  }
+
+  /** Offer an empty ladder for a narrower field, where you would be on the top rung (Category). */
+  function offerNarrower(l) {
+    var field = el('ladderField');
+    field.value = '';
+    field.placeholder = 'A narrower field than “' + l.field + '”';
+    field.focus();
+  }
+
+  function ladderAsksNode(l) {
+    var ul = document.createElement('ul');
+    ul.className = 'wo-ladder-asks';
+    ul.setAttribute('aria-label', 'Questions for this ladder, after Ries & Trout');
+    PositioningLaws.ladderAsks(l).forEach(function (a) {
+      var li = lawAsk(a);
+      if (a.narrower) li.appendChild(ideaButton('Sketch an empty ladder for a narrower field', 'wo-btn-outline wo-btn-xs', function () { offerNarrower(l); }));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function ladderNode(l, i) {
+    var box = document.createElement('div');
+    box.className = 'wo-ladder';
+    box.setAttribute('data-ladder', String(i));
+    var head = document.createElement('div');
+    head.className = 'wo-ladder-head';
+    head.appendChild(handText('p', 'wo-ladder-field', l.field));
+    head.appendChild(rungButton('Remove', 'Remove the ladder for ' + l.field, function () {
+      keepLadders(ladders().filter(function (x, k) { return k !== i; }));
+    }));
+    box.appendChild(head);
+    var rungs = Ladder.rungs(l);
+    var drawing = document.createElement('div');
+    drawing.className = 'wo-ladder-drawing';
+    drawing.appendChild(ladderSvg(rungs.length, i + l.field.length));
+    var ol = document.createElement('ol');
+    ol.className = 'wo-ladder-rungs';
+    ol.setAttribute('aria-label', l.field + ', the top rung first');
+    rungs.forEach(function (r, j) { ol.appendChild(ladderRungNode(i, r, j, rungs.length)); });
+    drawing.appendChild(ol);
+    box.appendChild(drawing);
+    if (!Ladder.full(l)) box.appendChild(rivalForm(i, l));
+    box.appendChild(ladderAsksNode(l));
+    return box;
+  }
+
+  function renderLadders() {
+    var holder = el('ladderList');
+    holder.innerHTML = '';
+    inPen(el('positioningLadders'));
+    ladders().forEach(function (l, i) { holder.appendChild(ladderNode(l, i)); });
+    el('ladderForm').classList.toggle('wo-hidden', ladders().length >= Positioning.MAX_LADDERS);
+  }
+
+  function addLadder() {
+    var ladder = Ladder.create(el('ladderField').value);
+    if (!ladder) return;
+    var known = ladders().some(function (l) { return l.field.toLowerCase() === ladder.field.toLowerCase(); });
+    if (known) {
+      showToast('There’s a ladder for that field already');
+      return;
+    }
+    el('ladderField').value = '';
+    el('ladderField').placeholder = 'Passivhaus consultants in Wales';
+    keepLadders(ladders().concat([ladder]));
+    showToast('Ladder drawn: you on the top rung');
+  }
+
+  // Dragging a name to another rung of its ladder (pointer, touch or pen); the arrows do the same.
+  var ladderDrag = null;
+
+  function rungFrom(node) {
+    var li = node && node.closest ? node.closest('.wo-ladder-rung') : null;
+    var box = li && li.closest('.wo-ladder');
+    return li ? { ladder: Number(box.getAttribute('data-ladder')), rung: Number(li.getAttribute('data-rung')), li: li } : null;
+  }
+
+  function wireLadders() {
+    Object.keys(PositioningLaws.FIELDS).forEach(function (f) {
+      var law = PositioningLaws.FIELDS[f];
+      document.querySelector('[data-law-field="' + f + '"]').textContent = PositioningLaws.LAWS[law.law].title + ' · ' + law.question;
+    });
+    el('ladderForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      addLadder();
+    });
+    el('ladderList').addEventListener('pointerdown', function (ev) {
+      if (!ev.target.classList.contains('wo-ladder-name')) return;
+      ladderDrag = rungFrom(ev.target);
+      ladderDrag.li.classList.add('is-dragging');
+    });
+    document.addEventListener('pointerup', function (ev) {
+      if (!ladderDrag) return;
+      var from = ladderDrag;
+      ladderDrag = null;
+      from.li.classList.remove('is-dragging');
+      var over = (document.elementFromPoint && document.elementFromPoint(ev.clientX, ev.clientY)) || ev.target;
+      var to = rungFrom(over);
+      if (to && to.ladder === from.ladder && to.rung !== from.rung) moveRung(from.ladder, from.rung, to.rung);
+    });
   }
 
   /** Keep the card as a setting, for every draft; redraw the Lab, whose positioning lens reads it. Signed in, it syncs. */
@@ -45605,6 +46460,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       ev.preventDefault();
       savePositioning();
     });
+    wireLadders();
   }
 
   function wireShelves() {

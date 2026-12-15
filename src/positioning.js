@@ -8,6 +8,11 @@
  * blank fields are filled); a draft with the checks on that uses a word the card avoids, or drifts
  * from it (uses none of its words and doesn't name who it serves), gets a quiet question. Nothing
  * is rewritten. Pure: src/app.js draws the card and stores what the author keeps.
+ *
+ * Read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0027): the same list also
+ * holds the word you want to own, the field you could be first in, the rung you're on now, what
+ * you've given up, the words rivals hold, and the reader's ladders, each a { kind: 'ladder', text:
+ * the field, rungs: the rivals' names top first, one a line, you: your rung, 0 the top }.
  */
 (function (root) {
   'use strict';
@@ -16,10 +21,17 @@
   var MAX_WORD = 60;
   var MAX_WORDS = 20;
   var MAX_PROOFS = 3;
+  var MAX_LADDERS = 5;
+  var MAX_RIVALS = 7;
 
   /** The kinds of entry, and how many of each a card keeps. */
-  var KINDS = { who: 1, problem: 1, different: 1, proof: MAX_PROOFS, use: MAX_WORDS, avoid: MAX_WORDS };
-  var ORDER = ['who', 'problem', 'different', 'proof', 'use', 'avoid'];
+  var KINDS = {
+    who: 1, problem: 1, different: 1, proof: MAX_PROOFS, use: MAX_WORDS, avoid: MAX_WORDS,
+    word: 1, firstIn: 1, rung: 1, givenUp: 1, rivalWord: MAX_WORDS, ladder: MAX_LADDERS
+  };
+  var ORDER = ['who', 'problem', 'different', 'proof', 'use', 'avoid', 'word', 'firstIn', 'rung', 'givenUp', 'rivalWord', 'ladder'];
+  /** The kinds that hold a word or short phrase, not a sentence. */
+  var SHORT = { use: true, avoid: true, word: true, rivalWord: true, ladder: true };
 
   /** The fewest words a piece needs before it is asked whether it has drifted from the card. */
   var DRIFT_WORDS = 40;
@@ -36,10 +48,32 @@
     return Object.prototype.hasOwnProperty.call(obj, key);
   }
 
+  /** A ladder's rivals' names, top first: each once whatever its case, seven at most. */
+  function rivalsOf(value) {
+    var seen = {};
+    return (Array.isArray(value) ? value : []).map(function (n) { return clip(n, MAX_WORD); }).filter(function (n) {
+      var key = n.toLowerCase();
+      if (!n || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    }).slice(0, MAX_RIVALS);
+  }
+
+  /** Your rung on a ladder of `rivals` names: a whole number from 0 (the top) to below them all. */
+  function rungOf(value, rivals) {
+    return Number.isInteger(value) ? Math.min(Math.max(value, 0), rivals.length) : 0;
+  }
+
+  function ladderEntry(text, item) {
+    var rivals = rivalsOf(typeof item.rungs === 'string' ? item.rungs.split('\n') : []);
+    return { kind: 'ladder', text: text, rungs: rivals.join('\n'), you: rungOf(item.you, rivals) };
+  }
+
   function entryOf(item) {
     if (!isRecord(item) || !has(KINDS, item.kind)) return null;
-    var text = clip(item.text, KINDS[item.kind] === MAX_WORDS ? MAX_WORD : MAX_TEXT);
-    return text ? { kind: item.kind, text: text } : null;
+    var text = clip(item.text, SHORT[item.kind] ? MAX_WORD : MAX_TEXT);
+    if (!text) return null;
+    return item.kind === 'ladder' ? ladderEntry(text, item) : { kind: item.kind, text: text };
   }
 
   /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
@@ -64,32 +98,59 @@
     return stored.filter(function (e) { return e.kind === kind; }).map(function (e) { return e.text; });
   }
 
-  /** The card for the form: { who, problem, different, proofs, use, avoid }. */
+  /** A stored ladder as the card shows it: { field, rivals (top first), you }. */
+  function ladderOf(e) {
+    return { field: e.text, rivals: e.rungs ? e.rungs.split('\n') : [], you: e.you };
+  }
+
+  var SINGLE = ['who', 'problem', 'different', 'word', 'firstIn', 'rung', 'givenUp'];
+
+  /**
+   * The card for the form: { who, problem, different, proofs, use, avoid, word, firstIn, rung,
+   * givenUp, rivalWords, ladders }, each ladder { field, rivals, you }.
+   */
   function card(value) {
     var stored = list(value);
-    return {
-      who: texts(stored, 'who')[0] || '',
-      problem: texts(stored, 'problem')[0] || '',
-      different: texts(stored, 'different')[0] || '',
-      proofs: texts(stored, 'proof'),
-      use: texts(stored, 'use'),
-      avoid: texts(stored, 'avoid')
-    };
+    var out = {};
+    SINGLE.forEach(function (kind) { out[kind] = texts(stored, kind)[0] || ''; });
+    out.proofs = texts(stored, 'proof');
+    out.use = texts(stored, 'use');
+    out.avoid = texts(stored, 'avoid');
+    out.rivalWords = texts(stored, 'rivalWord');
+    out.ladders = stored.filter(function (e) { return e.kind === 'ladder'; }).map(ladderOf);
+    return out;
   }
 
   function many(value) {
     return Array.isArray(value) ? value : [];
   }
 
+  /** A card's ladder ({ field, rivals, you }) as its stored entry. */
+  function toEntry(l) {
+    var ladder = isRecord(l) ? l : {};
+    return { kind: 'ladder', text: ladder.field, rungs: many(ladder.rivals).join('\n'), you: ladder.you };
+  }
+
+  function textEntries(kind, values) {
+    return values.map(function (text) { return { kind: kind, text: text }; });
+  }
+
   /** The form's card as the stored list, blanks left out. */
   function fromCard(value) {
     var c = isRecord(value) ? value : {};
-    var parts = { who: [c.who], problem: [c.problem], different: [c.different], proof: many(c.proofs), use: many(c.use), avoid: many(c.avoid) };
+    var plural = { proof: c.proofs, use: c.use, avoid: c.avoid, rivalWord: c.rivalWords };
     var out = [];
     ORDER.forEach(function (kind) {
-      parts[kind].forEach(function (text) { out.push({ kind: kind, text: text }); });
+      if (kind === 'ladder') out = out.concat(many(c.ladders).map(toEntry));
+      else out = out.concat(textEntries(kind, SINGLE.indexOf(kind) !== -1 ? [c[kind]] : many(plural[kind])));
     });
     return list(out);
+  }
+
+  /** The stored list with its ladders replaced by `ladders` (the card's { field, rivals, you }). */
+  function withLadders(value, ladders) {
+    var kept = list(value).filter(function (e) { return e.kind !== 'ladder'; });
+    return list(kept.concat(many(ladders).map(toEntry)));
   }
 
   /** Words typed with commas or semicolons between them, one each. */
@@ -175,7 +236,10 @@
   var WriteOnPositioning = {
     KINDS: ORDER,
     MAX_PROOFS: MAX_PROOFS,
+    MAX_LADDERS: MAX_LADDERS,
+    MAX_RIVALS: MAX_RIVALS,
     list: list,
+    withLadders: withLadders,
     card: card,
     fromCard: fromCard,
     words: words,

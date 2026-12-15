@@ -154,6 +154,12 @@
       grouped: true,
       describe: function (f) { return f.questions.join(' '); }
     },
+    rivalWord: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     badStrategy: {
       rank: 1,
       remedy: REMEDIES.show,
@@ -369,9 +375,12 @@
     return { lens: 'badStrategy', kind: 'badStrategy', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
   }
 
-  /** A word the positioning card avoids, or a piece that drifts from it (WriteOnPositioning.check, #147 TS3). */
+  /**
+   * A word the positioning card avoids, or a piece that drifts from it (WriteOnPositioning.check, #147
+   * TS3), or a word it lists as a rival's (kind rivalWord, WriteOnPositioningLaws.check, #166 ML2).
+   */
   function fromPositioning(p) {
-    return { lens: 'positioning', kind: 'positioning', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
+    return { lens: 'positioning', kind: p.kind === 'rivalWord' ? 'rivalWord' : 'positioning', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
   function fromCompare(c) {

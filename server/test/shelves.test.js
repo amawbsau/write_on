@@ -155,6 +155,26 @@ test('a problem holds only its own fields, how often heard a whole number; the c
   assert.equal(s.shelves.read('ada').head, null, 'nothing was saved');
 });
 
+// The card read through the laws (issue #166, ML2; docs/adr/0027): more kinds of { kind, text }, and
+// the reader's ladders, { kind: 'ladder', text, rungs (the rivals' names, a line each), you (a rung) }.
+test('the card\'s laws\' fields and ladders are kept with it; a ladder\'s rung is a whole number, its names a line of text', function () {
+  var s = setup();
+  var card = CARD.concat([
+    { kind: 'word', text: 'measured' }, { kind: 'rivalWord', text: 'certified' },
+    { kind: 'ladder', text: 'Passivhaus consultants, Wales', rungs: 'Hafod\nTyddyn', you: 2 }
+  ]);
+  s.shelves.save('ada', { base: null, shelves: Object.assign({ positioning: card }, KEPT) });
+  assert.deepEqual(s.shelves.read('ada').shelves.positioning, card);
+  [
+    { positioning: [{ kind: 'ladder', text: 'f', rungs: 'a', you: 1.5 }] },
+    { positioning: [{ kind: 'ladder', text: 'f', rungs: 'a', you: '1' }] },
+    { positioning: [{ kind: 'ladder', text: 'f', rungs: ['a'], you: 0 }] },
+    { problemLog: [{ text: 'x', you: 1 }] }
+  ].forEach(function (shelves) {
+    rejects(function () { s.shelves.save('bo', { base: null, shelves: shelves }); }, 400, 'bad_shelves');
+  });
+});
+
 // A law a week (issue #166, ML1; docs/adr/0026): its start date and notes ride in the same record.
 var LAW_WEEK = [{ kind: 'start', text: '2026-12-14' }, { kind: 'note', law: 'focus', text: 'Measured.' }];
 
