@@ -49,3 +49,45 @@ test('isInitials: capitals together, a capital and a hyphen, or a leading digit'
   assert.equal(Articles.isInitials('OpenAI'), false);
   assert.equal(Articles.isInitials('apple'), false);
 });
+
+// WH20 (issue #22, the owner's decision of 15 December 2026): "a" or "an" follows the take.
+test('matchArticle: the article just before a take follows its first word, both ways', function () {
+  assert.equal(Articles.matchArticle('I ate an ', 'pear'), 'I ate a ');
+  assert.equal(Articles.matchArticle('I ate a ', 'orange'), 'I ate an ');
+  assert.equal(Articles.matchArticle('I ate an ', 'orange'), 'I ate an ');
+});
+
+test('matchArticle goes by sound: an hour, a unicorn, an MRI, a URL', function () {
+  assert.equal(Articles.matchArticle('Wait a ', 'hour'), 'Wait an ');
+  assert.equal(Articles.matchArticle('She rode an ', 'unicorn'), 'She rode a ');
+  assert.equal(Articles.matchArticle('Book a ', 'MRI scan'), 'Book an ');
+  assert.equal(Articles.matchArticle('Paste an ', 'URL'), 'Paste a ');
+});
+
+test('matchArticle keeps the article’s case at a sentence’s start', function () {
+  assert.equal(Articles.matchArticle('A ', 'apple'), 'An ');
+  assert.equal(Articles.matchArticle('An ', 'pear'), 'A ');
+  assert.equal(Articles.matchArticle('It rained. A ', 'apple'), 'It rained. An ');
+  assert.equal(Articles.matchArticle('He said: “A ', 'apple'), 'He said: “An ');
+  assert.equal(Articles.matchArticle('(an ', 'pear'), '(a ');
+});
+
+test('matchArticle leaves a capital A inside a sentence alone: it is a name (Plan A)', function () {
+  assert.equal(Articles.matchArticle('We chose Plan A ', 'option'), 'We chose Plan A ');
+  assert.equal(Articles.matchArticle('Take the A ', 'ordinary road'), 'Take the A ');
+});
+
+test('matchArticle changes nothing with no article just before, or no take to go by', function () {
+  assert.equal(Articles.matchArticle('I ate an orange and ', 'pear'), 'I ate an orange and ');
+  assert.equal(Articles.matchArticle('', 'pear'), '');
+  assert.equal(Articles.matchArticle('I ate an', 'pear'), 'I ate an');
+  assert.equal(Articles.matchArticle('Oman ', 'pear'), 'Oman ');
+  assert.equal(Articles.matchArticle('I ate an ', ''), 'I ate an ');
+  assert.equal(Articles.matchArticle('I ate an ', '   '), 'I ate an ');
+  assert.equal(Articles.matchArticle(null, 'pear'), '');
+});
+
+test('matchArticle reads the take’s words past its formatting: an **orange**, a *pear*', function () {
+  assert.equal(Articles.matchArticle('I ate a ', '**orange**'), 'I ate an ');
+  assert.equal(Articles.matchArticle('I ate an ', '_pear_'), 'I ate a ');
+});

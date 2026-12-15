@@ -630,3 +630,67 @@ test('on a Mac the keys line draws Return as a line, the ↩ kept as text to rea
   assert.ok(keep[0].querySelector('svg.wo-key-return'));
   assert.ok(keep[0].querySelector('.wo-sr-only'));
 });
+
+// WH20 (issue #22, the owner's decision of 15 December 2026): "a" or "an" follows the take shown,
+// with the one rule W13 made (src/articles.js); the change is a normal edit, so it undoes with it.
+function openArticleDraft(text) {
+  var draft = { id: 'd-wh20', title: 'Fruit', updatedAt: 2, blocks: [{ id: 'b-wh20', type: 'p', variants: [text], activeVariant: 0 }], overflow: [], meta: {} };
+  var dom = appDom.openApp({
+    storage: { writeon_docs_v1: JSON.stringify({ activeDocId: draft.id, docs: [draft] }) },
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      Object.defineProperty(win, 'innerWidth', { value: 1400, configurable: true });
+    }
+  });
+  var win = dom.window;
+  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+}
+
+function page(ctx) {
+  return ctx.doc.querySelector('.wo-block[data-block-id="b-wh20"]').textContent.replace(/[⋮↑↓⁠]|\d\/\d/g, '');
+}
+
+function cleanMarkdown(ctx) {
+  return ctx.win.WriteOnCore.serializeCleanMarkdown(ctx.App.getDoc()).trim();
+}
+
+test('switching takes changes "a" or "an" before them, on the page and in the Markdown, and back again', function () {
+  var ctx = openArticleDraft('I ate an {orange || pear} today.');
+  ctx.doc.querySelector('.wo-alt').click();
+
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
+  assert.match(page(ctx), /I ate a pear today\./);
+  assert.match(cleanMarkdown(ctx), /I ate a pear today\.$/);
+  assert.equal(ctx.App.getDoc().blocks[0].variants[0], 'I ate a {orange || >pear} today.');
+
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[0].click();
+  assert.match(page(ctx), /I ate an orange today\./);
+  assert.match(cleanMarkdown(ctx), /I ate an orange today\.$/);
+
+  ctx.doc.getElementById('altNewInput').value = 'apple';
+  ctx.doc.getElementById('altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[2].click();
+  assert.match(cleanMarkdown(ctx), /I ate an apple today\.$/, 'a take typed and shown');
+
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
+  ctx.doc.getElementById('altSettleBtn').click();
+  assert.equal(ctx.App.getDoc().blocks[0].variants[0], 'I ate a pear today.', 'Keep keeps the take and its article');
+  ctx.App.performUndo();
+  assert.equal(ctx.App.getDoc().blocks[0].variants[0], 'I ate a {orange || >pear || apple} today.', 'Undo brings the takes back with the article that goes with the one shown');
+  ctx.doc.querySelector('.wo-alt').click();
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[0].click();
+  assert.match(cleanMarkdown(ctx), /I ate an orange today\.$/);
+});
+
+test('a capital A starting the sentence keeps its case; Plan A inside a sentence stays', function () {
+  var ctx = openArticleDraft('A {pear || apple} fell on Plan A {plots || orchards}.');
+  var alts = ctx.doc.querySelectorAll('.wo-alt');
+  alts[0].click();
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
+  assert.match(cleanMarkdown(ctx), /An apple fell on Plan A plots\.$/);
+
+  ctx.doc.querySelectorAll('.wo-alt')[1].click();
+  ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
+  assert.match(cleanMarkdown(ctx), /An apple fell on Plan A orchards\.$/);
+});
