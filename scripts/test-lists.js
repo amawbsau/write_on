@@ -139,6 +139,7 @@ var DOM = [
   'tests/folders.e2e.test.js',
   'tests/tags.e2e.test.js',
   'tests/drafts-list.e2e.test.js',
+  'tests/library.e2e.test.js',
   'tests/palette.e2e.test.js',
   'tests/tour.e2e.test.js',
   'tests/tutorial.e2e.test.js',

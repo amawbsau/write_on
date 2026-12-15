@@ -58,7 +58,7 @@ test('Ctrl+K opens the palette over the page with its input focused, and Esc clo
   assert.equal(ev.defaultPrevented, true, 'the browser does not take Ctrl+K');
   assert.equal(shown(ctx.doc, 'commandPalette'), true, 'the palette opens');
   assert.equal(ctx.doc.activeElement.id, 'paletteInput', 'the input has the focus');
-  assert.deepEqual(groups(ctx.doc), ['Actions', 'Drafts', 'Settings', 'Publish'], 'every group, in order');
+  assert.deepEqual(groups(ctx.doc), ['Actions', 'Library', 'Settings', 'Publish'], 'every group, in order');
 
   press(ctx, ctx.doc.activeElement, 'Escape');
   assert.equal(shown(ctx.doc, 'commandPalette'), false, 'Esc closes it');
@@ -109,7 +109,7 @@ test('the arrow keys move through every result, across groups, and wrap', async 
   await appDom.closeApp(ctx.dom);
 });
 
-test('Drafts lists every draft; choosing one opens it', async function () {
+test('The Library lists every draft; choosing one opens it', async function () {
   var ctx = open();
   var state = ctx.App.getState();
   var current = state.activeDocId;
@@ -117,7 +117,7 @@ test('Drafts lists every draft; choosing one opens it', async function () {
   ctx.App.switchDraft(current);
   press(ctx, null, 'k', { ctrl: true });
   type(ctx, 'harbour');
-  assert.deepEqual(groups(ctx.doc), ['Drafts']);
+  assert.deepEqual(groups(ctx.doc), ['Library']);
   options(ctx.doc)[0].click();
   assert.equal(ctx.App.getDoc().title, 'Harbour', 'clicking a draft opens it');
   assert.equal(shown(ctx.doc, 'commandPalette'), false);

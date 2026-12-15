@@ -8,7 +8,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 // DR6 (issue #21): Writing split into Writing, Goals & habits and Checks.
-var SECTIONS = ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Publishing', 'Shortcuts', 'Drafts & backup'];
+var SECTIONS = ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Publishing', 'Shortcuts', 'Library & backup'];
 
 function open() {
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
@@ -80,7 +80,7 @@ test('each section holds its settings, and the shortcuts list keeps its place', 
     settingWeeklyRecap: 'Goals & habits', settingStarter: 'Goals & habits',
     settingPhraseListChecks: 'Checks', settingPhraseWatchList: 'Checks', settingPhraseNeverCheck: 'Checks', settingJargonGlossary: 'Checks',
     settingProvider: 'Suggestions & AI', forgetCredentialsBtn: 'Suggestions & AI',
-    settingsPublishBtn: 'Publishing', shortcutsList: 'Shortcuts', settingsBackupBtn: 'Drafts & backup'
+    settingsPublishBtn: 'Publishing', shortcutsList: 'Shortcuts', settingsBackupBtn: 'Library & backup'
   };
   Object.keys(where).forEach(function (id) {
     var panel = ctx.doc.getElementById(id).closest('[role="tabpanel"]');
@@ -172,7 +172,7 @@ test('every on/off setting is a switch beside its label', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('Publishing opens Publish Studio, and Drafts & backup backs up every draft', async function () {
+test('Publishing opens Publish Studio, and Library & backup backs up every draft', async function () {
   var ctx = open();
   ctx.doc.getElementById('settingsPublishBtn').click();
   assert.equal(shown(ctx.doc, ctx.doc.getElementById('settingsModal')), false);
