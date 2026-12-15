@@ -9,8 +9,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Ideas = require('../src/prompt-cards.js');
 
-test('the deck has three groups, Clarity, Marketing and Stuck, each with cards', function () {
-  assert.deepEqual(Ideas.DECKS.map(function (d) { return d.label; }), ['Clarity', 'Marketing', 'Stuck']);
+test('the deck has four groups, Clarity, Marketing, Stuck and Plans (issue #147, TS1), each with cards', function () {
+  assert.deepEqual(Ideas.DECKS.map(function (d) { return d.label; }), ['Clarity', 'Marketing', 'Stuck', 'Plans']);
   Ideas.DECKS.forEach(function (d) {
     assert.ok(d.cards.length >= 6, d.label + ' has cards');
     d.cards.forEach(function (c) { assert.ok(c.text.length > 10 && c.text.length < 200, c.text); });
@@ -37,6 +37,15 @@ test('the tags match the margin notes\' names for the same ideas', function () {
   assert.ok(tags.indexOf(Notes.source({ kind: 'jargon' })) !== -1, 'Orwell');
 });
 
+test('the Plans cards: a pre-mortem after Klein, a red team, and Rumelt’s questions', function () {
+  var plans = Ideas.deck('plans').cards;
+  assert.match(plans[0].text, /^It’s a year from now and this plan has failed\. Write three reasons why\./);
+  var sources = plans.map(function (c) { return c.source; });
+  ['Klein, pre-mortem', 'Red team', 'Rumelt'].forEach(function (name) { assert.ok(sources.indexOf(name) !== -1, name); });
+  var Notes = require('../src/margin-notes.js');
+  assert.ok(sources.indexOf(Notes.source({ kind: 'badStrategy' })) !== -1, 'the margin notes credit Rumelt too');
+});
+
 test('an unknown group reads as Clarity', function () {
   assert.equal(Ideas.deck('nope').id, 'clarity');
   assert.equal(Ideas.deck().id, 'clarity');
@@ -61,8 +70,9 @@ test('a card with a source carries it on its line', function () {
   assert.equal(c.line, 'Marketing · ' + (i + 1) + ' of ' + deck.cards.length + ' · after Bernbach');
 });
 
-test('three frameworks: Problem, Agitate, Solve; AIDA; Before, After, Bridge', function () {
-  assert.deepEqual(Ideas.FRAMEWORKS.map(function (f) { return f.id; }), ['pas', 'aida', 'bab']);
+test('four frameworks: Problem, Agitate, Solve; AIDA; Before, After, Bridge; the strategy kernel', function () {
+  assert.deepEqual(Ideas.FRAMEWORKS.map(function (f) { return f.id; }), ['pas', 'aida', 'bab', 'kernel']);
+  assert.deepEqual(Ideas.framework('kernel').parts.map(function (p) { return p.heading; }), ['Diagnosis', 'Guiding policy', 'Coherent actions']);
   assert.deepEqual(Ideas.framework('pas').parts.map(function (p) { return p.heading; }), ['Problem', 'Agitate', 'Solve']);
   assert.deepEqual(Ideas.framework('aida').parts.map(function (p) { return p.heading; }), ['Attention', 'Interest', 'Desire', 'Action']);
   assert.deepEqual(Ideas.framework('bab').parts.map(function (p) { return p.heading; }), ['Before', 'After', 'Bridge']);

@@ -85,6 +85,7 @@ src/milestones.js
 src/notes.js
 src/outline.js
 src/phrase-lists.js
+src/piece-kinds.js
 src/preflight.js
 src/prompt-cards.js
 src/read-aloud.js
@@ -104,6 +105,7 @@ src/sprints.js
 src/starter.js
 src/storage-policy.js
 src/storage-words.js
+src/strategy.js
 src/sync.js
 src/tags.js
 src/thesaurus-data.js

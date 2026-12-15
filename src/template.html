@@ -1111,6 +1111,11 @@
         </div>
         <form id="briefForm" class="wo-modal-body wo-brief-form" novalidate>
           <label class="wo-craft-check wo-brief-switch"><input id="briefChecksToggle" type="checkbox" /><span>Clear writing and marketing checks for this draft</span></label>
+          <div class="wo-setting-stack wo-brief-kind">
+            <label for="briefKind">Kind of piece</label>
+            <select id="briefKind" class="wo-setting-textarea" aria-describedby="briefKindNote"></select>
+            <p id="briefKindNote" class="wo-setting-note" aria-live="polite"></p>
+          </div>
           <div class="wo-setting-stack">
             <label for="briefAudience">Who it’s for</label>
             <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>

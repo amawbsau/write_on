@@ -85,6 +85,17 @@
     };
   }
 
+  /**
+   * What the sceptic pushes back on: the copy, or, for a draft whose kind is a plan (`ctx.plan`,
+   * its kind's name, issue #147 TS1), the plan itself.
+   */
+  function objections(plan) {
+    if (!plan) return 'Then raise your objections where a doubtful reader would push back: a claim without proof, a risk not admitted, a cost not answered.';
+    return 'This draft is a ' + plan + ': read it as a plan, not as copy. Aim your objections at the plan itself, not the wording: ' +
+      'whether it says what the real challenge is, what it chooses and gives up, whether its actions follow from its approach, ' +
+      'which assumptions it rests on, and how it would most likely fail.';
+  }
+
   /** The sceptic's prompt; the proof shelf goes with it only when `ctx.shelves` is given. */
   function scepticPrompts(ctx) {
     var proof = ctx.shelves && ctx.shelves.proof && ctx.shelves.proof.length ? ctx.shelves.proof : null;
@@ -94,7 +105,7 @@
         'You are a sceptical reader of a draft in Write_On' + (who ? ', reading as: ' + who : '') + '.',
         NO_WORDING,
         'First say, in one or two sentences, what would stop you believing or acting on this piece.',
-        'Then raise your objections where a doubtful reader would push back: a claim without proof, a risk not admitted, a cost not answered.',
+        objections(ctx.plan),
         proof ? 'The author’s proof shelf is given; where an item on it answers an objection, say which.' : '',
         QUOTES,
         SHAPE
