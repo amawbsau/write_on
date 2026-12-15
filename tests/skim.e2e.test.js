@@ -225,3 +225,83 @@ test('turned on, a vague word and a weak ending are asked, with the brief’s ca
   assert.equal(asked(ctx).length, 2, 'the weak ending and the call to action; the opening says the point');
   await appDom.closeApp(ctx.dom);
 });
+
+// U15 (issue #21, the owner's decision of 15 December 2026): focus mode's dots are the view modes,
+// so Skim gets a fourth dot, at the same spacing, while Settings turns Skim view on.
+function dots(ctx) {
+  return Array.prototype.map.call(byId(ctx, 'minMarksBtn').querySelectorAll('.wo-mid-dot'), function (c) {
+    return c.getAttribute('data-dot') + '@' + c.getAttribute('cx');
+  });
+}
+
+test('focus mode’s dots are three without Skim view and four with it, the fourth Skim’s and lit in Skim', async function () {
+  var ctx = open([draft('doc-a', 'Case study')]);
+  var svg = byId(ctx, 'minMarksBtn').querySelector('svg');
+  assert.deepEqual(dots(ctx), ['write@4.5', 'edits@13', 'review@21.5']);
+  assert.equal(svg.getAttribute('viewBox'), '0 0 26 17');
+
+  tick(ctx, 'settingSkimView', true);
+  assert.deepEqual(dots(ctx), ['write@4.5', 'edits@13', 'review@21.5', 'skim@30'], 'the same 8.5 between them');
+  assert.equal(svg.getAttribute('viewBox'), '0 0 34.5 17', 'the box widens by one step');
+  assert.equal(svg.querySelector('.wo-mid-on').getAttribute('width'), '34.5', 'the line under them too');
+  assert.equal(byId(ctx, 'minMarksBtn').getAttribute('data-dots'), '4');
+
+  ctx.App.setViewMode('review');
+  byId(ctx, 'minMarksBtn').click();
+  assert.equal(ctx.App.getViewMode(), 'skim', 'the dots cycle through Skim, as the switch does');
+  assert.equal(byId(ctx, 'minMarksBtn').getAttribute('data-mode'), 'skim', 'the fourth dot is lit');
+  byId(ctx, 'minMarksBtn').click();
+  assert.equal(ctx.App.getViewMode(), 'write');
+
+  tick(ctx, 'settingSkimView', false);
+  assert.deepEqual(dots(ctx), ['write@4.5', 'edits@13', 'review@21.5'], 'off again, three');
+  assert.equal(svg.getAttribute('viewBox'), '0 0 26 17');
+  assert.equal(svg.querySelector('.wo-mid-on').getAttribute('width'), '26');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('opened with Skim view on and in Skim, the fourth dot is there and lit', async function () {
+  var ctx = open([draft('doc-a', 'Case study')], { skimView: true, viewMode: 'skim' });
+  assert.deepEqual(dots(ctx), ['write@4.5', 'edits@13', 'review@21.5', 'skim@30']);
+  assert.equal(byId(ctx, 'minMarksBtn').getAttribute('data-mode'), 'skim');
+  await appDom.closeApp(ctx.dom);
+});
+
+// U15 (issue #21, the owner's decision of 15 December 2026): Skim shows the draft's title once.
+function titled(id, title) {
+  var d = draft(id, title);
+  d.blocks.unshift({ id: id + '-h', type: 'h1', variants: [title], activeVariant: 0 });
+  return d;
+}
+
+function count(text, part) {
+  return text.split(part).length - 1;
+}
+
+test('Skim view shows the title exactly once: the page\'s heading stays, Skim\'s own title line goes', async function () {
+  var ctx = open([titled('doc-a', 'Case study')], { skimView: true });
+  ctx.App.setViewMode('skim');
+  var box = byId(ctx, 'skimView');
+  assert.equal(count(box.textContent, 'Case study'), 1);
+  assert.equal(box.querySelector('.wo-skim-title'), null, 'no title line of Skim\'s own');
+  assert.equal(box.querySelector('.wo-skim-heading .wo-skim-go').textContent, 'Case study', 'the page\'s title, as a line that goes to it');
+  assert.deepEqual(lines(ctx).slice(1), [
+    'first: The Joneses bought their 1930s semi in 2015.',
+    'bold: Boldbills',
+    'heading: The team',
+    'first: Our directors met at university in 1998.',
+    'heading: Heating',
+    'first: The heat pump runs for an hour a day.',
+    'last: Last lineCall us to see it.'
+  ], 'everything else in Skim is as it was');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a draft with no heading for its title keeps Skim\'s title line, so the title still shows once', async function () {
+  var ctx = open([draft('doc-a', 'Case study')], { skimView: true });
+  ctx.App.setViewMode('skim');
+  var box = byId(ctx, 'skimView');
+  assert.equal(count(box.textContent, 'Case study'), 1);
+  assert.equal(box.querySelector('.wo-skim-title').textContent, 'Case study');
+  await appDom.closeApp(ctx.dom);
+});

@@ -76,6 +76,19 @@
     return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
   }
 
+  // Focus mode's dots (slice 16, U15): one per mode offered, DOT_STEP apart, DOT_EDGE in from each end.
+  var DOT_STEP = 8.5;
+  var DOT_EDGE = 4.5;
+
+  /** Where focus mode's dots go: each mode's centre, and the width of the box that holds them. */
+  function dots(skimOn) {
+    var list = modes(skimOn);
+    return {
+      width: 2 * DOT_EDGE + DOT_STEP * (list.length - 1),
+      dots: list.map(function (mode, i) { return { mode: mode, cx: DOT_EDGE + DOT_STEP * i }; })
+    };
+  }
+
   var WriteOnViewMode = {
     MODES: MODES,
     SKIM: SKIM,
@@ -89,7 +102,8 @@
     shows: shows,
     recomputes: recomputes,
     forLab: forLab,
-    switchTitle: switchTitle
+    switchTitle: switchTitle,
+    dots: dots
   };
 
   root.WriteOnViewMode = WriteOnViewMode;

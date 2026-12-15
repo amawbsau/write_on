@@ -120,3 +120,14 @@ test('the switch names Skim as the next press after Review only while it is on',
   assert.equal(Mode.switchTitle('skim', true), 'View: Skim (what a skimmer sees). Next: Write');
   assert.equal(Mode.switchTitle('review', false), 'View: Review (everything). Next: Write');
 });
+
+test('focus mode’s dots: one per mode offered, 8.5 apart, and the box as wide as they are (U15)', function () {
+  assert.deepEqual(Mode.dots(false), {
+    width: 26,
+    dots: [{ mode: 'write', cx: 4.5 }, { mode: 'edits', cx: 13 }, { mode: 'review', cx: 21.5 }]
+  });
+  assert.deepEqual(Mode.dots(true), {
+    width: 34.5,
+    dots: [{ mode: 'write', cx: 4.5 }, { mode: 'edits', cx: 13 }, { mode: 'review', cx: 21.5 }, { mode: 'skim', cx: 30 }]
+  });
+});
