@@ -114,7 +114,7 @@ test('a scaffold goes in after the caret’s paragraph as headed blocks, a level
     assert.equal(shown(ctx, 'ideasScaffolds'), true);
     assert.equal(shown(ctx, 'ideasCards'), false);
     var names = Array.prototype.map.call(byId(ctx, 'ideasFrameworks').querySelectorAll('h3'), function (h) { return h.textContent; });
-    assert.deepEqual(names, ['Problem · Agitate · Solve', 'AIDA', 'Before · After · Bridge']);
+    assert.deepEqual(names, ['Problem · Agitate · Solve', 'AIDA', 'Before · After · Bridge', 'Diagnosis · Policy · Actions'], 'the strategy kernel joins them (issue #147, TS1)');
     byId(ctx, 'ideasFrameworks').querySelector('[data-framework="bab"] button').click();
     assert.equal(shown(ctx, 'ideasModal'), false, 'the dialog closes for writing');
     var blocks = ctx.App.getDoc().blocks;

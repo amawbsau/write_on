@@ -601,6 +601,21 @@ test('the piece with nothing concrete and the long first sentence are one card e
   assert.match(Lab.legend(['opening'])[0].text, /^A short opener: /);
 });
 
+test('a paragraph’s signs of bad strategy are one card, and a phrase-list card on the same words gives way (issue #147, TS1)', function () {
+  var bad = [
+    { kind: 'badStrategy', blockId: 'p1', words: 'be the leading firm', question: 'That’s a goal, not a strategy.' },
+    { kind: 'badStrategy', blockId: 'p1', words: 'excellence', question: '“excellence”: fluff.' }
+  ];
+  var phrase = { kind: 'phrase', list: 'cliches', blockId: 'p1', index: 30, words: 'excellence', question: 'A cliché.' };
+  var list = Lab.worthALook(Lab.collect({ badStrategy: bad, phrases: [phrase] }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.description; }), [
+    'badStrategy:badStrategy:That’s a goal, not a strategy. “excellence”: fluff.'
+  ]);
+  assert.deepEqual(list[0].matches, ['be the leading firm', 'excellence']);
+  assert.equal(list[0].remedy.id, 'show');
+  assert.match(Lab.legend(['badStrategy'])[0].text, /^Bad strategy \(after Rumelt\): /);
+});
+
 // DR4 (issue #21): a card's ¶ counts only text paragraphs and list items (Preflight.numbered),
 // while the cards keep the page's order, a heading's finding among them.
 test('a card\'s ¶ number skips the title and headings, and the cards keep the page\'s order', function () {

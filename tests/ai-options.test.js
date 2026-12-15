@@ -72,6 +72,17 @@ test('the sceptic quotes the draft, gives no wording, and sees the proof shelf o
   assert.doesNotMatch(empty.system, /reading as|proof shelf/);
 });
 
+test('a plan is read as a plan: the sceptic aims at the strategy, not the copy (issue #147, TS1)', function () {
+  var copy = Options.scepticPrompts({ brief: BRIEF, paragraphs: PARAS });
+  assert.match(copy.system, /a claim without proof/);
+  assert.doesNotMatch(copy.system, /read it as a plan/);
+  var plan = Options.scepticPrompts({ brief: BRIEF, paragraphs: PARAS, plan: 'strategy' });
+  assert.match(plan.system, /This draft is a strategy: read it as a plan, not as copy\. Aim your objections at the plan itself, not the wording/);
+  assert.match(plan.system, /how it would most likely fail/);
+  assert.doesNotMatch(plan.system, /a claim without proof/);
+  assert.match(plan.system, /Never write replacement wording/);
+});
+
 test('the persona reads as the brief’s audience and sees customer words only when they are passed', function () {
   var without = Options.personaPrompts({ brief: BRIEF, paragraphs: PARAS });
   assert.match(without.system, /as this reader: Homeowner \(Knows the problem\)/);
