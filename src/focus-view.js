@@ -64,6 +64,15 @@
     return picked ? line + ' selected' : line;
   }
 
+  /**
+   * The count on a phone in Midnight blue (U18): the words alone, "162 w", the selection's while
+   * there is one; the full line stays the count's title and accessible name.
+   */
+  function shortCount(draft, selection) {
+    var c = selection && wholeCount(selection.chars) > 0 ? selection : draft;
+    return wholeCount(c.words) + ' w';
+  }
+
   /** The hairline: shown only with a target, filled in whole percents, full once past it. */
   function targetLine(words, target) {
     var count = wholeCount(words);
@@ -89,6 +98,7 @@
     savedWord: savedWord,
     focusLine: focusLine,
     countLine: countLine,
+    shortCount: shortCount,
     targetLine: targetLine,
     enterToast: enterToast
   };

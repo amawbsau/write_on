@@ -9577,6 +9577,41 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
   }
 }
 
+/* U18 (the owner's decision of 15 December, option B): on a phone the view dots and M↓ join the
+ * top row between the count and the leave button, their middles level with it, each a 44 px
+ * target; centred in the room between the count's 60 px and "Leave ×" (about 136 px in from the
+ * right), at 360 px wide too. To fit, the count reads "162 w" (its title and accessible name the
+ * full count) and "Leave focus ×" reads "Leave ×" (its accessible name unchanged). */
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"] .wo-mid-views {
+    top: 32.25px;
+    left: calc(50vw - 82px);
+    gap: 0;
+    transform: translateY(-50%);
+  }
+
+  html[data-theme="jason-midnight"] .wo-mid-views .wo-mid-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  html[data-theme="jason-midnight"] #minCountText {
+    font-size: 0;
+  }
+
+  html[data-theme="jason-midnight"] #minCountText::after {
+    content: attr(data-short);
+    font-size: 12px;
+  }
+
+  html[data-theme="jason-midnight"] .wo-min-leave-word {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   html[data-theme="jason-midnight"] .wo-min-hud::after {
     content: '';
