@@ -9,10 +9,13 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var ShelfSync = require('../src/shelf-sync.js');
 
-var EMPTY = { proofShelf: [], customerWords: [], swipeFile: [], problemLog: [], positioning: [] };
+var EMPTY = { proofShelf: [], customerWords: [], swipeFile: [], problemLog: [], positioning: [], lawWeek: [] };
 
-function shelves(words, proof, swipe, problems, positioning) {
-  return { proofShelf: proof || [], customerWords: words || [], swipeFile: swipe || [], problemLog: problems || [], positioning: positioning || [] };
+function shelves(words, proof, swipe, problems, positioning, lawWeek) {
+  return {
+    proofShelf: proof || [], customerWords: words || [], swipeFile: swipe || [], problemLog: problems || [], positioning: positioning || [],
+    lawWeek: lawWeek || []
+  };
 }
 
 var PROBLEM = { text: 'Overheating in the loft', who: 'self-builders', heard: 7, pain: 'costly', now: '', fit: 'fits' };
@@ -75,6 +78,26 @@ test('a record saved by an older page, with no problem log or card, deletes noth
   var merged = ShelfSync.merge(shelves(['a']), here, old);
   assert.deepEqual(merged.problemLog, [PROBLEM]);
   assert.deepEqual(merged.positioning, [{ kind: 'avoid', text: 'eco' }]);
+});
+
+// A law a week (issue #166, ML1; docs/adr/0026): its start date and notes ride in the same record.
+var START = { kind: 'start', text: '2026-12-14' };
+
+test('a law a week is picked with the shelves, and kept when a record from an older page leaves it out', function () {
+  assert.deepEqual(ShelfSync.pick({ lawWeek: [START] }).lawWeek, [START]);
+  var here = shelves([], [], [], [], [], [START]);
+  assert.deepEqual(ShelfSync.merge(shelves(), here, { proofShelf: [], customerWords: [], swipeFile: [] }).lawWeek, [START]);
+});
+
+test('a law a week knows an entry by its kind and law: one start, one note a law, edited on either side', function () {
+  var note = { kind: 'note', law: 'focus', text: 'Measured.' };
+  var base = shelves([], [], [], [], [], [START, note]);
+  var restarted = { kind: 'start', text: '2027-05-17' };
+  var edited = { kind: 'note', law: 'focus', text: 'Measured, not modelled.' };
+  var ladder = { kind: 'note', law: 'ladder', text: 'Third.' };
+  assert.deepEqual(ShelfSync.merge(base, shelves([], [], [], [], [], [START, edited]), shelves([], [], [], [], [], [restarted, note, ladder])).lawWeek,
+    [ladder, restarted, edited], 'their restart and new note, my edit: one start, one note on Focus');
+  assert.deepEqual(ShelfSync.merge(base, shelves([], [], [], [], [], [note]), shelves([], [], [], [], [], [START, note])).lawWeek, [note], 'turned off here');
 });
 
 function fakeApi(record) {

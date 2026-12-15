@@ -9,8 +9,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Ideas = require('../src/prompt-cards.js');
 
-test('the deck has four groups, Clarity, Marketing, Stuck and Plans (issue #147, TS1), each with cards', function () {
-  assert.deepEqual(Ideas.DECKS.map(function (d) { return d.label; }), ['Clarity', 'Marketing', 'Stuck', 'Plans']);
+test('the deck has five groups, Clarity, Marketing, Stuck, Plans (issue #147, TS1) and Laws (issue #166, ML1), each with cards', function () {
+  assert.deepEqual(Ideas.DECKS.map(function (d) { return d.label; }), ['Clarity', 'Marketing', 'Stuck', 'Plans', 'Laws']);
   Ideas.DECKS.forEach(function (d) {
     assert.ok(d.cards.length >= 6, d.label + ' has cards');
     d.cards.forEach(function (c) { assert.ok(c.text.length > 10 && c.text.length < 200, c.text); });
@@ -68,6 +68,28 @@ test('a card with a source carries it on its line', function () {
   var c = Ideas.card('marketing', i);
   assert.equal(c.source, 'Bernbach');
   assert.equal(c.line, 'Marketing · ' + (i + 1) + ' of ' + deck.cards.length + ' · after Bernbach');
+});
+
+test('the Laws group: the 22 laws, each card the law’s title, the app’s one line and its questions, credited Ries & Trout (issue #166, ML1)', function () {
+  var laws = Ideas.deck('laws');
+  assert.equal(laws.cards.length, 22);
+  var c = Ideas.card('laws', 4);
+  assert.equal(c.title, 'Focus');
+  assert.equal(c.text, 'Aim to be the name that comes up when a buyer thinks of one word.');
+  assert.equal(c.source, 'Ries & Trout, Focus');
+  assert.equal(c.questions.length, 3);
+  assert.equal(c.line, 'Laws · 5 of 22 · after Ries & Trout, Focus');
+  assert.equal(Ideas.answerText(c), 'Focus (after Ries & Trout): ' + c.questions.join(' '));
+  var plain = Ideas.card('stuck', 0);
+  assert.equal(plain.title, '');
+  assert.deepEqual(plain.questions, []);
+  assert.equal(Ideas.answerText(plain), plain.text);
+});
+
+test('a card drawn at random from a group, when stuck', function () {
+  assert.equal(Ideas.randomIndex('laws', function () { return 0; }), 0);
+  assert.equal(Ideas.randomIndex('laws', function () { return 0.999; }), 21);
+  assert.equal(Ideas.randomIndex('stuck', function () { return 0.5; }), 4);
 });
 
 test('four frameworks: Problem, Agitate, Solve; AIDA; Before, After, Bridge; the strategy kernel', function () {

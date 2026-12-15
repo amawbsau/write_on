@@ -8,6 +8,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Laws = require('../src/positioning-laws.js');
+var Shared = require('../src/marketing-laws.js');
 
 function card(fields) {
   return Object.assign({ word: '', firstIn: '', rung: '', givenUp: '', rivalWords: [], ladders: [] }, fields);
@@ -20,7 +21,9 @@ function laws(asks) {
 test('the laws it uses are named by title, each with the app\'s own line, credited to Ries & Trout', function () {
   assert.deepEqual(Object.keys(Laws.LAWS), ['focus', 'exclusivity', 'category', 'ladder', 'sacrifice', 'duality', 'opposite', 'division']);
   assert.equal(Laws.LAWS.focus.title, 'Focus');
-  assert.match(Laws.LAWS.exclusivity.line, /can’t be taken by saying it louder/);
+  Object.keys(Laws.LAWS).forEach(function (id) {
+    assert.deepEqual(Laws.LAWS[id], { title: Shared.law(id).title, line: Shared.law(id).line }, id + ' is worded once, in src/marketing-laws.js');
+  });
   assert.equal(Laws.CREDIT, 'Ries & Trout');
   assert.match(Laws.FULL_CREDIT, /Al Ries and Jack Trout, The 22 Immutable Laws of Marketing \(1993\)/);
   assert.equal(Laws.credit('ladder'), 'Ries & Trout, Ladder');

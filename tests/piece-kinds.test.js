@@ -70,8 +70,9 @@ test('the scaffolds and the cards’ first group follow the kind; none offers ev
   assert.equal(Kinds.offersFramework('strategy', 'aida'), false);
   assert.equal(Kinds.offersFramework('marketing', 'kernel'), false);
   ['pas', 'aida', 'bab', 'kernel'].forEach(function (f) { assert.equal(Kinds.offersFramework('', f), true, f); });
-  assert.equal(Kinds.deck('strategy'), 'plans');
-  assert.equal(Kinds.deck('marketing'), 'marketing');
+  assert.equal(Kinds.deck('strategy'), 'laws', 'the laws first for a strategy (issue #166, ML1)');
+  assert.equal(Kinds.deck('marketing'), 'laws', 'and for a marketing piece');
+  assert.equal(Kinds.deck('proposal'), 'plans');
   assert.equal(Kinds.deck(''), 'clarity');
 });
 

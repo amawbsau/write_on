@@ -7,11 +7,15 @@
  * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
  * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
  * Thinking and strategy (issue #147, TS1) adds a fourth group, Plans (pre-mortem cards after Gary
- * Klein, a red team, and Rumelt's questions), and the strategy kernel as a scaffold.
+ * Klein, a red team, and Rumelt's questions), and the strategy kernel as a scaffold. Marketing laws
+ * (issue #166, ML1) adds a fifth, Laws: Ries & Trout's 22 laws, each card the law's title, the app's
+ * one line and its questions (src/marketing-laws.js), and a card drawn at random when stuck.
  * Pure: src/app.js shows them, only when the author opens them, and does what the author asks.
  */
 (function (root) {
   'use strict';
+
+  var Laws = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
 
   function card(text, source) {
     return source ? { text: text, source: source } : { text: text };
@@ -70,6 +74,11 @@
         card('What are you choosing not to do? If nothing, it isn’t a strategy yet.', 'Rumelt'),
         card('Take one action away. Does the plan still hold? If so, does that action follow from the policy?', 'Rumelt')
       ]
+    },
+    {
+      id: 'laws', label: 'Laws', cards: Laws.LAWS.map(function (l) {
+        return { text: l.line, source: Laws.source(l), title: l.title, questions: l.questions };
+      })
     }
   ];
 
@@ -87,7 +96,21 @@
     var i = ((Math.trunc(Number(index)) || 0) % total + total) % total;
     var c = d.cards[i];
     var line = d.label + ' · ' + (i + 1) + ' of ' + total + (c.source ? ' · after ' + c.source : '');
-    return { text: c.text, source: c.source || '', position: i + 1, total: total, index: i, line: line };
+    return {
+      text: c.text, source: c.source || '', title: c.title || '', questions: c.questions || [],
+      position: i + 1, total: total, index: i, line: line
+    };
+  }
+
+  /** What a card leaves in Overflow to answer: a law's questions under its title, else the card. */
+  function answerText(c) {
+    if (!c.questions.length) return c.text;
+    return c.title + ' (after ' + Laws.CREDIT + '): ' + c.questions.join(' ');
+  }
+
+  /** A card's place in a group drawn at random, `random` returning [0, 1) as Math.random does. */
+  function randomIndex(deckId, random) {
+    return Math.floor(random() * deck(deckId).cards.length);
   }
 
   /** The frameworks, in the order offered: each part's heading and its prompt. */
@@ -260,6 +283,8 @@
     RUNGS: RUNGS,
     deck: deck,
     card: cardAt,
+    answerText: answerText,
+    randomIndex: randomIndex,
     framework: framework,
     scaffoldLevel: scaffoldLevel,
     scaffold: scaffold,

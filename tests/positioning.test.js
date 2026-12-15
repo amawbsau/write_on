@@ -108,7 +108,7 @@ test('a piece that uses none of the card\'s words, nor who it serves, is asked o
   assert.deepEqual(Positioning.check(null, list), []);
 });
 
-// The card read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0026): four more
+// The card read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0027): four more
 // fields (the word to own, the field you could be first in, the rung you're on, what you've given
 // up), the words rivals hold, and the reader's ladders, all entries of the same list.
 var LAWS_CARD = {

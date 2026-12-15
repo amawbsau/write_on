@@ -156,6 +156,8 @@
       // for every draft, kept here and synced with an account like the shelves (ADR 0021).
       problemLog: [],
       positioning: [],
+      // A law a week (issue #166, ML1; src/law-week.js, ADR 0026): its start date and notes; empty, it is off.
+      lawWeek: [],
       // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
@@ -634,6 +636,7 @@
     state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
     state.settings.problemLog = ProblemLog.list(state.settings.problemLog);
     state.settings.positioning = Positioning.list(state.settings.positioning);
+    state.settings.lawWeek = LawWeek.list(state.settings.lawWeek);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
@@ -1615,6 +1618,111 @@
     if (t && (t.id === 'docTitleInput' || (t.closest && t.closest('#editorContainer')))) putStarterAway();
   }
 
+  /*
+   * A law a week (issue #166, ML1; logic in src/law-week.js, ADR 0026): an opt-in 22-week course in
+   * Ries & Trout's laws (src/marketing-laws.js). Its start date and notes are a setting that syncs
+   * with the shelves; turned off, the notes stay.
+   */
+  var LawWeek = globalThis.WriteOnLawWeek;
+  var MarketingLaws = globalThis.WriteOnMarketingLaws;
+
+  function lawWeekNow() {
+    return LawWeek.current(state.settings.lawWeek, new Date());
+  }
+
+  function setLawWeek(list) {
+    state.settings.lawWeek = LawWeek.list(list);
+    saveSettings();
+    renderLawWeek();
+    syncSoon();
+  }
+
+  function renderLawWeekLine() {
+    var now = lawWeekNow();
+    el('lawWeekLine').classList.toggle('wo-hidden', !now);
+    el('lawWeekLine').textContent = now ? now.line : '';
+  }
+
+  /** The week's one question in the Lab, while the course is on and this draft has the checks on. */
+  function renderLabLawWeek(checksOn) {
+    var ask = checksOn ? LawWeek.question(state.settings.lawWeek, new Date()) : null;
+    el('labLawWeek').classList.toggle('wo-hidden', !ask);
+    el('labLawWeekText').textContent = ask ? 'Week ' + ask.week + ' · ' + ask.text : '';
+    el('labLawWeekSource').textContent = ask ? 'after ' + ask.source : '';
+  }
+
+  function renderLawWeek() {
+    renderLawWeekLine();
+    el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
+    renderLabLawWeek(Brief.checksOn(ensureDocMeta(activeDoc())));
+    if (!el('lawWeekModal').classList.contains('wo-hidden')) renderLawWeekModal();
+  }
+
+  function renderLawWeekModal() {
+    var now = lawWeekNow();
+    if (!now) {
+      closeAccessibleModal('lawWeekModal');
+      return;
+    }
+    el('lawWeekWhere').textContent = now.line;
+    el('lawWeekLaw').classList.toggle('wo-hidden', now.finished);
+    el('lawWeekDone').classList.toggle('wo-hidden', !now.finished);
+    if (now.finished) return;
+    el('lawWeekTitle').textContent = now.law.title;
+    el('lawWeekText').textContent = now.law.line;
+    var list = el('lawWeekQuestions');
+    list.innerHTML = '';
+    now.law.questions.forEach(function (q) {
+      var li = document.createElement('li');
+      li.textContent = q;
+      list.appendChild(li);
+    });
+    el('lawWeekExercise').textContent = 'Ten minutes: ' + now.law.exercise;
+    if (document.activeElement !== el('lawWeekNote')) el('lawWeekNote').value = now.note;
+  }
+
+  /** The course's exercise or notes as a new, ordinary draft; the draft open stays as it is. */
+  function openLawWeekDraft(made, message) {
+    closeAccessibleModal('lawWeekModal');
+    createNewDraft();
+    var doc = activeDoc();
+    doc.title = made.title;
+    doc.blocks = made.blocks.map(function (b) { return Core.createBlock(b.type, [b.text]); });
+    renderPageBlocks();
+    renderDraftsList();
+    focusBlock(doc.blocks[doc.blocks.length - 1].id, true);
+    saveToStorage();
+    showToast(message);
+  }
+
+  function bindLawWeek() {
+    el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In Write_On’s own words.';
+    el('settingLawWeek').addEventListener('change', function (e) {
+      var list = state.settings.lawWeek;
+      setLawWeek(e.target.checked ? LawWeek.begin(list, new Date()) : LawWeek.stop(list));
+    });
+    el('lawWeekLine').addEventListener('click', function () {
+      renderLawWeekModal();
+      openAccessibleModal('lawWeekModal', el('lawWeekLine'));
+    });
+    el('closeLawWeekBtn').addEventListener('click', function () { closeAccessibleModal('lawWeekModal'); });
+    el('lawWeekNote').addEventListener('input', function (e) {
+      var now = lawWeekNow();
+      if (now && now.law) setLawWeek(LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value));
+    });
+    el('lawWeekExerciseBtn').addEventListener('click', function () {
+      openLawWeekDraft(LawWeek.exercise(lawWeekNow()), 'This week’s exercise is in a new draft');
+    });
+    el('lawWeekNotesBtn').addEventListener('click', function () {
+      openLawWeekDraft(LawWeek.notesDraft(state.settings.lawWeek), 'Your notes on the laws are in a new draft');
+    });
+    el('lawWeekAgainBtn').addEventListener('click', function () {
+      setLawWeek(LawWeek.begin(state.settings.lawWeek, new Date()));
+      showToast('A law a week starts again: your notes are kept');
+    });
+    el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
+  }
+
   function bindStarter() {
     el('settingStarter').addEventListener('change', function (e) {
       state.settings.starter = Boolean(e.target.checked);
@@ -1650,6 +1758,7 @@
     el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
     el('settingLeftOff').checked = state.settings.leftOff;
     el('settingStarter').checked = state.settings.starter;
+    el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
   }
 
   function saveSettings() {
@@ -2826,6 +2935,7 @@
   function renderDraftsList() {
     var list = el('draftsList');
     if (!list) return;
+    renderLawWeekLine();
     var counts = Shelf.counts(state.docs);
     el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
     renderShelfButtons(counts);
@@ -9555,6 +9665,7 @@
     renderYouWeMeter(on);
     if (on) renderAiReaders();
     el('labIdeasBtn').classList.toggle('wo-hidden', !on);
+    renderLabLawWeek(on);
   }
 
   /** The brief's summary rows, its kind first, without the fields the kind doesn't ask for (#147 TS1). */
@@ -9739,7 +9850,17 @@
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-deck') === ideas.deck));
     });
     var c = PromptCards.card(ideas.deck, ideas.index);
+    el('ideasCardTitle').textContent = c.title;
+    el('ideasCardTitle').classList.toggle('wo-hidden', !c.title);
     el('ideasCardText').textContent = c.text;
+    var questions = el('ideasCardQuestions');
+    questions.innerHTML = '';
+    c.questions.forEach(function (q) {
+      var li = document.createElement('li');
+      li.textContent = q;
+      questions.appendChild(li);
+    });
+    questions.classList.toggle('wo-hidden', !c.questions.length);
     el('ideasCardLine').textContent = c.line;
   }
 
@@ -10535,7 +10656,12 @@
     el('ideasPrevBtn').addEventListener('click', function () { stepIdeaCard(-1); });
     el('ideasNextBtn').addEventListener('click', function () { stepIdeaCard(1); });
     el('ideasCardOverflowBtn').addEventListener('click', function () {
-      keepInOverflow(PromptCards.card(ideas.deck, ideas.index).text, 'Card kept in Overflow: answer it there');
+      keepInOverflow(PromptCards.answerText(PromptCards.card(ideas.deck, ideas.index)), 'Card kept in Overflow: answer it there');
+    });
+    el('ideasRandomLawBtn').addEventListener('click', function () {
+      ideas.deck = 'laws';
+      ideas.index = PromptCards.randomIndex('laws', Math.random);
+      renderIdeaCard();
     });
     el('ideasTakeForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -16624,6 +16750,7 @@
     bindHandInk();
     bindShownWords();
     bindStarter();
+    bindLawWeek();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -17939,7 +18066,7 @@
   var ShelfSync = globalThis.WriteOnShelfSync;
   var SHELF_SETTINGS = {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    problemLog: ProblemLog.list, positioning: Positioning.list
+    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
   };
 
   function takeShelves(sent, merged) {
@@ -17950,6 +18077,7 @@
     saveSettings();
     refreshStatsAndLabIndicators();
     renderIdeas();
+    renderLawWeek();
   }
 
   function syncShelves(user, run) {

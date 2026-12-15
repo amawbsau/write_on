@@ -2,7 +2,8 @@
 
 // The author's shelves (issue #42, CM12; docs/adr/0014): the proof shelf, customer words and the
 // swipe file, which the page keeps as settings, synced to a signed-in person's account as one
-// record, with the problem log and positioning card beside them (issue #147, TS3; docs/adr/0021). Sealed at rest (encryption.js) under the drafts keys, as the person's writing is, and
+// record, with the problem log and positioning card beside them (issue #147, TS3; docs/adr/0021) and a
+// law a week's start date and notes (issue #166, ML1; docs/adr/0026). Sealed at rest (encryption.js) under the drafts keys, as the person's writing is, and
 // bound to its owner and version, so a sealed record moved to another person won't open. A save
 // names the version it was based on (null for the first): based on anything else it is a conflict,
 // which changes nothing and says what is current, and the page merges and saves again. Only the
@@ -12,22 +13,23 @@ var HttpError = require('./http.js').HttpError;
 var encryption = require('./encryption.js');
 
 // The three shelves, always in the record (a missing one empty), and the problem log and positioning
-// card (issue #147, TS3; docs/adr/0021), kept as they were when a save leaves them out, so a save
-// from an older page that knows only the shelves never empties them.
+// card (issue #147, TS3; docs/adr/0021) and a law a week (issue #166, ML1; docs/adr/0026), kept as
+// they were when a save leaves them out, so a save from an older page never empties them.
 var SHELVES = ['proofShelf', 'customerWords', 'swipeFile'];
-var KEPT_IF_LEFT_OUT = ['problemLog', 'positioning'];
+var KEPT_IF_LEFT_OUT = ['problemLog', 'positioning', 'lawWeek'];
 var NAMES = SHELVES.concat(KEPT_IF_LEFT_OUT);
 // What a record on each list may hold: the shelves' { kind, text, source } and { text, note }, a
-// problem's { text, who, heard, pain, now, fit } (heard a whole number) and the card's { kind, text },
-// its reader's ladders with their rivals' names (rungs, a line each) and your rung (you, a whole
-// number; issue #166, ML2, docs/adr/0026).
+// problem's { text, who, heard, pain, now, fit } (heard a whole number), the card's { kind, text }
+// with its reader's ladders' rivals' names (rungs, a line each) and your rung (you, a whole number;
+// issue #166, ML2, docs/adr/0027), and a law a week's start { kind, text } and notes { kind, law, text }.
 var SHELF_FIELDS = ['kind', 'text', 'source', 'note'];
 var FIELDS = {
   proofShelf: SHELF_FIELDS,
   customerWords: SHELF_FIELDS,
   swipeFile: SHELF_FIELDS,
   problemLog: ['text', 'who', 'heard', 'pain', 'now', 'fit'],
-  positioning: ['kind', 'text', 'rungs', 'you']
+  positioning: ['kind', 'text', 'rungs', 'you'],
+  lawWeek: ['kind', 'law', 'text']
 };
 var COUNTS = { heard: true, you: true };
 var COUNT_MAX = 100000;

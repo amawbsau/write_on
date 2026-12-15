@@ -1,7 +1,7 @@
 'use strict';
 
 // The positioning card read through the laws and the reader's ladder (issue #166, slice ML2,
-// options L4 and L7; docs/adr/0026), in jsdom. The card gains four fields, each with its law's
+// options L4 and L7; docs/adr/0027), in jsdom. The card gains four fields, each with its law's
 // question (Focus, Category, Ladder, Sacrifice), and the words rivals hold (Exclusivity); once kept
 // it asks its own questions in the margin notes' hand, credited to Ries & Trout; the problem log
 // suggests the word. A marketing draft with the checks on that claims a rival's word is asked about

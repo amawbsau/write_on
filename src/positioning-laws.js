@@ -14,20 +14,17 @@
 (function (root) {
   'use strict';
 
-  var CREDIT = 'Ries & Trout';
-  var FULL_CREDIT = 'Al Ries and Jack Trout, The 22 Immutable Laws of Marketing (1993)';
+  // The laws' titles, wording and credit are ML1's, in one place (src/marketing-laws.js).
+  var Shared = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
+  var CREDIT = Shared.CREDIT;
+  var FULL_CREDIT = Shared.BOOK;
 
-  /** The laws ML2 uses: each one's title and the app's own one-line paraphrase (issue #166's draft wording). */
-  var LAWS = {
-    focus: { title: 'Focus', line: 'Aim to be the name that comes up when a buyer thinks of one word.' },
-    exclusivity: { title: 'Exclusivity', line: 'A word a rival already holds in buyers’ minds can’t be taken by saying it louder.' },
-    category: { title: 'Category', line: 'If someone else opened the field, define a new one that you can open yourself.' },
-    ladder: { title: 'Ladder', line: 'Buyers rank the names in a field. Plan from the rung you are really on.' },
-    sacrifice: { title: 'Sacrifice', line: 'Standing for something means giving up some services, some clients or the urge to change the message.' },
-    duality: { title: 'Duality', line: 'Over the years most fields settle into a contest between two main names.' },
-    opposite: { title: 'Opposite', line: 'If you are second, define yourself against the leader instead of copying them.' },
-    division: { title: 'Division', line: 'A field splits into smaller fields as it matures, and each split is an opening.' }
-  };
+  /** The laws ML2 uses, each { title, line } as src/marketing-laws.js words it. */
+  var LAWS = {};
+  ['focus', 'exclusivity', 'category', 'ladder', 'sacrifice', 'duality', 'opposite', 'division'].forEach(function (id) {
+    var l = Shared.law(id);
+    LAWS[id] = { title: l.title, line: l.line };
+  });
 
   /** The card's new fields: the law each answers and the question beside it. */
   var FIELDS = {

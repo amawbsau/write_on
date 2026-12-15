@@ -8579,6 +8579,93 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   font-size: 13px;
 }
 
+/* The Laws group (issue #166, ML1): a law's title above its line, its questions below. */
+.wo-ideas-card-title {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wo-ink-soft, inherit);
+}
+
+.wo-ideas-card-questions {
+  margin: -6px 0 12px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* A law a week (issue #166, ML1): a quiet line in the Library, the week's question in the Lab. */
+.wo-law-week-line {
+  display: block;
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--wo-ink-soft, inherit);
+  font: italic 12.5px var(--wo-font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wo-law-week-line:focus-visible {
+  color: var(--wo-ink);
+  text-decoration: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-law-week-line:hover {
+    color: var(--wo-ink);
+    text-decoration: underline;
+  }
+}
+
+.wo-lab-law-week {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.wo-law-week-source {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.wo-law-week-body {
+  display: grid;
+  gap: 10px;
+}
+
+.wo-law-week-title {
+  margin: 0;
+  font-family: var(--wo-font-serif);
+  font-size: 22px;
+}
+
+.wo-law-week-text {
+  margin: 4px 0 8px;
+  font-family: var(--wo-font-serif);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.wo-law-week-questions {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.wo-law-week-exercise {
+  margin: 0 0 8px;
+}
+
+.wo-law-week-credit {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
 .wo-ideas-frameworks {
   display: grid;
   gap: 10px;

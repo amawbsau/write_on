@@ -9,7 +9,7 @@
  * from it (uses none of its words and doesn't name who it serves), gets a quiet question. Nothing
  * is rewritten. Pure: src/app.js draws the card and stores what the author keeps.
  *
- * Read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0026): the same list also
+ * Read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0027): the same list also
  * holds the word you want to own, the field you could be first in, the rung you're on now, what
  * you've given up, the words rivals hold, and the reader's ladders, each a { kind: 'ladder', text:
  * the field, rungs: the rivals' names top first, one a line, you: your rung, 0 the top }.
