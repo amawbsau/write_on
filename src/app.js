@@ -14902,7 +14902,6 @@
 
     var prov = el('settingProvider').value;
     populateModelSelect(prov);
-    el('aiKeyRow').classList.toggle('wo-hidden', prov === 'none' || prov === 'ollama');
     el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
     el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
     el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
@@ -17818,7 +17817,7 @@
    * ------------------------------------------------------------------------*/
 
   var AiKeys = globalThis.WriteOnAiKeys;
-  var aiKeys = { userId: null, keys: [] };
+  var aiKeys = { userId: null, keys: [], replacing: null, removing: null };
   var StorageWords = globalThis.WriteOnStorageWords;
 
   /** Is the chosen provider's key kept on the server, for the person signed in here? */
@@ -17854,15 +17853,31 @@
     el('aiCredentialsNote').textContent = words.credentials;
   }
 
+  /** Settings, AI's key rows: signed in with the provider's key kept, a ready line in place of the key box (W13). */
   function renderStoredAiKeys() {
     renderStorageWords();
     renderAiAccountNote();
     var prov = state.settings.provider;
     var shown = Boolean(account.hosted && account.user) && AiKeys.storable(prov);
+    if (aiKeys.replacing !== prov) aiKeys.replacing = null; // another provider chosen: a half-made Replace or Remove is dropped
+    if (aiKeys.removing !== prov) aiKeys.removing = null;
+    var view = shown ? AiKeys.panel(aiKeys.keys, prov, aiKeys.replacing === prov) : { state: 'off', box: true };
+    el('aiKeyRow').classList.toggle('wo-hidden', prov === 'none' || prov === 'ollama' || !view.box);
     el('aiStoredRow').classList.toggle('wo-hidden', !shown);
-    if (!shown) return;
-    el('aiStoredStatus').textContent = AiKeys.statusText(aiKeys.keys, prov);
-    el('aiDeleteStoredKeyBtn').disabled = !AiKeys.has(aiKeys.keys, prov);
+    if (shown) renderAiKeyPanel(view, prov);
+  }
+
+  function renderAiKeyPanel(view, prov) {
+    var isReady = view.state === 'ready';
+    var asking = isReady && aiKeys.removing === prov;
+    el('aiStoredStatus').textContent = view.status;
+    el('aiStoredTick').classList.toggle('wo-hidden', !isReady);
+    el('aiStoreKeyBtn').classList.toggle('wo-hidden', isReady);
+    el('aiCancelReplaceBtn').classList.toggle('wo-hidden', view.state !== 'replace');
+    el('aiReplaceKeyBtn').classList.toggle('wo-hidden', !isReady);
+    el('aiDeleteStoredKeyBtn').classList.toggle('wo-hidden', !isReady);
+    el('aiRemoveConfirm').classList.toggle('wo-hidden', !asking);
+    if (asking) el('aiRemoveConfirmText').textContent = AiKeys.removeQuestion(prov);
   }
 
   function storedAiKeysFailed(result) {
@@ -17875,6 +17890,8 @@
     return AiKeys.list(account.api).then(function (r) {
       if (!r.ok) return storedAiKeysFailed(r);
       aiKeys.keys = r.keys;
+      aiKeys.replacing = null;
+      aiKeys.removing = null;
       renderStoredAiKeys();
       applySettingsToDom(); // the Lab names the provider it will use
       return true;
@@ -17899,6 +17916,8 @@
     if (userId === aiKeys.userId) return renderStoredAiKeys();
     aiKeys.userId = userId;
     aiKeys.keys = [];
+    aiKeys.replacing = null;
+    aiKeys.removing = null;
     forgetAiChoice(userId);
     renderStoredAiKeys();
     applySettingsToDom();
@@ -18151,7 +18170,7 @@
     var prov = state.settings.provider;
     return aiKeysWork(AiKeys.save(account.api, prov, state.settings.apiKey).then(function (r) {
       if (!r.ok) return storedAiKeysFailed(r);
-      showToast('Key kept on Write_On’s server');
+      showToast('Key saved to your account');
       return loadStoredAiKeys();
     }));
   }
@@ -18159,14 +18178,29 @@
   function deleteStoredAiKey() {
     return aiKeysWork(AiKeys.remove(account.api, state.settings.provider).then(function (r) {
       if (!r.ok) return storedAiKeysFailed(r);
-      showToast('Key deleted from Write_On’s server');
+      showToast('Key removed from your account');
       return loadStoredAiKeys();
     }));
   }
 
+  /** Replace key… and Remove key from your account (W13): each holds for the provider it was asked for. */
+  function askAiKey(field, value, focusId) {
+    aiKeys[field] = value;
+    renderStoredAiKeys();
+    el(focusId).focus();
+  }
+
   function bindStoredAiKeys() {
     el('aiStoreKeyBtn').addEventListener('click', storeAiKey);
-    el('aiDeleteStoredKeyBtn').addEventListener('click', deleteStoredAiKey);
+    el('aiReplaceKeyBtn').addEventListener('click', function () { askAiKey('replacing', state.settings.provider, 'settingApiKey'); });
+    el('aiCancelReplaceBtn').addEventListener('click', function () { askAiKey('replacing', null, 'aiReplaceKeyBtn'); });
+    el('aiDeleteStoredKeyBtn').addEventListener('click', function () { askAiKey('removing', state.settings.provider, 'aiRemoveNoBtn'); });
+    el('aiRemoveNoBtn').addEventListener('click', function () { askAiKey('removing', null, 'aiDeleteStoredKeyBtn'); });
+    el('aiRemoveYesBtn').addEventListener('click', function () {
+      aiKeys.removing = null;
+      renderStoredAiKeys();
+      return deleteStoredAiKey();
+    });
   }
 
   /* --------------------------------------------------------------------------

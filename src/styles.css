@@ -3260,6 +3260,20 @@ html[data-theme="jason-midnight"] .wo-min-leave {
   color: var(--wo-ink-muted);
 }
 
+/* Settings > AI: a key kept on the account reads as ready (W13). */
+.wo-ai-stored-line {
+  margin: 0;
+}
+
+.wo-ai-stored-tick {
+  color: var(--wo-success);
+  font-weight: 700;
+}
+
+.wo-ai-stored-tick:not(.wo-hidden) ~ #aiStoredStatus {
+  color: var(--wo-ink);
+}
+
 /* Settings > Shortcuts: generated from the command registry (src/commands.js). */
 .wo-shortcuts {
   list-style: none;

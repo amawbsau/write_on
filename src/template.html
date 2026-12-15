@@ -1886,10 +1886,19 @@
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
             </div>
             <div id="aiStoredRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
-              <span id="aiStoredStatus" class="wo-setting-status" role="status"></span>
+              <p class="wo-setting-status wo-ai-stored-line"><span id="aiStoredTick" class="wo-ai-stored-tick wo-hidden" aria-hidden="true">✓</span> <span id="aiStoredStatus" role="status"></span></p>
               <div class="wo-model-select-row">
-                <button id="aiStoreKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep key on server</button>
-                <button id="aiDeleteStoredKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Delete key on server</button>
+                <button id="aiStoreKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Save to your account</button>
+                <button id="aiCancelReplaceBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Cancel</button>
+                <button id="aiReplaceKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Replace key…</button>
+                <button id="aiDeleteStoredKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Remove key from your account</button>
+              </div>
+              <div id="aiRemoveConfirm" class="wo-setting-row-stack wo-hidden" role="group" aria-labelledby="aiRemoveConfirmText">
+                <p id="aiRemoveConfirmText" class="wo-setting-status"></p>
+                <div class="wo-model-select-row">
+                  <button id="aiRemoveYesBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Remove key</button>
+                  <button id="aiRemoveNoBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+                </div>
               </div>
             </div>
             <div id="aiModelRow" class="wo-setting-row wo-setting-row-stack wo-hidden">

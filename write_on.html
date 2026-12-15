@@ -3474,6 +3474,20 @@ html[data-theme="jason-midnight"] .wo-min-leave {
   color: var(--wo-ink-muted);
 }
 
+/* Settings > AI: a key kept on the account reads as ready (W13). */
+.wo-ai-stored-line {
+  margin: 0;
+}
+
+.wo-ai-stored-tick {
+  color: var(--wo-success);
+  font-weight: 700;
+}
+
+.wo-ai-stored-tick:not(.wo-hidden) ~ #aiStoredStatus {
+  color: var(--wo-ink);
+}
+
 /* Settings > Shortcuts: generated from the command registry (src/commands.js). */
 .wo-shortcuts {
   list-style: none;
@@ -11658,10 +11672,19 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
             </div>
             <div id="aiStoredRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
-              <span id="aiStoredStatus" class="wo-setting-status" role="status"></span>
+              <p class="wo-setting-status wo-ai-stored-line"><span id="aiStoredTick" class="wo-ai-stored-tick wo-hidden" aria-hidden="true">✓</span> <span id="aiStoredStatus" role="status"></span></p>
               <div class="wo-model-select-row">
-                <button id="aiStoreKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep key on server</button>
-                <button id="aiDeleteStoredKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Delete key on server</button>
+                <button id="aiStoreKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Save to your account</button>
+                <button id="aiCancelReplaceBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Cancel</button>
+                <button id="aiReplaceKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Replace key…</button>
+                <button id="aiDeleteStoredKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Remove key from your account</button>
+              </div>
+              <div id="aiRemoveConfirm" class="wo-setting-row-stack wo-hidden" role="group" aria-labelledby="aiRemoveConfirmText">
+                <p id="aiRemoveConfirmText" class="wo-setting-status"></p>
+                <div class="wo-model-select-row">
+                  <button id="aiRemoveYesBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Remove key</button>
+                  <button id="aiRemoveNoBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+                </div>
               </div>
             </div>
             <div id="aiModelRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
@@ -32979,7 +33002,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function save(api, provider, key) {
     var clean = String(key || '').trim();
     if (!storable(provider)) return refused(FAILURES.bad_provider);
-    if (!clean) return refused('Type the key in the API key box first, then keep it on the server.');
+    if (!clean) return refused('Paste a key in the API key box first, then save it to your account.');
     if (!KEY_RULE.test(clean)) return refused(FAILURES.bad_key);
     return api.put('/api/ai-keys', { provider: provider, key: clean }).then(expect('key'));
   }
@@ -32992,13 +33015,33 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return (keys || []).some(function (k) { return k.provider === provider; });
   }
 
-  /** The line under the API key in Settings, AI: is this provider's key kept on the server? */
-  function statusText(keys, provider) {
+  var PANEL = {
+    ready: function (name) {
+      return 'Ready: your ' + name + ' key is kept on your account, so AI works on every device you sign in on. Nothing else to do.';
+    },
+    replace: function (name) {
+      return 'Paste the new key above, then save it to your account. Until then, the ' + name + ' key already kept there is used.';
+    },
+    add: 'Paste a key to use AI. Keep it on your account to use it on every device.'
+  };
+
+  /**
+   * What Settings, AI shows for the chosen provider, signed in on the hosted app (W13; the owner's
+   * decision of 15 December 2026): `state` is 'ready' while its key is kept on the account (no key
+   * box: the key never comes back to the page, so an empty box would look as if none were set),
+   * 'replace' after Replace key… (the box, to save a new one), or 'add' while none is kept; `box`
+   * says whether the API key box shows, and `status` is the line under it.
+   */
+  function panel(keys, provider, replacing) {
     var name = NAMES[provider];
-    if (has(keys, provider)) {
-      return 'A ' + name + ' key is kept on Write_On’s server, encrypted. AI calls go through the server with it; it never comes back to this page.';
-    }
-    return 'No ' + name + ' key is kept on Write_On’s server. Type one above to use it for this session only, or keep it on the server, encrypted, to use it whenever you’re signed in.';
+    if (!has(keys, provider)) return { state: 'add', box: true, status: PANEL.add };
+    if (replacing) return { state: 'replace', box: true, status: PANEL.replace(name) };
+    return { state: 'ready', box: false, status: PANEL.ready(name) };
+  }
+
+  /** The question Remove key from your account asks before the key is deleted. */
+  function removeQuestion(provider) {
+    return 'Remove your ' + NAMES[provider] + ' key from your account? AI stops using it on every device you sign in on, until you save a key again.';
   }
 
   /** The line naming the providers whose key is kept on the account (empty when none), for a device using none of them. */
@@ -33074,7 +33117,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     save: save,
     remove: remove,
     has: has,
-    statusText: statusText,
+    panel: panel,
+    removeQuestion: removeQuestion,
     keptText: keptText,
     relayRequest: relayRequest,
     transport: transport
@@ -33453,7 +33497,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var KEYS = {
     tab: 'Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.',
-    server: 'A key you type is kept for this tab only, unless you choose Keep key on server: then it is kept there, encrypted, and used from the server, never sent back to this page.'
+    server: 'A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page.',
+    kept: 'Keys kept on your account are encrypted on Write_On’s server and never sent back to this page: AI calls go through the server with them.'
   };
 
   var CREDENTIALS = {
@@ -33466,6 +33511,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return ctx.keptKey ? CREDENTIALS.kept : CREDENTIALS.server;
   }
 
+  function keys(ctx) {
+    return ctx.keptKey ? KEYS.kept : KEYS.server;
+  }
+
   /** { drafts, keys, credentials }: the Drafts tab's line, the AI tab's opening note and its note on secrets. */
   function words(context) {
     var ctx = context || {};
@@ -33475,7 +33524,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var offline = ctx.provider && ctx.provider !== 'none' ? OFFLINE.withProvider : OFFLINE.alone;
     return {
       drafts: drafts,
-      keys: offline + ' ' + (account ? KEYS.server : KEYS.tab),
+      keys: offline + ' ' + (account ? keys(ctx) : KEYS.tab),
       credentials: account ? credentials(ctx) : CREDENTIALS.tab
     };
   }
@@ -49178,7 +49227,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     var prov = el('settingProvider').value;
     populateModelSelect(prov);
-    el('aiKeyRow').classList.toggle('wo-hidden', prov === 'none' || prov === 'ollama');
     el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
     el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
     el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
@@ -52094,7 +52142,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * ------------------------------------------------------------------------*/
 
   var AiKeys = globalThis.WriteOnAiKeys;
-  var aiKeys = { userId: null, keys: [] };
+  var aiKeys = { userId: null, keys: [], replacing: null, removing: null };
   var StorageWords = globalThis.WriteOnStorageWords;
 
   /** Is the chosen provider's key kept on the server, for the person signed in here? */
@@ -52130,15 +52178,31 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('aiCredentialsNote').textContent = words.credentials;
   }
 
+  /** Settings, AI's key rows: signed in with the provider's key kept, a ready line in place of the key box (W13). */
   function renderStoredAiKeys() {
     renderStorageWords();
     renderAiAccountNote();
     var prov = state.settings.provider;
     var shown = Boolean(account.hosted && account.user) && AiKeys.storable(prov);
+    if (aiKeys.replacing !== prov) aiKeys.replacing = null; // another provider chosen: a half-made Replace or Remove is dropped
+    if (aiKeys.removing !== prov) aiKeys.removing = null;
+    var view = shown ? AiKeys.panel(aiKeys.keys, prov, aiKeys.replacing === prov) : { state: 'off', box: true };
+    el('aiKeyRow').classList.toggle('wo-hidden', prov === 'none' || prov === 'ollama' || !view.box);
     el('aiStoredRow').classList.toggle('wo-hidden', !shown);
-    if (!shown) return;
-    el('aiStoredStatus').textContent = AiKeys.statusText(aiKeys.keys, prov);
-    el('aiDeleteStoredKeyBtn').disabled = !AiKeys.has(aiKeys.keys, prov);
+    if (shown) renderAiKeyPanel(view, prov);
+  }
+
+  function renderAiKeyPanel(view, prov) {
+    var isReady = view.state === 'ready';
+    var asking = isReady && aiKeys.removing === prov;
+    el('aiStoredStatus').textContent = view.status;
+    el('aiStoredTick').classList.toggle('wo-hidden', !isReady);
+    el('aiStoreKeyBtn').classList.toggle('wo-hidden', isReady);
+    el('aiCancelReplaceBtn').classList.toggle('wo-hidden', view.state !== 'replace');
+    el('aiReplaceKeyBtn').classList.toggle('wo-hidden', !isReady);
+    el('aiDeleteStoredKeyBtn').classList.toggle('wo-hidden', !isReady);
+    el('aiRemoveConfirm').classList.toggle('wo-hidden', !asking);
+    if (asking) el('aiRemoveConfirmText').textContent = AiKeys.removeQuestion(prov);
   }
 
   function storedAiKeysFailed(result) {
@@ -52151,6 +52215,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return AiKeys.list(account.api).then(function (r) {
       if (!r.ok) return storedAiKeysFailed(r);
       aiKeys.keys = r.keys;
+      aiKeys.replacing = null;
+      aiKeys.removing = null;
       renderStoredAiKeys();
       applySettingsToDom(); // the Lab names the provider it will use
       return true;
@@ -52175,6 +52241,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (userId === aiKeys.userId) return renderStoredAiKeys();
     aiKeys.userId = userId;
     aiKeys.keys = [];
+    aiKeys.replacing = null;
+    aiKeys.removing = null;
     forgetAiChoice(userId);
     renderStoredAiKeys();
     applySettingsToDom();
@@ -52427,7 +52495,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var prov = state.settings.provider;
     return aiKeysWork(AiKeys.save(account.api, prov, state.settings.apiKey).then(function (r) {
       if (!r.ok) return storedAiKeysFailed(r);
-      showToast('Key kept on Write_On’s server');
+      showToast('Key saved to your account');
       return loadStoredAiKeys();
     }));
   }
@@ -52435,14 +52503,29 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function deleteStoredAiKey() {
     return aiKeysWork(AiKeys.remove(account.api, state.settings.provider).then(function (r) {
       if (!r.ok) return storedAiKeysFailed(r);
-      showToast('Key deleted from Write_On’s server');
+      showToast('Key removed from your account');
       return loadStoredAiKeys();
     }));
   }
 
+  /** Replace key… and Remove key from your account (W13): each holds for the provider it was asked for. */
+  function askAiKey(field, value, focusId) {
+    aiKeys[field] = value;
+    renderStoredAiKeys();
+    el(focusId).focus();
+  }
+
   function bindStoredAiKeys() {
     el('aiStoreKeyBtn').addEventListener('click', storeAiKey);
-    el('aiDeleteStoredKeyBtn').addEventListener('click', deleteStoredAiKey);
+    el('aiReplaceKeyBtn').addEventListener('click', function () { askAiKey('replacing', state.settings.provider, 'settingApiKey'); });
+    el('aiCancelReplaceBtn').addEventListener('click', function () { askAiKey('replacing', null, 'aiReplaceKeyBtn'); });
+    el('aiDeleteStoredKeyBtn').addEventListener('click', function () { askAiKey('removing', state.settings.provider, 'aiRemoveNoBtn'); });
+    el('aiRemoveNoBtn').addEventListener('click', function () { askAiKey('removing', null, 'aiDeleteStoredKeyBtn'); });
+    el('aiRemoveYesBtn').addEventListener('click', function () {
+      aiKeys.removing = null;
+      renderStoredAiKeys();
+      return deleteStoredAiKey();
+    });
   }
 
   /* --------------------------------------------------------------------------

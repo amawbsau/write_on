@@ -59,7 +59,7 @@ test('a key that the server would refuse is not sent: empty, too short, with spa
   var api = fakeApi({});
   var empty = await AiKeys.save(api, 'openai', '   ');
   assert.equal(empty.ok, false);
-  assert.match(empty.message, /Type the key/);
+  assert.match(empty.message, /Paste a key in the API key box first, then save it to your account\./);
   var short = await AiKeys.save(api, 'openai', 'abc');
   assert.match(short.message, /8 to 1,000/);
   var spaced = await AiKeys.save(api, 'openai', 'abcd efgh ijkl');
@@ -99,11 +99,30 @@ test('each failure says what happened; a 401 marks the page signed out', async f
   assert.equal(odd.ok, false);
 });
 
-test('the settings line names the provider and whether its key is kept on the server', function () {
+test('the panel (W13): a key kept for the provider reads as ready, with no key box, until Replace key…', function () {
   var keys = [{ provider: 'anthropic', savedAt: 1 }, { provider: 'gemini', savedAt: 2 }];
-  assert.match(AiKeys.statusText(keys, 'anthropic'), /Anthropic.*kept on Write_On’s server/);
-  assert.match(AiKeys.statusText(keys, 'openai'), /No OpenAI key is kept/);
-  assert.match(AiKeys.statusText(keys, 'gemini'), /Gemini/);
+  assert.deepEqual(AiKeys.panel(keys, 'anthropic', false), {
+    state: 'ready',
+    box: false,
+    status: 'Ready: your Anthropic key is kept on your account, so AI works on every device you sign in on. Nothing else to do.'
+  });
+  assert.equal(AiKeys.panel(keys, 'gemini', false).status, 'Ready: your Gemini key is kept on your account, so AI works on every device you sign in on. Nothing else to do.');
+  assert.deepEqual(AiKeys.panel(keys, 'anthropic', true), {
+    state: 'replace',
+    box: true,
+    status: 'Paste the new key above, then save it to your account. Until then, the Anthropic key already kept there is used.'
+  });
+});
+
+test('the panel (W13): with no key kept for the provider, the key box and a plain line', function () {
+  var add = { state: 'add', box: true, status: 'Paste a key to use AI. Keep it on your account to use it on every device.' };
+  assert.deepEqual(AiKeys.panel([{ provider: 'gemini', savedAt: 2 }], 'openai', false), add);
+  assert.deepEqual(AiKeys.panel([], 'anthropic', true), add, 'nothing to replace');
+  assert.deepEqual(AiKeys.panel(null, 'anthropic', false), add);
+});
+
+test('removing a kept key asks first, naming the provider', function () {
+  assert.equal(AiKeys.removeQuestion('openai'), 'Remove your OpenAI key from your account? AI stops using it on every device you sign in on, until you save a key again.');
 });
 
 test('a provider call is turned into a relay request: provider, call, model and the body as an object', function () {

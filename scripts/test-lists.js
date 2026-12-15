@@ -200,6 +200,7 @@ var DOM = [
   'tests/history.e2e.test.js',
   'tests/ai-keys.e2e.test.js',
   'tests/ai-choice.e2e.test.js',
+  'tests/ai-key-ready.e2e.test.js',
   'tests/goals-sync.e2e.test.js',
   'tests/log-sync.e2e.test.js',
   'tests/storage-words.e2e.test.js',

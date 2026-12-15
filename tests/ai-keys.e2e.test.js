@@ -119,34 +119,35 @@ test('on the hosted app, Ollama isn’t offered, signed in or out; a chosen Olla
   await appDom.closeApp(ctx.dom);
 });
 
-test('signed in, the row says whether the provider’s key is kept, keeps the typed key and deletes it', async function () {
+test('signed in, the row says whether the provider’s key is kept, saves the typed key to the account and removes it', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   await ready(ctx);
   choose(ctx, 'anthropic');
   assert.equal(hidden(ctx, 'aiStoredRow'), false);
-  assert.match($(ctx, 'aiStoredStatus').textContent, /No Anthropic key is kept/);
-  assert.equal($(ctx, 'aiDeleteStoredKeyBtn').disabled, true);
+  assert.match($(ctx, 'aiStoredStatus').textContent, /^Paste a key to use AI\./);
+  assert.equal(hidden(ctx, 'aiDeleteStoredKeyBtn'), true);
 
   await click(ctx, 'aiStoreKeyBtn');
-  assert.match($(ctx, 'aiStoredStatus').textContent, /Type the key/, 'no key typed, nothing sent');
+  assert.match($(ctx, 'aiStoredStatus').textContent, /Paste a key in the API key box first/, 'no key typed, nothing sent');
   assert.equal(server.calls.filter(function (c) { return c.key === 'PUT /api/ai-keys'; }).length, 0);
 
   var key = standInKey();
   typeKey(ctx, key);
   await click(ctx, 'aiStoreKeyBtn');
   assert.equal(server.aiKeys.anthropic.key, key);
-  assert.match($(ctx, 'aiStoredStatus').textContent, /An? Anthropic key is kept on Write_On’s server/);
-  assert.equal($(ctx, 'aiDeleteStoredKeyBtn').disabled, false);
+  assert.match($(ctx, 'aiStoredStatus').textContent, /^Ready: your Anthropic key is kept on your account/);
+  assert.equal(hidden(ctx, 'aiDeleteStoredKeyBtn'), false);
   assert.equal(stored(ctx).indexOf(key), -1, 'the key is never in the page’s storage');
 
   choose(ctx, 'openai');
-  assert.match($(ctx, 'aiStoredStatus').textContent, /No OpenAI key is kept/);
+  assert.match($(ctx, 'aiStoredStatus').textContent, /^Paste a key to use AI\./);
   choose(ctx, 'anthropic');
 
   await click(ctx, 'aiDeleteStoredKeyBtn');
+  await click(ctx, 'aiRemoveYesBtn');
   assert.equal(server.aiKeys.anthropic, undefined);
-  assert.match($(ctx, 'aiStoredStatus').textContent, /No Anthropic key is kept/);
+  assert.match($(ctx, 'aiStoredStatus').textContent, /^Paste a key to use AI\./);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -166,7 +167,7 @@ test('signed in with a kept key, Test Connection and Load Models go through the 
     return serverFetch(url, init);
   };
   choose(ctx, 'anthropic');
-  assert.match($(ctx, 'aiStoredStatus').textContent, /An? Anthropic key is kept/);
+  assert.match($(ctx, 'aiStoredStatus').textContent, /^Ready: your Anthropic key is kept on your account/);
   assert.equal(hidden(ctx, 'aiTestRow'), false);
 
   $(ctx, 'testAiBtn').click();
