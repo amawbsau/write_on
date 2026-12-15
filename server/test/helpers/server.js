@@ -24,12 +24,12 @@ function newKey(id) {
 }
 
 /** Starts a server; `opts.dir`, `opts.keys` and `opts.aiKeys` let a test restart one on the same data, and
- *  `opts.aiFetch` stands in for the providers, `opts.pdfSocket` names a compile worker. */
+ *  `opts.aiFetch` stands in for the providers, `opts.pdfSocket` names a compile worker, `opts.page` is the page served. */
 async function server(opts) {
   var o = opts || {};
   var dir = o.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-http-'));
   var page = path.join(dir, 'write_on.html');
-  fs.writeFileSync(page, '<p>page</p>');
+  fs.writeFileSync(page, o.page || '<p>page</p>');
   var lines = [];
   var log = {
     info: function (msg, fields) { lines.push(JSON.stringify(Object.assign({ msg: msg }, fields))); },

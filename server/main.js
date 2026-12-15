@@ -33,6 +33,7 @@ var createWritingLogs = require('./lib/writing-logs.js').createWritingLogs;
 var writingLogsRoutes = require('./lib/writing-logs-routes.js').writingLogsRoutes;
 var createPages = require('./lib/pages.js').createPages;
 var pagesRoutes = require('./lib/pages-routes.js').pagesRoutes;
+var createFonts = require('./lib/page-fonts.js').createFonts;
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
@@ -61,8 +62,8 @@ function combine(tables) {
   }, {});
 }
 
-/** The routes, and the prefix routes (the public pages, given only the pages store). */
-function routesFor(config, store, log, opts) {
+/** The routes, and the prefix routes (the public pages, given only the pages store and the faces in the page). */
+function routesFor(config, store, log, opts, page) {
   var limits = Object.assign({}, LIMITS, opts.limits);
   var sessions = createSessions({ db: store });
   var draftKeys = encryption.keysFor(config);
@@ -74,7 +75,7 @@ function routesFor(config, store, log, opts) {
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
   var pageStore = createPages({ db: store });
-  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
+  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, fonts: createFonts(page), limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
   var routes = combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
@@ -104,7 +105,7 @@ async function start(env, options) {
   var config = loadConfig(env);
   var page = await fs.promises.readFile(config.page);
   var store = db.openDatabase(db.databaseFile(config));
-  var routes = routesFor(config, store, log, opts);
+  var routes = routesFor(config, store, log, opts, page);
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes.routes, prefixes: routes.prefixes }));
   await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
   var port = server.address().port;

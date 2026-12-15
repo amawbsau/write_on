@@ -1732,11 +1732,17 @@
           </section>
           <section class="wo-settings-group">
             <h3>Your pages</h3>
+            <!-- PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account; built from WriteOnPages.TYPEFACES -->
+            <fieldset id="pageTypefaceRow" class="wo-typeface wo-hidden" aria-describedby="pageTypefaceNote">
+              <legend>Typeface for your published pages</legend>
+              <div id="pageTypefaceChoices" class="wo-typeface-choices"></div>
+              <p id="pageTypefaceNote" class="wo-setting-note">Every page and your index change at once, with no need to publish again. Kept with your account, so it’s the same wherever you sign in.</p>
+            </fieldset>
             <div id="pageIndexRow" class="wo-setting-row wo-hidden">
               <label for="pageIndexCheck">An index of your pages</label>
               <input id="pageIndexCheck" type="checkbox" aria-describedby="pageIndexNote" />
             </div>
-            <p id="pageIndexNote" class="wo-setting-note wo-hidden">A public page at your @name’s own address: your published pages, newest first, each with its title, date and opening line, and an RSS feed. Off, your pages are reached only by their links. Pages hidden from search engines are listed there but left out of the feed.</p>
+            <p id="pageIndexNote" class="wo-setting-note wo-hidden">A public page at your @name’s own address: your published pages, newest first, each with its title, date and opening line, and an RSS feed. Off, your pages are reached only by their links. Pages hidden from search engines are left off it and its feed; they stay in your list here and readable by their links.</p>
             <div id="pageIndexLinks" class="wo-setting-row wo-hidden">
               <a id="pageIndexLink" target="_blank" rel="noopener"></a>
               <a id="pageFeedLink" target="_blank" rel="noopener">RSS feed</a>
@@ -2169,6 +2175,14 @@
               <h4>Recovery codes</h4>
               <p id="accountCodesLeft"></p>
               <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
+              <!-- PP5 (docs/adr/0028): the same setting as Publish › Write_On page, on the hosted app -->
+              <h4 id="accountPagesHeading" class="wo-hidden">Your published pages</h4>
+              <fieldset id="accountTypefaceRow" class="wo-typeface wo-hidden">
+                <legend>Typeface for your published pages</legend>
+                <div id="accountTypefaceChoices" class="wo-typeface-choices"></div>
+                <p class="wo-setting-note">Every page and your index change at once.</p>
+              </fieldset>
+              <p id="accountTypefaceNone" class="wo-hidden">Your pages’ typeface is chosen once you have an @name: claim it at your first page, in Publish › Write_On page.</p>
               <h4>Your drafts</h4>
               <p>Every draft kept on the server, with every version, and your published pages with their images, in one file.</p>
               <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export everything</a>

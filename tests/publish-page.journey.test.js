@@ -8,7 +8,9 @@
 // response. Unpublished, the address answers 410 at once. PP2 (docs/adr/0024): the draft's image is
 // copied with it and loads under the page's sandbox from the same origin; a changed address and @name
 // send readers on; "Hide from search engines" says noindex. PP3 (docs/adr/0025): the writer turns on the
-// index of their pages; a reader finds it at /@name, light or dark, with no script, and its feed.
+// index of their pages; a reader finds it at /@name, light or dark, with no script, and its feed. PP5
+// (docs/adr/0028): the writer chooses their pages' typeface; a reader's page and index load it from the
+// same origin, under the sandbox, and are set in it.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -290,6 +292,66 @@ test('the index of a writer\'s pages: off until turned on; then a reader finds t
   var after = await reader('light');
   assert.equal((await after.page.goto(address)).status(), 404, 'off again at once');
   await after.context.close();
+  assert.deepEqual(w.seen.elsewhere, []);
+  await w.context.close();
+});
+
+/** The faces the reader's page has loaded, and the family its text is set in. */
+function facesOf(page) {
+  return page.evaluate(async function () {
+    await document.fonts.ready;
+    var loaded = Array.from(document.fonts.values()).filter(function (f) { return f.status === 'loaded'; })
+      .map(function (f) { return f.family.replace(/"/g, '') + ' ' + f.style + ' ' + f.weight; });
+    return { loaded: loaded.sort(), body: getComputedStyle(document.body).fontFamily, article: getComputedStyle(document.querySelector('article, .wo-index')).fontFamily };
+  });
+}
+
+test('the writer chooses their pages\' typeface; a reader\'s page and index load it from the same origin and are set in it', async function () {
+  var w = await writer();
+  await w.page.click('#publishModalBtn');
+  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
+  await w.page.click('#pubTabPage');
+  await w.page.fill('#pageHandleInput', 'typesetter');
+  await w.page.click('#pagePublishBtn');
+  await w.page.waitForSelector('#pageTypefaceRow:not(.wo-hidden)');
+  await w.page.check('#pageIndexCheck');
+  await w.page.waitForSelector('#pageIndexLinks:not(.wo-hidden)');
+  var address = await w.page.textContent('#pageAddressLink');
+  var preview = await w.page.locator('#pageTypefaceChoices .wo-typeface-sample').nth(1).evaluate(function (el) { return getComputedStyle(el).fontFamily; });
+  assert.match(preview, /^"Alegreya Sans"/, 'each face previewed in itself');
+
+  var before = await reader('light');
+  await before.page.goto(address);
+  assert.match((await facesOf(before.page)).body, /^Charter/, 'the reader\'s own serif by default');
+  assert.deepEqual(before.seen.requests, [address], 'which fetches nothing');
+  await before.context.close();
+
+  await w.page.locator('#pageTypefaceChoices label', { hasText: 'Alegreya Sans' }).click();
+  await w.page.waitForSelector('#pagePublishResult:has-text("Alegreya Sans")');
+  var r = await reader('light');
+  assert.equal((await r.page.goto(address)).status(), 200);
+  var faces = await facesOf(r.page);
+  assert.match(faces.body, /^"Alegreya Sans"/, 'no publishing again');
+  assert.ok(faces.loaded.indexOf('Alegreya Sans normal 400') !== -1, faces.loaded.join(', '));
+  var fetched = r.seen.requests.filter(function (u) { return u !== address; });
+  assert.ok(fetched.length > 0 && fetched.every(function (u) { return u.startsWith(origin + '/@/fonts/alegreya-sans-'); }), fetched.join(', '));
+  assert.deepEqual(r.seen.problems, [], 'no policy blocked it');
+  await r.page.goto(origin + '/@typesetter');
+  var index = await facesOf(r.page);
+  assert.match(index.article, /^"Alegreya Sans"/, 'the index too');
+  assert.deepEqual(r.seen.problems, []);
+  await r.context.close();
+
+  await w.page.locator('#pageTypefaceChoices label', { hasText: 'IBM Plex Mono' }).click();
+  await w.page.waitForSelector('#pagePublishResult:has-text("IBM Plex Mono")');
+  var mono = await reader('dark', 390);
+  await mono.page.goto(address);
+  var monoFaces = await facesOf(mono.page);
+  assert.match(monoFaces.body, /^"IBM Plex Mono"/);
+  assert.ok(monoFaces.loaded.indexOf('IBM Plex Mono normal 400') !== -1, monoFaces.loaded.join(', '));
+  assert.deepEqual(mono.seen.problems, []);
+  await mono.context.close();
+  assert.deepEqual(w.seen.problems, []);
   assert.deepEqual(w.seen.elsewhere, []);
   await w.context.close();
 });

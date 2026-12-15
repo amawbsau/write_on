@@ -4929,6 +4929,59 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   width: auto;
 }
 
+/* The typeface of a writer's published pages (issue #158, PP5; docs/adr/0028): one radio per face, each
+   named and previewed in itself (the app embeds every one of them). */
+.wo-typeface {
+  border: 0;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  min-width: 0;
+}
+
+.wo-typeface legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+}
+
+.wo-typeface-choices {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.wo-typeface-choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--wo-border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.wo-typeface-choice:has(input:checked) {
+  border-color: var(--wo-accent);
+}
+
+.wo-typeface-choice input {
+  margin-top: 0.3rem;
+}
+
+.wo-typeface-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.wo-typeface-sample {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.wo-typeface-note {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
 .wo-page-list {
   list-style: none;
   margin: 0;

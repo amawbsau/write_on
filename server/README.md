@@ -427,10 +427,11 @@ texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal`.
 
 ## Published pages
 
-A signed-in writer publishes a draft as a public, read-only page (issue #158, PP1, PP2 and PP3;
+A signed-in writer publishes a draft as a public, read-only page (issue #158, PP1 to PP5;
 [ADR 0023](../docs/adr/0023-published-pages-are-sanitised-html-served-with-no-script.md),
 [ADR 0024](../docs/adr/0024-published-pages-images-addresses-and-search.md),
-[ADR 0025](../docs/adr/0025-a-writers-index-and-its-feed.md)). The page
+[ADR 0025](../docs/adr/0025-a-writers-index-and-its-feed.md),
+[ADR 0028](../docs/adr/0028-a-writers-typeface-for-their-pages.md)). The page
 renders the article as the HTML-with-margin-notes export does and sends it; the server rebuilds it
 from an allowlist of what that renderer makes (`lib/page-html.js`: no script, style, frame, form,
 event handler or `javascript:` link survives; an image only as one it has just kept) and keeps it, unsealed because it is public by
@@ -439,21 +440,23 @@ own @name and pages; changes are thirty a minute per person (429 `too_many_reque
 
 | Route | Body | Gives |
 |---|---|---|
-| `GET /api/pages` | | `{ handle, index, pages }`: the @name (`null` until claimed), whether the index is on, and each page, latest first |
+| `GET /api/pages` | | `{ handle, index, typeface, pages }`: the @name (`null` until claimed), whether the index is on, the pages' typeface (`serif` until chosen), and each page, latest first |
 | `PUT /api/pages/index` | `{ on }` | `{ index }`: the writer's index on or off, at once. 409 `no_handle`; 400 `bad_index` |
+| `PUT /api/pages/typeface` | `{ typeface }` | `{ typeface }`: `serif`, `alegreya-sans` or `ibm-plex-mono`, for every page and the index at once. 409 `no_handle`; 400 `bad_typeface` |
 | `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. Claims it, or changes it: every page moves, the old name answers 301 and stays the writer's. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken` (someone's name, now or before) |
 | `POST /api/pages` | `{ draftId, title, slug, html, images?, hideFromSearch? }` | 201 `{ page }` the first time, 200 `{ page }` again (same address, new content and images); `images` is `{ id: data URI }` for each `wo-img://id` the HTML shows. 409 `no_handle`; 400 `bad_page`, `bad_image` (not PNG, JPEG, GIF or WebP by its bytes); 413 `too_large`, `image_too_large` (over 5 MiB), `images_too_large` (over 15 MiB or 40) |
 | `PUT /api/pages/page?draftId=` | `{ slug, hideFromSearch }` | `{ page }`: a new address (the old one answers 301) and whether search engines may list it. 400 `bad_page`; 404; 409 `slug_taken` |
 | `DELETE /api/pages/page?draftId=` | | `{ page }` with `state: 'gone'`: its title and HTML deleted, its address kept |
 | `GET /@handle/slug` | | The page, with no session read or cookie set; 301 from an old address or `@name`; 410 once unpublished; 404 otherwise. Hidden: `X-Robots-Tag: noindex` and a robots meta |
-| `GET /@handle` | | While the index is on: the writer's published pages, newest first, with title, date and opening line, in the pages' own no-script page; `noindex` when none may be listed; 301 from an old `@name`; 404 while off |
+| `GET /@handle` | | While the index is on: the writer's published pages that search engines may list, newest first, with title, date and opening line, in the pages' own no-script page; `noindex` when none may be listed; 301 from an old `@name`; 404 while off |
 | `GET /@handle/feed.xml`, `/@handle/sitemap.xml` | | Its RSS 2.0 feed (the newest fifty) and sitemap, leaving out pages hidden from search engines; absolute addresses from `WRITE_ON_ORIGIN`; `default-src 'none'; sandbox`; 301 and 404 as the index |
 | `GET /@/images/<sha256>.<ext>` | | An image a published page shows: its type, `nosniff`, its own policy (`default-src 'none'; sandbox`), `Cross-Origin-Resource-Policy: cross-origin` (the sandboxed page's origin is opaque), `no-cache` with an ETag; 404 once no published page shows it |
+| `GET /@/fonts/<name>.woff2` | | A face's file, by a fixed name from `lib/page-fonts.js` (read at start from the served page's embedded fonts): `font/woff2`, `nosniff`, `public, max-age=31536000, immutable`, `default-src 'none'; sandbox`, `Cross-Origin-Resource-Policy: cross-origin` and `Access-Control-Allow-Origin: *` (fonts are fetched with CORS, and the sandboxed page's origin is opaque); 404 for any other name |
 
 A page is `{ draftId, slug, path, title, state, hideFromSearch, publishedAt, updatedAt }`. One page per
 draft: a draft's first publish takes `slug` (or `slug-2`, `slug-3`… if taken under the @name, or one
 of its old addresses), and every later publish keeps it until the writer changes it. The public page has its own Content-Security-Policy, `default-src 'none'`,
-its one inline stylesheet allowed by hash, `sandbox`, no script; it follows the reader's light or
+its one inline stylesheet allowed by hash (one per typeface), `sandbox`, no script; it follows the reader's light or
 dark setting, with a three-way switch that needs no script. `@handle` alone is 404 until the writer
 turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account. Tests named `security: ...` in
 `test/page-html.test.js` and `test/pages-routes.test.js` hold the allowlist, the policy and that no
@@ -537,7 +540,7 @@ id it needs (never a key).
 | `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
 | `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
 | `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
-| `lib/pages.js`, `lib/pages-routes.js`, `lib/page-html.js`, `lib/page-images.js`, `lib/page-index.js` | Published pages: @names, pages, their images and old addresses; their API and the public `/@name/slug`, `/@name` and `/@/images/`; the allowlist and the page around it; images checked by their bytes; the index, its feed and sitemap |
+| `lib/pages.js`, `lib/pages-routes.js`, `lib/page-html.js`, `lib/page-images.js`, `lib/page-index.js`, `lib/page-fonts.js` | Published pages: @names, pages, their images and old addresses; their API and the public `/@name/slug`, `/@name`, `/@/images/` and `/@/fonts/`; the allowlist and the page around it; images checked by their bytes; the index, its feed and sitemap; the typefaces and their files |
 | `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |

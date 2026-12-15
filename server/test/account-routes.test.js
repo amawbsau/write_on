@@ -144,16 +144,17 @@ test('with no drafts, an export is an empty list', async function () {
   } finally { await s.running.close(); }
 });
 
-test('an export holds the writer\'s @name, old @names, index and pages: a published one with its HTML and images, a gone one with none', async function () {
+test('an export holds the writer\'s @name, old @names, index, typeface and pages: a published one with its HTML and images, a gone one with none', async function () {
   var s = await h.server();
   try {
     var people = await h.twoPeople(s);
     var c = people.bo;
     var empty = await call(s, 'GET', '/api/account/export', undefined, { cookie: c });
-    assert.deepEqual(empty.json.pages, { handle: null, oldHandles: [], index: false, pages: [] });
+    assert.deepEqual(empty.json.pages, { handle: null, oldHandles: [], index: false, typeface: 'serif', pages: [] });
     await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: c });
     await call(s, 'PUT', '/api/pages/handle', { handle: 'bo-writes' }, { cookie: c });
     await call(s, 'PUT', '/api/pages/index', { on: true }, { cookie: c });
+    await call(s, 'PUT', '/api/pages/typeface', { typeface: 'alegreya-sans' }, { cookie: c });
     var png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     assert.equal((await call(s, 'POST', '/api/pages', { draftId: 'd-1', title: 'Cats', slug: 'cats', html: '<p>A cat <img src="wo-img://i1" alt="A cat"></p>', images: { i1: png } }, { cookie: c })).status, 201);
     await call(s, 'POST', '/api/pages', { draftId: 'd-2', title: 'Dogs', slug: 'dogs', html: '<p>Woof</p>' }, { cookie: c });
@@ -165,6 +166,7 @@ test('an export holds the writer\'s @name, old @names, index and pages: a publis
     assert.equal(out.handle, 'bo-writes');
     assert.deepEqual(out.oldHandles, ['bo']);
     assert.equal(out.index, true);
+    assert.equal(out.typeface, 'alegreya-sans');
     assert.deepEqual(out.pages.map(function (p) { return [p.draftId, p.path, p.state]; }).sort(), [['d-1', '/@bo-writes/cats', 'published'], ['d-2', '/@bo-writes/dogs', 'gone']]);
     var cats = out.pages.filter(function (p) { return p.draftId === 'd-1'; })[0];
     var dogs = out.pages.filter(function (p) { return p.draftId === 'd-2'; })[0];

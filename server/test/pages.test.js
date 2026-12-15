@@ -39,7 +39,7 @@ test('the public read: a page, gone, or nothing; what it gives is only what the 
   s.pages.claim('u1', 'ada');
   s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p onclick="x">Hi</p>' });
   var found = s.pages.published('ada', 't');
-  assert.deepEqual(Object.keys(found).sort(), ['handle', 'hideFromSearch', 'html', 'index', 'publishedAt', 'title', 'updatedAt']);
+  assert.deepEqual(Object.keys(found).sort(), ['handle', 'hideFromSearch', 'html', 'index', 'publishedAt', 'title', 'typeface', 'updatedAt']);
   assert.equal(found.html, '<p>Hi</p>', 'kept already rebuilt');
   assert.equal(s.pages.published('ada', 'nope'), null);
   s.pages.unpublish('u1', 'd1');
@@ -212,7 +212,7 @@ test('the public index read: nothing while off; when on, only published pages, n
   assert.equal(s.pages.index('nobody'), null);
   s.pages.setIndex('u1', true);
   var index = s.pages.index('ada');
-  assert.deepEqual(Object.keys(index).sort(), ['handle', 'pages']);
+  assert.deepEqual(Object.keys(index).sort(), ['handle', 'pages', 'typeface']);
   assert.equal(index.handle, 'ada');
   assert.deepEqual(index.pages.map(function (p) { return [p.slug, p.title, p.opening, p.hideFromSearch]; }),
     [['second', 'Second', 'Then.', true], ['first', 'First, again', 'Again.', false]], 'newest first by first publish, the gone one left out');
@@ -237,7 +237,7 @@ test('an old @name leads to the index while it is on; a page says whether its wr
 test('exported before an @name: no name, no pages', function () {
   var s = store();
   var out = s.pages.exported('u1');
-  assert.deepEqual(Object.assign({}, out, { pages: Array.from(out.pages) }), { handle: null, oldHandles: [], index: false, pages: [] });
+  assert.deepEqual(Object.assign({}, out, { pages: Array.from(out.pages) }), { handle: null, oldHandles: [], index: false, typeface: 'serif', pages: [] });
   s.db.close();
 });
 
@@ -255,6 +255,7 @@ test('exported: the @name and old ones, the index, and each page with its old ad
   assert.equal(out.handle, 'ada-writes');
   assert.deepEqual(out.oldHandles, ['ada']);
   assert.equal(out.index, true);
+  assert.equal(out.typeface, 'serif');
   var pages = Array.from(out.pages);
   var cats = pages.filter(function (p) { return p.draftId === 'd1'; })[0];
   var dogs = pages.filter(function (p) { return p.draftId === 'd2'; })[0];
@@ -272,5 +273,33 @@ test('exported: the @name and old ones, the index, and each page with its old ad
   assert.equal(dogs.html, null);
   assert.deepEqual(dogs.images, []);
   assert.equal(typeof dogs.publishedAt, 'number');
+  s.db.close();
+});
+
+// PP5 (the owner, 15 December 2026): the typeface of a writer's pages is their setting, kept with their account.
+test('the typeface is the reader\'s own serif until the writer chooses another; it needs an @name and a known face', function () {
+  var s = store();
+  assert.equal(s.pages.typeface('u1'), 'serif');
+  assert.throws(function () { s.pages.setTypeface('u1', 'alegreya-sans'); }, { status: 409, code: 'no_handle' });
+  s.pages.claim('u1', 'ada');
+  assert.equal(s.pages.typeface('u1'), 'serif');
+  ['caveat', 'Serif', '', null, undefined, 3, ['serif'], '__proto__', 'toString', '../x'].forEach(function (v) {
+    assert.throws(function () { s.pages.setTypeface('u1', v); }, { status: 400, code: 'bad_typeface' }, String(v));
+  });
+  assert.equal(s.pages.setTypeface('u1', 'alegreya-sans'), 'alegreya-sans');
+  assert.equal(s.pages.typeface('u1'), 'alegreya-sans');
+  assert.equal(s.pages.exported('u1').typeface, 'alegreya-sans');
+  s.db.close();
+});
+
+test('the typeface applies to every page and the index at once, with no publishing again', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p>x</p>' });
+  s.pages.setIndex('u1', true);
+  assert.equal(s.pages.published('ada', 't').typeface, 'serif');
+  assert.equal(s.pages.index('ada').typeface, 'serif');
+  s.pages.setTypeface('u1', 'ibm-plex-mono');
+  assert.equal(s.pages.published('ada', 't').typeface, 'ibm-plex-mono');
+  assert.equal(s.pages.index('ada').typeface, 'ibm-plex-mono');
   s.db.close();
 });
