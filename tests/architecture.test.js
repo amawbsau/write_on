@@ -90,6 +90,7 @@ var LOGIC_MODULES = {
   'src/ai-choice.js': [], // the API client is passed in (the AI choice kept with the account, ADR 0016)
   'src/goals-sync.js': [], // the API client is passed in (Goals & habits kept with the account, ADR 0017)
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
+  'src/pages.js': [], // the API client is passed in (publishing a draft as a Write_On page, ADR 0023)
   'src/storage-words.js': [],
   'src/tour.js': [],
   'src/tutorial.js': [],

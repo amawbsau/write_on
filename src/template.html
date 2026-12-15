@@ -1435,6 +1435,7 @@
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
           <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
           <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
+          <button id="pubTabPage" class="wo-alt-tab wo-hidden" type="button">Write_On page</button>
         </div>
 
         <div id="pubPanelGhost" class="wo-modal-body">
@@ -1611,6 +1612,32 @@
             <div class="wo-modal-foot">
               <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; open LinkedIn composer</button>
               <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish directly to LinkedIn</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Write_On page (issue #158, PP1; docs/adr/0023; src/pages.js): the hosted app, signed in only -->
+        <div id="pubPanelPage" class="wo-modal-body wo-hidden">
+          <section class="wo-settings-group">
+            <h3>A page of this draft</h3>
+            <p class="wo-setting-note">A public, read-only page in Write_On’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Images aren’t published yet.</p>
+            <div id="pageHandleRow" class="wo-setting-row wo-hidden">
+              <label for="pageHandleInput">Your @name</label>
+              <input id="pageHandleInput" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageHandleNote" />
+            </div>
+            <p id="pageHandleNote" class="wo-setting-note wo-hidden">Chosen at your first page: every page’s address starts with it.</p>
+            <p id="pageStatusLine" class="wo-setting-status"></p>
+            <div id="pageAddressRow" class="wo-setting-row wo-hidden">
+              <a id="pageAddressLink" target="_blank" rel="noopener"></a>
+              <button id="pageCopyBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy address</button>
+            </div>
+          </section>
+
+          <div class="wo-publish-dock">
+            <div id="pagePublishResult" class="wo-pub-result wo-hidden" role="status"></div>
+            <div class="wo-modal-foot">
+              <button id="pageUnpublishBtn" class="wo-btn wo-btn-outline wo-btn-sm wo-hidden" type="button">Unpublish</button>
+              <button id="pagePublishBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish</button>
             </div>
           </div>
         </div>

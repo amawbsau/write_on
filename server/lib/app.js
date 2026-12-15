@@ -1,7 +1,8 @@
 'use strict';
 
 // The request handler (docs/adr/0006): the built page at /, /api/health, and the routes it is
-// given (auth-routes.js). Each route lists its methods; GET also answers HEAD. A request that
+// given (auth-routes.js), and routes by prefix for paths that carry names (`/@name/slug`,
+// pages-routes.js), tried only when no route matches exactly. Each route lists its methods; GET also answers HEAD. A request that
 // changes anything must come from the app's own origin and carry X-Write-On: 1 (CSRF): another
 // site can't add that header without a CORS preflight, which this server never grants. Every
 // response carries the security headers; each request is logged once, by path only.
@@ -11,7 +12,7 @@ var HttpError = require('./http.js').HttpError;
 
 var SAFE = ['GET', 'HEAD'];
 var JSON_TYPE = 'application/json; charset=utf-8';
-var TEXT = { 400: 'Bad request', 403: 'Forbidden', 404: 'Not found', 405: 'Method not allowed', 500: 'Server error' };
+var TEXT = { 400: 'Bad request', 403: 'Forbidden', 404: 'Not found', 405: 'Method not allowed', 410: 'Gone', 500: 'Server error' };
 
 function send(res, status, type, body, headers) {
   res.writeHead(status, Object.assign({ 'Content-Type': type, 'Content-Length': Buffer.byteLength(body) }, headers));
@@ -69,15 +70,23 @@ function createApp(options) {
       }
     }
   }, options.routes);
+  var prefixes = options.prefixes || {};
 
   function fromThisApp(req) {
     return req.headers.origin === origin && req.headers['x-write-on'] === '1';
   }
 
+  /** The route for a path: its own, else the first prefix it starts with, else null. */
+  function routeFor(path) {
+    if (Object.prototype.hasOwnProperty.call(routes, path)) return routes[path];
+    var prefix = Object.keys(prefixes).filter(function (p) { return path.startsWith(p); })[0];
+    return prefix ? prefixes[prefix] : null;
+  }
+
   /** The handler for a request, or the HttpError that answers it instead. */
   function handlerFor(req, path) {
     if (path === null) throw new HttpError(400, 'bad_request');
-    var route = Object.prototype.hasOwnProperty.call(routes, path) ? routes[path] : null;
+    var route = routeFor(path);
     if (!route) throw new HttpError(404, 'not_found');
     var method = req.method === 'HEAD' ? 'GET' : req.method;
     var handler = Object.prototype.hasOwnProperty.call(route, method) ? route[method] : null;

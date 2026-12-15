@@ -15045,14 +15045,123 @@
     });
   }
 
+  // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
+  var PUBLISH_TABS = { ghost: ['pubTabGhost', 'pubPanelGhost'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
+
   function switchPublishTab(tab) {
-    var isLinkedin = tab === 'linkedin';
-    if (el('pubTabGhost')) el('pubTabGhost').classList.toggle('is-active', !isLinkedin);
-    if (el('pubTabLinkedin')) el('pubTabLinkedin').classList.toggle('is-active', isLinkedin);
-    if (el('pubPanelGhost')) el('pubPanelGhost').classList.toggle('wo-hidden', isLinkedin);
-    if (el('pubPanelLinkedin')) el('pubPanelLinkedin').classList.toggle('wo-hidden', !isLinkedin);
-    var dock = document.querySelector('#' + (isLinkedin ? 'pubPanelLinkedin' : 'pubPanelGhost') + ' .wo-publish-dock');
+    var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'ghost';
+    Object.keys(PUBLISH_TABS).forEach(function (each) {
+      var ids = PUBLISH_TABS[each];
+      if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
+      if (el(ids[1])) el(ids[1]).classList.toggle('wo-hidden', each !== name);
+    });
+    var dock = document.querySelector('#' + PUBLISH_TABS[name][1] + ' .wo-publish-dock');
     if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
+  }
+
+  /*
+   * Write_On page (issue #158, PP1; docs/adr/0023; logic in src/pages.js): Publish's third tab, on
+   * the hosted app with someone signed in. The @name is claimed at the first publish; the page's
+   * address shows with a copy button; Publish again and Unpublish. Nothing is sent until a button is
+   * pressed, and only to this app's own server. Opened as a file, as the desktop app or signed out,
+   * the tab doesn't show and nothing is asked.
+   */
+  var Pages = globalThis.WriteOnPages;
+  var pagesKept = { handle: null, pages: [] };
+
+  /** The id a draft's page is kept under: the server's once synced, so every device keeps one address. */
+  function pageDraftId(doc) {
+    var entry = Sync.book(syncBooks(), account.user.id).map[doc.id];
+    return entry ? entry.id : doc.id;
+  }
+
+  function pageResult(message) {
+    el('pagePublishResult').textContent = message || '';
+    el('pagePublishResult').classList.toggle('wo-hidden', !message);
+  }
+
+  function renderPagePanel() {
+    var doc = activeDoc();
+    var v = Pages.view(doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null, location.origin);
+    ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
+    el('pageStatusLine').textContent = v.line;
+    el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
+    el('pageAddressLink').textContent = v.address;
+    if (v.address) el('pageAddressLink').setAttribute('href', v.address);
+    el('pagePublishBtn').textContent = v.publish;
+    el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
+  }
+
+  function pagesFailed(res) {
+    if (res.signedOut) serverSignedOut();
+    pageResult(res.message);
+    return false;
+  }
+
+  /** As Publish opens: the tab only where it can publish, then the @name and pages from the server. */
+  function openPagePanel() {
+    var on = Pages.available(account);
+    el('pubTabPage').classList.toggle('wo-hidden', !on);
+    pageResult('');
+    if (!on) return null;
+    renderPagePanel();
+    state.pagesReady = Pages.load(account.api).then(function (res) {
+      if (!res.ok) return pagesFailed(res);
+      pagesKept = { handle: res.handle, pages: res.pages };
+      return renderPagePanel();
+    });
+    return state.pagesReady;
+  }
+
+  function keepPage(page, message) {
+    pagesKept.pages = pagesKept.pages.filter(function (p) { return p.draftId !== page.draftId; }).concat(page);
+    renderPagePanel();
+    pageResult(message);
+  }
+
+  async function claimHandleFirst() {
+    if (pagesKept.handle) return true;
+    var res = await Pages.claim(account.api, el('pageHandleInput').value);
+    if (!res.ok) {
+      el('pageHandleInput').focus();
+      return pagesFailed(res);
+    }
+    pagesKept.handle = res.handle;
+    return true;
+  }
+
+  async function publishPage() {
+    var doc = activeDoc();
+    if (!doc || !(await claimHandleFirst())) return;
+    var article = Notes.article(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns);
+    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc)));
+    if (!res.ok) return pagesFailed(res);
+    keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
+  }
+
+  async function unpublishPage() {
+    var res = await Pages.unpublish(account.api, pageDraftId(activeDoc()));
+    if (!res.ok) return pagesFailed(res);
+    keepPage(res.page, 'Unpublished: the page is gone. Publishing again brings it back at the same address.');
+  }
+
+  /** One change at a time: the buttons wait while it is sent. */
+  function pageAction(fn) {
+    return function () {
+      ['pagePublishBtn', 'pageUnpublishBtn'].forEach(function (id) { el(id).disabled = true; });
+      pageResult('');
+      state.pageSent = Promise.resolve(fn()).finally(function () {
+        ['pagePublishBtn', 'pageUnpublishBtn'].forEach(function (id) { el(id).disabled = false; });
+      });
+      return state.pageSent;
+    };
+  }
+
+  function wirePagePanel() {
+    el('pubTabPage').addEventListener('click', function () { switchPublishTab('page'); });
+    el('pagePublishBtn').addEventListener('click', pageAction(publishPage));
+    el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishPage));
+    el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }
 
   /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
@@ -15153,7 +15262,8 @@
     if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
 
     renderPublishPreflight(doc);
-    switchPublishTab(defaultTab === 'linkedin' ? 'linkedin' : 'ghost');
+    openPagePanel();
+    switchPublishTab(defaultTab === 'page' && !Pages.available(account) ? 'ghost' : defaultTab);
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
 
@@ -15485,6 +15595,7 @@
     if (el('pubTabLinkedin')) {
       el('pubTabLinkedin').addEventListener('click', function () { switchPublishTab('linkedin'); });
     }
+    wirePagePanel();
     if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').addEventListener('input', refreshBlogLabels);
     ['ghostSiteUrlInput', 'ghostApiKeyInput', 'ghostProxyUrlInput', 'ghostStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
       var node = el(id);

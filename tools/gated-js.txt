@@ -32,6 +32,9 @@ server/lib/http.js
 server/lib/latex-run.js
 server/lib/latex.js
 server/lib/log.js
+server/lib/page-html.js
+server/lib/pages-routes.js
+server/lib/pages.js
 server/lib/pdf-routes.js
 server/lib/pdf-worker.js
 server/lib/provider-oidc.js
@@ -86,6 +89,7 @@ src/md-formats.js
 src/milestones.js
 src/notes.js
 src/outline.js
+src/pages.js
 src/phrase-lists.js
 src/piece-kinds.js
 src/positioning.js

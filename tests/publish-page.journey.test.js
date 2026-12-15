@@ -1,0 +1,181 @@
+'use strict';
+
+// Publishing a Write_On page, in Chromium against the real server (issue #158, PP1;
+// docs/adr/0023): a writer signs in, opens Publish › Write_On page, claims an @name and publishes;
+// the page at its address, opened by a reader who isn't signed in, shows the draft in Write_On's
+// typography with its side note in the margin (behind a toggle on a phone), follows the reader's
+// dark setting and its own switch, and runs no script: not the writer's, not one slipped into the
+// response. Unpublished, the address answers 410 at once.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var os = require('node:os');
+var net = require('node:net');
+var path = require('node:path');
+var chromium = require('playwright').chromium;
+var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var start = require('../server/main.js').start;
+var runInvite = require('../server/invite.js').run;
+
+var running;
+var browser;
+var origin;
+var env;
+
+function freePort() {
+  return new Promise(function (resolve) {
+    var probe = net.createServer();
+    probe.listen(0, '127.0.0.1', function () {
+      var port = probe.address().port;
+      probe.close(function () { resolve(port); });
+    });
+  });
+}
+
+test.before(async function () {
+  var port = await freePort();
+  origin = 'http://localhost:' + port;
+  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pages-')) };
+  running = await start(env, { log: { info: function () {}, error: function () {} } });
+  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
+});
+
+test.after(async function () {
+  if (browser) await browser.close();
+  if (running) await running.close();
+});
+
+async function writer() {
+  var context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  var page = await context.newPage();
+  var seen = { problems: [], elsewhere: [] };
+  page.on('pageerror', function (err) { seen.problems.push(err.message); });
+  page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
+  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
+  var cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
+  });
+  await page.goto(runInvite(env, [], function () {}).url);
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
+  await page.fill('#accountName', 'Writer');
+  await page.click('#accountRegisterBtn');
+  await page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
+  await page.click('#accountCodesDoneBtn');
+  await page.keyboard.press('Escape');
+  await page.evaluate(function () {
+    window.WriteOnApp.createNewDraft();
+    var doc = window.WriteOnApp.getDoc();
+    doc.title = 'On walking';
+    doc.blocks[0].type = 'h1';
+    doc.blocks[0].variants[0] = 'On walking';
+    doc.blocks[1].variants[0] = 'Steps taken slowly^[A side note in the margin.] add up.';
+  });
+  return { context: context, page: page, seen: seen };
+}
+
+/** A reader: not signed in, its own colour setting, a phone or a desk. */
+async function reader(scheme, width) {
+  var context = await browser.newContext({ colorScheme: scheme || 'light', viewport: { width: width || 1200, height: 900 } });
+  var page = await context.newPage();
+  var seen = { problems: [], requests: [] };
+  page.on('pageerror', function (err) { seen.problems.push(err.message); });
+  // The sandbox blocking Playwright's own helpers (clicks, evaluate) is the page doing its job, not a problem.
+  page.on('console', function (msg) {
+    if (msg.type() === 'error' && !/^Blocked script execution .* sandboxed/.test(msg.text())) seen.problems.push(msg.text());
+  });
+  page.on('request', function (req) { seen.requests.push(req.url()); });
+  return { context: context, page: page, seen: seen };
+}
+
+function background(page) {
+  return page.evaluate(function () { return getComputedStyle(document.body).backgroundColor; });
+}
+
+test('a writer publishes a draft; a reader sees it in Write_On\'s typography, notes in the margin, light or dark, with no script', async function () {
+  var w = await writer();
+  await w.page.click('#publishModalBtn');
+  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
+  await w.page.click('#pubTabPage');
+  await w.page.fill('#pageHandleInput', 'walker');
+  await w.page.click('#pagePublishBtn');
+  await w.page.waitForSelector('#pageAddressRow:not(.wo-hidden)');
+  var address = await w.page.textContent('#pageAddressLink');
+  assert.equal(address, origin + '/@walker/on-walking');
+  assert.equal(await w.page.getAttribute('#pageAddressLink', 'href'), address);
+  assert.deepEqual(w.seen.elsewhere, []);
+  assert.deepEqual(w.seen.problems, []);
+
+  var r = await reader('light');
+  var res = await r.page.goto(address);
+  assert.equal(res.status(), 200);
+  assert.equal(await r.page.title(), 'On walking');
+  assert.equal(await r.page.textContent('h1'), 'On walking');
+  var note = await r.page.locator('.sidenote').boundingBox();
+  var text = await r.page.locator('article > p').first().boundingBox();
+  assert.ok(note && text && note.x > text.x + text.width - 1, 'the side note sits in the margin, right of the text');
+  assert.equal(await r.page.textContent('.sidenote'), 'A side note in the margin.');
+  assert.equal(await background(r.page), 'rgb(255, 255, 248)');
+  await r.page.click('label[for="wo-theme-dark"]');
+  assert.equal(await background(r.page), 'rgb(24, 25, 27)', 'the switch turns it dark without script');
+  assert.deepEqual(r.seen.problems, []);
+  assert.deepEqual(r.seen.requests, [address], 'one request: the page fetches nothing');
+  await r.context.close();
+
+  var dark = await reader('dark');
+  await dark.page.goto(address);
+  assert.equal(await background(dark.page), 'rgb(24, 25, 27)', 'it follows the reader\'s setting');
+  await dark.page.click('label[for="wo-theme-light"]');
+  assert.equal(await background(dark.page), 'rgb(255, 255, 248)');
+  await dark.context.close();
+
+  var phone = await reader('light', 390);
+  await phone.page.goto(address);
+  assert.equal(await phone.page.locator('.sidenote').isVisible(), false, 'on a phone the note waits behind its number');
+  await phone.page.click('label.sidenote-number');
+  assert.equal(await phone.page.locator('.sidenote').isVisible(), true);
+  await phone.context.close();
+
+  // A script slipped into the response itself still can't run: the page's own policy forbids it.
+  var hostile = await reader('light');
+  await hostile.page.route(address, async function (route) {
+    var real = await route.fetch();
+    var body = (await real.text()).replace('</article>', '<script>window.ran = 1;</script><img src="x" onerror="window.ran = 2"></article>');
+    await route.fulfill({ response: real, body: body });
+  });
+  await hostile.page.goto(address);
+  assert.equal(await hostile.page.evaluate(function () { return window.ran; }), undefined);
+  await hostile.context.close();
+
+  await w.page.click('#pageUnpublishBtn');
+  await w.page.waitForSelector('#pageUnpublishBtn.wo-hidden', { state: 'attached' });
+  var gone = await reader('light');
+  assert.equal((await gone.page.goto(address)).status(), 410);
+  await gone.context.close();
+  await w.context.close();
+});
+
+test('security: what a writer sends is rebuilt, so the page they publish can\'t run script either', async function () {
+  var w = await writer();
+  await w.page.click('#publishModalBtn');
+  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
+  var made = await w.page.evaluate(async function () {
+    var headers = { 'Content-Type': 'application/json', 'X-Write-On': '1' };
+    await fetch('/api/pages/handle', { method: 'PUT', headers: headers, body: JSON.stringify({ handle: 'sly' }) });
+    var res = await fetch('/api/pages', { method: 'POST', headers: headers, body: JSON.stringify({
+      draftId: 'd-sly', title: 'Hi', slug: 'hi',
+      html: '<p onclick="window.ran=1">Hi</p><script>window.ran=2</script><img src=x onerror="window.ran=3"><a href="javascript:window.ran=4">x</a><svg onload="window.ran=5"></svg>'
+    }) });
+    return res.json();
+  });
+  var r = await reader('light');
+  await r.page.goto(origin + made.page.path);
+  await r.page.click('text=Hi');
+  await r.page.click('a');
+  assert.equal(await r.page.evaluate(function () { return window.ran; }), undefined);
+  assert.deepEqual(r.seen.problems, []);
+  await r.context.close();
+  await w.context.close();
+});

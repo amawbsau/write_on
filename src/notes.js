@@ -292,10 +292,10 @@
   }
 
   /**
-   * The draft as one HTML page with its notes in the margin (inline, behind a toggle, on a narrow
-   * screen). renderRuns is WriteOnPublish.renderHtmlRuns; the page loads nothing from the network.
+   * The draft's article with its notes in the margin: { title, html }, the title '' when it has none.
+   * The HTML export wraps it in a page; a published page (src/pages.js) sends it to the server.
    */
-  function html(doc, Core, renderRuns) {
+  function article(doc, Core, renderRuns) {
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
@@ -318,9 +318,18 @@
       }
     }
     body = body.concat(fenceEdge(blocks, blocks.length, '', '</div>').filter(Boolean));
+    return { title: title.text, html: body.join('\n') };
+  }
+
+  /**
+   * The draft as one HTML page with its notes in the margin (inline, behind a toggle, on a narrow
+   * screen). renderRuns is WriteOnPublish.renderHtmlRuns; the page loads nothing from the network.
+   */
+  function html(doc, Core, renderRuns) {
+    var made = article(doc, Core, renderRuns);
     return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>' + escapeHtml(title.text || 'Untitled') +
-      '</title>\n<style>\n' + CSS + '\n</style>\n</head>\n<body>\n<article>\n' + body.join('\n') + '\n</article>\n</body>\n</html>\n';
+      '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>' + escapeHtml(made.title || 'Untitled') +
+      '</title>\n<style>\n' + CSS + '\n</style>\n</head>\n<body>\n<article>\n' + made.html + '\n</article>\n</body>\n</html>\n';
   }
 
   /* Word ------------------------------------------------------------------- */
@@ -366,6 +375,7 @@
     joinFenced: joinFenced,
     latex: latex,
     tufteLatex: tufteLatex,
+    article: article,
     html: html,
     docxRuns: docxRuns,
     docxFootnotesXml: docxFootnotesXml,

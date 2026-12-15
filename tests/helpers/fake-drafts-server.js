@@ -15,6 +15,8 @@
 // is kept); a save takes `{ goals }` with only the goals' fields (server/README.md, "Goals & habits").
 // The writing log (W12b): `writingLogs` holds each device's { device, log, updatedAt } by device id;
 // a save replaces that device's alone (server/README.md, "The writing log").
+// Published pages (PP1): `pages` is { handle, list } (the @name, null until claimed, and each page as
+// the server answers it); 'taken' is an @name someone else has (server/README.md, "Published pages").
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -38,6 +40,10 @@ function fakeServer(user) {
   s.aiChoice = { provider: null, model: null, updatedAt: null };
   s.goals = { goals: null, updatedAt: null };
   s.writingLogs = {};
+  s.pages = { handle: null, list: [] };
+  function pageOf(draftId) {
+    return s.pages.list.filter(function (p) { return p.draftId === draftId; })[0];
+  }
   s.save = function (body) {
     var d = s.drafts[body.id];
     if (body.id && !d) return [404, { error: 'not_found' }];
@@ -153,6 +159,28 @@ function fakeServer(user) {
     'POST /api/ai/relay': function (body) {
       if (!s.aiKeys[body.provider]) return [409, { error: 'no_key' }];
       return [200, typeof s.relayReply === 'function' ? s.relayReply(body) : s.relayReply];
+    },
+    'GET /api/pages': function () {
+      return [200, { handle: s.pages.handle, pages: s.pages.list.slice() }];
+    },
+    'PUT /api/pages/handle': function (body) {
+      if (body.handle === 'taken') return [409, { error: 'handle_taken' }];
+      s.pages.handle = body.handle;
+      return [200, { handle: body.handle }];
+    },
+    'POST /api/pages': function (body) {
+      if (!s.pages.handle) return [409, { error: 'no_handle' }];
+      var had = pageOf(body.draftId);
+      var page = had || { draftId: body.draftId, slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, publishedAt: s.clock };
+      Object.assign(page, { title: body.title, state: 'published', updatedAt: s.clock, html: body.html });
+      if (!had) s.pages.list.push(page);
+      return [had ? 200 : 201, { page: page }];
+    },
+    'DELETE /api/pages/page': function (body, route) {
+      var page = pageOf(param(route, 'draftId'));
+      if (!page) return [404, { error: 'not_found' }];
+      Object.assign(page, { state: 'gone', html: '', title: '' });
+      return [200, { page: page }];
     },
     'GET /api/account': function () {
       return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
