@@ -85,8 +85,10 @@ test('the server keeps the article as the notes export renders it: the typograph
 });
 
 test('load: the @name and pages, or a failure in words', async function () {
-  var api = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', pages: [{ draftId: 'd1' }] } } });
-  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', pages: [{ draftId: 'd1' }] });
+  var api = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', index: true, pages: [{ draftId: 'd1' }] } } });
+  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', index: true, pages: [{ draftId: 'd1' }] });
+  var older = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', pages: [] } } });
+  assert.equal((await Pages.load(older)).index, false, 'an answer without the setting: off');
   var none = await Pages.load(fakeApi({}));
   assert.equal(none.ok, false);
   assert.match(none.message, /reach Write_On/);
@@ -221,4 +223,21 @@ test('the list of my pages: each one\'s title, address and state', function () {
     { draftId: 'c', title: '(unpublished)', address: 'https://w.example/@ada/three', state: 'Unpublished: its address answers “gone”' }
   ]);
   assert.deepEqual(Pages.listView(null, 'x'), []);
+});
+
+// PP3 (docs/adr/0025): the index of my pages, off until I turn it on.
+test('setIndex: turns the index on or off, or says why not', async function () {
+  var api = fakeApi({ 'PUT /api/pages/index': { status: 200, json: { index: true } } });
+  assert.deepEqual(await Pages.setIndex(api, 1), { ok: true, index: true });
+  assert.deepEqual(api.calls, [{ method: 'PUT', route: '/api/pages/index', body: { on: true } }]);
+  var early = await Pages.setIndex(fakeApi({ 'PUT /api/pages/index': { status: 409, json: { error: 'no_handle' } } }), true);
+  assert.equal(early.ok, false);
+  assert.match(early.message, /@name first/);
+  assert.match((await Pages.setIndex(fakeApi({}), false)).message, /reach Write_On/);
+});
+
+test('what the tab says of the index: hidden before an @name; its address and feed when on', function () {
+  assert.deepEqual(Pages.indexView(null, false, 'https://w.example'), { show: false, on: false, address: '', feed: '' });
+  assert.deepEqual(Pages.indexView('ada', false, 'https://w.example'), { show: true, on: false, address: '', feed: '' });
+  assert.deepEqual(Pages.indexView('ada', true, 'https://w.example'), { show: true, on: true, address: 'https://w.example/@ada', feed: 'https://w.example/@ada/feed.xml' });
 });

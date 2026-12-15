@@ -5,7 +5,8 @@
 // publish claims the @name and shows the page's address with a copy button; publishing again keeps
 // the address; Unpublish takes it down; a taken @name and a failure say so and change nothing; and
 // the Ghost and LinkedIn tabs are as they were. PP2 (docs/adr/0024): the draft's images go with it;
-// "Hide from search engines"; changing the page's address and the @name; the list of my pages.
+// "Hide from search engines"; changing the page's address and the @name; the list of my pages. PP3
+// (docs/adr/0025): the index of my pages, off until turned on, with its address and feed.
 // Chromium and the real server: publish-page.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -308,5 +309,63 @@ test('with no pages, the list says so', async function () {
     await openPublish(ctx);
     assert.equal(hidden(ctx, 'pageListEmpty'), false);
     assert.equal($(ctx, 'pageList').children.length, 0);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('the index of my pages: shown once there is an @name, off until turned on, then its address and feed', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    await openPublish(ctx);
+    $(ctx, 'pubTabPage').click();
+    assert.equal(hidden(ctx, 'pageIndexRow'), true, 'no @name yet: no index to turn on');
+    $(ctx, 'pageHandleInput').value = 'walker';
+    await press(ctx, 'pagePublishBtn');
+    assert.equal(hidden(ctx, 'pageIndexRow'), false);
+    assert.equal(hidden(ctx, 'pageIndexNote'), false);
+    assert.equal($(ctx, 'pageIndexCheck').checked, false, 'off until the writer turns it on');
+    assert.equal(hidden(ctx, 'pageIndexLinks'), true);
+    assert.equal(sent(server, 'PUT /api/pages/index').length, 0, 'nothing sent until it is used');
+
+    $(ctx, 'pageIndexCheck').checked = true;
+    $(ctx, 'pageIndexCheck').dispatchEvent(new ctx.win.Event('change'));
+    await ctx.App.getState().pageSent;
+    await settle();
+    assert.deepEqual(sent(server, 'PUT /api/pages/index')[0].body, { on: true });
+    assert.equal(hidden(ctx, 'pageIndexLinks'), false);
+    assert.equal($(ctx, 'pageIndexLink').textContent, 'http://localhost/@walker');
+    assert.equal($(ctx, 'pageIndexLink').getAttribute('href'), 'http://localhost/@walker');
+    assert.equal($(ctx, 'pageFeedLink').getAttribute('href'), 'http://localhost/@walker/feed.xml');
+    assert.match($(ctx, 'pagePublishResult').textContent, /index is on/);
+
+    server.pages.indexFails = true;
+    $(ctx, 'pageIndexCheck').checked = false;
+    $(ctx, 'pageIndexCheck').dispatchEvent(new ctx.win.Event('change'));
+    await ctx.App.getState().pageSent;
+    await settle();
+    assert.equal($(ctx, 'pageIndexCheck').checked, true, 'a failure leaves it as the server has it');
+    assert.match($(ctx, 'pagePublishResult').textContent, /couldn’t be changed/);
+
+    server.pages.indexFails = false;
+    $(ctx, 'pageIndexCheck').checked = false;
+    $(ctx, 'pageIndexCheck').dispatchEvent(new ctx.win.Event('change'));
+    await ctx.App.getState().pageSent;
+    await settle();
+    assert.equal(hidden(ctx, 'pageIndexLinks'), true);
+    assert.match($(ctx, 'pagePublishResult').textContent, /index is off/);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('opened again, the index setting is as the server has it', async function () {
+  var server = fakeServer(WRITER);
+  server.pages.handle = 'walker';
+  server.pages.index = true;
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    await openPublish(ctx);
+    assert.equal($(ctx, 'pageIndexCheck').checked, true);
+    assert.equal($(ctx, 'pageIndexLink').textContent, 'http://localhost/@walker');
   } finally { await appDom.closeApp(ctx.dom); }
 });

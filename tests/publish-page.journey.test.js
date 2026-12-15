@@ -7,7 +7,8 @@
 // dark setting and its own switch, and runs no script: not the writer's, not one slipped into the
 // response. Unpublished, the address answers 410 at once. PP2 (docs/adr/0024): the draft's image is
 // copied with it and loads under the page's sandbox from the same origin; a changed address and @name
-// send readers on; "Hide from search engines" says noindex.
+// send readers on; "Hide from search engines" says noindex. PP3 (docs/adr/0025): the writer turns on the
+// index of their pages; a reader finds it at /@name, light or dark, with no script, and its feed.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -233,6 +234,62 @@ test('a page\'s image loads from the same origin under its sandbox; changed addr
   assert.equal(await moved.page.locator('article img').evaluate(function (el) { return el.naturalWidth; }), 1, 'its image at the same address');
   await moved.context.close();
   assert.deepEqual(w.seen.problems, []);
+  assert.deepEqual(w.seen.elsewhere, []);
+  await w.context.close();
+});
+
+test('the index of a writer\'s pages: off until turned on; then a reader finds their pieces at /@name, light or dark, with no script, and its feed', async function () {
+  var w = await writer();
+  await w.page.click('#publishModalBtn');
+  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
+  await w.page.click('#pubTabPage');
+  await w.page.fill('#pageHandleInput', 'indexer');
+  await w.page.click('#pagePublishBtn');
+  await w.page.waitForSelector('#pageIndexRow:not(.wo-hidden)');
+  var off = await reader('light');
+  assert.equal((await off.page.goto(origin + '/@indexer')).status(), 404, 'off until the writer turns it on');
+  await off.context.close();
+
+  await w.page.check('#pageIndexCheck');
+  await w.page.waitForSelector('#pageIndexLinks:not(.wo-hidden)');
+  var address = await w.page.textContent('#pageIndexLink');
+  assert.equal(address, origin + '/@indexer');
+  assert.deepEqual(w.seen.problems, []);
+
+  var r = await reader('light');
+  var res = await r.page.goto(address);
+  assert.equal(res.status(), 200);
+  assert.equal(await r.page.title(), '@indexer');
+  assert.equal(await r.page.textContent('.wo-index-title'), 'On walking');
+  assert.equal(await r.page.textContent('.wo-index li p'), 'Steps taken slowly add up.', 'the opening line, its note left out');
+  assert.equal(await background(r.page), 'rgb(255, 255, 248)');
+  await r.page.click('label[for="wo-theme-dark"]');
+  assert.equal(await background(r.page), 'rgb(24, 25, 27)', 'the switch turns it dark without script');
+  assert.deepEqual(r.seen.requests, [address], 'one request: the index fetches nothing');
+  assert.deepEqual(r.seen.problems, []);
+  await r.page.click('.wo-index-title');
+  await r.page.waitForURL(origin + '/@indexer/on-walking');
+  assert.equal(await r.page.getAttribute('.wo-page-head a', 'href'), '/@indexer', 'the page leads back to the index');
+  await r.context.close();
+
+  var dark = await reader('dark', 390);
+  await dark.page.goto(address);
+  assert.equal(await background(dark.page), 'rgb(24, 25, 27)', 'it follows the reader\'s setting');
+  var item = await dark.page.locator('.wo-index li').first().boundingBox();
+  assert.ok(item.width <= 390 * 0.9 + 1, 'it fits a phone');
+  await dark.context.close();
+
+  var feed = await reader('light');
+  var rss = await feed.page.request.get(address + '/feed.xml');
+  assert.equal(rss.headers()['content-type'], 'application/rss+xml; charset=utf-8');
+  assert.match(await rss.text(), /<item>\n<title>On walking<\/title>\n<link>[^<]+\/@indexer\/on-walking<\/link>/);
+  await feed.context.close();
+
+  await w.page.uncheck('#pageIndexCheck');
+  await w.page.waitForSelector('#pageIndexLinks.wo-hidden', { state: 'attached' });
+  var after = await reader('light');
+  assert.equal((await after.page.goto(address)).status(), 404, 'off again at once');
+  await after.context.close();
   assert.deepEqual(w.seen.elsewhere, []);
   await w.context.close();
 });

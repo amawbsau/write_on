@@ -1616,7 +1616,7 @@
           </div>
         </div>
 
-        <!-- Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; src/pages.js): the hosted app, signed in only -->
+        <!-- Write_On page (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025; src/pages.js): the hosted app, signed in only -->
         <div id="pubPanelPage" class="wo-modal-body wo-hidden">
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>
@@ -1657,6 +1657,15 @@
           </section>
           <section class="wo-settings-group">
             <h3>Your pages</h3>
+            <div id="pageIndexRow" class="wo-setting-row wo-hidden">
+              <label for="pageIndexCheck">An index of your pages</label>
+              <input id="pageIndexCheck" type="checkbox" aria-describedby="pageIndexNote" />
+            </div>
+            <p id="pageIndexNote" class="wo-setting-note wo-hidden">A public page at your @name’s own address: your published pages, newest first, each with its title, date and opening line, and an RSS feed. Off, your pages are reached only by their links. Pages hidden from search engines are listed there but left out of the feed.</p>
+            <div id="pageIndexLinks" class="wo-setting-row wo-hidden">
+              <a id="pageIndexLink" target="_blank" rel="noopener"></a>
+              <a id="pageFeedLink" target="_blank" rel="noopener">RSS feed</a>
+            </div>
             <p id="pageListEmpty" class="wo-setting-note">None yet.</p>
             <ul id="pageList" class="wo-page-list"></ul>
           </section>

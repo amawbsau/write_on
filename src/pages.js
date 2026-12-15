@@ -6,7 +6,8 @@
  * and sends it with the draft's id, title, an address from its title, the images it shows and whether
  * search engines may list it; the server rebuilds it from its allowlist, keeps the images, and serves it
  * at /@name/slug with no script. The @name is claimed at the first publish and can be changed, as can a
- * page's address: old ones lead to the new. Pure: the page passes in the API client (WriteOnAccount.client).
+ * page's address: old ones lead to the new. PP3 (docs/adr/0025): an index of the writer's pages at /@name,
+ * with an RSS feed, off until they turn it on. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
@@ -112,7 +113,19 @@
   }
 
   function load(api) {
-    return api.get(ROUTE).then(answer('pages', function (r) { return { handle: r.json.handle, pages: r.json.pages }; }));
+    return api.get(ROUTE).then(answer('pages', function (r) { return { handle: r.json.handle, index: r.json.index === true, pages: r.json.pages }; }));
+  }
+
+  /** Turns the index of my pages on or off: whether it now is, or why not. */
+  function setIndex(api, on) {
+    return api.put(ROUTE + '/index', { on: Boolean(on) }).then(answer('index', function (r) { return { index: r.json.index === true }; }));
+  }
+
+  /** What the tab says of the index: shown once there is an @name; its address and feed while on. */
+  function indexView(handle, on, origin) {
+    var live = Boolean(handle && on);
+    var address = live ? origin + '/@' + handle : '';
+    return { show: Boolean(handle), on: live, address: address, feed: live ? address + '/feed.xml' : '' };
   }
 
   function claim(api, text) {
@@ -180,6 +193,8 @@
     slugProblem: slugProblem,
     body: body,
     load: load,
+    setIndex: setIndex,
+    indexView: indexView,
     claim: claim,
     publish: publish,
     unpublish: unpublish,
