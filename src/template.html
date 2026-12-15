@@ -1616,11 +1616,11 @@
           </div>
         </div>
 
-        <!-- Write_On page (issue #158, PP1; docs/adr/0023; src/pages.js): the hosted app, signed in only -->
+        <!-- Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; src/pages.js): the hosted app, signed in only -->
         <div id="pubPanelPage" class="wo-modal-body wo-hidden">
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>
-            <p class="wo-setting-note">A public, read-only page in Write_On’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Images aren’t published yet.</p>
+            <p class="wo-setting-note">A public, read-only page in Write_On’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Its images are copied with it: PNG, JPEG, GIF or WebP, up to 5 MB each.</p>
             <div id="pageHandleRow" class="wo-setting-row wo-hidden">
               <label for="pageHandleInput">Your @name</label>
               <input id="pageHandleInput" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageHandleNote" />
@@ -1631,6 +1631,34 @@
               <a id="pageAddressLink" target="_blank" rel="noopener"></a>
               <button id="pageCopyBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy address</button>
             </div>
+            <div class="wo-setting-row">
+              <label for="pageHideCheck">Hide from search engines</label>
+              <input id="pageHideCheck" type="checkbox" aria-describedby="pageHideNote" />
+            </div>
+            <p id="pageHideNote" class="wo-setting-note">Anyone with the address can still read it; search engines are asked not to list it. A published page changes at once.</p>
+            <details id="pageSlugDetails" class="wo-cors-details wo-cors-link wo-page-change wo-hidden">
+              <summary>Change this page’s address</summary>
+              <div class="wo-setting-row">
+                <label for="pageSlugInput">Address</label>
+                <input id="pageSlugInput" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="pageSlugNote" />
+                <button id="pageSlugBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Change address</button>
+              </div>
+              <p id="pageSlugNote" class="wo-setting-note">The old address sends readers to the new one.</p>
+            </details>
+            <details id="pageRenameDetails" class="wo-cors-details wo-cors-link wo-page-change wo-hidden">
+              <summary>Change your @name</summary>
+              <div class="wo-setting-row">
+                <label for="pageRenameInput">New @name</label>
+                <input id="pageRenameInput" type="text" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageRenameNote" />
+                <button id="pageRenameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Change @name</button>
+              </div>
+              <p id="pageRenameNote" class="wo-setting-note">Every page moves to the new @name; their old addresses send readers on, and no one else can take your old @name.</p>
+            </details>
+          </section>
+          <section class="wo-settings-group">
+            <h3>Your pages</h3>
+            <p id="pageListEmpty" class="wo-setting-note">None yet.</p>
+            <ul id="pageList" class="wo-page-list"></ul>
           </section>
 
           <div class="wo-publish-dock">

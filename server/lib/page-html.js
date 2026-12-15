@@ -3,7 +3,8 @@
 // A published page's HTML (issue #158, PP1; docs/adr/0023). The page sends the article as the notes
 // export renders it; this rebuilds it from an allowlist of what that renderer makes, so every `<`
 // kept is one written here, every attribute is checked and escaped again, and anything else is
-// dropped (its text stays, as text). page() puts the server's own page around it: no script, one
+// dropped (its text stays, as text). An image is kept only when its src is one the server gave it
+// (PP2, docs/adr/0024: the draft's wo-img://id, mapped to the copy kept at /@/images/). page() puts the server's own page around it: no script, one
 // inline stylesheet allowed by its hash, light, dark or the reader's setting without script.
 var crypto = require('node:crypto');
 
@@ -37,7 +38,9 @@ var CHECKS = {
   href: safeHref,
   xmlns: exactly(MATHML),
   display: matches(/^(?:block|inline)$/),
-  encoding: exactly('application/x-tex')
+  encoding: exactly('application/x-tex'),
+  alt: matches(/^[^]{0,1000}$/),
+  loading: exactly('lazy')
 };
 
 var MATH_ATTRS = ['mathvariant', 'stretchy', 'fence', 'separator', 'lspace', 'rspace', 'width', 'height', 'depth',
@@ -48,16 +51,16 @@ var MATH_ATTRS = ['mathvariant', 'stretchy', 'fence', 'separator', 'lspace', 'rs
 var ELEMENTS = {
   h1: [], h2: [], h3: [], h4: [], p: [], blockquote: [], ul: [], ol: ['start'], li: [], pre: [], hr: [], br: [],
   em: [], strong: [], s: [], del: [], sup: [], sub: [], code: ['class'], a: ['href'],
-  div: ['class'], span: ['class'], label: ['for', 'class'], input: ['type', 'id', 'class'],
+  div: ['class'], span: ['class'], label: ['for', 'class'], input: ['type', 'id', 'class'], img: ['src', 'alt', 'loading'],
   math: ['xmlns', 'display'], annotation: ['encoding']
 };
 ['semantics', 'mrow', 'mi', 'mo', 'mn', 'ms', 'mtext', 'mspace', 'msup', 'msub', 'msubsup', 'mfrac', 'msqrt', 'mroot',
   'mover', 'munder', 'munderover', 'mtable', 'mtr', 'mtd', 'mstyle', 'mpadded', 'mphantom', 'menclose'].forEach(function (name) {
   ELEMENTS[name] = MATH_ATTRS;
 });
-var VOID = { hr: true, br: true, input: true };
-// An element kept only with these attributes: a note's toggle is a checkbox and nothing else.
-var REQUIRED = { input: ['type'] };
+var VOID = { hr: true, br: true, input: true, img: true };
+// An element kept only with these attributes: a note's toggle is a checkbox and nothing else; an image has its copy.
+var REQUIRED = { input: ['type'], img: ['src'] };
 
 function has(object, key) {
   return Object.prototype.hasOwnProperty.call(object, key);
@@ -90,16 +93,23 @@ function checkFor(element, name) {
   return has(CHECKS, name) ? CHECKS[name] : matches(MATH_VALUE);
 }
 
+/** An attribute's value as kept, or null: an image's src only as the address the server gave it. */
+function keptValue(element, name, value, srcs) {
+  var check = checkFor(element, name);
+  if (!check) return null;
+  if (name === 'src') return has(srcs, value) ? srcs[value] : null;
+  return check(value) ? value : null;
+}
+
 /** The attributes kept, in their order: [[name, decoded value]]. */
-function attributesOf(element, text) {
+function attributesOf(element, text, srcs) {
   var kept = [];
   ATTR.lastIndex = 0;
   var m;
   while ((m = ATTR.exec(text))) {
     var name = m[1].toLowerCase();
-    var value = decode(m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] || '');
-    var check = checkFor(element, name);
-    if (check && check(value) && !kept.some(function (a) { return a[0] === name; })) kept.push([name, value]);
+    var value = keptValue(element, name, decode(m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] || ''), srcs);
+    if (value !== null && !kept.some(function (a) { return a[0] === name; })) kept.push([name, value]);
   }
   return kept;
 }
@@ -113,7 +123,7 @@ function openTag(element, kept, selfClosing) {
   return '<' + element + attrs + (selfClosing ? '/>' : '>');
 }
 
-function createWriter() {
+function createWriter(srcs) {
   var out = [];
   var open = [];
 
@@ -127,7 +137,7 @@ function createWriter() {
   }
 
   function start(element, attrText, selfClosing) {
-    var kept = attributesOf(element, attrText);
+    var kept = attributesOf(element, attrText, srcs);
     if (!complete(element, kept)) return;
     if (VOID[element]) return out.push(openTag(element, kept, true));
     out.push(openTag(element, kept, false));
@@ -171,10 +181,13 @@ function step(source, i, writer) {
   return plain.length;
 }
 
-/** The fragment rebuilt from the allowlist: safe to put in a page, whatever it was given. */
-function sanitise(html) {
+/**
+ * The fragment rebuilt from the allowlist: safe to put in a page, whatever it was given. `srcs` maps
+ * each image the server keeps ('wo-img://id') to its address; any other image is left out.
+ */
+function sanitise(html, srcs) {
   var source = String(html == null ? '' : html);
-  var writer = createWriter();
+  var writer = createWriter(srcs || {});
   var i = 0;
   while (i < source.length) i += step(source, i, writer);
   return writer.done();
@@ -203,6 +216,7 @@ var CSS = [
   'blockquote{margin-left:1.5rem;font-style:italic}',
   'hr{border:0;border-top:1px solid var(--rule)}',
   'pre{overflow-x:auto;font-size:.85em}',
+  'article img{max-width:100%;height:auto}',
   '.inline-note{font-size:.85em}',
   '.newthought{font-variant:small-caps;font-size:1.15em;letter-spacing:.03em}',
   '.sidenote,.marginnote{float:right;clear:right;margin-right:-60%;width:50%;margin-top:.3rem;margin-bottom:0;font-size:1rem;line-height:1.3;vertical-align:baseline;position:relative;color:var(--soft)}',
@@ -225,7 +239,8 @@ var STYLE_HASH = crypto.createHash('sha256').update(STYLE).digest('base64');
 var CSP = [
   "default-src 'none'",
   "style-src 'sha256-" + STYLE_HASH + "'",
-  // data: for the page's own empty icon only: the allowlist keeps no <img> (PP2 brings same-origin images).
+  // 'self' for its images (/@/images/…); data: for the page's own empty icon only: the allowlist keeps
+  // an <img> only at an address the server gave it.
   "img-src 'self' data:",
   "font-src 'self'",
   "base-uri 'none'",
@@ -256,10 +271,14 @@ function themeSwitch() {
   }).join('') + '</fieldset>';
 }
 
-/** The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt, updatedAt }. */
+/**
+ * The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt,
+ * updatedAt, hideFromSearch }.
+ */
 function page(p) {
   return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
-    '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>' + escapeText(p.title) + '</title>\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1" />\n' +
+    (p.hideFromSearch ? '<meta name="robots" content="noindex" />\n' : '') + '<title>' + escapeText(p.title) + '</title>\n' +
     '<link rel="icon" href="data:," />\n<style>' + STYLE + '</style>\n</head>\n<body>\n<header class="wo-page-head"><span>@' + escapeText(p.handle) + ' · ' +
     when(p) + '</span>' + themeSwitch() + '</header>\n<article>\n' + p.html + '\n</article>\n' +
     '<footer class="wo-page-foot">Published with Write_On.</footer>\n</body>\n</html>\n';

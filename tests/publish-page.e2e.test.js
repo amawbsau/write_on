@@ -4,7 +4,9 @@
 // stand-in server: the third tab shows only on the hosted app with someone signed in; the first
 // publish claims the @name and shows the page's address with a copy button; publishing again keeps
 // the address; Unpublish takes it down; a taken @name and a failure say so and change nothing; and
-// the Ghost and LinkedIn tabs are as they were. Chromium and the real server: publish-page.journey.test.js.
+// the Ghost and LinkedIn tabs are as they were. PP2 (docs/adr/0024): the draft's images go with it;
+// "Hide from search engines"; changing the page's address and the @name; the list of my pages.
+// Chromium and the real server: publish-page.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -85,7 +87,9 @@ test('signed in on the hosted app: claim an @name, publish, copy the address, pu
     await press(ctx, 'pagePublishBtn');
     assert.deepEqual(sent(server, 'PUT /api/pages/handle')[0].body, { handle: 'walker' });
     var post = sent(server, 'POST /api/pages')[0];
-    assert.deepEqual(Object.keys(post.body).sort(), ['draftId', 'html', 'slug', 'title']);
+    assert.deepEqual(Object.keys(post.body).sort(), ['draftId', 'hideFromSearch', 'html', 'images', 'slug', 'title']);
+    assert.equal(post.body.hideFromSearch, false, 'search engines may list it unless the writer says not');
+    assert.deepEqual(post.body.images, {});
     assert.equal(post.body.title, 'On walking');
     assert.equal(post.body.slug, 'on-walking');
     assert.equal(post.body.draftId, server.pages.list[0].draftId);
@@ -186,4 +190,123 @@ test('signed out, opened as a file or without the server, the tab doesn\'t show 
     assert.equal(hidden(file, 'pubPanelLinkedin'), false, 'LinkedIn as before');
     assert.equal(hidden(file, 'pubPanelGhost'), true);
   } finally { await appDom.closeApp(file.dom); }
+});
+
+var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+async function published(ctx) {
+  await ready(ctx);
+  await openPublish(ctx);
+  $(ctx, 'pubTabPage').click();
+  $(ctx, 'pageHandleInput').value = 'walker';
+  await press(ctx, 'pagePublishBtn');
+}
+
+test('the draft\'s images go with its page, as the draft keeps them', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    var doc = ctx.App.getDoc();
+    doc.meta.images = { img_1: { id: 'img_1', dataUri: PNG }, img_2: { id: 'img_2', dataUri: PNG } };
+    doc.blocks[1].variants[0] = 'A cat ![Tom](wo-img://img_1).';
+    await openPublish(ctx);
+    $(ctx, 'pubTabPage').click();
+    $(ctx, 'pageHandleInput').value = 'walker';
+    await press(ctx, 'pagePublishBtn');
+    var post = sent(server, 'POST /api/pages')[0];
+    assert.match(post.body.html, /<img src="wo-img:\/\/img_1" alt="Tom"/);
+    assert.deepEqual(post.body.images, { img_1: PNG }, 'only the image it shows');
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('hide from search engines: sent with the first publish, then changed at once', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    await openPublish(ctx);
+    $(ctx, 'pubTabPage').click();
+    assert.equal($(ctx, 'pageHideCheck').checked, false, 'listed by default');
+    assert.equal(hidden(ctx, 'pageSlugDetails'), true, 'no address to change yet');
+    assert.equal(hidden(ctx, 'pageRenameDetails'), true, 'no @name to change yet');
+    $(ctx, 'pageHideCheck').checked = true;
+    $(ctx, 'pageHideCheck').dispatchEvent(new ctx.win.Event('change'));
+    await ctx.App.getState().pageSent;
+    assert.equal(sent(server, 'PUT /api/pages/page').length, 0, 'nothing sent before the first publish');
+    $(ctx, 'pageHandleInput').value = 'walker';
+    await press(ctx, 'pagePublishBtn');
+    assert.equal(sent(server, 'POST /api/pages')[0].body.hideFromSearch, true);
+    assert.match($(ctx, 'pageList').textContent, /hidden from search engines/);
+    $(ctx, 'pageHideCheck').checked = false;
+    $(ctx, 'pageHideCheck').dispatchEvent(new ctx.win.Event('change'));
+    await ctx.App.getState().pageSent;
+    await settle();
+    var put = sent(server, 'PUT /api/pages/page')[0];
+    assert.deepEqual(put.body, { slug: 'on-walking', hideFromSearch: false });
+    assert.match($(ctx, 'pagePublishResult').textContent, /Search engines may list it/);
+    assert.doesNotMatch($(ctx, 'pageList').textContent, /hidden/);
+    assert.equal(sent(server, 'POST /api/pages').length, 1, 'the page itself isn\'t published again');
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('changing the page\'s address: the new one shows; a taken or malformed one says so and changes nothing', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await published(ctx);
+    assert.equal(hidden(ctx, 'pageSlugDetails'), false);
+    assert.equal($(ctx, 'pageSlugInput').value, 'on-walking');
+    $(ctx, 'pageSlugInput').value = 'Walking';
+    await press(ctx, 'pageSlugBtn');
+    assert.deepEqual(sent(server, 'PUT /api/pages/page')[0].body, { slug: 'walking', hideFromSearch: false });
+    assert.equal($(ctx, 'pageAddressLink').textContent, 'http://localhost/@walker/walking');
+    assert.match($(ctx, 'pagePublishResult').textContent, /old one sends readers/);
+    $(ctx, 'pageSlugInput').value = 'taken';
+    await press(ctx, 'pageSlugBtn');
+    assert.match($(ctx, 'pagePublishResult').textContent, /Another of your pages/);
+    assert.equal($(ctx, 'pageSlugInput').value, 'walking', 'back to the address it has');
+    $(ctx, 'pageSlugInput').value = 'not one';
+    await press(ctx, 'pageSlugBtn');
+    assert.match($(ctx, 'pagePublishResult').textContent, /letters/);
+    assert.equal(sent(server, 'PUT /api/pages/page').length, 2, 'a malformed one isn\'t sent');
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('changing the @name moves every page; the list shows each one with its state', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    server.pages.list.push({ draftId: 'other', slug: 'older', path: '/@walker/older', title: 'Older', state: 'gone', hideFromSearch: false });
+    await published(ctx);
+    assert.equal(hidden(ctx, 'pageListEmpty'), true);
+    var items = $(ctx, 'pageList').querySelectorAll('li');
+    assert.equal(items.length, 2);
+    assert.match(items[0].textContent, /^On walkinghttp:\/\/localhost\/@walker\/on-walkingPublished$/, 'the latest changed first');
+    assert.match(items[1].textContent, /Unpublished/);
+    assert.equal(items[0].querySelector('a').getAttribute('href'), 'http://localhost/@walker/on-walking');
+    assert.equal(hidden(ctx, 'pageRenameDetails'), false);
+    assert.equal($(ctx, 'pageRenameInput').placeholder, 'walker');
+    $(ctx, 'pageRenameInput').value = 'taken';
+    await press(ctx, 'pageRenameBtn');
+    assert.match($(ctx, 'pagePublishResult').textContent, /taken/);
+    $(ctx, 'pageRenameInput').value = '@Rambler';
+    await press(ctx, 'pageRenameBtn');
+    assert.deepEqual(sent(server, 'PUT /api/pages/handle').pop().body, { handle: 'rambler' });
+    assert.equal($(ctx, 'pageAddressLink').textContent, 'http://localhost/@rambler/on-walking');
+    assert.match($(ctx, 'pageList').textContent, /@rambler\/older/);
+    assert.match($(ctx, 'pagePublishResult').textContent, /now @rambler/);
+    assert.equal($(ctx, 'pageRenameInput').value, '');
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('with no pages, the list says so', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    await openPublish(ctx);
+    assert.equal(hidden(ctx, 'pageListEmpty'), false);
+    assert.equal($(ctx, 'pageList').children.length, 0);
+  } finally { await appDom.closeApp(ctx.dom); }
 });

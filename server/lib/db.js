@@ -72,7 +72,18 @@ var V8_PAGES = [
   'CREATE TABLE pages (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, handle TEXT NOT NULL, slug TEXT NOT NULL, draft_id TEXT NOT NULL, title TEXT NOT NULL, html TEXT NOT NULL, hide_from_search INTEGER NOT NULL, published_at INTEGER, updated_at INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY (user_id, draft_id), UNIQUE (handle, slug))'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES];
+// A published page's images, its old addresses and its writer's old @names (pages.js, ADR 0024):
+// images kept as their bytes, named by their hash, deleted with the page's content; an old address
+// leads to the page it was, an old @name to its writer. Deleted with the page or the person.
+var V9_PAGE_IMAGES_AND_REDIRECTS = [
+  'CREATE TABLE page_images (user_id TEXT NOT NULL, draft_id TEXT NOT NULL, hash TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (user_id, draft_id, hash), FOREIGN KEY (user_id, draft_id) REFERENCES pages(user_id, draft_id) ON DELETE CASCADE)',
+  'CREATE INDEX page_images_hash ON page_images (hash)',
+  'CREATE TABLE slug_redirects (user_id TEXT NOT NULL, slug TEXT NOT NULL, draft_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, slug), FOREIGN KEY (user_id, draft_id) REFERENCES pages(user_id, draft_id) ON DELETE CASCADE)',
+  'CREATE TABLE handle_redirects (handle TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL)',
+  'CREATE INDEX handle_redirects_user ON handle_redirects (user_id)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

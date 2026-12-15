@@ -51,9 +51,22 @@ test('security: only http, https, mailto and fragment links keep their address',
   assert.equal(clean('<a href="HTTPS://e.x/p">x</a>'), '<a href="HTTPS://e.x/p">x</a>');
 });
 
-test('security: images are left out until PP2 copies them', function () {
-  assert.equal(clean('<p>a<img src="data:image/png;base64,AAAA" alt="x" onerror="y()" />b</p>'), '<p>ab</p>');
+test('security: an image is kept only with an address the server gave it, its alt text escaped', function () {
+  var srcs = { 'wo-img://a': '/@/images/' + 'f'.repeat(64) + '.png' };
+  assert.equal(pageHtml.sanitise('<p>a<img src="wo-img://a" alt="A &quot;cat&quot; <b>" loading="lazy" onerror="y()" />b</p>', srcs),
+    '<p>a<img src="/@/images/' + 'f'.repeat(64) + '.png" alt="A &quot;cat&quot; &lt;b&gt;" loading="lazy"/>b</p>');
+  ['data:image/png;base64,AAAA', 'https://e.x/i.png', 'wo-img://b', '/@/images/' + 'f'.repeat(64) + '.png', 'javascript:x'].forEach(function (src) {
+    assert.equal(pageHtml.sanitise('<p>a<img src="' + src + '" alt="x" />b</p>', srcs), '<p>ab</p>', src);
+  });
+  assert.equal(clean('<p>a<img src="wo-img://a" />b</p>'), '<p>ab</p>', 'no addresses given, no image kept');
   assert.equal(clean('<figure><img src="https://e.x/i.png"><figcaption>c</figcaption></figure>'), 'c');
+  assert.equal(pageHtml.sanitise('<img src="wo-img://a" loading="eager">', srcs), '<img src="/@/images/' + 'f'.repeat(64) + '.png"/>');
+});
+
+test('security: the given addresses don\'t leak into anything but an image\'s src', function () {
+  var srcs = { 'javascript:x': 'javascript:x', 'wo-img://a': '/@/images/x.png' };
+  assert.equal(pageHtml.sanitise('<a href="wo-img://a">l</a><span class="wo-img://a">s</span>', srcs), '<a>l</a><span>s</span>');
+  assert.equal(pageHtml.sanitise('<img src="toString">', srcs), '', 'only its own keys');
 });
 
 test('security: attribute values are checked and re-escaped', function () {
@@ -102,6 +115,19 @@ test('the page around a fragment: title escaped, theme switch, no script, the st
   assert.match(css, /prefers-color-scheme: ?dark/);
   assert.match(css, /\.sidenote/);
   assert.doesNotMatch(css, /@import|url\(/);
+});
+
+test('a page hidden from search engines asks them not to list it; one that isn\'t says nothing', function () {
+  var at = Date.UTC(2026, 11, 15);
+  var hidden = pageHtml.page({ title: 'T', html: '', handle: 'ada', publishedAt: at, updatedAt: at, hideFromSearch: true });
+  assert.match(hidden, /<meta name="robots" content="noindex" \/>/);
+  var shown = pageHtml.page({ title: 'T', html: '', handle: 'ada', publishedAt: at, updatedAt: at, hideFromSearch: false });
+  assert.doesNotMatch(shown, /robots/);
+});
+
+test('images fit the text\'s width', function () {
+  var css = /<style>([\s\S]*?)<\/style>/.exec(pageHtml.page({ title: 'T', html: '', handle: 'a', publishedAt: 0, updatedAt: 0 }))[1];
+  assert.match(css, /article img\{max-width:100%;height:auto\}/);
 });
 
 test('a page republished later says when it was updated', function () {

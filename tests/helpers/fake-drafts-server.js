@@ -16,7 +16,8 @@
 // The writing log (W12b): `writingLogs` holds each device's { device, log, updatedAt } by device id;
 // a save replaces that device's alone (server/README.md, "The writing log").
 // Published pages (PP1): `pages` is { handle, list } (the @name, null until claimed, and each page as
-// the server answers it); 'taken' is an @name someone else has (server/README.md, "Published pages").
+// the server answers it); 'taken' is an @name someone else has, and an address another page has
+// (server/README.md, "Published pages").
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -166,13 +167,21 @@ function fakeServer(user) {
     'PUT /api/pages/handle': function (body) {
       if (body.handle === 'taken') return [409, { error: 'handle_taken' }];
       s.pages.handle = body.handle;
+      s.pages.list.forEach(function (p) { p.path = '/@' + body.handle + '/' + p.slug; });
       return [200, { handle: body.handle }];
+    },
+    'PUT /api/pages/page': function (body, route) {
+      var page = pageOf(param(route, 'draftId'));
+      if (!page) return [404, { error: 'not_found' }];
+      if (body.slug === 'taken') return [409, { error: 'slug_taken' }];
+      Object.assign(page, { slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, hideFromSearch: body.hideFromSearch });
+      return [200, { page: page }];
     },
     'POST /api/pages': function (body) {
       if (!s.pages.handle) return [409, { error: 'no_handle' }];
       var had = pageOf(body.draftId);
       var page = had || { draftId: body.draftId, slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, publishedAt: s.clock };
-      Object.assign(page, { title: body.title, state: 'published', updatedAt: s.clock, html: body.html });
+      Object.assign(page, { title: body.title, state: 'published', updatedAt: s.clock, html: body.html, hideFromSearch: Boolean(body.hideFromSearch) });
       if (!had) s.pages.list.push(page);
       return [had ? 200 : 201, { page: page }];
     },

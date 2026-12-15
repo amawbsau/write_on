@@ -61,7 +61,9 @@ test('what is sent: the draft\'s id, its title, the address its title gives and 
   doc.id = 'doc_abc';
   doc.title = 'A title';
   var body = Pages.body(doc, Notes.article(doc, Core, Publish.renderHtmlRuns));
-  assert.deepEqual(Object.keys(body).sort(), ['draftId', 'html', 'slug', 'title']);
+  assert.deepEqual(Object.keys(body).sort(), ['draftId', 'hideFromSearch', 'html', 'images', 'slug', 'title']);
+  assert.equal(body.hideFromSearch, false);
+  assert.deepEqual(body.images, {});
   assert.equal(body.draftId, 'doc_abc');
   assert.equal(body.title, 'A title');
   assert.equal(body.slug, 'a-title');
@@ -151,4 +153,72 @@ test('what the tab says of a draft\'s page: not yet, published at its address, o
   assert.equal(gone.canUnpublish, false);
   assert.equal(gone.publish, 'Publish again');
   assert.match(gone.line, /Unpublished/);
+});
+
+// PP2 (docs/adr/0024): images, changing addresses and the @name, hiding from search engines, the list.
+var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+function withImages() {
+  var doc = Core.parseWorkingMarkdown('# Cats\n\nA cat ![Tom](wo-img://img_1) and ![Gone](wo-img://img_9) and ![Web](https://e.x/a.png).');
+  doc.id = 'doc_c';
+  doc.title = 'Cats';
+  doc.meta = { images: { img_1: { id: 'img_1', dataUri: PNG }, img_2: { id: 'img_2', dataUri: PNG } } };
+  return doc;
+}
+
+test('a page\'s images go with it: the ones it shows, by their id in the draft, as they are kept', function () {
+  var doc = withImages();
+  var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+  assert.match(article.html, /<img src="wo-img:\/\/img_1" alt="Tom"/, 'the draft\'s own reference, for the server to swap');
+  var body = Pages.body(doc, article, null, { hideFromSearch: true });
+  assert.deepEqual(body.images, { img_1: PNG }, 'not the unshown one, nor one the draft has lost, nor a web image');
+  assert.equal(body.hideFromSearch, true);
+  assert.match(Notes.article(doc, Core, Publish.renderHtmlRuns).html, /<img src="data:image\/png/, 'the export still embeds them');
+  var kept = pageHtml.sanitise(article.html, { 'wo-img://img_1': '/@/images/x.png' });
+  assert.match(kept, /<img src="\/@\/images\/x.png" alt="Tom" loading="lazy"\/>/, 'the server keeps the renderer\'s image');
+  assert.doesNotMatch(kept, /e\.x|img_9/, 'and nothing from elsewhere');
+});
+
+test('an address is checked as the server checks it, before it is sent', function () {
+  assert.equal(Pages.slugProblem('on-walking-2'), '');
+  ['', 'On walking', '-x', 'x-', 'a--b', 'x'.repeat(81), 'é', 'a_b'].forEach(function (bad) {
+    assert.match(Pages.slugProblem(bad), /letters/, bad);
+  });
+});
+
+test('change: a page\'s new address or search setting, or why not', async function () {
+  var page = { draftId: 'd1', slug: 'new', path: '/@ada/new', state: 'published', hideFromSearch: true };
+  var api = fakeApi({ 'PUT /api/pages/page': { status: 200, json: { page: page } } });
+  assert.deepEqual(await Pages.change(api, 'd 1', { slug: ' New ', hideFromSearch: true }), { ok: true, page: page });
+  assert.equal(api.calls[0].route, '/api/pages/page?draftId=d%201');
+  assert.deepEqual(api.calls[0].body, { slug: 'new', hideFromSearch: true });
+  var taken = await Pages.change(fakeApi({ 'PUT /api/pages/page': { status: 409, json: { error: 'slug_taken' } } }), 'd1', { slug: 'x', hideFromSearch: false });
+  assert.match(taken.message, /Another of your pages/);
+  var unsent = fakeApi({});
+  assert.match((await Pages.change(unsent, 'd1', { slug: 'No good', hideFromSearch: false })).message, /letters/);
+  assert.equal(unsent.calls.length, 0);
+});
+
+test('the server\'s answers on images and @names in words', async function () {
+  var codes = { bad_image: /PNG, JPEG, GIF or WebP/, image_too_large: /5 MB/, images_too_large: /40 images/ };
+  for (var code in codes) {
+    var res = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 413, json: { error: code } } }), {});
+    assert.match(res.message, codes[code], code);
+  }
+  var renamed = await Pages.claim(fakeApi({ 'PUT /api/pages/handle': { status: 200, json: { handle: 'ada-two' } } }), 'ada-two');
+  assert.deepEqual(renamed, { ok: true, handle: 'ada-two' }, 'claiming again changes it');
+});
+
+test('the list of my pages: each one\'s title, address and state', function () {
+  var pages = [
+    { draftId: 'a', title: 'One', path: '/@ada/one', state: 'published', hideFromSearch: false },
+    { draftId: 'b', title: 'Two', path: '/@ada/two', state: 'published', hideFromSearch: true },
+    { draftId: 'c', title: '', path: '/@ada/three', state: 'gone', hideFromSearch: false }
+  ];
+  assert.deepEqual(Pages.listView(pages, 'https://w.example'), [
+    { draftId: 'a', title: 'One', address: 'https://w.example/@ada/one', state: 'Published' },
+    { draftId: 'b', title: 'Two', address: 'https://w.example/@ada/two', state: 'Published, hidden from search engines' },
+    { draftId: 'c', title: '(unpublished)', address: 'https://w.example/@ada/three', state: 'Unpublished: its address answers “gone”' }
+  ]);
+  assert.deepEqual(Pages.listView(null, 'x'), []);
 });
