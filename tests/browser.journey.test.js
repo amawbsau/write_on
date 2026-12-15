@@ -3392,6 +3392,115 @@ test('on a phone, the notes sit at the page’s foot, readable in all five theme
   }
 });
 
+// Margin notes, by hand, the owner's fixes (issue #42, CM7b, 15 December 2026): on a draft with a
+// bulleted list, a paragraph with takes (3/4) and more than ten notes, no paragraph's bracket
+// touches a bullet, the handle or the takes counter (4A), and each number's figures, as inked,
+// sit inside their oval with 3 px clear (5A).
+var HAND_FIX_DRAFT = [
+  'We have built the best heating system in the north, and it is very quiet.',
+  '- Many families have moved in since, and the whole development, which was designed and built over a number of years by a highly experienced team working closely with the council, the housing association and the residents themselves, is now significantly warmer than it was before.',
+  '- It is guaranteed to cut bills.',
+  ':::alt [3]\nOur team is excellent.\n---\nOur team is the best.\n---\nOur team is excellent and many of our clients say so, and we are the only zero carbon firm around here that has worked for so many years with the council and the housing association on homes with significantly lower bills.\n---\nOur team is great.\n:::',
+  'Many homes are eco and sustainable, with no heating bills. Learn more.'
+];
+
+test('by hand, no bracket touches a bullet, handle or takes counter, and each number sits in its oval with 3 px clear', async function () {
+  var opened = await openApp({ width: 1600, height: 1000 });
+  try {
+    var page = opened.page;
+    await page.evaluate(function (text) {
+      var App = window.WriteOnApp;
+      var draft = window.WriteOnCore.parseWorkingMarkdown(text.join('\n\n') + '\n', { title: 'Launch page' });
+      draft.meta = { clearWriting: true };
+      App.getState().docs.unshift(draft);
+      App.switchDraft(draft.id);
+      App.setViewMode('review');
+      var select = document.getElementById('settingReviewNotes');
+      select.value = 'hand';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, HAND_FIX_DRAFT);
+    await page.waitForSelector('#handInk .wo-hand-note');
+    await page.evaluate(function () { return document.fonts.ready; });
+    await page.evaluate(function () { window.dispatchEvent(new Event('resize')); });
+    await page.waitForTimeout(100);
+    var look = await page.evaluate(function () {
+      function box(r) { return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }
+      var blocks = Array.prototype.map.call(document.querySelectorAll('#editorContainer .wo-block'), function (b) {
+        return {
+          text: box(b.querySelector('.wo-editable').getBoundingClientRect()),
+          parts: Array.prototype.map.call(b.querySelectorAll('.wo-block-gutter > *, .wo-list-marker'), function (p) {
+            return { name: p.className + ' ' + p.textContent, rect: box(p.getBoundingClientRect()) };
+          }).filter(function (p) { return p.rect.right > p.rect.left; })
+        };
+      });
+      var rules = Array.prototype.map.call(document.querySelectorAll('#handInk .wo-hand-mark'), function (m) {
+        return box(m.getBoundingClientRect());
+      }).filter(function (r) { return r.right - r.left < 12 && r.bottom - r.top > 12; });
+      // Each number in its own frame: the notes unrotated, the figures' ink from the font's own metrics.
+      Array.prototype.forEach.call(document.querySelectorAll('#handInk .wo-hand-note'), function (n) { n.style.transform = 'none'; });
+      var ctx = document.createElement('canvas').getContext('2d');
+      var numbers = Array.prototype.map.call(document.querySelectorAll('#handInk .wo-hand-n'), function (n) {
+        var figures = n.querySelector('.wo-hand-figures');
+        var cs = getComputedStyle(figures);
+        ctx.font = cs.fontSize + ' ' + cs.fontFamily;
+        var m = ctx.measureText(figures.textContent);
+        var probe = document.createElement('span');
+        probe.style.cssText = 'display:inline-block;width:0;height:0';
+        figures.appendChild(probe);
+        var baseline = probe.getBoundingClientRect().bottom;
+        figures.removeChild(probe);
+        var start = figures.getBoundingClientRect().left;
+        var ink = { left: start - m.actualBoundingBoxLeft, right: start + m.actualBoundingBoxRight, top: baseline - m.actualBoundingBoxAscent, bottom: baseline + m.actualBoundingBoxDescent };
+        var path = n.querySelector('.wo-hand-oval');
+        var ctm = path.getScreenCTM();
+        var length = path.getTotalLength();
+        var pts = [];
+        for (var i = 0; i < 120; i += 1) {
+          var p = new DOMPoint(path.getPointAtLength(length * i / 120).x, path.getPointAtLength(length * i / 120).y).matrixTransform(ctm);
+          pts.push(p);
+        }
+        var clear = Math.min.apply(null, pts.map(function (p) {
+          return Math.hypot(Math.max(ink.left - p.x, 0, p.x - ink.right), Math.max(ink.top - p.y, 0, p.y - ink.bottom));
+        }));
+        var cx = (ink.left + ink.right) / 2;
+        var cy = (ink.top + ink.bottom) / 2;
+        var crossings = pts.filter(function (p, i) {
+          var q = pts[(i + 1) % pts.length];
+          return (p.y > cy) !== (q.y > cy) && cx < p.x + (cy - p.y) * (q.x - p.x) / (q.y - p.y);
+        }).length;
+        return { n: figures.textContent, clear: clear, inside: crossings % 2 === 1, font: cs.fontFamily };
+      });
+      return { blocks: blocks, rules: rules, numbers: numbers };
+    });
+    assert.ok(look.numbers.length >= 11, 'eleven notes or more: ' + look.numbers.length);
+    assert.match(look.numbers[0].font, /Caveat/);
+    look.numbers.forEach(function (n) {
+      assert.ok(n.inside, 'number ' + n.n + ' is inside its oval');
+      assert.ok(n.clear >= 3, 'number ' + n.n + ' clears its oval by 3 px: ' + n.clear.toFixed(2));
+    });
+    var bulleted = look.blocks.filter(function (b) { return b.parts.some(function (p) { return /wo-list-marker/.test(p.name); }); });
+    var takes = look.blocks.filter(function (b) { return b.parts.some(function (p) { return /3\/4/.test(p.name); }); });
+    assert.equal(bulleted.length, 2, 'two bullets');
+    assert.equal(takes.length, 1, 'a paragraph at its third take of four');
+    function ruled(b) {
+      return look.rules.filter(function (r) { return r.bottom > b.text.top && r.top < b.text.bottom; });
+    }
+    assert.ok(ruled(bulleted[0]).length >= 1, 'the long list item is bracketed');
+    assert.ok(ruled(takes[0]).length >= 1, 'the long take is bracketed');
+    look.blocks.forEach(function (b, i) {
+      ruled(b).forEach(function (r) {
+        b.parts.forEach(function (p) {
+          assert.ok(r.right <= p.rect.left - 6, 'block ' + i + ': the bracket (right ' + r.right.toFixed(1) + ') is clear of ' + p.name + ' (left ' + p.rect.left.toFixed(1) + ')');
+        });
+        assert.ok(r.right < b.text.left, 'block ' + i + ': left of the text');
+      });
+    });
+    assert.deepEqual(opened.errors, []);
+  } finally {
+    await opened.context.close();
+  }
+});
+
 /* Idea tools (issue #42, CM9): the dialog fits a phone, its small text reads in all five themes,
    focus goes in to its heading and back to Ideas… on Esc. */
 test('on a phone, the idea tools fit the screen, read in all five themes, and Esc hands focus back to Ideas…', async function () {

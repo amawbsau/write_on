@@ -10796,6 +10796,32 @@
     return node;
   }
 
+  /** A note's number, its figures and the oval round them, drawn once they are measured (ringNumbers). */
+  function handNumber(n) {
+    var span = handText('span', 'wo-hand-n', '');
+    span.appendChild(handText('span', 'wo-hand-figures', String(n)));
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    span.appendChild(svg);
+    return span;
+  }
+
+  /** Size each number's oval to its figures as they stand on the page (CM7b, 5A): clear of them by 3 px. */
+  function ringNumbers(list) {
+    Array.prototype.forEach.call(list.querySelectorAll('.wo-hand-n'), function (span, i) {
+      var figures = span.firstChild;
+      var size = parseFloat(window.getComputedStyle(figures).fontSize) || 0;
+      var oval = MarginNotes.oval({ width: figures.getBoundingClientRect().width, height: size * MarginNotes.FIGURE_HEIGHT }, i + 1);
+      var svg = span.lastChild;
+      svg.setAttribute('width', String(oval.width));
+      svg.setAttribute('height', String(oval.height));
+      svg.innerHTML = '';
+      svgPath(svg, oval.d, 'wo-hand-oval');
+      span.style.width = oval.width + 'px';
+    });
+  }
+
   /** One note: a button with its number, its question and its source's tag; it opens its tidy card. */
   function handNoteItem(note) {
     var li = document.createElement('li');
@@ -10806,7 +10832,7 @@
     btn.setAttribute('data-key', note.key);
     var open = state.handCard === note.key;
     btn.setAttribute('aria-expanded', String(open));
-    btn.appendChild(handText('span', 'wo-hand-n', String(note.n)));
+    btn.appendChild(handNumber(note.n));
     btn.appendChild(handText('span', 'wo-hand-q', note.question));
     btn.appendChild(handText('span', 'wo-hand-tag', note.source));
     btn.addEventListener('click', function () {
@@ -10842,6 +10868,7 @@
     list.className = 'wo-hand-notes';
     notes.forEach(function (note) { list.appendChild(handNoteItem(note)); });
     box.appendChild(list);
+    ringNumbers(list);
     var tally = document.createElement('p');
     tally.className = 'wo-hand-tally';
     var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
@@ -10907,6 +10934,18 @@
     });
   }
 
+  /**
+   * The left of whatever stands left of a paragraph's text (CM7b, 4A): its handle or takes counter
+   * in the gutter, its list bullet or number, else the text itself; relative to origin.
+   */
+  function gutterLeft(editable, origin) {
+    var parts = editable.parentNode.querySelectorAll('.wo-block-gutter > *, .wo-list-marker');
+    return Array.prototype.reduce.call(parts, function (left, part) {
+      var r = part.getBoundingClientRect();
+      return r.width > 0 ? Math.min(left, r.left - origin.left) : left;
+    }, editable.getBoundingClientRect().left - origin.left);
+  }
+
   /** A note's marks, as SVG paths, and the point its arrow goes to; null when its paragraph isn't on the page. */
   function handMarks(note, origin) {
     var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + note.blockId + '"] .wo-editable');
@@ -10917,7 +10956,8 @@
     }
     if (!rects.length) {
       var block = relRect(editable.getBoundingClientRect(), origin);
-      return { paths: [MarginNotes.bracket(block)], to: { x: block.left - 16, y: block.top + 12 } };
+      var x = gutterLeft(editable, origin) - 8;
+      return { paths: [MarginNotes.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
     }
     var draw = MarginNotes[note.mark];
     return {

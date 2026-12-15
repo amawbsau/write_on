@@ -8447,12 +8447,14 @@ html.wo-mode-skim .wo-page-footer-actions {
   --wo-pen-red: #b22d2a;
   --wo-pen-blue: #1f4fa3;
   --wo-pen-pencil: #55524c;
+  --wo-hand-source: #6e6a62;
 }
 
 html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
   --wo-pen-red: #f08c82;
   --wo-pen-blue: #8fb6ff;
   --wo-pen-pencil: #c4beb3;
+  --wo-hand-source: #958f86;
 }
 
 .wo-pen-red { --wo-pen: var(--wo-pen-red); }
@@ -8571,27 +8573,41 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-hand-item:nth-child(odd) .wo-hand-note { transform: rotate(-1.2deg); }
 .wo-hand-item:nth-child(even) .wo-hand-note { transform: rotate(0.8deg); }
 
+/* A note's number in a hand-drawn oval sized to its figures (CM7b, 5A; ringNumbers in app.js sets
+   the width and the path): the figures at its centre, 3 px clear of the stroke all round. */
 .wo-hand-n {
+  position: relative;
   display: inline-block;
-  min-width: 1.15em;
-  margin-right: 6px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
+  min-width: 1em;
+  margin-right: 4px;
   font-size: 0.75em;
-  line-height: 1.15em;
+  line-height: 1;
   text-align: center;
-  vertical-align: 2px;
 }
 
+.wo-hand-n svg {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wo-hand-oval {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* The idea's source, after the question, in the same hand in a lighter pencil grey, no box
+   (CM7b, 1D): 4.5:1 or more on each theme's paper. */
 .wo-hand-tag {
-  display: inline-block;
   margin-left: 6px;
-  padding: 0 6px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font: 600 11px/1.5 var(--wo-font-sans);
-  letter-spacing: 0.02em;
-  vertical-align: 3px;
+  color: var(--wo-hand-source);
+  font-size: 0.85em;
+  white-space: nowrap;
 }
 
 .wo-hand-note:focus-visible {
@@ -25120,20 +25136,57 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return n(x) + ' ' + n(y);
   }
 
-  /** A loop round the words, a little more than once, each a little different by its seed. */
-  function circle(r, seed) {
-    var cx = (r.left + r.right) / 2;
-    var cy = (r.top + r.bottom) / 2;
-    var rx = (r.right - r.left) / 2 + 7;
-    var ry = (r.bottom - r.top) / 2 + 4;
-    var start = 2.6 + (seed % 5) * 0.35;
-    var d = [];
-    for (var k = 0; k <= 26; k += 1) {
-      var a = start + (k / 24) * Math.PI * 2;
-      var wobble = 1 + 0.05 * Math.sin(k * 1.7 + seed);
-      d.push((k ? 'L' : 'M') + pt(cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble));
+  /** One quarter-turn or less of a loop, as a cubic curve: from angle a0 at radius f0 to a1 at f1. */
+  function arc(o, a0, a1, f0, f1) {
+    var k = (4 / 3) * Math.tan((a1 - a0) / 4);
+    var at = function (a, f) { return { x: o.cx + Math.cos(a) * o.rx * f, y: o.cy + Math.sin(a) * o.ry * f }; };
+    var p0 = at(a0, f0);
+    var p1 = at(a1, f1);
+    return ' C' + pt(p0.x - k * f0 * o.rx * Math.sin(a0), p0.y + k * f0 * o.ry * Math.cos(a0)) + ' ' +
+      pt(p1.x + k * f1 * o.rx * Math.sin(a1), p1.y - k * f1 * o.ry * Math.cos(a1)) + ' ' + pt(p1.x, p1.y);
+  }
+
+  /** The pen's loop (CM7b, 6C): one smooth stroke a little more than once round, opening out so its end overlaps its start. */
+  function loop(o, start) {
+    var sweep = Math.PI * 2 + OVERLAP;
+    var parts = Math.ceil(sweep / (Math.PI / 2));
+    var f = function (i) { return 1 + GROW * i / parts; };
+    var d = 'M' + pt(o.cx + Math.cos(start) * o.rx, o.cy + Math.sin(start) * o.ry);
+    for (var i = 0; i < parts; i += 1) {
+      d += arc(o, start + sweep * i / parts, start + sweep * (i + 1) / parts, f(i), f(i + 1));
     }
-    return d.join(' ');
+    return d;
+  }
+
+  /** How far past its start the pen runs, in radians, and how far the loop opens out by its end. */
+  var OVERLAP = 0.5;
+  var GROW = 0.06;
+
+  /** A loop round the words, as wide as their line and a little more, each a little different by its seed. */
+  function circle(r, seed) {
+    return loop({
+      cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2,
+      rx: (r.right - r.left) / 2 + 7, ry: (r.bottom - r.top) / 2 + 4
+    }, 2.6 + (seed % 5) * 0.35);
+  }
+
+  /** How tall Caveat's figures stand, in em: what a number's oval clears. */
+  var FIGURE_HEIGHT = 0.72;
+
+  /** How far a number's oval keeps from its figures, in px: 3 clear and half the stroke. */
+  var OVAL_CLEAR = 4;
+
+  /**
+   * A number's oval (CM7b, 5A), sized to its figures (their width and height in px) and clear of
+   * them all round: the smallest ellipse round the figures' box grown by the clearance. Its box's
+   * size and the path within it, the figures at its centre.
+   */
+  function oval(figures, seed) {
+    var rx = (figures.width / 2 + OVAL_CLEAR) * Math.SQRT2;
+    var ry = (figures.height / 2 + OVAL_CLEAR) * Math.SQRT2;
+    var width = Math.ceil(2 * rx * (1 + GROW) + 2);
+    var height = Math.ceil(2 * ry * (1 + GROW) + 2);
+    return { width: width, height: height, d: loop({ cx: width / 2, cy: height / 2, rx: rx, ry: ry }, 3.4 + (seed % 3) * 0.5) };
   }
 
   /** A wavy line under the words. */
@@ -25158,6 +25211,27 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var x = r.left - 16;
     return 'M' + pt(x + 7, r.top) + ' C' + pt(x, r.top) + ' ' + pt(x, r.top + 2) + ' ' + pt(x, r.top + 10) +
       ' L' + pt(x, r.bottom - 10) + ' C' + pt(x, r.bottom - 2) + ' ' + pt(x, r.bottom) + ' ' + pt(x + 7, r.bottom);
+  }
+
+  /** How far a paragraph's rule wobbles either side of its line, in px. */
+  var WOBBLE = 1.2;
+
+  /**
+   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A): a gently wavy rule down its
+   * height, leaning a touch, with no hooks, never right of x (8 px left of the gutter's contents).
+   */
+  function rule(r, x, seed) {
+    var lean = 2 + (seed % 2);
+    var parts = Math.max(2, Math.round((r.bottom - r.top) / 16));
+    var side = seed % 2 ? 1 : -1;
+    var line = function (t) { return x - 2 * WOBBLE - lean * (1 - t); };
+    var d = 'M' + pt(line(0), r.top);
+    for (var i = 0; i < parts; i += 1, side = -side) {
+      var mid = (i + 0.5) / parts;
+      d += ' Q' + pt(line(mid) + side * 2 * WOBBLE, r.top + (r.bottom - r.top) * mid) + ' ' +
+        pt(line((i + 1) / parts), r.top + (r.bottom - r.top) * (i + 1) / parts);
+    }
+    return d;
   }
 
   /** A curved arrow from the note to its words, with a head pointing at them. */
@@ -25186,7 +25260,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     room: room,
     placement: placement,
     stack: stack,
+    FIGURE_HEIGHT: FIGURE_HEIGHT,
     circle: circle,
+    oval: oval,
+    rule: rule,
     wavy: wavy,
     cross: cross,
     bracket: bracket,
@@ -43120,6 +43197,32 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return node;
   }
 
+  /** A note's number, its figures and the oval round them, drawn once they are measured (ringNumbers). */
+  function handNumber(n) {
+    var span = handText('span', 'wo-hand-n', '');
+    span.appendChild(handText('span', 'wo-hand-figures', String(n)));
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    span.appendChild(svg);
+    return span;
+  }
+
+  /** Size each number's oval to its figures as they stand on the page (CM7b, 5A): clear of them by 3 px. */
+  function ringNumbers(list) {
+    Array.prototype.forEach.call(list.querySelectorAll('.wo-hand-n'), function (span, i) {
+      var figures = span.firstChild;
+      var size = parseFloat(window.getComputedStyle(figures).fontSize) || 0;
+      var oval = MarginNotes.oval({ width: figures.getBoundingClientRect().width, height: size * MarginNotes.FIGURE_HEIGHT }, i + 1);
+      var svg = span.lastChild;
+      svg.setAttribute('width', String(oval.width));
+      svg.setAttribute('height', String(oval.height));
+      svg.innerHTML = '';
+      svgPath(svg, oval.d, 'wo-hand-oval');
+      span.style.width = oval.width + 'px';
+    });
+  }
+
   /** One note: a button with its number, its question and its source's tag; it opens its tidy card. */
   function handNoteItem(note) {
     var li = document.createElement('li');
@@ -43130,7 +43233,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     btn.setAttribute('data-key', note.key);
     var open = state.handCard === note.key;
     btn.setAttribute('aria-expanded', String(open));
-    btn.appendChild(handText('span', 'wo-hand-n', String(note.n)));
+    btn.appendChild(handNumber(note.n));
     btn.appendChild(handText('span', 'wo-hand-q', note.question));
     btn.appendChild(handText('span', 'wo-hand-tag', note.source));
     btn.addEventListener('click', function () {
@@ -43166,6 +43269,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     list.className = 'wo-hand-notes';
     notes.forEach(function (note) { list.appendChild(handNoteItem(note)); });
     box.appendChild(list);
+    ringNumbers(list);
     var tally = document.createElement('p');
     tally.className = 'wo-hand-tally';
     var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
@@ -43231,6 +43335,18 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
   }
 
+  /**
+   * The left of whatever stands left of a paragraph's text (CM7b, 4A): its handle or takes counter
+   * in the gutter, its list bullet or number, else the text itself; relative to origin.
+   */
+  function gutterLeft(editable, origin) {
+    var parts = editable.parentNode.querySelectorAll('.wo-block-gutter > *, .wo-list-marker');
+    return Array.prototype.reduce.call(parts, function (left, part) {
+      var r = part.getBoundingClientRect();
+      return r.width > 0 ? Math.min(left, r.left - origin.left) : left;
+    }, editable.getBoundingClientRect().left - origin.left);
+  }
+
   /** A note's marks, as SVG paths, and the point its arrow goes to; null when its paragraph isn't on the page. */
   function handMarks(note, origin) {
     var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + note.blockId + '"] .wo-editable');
@@ -43241,7 +43357,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
     if (!rects.length) {
       var block = relRect(editable.getBoundingClientRect(), origin);
-      return { paths: [MarginNotes.bracket(block)], to: { x: block.left - 16, y: block.top + 12 } };
+      var x = gutterLeft(editable, origin) - 8;
+      return { paths: [MarginNotes.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
     }
     var draw = MarginNotes[note.mark];
     return {
