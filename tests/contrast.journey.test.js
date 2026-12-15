@@ -157,10 +157,10 @@ test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Pu
       await page.click('#draftsMenuBtn');
       await page.waitForSelector('#draftsSidebar:not(.wo-hidden) .wo-draft-mark-ghost');
       await page.mouse.move(683, 880);
-      low = low.concat(await lowIn(page, theme, 'Drafts', '#draftsSidebar'));
+      low = low.concat(await lowIn(page, theme, 'Library', '#draftsSidebar'));
       await page.hover('#draftsList .wo-draft-row:not(.is-current)');
       await page.waitForTimeout(250);
-      low = low.concat(await lowIn(page, theme, 'Drafts row on hover', '#draftsSidebar', '#draftsList .wo-draft-row:not(.is-current)'));
+      low = low.concat(await lowIn(page, theme, 'Library row on hover', '#draftsSidebar', '#draftsList .wo-draft-row:not(.is-current)'));
       await page.hover('#newDraftBtn');
       await page.waitForTimeout(250);
       low = low.concat(await lowIn(page, theme, '+ New on hover', '#draftsSidebar', '#newDraftBtn'));

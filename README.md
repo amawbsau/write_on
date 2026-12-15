@@ -32,7 +32,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 
 ## Learn Write_On
 
-- **The tour of the controls.** The first time Write_On opens (no drafts stored yet, on this device), a short tour points at each control in turn: the page and its pen nib, the three views, Drafts, the Lab, Overflow, Tools and File, Publish… and Settings, and how to find any command. Skip tour (or Esc, or a click on the page) ends it. It works by touch and by keyboard, in every theme, offline, on every build; on the hosted app a new device signed in counts as a first run there.
+- **The tour of the controls.** The first time Write_On opens (no drafts stored yet, on this device), a short tour points at each control in turn: the page and its pen nib, the three views, the Library (where your drafts are kept), the Lab, Overflow, Tools and File, Publish… and Settings, and how to find any command. Skip tour (or Esc, or a click on the page) ends it. It works by touch and by keyboard, in every theme, offline, on every build; on the hosted app a new device signed in counts as a first run there.
 - **The tutorial draft, "Learn Write_On by doing".** An ordinary draft of practice text with five short lessons: takes, ghosting, Overflow, the Lab and publishing (ending in an export, so nothing is sent). Each says what to do on this device and how you'll know it worked. Opening it again opens the same draft; it is yours to change, ghost or delete. The Welcome draft stays as it is.
 - **Where both are:** Tools › Help (More › Help on a phone), Settings › Writing's "Learn Write_On" row, the palette ("Help: tour of the controls", "Help: open the tutorial draft"), and the tour's last step, which opens the draft.
 

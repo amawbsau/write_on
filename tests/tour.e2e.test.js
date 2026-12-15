@@ -98,7 +98,7 @@ test('Next walks every step, Back returns, and Done ends it with focus on the pa
     assert.equal(ctx.doc.activeElement.id, 'tourTitle', 'focus on the heading at each step');
     assert.doesNotMatch(text(ctx, 'tourCard'), /alternative/i);
   }
-  assert.deepEqual(titles, ['Your draft', 'Three views', 'Drafts', 'The Lab', 'Overflow', 'Tools and File', 'Publish and Settings', 'Any command']);
+  assert.deepEqual(titles, ['Your draft', 'Three views', 'Library', 'The Lab', 'Overflow', 'Tools and File', 'Publish and Settings', 'Any command']);
   assert.equal(text(ctx, 'tourNextBtn'), 'Done');
   assert.match(text(ctx, 'tourText'), /Ctrl\+K/);
   assert.equal(shown(ctx.doc, 'tourRing'), false, 'the last step points at the page: no ring');

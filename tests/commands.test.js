@@ -23,7 +23,7 @@ test('every command is registered once, in a known group, with a control to clic
   });
   var keys = Commands.COMMANDS.reduce(function (all, c) { return all.concat(Commands.allKeys(c)); }, []);
   assert.equal(new Set(keys).size, keys.length, 'no two commands share a shortcut');
-  assert.deepEqual(Commands.GROUPS, ['Actions', 'Drafts', 'Settings', 'Publish']);
+  assert.deepEqual(Commands.GROUPS, ['Actions', 'Library', 'Settings', 'Publish']);
 });
 
 test('a shortcut reads Ctrl+… on Windows and Linux, and as macOS symbols on a Mac', function () {
@@ -178,14 +178,14 @@ test('search groups the matches in a fixed order, best first, with each command\
 test('each draft becomes a command in Drafts, the current one marked', function () {
   var drafts = Commands.draftCommands([{ id: 'd1', title: 'Harbour' }, { id: 'd2', title: '' }], 'd2');
   assert.deepEqual(drafts, [
-    { id: 'draft:d1', group: 'Drafts', label: 'Harbour', hint: '', draftId: 'd1' },
-    { id: 'draft:d2', group: 'Drafts', label: 'Untitled', hint: 'current', draftId: 'd2' }
+    { id: 'draft:d1', group: 'Library', label: 'Harbour', hint: '', draftId: 'd1' },
+    { id: 'draft:d2', group: 'Library', label: 'Untitled', hint: 'current', draftId: 'd2' }
   ]);
   assert.deepEqual(Commands.draftCommands(null, 'x'), []);
 });
 
 test('a flat list of the results gives each its place for the arrow keys', function () {
-  var groups = [{ group: 'Actions', items: [{ id: 'a' }, { id: 'b' }] }, { group: 'Drafts', items: [{ id: 'c' }] }];
+  var groups = [{ group: 'Actions', items: [{ id: 'a' }, { id: 'b' }] }, { group: 'Library', items: [{ id: 'c' }] }];
   assert.deepEqual(Commands.flatten(groups).map(function (c) { return c.id; }), ['a', 'b', 'c']);
   assert.equal(Commands.step(0, 1, 3), 1);
   assert.equal(Commands.step(2, 1, 3), 0, 'Down from the last wraps to the first');

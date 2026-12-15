@@ -121,7 +121,7 @@
     if (sync.status === 'signedOut') return needs(known.text, known.title, known.act);
     if (kept.length) {
       var text = kept.length === 1 ? 'Kept twice: ' + kept[0] : kept.length + ' drafts kept twice';
-      return needs(text, 'Changed here and on another device, so both versions are kept as drafts. Click to see your drafts.', 'drafts');
+      return needs(text, 'Changed here and on another device, so both versions are kept as drafts. Click to open the Library.', 'drafts');
     }
     if (sync.status === 'offline' && sync.waiting) return needs(known.text, known.title, known.act);
     return null;
