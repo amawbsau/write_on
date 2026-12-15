@@ -130,6 +130,7 @@ var UNIT = [
   'server/test/page-html.test.js',
   'server/test/page-images.test.js',
   'server/test/page-index.test.js',
+  'server/test/page-fonts.test.js',
   'server/test/pages.test.js',
   'server/test/pages-routes.test.js',
   'server/test/ai-relay.test.js',

@@ -6,7 +6,8 @@
 // the address; Unpublish takes it down; a taken @name and a failure say so and change nothing; and
 // the Ghost and LinkedIn tabs are as they were. PP2 (docs/adr/0024): the draft's images go with it;
 // "Hide from search engines"; changing the page's address and the @name; the list of my pages. PP3
-// (docs/adr/0025): the index of my pages, off until turned on, with its address and feed.
+// (docs/adr/0025): the index of my pages, off until turned on, with its address and feed. PP5
+// (docs/adr/0028): the typeface of every page and the index, in Publish and in the account's settings.
 // Chromium and the real server: publish-page.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -367,5 +368,89 @@ test('opened again, the index setting is as the server has it', async function (
     await openPublish(ctx);
     assert.equal($(ctx, 'pageIndexCheck').checked, true);
     assert.equal($(ctx, 'pageIndexLink').textContent, 'http://localhost/@walker');
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+// PP5 (the owner, 15 December 2026): "give the user a setting that they can use, which will persist".
+function faces(ctx, id) {
+  return Array.prototype.map.call($(ctx, id).querySelectorAll('input[type="radio"]'), function (r) { return [r.value, r.checked]; });
+}
+
+async function choose(ctx, id, value, pending) {
+  var radio = $(ctx, id).querySelector('input[value="' + value + '"]');
+  radio.checked = true;
+  radio.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  await ctx.App.getState()[pending];
+  await settle();
+}
+
+test('the typeface of my pages: shown once there is an @name, the reader\'s own serif until changed, each face previewed in itself', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    await openPublish(ctx);
+    $(ctx, 'pubTabPage').click();
+    assert.equal(hidden(ctx, 'pageTypefaceRow'), true, 'no @name yet: the setting goes with it');
+    $(ctx, 'pageHandleInput').value = 'walker';
+    await press(ctx, 'pagePublishBtn');
+    assert.equal(hidden(ctx, 'pageTypefaceRow'), false);
+    assert.equal($(ctx, 'pageTypefaceRow').querySelector('legend').textContent, 'Typeface for your published pages');
+    assert.deepEqual(faces(ctx, 'pageTypefaceChoices'), [['serif', true], ['alegreya-sans', false], ['ibm-plex-mono', false]]);
+    var samples = $(ctx, 'pageTypefaceChoices').querySelectorAll('.wo-typeface-sample');
+    assert.equal(samples.length, 3);
+    assert.match(samples[1].style.fontFamily, /Alegreya Sans/);
+    assert.match(samples[2].style.fontFamily, /IBM Plex Mono/);
+    assert.match($(ctx, 'pageTypefaceChoices').textContent, /Reader’s own serif/);
+    assert.equal(sent(server, 'PUT /api/pages/typeface').length, 0, 'nothing sent until it is used');
+
+    await choose(ctx, 'pageTypefaceChoices', 'alegreya-sans', 'pageSent');
+    assert.deepEqual(sent(server, 'PUT /api/pages/typeface')[0].body, { typeface: 'alegreya-sans' });
+    assert.equal(server.pages.typeface, 'alegreya-sans');
+    assert.match($(ctx, 'pagePublishResult').textContent, /now set in Alegreya Sans/);
+
+    server.pages.typefaceFails = true;
+    await choose(ctx, 'pageTypefaceChoices', 'ibm-plex-mono', 'pageSent');
+    assert.deepEqual(faces(ctx, 'pageTypefaceChoices')[1], ['alegreya-sans', true], 'a failure leaves it as the server has it');
+    assert.match($(ctx, 'pagePublishResult').textContent, /couldn’t be changed/);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('the typeface kept with the account shows wherever I sign in, in Publish and in the account\'s settings; changed in either', async function () {
+  var server = fakeServer(WRITER);
+  server.pages.handle = 'walker';
+  server.pages.typeface = 'ibm-plex-mono';
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    $(ctx, 'settingsBtn').click();
+    await settle();
+    $(ctx, 'settingsTab-account').click();
+    await ctx.App.getState().accountPagesReady;
+    await settle();
+    assert.equal(hidden(ctx, 'accountTypefaceRow'), false);
+    assert.equal(hidden(ctx, 'accountTypefaceNone'), true);
+    assert.deepEqual(faces(ctx, 'accountTypefaceChoices'), [['serif', false], ['alegreya-sans', false], ['ibm-plex-mono', true]]);
+    await choose(ctx, 'accountTypefaceChoices', 'serif', 'accountTypefaceSent');
+    assert.deepEqual(sent(server, 'PUT /api/pages/typeface')[0].body, { typeface: 'serif' });
+    assert.match($(ctx, 'accountStatus').textContent, /now set in the reader’s own serif/);
+    await openPublish(ctx);
+    assert.deepEqual(faces(ctx, 'pageTypefaceChoices')[0], ['serif', true]);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('in the account\'s settings, before an @name, the typeface says where it starts', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    $(ctx, 'settingsBtn').click();
+    await settle();
+    $(ctx, 'settingsTab-account').click();
+    await ctx.App.getState().accountPagesReady;
+    await settle();
+    assert.equal(hidden(ctx, 'accountTypefaceRow'), true);
+    assert.equal(hidden(ctx, 'accountTypefaceNone'), false);
+    assert.match($(ctx, 'accountTypefaceNone').textContent, /@name/);
   } finally { await appDom.closeApp(ctx.dom); }
 });

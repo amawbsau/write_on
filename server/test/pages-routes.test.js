@@ -41,7 +41,8 @@ test('signed out, every pages route answers 401', async function () {
       await call(s, 'POST', '/api/pages', PAGE),
       await call(s, 'DELETE', '/api/pages/page?draftId=d-1'),
       await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false }),
-      await call(s, 'PUT', '/api/pages/index', { on: true })
+      await call(s, 'PUT', '/api/pages/index', { on: true }),
+      await call(s, 'PUT', '/api/pages/typeface', { typeface: 'alegreya-sans' })
     ];
     answers.forEach(function (res) {
       assert.equal(res.status, 401);
@@ -54,7 +55,7 @@ test('a writer claims an @name; it is lower case, unique, and reserved names are
   var s = await h.server();
   try {
     var people = await h.twoPeople(s);
-    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, index: false, pages: [] });
+    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, index: false, typeface: 'serif', pages: [] });
     var bad = ['', 'a', '-bo', 'bo-', 'b o', 'bø', 'x'.repeat(31), 42];
     for (var i = 0; i < bad.length; i += 1) {
       var res = await call(s, 'PUT', '/api/pages/handle', { handle: bad[i] }, { cookie: people.bo });
@@ -475,7 +476,10 @@ test('the feed is RSS of the pieces search engines may list; the sitemap too; bo
     assert.match(map.body, /<loc>http:\/\/localhost:8080\/@bo\/on-walking<\/loc>/);
     assert.doesNotMatch(map.body, /quiet/);
     var index = await visit(s, '/@bo');
-    assert.match(index.body, /href="\/@bo\/quiet" rel="nofollow">Quiet</, 'the index lists it, not to be followed');
+    assert.doesNotMatch(index.body, /quiet|Quiet/, 'left off the index too (PP5)');
+    assert.equal((await visit(s, '/@bo/quiet')).status, 200, 'and still read by its link');
+    var mine = await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo });
+    assert.deepEqual(mine.json.pages.map(function (p) { return [p.slug, p.hideFromSearch]; }).sort(), [['on-walking', false], ['quiet', true]], 'and in the writer\'s own list');
   } finally { await s.running.close(); }
 });
 
@@ -519,5 +523,127 @@ test('the index setting is limited per person and needs this origin', async func
     var people = await writer(s);
     assert.equal((await setIndex(s, people.bo, true, { crossSite: true })).status, 403);
     assert.equal((await setIndex(s, people.bo, true)).status, 429, 'the claim took the one change');
+  } finally { await s.running.close(); }
+});
+
+// PP5 (the owner, 15 December 2026; docs/adr/0028): the typeface of a writer's pages is their setting.
+var BUILT = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '..', '..', 'write_on.html'));
+
+function setTypeface(s, cookie, typeface, extra) {
+  return call(s, 'PUT', '/api/pages/typeface', { typeface: typeface }, Object.assign({ cookie: cookie }, extra));
+}
+
+function hashOf(text) {
+  return require('node:crypto').createHash('sha256').update(text).digest('base64');
+}
+
+/** The page's one stylesheet, and whether its policy allows it. */
+function styleAllowed(res) {
+  var style = /<style>([^]*?)<\/style>/.exec(res.body)[1];
+  return { style: style, allowed: res.headers['content-security-policy'].indexOf("style-src 'sha256-" + hashOf(style) + "'") !== -1 };
+}
+
+test('the typeface: the reader\'s own serif by default; changed to a known face; anything else refused', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    assert.deepEqual((await setTypeface(s, people.bo, 'alegreya-sans')).json, { error: 'no_handle' }, 'it goes with the @name');
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: people.bo });
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.typeface, 'serif');
+    var bad = [['caveat'], ['../fonts'], [''], [null], [7]];
+    for (var i = 0; i < bad.length; i += 1) {
+      var res = await setTypeface(s, people.bo, bad[i][0]);
+      assert.equal(res.status, 400, String(bad[i][0]));
+      assert.deepEqual(res.json, { error: 'bad_typeface' });
+    }
+    assert.equal((await call(s, 'PUT', '/api/pages/typeface', { typeface: 'serif', also: 1 }, { cookie: people.bo })).status, 400, 'nothing else in it');
+    var set = await setTypeface(s, people.bo, 'ibm-plex-mono');
+    assert.equal(set.status, 200);
+    assert.deepEqual(set.json, { typeface: 'ibm-plex-mono' });
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.typeface, 'ibm-plex-mono', 'kept with the account');
+  } finally { await s.running.close(); }
+});
+
+test('security: a writer\'s typeface is their own: another can\'t read or change it, and it needs this origin and is limited', async function () {
+  var s = await h.server({ limits: { pages: { max: 3, windowMs: 60000 } } });
+  try {
+    var people = await writer(s);
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'ada' }, { cookie: people.ada });
+    assert.equal((await setTypeface(s, people.ada, 'alegreya-sans')).status, 200);
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.typeface, 'serif', 'Ada\'s choice is hers');
+    assert.equal((await setTypeface(s, people.bo, 'alegreya-sans', { crossSite: true })).status, 403);
+    assert.equal((await setTypeface(s, people.bo, 'alegreya-sans')).status, 200);
+    assert.equal((await setTypeface(s, people.bo, 'serif')).status, 200);
+    assert.equal((await setTypeface(s, people.bo, 'serif')).status, 429, 'the claim and two changes took the three');
+  } finally { await s.running.close(); }
+});
+
+test('every page and the index are set in the writer\'s typeface at once, each under a policy allowing exactly its stylesheet', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    await setIndex(s, people.bo, true);
+    var before = await visit(s, '/@bo/on-walking');
+    assert.equal(styleAllowed(before).allowed, true);
+    assert.doesNotMatch(styleAllowed(before).style, /@font-face/, 'the reader\'s own serif: nothing to fetch');
+    await setTypeface(s, people.bo, 'alegreya-sans');
+    var paths = ['/@bo/on-walking', '/@bo'];
+    for (var p of paths) {
+      var res = await visit(s, p);
+      var got = styleAllowed(res);
+      assert.equal(got.allowed, true, p);
+      assert.match(got.style, /src:url\(\/@\/fonts\/alegreya-sans-400\.woff2\)/, p);
+      assert.match(res.headers['content-security-policy'], /font-src 'self'/);
+      assert.doesNotMatch(res.body, /<script/i);
+    }
+    await setTypeface(s, people.bo, 'ibm-plex-mono');
+    assert.match(styleAllowed(await visit(s, '/@bo/on-walking')).style, /ibm-plex-mono-400\.woff2/, 'no publishing again');
+  } finally { await s.running.close(); }
+});
+
+test('the faces\' files are served from this origin by their fixed names: woff2, nosniff, cached for good, readable by the sandboxed pages', async function () {
+  var s = await h.server({ page: BUILT });
+  try {
+    var res = await new Promise(function (resolve, reject) {
+      require('node:http').get(s.running.url + '/@/fonts/alegreya-sans-400.woff2', function (r) {
+        var chunks = [];
+        r.on('data', function (c) { chunks.push(c); });
+        r.on('end', function () { resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(chunks) }); });
+      }).on('error', reject);
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.subarray(0, 4).toString('latin1'), 'wOF2');
+    assert.equal(res.headers['content-type'], 'font/woff2');
+    assert.equal(res.headers['x-content-type-options'], 'nosniff');
+    assert.equal(res.headers['cache-control'], 'public, max-age=31536000, immutable');
+    assert.equal(res.headers['content-security-policy'], "default-src 'none'; sandbox");
+    assert.equal(res.headers['cross-origin-resource-policy'], 'cross-origin');
+    assert.equal(res.headers['access-control-allow-origin'], '*', 'a sandboxed page\'s origin is opaque, and fonts are fetched with CORS');
+    assert.equal(res.headers['set-cookie'], undefined);
+    assert.equal(Number(res.headers['content-length']), res.body.length);
+    var head = await visit(s, '/@/fonts/ibm-plex-mono-700.woff2', null, 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(head.body, '');
+  } finally { await s.running.close(); }
+});
+
+test('security: only the known faces are served; no path from the request reaches a file', async function () {
+  var s = await h.server({ page: BUILT });
+  try {
+    var asked = ['/@/fonts/caveat-400.woff2', '/@/fonts/alegreya-sans-sc-400.woff2', '/@/fonts/..%2Fwrite_on.html', '/@/fonts/%2e%2e/%2e%2e/package.json',
+      '/@/fonts/__proto__.woff2', '/@/fonts/alegreya-sans-400.woff', '/@/fonts/', '/@/fonts/a/b.woff2'];
+    for (var p of asked) {
+      var res = await visit(s, p);
+      assert.equal(res.status, 404, p);
+      assert.doesNotMatch(res.body, /wOF2|<!DOCTYPE|"name"/, p);
+    }
+  } finally { await s.running.close(); }
+});
+
+test('a server whose page holds no faces answers 404 for their files; its pages fall back through the face\'s stack', async function () {
+  var s = await h.server();
+  try {
+    assert.equal((await visit(s, '/@/fonts/alegreya-sans-400.woff2')).status, 404);
   } finally { await s.running.close(); }
 });

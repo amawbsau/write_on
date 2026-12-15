@@ -150,3 +150,37 @@ test('a page\'s @name leads to its writer\'s index only while the index is on (P
   assert.match(pageHtml.page(p), /<span>@bo · 1 January 1970<\/span>/);
   assert.match(pageHtml.page(Object.assign({ index: true }, p)), /<span><a href="\/@bo">@bo<\/a> · 1 January 1970<\/span>/);
 });
+
+// PP5 (docs/adr/0028): the writer's typeface, the same on every page and the index.
+function styleOf(html) {
+  return /<style>([\s\S]*?)<\/style>/.exec(html)[1];
+}
+
+function hashOf(text) {
+  return require('node:crypto').createHash('sha256').update(text).digest('base64');
+}
+
+test('each typeface has its own stylesheet, and the page\'s policy allows exactly that one', function () {
+  var base = { title: 'T', html: '<p>x</p>', handle: 'a', publishedAt: 0, updatedAt: 0 };
+  var seen = {};
+  ['serif', 'alegreya-sans', 'ibm-plex-mono'].forEach(function (face) {
+    var style = styleOf(pageHtml.page(Object.assign({ typeface: face }, base)));
+    var csp = pageHtml.cspFor(face);
+    assert.equal(/style-src 'sha256-([^']+)'/.exec(csp)[1], hashOf(style), face);
+    assert.equal(style, pageHtml.styleFor(face));
+    assert.ok(csp.indexOf("font-src 'self'") !== -1, face);
+    assert.equal(seen[hashOf(style)], undefined, 'a hash of its own');
+    seen[hashOf(style)] = face;
+  });
+  assert.equal(pageHtml.cspFor('serif'), pageHtml.CSP, 'the reader\'s own serif is today\'s page');
+  assert.equal(pageHtml.styleFor('serif'), pageHtml.STYLE);
+  assert.equal(pageHtml.cspFor('nonsense'), pageHtml.CSP, 'an unknown face is the default');
+  assert.equal(styleOf(pageHtml.page(base)), pageHtml.STYLE, 'no face given: the default');
+});
+
+test('an embedded face\'s page loads its files from this origin and sets the text in it', function () {
+  var style = styleOf(pageHtml.page({ title: 'T', html: '', handle: 'a', publishedAt: 0, updatedAt: 0, typeface: 'alegreya-sans' }));
+  assert.match(style, /src:url\(\/@\/fonts\/alegreya-sans-400\.woff2\) format\("woff2"\)/);
+  assert.match(style, /body\{font-family:"Alegreya Sans"/);
+  assert.ok(style.indexOf('body{font-family:"Alegreya Sans"') > style.indexOf('body{margin:0'), 'after the default, so it wins');
+});

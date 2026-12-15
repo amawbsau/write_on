@@ -15458,11 +15458,83 @@
    * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
    * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
    * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
-   * turned on. Nothing is sent until a control is used, and only to this app's own server.
+   * turned on. PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account, here
+   * and in the account's settings. Nothing is sent until a control is used, and only to this app's own server.
    * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
    */
   var Pages = globalThis.WriteOnPages;
-  var pagesKept = { handle: null, index: false, pages: [] };
+  var pagesKept = { handle: null, index: false, typeface: 'serif', pages: [] };
+
+  /** What the server says of my pages, kept for the tab and the account's settings. */
+  function keepPagesLoaded(res) {
+    pagesKept = { handle: res.handle, index: res.index, typeface: res.typeface, pages: res.pages };
+  }
+
+  var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
+
+  /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
+  function buildTypefaceChoices(boxId, name) {
+    var box = el(boxId);
+    if (box.childElementCount) return;
+    Pages.TYPEFACES.forEach(function (face) {
+      var label = document.createElement('label');
+      label.className = 'wo-typeface-choice';
+      var input = document.createElement('input');
+      input.type = 'radio';
+      input.name = name;
+      input.value = face.id;
+      var text = draftSpan('wo-typeface-text', '');
+      var sample = draftSpan('wo-typeface-sample', TYPEFACE_SAMPLE);
+      sample.style.fontFamily = face.family;
+      text.append(draftSpan('wo-typeface-name', face.label), sample, draftSpan('wo-typeface-note', face.note));
+      label.append(input, text);
+      box.append(label);
+    });
+  }
+
+  function renderTypefaceChoices(boxId) {
+    Array.prototype.forEach.call(el(boxId).querySelectorAll('input'), function (input) { input.checked = input.value === pagesKept.typeface; });
+  }
+
+  /** The typeface's line once it is set: the face's name, as the setting shows it. */
+  function typefaceSetLine(id) {
+    var face = Pages.TYPEFACES.filter(function (f) { return f.id === id; })[0];
+    var name = id === 'serif' ? 'the reader’s own serif' : face.label;
+    return 'Your pages and index are now set in ' + name + '.';
+  }
+
+  /** Sets my pages' typeface; either place shows what the server now has, and the line goes where it was asked. */
+  async function changeTypeface(id, say) {
+    var res = await Pages.setTypeface(account.api, id);
+    if (res.ok) pagesKept.typeface = res.typeface;
+    renderTypefaceChoices('pageTypefaceChoices');
+    renderAccountTypeface();
+    if (!res.ok && res.signedOut) serverSignedOut();
+    say(res.ok ? typefaceSetLine(res.typeface) : res.message);
+  }
+
+  /** In the account's settings, on the hosted app: the typeface once there is an @name, else where it starts. */
+  function renderAccountTypeface() {
+    var loaded = Boolean(state.accountPagesLoaded);
+    el('accountPagesHeading').classList.toggle('wo-hidden', !loaded);
+    el('accountTypefaceRow').classList.toggle('wo-hidden', !(loaded && pagesKept.handle));
+    el('accountTypefaceNone').classList.toggle('wo-hidden', !loaded || Boolean(pagesKept.handle));
+    renderTypefaceChoices('accountTypefaceChoices');
+  }
+
+  /** As the account's settings show: my pages' typeface, from the server, where pages can be published. */
+  function loadAccountPages() {
+    state.accountPagesLoaded = false;
+    renderAccountTypeface();
+    if (!Pages.available(account)) return null;
+    buildTypefaceChoices('accountTypefaceChoices', 'accountTypeface');
+    state.accountPagesReady = Pages.load(account.api).then(function (res) {
+      if (res.ok) keepPagesLoaded(res);
+      state.accountPagesLoaded = res.ok;
+      renderAccountTypeface();
+    });
+    return state.accountPagesReady;
+  }
 
   /** The id a draft's page is kept under: the server's once synced, so every device keeps one address. */
   function pageDraftId(doc) {
@@ -15507,6 +15579,12 @@
     el('pageRenameInput').placeholder = pagesKept.handle || '';
   }
 
+  /** The typeface of my pages: shown once there is an @name, as the index is. */
+  function renderPageTypeface() {
+    el('pageTypefaceRow').classList.toggle('wo-hidden', !pagesKept.handle);
+    renderTypefaceChoices('pageTypefaceChoices');
+  }
+
   /** The index of my pages: shown once there is an @name; its address and feed while on. */
   function renderPageIndex() {
     var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin);
@@ -15529,6 +15607,7 @@
     el('pagePublishBtn').textContent = v.publish;
     el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
     renderPageSettings(page);
+    renderPageTypeface();
     renderPageIndex();
     renderPageList();
   }
@@ -15546,10 +15625,11 @@
     pageResult('');
     if (!on) return null;
     el('pageHideCheck').checked = false;
+    buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
     renderPagePanel();
     state.pagesReady = Pages.load(account.api).then(function (res) {
       if (!res.ok) return pagesFailed(res);
-      pagesKept = { handle: res.handle, index: res.index, pages: res.pages };
+      keepPagesLoaded(res);
       return renderPagePanel();
     });
     return state.pagesReady;
@@ -15617,7 +15697,7 @@
     }
     var loaded = await Pages.load(account.api);
     if (!loaded.ok) return pagesFailed(loaded);
-    pagesKept = { handle: loaded.handle, index: loaded.index, pages: loaded.pages };
+    keepPagesLoaded(loaded);
     el('pageRenameInput').value = '';
     renderPagePanel();
     pageResult('Your @name is now @' + res.handle + '. Old addresses send readers on.');
@@ -15635,7 +15715,7 @@
     pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
   }
 
-  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck'];
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow'];
 
   /** One change at a time: the controls wait while it is sent. */
   function pageAction(fn) {
@@ -15657,6 +15737,13 @@
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
     el('pageIndexCheck').addEventListener('change', pageAction(changeIndex));
+    el('pageTypefaceChoices').addEventListener('change', function (e) {
+      return pageAction(function () { return changeTypeface(e.target.value, pageResult); })();
+    });
+    el('accountTypefaceChoices').addEventListener('change', function (e) {
+      el('accountTypefaceRow').disabled = true;
+      state.accountTypefaceSent = changeTypeface(e.target.value, setAccountStatus).finally(function () { el('accountTypefaceRow').disabled = false; });
+    });
     el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }
 
@@ -17829,6 +17916,7 @@
     el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
     el('accountPasskeys').innerHTML = '';
     el('accountCodesLeft').textContent = '';
+    loadAccountPages();
     return loadAccountSettings();
   }
 

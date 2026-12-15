@@ -7,6 +7,7 @@
 // (PP2, docs/adr/0024: the draft's wo-img://id, mapped to the copy kept at /@/images/). page() puts the server's own page around it: no script, one
 // inline stylesheet allowed by its hash, light, dark or the reader's setting without script.
 var crypto = require('node:crypto');
+var pageFonts = require('./page-fonts.js');
 
 var TAG = /^<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>/;
 var ATTR = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
@@ -240,23 +241,49 @@ var CSS = [
   '.margin-toggle:checked+.sidenote,.margin-toggle:checked+.marginnote{display:block;float:left;clear:both;width:95%;margin:1rem 2.5%}}'
 ].join('\n');
 
-// The style element's whole text, which is what its hash must match.
-var STYLE = '\n' + CSS + '\n';
-var STYLE_HASH = crypto.createHash('sha256').update(STYLE).digest('base64');
+// The style element's whole text for each typeface (PP5, docs/adr/0028: the default, then the face's own
+// rules), which is what its hash must match; and the policy allowing that one stylesheet.
+function styleOf(face) {
+  var extra = pageFonts.css(face);
+  return '\n' + CSS + (extra ? '\n' + extra : '') + '\n';
+}
 
 // No script, no connection, no form, no frame: the page can only show itself (docs/adr/0023, 2).
-var CSP = [
-  "default-src 'none'",
-  "style-src 'sha256-" + STYLE_HASH + "'",
-  // 'self' for its images (/@/images/…); data: for the page's own empty icon only: the allowlist keeps
-  // an <img> only at an address the server gave it.
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "base-uri 'none'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-  'sandbox'
-].join('; ');
+function policyOf(style) {
+  return [
+    "default-src 'none'",
+    "style-src 'sha256-" + crypto.createHash('sha256').update(style).digest('base64') + "'",
+    // 'self' for its images (/@/images/…); data: for the page's own empty icon only: the allowlist keeps
+    // an <img> only at an address the server gave it.
+    "img-src 'self' data:",
+    // The writer's typeface, if not the reader's own serif (/@/fonts/…).
+    "font-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    'sandbox'
+  ].join('; ');
+}
+
+var STYLES = {};
+var POLICIES = {};
+pageFonts.ids().forEach(function (face) {
+  STYLES[face] = styleOf(face);
+  POLICIES[face] = policyOf(STYLES[face]);
+});
+
+/** The stylesheet for a typeface (the default for any other value). */
+function styleFor(face) {
+  return STYLES[pageFonts.faceOf(face)];
+}
+
+/** The page's policy for a typeface: it allows that typeface's stylesheet and nothing else. */
+function cspFor(face) {
+  return POLICIES[pageFonts.faceOf(face)];
+}
+
+var STYLE = styleFor(pageFonts.DEFAULT);
+var CSP = cspFor(pageFonts.DEFAULT);
 
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -282,13 +309,13 @@ function themeSwitch() {
 
 /**
  * The server's own page around a body: { title, noindex, head (extra, already safe), byline (already
- * escaped), body (already safe) }. The pages and the index (page-index.js) share it and its stylesheet.
+ * escaped), body (already safe), typeface (PP5) }. The pages and the index (page-index.js) share it and its stylesheet.
  */
 function shell(o) {
   return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1" />\n' +
     (o.noindex ? '<meta name="robots" content="noindex" />\n' : '') + '<title>' + escapeText(o.title) + '</title>\n' +
-    '<link rel="icon" href="data:," />\n' + (o.head || '') + '<style>' + STYLE + '</style>\n</head>\n<body>\n<header class="wo-page-head"><span>' + o.byline +
+    '<link rel="icon" href="data:," />\n' + (o.head || '') + '<style>' + styleFor(o.typeface) + '</style>\n</head>\n<body>\n<header class="wo-page-head"><span>' + o.byline +
     '</span>' + themeSwitch() + '</header>\n' + o.body + '\n' +
     '<footer class="wo-page-foot">' + (o.foot || 'Published with Write_On.') + '</footer>\n</body>\n</html>\n';
 }
@@ -301,10 +328,10 @@ function bylineOf(handle, index) {
 
 /**
  * The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt,
- * updatedAt, hideFromSearch, index }.
+ * updatedAt, hideFromSearch, index, typeface }.
  */
 function page(p) {
-  return shell({ title: p.title, noindex: p.hideFromSearch, byline: bylineOf(p.handle, p.index) + ' · ' + when(p), body: '<article>\n' + p.html + '\n</article>' });
+  return shell({ typeface: p.typeface, title: p.title, noindex: p.hideFromSearch, byline: bylineOf(p.handle, p.index) + ' · ' + when(p), body: '<article>\n' + p.html + '\n</article>' });
 }
 
-module.exports = { sanitise: sanitise, page: page, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE };
+module.exports = { sanitise: sanitise, page: page, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };

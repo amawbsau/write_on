@@ -7,11 +7,13 @@
 // its images at the same address; unpublishing empties it, deletes its images and leaves the address
 // answering 410 Gone. Changing a page's address or the @name keeps the old ones leading to it, and no
 // one else can take them. A writer may turn on an index of their published pages at /@name (PP3); it is
-// off until they do. Deleted with the person (db.js, ON DELETE CASCADE).
+// off until they do. Their pages and index are set in the typeface they choose (PP5), the reader's own
+// serif until then. Deleted with the person (db.js, ON DELETE CASCADE).
 var HttpError = require('./http.js').HttpError;
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
 var pageIndex = require('./page-index.js');
+var pageFonts = require('./page-fonts.js');
 
 var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
 var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -50,12 +52,14 @@ var SQL = {
   dropOldSlug: 'DELETE FROM slug_redirects WHERE user_id = ? AND slug = ?',
   dropImages: 'DELETE FROM page_images WHERE user_id = ? AND draft_id = ?',
   addImage: 'INSERT OR IGNORE INTO page_images (user_id, draft_id, hash, type, data) VALUES (?, ?, ?, ?, ?)',
-  public: 'SELECT p.handle, p.title, p.html, p.hide_from_search, p.published_at, p.updated_at, p.state, h.index_on FROM pages p JOIN handles h ON h.user_id = p.user_id WHERE p.handle = ? AND p.slug = ?',
+  public: 'SELECT p.handle, p.title, p.html, p.hide_from_search, p.published_at, p.updated_at, p.state, h.index_on, h.typeface FROM pages p JOIN handles h ON h.user_id = p.user_id WHERE p.handle = ? AND p.slug = ?',
   indexOn: 'SELECT index_on FROM handles WHERE user_id = ?',
   setIndex: 'UPDATE handles SET index_on = ? WHERE user_id = ?',
-  // A writer by their @name or an old one, with their @name now and whether their index is on.
-  writer: 'SELECT h.user_id, h.handle, h.index_on FROM handles h WHERE h.handle = $name UNION ALL ' +
-    'SELECT h.user_id, h.handle, h.index_on FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name LIMIT 1',
+  typeface: 'SELECT typeface FROM handles WHERE user_id = ?',
+  setTypeface: 'UPDATE handles SET typeface = ? WHERE user_id = ?',
+  // A writer by their @name or an old one, with their @name now, whether their index is on and their typeface.
+  writer: 'SELECT h.user_id, h.handle, h.index_on, h.typeface FROM handles h WHERE h.handle = $name UNION ALL ' +
+    'SELECT h.user_id, h.handle, h.index_on, h.typeface FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name LIMIT 1',
   pieces: "SELECT slug, title, substr(html, 1, " + OPENING_READ + ") AS start, hide_from_search, published_at, updated_at FROM pages WHERE user_id = ? AND state = 'published' ORDER BY published_at DESC, slug",
   // An old address: the page its writer's @name (or an old one) and its slug (or an old one) lead to now.
   moved: 'SELECT p.handle, p.slug FROM pages p WHERE p.user_id = (' +
@@ -236,7 +240,10 @@ function createPages(options) {
       return moved ? { moved: '/@' + moved.handle + '/' + moved.slug } : null;
     }
     if (row.state !== 'published') return { gone: true };
-    return { handle: row.handle, title: row.title, html: row.html, hideFromSearch: row.hide_from_search === 1, publishedAt: row.published_at, updatedAt: row.updated_at, index: row.index_on === 1 };
+    return {
+      handle: row.handle, title: row.title, html: row.html, hideFromSearch: row.hide_from_search === 1, publishedAt: row.published_at,
+      updatedAt: row.updated_at, index: row.index_on === 1, typeface: pageFonts.faceOf(row.typeface)
+    };
   }
 
   /** Turns the person's index on or off: whether it is now on. */
@@ -247,12 +254,26 @@ function createPages(options) {
     return on;
   }
 
-  /** The public index read: { handle, pages } newest first, { moved: '/@name' } from an old @name, or null while off. */
+  /** The person's typeface for their pages and index: the default until they choose one, or before an @name. */
+  function typeface(userId) {
+    var row = q.typeface.get(userId);
+    return pageFonts.faceOf(row && row.typeface);
+  }
+
+  /** Sets the person's typeface: every page and the index are set in it at once. The face now chosen. */
+  function setTypeface(userId, face) {
+    if (!handle(userId)) throw new HttpError(409, 'no_handle');
+    if (!pageFonts.isFace(face)) throw bad('bad_typeface');
+    q.setTypeface.run(face, userId);
+    return face;
+  }
+
+  /** The public index read: { handle, typeface, pages } newest first, { moved: '/@name' } from an old @name, or null while off. */
   function index(name) {
     var writer = q.writer.get({ name: name });
     if (!writer || writer.index_on !== 1) return null;
     if (writer.handle !== name) return { moved: '/@' + writer.handle };
-    return { handle: writer.handle, pages: q.pieces.all(writer.user_id).map(toPiece) };
+    return { handle: writer.handle, typeface: pageFonts.faceOf(writer.typeface), pages: q.pieces.all(writer.user_id).map(toPiece) };
   }
 
   /** An image a published page shows, by its hash and kind: { type, data, hideFromSearch }, or null. */
@@ -279,12 +300,13 @@ function createPages(options) {
     for (var i = 0; i < drafts.length; i += 1) yield exportedPage(userId, q.ofDraft.get(userId, drafts[i]));
   }
 
-  /** Everything of the person's pages, for the account export: { handle, oldHandles, index, pages }, pages read as they're taken. */
+  /** Everything of the person's pages, for the account export: { handle, oldHandles, index, typeface, pages }, pages read as they're taken. */
   function exported(userId) {
     return {
       handle: handle(userId),
       oldHandles: q.oldHandles.all(userId).map(function (r) { return r.handle; }),
       index: Boolean((q.indexOn.get(userId) || {}).index_on),
+      typeface: typeface(userId),
       pages: exportedPages(userId)
     };
   }
@@ -312,6 +334,8 @@ function createPages(options) {
       return Boolean(row && row.index_on === 1);
     },
     setIndex: setIndex,
+    typeface: typeface,
+    setTypeface: setTypeface,
     published: published,
     index: index,
     image: image,
