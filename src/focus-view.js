@@ -87,9 +87,24 @@
   }
 
 
-  /** The toast on entering focus mode: Esc with a keyboard; by touch, the way out on screen (slice U11a). */
-  function enterToast(touch) {
-    return touch ? 'Focus mode: tap Leave focus × to leave' : 'Focus mode: Esc leaves';
+  /**
+   * The toast on entering focus mode: Esc with a keyboard; by touch, the way out on screen (slice
+   * U11a), "Leave ×" where it reads so, on a phone in Midnight blue (U19, the owner's wording).
+   */
+  function enterToast(touch, shortLeave) {
+    if (!touch) return 'Focus mode: Esc leaves';
+    return shortLeave ? 'Focus mode: tap Leave × to leave focus' : 'Focus mode: tap Leave focus × to leave';
+  }
+
+  /**
+   * The full count a tap on the phone's short count shows (U19): "162 words, 942 characters",
+   * the selection's, with "selected", while there is one.
+   */
+  function fullCount(draft, selection) {
+    var picked = selection && wholeCount(selection.chars) > 0;
+    var c = picked ? selection : draft;
+    var line = plural(wholeCount(c.words), 'word') + ', ' + plural(wholeCount(c.chars), 'character');
+    return picked ? line + ' selected' : line;
   }
 
   var WriteOnFocusView = {
@@ -99,6 +114,7 @@
     focusLine: focusLine,
     countLine: countLine,
     shortCount: shortCount,
+    fullCount: fullCount,
     targetLine: targetLine,
     enterToast: enterToast
   };

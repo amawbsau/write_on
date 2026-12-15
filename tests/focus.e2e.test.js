@@ -560,3 +560,75 @@ test('Overflow\'s writing box takes its note\'s height as it is typed, and drops
   assert.equal(box.style.height, '', 'its own two rows again');
   assert.equal(ctx.App.getDoc().overflow[0].text, 'A note\nover\nseveral lines');
 });
+
+// Slice U19 (the owner's decision of 15 December 2026): on a phone (640 px or narrower) in
+// Midnight blue's focus mode, a tap on the short count shows the full count as a toast instead of
+// stepping the views (the dots do that), and the hint on entering names "Leave ×". jsdom has no
+// media queries, so a phone is a matchMedia stub. Wider screens and the other themes unchanged.
+function openAt(phone) {
+  var dom = appDom.openApp({
+    beforeParse: function (win) {
+      appDom.stubBrowserServices(win);
+      win.matchMedia = function (query) {
+        return { matches: phone && query.indexOf('max-width: 640px') !== -1, media: query, addEventListener: function () {}, addListener: function () {} };
+      };
+    }
+  });
+  var win = dom.window;
+  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  opened.push(ctx.App);
+  var draft = ctx.Core.parseWorkingMarkdown('# Harbour\n\nThe boats came home at dusk.\n', { title: 'Harbour' });
+  ctx.App.getState().docs.unshift(draft);
+  ctx.App.switchDraft(draft.id);
+  ctx.App.getState().lastPointerType = 'touch';
+  return ctx;
+}
+
+function toasts(ctx) {
+  return Array.prototype.map.call(ctx.doc.querySelectorAll('#toastContainer .wo-toast'), function (t) { return t.textContent; });
+}
+
+test('U19: on a phone in Midnight blue, the hint on entering focus names "Leave ×"', function () {
+  var ctx = openAt(true);
+  midnight(ctx);
+  enterFocus(ctx);
+  assert.equal(toasts(ctx).pop(), 'Focus mode: tap Leave × to leave focus');
+});
+
+test('U19: elsewhere the hint is as it was (a phone in another theme, Midnight wider than a phone)', function () {
+  var phone = openAt(true);
+  enterFocus(phone);
+  assert.equal(toasts(phone).pop(), 'Focus mode: tap Leave focus × to leave', 'a phone in another theme');
+  var wide = openAt(false);
+  midnight(wide);
+  enterFocus(wide);
+  assert.equal(toasts(wide).pop(), 'Focus mode: tap Leave focus × to leave', 'Midnight wider than a phone');
+});
+
+test('U19: on a phone in Midnight blue, a tap on the count shows the full count and keeps the view', function () {
+  var ctx = openAt(true);
+  midnight(ctx);
+  enterFocus(ctx);
+  var html = ctx.doc.documentElement;
+  var count = ctx.doc.getElementById('minCountText');
+  var before = html.className;
+  var label = count.getAttribute('aria-label');
+  count.click();
+  var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
+  assert.equal(toasts(ctx).pop(), stats.activeWords + ' words, ' + stats.activeChars + ' characters');
+  assert.equal(html.className, before, 'the view is unchanged');
+  assert.equal(count.getAttribute('aria-label'), label, 'the full count is still its accessible name');
+});
+
+test('U19: wider than a phone, or in another theme, a tap on the count still steps the views', function () {
+  var wide = openAt(false);
+  midnight(wide);
+  enterFocus(wide);
+  var before = wide.doc.documentElement.className;
+  wide.doc.getElementById('minCountText').click();
+  assert.notEqual(wide.doc.documentElement.className, before, 'Midnight, wider than a phone');
+  var phone = openAt(true);
+  enterFocus(phone);
+  phone.doc.getElementById('minCountText').click();
+  assert.ok(phone.doc.documentElement.classList.contains('wo-mode-write'), 'a phone in another theme');
+});

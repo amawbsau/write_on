@@ -29435,9 +29435,24 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
 
-  /** The toast on entering focus mode: Esc with a keyboard; by touch, the way out on screen (slice U11a). */
-  function enterToast(touch) {
-    return touch ? 'Focus mode: tap Leave focus × to leave' : 'Focus mode: Esc leaves';
+  /**
+   * The toast on entering focus mode: Esc with a keyboard; by touch, the way out on screen (slice
+   * U11a), "Leave ×" where it reads so, on a phone in Midnight blue (U19, the owner's wording).
+   */
+  function enterToast(touch, shortLeave) {
+    if (!touch) return 'Focus mode: Esc leaves';
+    return shortLeave ? 'Focus mode: tap Leave × to leave focus' : 'Focus mode: tap Leave focus × to leave';
+  }
+
+  /**
+   * The full count a tap on the phone's short count shows (U19): "162 words, 942 characters",
+   * the selection's, with "selected", while there is one.
+   */
+  function fullCount(draft, selection) {
+    var picked = selection && wholeCount(selection.chars) > 0;
+    var c = picked ? selection : draft;
+    var line = plural(wholeCount(c.words), 'word') + ', ' + plural(wholeCount(c.chars), 'character');
+    return picked ? line + ' selected' : line;
   }
 
   var WriteOnFocusView = {
@@ -29447,6 +29462,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     focusLine: focusLine,
     countLine: countLine,
     shortCount: shortCount,
+    fullCount: fullCount,
     targetLine: targetLine,
     enterToast: enterToast
   };
@@ -38757,6 +38773,23 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** A phone, where Midnight blue's count reads "162 w" (U18). */
   var FOCUS_PHONE_QUERY = '(max-width: 640px)';
 
+  /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
+  function midnightPhone() {
+    return document.documentElement.getAttribute('data-theme') === 'jason-midnight' &&
+      typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
+  }
+
+  /**
+   * A tap on the count: on a phone in Midnight blue it shows the full count (U19, the dots step the
+   * views there); elsewhere it steps the views, as since slice 16.
+   */
+  function onFocusCountTap() {
+    if (!midnightPhone()) return commandActions.viewModeNext();
+    var sel = window.getSelection ? window.getSelection() : null;
+    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
+    showToast(FocusView.fullCount(state.focusCount || {}, text ? { words: Core.countWords(text), chars: text.length } : null));
+  }
+
   /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
   function syncFocusCountTitle() {
     var count = el('minCountText');
@@ -47219,7 +47252,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
     saveSettings();
     refreshStatsAndLabIndicators();
-    showToast(nextMinimal ? FocusView.enterToast(touchMode()) : 'Toolbar back');
+    showToast(nextMinimal ? FocusView.enterToast(touchMode(), midnightPhone()) : 'Toolbar back');
     return state.settings.chrome;
   }
 
@@ -49090,8 +49123,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    */
   function bindCommandButtons() {
     // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
-    // step through the view modes. It keeps its own text.
-    el('minCountText').addEventListener('click', commandActions.viewModeNext);
+    // step through the view modes. It keeps its own text. On a phone in Midnight blue a tap shows
+    // the full count instead (U19).
+    el('minCountText').addEventListener('click', onFocusCountTap);
     if (typeof window.matchMedia === 'function') {
       var countMq = window.matchMedia(FOCUS_PHONE_QUERY);
       if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);

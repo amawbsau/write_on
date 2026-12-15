@@ -176,3 +176,32 @@ test('wider than a phone, the top row is as it was: the full count, "Leave focus
     await s.context.close();
   }
 });
+
+// Slice U19 (the owner's decision of 15 December 2026): on a phone, a tap on "162 w" shows the
+// full count briefly, as a toast on screen, and leaves the view as it was (the dots step it).
+test('Midnight focus mode at 390×844: a tap on the count shows the full count and keeps the view', async function () {
+  var s = await focusAt(PHONES[0].viewport);
+  try {
+    var before = await s.page.evaluate(function () {
+      return { cls: document.documentElement.className, mode: document.getElementById('minMarksBtn').getAttribute('data-mode') };
+    });
+    await s.page.tap('#minCountText');
+    var toast = s.page.locator('#toastContainer .wo-toast').last();
+    await toast.waitFor({ state: 'visible' });
+    var shown = await toast.evaluate(function (t) {
+      var r = t.getBoundingClientRect();
+      return { text: t.textContent, left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: innerWidth, height: innerHeight };
+    });
+    assert.match(shown.text, /^\d+ words?, \d+ characters?$/, 'the full count: ' + shown.text);
+    assert.ok(onScreen(shown, shown), 'the toast is on screen: ' + JSON.stringify(shown));
+    var label = await s.page.getAttribute('#minCountText', 'aria-label');
+    assert.equal(shown.text.replace(',', '').replace('characters', 'chars').replace(/character$/, 'char'), label, 'the same count its accessible name reads');
+    var after = await s.page.evaluate(function () {
+      return { cls: document.documentElement.className, mode: document.getElementById('minMarksBtn').getAttribute('data-mode') };
+    });
+    assert.deepEqual(after, before, 'the view is unchanged');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
