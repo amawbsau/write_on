@@ -2027,10 +2027,22 @@
                 <option value="anthropic">Anthropic (Claude)</option>
                 <option value="openai">OpenAI</option>
                 <option value="gemini">Google Gemini</option>
+                <option value="azure">Azure OpenAI</option>
                 <option value="ollama">Local Ollama</option>
               </select>
             </div>
             <p id="aiAccountNote" class="wo-setting-status wo-hidden" role="status"></p>
+            <div id="aiAzureRows" class="wo-hidden">
+              <div class="wo-setting-row">
+                <label for="settingAzureEndpoint">Endpoint</label>
+                <input id="settingAzureEndpoint" type="text" inputmode="url" placeholder="https://your-resource.openai.azure.com" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="wo-setting-row">
+                <label for="settingAzureApiVersion">API version</label>
+                <input id="settingAzureApiVersion" type="text" autocomplete="off" spellcheck="false" />
+              </div>
+              <p id="aiAzureStatus" class="wo-setting-status wo-hidden" role="status"></p>
+            </div>
             <div id="aiKeyRow" class="wo-setting-row wo-hidden">
               <label for="settingApiKey">API key</label>
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
@@ -2052,7 +2064,7 @@
               </div>
             </div>
             <div id="aiModelRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
-              <label for="settingModelSelect">Model</label>
+              <label id="aiModelLabel" for="settingModelSelect">Model</label>
               <div class="wo-model-controls">
                 <div class="wo-model-select-row">
                   <select id="settingModelSelect" aria-label="Preset or loaded models"></select>

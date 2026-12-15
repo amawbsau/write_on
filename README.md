@@ -113,7 +113,7 @@ Turn on the **chain calendar** there too, and open it from the word count or the
 
 ## Optional BYOK AI Configuration
 
-Open **Settings** (gear icon) to optionally configure **Anthropic (Claude)**, **OpenAI**, **Google Gemini**, or **Local Ollama** (`http://localhost:11434`) for `??` phrasing suggestions and Lab AI trims. Credentials are **session-only**: API keys, the Ghost Admin key and LinkedIn tokens are kept in memory for the open tab and never written to storage (**Forget credentials now** clears them at once). **Overflow cards and ghosted text are never transmitted**.
+Open **Settings** (gear icon) to optionally configure **Anthropic (Claude)**, **OpenAI**, **Google Gemini**, **Azure OpenAI** (your own resource's endpoint, a deployment and an API version; the endpoint must be `https://<name>.openai.azure.com` or `https://<name>.cognitiveservices.azure.com`), or **Local Ollama** (`http://localhost:11434`) for `??` phrasing suggestions and Lab AI trims. Credentials are **session-only**: API keys, the Ghost Admin key and LinkedIn tokens are kept in memory for the open tab and never written to storage (**Forget credentials now** clears them at once). **Overflow cards and ghosted text are never transmitted**.
 
 ---
 

@@ -36,8 +36,8 @@ function rejects(fn, status, code) {
   });
 }
 
-test('the providers are the ones the page asks for a key: Anthropic, OpenAI and Gemini', function () {
-  assert.deepEqual(require('../lib/ai-keys.js').PROVIDERS, ['anthropic', 'gemini', 'openai']);
+test('the providers are the ones the page asks for a key: Anthropic, Azure OpenAI, OpenAI and Gemini', function () {
+  assert.deepEqual(require('../lib/ai-keys.js').PROVIDERS, ['anthropic', 'azure', 'gemini', 'openai']);
 });
 
 test('a key is saved, listed by provider and time only, and used by the server', function () {

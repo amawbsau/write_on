@@ -107,6 +107,9 @@
       apiKey: '',
       model: '',
       baseUrl: 'http://localhost:11434',
+      // Azure OpenAI (W15): the writer's resource and API version ('' for the default); the model is the deployment.
+      azureEndpoint: '',
+      azureApiVersion: '',
       ghost: {
         siteUrl: '',
         adminApiKey: '',
@@ -1459,7 +1462,8 @@
         provider: state.settings.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
-        baseUrl: state.settings.baseUrl
+        baseUrl: state.settings.baseUrl,
+        azure: aiAzure()
       }, prompt.system, prompt.user, aiTransport()));
     } catch (_) {
       more = null;
@@ -7891,6 +7895,7 @@
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
+        azure: aiAzure(),
         targetText: targetText,
         surroundingText: surrounding,
         existingOptions: existingOptions,
@@ -8496,6 +8501,7 @@
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
+        azure: aiAzure(),
         blocks: doc.blocks,
         guideIds: state.activeStyleGuides
       }, aiTransport()), state.settings);
@@ -9362,12 +9368,33 @@
   var aiTakes = { blockId: null, takes: [], asking: false };
   var TAKES_FEEDBACK_ONLY = 'AI gives feedback only is on (Settings, AI), so the AI proposes no takes.';
 
+  /** Azure OpenAI's resource and API version (W15), for every AI call: used only when Azure is the provider. */
+  function aiAzure() {
+    return { endpoint: state.settings.azureEndpoint, apiVersion: state.settings.azureApiVersion };
+  }
+
+  /**
+   * Settings, AI with Azure OpenAI chosen (W15): its endpoint and API version, the model row named
+   * Deployment, and a line saying what is still missing before a call can be made.
+   */
+  function renderAzureRows() {
+    var azure = state.settings.provider === 'azure';
+    el('aiAzureRows').classList.toggle('wo-hidden', !azure);
+    el('aiModelLabel').textContent = azure ? 'Deployment' : 'Model';
+    el('settingModel').placeholder = azure ? 'Your deployment’s name' : 'Or type a model’s exact id';
+    el('settingAzureApiVersion').placeholder = Azure.DEFAULT_API_VERSION;
+    var missing = azure ? Azure.problem(aiAzure(), state.settings.model) : '';
+    el('aiAzureStatus').textContent = missing;
+    el('aiAzureStatus').classList.toggle('wo-hidden', !missing);
+  }
+
   function aiParams(maxTokens) {
     return {
       provider: state.settings.provider,
       apiKey: aiKeyParam(),
       model: state.settings.model,
       baseUrl: state.settings.baseUrl,
+      azure: aiAzure(),
       maxTokens: maxTokens
     };
   }
@@ -10849,6 +10876,7 @@
         apiKey: aiKeyParam(),
         model: state.settings.model,
         baseUrl: state.settings.baseUrl,
+        azure: aiAzure(),
         blocks: doc.blocks,
         targetPercent: pct
       }, aiTransport()), state.settings);
@@ -15292,11 +15320,14 @@
     el('settingApiKey').value = state.settings.apiKey || '';
     el('settingModel').value = state.settings.model || '';
     el('settingBaseUrl').value = state.settings.baseUrl || 'http://localhost:11434';
+    el('settingAzureEndpoint').value = state.settings.azureEndpoint || '';
+    el('settingAzureApiVersion').value = state.settings.azureApiVersion || '';
 
     var prov = el('settingProvider').value;
     populateModelSelect(prov);
     el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
     el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
+    renderAzureRows();
     el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
     renderStoredAiKeys();
   }
@@ -16913,15 +16944,27 @@
       state.settings.model = val;
       el('settingModel').value = val;
       saveSettings();
+      renderAzureRows();
     });
     el('settingModel').addEventListener('input', function (e) {
       state.settings.model = e.target.value.trim();
       populateModelSelect(state.settings.provider);
       saveSettings();
+      renderAzureRows();
     });
     el('settingBaseUrl').addEventListener('input', function (e) {
       state.settings.baseUrl = e.target.value.trim();
       saveSettings();
+    });
+    el('settingAzureEndpoint').addEventListener('input', function (e) {
+      state.settings.azureEndpoint = e.target.value.trim();
+      saveSettings();
+      renderAzureRows();
+    });
+    el('settingAzureApiVersion').addEventListener('input', function (e) {
+      state.settings.azureApiVersion = e.target.value.trim();
+      saveSettings();
+      renderAzureRows();
     });
 
     el('loadModelsBtn').addEventListener('click', async function () {
@@ -16934,7 +16977,8 @@
         var models = await Core.fetchProviderModels({
           provider: prov,
           apiKey: aiKeyParam(),
-          baseUrl: state.settings.baseUrl
+          baseUrl: state.settings.baseUrl,
+          azure: aiAzure()
         }, aiTransport());
         if (!models || models.length === 0) {
           st.textContent = 'No models returned for this account.';
@@ -16973,6 +17017,7 @@
           apiKey: aiKeyParam(),
           model: state.settings.model,
           baseUrl: state.settings.baseUrl,
+          azure: aiAzure(),
           targetText: 'clear',
           surroundingText: 'Write a clear sentence.',
           level: 'word'
@@ -18514,6 +18559,7 @@
    * ------------------------------------------------------------------------*/
 
   var AiKeys = globalThis.WriteOnAiKeys;
+  var Azure = globalThis.WriteOnAzureOpenAI;
   var aiKeys = { userId: null, keys: [], replacing: null, removing: null };
   var StorageWords = globalThis.WriteOnStorageWords;
 
@@ -18668,6 +18714,10 @@
   function applyAiChoice(choice) {
     state.settings.provider = choice.provider;
     state.settings.model = choice.model;
+    if (choice.provider === 'azure') {
+      state.settings.azureEndpoint = choice.endpoint;
+      state.settings.azureApiVersion = choice.apiVersion;
+    }
     saveSettings();
     syncSettingsModalFields();
   }

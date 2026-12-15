@@ -113,10 +113,10 @@ function fakeServer(user) {
     },
     'GET /api/settings/ai': function () { return [200, Object.assign({}, s.aiChoice)]; },
     'PUT /api/settings/ai': function (body) {
-      if (Object.keys(body).some(function (f) { return f !== 'provider' && f !== 'model'; })) return [400, { error: 'bad_choice' }];
-      if (['none', 'anthropic', 'gemini', 'openai'].indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
+      if (Object.keys(body).some(function (f) { return ['provider', 'model', 'endpoint', 'apiVersion'].indexOf(f) === -1; })) return [400, { error: 'bad_choice' }];
+      if (['none', 'anthropic', 'gemini', 'openai', 'azure'].indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
       if (typeof body.model !== 'string' || body.model.length > 200) return [400, { error: 'bad_model' }];
-      s.aiChoice = { provider: body.provider, model: body.model, updatedAt: s.clock };
+      s.aiChoice = { provider: body.provider, model: body.model, endpoint: body.endpoint || '', apiVersion: body.apiVersion || '', updatedAt: s.clock };
       return [200, Object.assign({}, s.aiChoice)];
     },
     'GET /api/settings/goals': function () { return [200, JSON.parse(JSON.stringify(s.goals))]; },
@@ -146,7 +146,7 @@ function fakeServer(user) {
       return [200, { keys: Object.keys(s.aiKeys).sort().map(function (p) { return { provider: p, savedAt: s.aiKeys[p].savedAt }; }) }];
     },
     'PUT /api/ai-keys': function (body) {
-      if (['anthropic', 'gemini', 'openai'].indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
+      if (['anthropic', 'azure', 'gemini', 'openai'].indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
       if (!/^[\x21-\x7e]{8,1000}$/.test(body.key)) return [400, { error: 'bad_key' }];
       s.aiKeys[body.provider] = { key: body.key, savedAt: s.clock };
       return [200, { key: { provider: body.provider, savedAt: s.clock } }];

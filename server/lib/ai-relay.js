@@ -4,7 +4,9 @@
 // talk only to that origin (connect-src 'self'), so its AI calls come here and the server makes
 // them with the person's stored key, which never leaves the server. Only the providers whose keys
 // it stores, only to each one's fixed HTTPS host and paths: nothing in a request names a host, a
-// path or a header. Ollama is left out: it runs on the author's own machine, at a URL they give,
+// path or a header. Azure OpenAI (W15) is the one provider without a fixed host, since each writer
+// has their own resource: its request names an endpoint, accepted only in Azure's two forms
+// (AZURE_ENDPOINT), with the chat and deployments paths and an api-version the relay builds itself. Ollama is left out: it runs on the author's own machine, at a URL they give,
 // which the server neither can nor should reach. A reply comes back as the provider's status and
 // text, within a time and a size limit. Only the provider, the call and the outcome are logged,
 // never the key, the request's body or the reply.
@@ -16,27 +18,63 @@ var TIMEOUT_MS = 60000;
 var REPLY_LIMIT = 2 * 1024 * 1024;
 // A Gemini model name as its API lists them, without "models/": it goes in the path.
 var MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+// An Azure OpenAI resource's endpoint, exactly: HTTPS, a resource name, one of Azure's two domains,
+// no user-info, port, path, query or fragment.
+var AZURE_ENDPOINT = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.(?:openai|cognitiveservices)\.azure\.com$/;
+// An Azure deployment's name (it goes in the path) and an API version (it is the whole query).
+var DEPLOYMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+var API_VERSION = /^\d{4}-\d{2}-\d{2}(?:-preview)?$/;
 
-// Each provider's fixed host, its two calls' paths, and how it takes a key.
+function fixed(host) {
+  return function () { return 'https://' + host; };
+}
+
+function noQuery() {
+  return '';
+}
+
+function azureBase(request) {
+  if (typeof request.endpoint !== 'string' || !AZURE_ENDPOINT.test(request.endpoint)) throw new HttpError(400, 'bad_endpoint');
+  return request.endpoint;
+}
+
+function azureQuery(request) {
+  if (typeof request.apiVersion !== 'string' || !API_VERSION.test(request.apiVersion)) throw new HttpError(400, 'bad_version');
+  return '?api-version=' + request.apiVersion;
+}
+
+// Each provider's host (fixed, or Azure's checked endpoint), its two calls' paths and query, and
+// how it takes a key.
 var PROVIDERS = {
   anthropic: {
-    host: 'api.anthropic.com',
+    base: fixed('api.anthropic.com'),
+    query: noQuery,
     models: function () { return '/v1/models'; },
     generate: function () { return '/v1/messages'; },
     headers: function (key) { return { 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION }; }
   },
   gemini: {
-    host: 'generativelanguage.googleapis.com',
-    needsModel: true,
+    base: fixed('generativelanguage.googleapis.com'),
+    query: noQuery,
+    needsModel: MODEL,
     models: function () { return '/v1beta/models'; },
     generate: function (model) { return '/v1beta/models/' + model + ':generateContent'; },
     headers: function (key) { return { 'x-goog-api-key': key }; }
   },
   openai: {
-    host: 'api.openai.com',
+    base: fixed('api.openai.com'),
+    query: noQuery,
     models: function () { return '/v1/models'; },
     generate: function () { return '/v1/chat/completions'; },
     headers: function (key) { return { authorization: 'Bearer ' + key }; }
+  },
+  azure: {
+    base: azureBase,
+    query: azureQuery,
+    needsModel: DEPLOYMENT,
+    models: function () { return '/openai/deployments'; },
+    generate: function (deployment) { return '/openai/deployments/' + deployment + '/chat/completions'; },
+    headers: function (key) { return { 'api-key': key }; }
   }
 };
 var CALLS = ['generate', 'models'];
@@ -58,7 +96,7 @@ function bodyFor(call, body) {
 
 function modelFor(provider, call, model) {
   if (!provider.needsModel || call !== 'generate') return '';
-  if (typeof model !== 'string' || !MODEL.test(model)) throw new HttpError(400, 'bad_model');
+  if (typeof model !== 'string' || !provider.needsModel.test(model)) throw new HttpError(400, 'bad_model');
   return model;
 }
 
@@ -68,7 +106,8 @@ function callFor(request) {
   if (!provider) throw new HttpError(400, 'bad_provider');
   if (CALLS.indexOf(request.call) === -1) throw new HttpError(400, 'bad_call');
   var path = provider[request.call](modelFor(provider, request.call, request.model));
-  return { name: request.provider, provider: provider, call: request.call, url: 'https://' + provider.host + path, body: bodyFor(request.call, request.body) };
+  var url = provider.base(request) + path + provider.query(request);
+  return { name: request.provider, provider: provider, call: request.call, url: url, body: bodyFor(request.call, request.body) };
 }
 
 function initFor(spec, key) {
@@ -141,4 +180,4 @@ function createSender(options) {
   };
 }
 
-module.exports = { createRelay: createRelay, createSender: createSender, PROVIDERS: PROVIDERS, TIMEOUT_MS: TIMEOUT_MS, REPLY_LIMIT: REPLY_LIMIT };
+module.exports = { createRelay: createRelay, createSender: createSender, PROVIDERS: PROVIDERS, AZURE_ENDPOINT: AZURE_ENDPOINT, API_VERSION: API_VERSION, TIMEOUT_MS: TIMEOUT_MS, REPLY_LIMIT: REPLY_LIMIT };

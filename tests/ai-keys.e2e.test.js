@@ -80,7 +80,7 @@ test('opened as a file, Settings, AI is as it was: Ollama offered, no server row
   var asked = [];
   ctx.win.fetch = function (url) { asked.push(url); return Promise.reject(new Error('offline')); };
   await ready(ctx);
-  assert.deepEqual(providers(ctx), ['none', 'anthropic', 'openai', 'gemini', 'ollama']);
+  assert.deepEqual(providers(ctx), ['none', 'anthropic', 'openai', 'gemini', 'azure', 'ollama']);
   choose(ctx, 'anthropic');
   assert.equal(hidden(ctx, 'aiKeyRow'), false);
   assert.equal(hidden(ctx, 'aiStoredRow'), true);
@@ -112,7 +112,7 @@ test('on the hosted app, Ollama isn’t offered, signed in or out; a chosen Olla
   var server = fakeServer(null);
   var ctx = open(server, null, { provider: 'ollama', baseUrl: 'http://localhost:11434' });
   await ready(ctx);
-  assert.deepEqual(providers(ctx), ['none', 'anthropic', 'openai', 'gemini']);
+  assert.deepEqual(providers(ctx), ['none', 'anthropic', 'openai', 'gemini', 'azure']);
   assert.equal(ctx.App.getState().settings.provider, 'none');
   assert.equal(hidden(ctx, 'aiBaseUrlRow'), true);
   assert.equal(hidden(ctx, 'aiStoredRow'), true, 'signed out, no server row');

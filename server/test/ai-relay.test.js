@@ -245,6 +245,74 @@ test('the sender\'s defaults: a minute, 2 MiB, and Node\'s own fetch', function 
   assert.equal(relayLib.TIMEOUT_MS, 60000);
   assert.equal(relayLib.REPLY_LIMIT, 2 * 1024 * 1024);
   assert.equal(typeof relayLib.createSender({}), 'function');
-  assert.deepEqual(Object.keys(relayLib.PROVIDERS).sort(), ['anthropic', 'gemini', 'openai']);
+  assert.deepEqual(Object.keys(relayLib.PROVIDERS).sort(), ['anthropic', 'azure', 'gemini', 'openai']);
   assert.deepEqual(Object.keys(relayLib.PROVIDERS).sort(), require('../lib/ai-keys.js').PROVIDERS);
+});
+
+// Azure OpenAI (issue #23, W15): the writer's own resource, so the host comes from the request,
+// but only in Azure's two endpoint forms, and only to the chat and deployments paths.
+var AZURE = 'https://my-resource.openai.azure.com';
+
+function azureRelay(out) {
+  return relayLib.createRelay({ aiKeys: keysOf({ azure: 'DUMMY-AZURE-' + crypto.randomBytes(4).toString('hex') }), send: out.send, log: logOf() });
+}
+
+test('azure: generate posts to the deployment\'s chat path with its api-version and an api-key header', async function () {
+  var key = dummy();
+  var out = recorder();
+  var relay = relayLib.createRelay({ aiKeys: keysOf({ azure: key }), send: out.send, log: logOf() });
+  var body = { model: 'writer-gpt', messages: [{ role: 'user', content: 'u' }] };
+  var reply = await relay.relay('u1', { provider: 'azure', call: 'generate', endpoint: AZURE, apiVersion: '2024-10-21', model: 'writer-gpt', body: body });
+  assert.deepEqual(reply, { ok: true, status: 200, text: '{"ok":1}' });
+  assert.equal(out.sent[0].url, AZURE + '/openai/deployments/writer-gpt/chat/completions?api-version=2024-10-21');
+  assert.equal(out.sent[0].init.method, 'POST');
+  assert.equal(out.sent[0].init.headers['api-key'], key);
+  assert.equal(out.sent[0].init.headers.authorization, undefined);
+  assert.deepEqual(JSON.parse(out.sent[0].init.body), body);
+});
+
+test('azure: models lists the resource\'s deployments; a cognitiveservices endpoint and a preview version are accepted', async function () {
+  var out = recorder();
+  var relay = azureRelay(out);
+  await relay.relay('u1', { provider: 'azure', call: 'models', endpoint: 'https://team-2.cognitiveservices.azure.com', apiVersion: '2025-01-01-preview' });
+  assert.equal(out.sent[0].url, 'https://team-2.cognitiveservices.azure.com/openai/deployments?api-version=2025-01-01-preview');
+  assert.equal(out.sent[0].init.method, 'GET');
+});
+
+test('security: azure accepts only https://<name>.openai.azure.com or .cognitiveservices.azure.com, nothing more', async function () {
+  var endpoints = [
+    'http://my-resource.openai.azure.com', 'https://evil.example', 'https://my-resource.openai.azure.com.evil.example',
+    'https://evil.example/my-resource.openai.azure.com', 'https://user@my-resource.openai.azure.com',
+    'https://user:pw@my-resource.openai.azure.com', 'https://my-resource.openai.azure.com:8443',
+    'https://my-resource.openai.azure.com/', 'https://my-resource.openai.azure.com/openai', 'https://a.b.openai.azure.com',
+    'https://x.openai.azure.com', 'https://-bad.openai.azure.com', 'https://My-Resource.openai.azure.com',
+    'https://my_resource.openai.azure.com', 'https://' + 'a'.repeat(64) + '.openai.azure.com', 'https://my-resource.azure.com',
+    'https://my-resource.openai.azure.com?x=1', 'https://my-resource.openai.azure.com#x', ' https://my-resource.openai.azure.com',
+    'https://my-resource.openai.azure.com\n', '', null, 42, ['https://my-resource.openai.azure.com']
+  ];
+  var out = recorder();
+  var relay = azureRelay(out);
+  for (var i = 0; i < endpoints.length; i += 1) {
+    await rejects(relay.relay('u1', { provider: 'azure', call: 'models', endpoint: endpoints[i], apiVersion: '2024-10-21' }), 400, 'bad_endpoint');
+  }
+  assert.equal(out.sent.length, 0);
+});
+
+test('security: azure\'s deployment and api-version can\'t change the path or add to the query', async function () {
+  var out = recorder();
+  var relay = azureRelay(out);
+  var deployments = ['../models', 'a/b', 'x?api-version=1', 'x#y', '', 'a b', '%2e%2e', 'x'.repeat(65)];
+  for (var i = 0; i < deployments.length; i += 1) {
+    await rejects(relay.relay('u1', { provider: 'azure', call: 'generate', endpoint: AZURE, apiVersion: '2024-10-21', model: deployments[i], body: {} }), 400, 'bad_model');
+  }
+  var versions = ['2024-10-21&x=1', '2024-10-21#', 'latest', '', undefined, '2024-1-21', '2024-10-21-beta'];
+  for (var j = 0; j < versions.length; j += 1) {
+    await rejects(relay.relay('u1', { provider: 'azure', call: 'models', endpoint: AZURE, apiVersion: versions[j] }), 400, 'bad_version');
+  }
+  assert.equal(out.sent.length, 0);
+  await relay.relay('u1', { provider: 'azure', call: 'generate', endpoint: AZURE, apiVersion: '2024-10-21', model: 'gpt-4o.mini_2', body: {}, url: 'https://evil.example', path: '/x' });
+  var url = new URL(out.sent[0].url);
+  assert.equal(url.origin, AZURE);
+  assert.equal(url.pathname, '/openai/deployments/gpt-4o.mini_2/chat/completions');
+  assert.equal(url.search, '?api-version=2024-10-21');
 });

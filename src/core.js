@@ -13,6 +13,7 @@
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
+  var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -2666,6 +2667,8 @@
       url =
         'https://generativelanguage.googleapis.com/v1beta/models?key=' +
         encodeURIComponent(apiKey);
+    } else if (provider === 'azure') {
+      return fetchAzureDeployments(p, transport);
     } else if (provider === 'ollama') {
       url = baseUrl.replace(/\/+$/, '') + '/api/tags';
     } else {
@@ -2740,6 +2743,21 @@
     return [];
   }
 
+  /**
+   * Azure OpenAI's deployments (W15), for Load models: listed where the resource's API version
+   * still offers the list; otherwise the writer types the deployment's name, and the error says so.
+   */
+  async function fetchAzureDeployments(p, transport) {
+    var url = Azure.modelsUrl(p.azure);
+    var res = await transport(url, { method: 'GET', headers: Azure.headers(p.apiKey || '') });
+    if (!res || !res.ok) {
+      throw new Error(
+        'Azure didn’t list your deployments (' + (res ? res.status : 'network') + '). Type your deployment’s name instead.'
+      );
+    }
+    return Azure.deployments(JSON.parse(res.text));
+  }
+
   /*
    * Reading a provider's reply (WH12b). A current Claude model may send `thinking` blocks before
    * its text, and a Gemini model may send thought parts: the answer is the first text block or part
@@ -2764,6 +2782,34 @@
 
   function firstCandidate(json) {
     return json && Array.isArray(json.candidates) ? json.candidates[0] : null;
+  }
+
+  /** OpenAI's chat completion, as OpenAI and Azure OpenAI both take it: the URL and key header differ. */
+  function openAiChatCall(url, keyHeaders, model, systemPrompt, userPrompt) {
+    return {
+      resolvedModel: model,
+      url: url,
+      options: {
+        method: 'POST',
+        headers: Object.assign({ 'content-type': 'application/json' }, keyHeaders),
+        body: JSON.stringify({
+          model: model,
+          temperature: 0.7,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        })
+      },
+      extractText: function (json) {
+        var choice = firstChoice(json);
+        return choice && choice.message ? choice.message.content : '';
+      },
+      cutOff: function (json) {
+        var choice = firstChoice(json);
+        return Boolean(choice) && choice.finish_reason === 'length';
+      }
+    };
   }
 
   function buildProviderHttpCall(cfg, systemPrompt, userPrompt) {
@@ -2801,33 +2847,13 @@
     }
 
     if (provider === 'openai') {
-      return {
-        resolvedModel: model,
-        url: 'https://api.openai.com/v1/chat/completions',
-        options: {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: 'Bearer ' + apiKey
-          },
-          body: JSON.stringify({
-            model: model,
-            temperature: 0.7,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt }
-            ]
-          })
-        },
-        extractText: function (json) {
-          var choice = firstChoice(json);
-          return choice && choice.message ? choice.message.content : '';
-        },
-        cutOff: function (json) {
-          var choice = firstChoice(json);
-          return Boolean(choice) && choice.finish_reason === 'length';
-        }
-      };
+      return openAiChatCall('https://api.openai.com/v1/chat/completions', { authorization: 'Bearer ' + apiKey }, model, systemPrompt, userPrompt);
+    }
+
+    if (provider === 'azure') {
+      // OpenAI's request and reply at the writer's own resource (W15): the model is the deployment.
+      var url = Azure.chatUrl(cfg.azure, model);
+      return openAiChatCall(url, Azure.headers(apiKey), Azure.deployment(model), systemPrompt, userPrompt);
     }
 
     if (provider === 'gemini') {
@@ -2960,7 +2986,8 @@
 
     if (res && res.ok) return readReply(reqSpec, res.text);
 
-    if (res && res.status === 404) {
+    // A deployment Azure can't find isn't swapped for another of the writer's: they chose it (W15).
+    if (res && res.status === 404 && provider !== 'azure') {
       var liveModels = [];
       try {
         liveModels = await fetchProviderModels(p, transport);
