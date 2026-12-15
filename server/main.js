@@ -73,7 +73,8 @@ function routesFor(config, store, log, opts) {
   var writingLogs = createWritingLogs({ db: store, keys: draftKeys });
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
-  var pages = pagesRoutes({ pages: createPages({ db: store }), sessions: sessions, origin: config.origin, limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
+  var pageStore = createPages({ db: store });
+  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
   var routes = combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
@@ -81,7 +82,7 @@ function routesFor(config, store, log, opts) {
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
-  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, log: log }), sessions: sessions }),
+  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: pageStore, log: log }), sessions: sessions }),
   aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice || AI_CHOICE_LIMIT) }),
   goalsRoutes({ goals: goals, sessions: sessions, limit: createRateLimiter(limits.goals || GOALS_LIMIT) }),
   writingLogsRoutes({ writingLogs: writingLogs, sessions: sessions, limit: createRateLimiter(limits.writingLog || WRITING_LOG_LIMIT) }),

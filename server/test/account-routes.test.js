@@ -144,6 +144,40 @@ test('with no drafts, an export is an empty list', async function () {
   } finally { await s.running.close(); }
 });
 
+test('an export holds the writer\'s @name, old @names, index and pages: a published one with its HTML and images, a gone one with none', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    var c = people.bo;
+    var empty = await call(s, 'GET', '/api/account/export', undefined, { cookie: c });
+    assert.deepEqual(empty.json.pages, { handle: null, oldHandles: [], index: false, pages: [] });
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: c });
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo-writes' }, { cookie: c });
+    await call(s, 'PUT', '/api/pages/index', { on: true }, { cookie: c });
+    var png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    assert.equal((await call(s, 'POST', '/api/pages', { draftId: 'd-1', title: 'Cats', slug: 'cats', html: '<p>A cat <img src="wo-img://i1" alt="A cat"></p>', images: { i1: png } }, { cookie: c })).status, 201);
+    await call(s, 'POST', '/api/pages', { draftId: 'd-2', title: 'Dogs', slug: 'dogs', html: '<p>Woof</p>' }, { cookie: c });
+    await call(s, 'DELETE', '/api/pages/page?draftId=d-2', undefined, { cookie: c });
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'ada' }, { cookie: people.ada });
+    await call(s, 'POST', '/api/pages', { draftId: 'd-9', title: 'Not Bo\'s', slug: 'other', html: '<p>Other</p>' }, { cookie: people.ada });
+    var res = await call(s, 'GET', '/api/account/export', undefined, { cookie: c });
+    var out = res.json.pages;
+    assert.equal(out.handle, 'bo-writes');
+    assert.deepEqual(out.oldHandles, ['bo']);
+    assert.equal(out.index, true);
+    assert.deepEqual(out.pages.map(function (p) { return [p.draftId, p.path, p.state]; }).sort(), [['d-1', '/@bo-writes/cats', 'published'], ['d-2', '/@bo-writes/dogs', 'gone']]);
+    var cats = out.pages.filter(function (p) { return p.draftId === 'd-1'; })[0];
+    var dogs = out.pages.filter(function (p) { return p.draftId === 'd-2'; })[0];
+    assert.equal(cats.images.length, 1);
+    assert.equal(cats.images[0].data, png);
+    assert.match(cats.html, /A cat/);
+    assert.ok(cats.html.indexOf(cats.images[0].path) !== -1, 'the HTML shows the image by its exported path');
+    assert.equal(dogs.html, null);
+    assert.deepEqual(dogs.images, []);
+    assert.equal(JSON.stringify(res.json).indexOf('Not Bo'), -1, 'another writer\'s page is never in it');
+  } finally { await s.running.close(); }
+});
+
 test('deleting the account needs its name typed, and takes every draft, version, passkey and session with it', async function () {
   var s = await h.server();
   try {

@@ -232,3 +232,45 @@ test('an old @name leads to the index while it is on; a page says whether its wr
   assert.equal(s.pages.published('ada-new', 't').index, true);
   s.db.close();
 });
+
+// PP4 (owner decision of 15 December 2026): the account export holds the writer's pages.
+test('exported before an @name: no name, no pages', function () {
+  var s = store();
+  var out = s.pages.exported('u1');
+  assert.deepEqual(Object.assign({}, out, { pages: Array.from(out.pages) }), { handle: null, oldHandles: [], index: false, pages: [] });
+  s.db.close();
+});
+
+test('exported: the @name and old ones, the index, and each page with its old addresses, HTML and images; a gone page has none', function () {
+  var s = store();
+  s.pages.claim('u1', 'ada');
+  s.pages.claim('u1', 'ada-writes');
+  s.pages.setIndex('u1', true);
+  var uri = PNG;
+  s.pages.publish('u1', { draftId: 'd1', title: 'Cats', slug: 'cats', html: '<p>A cat <img src="wo-img://i1" alt="A cat"></p>', images: { i1: uri }, hideFromSearch: true });
+  s.pages.change('u1', 'd1', { slug: 'on-cats', hideFromSearch: true });
+  s.pages.publish('u1', { draftId: 'd2', title: 'Dogs', slug: 'dogs', html: '<p>Woof</p>' });
+  s.pages.unpublish('u1', 'd2');
+  var out = s.pages.exported('u1');
+  assert.equal(out.handle, 'ada-writes');
+  assert.deepEqual(out.oldHandles, ['ada']);
+  assert.equal(out.index, true);
+  var pages = Array.from(out.pages);
+  var cats = pages.filter(function (p) { return p.draftId === 'd1'; })[0];
+  var dogs = pages.filter(function (p) { return p.draftId === 'd2'; })[0];
+  assert.deepEqual(Object.keys(cats).sort(), ['draftId', 'handle', 'hideFromSearch', 'html', 'images', 'oldSlugs', 'path', 'publishedAt', 'slug', 'state', 'title', 'updatedAt']);
+  assert.equal(cats.path, '/@ada-writes/on-cats');
+  assert.deepEqual(cats.oldSlugs, ['cats']);
+  assert.equal(cats.state, 'published');
+  assert.equal(cats.hideFromSearch, true);
+  assert.equal(cats.images.length, 1);
+  assert.match(cats.images[0].path, /^\/@\/images\/[0-9a-f]{64}\.png$/);
+  assert.equal(cats.images[0].type, 'image/png');
+  assert.equal(cats.images[0].data, uri);
+  assert.ok(cats.html.indexOf('src="' + cats.images[0].path + '"') !== -1);
+  assert.equal(dogs.state, 'gone');
+  assert.equal(dogs.html, null);
+  assert.deepEqual(dogs.images, []);
+  assert.equal(typeof dogs.publishedAt, 'number');
+  s.db.close();
+});

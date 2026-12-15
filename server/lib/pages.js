@@ -1,6 +1,6 @@
 'use strict';
 
-// Published pages (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025): a writer's @name, and each draft they
+// Published pages (issue #158, PP1 to PP4; docs/adr/0023, 0024, 0025): a writer's @name, and each draft they
 // publish as a public, read-only page at /@name/slug. Public by the writer's own act each time, so kept
 // as ready-to-serve HTML, not sealed; the HTML is rebuilt from the allowlist (page-html.js) before it is
 // kept, with the images it shows (page-images.js). One page per draft: publishing again replaces it and
@@ -63,6 +63,10 @@ var SQL = {
     'AND (p.slug = $slug OR p.draft_id = (SELECT r.draft_id FROM slug_redirects r WHERE r.user_id = p.user_id AND r.slug = $slug)) ' +
     'ORDER BY p.slug = $slug DESC LIMIT 1',
   // An image is served while any published page shows it; hidden from search only if every one of them is.
+  // The account export (PP4): the writer's old @names, each page's old addresses and its images.
+  oldHandles: 'SELECT handle FROM handle_redirects WHERE user_id = ? ORDER BY created_at, handle',
+  oldSlugs: 'SELECT slug FROM slug_redirects WHERE user_id = ? AND draft_id = ? ORDER BY created_at, slug',
+  imagesOf: 'SELECT hash, type, data FROM page_images WHERE user_id = ? AND draft_id = ? ORDER BY hash',
   image: "SELECT i.type, i.data, MIN(p.hide_from_search) AS hide FROM page_images i JOIN pages p ON p.user_id = i.user_id AND p.draft_id = i.draft_id WHERE i.hash = ? AND p.state = 'published'"
 };
 
@@ -136,6 +140,12 @@ function withImages(page) {
     return keep;
   });
   return { html: html, images: shown };
+}
+
+/** An image as exported: its public path, its type, and its bytes as a data URI (the export is JSON). */
+function exportedImage(row) {
+  var ext = pageImages.extOf(row.type);
+  return { path: '/@/images/' + row.hash + '.' + ext, type: row.type, data: 'data:' + row.type + ';base64,' + Buffer.from(row.data).toString('base64') };
 }
 
 function createPages(options) {
@@ -252,6 +262,33 @@ function createPages(options) {
     return { type: row.type, data: Buffer.from(row.data), hideFromSearch: row.hide === 1 };
   }
 
+  /** A page as exported: what the list gives, its old addresses, its HTML (null once gone) and its images. */
+  function exportedPage(userId, row) {
+    var gone = row.state !== 'published';
+    return Object.assign(toPage(row), {
+      handle: row.handle,
+      oldSlugs: q.oldSlugs.all(userId, row.draft_id).map(function (r) { return r.slug; }),
+      html: gone ? null : row.html,
+      images: q.imagesOf.all(userId, row.draft_id).map(exportedImage)
+    });
+  }
+
+  /** Each of the person's pages as exported, one at a time, the latest changed first: their images can be large. */
+  function* exportedPages(userId) {
+    var drafts = q.list.all(userId).map(function (row) { return row.draft_id; });
+    for (var i = 0; i < drafts.length; i += 1) yield exportedPage(userId, q.ofDraft.get(userId, drafts[i]));
+  }
+
+  /** Everything of the person's pages, for the account export: { handle, oldHandles, index, pages }, pages read as they're taken. */
+  function exported(userId) {
+    return {
+      handle: handle(userId),
+      oldHandles: q.oldHandles.all(userId).map(function (r) { return r.handle; }),
+      index: Boolean((q.indexOn.get(userId) || {}).index_on),
+      pages: exportedPages(userId)
+    };
+  }
+
   return {
     /** The person's @name, or null before they claim one. */
     handle: handle,
@@ -277,7 +314,8 @@ function createPages(options) {
     setIndex: setIndex,
     published: published,
     index: index,
-    image: image
+    image: image,
+    exported: exported
   };
 }
 
