@@ -1,7 +1,7 @@
 'use strict';
 
 // Account settings and admin (docs/adr/0006, slice W8): a person's passkeys and recovery codes,
-// signing out everywhere, exporting every draft, and deleting the account with all its data; for
+// signing out everywhere, exporting every draft (and, from PP4, their published pages), and deleting the account with all its data; for
 // admins, the invitations, listed without their tokens (only hashes are stored) and revoked.
 // Every query that reaches a person's data is by their own user id; another person's passkey or
 // an unknown invitation is simply not found.
@@ -55,6 +55,18 @@ function* draftChunks(drafts, userId, summary) {
   yield ']}';
 }
 
+/** The writer's pages as export text (PP4): their @name, old @names and index, then one page at a time. */
+function* pagesChunks(exported) {
+  var head = JSON.stringify({ handle: exported.handle, oldHandles: exported.oldHandles, index: exported.index });
+  yield head.slice(0, -1) + ',"pages":[';
+  var n = 0;
+  for (var page of exported.pages) {
+    yield (n ? ',' : '') + JSON.stringify(page);
+    n += 1;
+  }
+  yield ']}';
+}
+
 /** The goals as exported: { goals, updatedAt }, or null when none is kept. */
 function goalsExport(kept) {
   return kept.goals === null ? null : kept;
@@ -67,6 +79,7 @@ function createAccount(options) {
   var aiChoice = options.aiChoice;
   var goals = options.goals;
   var writingLogs = options.writingLogs;
+  var pages = options.pages;
   var log = options.log;
   var clock = options.clock || Date.now;
   var q = {};
@@ -117,7 +130,7 @@ function createAccount(options) {
       log.info('account deleted', { userId: user.id });
       return { deleted: true };
     },
-    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves, the AI choice and the goals (each null when none) and every device's writing log. */
+    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves, the AI choice and the goals (each null when none), every device's writing log, and the published pages. */
     exportChunks: function* (user) {
       var list = drafts.list(user.id);
       yield '{"format":"write_on-export","version":1,"exportedAt":' + JSON.stringify(iso(clock())) + ',"user":' + JSON.stringify({ name: user.name }) + ',"drafts":[';
@@ -127,7 +140,9 @@ function createAccount(options) {
       }
       var choice = aiChoice.read(user.id);
       yield '],"shelves":' + JSON.stringify(shelves.read(user.id).shelves) + ',"aiChoice":' + JSON.stringify(choice.provider === null ? null : choice) +
-        ',"goals":' + JSON.stringify(goalsExport(goals.read(user.id))) + ',"writingLog":' + JSON.stringify(writingLogs.read(user.id).devices) + '}';
+        ',"goals":' + JSON.stringify(goalsExport(goals.read(user.id))) + ',"writingLog":' + JSON.stringify(writingLogs.read(user.id).devices) + ',"pages":';
+      yield* pagesChunks(pages.exported(user.id));
+      yield '}';
       log.info('drafts exported', { userId: user.id, drafts: list.length });
     },
     /** Every invitation, newest first: its state and who made and used it, never a token. */

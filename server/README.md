@@ -242,7 +242,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]` |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]`; `pages` (PP4) is `{ handle, oldHandles, index, pages: [{ draftId, handle, slug, path, oldSlugs, title, state, hideFromSearch, publishedAt, updatedAt, html, images: [{ path, type, data }] }] }`, the latest changed first: `handle` is `null` before an @name is claimed, `html` is `null` for a page that's gone, and each image's `data` is a data URI of its bytes |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
@@ -254,7 +254,8 @@ What they do, and why:
 - **An invitation's id** is the hash the database keeps, never its token: a link can't be shown
   again, only revoked. Revoking deletes the row.
 - **The export** is written a version at a time, never held whole (a draft may be 8 MiB of text and 24 MiB of meta, with
-  every version), and is never cached. It holds the text in plain form: it is the person's copy.
+  every version) and a published page at a time (its images can be 15 MiB), and is never cached. It holds the text in
+  plain form: it is the person's copy.
 - **Deleting an account** deletes the user, and with them (`ON DELETE CASCADE`) their identities,
   recovery codes, sessions, drafts, versions, history settings and shelves; their passkeys are deleted in
   the same transaction (they hang off the identity's subject). Invitations they made or used are
@@ -293,7 +294,7 @@ What they do, and why:
 - **Saving and deleting are rate-limited** per client like sign-in: ten a minute (429 with
   `Retry-After`). Listing isn't.
 - **Deleted with the account** (`ON DELETE CASCADE`, then overwritten by `secure_delete`), and
-  **left out of the export**, which holds only drafts.
+  **left out of the export**, which holds no key.
 - **Never logged:** `ai key saved` and `ai key deleted` name the user's id and the provider,
   nothing more. Tests named `security: ...` in `test/ai-keys-routes.test.js` hold these rules,
   among them that a key never appears in the database file, the log or any response.
