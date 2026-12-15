@@ -9371,3 +9371,91 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   border: 1px solid var(--wo-accent);
   font-weight: 600;
 }
+
+/* Plan checks in the Lab (issue #147, TS2): experiment cards, who else reads this, estimate pads. */
+.wo-plan-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.wo-plan-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-plan-cards,
+.wo-plan-estimates,
+.wo-plan-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-plan-card,
+.wo-plan-estimate {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-plan-field,
+.wo-plan-reader {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 6px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-plan-reader {
+  grid-template-columns: 5.5em minmax(0, 1fr) minmax(0, 1.4fr);
+  align-self: stretch;
+}
+
+.wo-plan-field span,
+.wo-plan-role {
+  font-weight: 600;
+}
+
+.wo-plan-readers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+}
+
+.wo-plan-questions li,
+.wo-plan-missed {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--wo-ink);
+}
+
+.wo-plan-range {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wo-plan-remove {
+  align-self: flex-end;
+}
+
+@media (max-width: 480px) {
+  .wo-plan-reader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

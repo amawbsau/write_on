@@ -102,6 +102,11 @@ test('what is sent: the title, the working text and the meta, less this device\'
   assert.equal(Sync.body({ id: 'x', title: 'a'.repeat(1200), meta: null }, '').title.length, 1000, 'within the server\'s limit');
 });
 
+test('a draft\'s experiment cards and other readers travel with its meta (issue #147, TS2; ADR 0020)', function () {
+  var meta = { experiments: [{ id: 'x1', belief: 'B' }], readers: [{ role: 'pays', who: 'Finance', cares: '' }] };
+  assert.deepEqual(Sync.body(doc('d1', 'Plan', meta), 'Plan\n').meta, meta);
+});
+
 test('a draft\'s sum changes with its text, title or meta, and not with what stays on this device', function () {
   var a = Sync.sum(Sync.body(doc('d', 'One', { brief: 1 }), 'One'));
   assert.equal(a, Sync.sum(Sync.body(doc('d', 'One', { brief: 1, historySnapshots: [9] }), 'One')));

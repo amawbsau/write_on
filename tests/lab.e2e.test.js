@@ -118,9 +118,10 @@ test('Try a shorter take makes the long sentence an alternative and opens it', a
 test('things to verify, the reader’s report, Trim, the style guides and the craft lenses fold away below; the bars have a legend', async function () {
   var ctx = open();
   var doc = ctx.doc;
-  var folds = Array.prototype.slice.call(doc.querySelectorAll('#labDrawer details.wo-lab-fold'));
+  var folds = Array.prototype.slice.call(doc.querySelectorAll('#labDrawer details.wo-lab-fold:not(.wo-hidden)'));
   assert.deepEqual(folds.map(function (d) { return d.querySelector('summary').textContent.trim(); }),
     ['Things to verify 0', 'Reader’s report', 'Trim', 'Style guides', 'Craft lenses']);
+  assert.ok(doc.getElementById('labPlan').classList.contains('wo-hidden'), 'Plan (issue #147, TS2) only with the checks on');
   assert.ok(folds.every(function (d) { return !d.open; }), 'folded until asked for');
   assert.ok(folds[0].contains(doc.getElementById('labVerifyList')), 'writing help item 11');
   assert.ok(folds[1].contains(doc.getElementById('readerReportBtn')), 'writing help item 12');

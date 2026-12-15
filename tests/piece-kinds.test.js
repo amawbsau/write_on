@@ -87,3 +87,17 @@ test('the positioning card’s lens reads a piece that speaks for the business, 
   assert.deepEqual(['', 'marketing', 'proposal', 'problem', 'strategy', 'decision', 'unknown'].map(Kinds.checksPositioning),
     [true, true, true, false, false, false, true]);
 });
+
+test('who else reads this (TS2) is a brief field every kind shows, and the Plan parts follow the kind', function () {
+  assert.ok(Kinds.FIELDS.indexOf('readers') !== -1);
+  ['', 'marketing', 'proposal', 'problem', 'strategy', 'decision'].forEach(function (id) {
+    assert.equal(Kinds.showsField(id, 'readers'), true, id);
+  });
+  assert.deepEqual(Kinds.planParts(''), ['experiments', 'readers', 'estimates'], 'no kind: every part, as before kinds');
+  assert.deepEqual(Kinds.planParts('marketing'), ['readers']);
+  assert.deepEqual(Kinds.planParts('problem'), ['readers', 'estimates']);
+  ['proposal', 'strategy', 'decision'].forEach(function (id) {
+    assert.deepEqual(Kinds.planParts(id), ['experiments', 'readers', 'estimates'], id);
+  });
+  assert.deepEqual(Kinds.planParts('nonsense'), ['experiments', 'readers', 'estimates']);
+});
