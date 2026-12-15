@@ -8610,10 +8610,16 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   cursor: pointer;
 }
 
-.wo-law-week-line:hover,
 .wo-law-week-line:focus-visible {
   color: var(--wo-ink);
   text-decoration: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-law-week-line:hover {
+    color: var(--wo-ink);
+    text-decoration: underline;
+  }
 }
 
 .wo-lab-law-week {
