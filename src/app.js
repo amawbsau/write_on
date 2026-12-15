@@ -2791,7 +2791,7 @@
     }
   }
 
-  var SHELF_NAMES = { drafts: 'Library', finished: 'Finished', deleted: 'Recently deleted' };
+  var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
   var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
 
   /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
@@ -3355,7 +3355,7 @@
     tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
     acts.appendChild(tagBtn);
     if (shelf === 'finished') {
-      acts.appendChild(rowAction('Move back', 'Move back to Library: ' + r.title, function () { moveDraftBack(r.id); }));
+      acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
     } else {
       acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
     }

@@ -9864,7 +9864,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
         <!-- WH17: the draft lists; DR2: one small switch under the search, so the list takes the height. Folders (WH18) are groups within the list. -->
         <nav id="draftsShelves" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
-          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Library</button>
+          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
           <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
         </nav>
@@ -9909,7 +9909,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <!-- "Show me" marks the repeated words (slice U8): an overlay drawn over the page, never in the text -->
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
-          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Library</button></p>
+          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Drafts</button></p>
           <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
@@ -35207,7 +35207,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
   }
 
-  var SHELF_NAMES = { drafts: 'Library', finished: 'Finished', deleted: 'Recently deleted' };
+  var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
   var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
 
   /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
@@ -35771,7 +35771,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
     acts.appendChild(tagBtn);
     if (shelf === 'finished') {
-      acts.appendChild(rowAction('Move back', 'Move back to Library: ' + r.title, function () { moveDraftBack(r.id); }));
+      acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
     } else {
       acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
     }
