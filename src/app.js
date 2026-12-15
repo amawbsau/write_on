@@ -36,6 +36,8 @@
   var ChannelPreview = globalThis.WriteOnChannelPreview;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Shelves = globalThis.WriteOnShelves;
+  var ProblemLog = globalThis.WriteOnProblemLog;
+  var Positioning = globalThis.WriteOnPositioning;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -144,6 +146,10 @@
       proofShelf: [],
       customerWords: [],
       swipeFile: [],
+      // The problem log and positioning card (issue #147, TS3; src/problem-log.js, src/positioning.js):
+      // for every draft, kept here and synced with an account like the shelves (ADR 0021).
+      problemLog: [],
+      positioning: [],
       // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
@@ -620,6 +626,8 @@
     state.settings.proofShelf = Shelves.proofShelf(state.settings.proofShelf);
     state.settings.customerWords = Shelves.customerWords(state.settings.customerWords);
     state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
+    state.settings.problemLog = ProblemLog.list(state.settings.problemLog);
+    state.settings.positioning = Positioning.list(state.settings.positioning);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
@@ -8759,13 +8767,20 @@
 
   /**
    * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
-   * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt).
+   * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt). A kind
+   * that speaks for the business, with a positioning card kept, gets the positioning lens (TS3).
    */
   function kindLenses(lenses, doc, headings) {
     var kind = draftKind(doc);
     var out = PieceKinds.lenses(kind, lenses);
     if (PieceKinds.addsLens(kind, 'badStrategy')) {
       out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
+    }
+    var card = state.settings.positioning;
+    if (PieceKinds.checksPositioning(kind) && !Positioning.isEmpty(card)) {
+      out.positioning = craftLensReport('positioning ' + headings + ' ' + JSON.stringify(card), doc, function () {
+        return Positioning.check(bodyParagraphs(doc), card);
+      });
     }
     return out;
   }
@@ -9570,6 +9585,7 @@
     briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
     el('briefChecksToggle').checked = Brief.checksOn(meta);
     el('briefKind').value = PieceKinds.kindOf(meta);
+    el('briefFromCardBtn').classList.toggle('wo-hidden', Positioning.isEmpty(state.settings.positioning));
     syncBriefAudienceOwn();
     syncBriefKind();
     openAccessibleModal('briefModal', trigger);
@@ -9618,6 +9634,14 @@
     refreshSkimIfShown();
   }
 
+  /** Start the brief from the positioning card (#147 TS3): only its blank fields are filled. */
+  function briefFromCard() {
+    var brief = Positioning.briefFrom(state.settings.positioning, readBriefForm());
+    briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
+    onBriefEdited();
+    showToast('Blank fields filled from your positioning card');
+  }
+
   function fillBriefChoices(select, list) {
     [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
       var opt = document.createElement('option');
@@ -9637,6 +9661,7 @@
     el('briefForm').addEventListener('input', onBriefEdited);
     el('briefForm').addEventListener('change', onBriefEdited);
     el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
+    el('briefFromCardBtn').addEventListener('click', briefFromCard);
     el('labClearWritingToggle').addEventListener('change', function () {
       onChecksSwitched(el('labClearWritingToggle').checked);
     });
@@ -9689,7 +9714,7 @@
     });
     var render = {
       cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder,
-      proof: renderShelf, words: renderWords, swipe: renderShelf
+      proof: renderShelf, words: renderWords, swipe: renderShelf, problems: renderProblems, positioning: renderPositioning
     };
     render[ideas.tab]();
   }
@@ -9927,11 +9952,40 @@
       more: function (e) {
         return ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
       }
+    },
+    // The problem log (issue #147, TS3, P1; src/problem-log.js): shown ranked, how often × how painful × fit.
+    problems: {
+      setting: 'problemLog', kept: ProblemLog.list, add: 'Log it', first: 'problemsText',
+      blank: { text: '', who: '', heard: 1, pain: 'costly', now: '', fit: 'fits' },
+      read: function () {
+        var out = {};
+        PROBLEM_FIELDS.forEach(function (f) { out[f] = el(problemFieldId(f)).value; });
+        return out;
+      },
+      fill: function (e) {
+        PROBLEM_FIELDS.forEach(function (f) { el(problemFieldId(f)).value = String(e[f]); });
+      },
+      text: function (e) { return e.text; },
+      line: ProblemLog.line,
+      order: function (list) { return ProblemLog.ranked(list); },
+      more: function (e, index) {
+        var btn = ideaButton('Heard again', 'wo-btn-ghost wo-btn-xs', function () {
+          setShelf('problems', ProblemLog.heardAgain(state.settings.problemLog, index));
+        });
+        btn.setAttribute('aria-label', 'Heard “' + e.text + '” again');
+        return btn;
+      }
     }
   };
 
+  var PROBLEM_FIELDS = ['text', 'who', 'heard', 'pain', 'now', 'fit'];
+
+  function problemFieldId(field) {
+    return 'problems' + field.charAt(0).toUpperCase() + field.slice(1);
+  }
+
   // The entry each shelf's form is editing, by its index; -1 while it adds a new one.
-  var shelfEditing = { proof: -1, words: -1, swipe: -1 };
+  var shelfEditing = { proof: -1, words: -1, swipe: -1, problems: -1 };
 
   /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
   function setShelf(name, list) {
@@ -9977,16 +10031,22 @@
       setShelf(name, Shelves.withoutEntry(state.settings[shelf.setting], index));
     });
     del.setAttribute('aria-label', 'Delete “' + shelf.text(entry) + '”');
-    [edit, del].concat(shelf.more ? [shelf.more(entry)] : []).forEach(function (b) { acts.appendChild(b); });
+    [edit, del].concat(shelf.more ? [shelf.more(entry, index)] : []).forEach(function (b) { acts.appendChild(b); });
     li.appendChild(acts);
     return li;
+  }
+
+  /** A shelf's entries in its order (the problem log ranked), each with its place in the stored list. */
+  function shelfRows(name, list) {
+    if (SHELVES[name].order) return SHELVES[name].order(list);
+    return list.map(function (entry, index) { return { entry: entry, index: index }; });
   }
 
   function renderShelfList(name) {
     var list = state.settings[SHELVES[name].setting];
     var holder = el(name + 'List');
     holder.innerHTML = '';
-    list.forEach(function (entry, i) { holder.appendChild(shelfItem(name, entry, i)); });
+    shelfRows(name, list).forEach(function (r) { holder.appendChild(shelfItem(name, r.entry, r.index)); });
     el(name + 'Empty').classList.toggle('wo-hidden', list.length > 0);
   }
 
@@ -10023,6 +10083,101 @@
     });
   }
 
+  /* --------------------------------------------------------------------------
+   * The problem log and the positioning card (issue #147, TS3; src/problem-log.js,
+   * src/positioning.js; ADR 0021): two more tabs in the idea tools, for every draft, kept on this
+   * device as settings and, signed in on the hosted app, synced with the author's account with the
+   * shelves. The log is fed from customer words and from phrases recurring in pasted notes, only
+   * when the author logs one (the notes aren't kept); a new brief can start from the card; a draft
+   * with the checks on gets the positioning lens.
+   * ------------------------------------------------------------------------*/
+
+  var MAX_PROBLEM_OFFERS = 12;
+
+  function renderProblems() {
+    renderProblemOffers();
+    renderShelfList('problems');
+  }
+
+  /** Customer words, and phrases recurring in the pasted notes, not yet in the log: each with "Log it". */
+  function renderProblemOffers() {
+    var holder = el('problemsOffered');
+    holder.innerHTML = '';
+    var recurring = Shelves.recurring(el('problemsNotes').value).map(function (p) { return p.phrase; });
+    var phrases = ProblemLog.notLogged(state.settings.problemLog, recurring.concat(state.settings.customerWords));
+    phrases.slice(0, MAX_PROBLEM_OFFERS).forEach(function (phrase) {
+      var li = document.createElement('li');
+      li.className = 'wo-shelf-item wo-shelf-found';
+      li.appendChild(handText('span', 'wo-shelf-phrase', phrase));
+      li.appendChild(ideaButton('Log “' + phrase + '”', 'wo-btn-outline wo-btn-xs', function () { logProblem(phrase); }));
+      holder.appendChild(li);
+    });
+    el('problemsOfferedNone').classList.toggle('wo-hidden', phrases.length > 0);
+  }
+
+  /** Log a phrase as a problem, then open it in the form to say who has it, how often and how painful. */
+  function logProblem(phrase) {
+    setShelf('problems', Shelves.withEntry(state.settings.problemLog, -1, ProblemLog.entry({ text: phrase })));
+    shelfForm('problems', 0);
+    el('problemsWho').focus();
+  }
+
+  // The card's form keeps what is typed until it is kept, even if a sync redraws the tab meanwhile.
+  var positioningEdited = false;
+
+  var POSITIONING_FIELDS = { who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent' };
+  var POSITIONING_PROOFS = ['positioningProof1', 'positioningProof2', 'positioningProof3'];
+
+  function renderPositioning() {
+    var empty = Positioning.isEmpty(state.settings.positioning);
+    el('positioningEmpty').classList.toggle('wo-hidden', !empty);
+    if (positioningEdited) return;
+    var card = Positioning.card(state.settings.positioning);
+    Object.keys(POSITIONING_FIELDS).forEach(function (f) { el(POSITIONING_FIELDS[f]).value = card[f]; });
+    POSITIONING_PROOFS.forEach(function (id, i) { el(id).value = card.proofs[i] || ''; });
+    el('positioningUse').value = card.use.join(', ');
+    el('positioningAvoid').value = card.avoid.join(', ');
+  }
+
+  function readPositioningForm() {
+    var card = {
+      proofs: POSITIONING_PROOFS.map(function (id) { return el(id).value; }),
+      use: Positioning.words(el('positioningUse').value),
+      avoid: Positioning.words(el('positioningAvoid').value)
+    };
+    Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = el(POSITIONING_FIELDS[f]).value; });
+    return Positioning.fromCard(card);
+  }
+
+  /** Keep the card as a setting, for every draft; redraw the Lab, whose positioning lens reads it. Signed in, it syncs. */
+  function savePositioning() {
+    state.settings.positioning = readPositioningForm();
+    positioningEdited = false;
+    saveSettings();
+    refreshStatsAndLabIndicators();
+    renderIdeas();
+    syncSoon();
+    showToast('Positioning card kept');
+  }
+
+  function wireProblemsAndPositioning() {
+    [['problemsPain', ProblemLog.PAINS], ['problemsFit', ProblemLog.FITS]].forEach(function (pair) {
+      pair[1].forEach(function (c) {
+        var opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.label;
+        el(pair[0]).appendChild(opt);
+      });
+    });
+    shelfForm('problems', -1);
+    el('problemsNotes').addEventListener('input', renderProblemOffers);
+    el('positioningForm').addEventListener('input', function () { positioningEdited = true; });
+    el('positioningForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      savePositioning();
+    });
+  }
+
   function wireShelves() {
     Shelves.PROOF_KINDS.forEach(function (k) {
       var opt = document.createElement('option');
@@ -10030,6 +10185,7 @@
       opt.textContent = k.label;
       el('proofKind').appendChild(opt);
     });
+    wireProblemsAndPositioning();
     Object.keys(SHELVES).forEach(function (name) {
       el(name + 'Form').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -16898,7 +17054,10 @@
    * them, stay on this device. What came in is merged with any change made here meanwhile.
    */
   var ShelfSync = globalThis.WriteOnShelfSync;
-  var SHELF_SETTINGS = { proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile };
+  var SHELF_SETTINGS = {
+    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
+    problemLog: ProblemLog.list, positioning: Positioning.list
+  };
 
   function takeShelves(sent, merged) {
     var here = ShelfSync.pick(state.settings);

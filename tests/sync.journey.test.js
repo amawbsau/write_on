@@ -108,6 +108,22 @@ async function keepWords(d, words) {
   }, words);
 }
 
+/** Log a problem and keep a positioning card (#147 TS3), from the idea tools' two tabs. */
+async function logProblemAndCard(d, problem, avoid) {
+  await d.page.evaluate(function (args) {
+    window.WriteOnApp.toggleLabDrawer(true);
+    document.getElementById('labIdeasBtn').click();
+    document.querySelector('[data-ideas-tab="problems"]').click();
+    document.getElementById('problemsText').value = args[0];
+    document.getElementById('problemsForm').requestSubmit();
+    document.querySelector('[data-ideas-tab="positioning"]').click();
+    document.getElementById('positioningAvoid').value = args[1];
+    document.getElementById('positioningForm').requestSubmit();
+    document.getElementById('closeIdeasBtn').click();
+    window.WriteOnApp.toggleLabDrawer(false);
+  }, [problem, avoid]);
+}
+
 function shelf(d, name) {
   return d.page.evaluate(function (n) { return window.WriteOnApp.getState().settings[n].slice(); }, name);
 }
@@ -158,6 +174,13 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
   assert.equal(await syncNow(laptop), 'ok');
   assert.deepEqual(await shelf(laptop, 'customerWords'), ['warm feet at last', 'cold in the back bedroom']);
   assert.equal(await laptop.page.evaluate(function () { return window.WriteOnApp.getState().settings.aiSendShelves; }), false, 'sending them to an AI provider stays off');
+
+  // So do the problem log and positioning card (#147 TS3), through the real server's record.
+  await logProblemAndCard(phone, 'overheating in the loft room', 'eco');
+  assert.equal(await syncNow(phone), 'ok');
+  assert.equal(await syncNow(laptop), 'ok');
+  assert.deepEqual((await shelf(laptop, 'problemLog')).map(function (p) { return p.text; }), ['overheating in the loft room']);
+  assert.deepEqual(await shelf(laptop, 'positioning'), [{ kind: 'avoid', text: 'eco' }]);
 
   // The phone's edit reaches the laptop, into the open draft.
   await phone.page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, onPhone[0].id);

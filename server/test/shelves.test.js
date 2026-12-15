@@ -112,3 +112,45 @@ test('after a key rotation the shelves are resealed under the new key, a batch a
   assert.deepEqual(s.db.prepare('SELECT DISTINCT key_id FROM shelves').all().map(function (r) { return r.key_id; }), ['k2']);
   assert.deepEqual(rotated.read('ada').shelves, KEPT);
 });
+
+// The problem log and positioning card (issue #147, TS3; docs/adr/0021) ride in the same record.
+var PROBLEMS = [{ text: 'Overheating in the loft room', who: 'self-builders', heard: 7, pain: 'costly', now: 'a fan', fit: 'fits' }];
+var CARD = [{ kind: 'who', text: 'self-builders' }, { kind: 'avoid', text: 'eco' }];
+
+test('the problem log and positioning card are kept with the shelves, sealed, and read back whole', function () {
+  var s = setup();
+  var saved = s.shelves.save('ada', { base: null, shelves: Object.assign({ problemLog: PROBLEMS, positioning: CARD }, KEPT) });
+  assert.deepEqual(s.shelves.read('ada').shelves, Object.assign({}, KEPT, { problemLog: PROBLEMS, positioning: CARD }));
+  var row = s.db.prepare('SELECT * FROM shelves').get();
+  assert.equal(Buffer.from(row.body).toString('utf8').indexOf('loft room'), -1, 'no plain text in the database');
+  assert.equal(saved.conflict, false);
+});
+
+test('a save from an older page, which knows only the three shelves, keeps the problem log and card as they were', function () {
+  var s = setup();
+  var first = s.shelves.save('ada', { base: null, shelves: Object.assign({ problemLog: PROBLEMS, positioning: CARD }, KEPT) });
+  var older = s.shelves.save('ada', { base: first.head, shelves: { proofShelf: [], customerWords: ['new'], swipeFile: [] } });
+  var read = s.shelves.read('ada').shelves;
+  assert.deepEqual(read.customerWords, ['new']);
+  assert.deepEqual(read.problemLog, PROBLEMS);
+  assert.deepEqual(read.positioning, CARD);
+  s.shelves.save('ada', { base: older.head, shelves: { problemLog: [], positioning: [] } });
+  assert.deepEqual(s.shelves.read('ada').shelves.problemLog, [], 'a page that sends them empty empties them');
+  var bo = s.shelves.save('bo', { base: null, shelves: KEPT });
+  assert.equal(bo.conflict, false);
+  assert.deepEqual(s.shelves.read('bo').shelves, KEPT, 'never saved, never added');
+});
+
+test('a problem holds only its own fields, how often heard a whole number; the card only kinds and text', function () {
+  var s = setup();
+  var bad = [
+    { problemLog: [{ text: 'x', heard: 1.5 }] }, { problemLog: [{ text: 'x', heard: -1 }] }, { problemLog: [{ text: 'x', heard: 1e7 }] },
+    { problemLog: [{ text: 'x', notes: 'pasted' }] }, { problemLog: ['loose'] }, { problemLog: new Array(101).fill({ text: 'x' }) },
+    { positioning: [{ kind: 'who', text: 'x', source: 'y' }] }, { positioning: [{ kind: 'who', text: 3 }] }, { positioning: 'card' },
+    { customerWords: [{ text: 'x', heard: 2 }] }, { proofShelf: [{ text: 'x', heard: 2 }] }
+  ];
+  bad.forEach(function (shelves) {
+    rejects(function () { s.shelves.save('ada', { base: null, shelves: shelves }); }, 400, 'bad_shelves');
+  });
+  assert.equal(s.shelves.read('ada').head, null, 'nothing was saved');
+});

@@ -45,6 +45,8 @@ var LOGIC_MODULES = {
   'src/piece-kinds.js': [],
   'src/strategy.js': [],
   'src/shelves.js': [],
+  'src/problem-log.js': [],
+  'src/positioning.js': [],
   'src/skim.js': [],
   'src/margin-notes.js': [],
   'src/show-words.js': [],

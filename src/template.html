@@ -1089,6 +1089,7 @@
             <select id="briefKind" class="wo-setting-textarea" aria-describedby="briefKindNote"></select>
             <p id="briefKindNote" class="wo-setting-note" aria-live="polite"></p>
           </div>
+          <button id="briefFromCardBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Start from your positioning card</button>
           <div class="wo-setting-stack">
             <label for="briefAudience">Who it’s for</label>
             <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
@@ -1140,6 +1141,8 @@
           <button id="ideasTabProof" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProof" data-ideas-tab="proof">Proof shelf</button>
           <button id="ideasTabWords" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasWords" data-ideas-tab="words">Customer words</button>
           <button id="ideasTabSwipe" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasSwipe" data-ideas-tab="swipe">Swipe file</button>
+          <button id="ideasTabProblems" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProblems" data-ideas-tab="problems">Problem log</button>
+          <button id="ideasTabPositioning" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasPositioning" data-ideas-tab="positioning">Positioning</button>
         </div>
         <div class="wo-modal-body wo-ideas-body">
           <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
@@ -1232,6 +1235,60 @@
             </form>
             <p id="swipeEmpty" class="wo-ideas-small">The swipe file is empty.</p>
             <ul id="swipeList" class="wo-shelf-list"></ul>
+          </section>
+          <!-- The problem log and positioning card (issue #147, TS3; src/problem-log.js, src/positioning.js): for every draft, like the shelves -->
+          <section id="ideasProblems" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabProblems" data-ideas-panel="problems">
+            <p>The problems people tell you about, across all your drafts, in their words. The one heard most, that hurts most and fits your work best comes first.</p>
+            <label for="problemsNotes">Paste notes from a call, an email or a survey</label>
+            <textarea id="problemsNotes" class="wo-setting-textarea" rows="3"></textarea>
+            <p class="wo-ideas-small">The notes are read here and not kept: only the problems you log.</p>
+            <ul id="problemsOffered" class="wo-shelf-list" aria-label="Customer words and recurring phrases not yet logged"></ul>
+            <p id="problemsOfferedNone" class="wo-ideas-small">Customer words you keep, and phrases that recur in pasted notes, show here to log.</p>
+            <form id="problemsForm" class="wo-shelf-form">
+              <label for="problemsText">The problem, in their words</label>
+              <textarea id="problemsText" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <label for="problemsWho">Who has it</label>
+              <input id="problemsWho" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
+              <label for="problemsHeard">Times you’ve heard it</label>
+              <input id="problemsHeard" class="wo-setting-textarea" type="number" min="1" max="999" step="1" inputmode="numeric" />
+              <label for="problemsPain">How painful</label>
+              <select id="problemsPain" class="wo-setting-textarea"></select>
+              <label for="problemsNow">What they do about it now</label>
+              <input id="problemsNow" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
+              <label for="problemsFit">Fit with your work</label>
+              <select id="problemsFit" class="wo-setting-textarea"></select>
+              <div class="wo-shelf-form-actions">
+                <button id="problemsSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Log it</button>
+                <button id="problemsCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+              </div>
+            </form>
+            <p id="problemsEmpty" class="wo-ideas-small">No problems logged yet.</p>
+            <ol id="problemsList" class="wo-shelf-list" aria-label="Problems, most worth working on first"></ol>
+          </section>
+          <section id="ideasPositioning" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabPositioning" data-ideas-panel="positioning">
+            <p>One card for your business, not this draft. A new brief can start from it, and a draft that uses a word you avoid, or drifts from the card, gets a question.</p>
+            <p id="positioningEmpty" class="wo-ideas-small">No card yet.</p>
+            <form id="positioningForm" class="wo-shelf-form">
+              <label for="positioningWho">Who you serve</label>
+              <input id="positioningWho" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+              <label for="positioningProblem">The problem you solve</label>
+              <textarea id="positioningProblem" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <label for="positioningDifferent">What you do differently</label>
+              <textarea id="positioningDifferent" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <fieldset class="wo-positioning-proofs">
+                <legend>Three proof points</legend>
+                <input id="positioningProof1" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="First proof point" />
+                <input id="positioningProof2" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="Second proof point" />
+                <input id="positioningProof3" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="Third proof point" />
+              </fieldset>
+              <label for="positioningUse">Words you use, with commas between</label>
+              <input id="positioningUse" class="wo-setting-textarea" type="text" autocomplete="off" />
+              <label for="positioningAvoid">Words you avoid, with commas between</label>
+              <input id="positioningAvoid" class="wo-setting-textarea" type="text" autocomplete="off" />
+              <div class="wo-shelf-form-actions">
+                <button id="positioningSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep the card</button>
+              </div>
+            </form>
           </section>
         </div>
       </div>

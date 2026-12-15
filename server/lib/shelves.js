@@ -2,7 +2,7 @@
 
 // The author's shelves (issue #42, CM12; docs/adr/0014): the proof shelf, customer words and the
 // swipe file, which the page keeps as settings, synced to a signed-in person's account as one
-// record. Sealed at rest (encryption.js) under the drafts keys, as the person's writing is, and
+// record, with the problem log and positioning card beside them (issue #147, TS3; docs/adr/0021). Sealed at rest (encryption.js) under the drafts keys, as the person's writing is, and
 // bound to its owner and version, so a sealed record moved to another person won't open. A save
 // names the version it was based on (null for the first): based on anything else it is a conflict,
 // which changes nothing and says what is current, and the page merges and saves again. Only the
@@ -11,9 +11,24 @@ var tokens = require('./tokens.js');
 var HttpError = require('./http.js').HttpError;
 var encryption = require('./encryption.js');
 
-var NAMES = ['proofShelf', 'customerWords', 'swipeFile'];
-// What a record on a shelf may hold: the page's { kind, text, source } and { text, note }.
-var FIELDS = ['kind', 'text', 'source', 'note'];
+// The three shelves, always in the record (a missing one empty), and the problem log and positioning
+// card (issue #147, TS3; docs/adr/0021), kept as they were when a save leaves them out, so a save
+// from an older page that knows only the shelves never empties them.
+var SHELVES = ['proofShelf', 'customerWords', 'swipeFile'];
+var KEPT_IF_LEFT_OUT = ['problemLog', 'positioning'];
+var NAMES = SHELVES.concat(KEPT_IF_LEFT_OUT);
+// What a record on each list may hold: the shelves' { kind, text, source } and { text, note }, a
+// problem's { text, who, heard, pain, now, fit } (heard a whole number) and the card's { kind, text }.
+var SHELF_FIELDS = ['kind', 'text', 'source', 'note'];
+var FIELDS = {
+  proofShelf: SHELF_FIELDS,
+  customerWords: SHELF_FIELDS,
+  swipeFile: SHELF_FIELDS,
+  problemLog: ['text', 'who', 'heard', 'pain', 'now', 'fit'],
+  positioning: ['kind', 'text']
+};
+var COUNTS = { heard: true };
+var COUNT_MAX = 100000;
 var ENTRIES_MAX = 100;
 var TEXT_MAX = 1000;
 var JSON_MAX = 1024 * 1024;
@@ -36,29 +51,51 @@ function isText(value) {
   return typeof value === 'string' && value.length <= TEXT_MAX;
 }
 
-/** A shelf's entry: a line of text, or a flat record of the known fields, each a line of text. */
-function isEntry(entry) {
-  if (!isObject(entry)) return isText(entry);
-  return Object.keys(entry).every(function (field) { return FIELDS.indexOf(field) !== -1 && isText(entry[field]); });
+function isCount(value) {
+  return Number.isInteger(value) && value >= 0 && value <= COUNT_MAX;
 }
 
-function isShelf(list) {
-  return list === undefined || (Array.isArray(list) && list.length <= ENTRIES_MAX && list.every(isEntry));
+function isValue(field, value) {
+  return COUNTS[field] ? isCount(value) : isText(value);
+}
+
+/** A list's entry: on a shelf, a line of text; or a flat record of the list's fields, each a line of text (or a count). */
+function isEntry(name, entry) {
+  if (!isObject(entry)) return SHELVES.indexOf(name) !== -1 && isText(entry);
+  return Object.keys(entry).every(function (field) { return FIELDS[name].indexOf(field) !== -1 && isValue(field, entry[field]); });
+}
+
+function isShelf(name, list) {
+  return list === undefined || (Array.isArray(list) && list.length <= ENTRIES_MAX && list.every(function (e) { return isEntry(name, e); }));
 }
 
 function badShelves() {
   return new HttpError(400, 'bad_shelves');
 }
 
-/** The three shelves of a save, checked: nothing else, each a list, a missing one empty; 1 MiB at most. */
+/** The lists of a save, checked: nothing else, each a list, a missing shelf empty; 1 MiB at most. */
 function shelvesOf(value) {
   if (!isObject(value)) throw badShelves();
   var known = Object.keys(value).every(function (name) { return NAMES.indexOf(name) !== -1; });
-  if (!known || !NAMES.every(function (name) { return isShelf(value[name]); })) throw badShelves();
+  if (!known || !NAMES.every(function (name) { return isShelf(name, value[name]); })) throw badShelves();
   var out = {};
-  NAMES.forEach(function (name) { out[name] = value[name] || []; });
-  if (Buffer.byteLength(JSON.stringify(out), 'utf8') > JSON_MAX) throw new HttpError(413, 'too_large');
-  return out;
+  SHELVES.forEach(function (name) { out[name] = value[name] || []; });
+  KEPT_IF_LEFT_OUT.forEach(function (name) { if (value[name]) out[name] = value[name]; });
+  return sized(out);
+}
+
+function sized(record) {
+  if (Buffer.byteLength(JSON.stringify(record), 'utf8') > JSON_MAX) throw new HttpError(413, 'too_large');
+  return record;
+}
+
+/** The lists to keep: the save's, with the problem log and card it left out taken from the current record. */
+function withKept(shelves, current) {
+  var out = Object.assign({}, shelves);
+  KEPT_IF_LEFT_OUT.forEach(function (name) {
+    if (!(name in out) && current && current[name]) out[name] = current[name];
+  });
+  return sized(out);
 }
 
 function sealedOf(row) {
@@ -76,12 +113,16 @@ function createShelves(options) {
   var q = {};
   Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
 
+  function open(userId, row) {
+    return JSON.parse(sealer.open(sealedOf(row), context(userId, row.head)));
+  }
+
   return {
     /** A person's shelves and their version ({ shelves, head, updatedAt }); all null when none is saved. */
     read: function (userId) {
       var row = q.read.get(userId);
       if (!row) return { shelves: null, head: null, updatedAt: null };
-      return { shelves: JSON.parse(sealer.open(sealedOf(row), context(userId, row.head))), head: row.head, updatedAt: row.updated_at };
+      return { shelves: open(userId, row), head: row.head, updatedAt: row.updated_at };
     },
     /** Saves `shelves` on version `base`: { conflict, head, updatedAt }, the new version or, on a conflict, the current one. */
     save: function (userId, request) {
@@ -89,11 +130,13 @@ function createShelves(options) {
       if (value.base !== null && typeof value.base !== 'string') throw new HttpError(400, 'base_required');
       var shelves = shelvesOf(value.shelves);
       return db.transaction(function () {
-        var current = q.read.get(userId) || { head: null, updated_at: null };
+        var row = q.read.get(userId);
+        var current = row || { head: null, updated_at: null };
         if (value.base !== current.head) return { conflict: true, head: current.head, updatedAt: current.updated_at };
+        var kept = withKept(shelves, row && open(userId, row));
         var head = tokens.randomToken(16);
         var now = clock();
-        var sealed = sealer.seal(JSON.stringify(shelves), context(userId, head));
+        var sealed = sealer.seal(JSON.stringify(kept), context(userId, head));
         q.save.run(userId, head, now, sealed.scheme, sealed.keyId, sealed.body);
         return { conflict: false, head: head, updatedAt: now };
       });

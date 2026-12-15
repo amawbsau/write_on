@@ -616,6 +616,19 @@ test('a paragraph’s signs of bad strategy are one card, and a phrase-list card
   assert.match(Lab.legend(['badStrategy'])[0].text, /^Bad strategy \(after Rumelt\): /);
 });
 
+test('a paragraph’s positioning questions are one card, and a phrase-list card on the same words gives way (issue #147, TS3)', function () {
+  var found = [
+    { kind: 'positioning', blockId: 'p1', words: 'eco', question: 'Your positioning card says to avoid “eco”.' },
+    { kind: 'positioning', blockId: 'p1', words: 'cutting-edge', question: 'Your positioning card says to avoid “cutting-edge”.' }
+  ];
+  var phrase = { kind: 'phrase', list: 'cliches', blockId: 'p1', index: 30, words: 'cutting-edge', question: 'A cliché.' };
+  var list = Lab.worthALook(Lab.collect({ positioning: found, phrases: [phrase] }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.description; }), [
+    'positioning:positioning:Your positioning card says to avoid “eco”. Your positioning card says to avoid “cutting-edge”.'
+  ]);
+  assert.match(Lab.legend(['positioning'])[0].text, /^Positioning: /);
+});
+
 // DR4 (issue #21): a card's ¶ counts only text paragraphs and list items (Preflight.numbered),
 // while the cards keep the page's order, a heading's finding among them.
 test('a card\'s ¶ number skips the title and headings, and the cards keep the page\'s order', function () {

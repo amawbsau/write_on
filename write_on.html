@@ -4779,6 +4779,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-stick: #4f6a2a;
   --wo-lens-opening: #5a4ab0;
   --wo-lens-badStrategy: #7a3e1d;
+  --wo-lens-positioning: #2f5f8a;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -4809,6 +4810,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
   --wo-lens-stick: #a6cf7a;
   --wo-lens-opening: #a69cf0;
   --wo-lens-badStrategy: #e8a77f;
+  --wo-lens-positioning: #8fb8e0;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -4838,6 +4840,7 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 .wo-lens-stick { --wo-lens: var(--wo-lens-stick); }
 .wo-lens-opening { --wo-lens: var(--wo-lens-opening); }
 .wo-lens-badStrategy { --wo-lens: var(--wo-lens-badStrategy); }
+.wo-lens-positioning { --wo-lens: var(--wo-lens-positioning); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
@@ -8857,17 +8860,39 @@ html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midn
 }
 
 .wo-shelf-form label,
-#ideasWords > label {
+.wo-positioning-proofs legend,
+#ideasWords > label,
+#ideasProblems > label {
   font-weight: 600;
 }
 
 .wo-shelf-form textarea,
 .wo-shelf-form input,
 .wo-shelf-form select,
-#wordsNotes {
+#wordsNotes,
+#problemsNotes {
   width: 100%;
   box-sizing: border-box;
   min-width: 0;
+}
+
+/* The positioning card's three proof points (issue #147, TS3): one field under another, no box. */
+.wo-positioning-proofs {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.wo-positioning-proofs legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+#briefFromCardBtn {
+  justify-self: start;
 }
 
 .wo-shelf-form-actions {
@@ -10638,6 +10663,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             <select id="briefKind" class="wo-setting-textarea" aria-describedby="briefKindNote"></select>
             <p id="briefKindNote" class="wo-setting-note" aria-live="polite"></p>
           </div>
+          <button id="briefFromCardBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Start from your positioning card</button>
           <div class="wo-setting-stack">
             <label for="briefAudience">Who it’s for</label>
             <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
@@ -10689,6 +10715,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
           <button id="ideasTabProof" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProof" data-ideas-tab="proof">Proof shelf</button>
           <button id="ideasTabWords" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasWords" data-ideas-tab="words">Customer words</button>
           <button id="ideasTabSwipe" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasSwipe" data-ideas-tab="swipe">Swipe file</button>
+          <button id="ideasTabProblems" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProblems" data-ideas-tab="problems">Problem log</button>
+          <button id="ideasTabPositioning" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasPositioning" data-ideas-tab="positioning">Positioning</button>
         </div>
         <div class="wo-modal-body wo-ideas-body">
           <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
@@ -10781,6 +10809,60 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             </form>
             <p id="swipeEmpty" class="wo-ideas-small">The swipe file is empty.</p>
             <ul id="swipeList" class="wo-shelf-list"></ul>
+          </section>
+          <!-- The problem log and positioning card (issue #147, TS3; src/problem-log.js, src/positioning.js): for every draft, like the shelves -->
+          <section id="ideasProblems" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabProblems" data-ideas-panel="problems">
+            <p>The problems people tell you about, across all your drafts, in their words. The one heard most, that hurts most and fits your work best comes first.</p>
+            <label for="problemsNotes">Paste notes from a call, an email or a survey</label>
+            <textarea id="problemsNotes" class="wo-setting-textarea" rows="3"></textarea>
+            <p class="wo-ideas-small">The notes are read here and not kept: only the problems you log.</p>
+            <ul id="problemsOffered" class="wo-shelf-list" aria-label="Customer words and recurring phrases not yet logged"></ul>
+            <p id="problemsOfferedNone" class="wo-ideas-small">Customer words you keep, and phrases that recur in pasted notes, show here to log.</p>
+            <form id="problemsForm" class="wo-shelf-form">
+              <label for="problemsText">The problem, in their words</label>
+              <textarea id="problemsText" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <label for="problemsWho">Who has it</label>
+              <input id="problemsWho" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
+              <label for="problemsHeard">Times you’ve heard it</label>
+              <input id="problemsHeard" class="wo-setting-textarea" type="number" min="1" max="999" step="1" inputmode="numeric" />
+              <label for="problemsPain">How painful</label>
+              <select id="problemsPain" class="wo-setting-textarea"></select>
+              <label for="problemsNow">What they do about it now</label>
+              <input id="problemsNow" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
+              <label for="problemsFit">Fit with your work</label>
+              <select id="problemsFit" class="wo-setting-textarea"></select>
+              <div class="wo-shelf-form-actions">
+                <button id="problemsSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Log it</button>
+                <button id="problemsCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+              </div>
+            </form>
+            <p id="problemsEmpty" class="wo-ideas-small">No problems logged yet.</p>
+            <ol id="problemsList" class="wo-shelf-list" aria-label="Problems, most worth working on first"></ol>
+          </section>
+          <section id="ideasPositioning" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabPositioning" data-ideas-panel="positioning">
+            <p>One card for your business, not this draft. A new brief can start from it, and a draft that uses a word you avoid, or drifts from the card, gets a question.</p>
+            <p id="positioningEmpty" class="wo-ideas-small">No card yet.</p>
+            <form id="positioningForm" class="wo-shelf-form">
+              <label for="positioningWho">Who you serve</label>
+              <input id="positioningWho" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
+              <label for="positioningProblem">The problem you solve</label>
+              <textarea id="positioningProblem" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <label for="positioningDifferent">What you do differently</label>
+              <textarea id="positioningDifferent" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
+              <fieldset class="wo-positioning-proofs">
+                <legend>Three proof points</legend>
+                <input id="positioningProof1" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="First proof point" />
+                <input id="positioningProof2" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="Second proof point" />
+                <input id="positioningProof3" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="Third proof point" />
+              </fieldset>
+              <label for="positioningUse">Words you use, with commas between</label>
+              <input id="positioningUse" class="wo-setting-textarea" type="text" autocomplete="off" />
+              <label for="positioningAvoid">Words you avoid, with commas between</label>
+              <input id="positioningAvoid" class="wo-setting-textarea" type="text" autocomplete="off" />
+              <div class="wo-shelf-form-actions">
+                <button id="positioningSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep the card</button>
+              </div>
+            </form>
           </section>
         </div>
       </div>
@@ -24506,35 +24588,36 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /**
    * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
    * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at, whether the sceptic reads it as a plan, and the line shown under the picker.
+   * opens at, whether the sceptic reads it as a plan, whether it speaks for the business (so the
+   * positioning card's lens reads it, #147 TS3), and the line shown under the picker.
    */
   var KINDS = [
     {
       id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false,
+      frameworks: ['pas', 'aida', 'bab'], deck: 'marketing', plan: false, positioning: true,
       note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
     },
     {
       id: 'proposal', label: 'Proposal or bid', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true,
+      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true, positioning: true,
       note: 'Checks for this kind: claims and proof, jargon and a call to action; the sceptic reads it as a plan.'
     },
     {
       id: 'problem', label: 'Problem statement', fields: PLAN_FIELDS,
       labels: { problem: 'The problem, in the words of those who have it', proof: 'How you know' },
-      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false,
+      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false, positioning: false,
       note: 'Checks for this kind: claims, jargon and point first. No call to action, no “so what?”.'
     },
     {
       id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
       labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true,
+      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false,
       note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
     },
     {
       id: 'decision', label: 'Decision memo', fields: PLAN_FIELDS,
       labels: { problem: 'The decision to make', oneThing: 'The recommendation', proof: 'Evidence' },
-      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true,
+      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false,
       note: 'Checks for this kind: claims, jargon and point first. No call to action; the sceptic reads it as a plan.'
     }
   ];
@@ -24542,7 +24625,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** No kind chosen: every field, lens and scaffold as before kinds existed. */
   var NONE = {
     id: '', label: 'Not set', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, note: ''
+    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, positioning: true, note: ''
   };
 
   function isRecord(value) {
@@ -24620,6 +24703,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return find(id).deck;
   }
 
+  /** Whether the positioning card's lens reads this kind (#147 TS3): a piece that speaks for the business, or one with no kind. */
+  function checksPositioning(id) {
+    return find(id).positioning;
+  }
+
   /** The kind's name for an AI prompt when the sceptic should read it as a plan, else ''. */
   function planName(id) {
     var k = find(id);
@@ -24639,7 +24727,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     addsLens: addsLens,
     offersFramework: offersFramework,
     deck: deck,
-    planName: planName
+    planName: planName,
+    checksPositioning: checksPositioning
   };
 
   root.WriteOnPieceKinds = WriteOnPieceKinds;
@@ -25030,6 +25119,355 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   root.WriteOnShelves = api;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On problem log
+ * Thinking and strategy (issue #147, slice TS3, option P1; docs/adr/0021): one list, across every
+ * draft, of the problems people tell the author about: each in the client's own words, who has it,
+ * how often the author hears it, how painful it is, what they do about it now and how well it fits
+ * the author's work. Ranked by how often × how painful × fit, so the problem worth writing about
+ * comes first. Fed from customer words (src/shelves.js) and phrases recurring in pasted notes, by
+ * the author's choice (the notes themselves are never kept). Kept on the device as the setting
+ * `problemLog`, and synced with a signed-in author's account with the shelves (src/shelf-sync.js).
+ * Pure: src/app.js draws the log and stores what the author keeps.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_ENTRIES = 100;
+  var MAX_TEXT = 400;
+  var MAX_LINE = 120;
+  var MAX_HEARD = 999;
+
+  var PAINS = [
+    { id: 'nuisance', label: 'A nuisance', weight: 1 },
+    { id: 'costly', label: 'Costly', weight: 2 },
+    { id: 'severe', label: 'Severe', weight: 3 }
+  ];
+
+  var FITS = [
+    { id: 'fits', label: 'Fits your work', weight: 2 },
+    { id: 'partly', label: 'Partly fits', weight: 1 },
+    { id: 'no', label: 'Doesn’t fit your work', weight: 0 }
+  ];
+
+  var DEFAULT_PAIN = 'costly';
+  var DEFAULT_FIT = 'fits';
+
+  function clip(value, max) {
+    return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+  }
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function find(choices, id) {
+    return choices.filter(function (c) { return c.id === id; })[0];
+  }
+
+  function choiceOf(choices, id, fallback) {
+    return find(choices, id) ? id : fallback;
+  }
+
+  function heardOf(value) {
+    var n = Math.floor(Number(value));
+    if (!isFinite(n) || n < 1) return 1;
+    return Math.min(n, MAX_HEARD);
+  }
+
+  /** A problem as the log keeps it, or null when it has no words. */
+  function entry(item) {
+    if (!isRecord(item)) return null;
+    var text = clip(item.text, MAX_TEXT);
+    if (!text) return null;
+    return {
+      text: text,
+      who: clip(item.who, MAX_LINE),
+      heard: heardOf(item.heard),
+      pain: choiceOf(PAINS, item.pain, DEFAULT_PAIN),
+      now: clip(item.now, MAX_LINE),
+      fit: choiceOf(FITS, item.fit, DEFAULT_FIT)
+    };
+  }
+
+  function keyOf(text) {
+    return String(text).toLowerCase();
+  }
+
+  /** The log, tidied: each problem once by its words, whatever their case, a hundred at most. */
+  function list(value) {
+    var seen = {};
+    var out = [];
+    (Array.isArray(value) ? value : []).forEach(function (item) {
+      var e = entry(item);
+      if (!e || out.length >= MAX_ENTRIES || seen[keyOf(e.text)]) return;
+      seen[keyOf(e.text)] = true;
+      out.push(e);
+    });
+    return out;
+  }
+
+  /** How often × how painful × how well it fits. */
+  function score(e) {
+    return e.heard * find(PAINS, e.pain).weight * find(FITS, e.fit).weight;
+  }
+
+  /** The log ranked, highest score first, ties in the log's order: [{ entry, index, score }]. */
+  function ranked(value) {
+    return list(value).map(function (e, index) { return { entry: e, index: index, score: score(e) }; })
+      .sort(function (a, b) { return b.score - a.score || a.index - b.index; });
+  }
+
+  function heardLine(n) {
+    return n === 1 ? 'heard once' : 'heard ' + n + '×';
+  }
+
+  /** One line under the problem's words: how often, how painful, the fit, who, and what they do now. */
+  function line(e) {
+    var pain = find(PAINS, e.pain).label;
+    return [
+      heardLine(e.heard),
+      pain.charAt(0).toLowerCase() + pain.slice(1),
+      find(FITS, e.fit).label.toLowerCase(),
+      e.who,
+      e.now ? 'now: ' + e.now : ''
+    ].filter(Boolean).join(' · ');
+  }
+
+  /** The log with the problem at `index` heard once more (a copy). */
+  function heardAgain(value, index) {
+    return (Array.isArray(value) ? value : []).map(function (e, i) {
+      return i === index ? Object.assign({}, e, { heard: Math.min(e.heard + 1, MAX_HEARD) }) : e;
+    });
+  }
+
+  /** The phrases (customer words, or recurring in pasted notes) not yet in the log, each once. */
+  function notLogged(value, phrases) {
+    var seen = {};
+    (Array.isArray(value) ? value : []).forEach(function (e) { seen[keyOf(e.text)] = true; });
+    return (phrases || []).filter(function (p) {
+      var key = keyOf(p);
+      if (!p || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+  }
+
+  var WriteOnProblemLog = {
+    MAX_ENTRIES: MAX_ENTRIES,
+    MAX_TEXT: MAX_TEXT,
+    MAX_LINE: MAX_LINE,
+    PAINS: PAINS.map(function (p) { return { id: p.id, label: p.label }; }),
+    FITS: FITS.map(function (f) { return { id: f.id, label: f.label }; }),
+    entry: entry,
+    list: list,
+    score: score,
+    ranked: ranked,
+    line: line,
+    heardAgain: heardAgain,
+    notLogged: notLogged
+  };
+
+  root.WriteOnProblemLog = WriteOnProblemLog;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnProblemLog;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On positioning card
+ * Thinking and strategy (issue #147, slice TS3, option M1; docs/adr/0021): one card for the
+ * business, not the draft: who you serve, the problem you solve, what you do differently, three
+ * proof points, and the words you use and avoid. Kept on the device as the setting `positioning`,
+ * a list of { kind, text } (so it syncs with a signed-in author's account as the shelves do,
+ * src/shelf-sync.js, an entry known by its kind and text). A new brief can start from it (only its
+ * blank fields are filled); a draft with the checks on that uses a word the card avoids, or drifts
+ * from it (uses none of its words and doesn't name who it serves), gets a quiet question. Nothing
+ * is rewritten. Pure: src/app.js draws the card and stores what the author keeps.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_TEXT = 400;
+  var MAX_WORD = 60;
+  var MAX_WORDS = 20;
+  var MAX_PROOFS = 3;
+
+  /** The kinds of entry, and how many of each a card keeps. */
+  var KINDS = { who: 1, problem: 1, different: 1, proof: MAX_PROOFS, use: MAX_WORDS, avoid: MAX_WORDS };
+  var ORDER = ['who', 'problem', 'different', 'proof', 'use', 'avoid'];
+
+  /** The fewest words a piece needs before it is asked whether it has drifted from the card. */
+  var DRIFT_WORDS = 40;
+
+  function clip(value, max) {
+    return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+  }
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function has(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function entryOf(item) {
+    if (!isRecord(item) || !has(KINDS, item.kind)) return null;
+    var text = clip(item.text, KINDS[item.kind] === MAX_WORDS ? MAX_WORD : MAX_TEXT);
+    return text ? { kind: item.kind, text: text } : null;
+  }
+
+  /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
+  function list(value) {
+    var seen = {};
+    var counts = {};
+    var out = [];
+    (Array.isArray(value) ? value : []).forEach(function (item) {
+      var e = entryOf(item);
+      if (!e) return;
+      var key = e.kind + '\n' + e.text.toLowerCase();
+      var n = counts[e.kind] || 0;
+      if (seen[key] || n >= KINDS[e.kind]) return;
+      seen[key] = true;
+      counts[e.kind] = n + 1;
+      out.push(e);
+    });
+    return out;
+  }
+
+  function texts(stored, kind) {
+    return stored.filter(function (e) { return e.kind === kind; }).map(function (e) { return e.text; });
+  }
+
+  /** The card for the form: { who, problem, different, proofs, use, avoid }. */
+  function card(value) {
+    var stored = list(value);
+    return {
+      who: texts(stored, 'who')[0] || '',
+      problem: texts(stored, 'problem')[0] || '',
+      different: texts(stored, 'different')[0] || '',
+      proofs: texts(stored, 'proof'),
+      use: texts(stored, 'use'),
+      avoid: texts(stored, 'avoid')
+    };
+  }
+
+  function many(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  /** The form's card as the stored list, blanks left out. */
+  function fromCard(value) {
+    var c = isRecord(value) ? value : {};
+    var parts = { who: [c.who], problem: [c.problem], different: [c.different], proof: many(c.proofs), use: many(c.use), avoid: many(c.avoid) };
+    var out = [];
+    ORDER.forEach(function (kind) {
+      parts[kind].forEach(function (text) { out.push({ kind: kind, text: text }); });
+    });
+    return list(out);
+  }
+
+  /** Words typed with commas or semicolons between them, one each. */
+  function words(value) {
+    return String(value || '').split(/[,;]/).map(function (w) { return clip(w, MAX_WORD); }).filter(Boolean);
+  }
+
+  function isEmpty(value) {
+    return list(value).length === 0;
+  }
+
+  /** The brief's blank fields filled from the card: who (as the reader in your words), the problem, the difference, the proof. */
+  function briefFrom(value, brief) {
+    var c = card(value);
+    var out = Object.assign({}, brief || {});
+    function fill(field, text) {
+      if (text && !out[field]) out[field] = text;
+    }
+    if (c.who && !out.audience && !out.audienceOwn) {
+      out.audience = 'own';
+      out.audienceOwn = c.who;
+    }
+    fill('problem', c.problem);
+    fill('oneThing', c.different);
+    fill('proof', c.proofs.join('; '));
+    return out;
+  }
+
+  function escape(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** A word or phrase as a whole-word pattern, whatever its case. */
+  function pattern(word) {
+    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + escape(word) + ')(?![\\p{L}\\p{N}])', 'iu');
+  }
+
+  function avoidFound(paragraphs, avoid) {
+    var out = [];
+    paragraphs.forEach(function (p) {
+      avoid.forEach(function (word) {
+        var m = pattern(word).exec(p.text);
+        if (!m) return;
+        out.push({
+          kind: 'positioning', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
+          question: 'Your positioning card says to avoid “' + word.toLowerCase() + '”. What would you say instead, in words you do use?'
+        });
+      });
+    });
+    return out;
+  }
+
+  function wordCount(text) {
+    return (text.match(/\S+/g) || []).length;
+  }
+
+  function drift(paragraphs, c) {
+    if (!c.use.length) return [];
+    var all = paragraphs.map(function (p) { return p.text; }).join('\n');
+    if (wordCount(all) < DRIFT_WORDS) return [];
+    var said = c.use.concat(c.who ? [c.who] : []).some(function (w) { return pattern(w).test(all); });
+    if (said) return [];
+    return [{
+      kind: 'positioning', blockId: paragraphs[0].id, index: 0, words: '',
+      question: 'Nothing here uses your positioning card’s words (' + c.use.join(', ') + ') or says who you serve. ' +
+        'Has it drifted from what you do differently, or is it for someone else?'
+    }];
+  }
+
+  /**
+   * The questions for paragraphs ({ id, text }, headings left out) against the card: each word it
+   * avoids, once a paragraph, at its place; and, for a piece of 40 words or more that uses none of
+   * its words and doesn't name who it serves, one at the first paragraph. Each { kind:
+   * 'positioning', blockId, index, words, question }.
+   */
+  function check(paragraphs, value) {
+    var c = card(value);
+    var list = (paragraphs || []).filter(function (p) { return p && /\S/.test(p.text); });
+    if (!list.length) return [];
+    return avoidFound(list, c.avoid).concat(drift(list, c));
+  }
+
+  var WriteOnPositioning = {
+    KINDS: ORDER,
+    MAX_PROOFS: MAX_PROOFS,
+    list: list,
+    card: card,
+    fromCard: fromCard,
+    words: words,
+    isEmpty: isEmpty,
+    briefFrom: briefFrom,
+    check: check
+  };
+
+  root.WriteOnPositioning = WriteOnPositioning;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPositioning;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -26747,6 +27185,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       remedy: REMEDIES.show,
       describe: function (f) { return f.questions.join(' '); }
     },
+    positioning: {
+      rank: 2,
+      remedy: REMEDIES.show,
+      grouped: true,
+      describe: function (f) { return f.questions.join(' '); }
+    },
     badStrategy: {
       rank: 1,
       remedy: REMEDIES.show,
@@ -26852,6 +27296,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
     { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
     { id: 'badStrategy', legend: 'Bad strategy (after Rumelt): a goal as a strategy, fluff, no diagnosis, aims with no choice, actions that don’t follow' },
+    { id: 'positioning', legend: 'Positioning: a word your positioning card avoids, or a piece that drifts from it' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -26961,6 +27406,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { lens: 'badStrategy', kind: 'badStrategy', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
   }
 
+  /** A word the positioning card avoids, or a piece that drifts from it (WriteOnPositioning.check, #147 TS3). */
+  function fromPositioning(p) {
+    return { lens: 'positioning', kind: 'positioning', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
+  }
+
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -27014,7 +27464,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
    * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the
    * signs of bad strategy (WriteOnStrategy.check, #147 TS1: one card a paragraph; a phrase-list card
-   * on the same words gives way) and the rhythm view's repeated openers
+   * on the same words gives way) and the positioning card's questions (WriteOnPositioning.check,
+   * #147 TS3: one card a paragraph; a phrase-list card on the same words gives way) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -27035,7 +27486,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var vague = each(lenses, 'vague', fromVague);
     var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
     var strategy = each(lenses, 'badStrategy', fromBadStrategy);
-    var said = lab.concat(style, claims, vague, buzzwords, strategy);
+    var positioning = each(lenses, 'positioning', fromPositioning);
+    var said = lab.concat(style, claims, vague, buzzwords, strategy, positioning);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
@@ -27043,7 +27495,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
       each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
-      each(lenses, 'opening', fromOpening), strategy, each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'opening', fromOpening), strategy, positioning, each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
@@ -30059,8 +30511,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 /*
  * Write_On Shelf Sync
  * The proof shelf, customer words and swipe file synced with a signed-in author's account on the
- * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js). Only these
- * three lists leave the device, never the rest of the settings: the AI switches (aiSendShelves),
+ * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js), and with them
+ * the problem log and positioning card (issue #147, TS3; docs/adr/0021). Only these five lists
+ * leave the device, never the rest of the settings: the AI switches (aiSendShelves),
  * keys, the glossary and pasted notes stay here. The account keeps one record, saved on the version
  * it was read at; the book (src/sync.js's, under `shelves`) keeps the version and the lists last
  * synced, so a three-way merge can tell an entry added on one side from one deleted on the other.
@@ -30071,11 +30524,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   var ROUTE = '/api/shelves';
-  var NAMES = ['proofShelf', 'customerWords', 'swipeFile'];
+  // The three shelves (CM12), and the problem log and positioning card (#147 TS3, docs/adr/0021).
+  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning'];
   // A save that meets another device's save reads, merges and saves once more; then the next pass.
   var TRIES = 2;
 
-  /** The three shelves of `settings`, copied: a list that isn't one is empty. */
+  /** The lists of `settings` that sync, copied: a list that isn't one is empty. */
   function pick(settings) {
     var own = settings || {};
     var out = {};
@@ -30088,15 +30542,22 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
   }
 
+  /** The positioning card's entry is known by its kind too (src/positioning.js): a word may be both used and avoided. */
+  function kindKeyOf(entry) {
+    return String((entry && entry.kind) || '') + '\n' + keyOf(entry);
+  }
+
+  var KEYS = { positioning: kindKeyOf };
+
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
-  function byKey(list) {
+  function byKey(list, key) {
     var out = {};
     list.forEach(function (entry) {
-      var key = keyOf(entry);
-      if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = entry;
+      var k = key(entry);
+      if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = entry;
     });
     return out;
   }
@@ -30106,36 +30567,37 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** Kept from a side that has an entry the other hasn't: added there, or changed there since. */
-  function keptAlone(entry, base) {
-    var key = keyOf(entry);
-    return !has(base, key) || !same(entry, base[key]);
+  function keptAlone(entry, base, key) {
+    var k = key(entry);
+    return !has(base, k) || !same(entry, base[k]);
   }
 
   /** One shelf merged: the other side's additions first, then this side's list in its order. */
-  function mergeList(baseList, mineList, theirsList) {
-    var base = byKey(baseList);
-    var mine = byKey(mineList);
-    var theirs = byKey(theirsList);
-    var out = theirsList.filter(function (entry) { return !has(mine, keyOf(entry)) && keptAlone(entry, base); });
+  function mergeList(baseList, mineList, theirsList, keyFn) {
+    var key = keyFn || keyOf;
+    var base = byKey(baseList, key);
+    var mine = byKey(mineList, key);
+    var theirs = byKey(theirsList, key);
+    var out = theirsList.filter(function (entry) { return !has(mine, key(entry)) && keptAlone(entry, base, key); });
     mineList.forEach(function (entry) {
-      var key = keyOf(entry);
-      if (!has(theirs, key)) {
-        if (keptAlone(entry, base)) out.push(entry);
+      var k = key(entry);
+      if (!has(theirs, k)) {
+        if (keptAlone(entry, base, key)) out.push(entry);
         return;
       }
-      var unchangedHere = has(base, key) && same(entry, base[key]);
-      out.push(unchangedHere ? theirs[key] : entry);
+      var unchangedHere = has(base, k) && same(entry, base[k]);
+      out.push(unchangedHere ? theirs[k] : entry);
     });
     return out;
   }
 
-  /** The three shelves merged against what was last synced (`base`; null for nothing yet). */
+  /** The lists merged against what was last synced (`base`; null for nothing yet). */
   function merge(base, mine, theirs) {
     var b = pick(base);
     var m = pick(mine);
     var t = pick(theirs);
     var out = {};
-    NAMES.forEach(function (name) { out[name] = mergeList(b[name], m[name], t[name]); });
+    NAMES.forEach(function (name) { out[name] = mergeList(b[name], m[name], t[name], KEYS[name]); });
     return out;
   }
 
@@ -32858,6 +33320,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var ChannelPreview = globalThis.WriteOnChannelPreview;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Shelves = globalThis.WriteOnShelves;
+  var ProblemLog = globalThis.WriteOnProblemLog;
+  var Positioning = globalThis.WriteOnPositioning;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var Repeats = globalThis.WriteOnRepeats;
@@ -32966,6 +33430,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       proofShelf: [],
       customerWords: [],
       swipeFile: [],
+      // The problem log and positioning card (issue #147, TS3; src/problem-log.js, src/positioning.js):
+      // for every draft, kept here and synced with an account like the shelves (ADR 0021).
+      problemLog: [],
+      positioning: [],
       // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
       readAloudVoice: '',
       // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
@@ -33442,6 +33910,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     state.settings.proofShelf = Shelves.proofShelf(state.settings.proofShelf);
     state.settings.customerWords = Shelves.customerWords(state.settings.customerWords);
     state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
+    state.settings.problemLog = ProblemLog.list(state.settings.problemLog);
+    state.settings.positioning = Positioning.list(state.settings.positioning);
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
@@ -41581,13 +42051,20 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /**
    * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
-   * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt).
+   * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt). A kind
+   * that speaks for the business, with a positioning card kept, gets the positioning lens (TS3).
    */
   function kindLenses(lenses, doc, headings) {
     var kind = draftKind(doc);
     var out = PieceKinds.lenses(kind, lenses);
     if (PieceKinds.addsLens(kind, 'badStrategy')) {
       out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
+    }
+    var card = state.settings.positioning;
+    if (PieceKinds.checksPositioning(kind) && !Positioning.isEmpty(card)) {
+      out.positioning = craftLensReport('positioning ' + headings + ' ' + JSON.stringify(card), doc, function () {
+        return Positioning.check(bodyParagraphs(doc), card);
+      });
     }
     return out;
   }
@@ -42392,6 +42869,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
     el('briefChecksToggle').checked = Brief.checksOn(meta);
     el('briefKind').value = PieceKinds.kindOf(meta);
+    el('briefFromCardBtn').classList.toggle('wo-hidden', Positioning.isEmpty(state.settings.positioning));
     syncBriefAudienceOwn();
     syncBriefKind();
     openAccessibleModal('briefModal', trigger);
@@ -42440,6 +42918,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     refreshSkimIfShown();
   }
 
+  /** Start the brief from the positioning card (#147 TS3): only its blank fields are filled. */
+  function briefFromCard() {
+    var brief = Positioning.briefFrom(state.settings.positioning, readBriefForm());
+    briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
+    onBriefEdited();
+    showToast('Blank fields filled from your positioning card');
+  }
+
   function fillBriefChoices(select, list) {
     [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
       var opt = document.createElement('option');
@@ -42459,6 +42945,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('briefForm').addEventListener('input', onBriefEdited);
     el('briefForm').addEventListener('change', onBriefEdited);
     el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
+    el('briefFromCardBtn').addEventListener('click', briefFromCard);
     el('labClearWritingToggle').addEventListener('change', function () {
       onChecksSwitched(el('labClearWritingToggle').checked);
     });
@@ -42511,7 +42998,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
     var render = {
       cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder,
-      proof: renderShelf, words: renderWords, swipe: renderShelf
+      proof: renderShelf, words: renderWords, swipe: renderShelf, problems: renderProblems, positioning: renderPositioning
     };
     render[ideas.tab]();
   }
@@ -42749,11 +43236,40 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       more: function (e) {
         return ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
       }
+    },
+    // The problem log (issue #147, TS3, P1; src/problem-log.js): shown ranked, how often × how painful × fit.
+    problems: {
+      setting: 'problemLog', kept: ProblemLog.list, add: 'Log it', first: 'problemsText',
+      blank: { text: '', who: '', heard: 1, pain: 'costly', now: '', fit: 'fits' },
+      read: function () {
+        var out = {};
+        PROBLEM_FIELDS.forEach(function (f) { out[f] = el(problemFieldId(f)).value; });
+        return out;
+      },
+      fill: function (e) {
+        PROBLEM_FIELDS.forEach(function (f) { el(problemFieldId(f)).value = String(e[f]); });
+      },
+      text: function (e) { return e.text; },
+      line: ProblemLog.line,
+      order: function (list) { return ProblemLog.ranked(list); },
+      more: function (e, index) {
+        var btn = ideaButton('Heard again', 'wo-btn-ghost wo-btn-xs', function () {
+          setShelf('problems', ProblemLog.heardAgain(state.settings.problemLog, index));
+        });
+        btn.setAttribute('aria-label', 'Heard “' + e.text + '” again');
+        return btn;
+      }
     }
   };
 
+  var PROBLEM_FIELDS = ['text', 'who', 'heard', 'pain', 'now', 'fit'];
+
+  function problemFieldId(field) {
+    return 'problems' + field.charAt(0).toUpperCase() + field.slice(1);
+  }
+
   // The entry each shelf's form is editing, by its index; -1 while it adds a new one.
-  var shelfEditing = { proof: -1, words: -1, swipe: -1 };
+  var shelfEditing = { proof: -1, words: -1, swipe: -1, problems: -1 };
 
   /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
   function setShelf(name, list) {
@@ -42799,16 +43315,22 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       setShelf(name, Shelves.withoutEntry(state.settings[shelf.setting], index));
     });
     del.setAttribute('aria-label', 'Delete “' + shelf.text(entry) + '”');
-    [edit, del].concat(shelf.more ? [shelf.more(entry)] : []).forEach(function (b) { acts.appendChild(b); });
+    [edit, del].concat(shelf.more ? [shelf.more(entry, index)] : []).forEach(function (b) { acts.appendChild(b); });
     li.appendChild(acts);
     return li;
+  }
+
+  /** A shelf's entries in its order (the problem log ranked), each with its place in the stored list. */
+  function shelfRows(name, list) {
+    if (SHELVES[name].order) return SHELVES[name].order(list);
+    return list.map(function (entry, index) { return { entry: entry, index: index }; });
   }
 
   function renderShelfList(name) {
     var list = state.settings[SHELVES[name].setting];
     var holder = el(name + 'List');
     holder.innerHTML = '';
-    list.forEach(function (entry, i) { holder.appendChild(shelfItem(name, entry, i)); });
+    shelfRows(name, list).forEach(function (r) { holder.appendChild(shelfItem(name, r.entry, r.index)); });
     el(name + 'Empty').classList.toggle('wo-hidden', list.length > 0);
   }
 
@@ -42845,6 +43367,101 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
   }
 
+  /* --------------------------------------------------------------------------
+   * The problem log and the positioning card (issue #147, TS3; src/problem-log.js,
+   * src/positioning.js; ADR 0021): two more tabs in the idea tools, for every draft, kept on this
+   * device as settings and, signed in on the hosted app, synced with the author's account with the
+   * shelves. The log is fed from customer words and from phrases recurring in pasted notes, only
+   * when the author logs one (the notes aren't kept); a new brief can start from the card; a draft
+   * with the checks on gets the positioning lens.
+   * ------------------------------------------------------------------------*/
+
+  var MAX_PROBLEM_OFFERS = 12;
+
+  function renderProblems() {
+    renderProblemOffers();
+    renderShelfList('problems');
+  }
+
+  /** Customer words, and phrases recurring in the pasted notes, not yet in the log: each with "Log it". */
+  function renderProblemOffers() {
+    var holder = el('problemsOffered');
+    holder.innerHTML = '';
+    var recurring = Shelves.recurring(el('problemsNotes').value).map(function (p) { return p.phrase; });
+    var phrases = ProblemLog.notLogged(state.settings.problemLog, recurring.concat(state.settings.customerWords));
+    phrases.slice(0, MAX_PROBLEM_OFFERS).forEach(function (phrase) {
+      var li = document.createElement('li');
+      li.className = 'wo-shelf-item wo-shelf-found';
+      li.appendChild(handText('span', 'wo-shelf-phrase', phrase));
+      li.appendChild(ideaButton('Log “' + phrase + '”', 'wo-btn-outline wo-btn-xs', function () { logProblem(phrase); }));
+      holder.appendChild(li);
+    });
+    el('problemsOfferedNone').classList.toggle('wo-hidden', phrases.length > 0);
+  }
+
+  /** Log a phrase as a problem, then open it in the form to say who has it, how often and how painful. */
+  function logProblem(phrase) {
+    setShelf('problems', Shelves.withEntry(state.settings.problemLog, -1, ProblemLog.entry({ text: phrase })));
+    shelfForm('problems', 0);
+    el('problemsWho').focus();
+  }
+
+  // The card's form keeps what is typed until it is kept, even if a sync redraws the tab meanwhile.
+  var positioningEdited = false;
+
+  var POSITIONING_FIELDS = { who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent' };
+  var POSITIONING_PROOFS = ['positioningProof1', 'positioningProof2', 'positioningProof3'];
+
+  function renderPositioning() {
+    var empty = Positioning.isEmpty(state.settings.positioning);
+    el('positioningEmpty').classList.toggle('wo-hidden', !empty);
+    if (positioningEdited) return;
+    var card = Positioning.card(state.settings.positioning);
+    Object.keys(POSITIONING_FIELDS).forEach(function (f) { el(POSITIONING_FIELDS[f]).value = card[f]; });
+    POSITIONING_PROOFS.forEach(function (id, i) { el(id).value = card.proofs[i] || ''; });
+    el('positioningUse').value = card.use.join(', ');
+    el('positioningAvoid').value = card.avoid.join(', ');
+  }
+
+  function readPositioningForm() {
+    var card = {
+      proofs: POSITIONING_PROOFS.map(function (id) { return el(id).value; }),
+      use: Positioning.words(el('positioningUse').value),
+      avoid: Positioning.words(el('positioningAvoid').value)
+    };
+    Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = el(POSITIONING_FIELDS[f]).value; });
+    return Positioning.fromCard(card);
+  }
+
+  /** Keep the card as a setting, for every draft; redraw the Lab, whose positioning lens reads it. Signed in, it syncs. */
+  function savePositioning() {
+    state.settings.positioning = readPositioningForm();
+    positioningEdited = false;
+    saveSettings();
+    refreshStatsAndLabIndicators();
+    renderIdeas();
+    syncSoon();
+    showToast('Positioning card kept');
+  }
+
+  function wireProblemsAndPositioning() {
+    [['problemsPain', ProblemLog.PAINS], ['problemsFit', ProblemLog.FITS]].forEach(function (pair) {
+      pair[1].forEach(function (c) {
+        var opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.label;
+        el(pair[0]).appendChild(opt);
+      });
+    });
+    shelfForm('problems', -1);
+    el('problemsNotes').addEventListener('input', renderProblemOffers);
+    el('positioningForm').addEventListener('input', function () { positioningEdited = true; });
+    el('positioningForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      savePositioning();
+    });
+  }
+
   function wireShelves() {
     Shelves.PROOF_KINDS.forEach(function (k) {
       var opt = document.createElement('option');
@@ -42852,6 +43469,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       opt.textContent = k.label;
       el('proofKind').appendChild(opt);
     });
+    wireProblemsAndPositioning();
     Object.keys(SHELVES).forEach(function (name) {
       el(name + 'Form').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -49720,7 +50338,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * them, stay on this device. What came in is merged with any change made here meanwhile.
    */
   var ShelfSync = globalThis.WriteOnShelfSync;
-  var SHELF_SETTINGS = { proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile };
+  var SHELF_SETTINGS = {
+    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
+    problemLog: ProblemLog.list, positioning: Positioning.list
+  };
 
   function takeShelves(sent, merged) {
     var here = ShelfSync.pick(state.settings);
