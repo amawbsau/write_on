@@ -572,6 +572,46 @@ test('Phonetic a/an sync, case adaptation, linked chords, and overflow-notes rou
   assert.ok(!clean.includes('Parked card'));
 });
 
+// WH20 (issue #22, the owner's decision of 15 December 2026): "a" or "an" follows the take, with
+// the one rule W13 made (src/articles.js), at the take's boundary.
+function showTake(text, active) {
+  var tokens = Core.parseInlineTokens(text);
+  var at = tokens.findIndex(function (t) { return t.kind === 'alt'; });
+  tokens[at].active = active;
+  return Core.serializeInlineTokens(Core.syncArticlesInTokens(tokens, at).tokens);
+}
+
+test('a or an follows the take shown: an orange, a pear, and back to an orange', function () {
+  assert.equal(showTake('I ate an {orange || pear} today.', 1), 'I ate a {orange || >pear} today.');
+  assert.equal(showTake('I ate a {orange || >pear} today.', 0), 'I ate an {orange || pear} today.');
+  assert.equal(showTake('{An orange || A pear} fell.', 1), '{An orange || >A pear} fell.', 'an article inside the takes is theirs');
+});
+
+test('the article keeps its case at a sentence start, and goes by sound: an hour, a unicorn', function () {
+  assert.equal(showTake('A {pear || apple} fell.', 1), 'An {pear || >apple} fell.');
+  assert.equal(showTake('It fell. An {apple || pear} fell too.', 1), 'It fell. A {apple || >pear} fell too.');
+  assert.equal(showTake('Wait a {minute || hour}.', 1), 'Wait an {minute || >hour}.');
+  assert.equal(showTake('She rode an {elephant || unicorn}.', 1), 'She rode a {elephant || >unicorn}.');
+});
+
+test('Plan A stays; no article, or a word between, changes nothing', function () {
+  assert.equal(showTake('We chose Plan A {option || exit}.', 1), 'We chose Plan A {option || >exit}.');
+  assert.equal(showTake('We chose Plan {A || B} {apple || pear}.', 0), 'We chose Plan {A || B} {apple || pear}.');
+  assert.equal(showTake('{Apples || Pears} fell.', 1), '{Apples || >Pears} fell.');
+  assert.equal(showTake('I ate an orange and {apple || pear}.', 1), 'I ate an orange and {apple || >pear}.');
+  assert.equal(showTake('I ate an ripe {apple || pear}.', 1), 'I ate an ripe {apple || >pear}.');
+  assert.equal(showTake('I ate an {orange || }.', 1), 'I ate an {orange || >}.', 'a blank take leaves the article');
+});
+
+test('the Lab’s article check and Core.needsIndefiniteAn use the same rule as the takes', function () {
+  assert.equal(Core.needsIndefiniteAn('URL'), false);
+  assert.equal(Core.needsIndefiniteAn('X-ray'), true);
+  assert.equal(Core.needsIndefiniteAn('**hour**'), true);
+  assert.equal(Core.needsIndefiniteAn(''), false);
+  assert.equal(Core.getArticleReplacement('A', 'URL'), 'A');
+  assert.equal(Core.getArticleReplacement('a', 'heir'), 'an');
+});
+
 test('All 7 Style Guides, Lab Guide 6 lenses, and privacy-safe AI Style Review', async function () {
   var mdDoc = Core.createDocument({
     title: 'Style Test',

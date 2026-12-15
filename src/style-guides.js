@@ -111,40 +111,17 @@
    * Phonetic Indefinite Article Engine (a <-> an) & Case Adaptation
    * ------------------------------------------------------------------------*/
 
+  /**
+   * The one a/an rule (src/articles.js, W13), looked up when first used: this file loads before
+   * it in the page.
+   */
+  function articles() {
+    return root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
+  }
+
   function needsIndefiniteAn(phrase) {
     var clean = stripMarkdownSimple(String(phrase == null ? '' : phrase)).trim();
-    clean = clean.replace(/^[^A-Za-z0-9]+/, '');
-    if (!clean) return false;
-    var m = clean.match(/^([A-Za-z0-9]+)/);
-    if (!m) return false;
-    var w = m[1];
-
-    // Consonant-letter acronyms pronounced starting with a vowel sound (e.g. MBA, MRI, HTML, SQL, NFL, LP)
-    if (/^[FHLMNRSX][A-Z0-9]+$/.test(w)) {
-      return true;
-    }
-
-    var low = w.toLowerCase();
-
-    // Numbers pronounced with an initial vowel sound (8, 11, 18, 80, 800...) vs consonant (1, 10...)
-    if (/^(?:8\d*|11|18)$/.test(low)) return true;
-    if (/^\d+$/.test(low)) return false;
-
-    // Silent-h words taking "an"
-    if (/^(?:honest|honor|honour|hour|heir|herb(?:al)?)/.test(low)) {
-      return true;
-    }
-
-    // Consonant "y" / "w" glide openings taking "a" despite vowel spelling (user, unique, university, European, one, once)
-    if (
-      /^(?:uni(?:t(?:ed|y|s)?|on|form|que|vers|lat|corn|sex|fy)|unanim|use|user|usage|useful|useless|usual|util|utensil|ubiquit|ukulele|uranium|utopi|eu[a-z]+|one(?:-|$)|once(?:-|$))/.test(
-        low
-      )
-    ) {
-      return false;
-    }
-
-    return /^[aeiou]/.test(low);
+    return clean !== '' && articles().articleFor(clean) === 'an';
   }
 
   function getArticleReplacement(origArticle, targetPhrase) {
@@ -154,28 +131,36 @@
     return isCap ? 'A' : 'a';
   }
 
+  /** The words a token shows: a text's value, an alternative's showing take; a ghost shows none. */
+  function shownTokenText(t) {
+    if (t.kind === 'text') return t.value;
+    if (t.kind === 'alt') return t.options[t.active || 0] || '';
+    return '';
+  }
+
+  /**
+   * "a" or "an" just before each alternative (or only the one at targetAltIndex) follows the take
+   * it shows (WH20, issue #22): the text token before it is matched with Articles.matchArticle,
+   * reading the words before it for a sentence's start (Plan A stays).
+   */
   function syncArticlesInTokens(tokens, targetAltIndex) {
     if (!Array.isArray(tokens)) return { tokens: tokens || [], changed: false };
     var out = tokens.map(function (t) {
       return Object.assign({}, t, t.options ? { options: t.options.slice() } : {});
     });
     var changed = false;
+    var earlier = '';
 
     for (var i = 1; i < out.length; i += 1) {
-      if (typeof targetAltIndex === 'number' && i !== targetAltIndex) continue;
-      var tok = out[i];
       var prev = out[i - 1];
-      if (!tok || tok.kind !== 'alt' || !prev || prev.kind !== 'text') continue;
-      var activeOpt = tok.options[Math.max(0, Math.min(tok.active || 0, tok.options.length - 1))] || '';
-      var artMatch = prev.value.match(/(^|[\s"'\u201C\u2018([\u2014\u2013-])(a|an|A|An)(\s+)$/);
-      if (!artMatch) continue;
-      var origArt = artMatch[2];
-      var nextArt = getArticleReplacement(origArt, activeOpt);
-      if (nextArt !== origArt) {
-        var tailLen = artMatch[0].length;
-        prev.value = prev.value.slice(0, prev.value.length - tailLen) + artMatch[1] + nextArt + artMatch[3];
-        changed = true;
+      var tok = out[i];
+      var wanted = typeof targetAltIndex !== 'number' || i === targetAltIndex;
+      if (wanted && tok.kind === 'alt' && prev.kind === 'text') {
+        var next = articles().matchArticle(earlier + prev.value, shownTokenText(tok)).slice(earlier.length);
+        changed = changed || next !== prev.value;
+        prev.value = next;
       }
+      earlier += shownTokenText(prev);
     }
 
     return { tokens: out, changed: changed };
