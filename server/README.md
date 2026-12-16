@@ -483,7 +483,8 @@ from the stored @name and the configured domain, never from a request's `Host`.
 Traefik reads which hosts to route from `GET /traefik` on `WRITE_ON_PROVIDER_PORT` (its HTTP
 provider), a port no public router reaches: per-host, a router for each name in use, old names
 included, each with its own certificate; wildcard, one `HostRegexp` router with `*.<domain>`.
-Both at priority 1, so any other router of Traefik's for a host wins.
+Both at priority 1, so any other router of Traefik's for a host wins. Deploying it, and turning it on on the KVM4:
+[`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md), step 14.
 
 ## Encryption at rest
 

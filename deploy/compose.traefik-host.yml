@@ -1,0 +1,10 @@
+# Only when the KVM4's Traefik runs on the host network (deploy/RUNBOOK.md, step 2) and writers'
+# subdomains are on (step 14): Traefik's HTTP provider then reads http://127.0.0.1:8081/traefik.
+# The provider port is published on the loopback address alone, so nothing beyond the KVM4
+# itself can reach it; never on every address, and no router of Traefik's points at it. In deploy/.env:
+#   COMPOSE_FILE=compose.yaml:compose.traefik.yml:compose.traefik-host.yml
+# (deploy/smoke.sh sets WRITE_ON_PROVIDER_HOST_PORT to a free port; a deploy leaves it unset.)
+services:
+  server:
+    ports:
+      - "127.0.0.1:${WRITE_ON_PROVIDER_HOST_PORT:-8081}:8081"
