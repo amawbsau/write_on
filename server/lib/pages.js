@@ -14,6 +14,7 @@ var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
 var pageIndex = require('./page-index.js');
 var pageFonts = require('./page-fonts.js');
+var pagesHost = require('./pages-host.js');
 
 var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
 var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -30,6 +31,8 @@ var RESERVED = ['about', 'account', 'admin', 'administrator', 'api', 'app', 'ass
   'home', 'index', 'invite', 'login', 'logout', 'me', 'moderator', 'new', 'null', 'official', 'owner', 'page', 'pages',
   'privacy', 'root', 'rss', 'security', 'settings', 'signin', 'signout', 'signup', 'sitemap', 'static', 'staff',
   'support', 'system', 'terms', 'undefined', 'user', 'users', 'webmaster', 'write-on', 'writeon', 'www'];
+
+var IN_USE = '(h.index_on = 1 OR EXISTS (SELECT 1 FROM pages p WHERE p.user_id = h.user_id))';
 
 var SQL = {
   handle: 'SELECT handle FROM handles WHERE user_id = ?',
@@ -71,6 +74,13 @@ var SQL = {
   oldHandles: 'SELECT handle FROM handle_redirects WHERE user_id = ? ORDER BY created_at, handle',
   oldSlugs: 'SELECT slug FROM slug_redirects WHERE user_id = ? AND draft_id = ? ORDER BY created_at, slug',
   imagesOf: 'SELECT hash, type, data FROM page_images WHERE user_id = ? AND draft_id = ? ORDER BY hash',
+  // Writers' subdomains (issue #175): a writer is in use, and so has a subdomain, with any page (published or
+  // gone) or the index on; their old names too, so the old names' redirects have certificates.
+  site: 'SELECT h.handle FROM handles h WHERE h.handle = $name AND ' + IN_USE + ' UNION ALL ' +
+    'SELECT h.handle FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name AND ' + IN_USE + ' LIMIT 1',
+  namesInUse: 'SELECT h.handle AS name FROM handles h WHERE ' + IN_USE + ' UNION ' +
+    'SELECT r.handle FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE ' + IN_USE + ' ORDER BY name',
+  imageOf: "SELECT i.type, i.data, MIN(p.hide_from_search) AS hide FROM page_images i JOIN pages p ON p.user_id = i.user_id AND p.draft_id = i.draft_id WHERE i.hash = ? AND p.state = 'published' AND p.handle = ?",
   image: "SELECT i.type, i.data, MIN(p.hide_from_search) AS hide FROM page_images i JOIN pages p ON p.user_id = i.user_id AND p.draft_id = i.draft_id WHERE i.hash = ? AND p.state = 'published'"
 };
 
@@ -82,8 +92,9 @@ function bad(code) {
 function handleOf(value) {
   if (typeof value !== 'string') throw bad('bad_handle');
   var handle = value.trim().replace(/^@/, '').toLowerCase();
-  if (!HANDLE.test(handle)) throw bad('bad_handle');
-  if (RESERVED.indexOf(handle) !== -1) throw bad('reserved_handle');
+  // A host name too (issue #175): no "--" in the third and fourth places, which IDNA keeps for xn--.
+  if (!HANDLE.test(handle) || handle.slice(2, 4) === '--') throw bad('bad_handle');
+  if (RESERVED.indexOf(handle) !== -1 || pagesHost.RESERVED_HOSTS.indexOf(handle) !== -1) throw bad('reserved_handle');
   return handle;
 }
 
@@ -276,9 +287,9 @@ function createPages(options) {
     return { handle: writer.handle, typeface: pageFonts.faceOf(writer.typeface), pages: q.pieces.all(writer.user_id).map(toPiece) };
   }
 
-  /** An image a published page shows, by its hash and kind: { type, data, hideFromSearch }, or null. */
-  function image(hash, ext) {
-    var row = q.image.get(hash);
+  /** An image a published page shows (of the writer named, if one is), by its hash and kind: { type, data, hideFromSearch }, or null. */
+  function image(hash, ext, name) {
+    var row = name === undefined ? q.image.get(hash) : q.imageOf.get(hash, name);
     if (!row || row.type === null || pageImages.extOf(row.type) !== ext) return null;
     return { type: row.type, data: Buffer.from(row.data), hideFromSearch: row.hide === 1 };
   }
@@ -339,6 +350,13 @@ function createPages(options) {
     published: published,
     index: index,
     image: image,
+    /** A writer's site by a name in use, theirs now or an old one: { handle } (their @name now), or null. */
+    site: function (name) {
+      var row = q.site.get({ name: name });
+      return row ? { handle: row.handle } : null;
+    },
+    /** Every name in use, current and old, for the writers' hosts (pages-host.js). */
+    namesInUse: function () { return q.namesInUse.all().map(function (row) { return row.name; }); },
     exported: exported
   };
 }

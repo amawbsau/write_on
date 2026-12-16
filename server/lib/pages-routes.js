@@ -6,8 +6,9 @@
 // only the pages store's three public reads and the faces' files: they read no session, set no cookie and
 // answer under their own policies (no script).
 //
-//   GET    /api/pages                               -> { handle, index, typeface, pages }   handle null until claimed
-//   PUT    /api/pages/handle  { handle }            -> { handle }   claims it, or changes it (old one redirects)
+//   GET    /api/pages                               -> { handle, index, typeface, pages, site? }   handle null until claimed;
+//                                                      site and each page's address with writers' subdomains on
+//   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects)
 //   POST   /api/pages  { draftId, title, slug, html, images?, hideFromSearch? }
 //                                                   -> 201 { page } new, 200 { page } published again
 //   PUT    /api/pages/page?draftId=  { slug, hideFromSearch } -> { page }   409 slug_taken
@@ -19,11 +20,16 @@
 //   GET    /@handle/slug                            -> the page; 301 from an old address; 410 once unpublished; 404
 //   GET    /@/images/<sha256>.<ext>                 -> an image a published page shows; 404 otherwise
 //   GET    /@/fonts/<name>.woff2                    -> a face's file, by its fixed name (page-fonts.js); 404 otherwise
+//
+// With writers' subdomains on (issue #175, docs/adr/0029), name.<pages domain> serves @name's index (/), its feed and
+// sitemap, its pages (/slug), images and faces, and nothing else; an old name there 301s to the current one, same
+// path; and /@name/… on the main host 301s there. Traefik reads the hosts to route from GET /traefik on its own port.
 var http = require('./http.js');
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
 var pageIndex = require('./page-index.js');
 var pageFonts = require('./page-fonts.js');
+var pagesHost = require('./pages-host.js');
 
 var HttpError = http.HttpError;
 var HANDLE_LIMIT = 1024;
@@ -39,11 +45,17 @@ var PUBLIC_PATH = /^\/@([a-z0-9-]+)\/([a-z0-9-]+)$/;
 var INDEX_PATH = /^\/@([a-z0-9-]+)(\/feed\.xml|\/sitemap\.xml)?$/;
 // An image, a feed or a sitemap answers only as itself, and never as a page of its own.
 var FILE_CSP = "default-src 'none'; sandbox";
+// Where it is served (`at`): on the main host, { origin } alone; on a writer's subdomain, its home (''), site and canonical address too.
 var INDEX_FILES = {
-  '': function (index) { return { type: 'text/html; charset=utf-8', csp: pageHtml.cspFor(index.typeface), body: pageIndex.indexPage(index) }; },
-  '/feed.xml': function (index, origin) { return { type: 'application/rss+xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.feed(Object.assign({ origin: origin }, index)) }; },
-  '/sitemap.xml': function (index, origin) { return { type: 'application/xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.sitemap(Object.assign({ origin: origin }, index)) }; }
+  '': function (index, at) {
+    return { type: 'text/html; charset=utf-8', csp: pageHtml.cspFor(index.typeface), body: pageIndex.indexPage(Object.assign({ home: at.home, canonical: at.site && at.site + '/' }, index)) };
+  },
+  '/feed.xml': function (index, at) { return { type: 'application/rss+xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.feed(Object.assign({ origin: at.origin, site: at.site }, index)) }; },
+  '/sitemap.xml': function (index, at) { return { type: 'application/xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.sitemap(Object.assign({ origin: at.origin, site: at.site }, index)) }; }
 };
+// On a writer's subdomain (issue #175): its index, feed or sitemap, or a page by its slug.
+var SITE_INDEX = /^\/(feed\.xml|sitemap\.xml)?$/;
+var SITE_PAGE = /^\/([a-z0-9-]+)$/;
 
 function noindex(res, hidden) {
   if (hidden) res.setHeader('X-Robots-Tag', 'noindex');
@@ -59,19 +71,26 @@ function send(req, res, headers, body) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
-/** The public page at a path, answered in full: the page, 301 to where it moved, 410 Gone, or 404. */
-function pageAt(req, res, path, published) {
-  var m = PUBLIC_PATH.exec(path);
-  var found = m ? published(m[1], m[2]) : null;
+/** A writer's page by @name and slug, answered in full: the page, 301 to where it moved, 410 Gone, or 404. */
+function pageOf(req, res, name, slug, at) {
+  var found = at.reads.published(name, slug);
   if (!found) throw new HttpError(404, 'not_found');
   if (found.gone) throw new HttpError(410, 'gone');
   if (found.moved) {
-    moved(res, found.moved);
+    moved(res, at.movedTo(found.moved));
     return;
   }
   res.setHeader('Content-Security-Policy', pageHtml.cspFor(found.typeface));
   noindex(res, found.hideFromSearch);
-  send(req, res, { 'Content-Type': 'text/html; charset=utf-8' }, pageHtml.page(found));
+  var shown = Object.assign({ home: at.home, canonical: at.site && at.site + '/' + slug }, found);
+  send(req, res, { 'Content-Type': 'text/html; charset=utf-8' }, pageHtml.page(shown));
+}
+
+/** The public page at a path on the main host. */
+function pageAt(req, res, path, at) {
+  var m = PUBLIC_PATH.exec(path);
+  if (!m) throw new HttpError(404, 'not_found');
+  pageOf(req, res, m[1], m[2], at);
 }
 
 /** An image a published page shows, under its own policy; readable by the page, whose origin the sandbox makes opaque. */
@@ -103,38 +122,126 @@ function fontAt(req, res, name, fonts) {
   send(req, res, { 'Content-Type': 'font/woff2', 'Cache-Control': FOREVER }, file);
 }
 
-/** A writer's index, its feed or its sitemap, answered in full: 301 from an old @name, 404 while off. */
-function indexAt(req, res, m, reads) {
-  var found = reads.index(m[1]);
+/** A writer's index, its feed or its sitemap ('', '/feed.xml', '/sitemap.xml'), answered in full: 301 from an old @name, 404 while off. */
+function indexAt(req, res, name, file, at) {
+  var found = at.reads.index(name);
   if (!found) throw new HttpError(404, 'not_found');
-  var file = m[2] || '';
   if (found.moved) {
     moved(res, found.moved + file);
     return;
   }
-  var made = INDEX_FILES[file](found, reads.origin);
+  var made = INDEX_FILES[file](found, at);
   res.setHeader('Content-Security-Policy', made.csp);
   noindex(res, pageIndex.indexHidden(found.pages));
   send(req, res, { 'Content-Type': made.type }, made.body);
 }
 
-/** The public reads by path: a face's file, an image, an index (or its feed or sitemap), or a page. */
+/** A face's file or an image, if the path is one of theirs: whether it was answered. */
+function fileAt(req, res, path, fonts, image) {
+  var font = pageFonts.pathOf(path);
+  var wanted = pageImages.pathOf(path);
+  if (font) fontAt(req, res, font, fonts);
+  else if (wanted) imageAt(req, res, wanted, image);
+  return Boolean(font || wanted);
+}
+
+/**
+ * Where a writer's path on the main host lives now, with writers' subdomains on (issue #175): their subdomain's
+ * address, in one step from an old @name or slug; null to answer it here (off, no such writer in use, or an @name
+ * that can't have a subdomain).
+ */
+function onSubdomain(path, reads) {
+  var index = INDEX_PATH.exec(path);
+  var m = index || PUBLIC_PATH.exec(path);
+  var site = reads.pages && m ? reads.site(m[1]) : null;
+  if (!site || !pagesHost.hasSubdomain(site.handle)) return null;
+  var now = index ? '/@' + site.handle + (index[2] || '') : pathOfPage(site.handle, m[1], m[2], reads);
+  return pagesHost.addressOf(now, reads.pages, reads.origin);
+}
+
+/** A page's path now, from an @name (or an old one) and a slug (or an old one): where it moved, else under the @name now. */
+function pathOfPage(handle, name, slug, reads) {
+  var found = reads.published(name, slug);
+  return found && found.moved ? found.moved : '/@' + handle + '/' + slug;
+}
+
+/** The public reads by path on the main host: a face's file, an image, an index (or its feed or sitemap), or a page. */
 function publicRoute(reads) {
+  var at = { reads: reads, origin: reads.origin, movedTo: function (path) { return path; } };
   return function (req, res) {
     var path = new URL(req.url, 'http://x').pathname;
-    var font = pageFonts.pathOf(path);
-    var wanted = pageImages.pathOf(path);
+    if (fileAt(req, res, path, reads.fonts, reads.image)) return;
+    var there = onSubdomain(path, reads);
     var index = INDEX_PATH.exec(path);
-    if (font) fontAt(req, res, font, reads.fonts);
-    else if (wanted) imageAt(req, res, wanted, reads.image);
-    else if (index) indexAt(req, res, index, reads);
-    else pageAt(req, res, path, reads.published);
+    if (there) moved(res, there);
+    else if (index) indexAt(req, res, index[1], index[2] || '', at);
+    else pageAt(req, res, path, at);
+  };
+}
+
+/** A writer's own subdomain, named by its label: their faces, images, index, feed, sitemap and pages, nothing else. */
+function siteAt(req, res, label, reads) {
+  var path = new URL(req.url, 'http://x').pathname;
+  var site = pagesHost.hasSubdomain(label) ? reads.site(label) : null;
+  if (!site) throw new HttpError(404, 'not_found');
+  var address = function (p) { return pagesHost.addressOf(p, reads.pages, reads.origin); };
+  if (site.handle !== label) {
+    moved(res, address('/@' + site.handle + (path === '/' ? '' : path)));
+    return;
+  }
+  var image = function (hash, ext) { return reads.image(hash, ext, label); };
+  if (fileAt(req, res, path, reads.fonts, image)) return;
+  var at = { reads: reads, origin: reads.origin, home: '', site: pagesHost.siteOf(label, reads.pages, reads.origin), movedTo: address };
+  var index = SITE_INDEX.exec(path);
+  var page = SITE_PAGE.exec(path);
+  if (index) indexAt(req, res, label, index[1] ? '/' + index[1] : '', at);
+  else if (page) pageOf(req, res, label, page[1], at);
+  else throw new HttpError(404, 'not_found');
+}
+
+/** The route for a request's Host: a writer's subdomain's, or null for the main host's routes. */
+function siteRoute(reads) {
+  return function (host) {
+    var label = pagesHost.labelOf(host, reads.pages, reads.origin);
+    if (label === null) return null;
+    return { GET: function (req, res) { siteAt(req, res, label, reads); } };
+  };
+}
+
+/** Traefik's HTTP provider (pages-host.js): GET /traefik, on its own port only (main.js); nothing else. */
+function providerRoute(reads) {
+  return function (req, res) {
+    var path = new URL(req.url, 'http://x').pathname;
+    var status = path !== '/traefik' ? 404 : ['GET', 'HEAD'].indexOf(req.method) === -1 ? 405 : 200;
+    var body = status === 200 ? JSON.stringify(pagesHost.providerConfig(reads.namesInUse(), reads.pages)) : '';
+    res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' },
+      status === 405 ? { Allow: 'GET, HEAD' } : {}));
+    res.end(req.method === 'HEAD' ? undefined : body);
   };
 }
 
 function pagesRoutes(options) {
   var pages = options.pages;
   var sessions = options.sessions;
+  var on = options.pagesDomain || null;
+  // Only the public reads go in: nothing here can reach a session or another store.
+  var reads = {
+    published: pages.published, image: pages.image, index: pages.index, site: pages.site, namesInUse: pages.namesInUse,
+    origin: options.origin, pages: on, fonts: options.fonts || pageFonts.createFonts('')
+  };
+
+  /** A page as the app is given it: with its address on the writer's subdomain, when that is on. */
+  function shown(page) {
+    return on ? Object.assign({ address: pagesHost.addressOf(page.path, on, options.origin) }, page) : page;
+  }
+
+  /** The person's pages, @name, index and typeface; with their site's address, when writers' subdomains are on. */
+  function mine(userId) {
+    var handle = pages.handle(userId);
+    var json = { handle: handle, index: pages.indexOn(userId), typeface: pages.typeface(userId), pages: pages.list(userId).map(shown) };
+    if (on) json.site = handle ? pagesHost.siteOf(handle, on, options.origin) : null;
+    return json;
+  }
 
   function who(req) {
     var user = sessions.user(req);
@@ -154,13 +261,12 @@ function pagesRoutes(options) {
     routes: {
       '/api/pages': {
         GET: function (req) {
-          var userId = who(req);
-          return { json: { handle: pages.handle(userId), index: pages.indexOn(userId), typeface: pages.typeface(userId), pages: pages.list(userId) } };
+          return { json: mine(who(req)) };
         },
         POST: async function (req) {
           var userId = changer(req);
           var done = pages.publish(userId, await http.readJson(req, PAGE_LIMIT));
-          return { status: done.created ? 201 : 200, json: { page: done.page } };
+          return { status: done.created ? 201 : 200, json: { page: shown(done.page) } };
         }
       },
       '/api/pages/handle': {
@@ -168,18 +274,19 @@ function pagesRoutes(options) {
           var userId = changer(req);
           var body = await http.readJson(req, HANDLE_LIMIT);
           if (Object.keys(body).join() !== 'handle') throw new HttpError(400, 'bad_handle');
-          return { json: { handle: pages.claim(userId, body.handle) } };
+          var handle = pages.claim(userId, body.handle);
+          return { json: on ? { handle: handle, site: pagesHost.siteOf(handle, on, options.origin) } : { handle: handle } };
         }
       },
       '/api/pages/page': {
         PUT: async function (req) {
           var userId = changer(req);
           var draftId = new URL(req.url, 'http://x').searchParams.get('draftId');
-          return { json: { page: pages.change(userId, draftId, await http.readJson(req, CHANGE_LIMIT)) } };
+          return { json: { page: shown(pages.change(userId, draftId, await http.readJson(req, CHANGE_LIMIT))) } };
         },
         DELETE: function (req) {
           var userId = changer(req);
-          return { json: { page: pages.unpublish(userId, new URL(req.url, 'http://x').searchParams.get('draftId')) } };
+          return { json: { page: shown(pages.unpublish(userId, new URL(req.url, 'http://x').searchParams.get('draftId'))) } };
         }
       },
       '/api/pages/index': {
@@ -199,8 +306,10 @@ function pagesRoutes(options) {
         }
       }
     },
-    // Only the public reads go in: nothing here can reach a session or another store.
-    prefixes: { '/@': { GET: publicRoute({ published: pages.published, image: pages.image, index: pages.index, origin: options.origin, fonts: options.fonts || pageFonts.createFonts('') }) } }
+    prefixes: { '/@': { GET: publicRoute(reads) } },
+    // Writers' subdomains (issue #175): the route for a writer's host, and Traefik's provider (its own port).
+    site: on ? siteRoute(reads) : null,
+    provider: on ? providerRoute(reads) : null
   };
 }
 

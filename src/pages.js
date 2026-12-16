@@ -132,9 +132,15 @@
     return TYPEFACES.some(function (f) { return f.id === id; }) ? id : DEFAULT_TYPEFACE;
   }
 
+  /** With the writer's site, when the server gives one (their subdomain's address, issue #175). */
+  function withSite(out, json) {
+    if (json.site) out.site = json.site;
+    return out;
+  }
+
   function load(api) {
     return api.get(ROUTE).then(answer('pages', function (r) {
-      return { handle: r.json.handle, index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages };
+      return withSite({ handle: r.json.handle, index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages }, r.json);
     }));
   }
 
@@ -149,16 +155,16 @@
     return api.put(ROUTE + '/index', { on: Boolean(on) }).then(answer('index', function (r) { return { index: r.json.index === true }; }));
   }
 
-  /** What the tab says of the index: shown once there is an @name; its address and feed while on. */
-  function indexView(handle, on, origin) {
+  /** What the tab says of the index: shown once there is an @name; its address (the site the server gives, if any) and feed while on. */
+  function indexView(handle, on, origin, site) {
     var live = Boolean(handle && on);
-    var address = live ? origin + '/@' + handle : '';
+    var address = live ? site || origin + '/@' + handle : '';
     return { show: Boolean(handle), on: live, address: address, feed: live ? address + '/feed.xml' : '' };
   }
 
   function claim(api, text) {
     if (handleProblem(text)) return Promise.resolve({ ok: false, signedOut: false, message: HANDLE_FORM });
-    return api.put(ROUTE + '/handle', { handle: handleOf(text) }).then(answer('handle', function (r) { return { handle: r.json.handle }; }));
+    return api.put(ROUTE + '/handle', { handle: handleOf(text) }).then(answer('handle', function (r) { return withSite({ handle: r.json.handle }, r.json); }));
   }
 
   function publish(api, sent) {
@@ -186,13 +192,18 @@
     return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   }
 
+  /** A page's address: the server's, when it gives one (a writer's subdomain, issue #175), else its path here. */
+  function addressOf(page, origin) {
+    return page.address || origin + page.path;
+  }
+
   /** What the tab says of a draft's page, and which buttons it offers. */
   function view(page, origin) {
     if (!page) {
       return { state: 'none', address: '', publish: 'Publish', canUnpublish: false,
         line: 'Not published. Publishing makes this draft a public page that anyone with its address can read.' };
     }
-    var address = origin + page.path;
+    var address = addressOf(page, origin);
     if (page.state !== 'published') {
       return { state: 'gone', address: address, publish: 'Publish again', canUnpublish: false,
         line: 'Unpublished: its address answers “gone” until you publish again.' };
@@ -209,7 +220,7 @@
   /** The list of my pages as the tab shows it, in the server's order (the latest changed first). */
   function listView(pages, origin) {
     return (pages || []).map(function (p) {
-      return { draftId: p.draftId, title: p.title || '(unpublished)', address: origin + p.path, state: stateOf(p) };
+      return { draftId: p.draftId, title: p.title || '(unpublished)', address: addressOf(p, origin), state: stateOf(p) };
     });
   }
 

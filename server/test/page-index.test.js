@@ -123,3 +123,20 @@ test('the sitemap lists the pages search engines may list, with when each change
   assert.doesNotMatch(xml, /quiet/);
   assert.match(xml, /<\/urlset>\n$/);
 });
+
+// Writers' subdomains (issue #175, SD1; docs/adr/0029).
+test('on a writer\'s subdomain the index links from its root, and the feed and sitemap use its site', function () {
+  var o = { handle: 'ada', pages: [piece({ slug: 'settling-in' })] };
+  var index = pageIndex.indexPage(Object.assign({ home: '', canonical: 'https://ada.keepwriti.ng/' }, o));
+  assert.match(index, /href="\/settling-in"/);
+  assert.match(index, /href="\/feed\.xml"/);
+  assert.match(index, /<link rel="canonical" href="https:\/\/ada\.keepwriti\.ng\/" \/>/);
+  assert.doesNotMatch(index, /\/@ada/);
+  var feed = pageIndex.feed(Object.assign({ origin: 'https://keepwriti.ng', site: 'https://ada.keepwriti.ng' }, o));
+  assert.match(feed, /<link>https:\/\/ada\.keepwriti\.ng<\/link>/);
+  assert.match(feed, /<guid isPermaLink="true">https:\/\/ada\.keepwriti\.ng\/settling-in<\/guid>/);
+  assert.match(feed, /href="https:\/\/ada\.keepwriti\.ng\/feed\.xml"/);
+  assert.doesNotMatch(feed, /\/@ada/);
+  var map = pageIndex.sitemap(Object.assign({ origin: 'https://keepwriti.ng', site: 'https://ada.keepwriti.ng' }, o));
+  assert.match(map, /<loc>https:\/\/ada\.keepwriti\.ng\/settling-in<\/loc>/);
+});

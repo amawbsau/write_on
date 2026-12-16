@@ -82,9 +82,9 @@ function listed(pages) {
   return pages.filter(function (p) { return !p.hideFromSearch; });
 }
 
-function item(handle, p) {
+function item(home, p) {
   var esc = pageHtml.escapeText;
-  var href = '/@' + pageHtml.escapeAttr(handle) + '/' + pageHtml.escapeAttr(p.slug);
+  var href = pageHtml.escapeAttr(home + '/' + p.slug);
   return '<li><a class="wo-index-title" href="' + href + '">' + esc(p.title) + '</a>' +
     '<time datetime="' + isoDay(p.publishedAt) + '">' + pageHtml.dateOf(p.publishedAt) + '</time>' +
     (p.opening ? '<p>' + esc(p.opening) + '</p>' : '') + '</li>';
@@ -93,19 +93,21 @@ function item(handle, p) {
 /**
  * The index page: { handle, typeface, pages: [{ slug, title, publishedAt, hideFromSearch, opening }] }, newest
  * first. Pages hidden from search engines are left off it (the owner, PP5): they stay readable by their links.
+ * On a writer's subdomain (issue #175), home is '' and canonical its address; otherwise its links are under /@name.
  */
 function indexPage(o) {
   var name = '@' + o.handle;
-  var feedPath = '/@' + pageHtml.escapeAttr(o.handle) + '/feed.xml';
+  var home = o.home === undefined ? '/@' + o.handle : o.home;
+  var feedPath = pageHtml.escapeAttr(home + '/feed.xml');
   var shown = listed(o.pages);
   var list = shown.length ?
-    '<ol>\n' + shown.map(function (p) { return item(o.handle, p); }).join('\n') + '\n</ol>' :
+    '<ol>\n' + shown.map(function (p) { return item(home, p); }).join('\n') + '\n</ol>' :
     '<p>Nothing published yet.</p>';
   return pageHtml.shell({
     typeface: o.typeface,
     title: name,
     noindex: indexHidden(shown),
-    head: '<link rel="alternate" type="application/rss+xml" title="' + pageHtml.escapeAttr(name) + '" href="' + feedPath + '" />\n',
+    head: pageHtml.canonicalOf(o.canonical) + '<link rel="alternate" type="application/rss+xml" title="' + pageHtml.escapeAttr(name) + '" href="' + feedPath + '" />\n',
     byline: pageHtml.escapeText(name),
     body: '<main class="wo-index">\n<h1>' + pageHtml.escapeText(name) + '</h1>\n' + list + '\n</main>',
     foot: 'Published with Write_On. <a href="' + feedPath + '">RSS feed</a>'
@@ -124,9 +126,14 @@ function feedItem(base, p) {
     '<pubDate>' + new Date(p.publishedAt).toUTCString() + '</pubDate>\n<description>' + xmlText(p.opening) + '</description>\n</item>\n';
 }
 
-/** The RSS 2.0 feed of the index: { handle, origin, pages } newest first; the newest fifty listed. */
+/** A writer's site: their subdomain's address (issue #175) when given, else /@name on the origin. */
+function siteOf(o) {
+  return o.site || o.origin + '/@' + o.handle;
+}
+
+/** The RSS 2.0 feed of the index: { handle, origin, site?, pages } newest first; the newest fifty listed. */
 function feed(o) {
-  var base = o.origin + '/@' + o.handle;
+  var base = siteOf(o);
   return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n<channel>\n' +
     '<title>' + xmlText('@' + o.handle) + '</title>\n<link>' + xmlText(base) + '</link>\n' +
     '<description>' + xmlText('Pieces by @' + o.handle + ', published with Write_On.') + '</description>\n' +
@@ -137,7 +144,7 @@ function feed(o) {
 
 /** The index's sitemap: the pages under /@name/ that search engines may list, with when each changed. */
 function sitemap(o) {
-  var base = o.origin + '/@' + o.handle;
+  var base = siteOf(o);
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     listed(o.pages).map(function (p) {
       return '<url><loc>' + xmlText(base + '/' + p.slug) + '</loc><lastmod>' + isoDay(p.updatedAt) + '</lastmod></url>\n';

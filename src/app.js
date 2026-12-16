@@ -15548,7 +15548,7 @@
 
   /** What the server says of my pages, kept for the tab and the account's settings. */
   function keepPagesLoaded(res) {
-    pagesKept = { handle: res.handle, index: res.index, typeface: res.typeface, pages: res.pages };
+    pagesKept = { handle: res.handle, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
   }
 
   var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
@@ -15668,7 +15668,7 @@
 
   /** The index of my pages: shown once there is an @name; its address and feed while on. */
   function renderPageIndex() {
-    var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin);
+    var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin, pagesKept.site);
     ['pageIndexRow', 'pageIndexNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !v.show); });
     el('pageIndexCheck').checked = v.on;
     el('pageIndexLinks').classList.toggle('wo-hidden', !v.on);
@@ -15730,6 +15730,7 @@
       return pagesFailed(res);
     }
     pagesKept.handle = res.handle;
+    pagesKept.site = res.site;
     return true;
   }
 

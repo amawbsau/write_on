@@ -42,6 +42,10 @@ and exits 1.
 | `WRITE_ON_BACKUP_DIR` | `backups` beside the data directory | Where `backup.js` writes (`/backups` in the container) |
 | `WRITE_ON_BACKUP_KEEP` | `14` | How many backups `backup.js` keeps there; `0` keeps every one |
 | `WRITE_ON_PDF_SOCKET` | | The compile worker's Unix socket ("PDF from LaTeX"), for the server and for `pdf-worker.js`. Unset, the server offers no PDF (`GET /api/pdf` says `available: false`). The image sets `/run/write_on-pdf/pdf.sock` |
+| `WRITE_ON_PAGES_DOMAIN` | | Writers' subdomains ("Writers' subdomains" below): the domain whose subdomains are writers' sites, the origin's host or a parent of it (`keepwriti.ng`). Unset, they are off and pages stay at `/@name/…` |
+| `WRITE_ON_PAGES_MODE` | `per-host` | `per-host` (a certificate per writer's host) or `wildcard` (one `*.<domain>` certificate, by a DNS challenge) |
+| `WRITE_ON_PAGES_ENTRYPOINT`, `WRITE_ON_PAGES_RESOLVER`, `WRITE_ON_PAGES_SERVICE` | `websecure`, `letsencrypt`, `write_on@docker` | The Traefik entrypoint, certificate resolver and service the writers' routers use |
+| `WRITE_ON_PROVIDER_PORT` | | The port of Traefik's HTTP provider (`GET /traefik`), its own and never `PORT`; only with `WRITE_ON_PAGES_DOMAIN`. Unset, no provider |
 | `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR`, `WRITE_ON_DRAFT_KEYS` and `WRITE_ON_AI_KEYS` required |
 
 Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
@@ -461,6 +465,25 @@ dark setting, with a three-way switch that needs no script. `@handle` alone is 4
 turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account. Tests named `security: ...` in
 `test/page-html.test.js` and `test/pages-routes.test.js` hold the allowlist, the policy and that no
 one publishes, lists or unpublishes as another.
+
+## Writers' subdomains
+
+With `WRITE_ON_PAGES_DOMAIN` set (issue #175; [ADR 0029](../docs/adr/0029-writers-subdomains.md)),
+`jane.<domain>` is @jane's site: `/` her index (404 while off), `/feed.xml`, `/sitemap.xml`, `/<slug>` a
+page, and `/@/images/…` and `/@/fonts/…` (only her own images), each under the same headers as on
+the main host. Nothing else answers there: no app, API or sign-in (404, whatever the method). An old
+@name's host answers 301 to the current one's, same path; an unknown, reserved or unused name 404s.
+On the main host, `/@name/…` answers 301 (`no-cache`) to the writer's subdomain, in one step from an
+old name or address; images and faces stay there too. A writer has a subdomain while they have any
+page (published or gone) or the index on, and their @name can be one (a host name label, not
+reserved: an older @name that isn't keeps its `/@name/…` addresses). `GET /api/pages` adds `site`
+and each page's `address`, and `PUT /api/pages/handle` adds `site`. Redirects and routers are made
+from the stored @name and the configured domain, never from a request's `Host`.
+
+Traefik reads which hosts to route from `GET /traefik` on `WRITE_ON_PROVIDER_PORT` (its HTTP
+provider), a port no public router reaches: per-host, a router for each name in use, old names
+included, each with its own certificate; wildcard, one `HostRegexp` router with `*.<domain>`.
+Both at priority 1, so any other router of Traefik's for a host wins.
 
 ## Encryption at rest
 

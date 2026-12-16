@@ -24,7 +24,7 @@ function newKey(id) {
 }
 
 /** Starts a server; `opts.dir`, `opts.keys` and `opts.aiKeys` let a test restart one on the same data, and
- *  `opts.aiFetch` stands in for the providers, `opts.pdfSocket` names a compile worker, `opts.page` is the page served. */
+ *  `opts.aiFetch` stands in for the providers, `opts.pdfSocket` names a compile worker, `opts.page` is the page served, `opts.env` more settings. */
 async function server(opts) {
   var o = opts || {};
   var dir = o.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-http-'));
@@ -39,6 +39,7 @@ async function server(opts) {
   var aiKeys = o.aiKeys === undefined ? newKey('a1') : o.aiKeys;
   var env = { PORT: '0', WRITE_ON_ORIGIN: ORIGIN, WRITE_ON_PAGE: page, WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: keys, WRITE_ON_AI_KEYS: aiKeys };
   if (o.pdfSocket) env.WRITE_ON_PDF_SOCKET = o.pdfSocket;
+  Object.assign(env, o.env);
   var running = await start(env, { log: log, limits: o.limits, aiFetch: o.aiFetch || noNetwork });
   return { running: running, lines: lines, dir: dir, env: env, keys: keys, aiKeys: aiKeys, dbFile: path.join(dir, 'write_on.sqlite'), device: o.device || createAuthenticator(ORIGIN) };
 }
