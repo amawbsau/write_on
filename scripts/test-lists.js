@@ -47,6 +47,7 @@ var UNIT = [
   'tests/line-nav.test.js',
   'tests/links.test.js',
   'tests/markdown-formats.test.js',
+  'tests/emphasis.test.js',
   'tests/view-mode.test.js',
   'tests/tour.test.js',
   'tests/tutorial.test.js',

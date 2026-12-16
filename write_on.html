@@ -13034,6 +13034,172 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On emphasis
+ * Bold and italic in a line of Markdown, nested as CommonMark nests them: **bold *and italic*
+ * words**. Pure: finds the runs of * and _, pairs them by CommonMark's rules (which runs can open
+ * or close, and the rule of three), and says which words are bold, italic or both. Code,
+ * equations, images, links and struck words are atoms: the caller's pattern finds them, they take
+ * the emphasis around them, and nothing inside them is read here.
+ */
+(function (root) {
+  'use strict';
+
+  var RUN = /\*+|_+/g;
+  var SPACE = /\s/;
+  var PUNCTUATION = /[\p{P}\p{S}]/u;
+
+  /** What a character beside a run is, for flanking: the start or end of the line counts as space. */
+  function sort(ch) {
+    if (ch === '' || SPACE.test(ch)) return 'space';
+    return PUNCTUATION.test(ch) ? 'punct' : 'word';
+  }
+
+  /** Whether a run between these characters can open and close: * by flanking alone, _ not inside a word. */
+  function sides(mark, b, a) {
+    var left = a !== 'space' && (a === 'word' || b !== 'word');
+    var right = b !== 'space' && (b === 'word' || a !== 'word');
+    if (mark === '*') return { open: left, close: right };
+    return { open: left && (!right || b === 'punct'), close: right && (!left || a === 'punct') };
+  }
+
+  /** A run of one mark, and whether it can open or close emphasis (CommonMark, "delimiter run"). */
+  function delimiter(mark, count, before, after) {
+    var can = sides(mark, sort(before), sort(after));
+    return { mark: mark, count: count, length: count, open: can.open, close: can.close, live: true };
+  }
+
+  /** The words and runs of marks in text[from..to); flanking looks at the whole line. */
+  function pushWords(out, text, from, to) {
+    var at = from;
+    var part = text.slice(from, to);
+    RUN.lastIndex = 0;
+    for (var m = RUN.exec(part); m; m = RUN.exec(part)) {
+      var start = from + m.index;
+      var end = start + m[0].length;
+      if (start > at) out.push({ text: text.slice(at, start) });
+      out.push(delimiter(m[0][0], m[0].length, text.charAt(start - 1), text.charAt(end)));
+      at = end;
+    }
+    if (to > at) out.push({ text: text.slice(at, to) });
+  }
+
+  /** The line as words, runs of marks and atoms, in order. */
+  function scan(text, atoms) {
+    var out = [];
+    var at = 0;
+    var pattern = new RegExp(atoms.source, 'g');
+    for (var m = pattern.exec(text); m; m = pattern.exec(text)) {
+      pushWords(out, text, at, m.index);
+      out.push({ atom: m[0] });
+      at = pattern.lastIndex;
+    }
+    pushWords(out, text, at, text.length);
+    return out;
+  }
+
+  /** CommonMark's rule of three: a run that can both open and close skips a partner when their lengths add to a multiple of three. */
+  function ruleOfThree(o, c) {
+    var either = (o.open && o.close) || (c.open && c.close);
+    var sum = (o.length + c.length) % 3 === 0;
+    return either && sum && (o.length % 3 !== 0 || c.length % 3 !== 0);
+  }
+
+  function canPair(o, c) {
+    return Boolean(o.mark) && o.live && o.open && o.count > 0 && o.mark === c.mark && !ruleOfThree(o, c);
+  }
+
+  /** The nearest run before the closer at c that it can close, or -1. */
+  function opener(nodes, c) {
+    for (var o = c - 1; o >= 0; o -= 1) {
+      if (canPair(nodes[o], nodes[c])) return o;
+    }
+    return -1;
+  }
+
+  /** Close everything the closer at c can: strong while both sides have two marks, then emphasis. */
+  function closeAt(nodes, c, pairs) {
+    var closer = nodes[c];
+    for (var o = opener(nodes, c); o >= 0 && closer.count > 0; o = opener(nodes, c)) {
+      var strong = nodes[o].count >= 2 && closer.count >= 2;
+      var used = strong ? 2 : 1;
+      pairs.push({ from: o, to: c, strong: strong });
+      nodes[o].count -= used;
+      closer.count -= used;
+      for (var k = o + 1; k < c; k += 1) {
+        if (nodes[k].mark) nodes[k].live = false;
+      }
+    }
+  }
+
+  function pairUp(nodes) {
+    var pairs = [];
+    for (var c = 0; c < nodes.length; c += 1) {
+      if (nodes[c].mark && nodes[c].close) closeAt(nodes, c, pairs);
+    }
+    return pairs;
+  }
+
+  /** A piece of the line in its style: words, the marks left showing, or an atom. */
+  function piece(node, style) {
+    var out = node.atom !== undefined ? { atom: node.atom } : { text: node.mark ? node.mark.repeat(node.count) : node.text };
+    if (style.bold) out.bold = true;
+    if (style.italic) out.italic = true;
+    return out;
+  }
+
+  function sameStyle(a, b) {
+    return Boolean(a.bold) === Boolean(b.bold) && Boolean(a.italic) === Boolean(b.italic);
+  }
+
+  /** Words next to words in the same style are one piece. */
+  function pushPiece(out, p) {
+    var last = out[out.length - 1];
+    if (p.text === '') return;
+    if (last && p.text !== undefined && last.text !== undefined && sameStyle(last, p)) {
+      last.text += p.text;
+    } else {
+      out.push(p);
+    }
+  }
+
+  /**
+   * The line as pieces, each { text } or { atom }, with bold and italic where they apply, and
+   * whether any words sit in bold inside bold or italic inside italic (doubled), which looks no
+   * different and which only runs of marks written side by side make.
+   * `atoms` is a pattern for what is read whole (code, equations, images, links, struck words).
+   */
+  function read(text, atoms) {
+    var nodes = scan(String(text == null ? '' : text), atoms);
+    var styles = nodes.map(function () { return { bold: 0, italic: 0 }; });
+    pairUp(nodes).forEach(function (p) {
+      for (var i = p.from + 1; i < p.to; i += 1) styles[i][p.strong ? 'bold' : 'italic'] += 1;
+    });
+    var pieces = [];
+    nodes.forEach(function (node, i) { pushPiece(pieces, piece(node, styles[i])); });
+    var doubled = styles.some(function (st) { return st.bold > 1 || st.italic > 1; });
+    return { pieces: pieces, doubled: doubled };
+  }
+
+  /** The line as pieces (read, without whether it doubles). */
+  function spans(text, atoms) {
+    return read(text, atoms).pieces;
+  }
+
+  /** How many * and _ a reading of a line leaves showing as words (code, equations, images and links aside). */
+  function strayMarks(runs) {
+    return runs.reduce(function (n, r) {
+      if (r.code || r.math || r.image || r.link) return n;
+      return n + (String(r.text).match(/[*_]/g) || []).length;
+    }, 0);
+  }
+
+  var api = { read: read, spans: spans, strayMarks: strayMarks };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.WriteOnEmphasis = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Offline Spellcheck Engine
  * Provides fast, deterministic spelling verification, typo suggestions,
  * and case-matched replacements across both browser and Electron builds.
@@ -17246,6 +17412,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
+  var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
 
@@ -17492,7 +17659,22 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         // Omit ghosted span completely
       }
     }
-    out = out.replace(createInlineRunRegex(), function (match) {
+    out = moveSpacesOutOfMarks(out)
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .replace(/\(\s+/g, '(')
+      .replace(/\s+\)/g, ')')
+      .trim();
+    return out;
+  }
+
+  /**
+   * `**very **words` as `**very** words`: the editor wrote a selection's spaces inside its marks,
+   * which only the old flat reading takes as bold. CommonMark's reading never has them there.
+   */
+  function moveSpacesOutOfMarks(text) {
+    if (!readInline(text).flat) return text;
+    return text.replace(createInlineRunRegex(), function (match) {
       var delim = getInlineRunDelimiter(match);
       if (!delim) return match;
       var inner = match.slice(delim.length, match.length - delim.length);
@@ -17505,13 +17687,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       var core = inner.slice(lead.length, inner.length - trail.length);
       return lead + delim + core + delim + trail;
     });
-    out = out
-      .replace(/[ \t]{2,}/g, ' ')
-      .replace(/\s+([,.;:!?])/g, '$1')
-      .replace(/\(\s+/g, '(')
-      .replace(/\s+\)/g, ')')
-      .trim();
-    return out;
   }
 
   /**
@@ -17578,8 +17753,83 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
   }
 
+  // What is read whole inside a line: code, equations, images, links and struck words. Bold and
+  // italic around them are paired by src/emphasis.js.
+  var INLINE_ATOMS = /`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})/;
+
+  /** A code, equation or image token as its run, or null for any other token. */
+  function atomRun(token) {
+    if (token[0] === '`') return { text: token.slice(1, -1), code: true };
+    if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
+    if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
+    return token.startsWith('![') ? imageRun(token) : null;
+  }
+
+  function imageRun(token) {
+    var imgM = token.match(/^!\[([^\]\n]*)\]\(([^)\n]+)\)$/);
+    return imgM ? { text: imgM[1], image: true, alt: imgM[1], src: imgM[2].trim() } : { text: token };
+  }
+
+  /** The run with the bold and italic of the emphasis around it added. */
+  function withEmphasis(run, style) {
+    if (style.bold) run.bold = true;
+    if (style.italic) run.italic = true;
+    return run;
+  }
+
+  /** Push an atom's runs: a link or struck words take the emphasis around them; code, equations and images keep their own look. */
+  function pushAtomRuns(runs, token, style) {
+    var own = atomRun(token);
+    if (own) {
+      runs.push(own);
+    } else if (token.startsWith('[')) {
+      pushLinkedRuns(runs, withEmphasis({ text: token }, style));
+    } else {
+      parseInlineRuns(token.slice(2, -2)).forEach(function (r) {
+        runs.push(withEmphasis(Object.assign(r, { strike: true }), style));
+      });
+    }
+  }
+
+  /** The line read as CommonMark reads it, bold and italic nested, and whether it doubles them. */
+  function parseNestedRuns(str) {
+    var runs = [];
+    var reading = Emphasis.read(str, INLINE_ATOMS);
+    reading.pieces.forEach(function (p) {
+      if (p.atom !== undefined) {
+        pushAtomRuns(runs, p.atom, p);
+      } else {
+        runs.push(withEmphasis({ text: p.text }, p));
+      }
+    });
+    return { runs: runs, doubled: reading.doubled };
+  }
+
+  /**
+   * The line's runs: words, bold, italic, both, code, equations, images, links and struck words.
+   * Read as CommonMark nests emphasis, except where the editor's own writing shows: the reading the
+   * app always made is kept when it leaves fewer * and _ showing (a space inside the marks,
+   * `**very **words`, or runs side by side, `*a**b*`), or no more of them where CommonMark's would
+   * put bold inside bold (a word un-bolded in a bold phrase, `**very **bold** phrase**`). So files
+   * already written look as they did.
+   */
   function parseInlineRuns(text) {
-    var str = String(text == null ? '' : text);
+    return readInline(String(text == null ? '' : text)).runs;
+  }
+
+  /** The line's runs, and whether they are the app's old reading (flat) rather than CommonMark's. */
+  function readInline(str) {
+    var nested = parseNestedRuns(str);
+    var stray = Emphasis.strayMarks(nested.runs);
+    if (stray === 0 && !nested.doubled) return { runs: nested.runs, flat: false };
+    var flat = parseFlatRuns(str);
+    var flatStray = Emphasis.strayMarks(flat);
+    var useFlat = flatStray < stray || (nested.doubled && flatStray === stray);
+    return useFlat ? { runs: flat, flat: true } : { runs: nested.runs, flat: false };
+  }
+
+  /** The line as the app always read it: one run of marks at a time, leftmost first, none inside another. */
+  function parseFlatRuns(str) {
     var runs = [];
     var pattern = createInlineRunRegex();
     var lastIdx = 0;
@@ -17590,37 +17840,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         runs.push({ text: str.slice(lastIdx, match.index) });
       }
       var token = match[0];
-      if (token.startsWith('`') && token.endsWith('`')) {
-        runs.push({ text: token.slice(1, -1), code: true });
-      } else if (token.startsWith('$$') && token.endsWith('$$')) {
-        runs.push({ text: token.slice(2, -2), math: true, display: true });
-      } else if (token.startsWith('$') && token.endsWith('$')) {
-        runs.push({ text: token.slice(1, -1), math: true, display: false });
-      } else if (token.startsWith('![')) {
-        var imgM = token.match(/^!\[([^\]\n]*)\]\(([^)\n]+)\)$/);
-        if (imgM) {
-          runs.push({ text: imgM[1] || '', image: true, alt: imgM[1] || '', src: imgM[2].trim() });
-        } else {
-          runs.push({ text: token });
-        }
+      var own = atomRun(token);
+      if (own) {
+        runs.push(own);
       } else if (token.startsWith('[')) {
         pushLinkedRuns(runs, { text: token });
       } else if (token.startsWith('~~')) {
         parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
-      } else if (token.startsWith('***') && token.endsWith('***')) {
-        pushLinkedRuns(runs, { text: token.slice(3, -3), bold: true, italic: true });
-      } else if (
-        (token.startsWith('**') && token.endsWith('**')) ||
-        (token.startsWith('__') && token.endsWith('__'))
-      ) {
-        pushLinkedRuns(runs, { text: token.slice(2, -2), bold: true });
-      } else if (
-        (token.startsWith('*') && token.endsWith('*')) ||
-        (token.startsWith('_') && token.endsWith('_'))
-      ) {
-        pushLinkedRuns(runs, { text: token.slice(1, -1), italic: true });
       } else {
-        runs.push({ text: token });
+        pushLinkedRuns(runs, emphasisRun(token));
       }
       lastIdx = pattern.lastIndex;
     }
@@ -17628,10 +17856,16 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (lastIdx < str.length) {
       runs.push({ text: str.slice(lastIdx) });
     }
-    if (runs.length === 0 && str.length === 0) {
-      return [];
-    }
     return runs;
+  }
+
+  /** A run of marked words, ***both***, **bold** or __bold__, *italic* or _italic_, as its run. */
+  function emphasisRun(token) {
+    var d = getInlineRunDelimiter(token);
+    var inner = token.slice(d.length, token.length - d.length);
+    if (d === '***') return { text: inner, bold: true, italic: true };
+    if (d.length === 2) return { text: inner, bold: true };
+    return { text: inner, italic: true };
   }
 
   function stripMarkdownFormatting(text) {

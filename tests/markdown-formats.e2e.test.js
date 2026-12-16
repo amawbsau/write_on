@@ -304,6 +304,68 @@ test('pasting Markdown: one line renders in place, several lines become their ow
 });
 
 // ---------------------------------------------------------------------------------------------
+// Nested bold and italic (src/emphasis.js): **bold *and italic* words**, as CommonMark reads it
+
+/** The words of a paragraph with their looks: b for bold, i for italic. */
+function looks(ed) {
+  var out = [];
+  var walker = ed.ownerDocument.createTreeWalker(ed, 4);
+  for (var n = walker.nextNode(); n; n = walker.nextNode()) {
+    var look = (n.parentElement.closest('strong') ? 'b' : '') + (n.parentElement.closest('em') ? 'i' : '');
+    var last = out[out.length - 1];
+    if (last && last[1] === look) last[0] += n.nodeValue;
+    else out.push([n.nodeValue, look]);
+  }
+  return out;
+}
+
+var NESTED = [['A ', ''], ['bold and ', 'b'], ['italic', 'bi'], [' word', 'b'], [' here.', '']];
+
+test('nested bold and italic: opened, shown with no marks, and exported as it came', async function () {
+  var ctx = open();
+  var md = '# Harbour\n\nA **bold and *italic* word** here.\n\nAn *italic and __bold__ phrase* too.\n';
+  openDraft(ctx, md);
+  assert.deepEqual(looks(editableWith(ctx, 'A bold')), NESTED);
+  assert.deepEqual(looks(editableWith(ctx, 'An italic')), [['An ', ''], ['italic and ', 'i'], ['bold', 'bi'], [' phrase', 'i'], [' too.', '']]);
+  assert.equal(await ctx.App.exportCleanMarkdown(), md, 'open, then export: the same Markdown');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('nested bold and italic: pasted Markdown is shown nested at once', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  var ed = place(ctx, ' waited');
+  paste(ctx, ed, ' **really *very* much**');
+  assert.equal(variants(ctx)[1], 'The boats came in late and the gulls **really *very* much** waited.');
+  assert.deepEqual(looks(editableWith(ctx, 'really')).slice(1, 4), [['really ', 'b'], ['very', 'bi'], [' much', 'b']]);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('nested bold and italic: editing the paragraph, or italicising a word in bold, keeps how it looks', async function () {
+  var ctx = open();
+  openDraft(ctx, 'A **bold and *italic* word** here.\n\nA truly bold phrase.');
+  var ed = editableWith(ctx, 'A bold');
+  textNodeWith(ed, ' here.').nodeValue = ' here, and more.';
+  caretAtEnd(ctx, ed);
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'x' }));
+  var runs = ctx.Core.parseInlineRuns(variants(ctx)[0]);
+  assert.equal(ctx.Core.stripMarkdownFormatting(variants(ctx)[0]), 'A bold and italic word here, and more.', 'no marks left showing');
+  assert.deepEqual(Array.from(runs, function (r) { return (r.bold ? 'b' : '') + (r.italic ? 'i' : ''); }), ['', 'b', 'bi', 'b', '']);
+
+  place(ctx, 'truly bold phrase', true);
+  press(ctx, { key: 'b', ctrlKey: true });
+  place(ctx, 'bold phrase', false);
+  var node = textNodeWith(editableWith(ctx, 'truly'), 'bold');
+  var r = ctx.doc.createRange();
+  r.setStart(node, node.nodeValue.indexOf('bold'));
+  r.setEnd(node, node.nodeValue.indexOf('bold') + 4);
+  selectRange(ctx, r);
+  press(ctx, { key: 'i', ctrlKey: true });
+  assert.deepEqual(looks(editableWith(ctx, 'truly')), [['A ', ''], ['truly ', 'b'], ['bold', 'bi'], [' phrase', 'b'], ['.', '']]);
+  await appDom.closeApp(ctx.dom);
+});
+
+// ---------------------------------------------------------------------------------------------
 // Links
 
 test('Link on a selection: the toolbar asks for the address and links the words', async function () {
