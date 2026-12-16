@@ -2170,18 +2170,24 @@
   }
 
   /**
-   * A block's text on the page. A quote's typed opening mark is kept on the editable and not shown,
-   * as the page draws its own red one (U20): the text, and so every export, keeps it.
+   * A block's text on the page. A quote's typed opening and closing marks are kept on the editable
+   * and not shown, as the page draws its own pair (U20, U22): the text, and so every export, keeps them.
+   * Punctuation after the closing mark stays on screen, before the drawn mark.
    */
   function renderBlockText(editable, block) {
-    var split = block.type === 'quote' ? Formats.quoteOpening(block.variants[block.activeVariant]) : null;
-    keepQuoteOpening(editable, split ? split.mark : '');
-    renderRawVariantIntoElement(editable, split ? split.rest : block.variants[block.activeVariant] || '');
+    var text = block.variants[block.activeVariant] || '';
+    var parts = block.type === 'quote' ? Formats.quoteMarks(text) : null;
+    keepQuoteMarks(editable, parts);
+    renderRawVariantIntoElement(editable, parts ? parts.words + parts.tail : text);
   }
 
-  function keepQuoteOpening(editable, mark) {
-    if (mark) editable.setAttribute('data-quote-open', mark);
-    else editable.removeAttribute('data-quote-open');
+  var QUOTE_MARK_ATTRS = { open: 'data-quote-open', close: 'data-quote-close', tail: 'data-quote-tail' };
+
+  function keepQuoteMarks(editable, parts) {
+    Object.keys(QUOTE_MARK_ATTRS).forEach(function (key) {
+      if (parts && parts[key]) editable.setAttribute(QUOTE_MARK_ATTRS[key], parts[key]);
+      else editable.removeAttribute(QUOTE_MARK_ATTRS[key]);
+    });
   }
 
   /** The opening mark a quote's editable keeps but doesn't show (U20); '' for anything else. */
@@ -2189,15 +2195,50 @@
     return (node.getAttribute && node.getAttribute('data-quote-open')) || '';
   }
 
-  /** A quote's opening mark, just typed or with its words just deleted, hidden or shown again; the caret keeps its place. */
-  function syncQuoteOpening(editable, text) {
+  /**
+   * The Markdown shown at the end of a quote's editable with its kept closing mark put back (U22):
+   * before the punctuation that followed it while that is still there, else after everything, as the
+   * drawn mark shows. Anything else is returned as it is.
+   */
+  function withQuoteClosing(node, md) {
+    var mark = node.getAttribute && node.getAttribute('data-quote-close');
+    if (!mark) return md;
+    var tail = node.getAttribute('data-quote-tail') || '';
+    var cut = tail && spaced(md.slice(-tail.length)) === spaced(tail) ? md.length - tail.length : md.length;
+    return md.slice(0, cut) + mark + md.slice(cut);
+  }
+
+  /**
+   * Punctuation typed at the very end of a quote with a kept closing mark goes after that mark, as
+   * the writer typed it (U22): “Gulls waited”. stays so. Words typed there go inside the marks.
+   */
+  function followQuoteClosing(editable, ev) {
+    var tail = editable.getAttribute('data-quote-tail') || '';
+    var typed = ev && ev.inputType === 'insertText' ? String(ev.data || '') : '';
+    if (!editable.hasAttribute('data-quote-close') || !/^[.,;:!?\s]+$/.test(typed) || !isCaretAtEnd(editable)) return;
+    if (spaced(serializeDomNodes(editable).slice(-(tail + typed).length)) !== spaced(tail + typed)) return;
+    editable.setAttribute('data-quote-tail', tail + typed);
+  }
+
+  /** Text with the browser's no-break spaces (a space typed at the end of an editable) as spaces. */
+  function spaced(text) {
+    return text.replace(/\u00A0/g, ' ');
+  }
+
+  /** A quote's marks, just typed or with their words just deleted, hidden or shown again; the caret keeps its place. */
+  function syncQuoteMarks(editable, text) {
+    var parts = Formats.quoteMarks(text);
     var before = hiddenQuoteMark(editable);
-    var split = Formats.quoteOpening(text);
-    if (split.mark === before) return;
+    var same = Object.keys(QUOTE_MARK_ATTRS).every(function (key) {
+      return (editable.getAttribute(QUOTE_MARK_ATTRS[key]) || '') === parts[key];
+    });
+    if (same) return;
+    keepQuoteMarks(editable, parts);
+    var shown = parts.words + parts.tail;
+    if (serializeDomNodes(editable) === shown) return;
     var caret = caretOffsetIn(editable);
-    keepQuoteOpening(editable, split.mark);
-    renderRawVariantIntoElement(editable, split.rest);
-    if (caret >= 0) placeCaretAt(editable, Math.max(0, caret + before.length - split.mark.length));
+    renderRawVariantIntoElement(editable, shown);
+    if (caret >= 0) placeCaretAt(editable, Math.max(0, caret + before.length - parts.open.length));
   }
 
   var BLOCK_KINDS = { h1: 'Heading', quote: 'Quotation', code: 'Code' };
@@ -2717,7 +2758,7 @@
   }
 
   function serializeEditableDom(editable) {
-    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + serializeDomNodes(editable);
+    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable));
   }
 
   /* --------------------------------------------------------------------------
@@ -4373,9 +4414,10 @@
         return;
       }
       linkBareAddressAtCaret(editable, block, ev);
+      if (block.type === 'quote') followQuoteClosing(editable, ev);
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
-      if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteOpening(editable, serialized);
+      if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteMarks(editable, serialized);
       applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
@@ -5609,7 +5651,7 @@
     var afterRange = document.createRange();
     afterRange.setStart(normRange.endContainer, normRange.endOffset);
     afterRange.setEnd(editable, editable.childNodes.length);
-    var afterMd = serializeDomNodes(afterRange.cloneContents());
+    var afterMd = withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents()));
 
     var selRoot = document.createElement('div');
     selRoot.appendChild(normRange.cloneContents());

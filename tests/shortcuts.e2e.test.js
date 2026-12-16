@@ -439,14 +439,15 @@ test('U20: a quote\'s typed opening mark is hidden on the page and kept in the t
   var ctx = open();
   quoteDraft(ctx, '# Harbour\n\n> “Gulls waited on the wall.”\n\nNets dried.');
   var ed = editables(ctx)[blockWith(ctx, 'Gulls')];
-  assert.equal(ed.textContent, 'Gulls waited on the wall.”', 'one mark on screen: the red one the page draws');
+  // U22 (16 December 2026) hides the typed closing mark too, so neither typed mark shows.
+  assert.equal(ed.textContent, 'Gulls waited on the wall.', 'no typed mark on screen: only the pair the page draws');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the wall.”', 'the typed mark is in the text');
   assert.match(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), /^> “Gulls waited on the wall\.”$/m, 'and in the Markdown');
   assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc(), ctx.Core)), /“Gulls/, 'and in the post');
 
   typeInto(ctx, ed, textNodeWith(ed, 'Gulls'), 0, 'The ');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“The Gulls waited on the wall.”', 'typing at the start goes after the kept mark');
-  assert.equal(ed.textContent, 'The Gulls waited on the wall.”');
+  assert.equal(ed.textContent, 'The Gulls waited on the wall.');
 
   place(ctx, 'wall', true);
   press(ctx, { key: 'b', ctrlKey: true });
@@ -491,5 +492,66 @@ test('U20: a mark typed at the start of a quote hides once words follow it, and 
   assert.equal(blockOf(ctx, 'Gulls').type, 'quote', 'a paragraph made a quote');
   assert.equal(editables(ctx)[blockWith(ctx, 'Gulls')].textContent, 'Gulls waited.', 'hides its typed mark');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited.');
+  await appDom.closeApp(ctx.dom);
+});
+
+// Slice U22 (the owner, 16 December 2026): the page draws a faint pair of marks round a quote, so
+// its typed closing mark is hidden too, and kept in the text. Punctuation after the typed mark stays
+// on screen; words typed at the end go inside the marks, as they show.
+function endOf(ed) {
+  var walker = ed.ownerDocument.createTreeWalker(ed, 4);
+  var last = null;
+  for (var n = walker.nextNode(); n; n = walker.nextNode()) last = n;
+  return last;
+}
+
+test('U22: a quote\'s typed closing mark is hidden on the page and kept in the text, the Markdown and the post', async function () {
+  var ctx = open();
+  quoteDraft(ctx, '# Harbour\n\n> “Gulls waited on the wall”.\n\nNets dried.');
+  var ed = editables(ctx)[blockWith(ctx, 'Gulls')];
+  assert.equal(ed.textContent, 'Gulls waited on the wall.', 'neither typed mark on screen; the full stop after the closing one stays');
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the wall”.', 'both typed marks are in the text');
+  assert.match(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), /^> “Gulls waited on the wall”\.$/m, 'and in the Markdown');
+  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc(), ctx.Core)), /“Gulls waited on the wall”\./, 'and in the post');
+
+  place(ctx, 'wall', true);
+  press(ctx, { key: 'b', ctrlKey: true });
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the **wall**”.', 'formatting keeps both marks in their places');
+
+  ed = editables(ctx)[blockWith(ctx, 'Gulls')];
+  var last = endOf(ed);
+  typeInto(ctx, ed, last, last.nodeValue.length, ' Nets');
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the **wall**. Nets”', 'words typed at the end go inside the marks, as they show');
+  assert.equal(ed.textContent, 'Gulls waited on the wall. Nets');
+  last = endOf(ed);
+  last.nodeValue = last.nodeValue.slice(0, -1);
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the **wall**. Net”', 'Backspace at the end deletes a letter, not the kept mark');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('U22: a closing mark typed at the end of a quote hides, with the caret after it; a paragraph shows it again', async function () {
+  var ctx = open();
+  quoteDraft(ctx, '# Harbour\n\n> “Gulls waited\n\nNets dried.');
+  var ed = editables(ctx)[blockWith(ctx, 'Gulls')];
+  var node = textNodeWith(ed, 'Gulls');
+  typeInto(ctx, ed, node, node.nodeValue.length, '”');
+  assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited”', 'the typed mark is in the text');
+  assert.equal(ed.textContent, 'Gulls waited', 'and hidden on the page');
+  var sel = ctx.win.getSelection();
+  var probe = ctx.doc.createRange();
+  probe.selectNodeContents(ed);
+  probe.setStart(sel.focusNode, sel.focusOffset);
+  assert.equal(probe.toString(), '', 'the caret is at the end');
+
+  press(ctx, { key: 'Enter' });
+  assert.equal(ctx.App.getDoc().blocks[1].variants[0], '“Gulls waited”', 'Enter at the end keeps both marks with the quote');
+  assert.equal(ctx.App.getDoc().blocks[2].variants[0], '', 'and starts an empty paragraph');
+
+  quoteDraft(ctx, '# Harbour\n\n> “Gulls waited.”\n\nNets dried.');
+  place(ctx, 'Gulls');
+  press(ctx, { key: 'Backspace' });
+  assert.equal(blockOf(ctx, 'Gulls').type, 'p', 'Backspace at the start makes the quote a paragraph');
+  assert.equal(editables(ctx)[blockWith(ctx, 'Gulls')].textContent, '“Gulls waited.”', 'and both typed marks show again');
   await appDom.closeApp(ctx.dom);
 });
