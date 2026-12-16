@@ -3143,7 +3143,9 @@ test('on a desktop the save status is the nib, its popout says where the draft i
         assert.match(look.closing, /^"”"/, name + ': and the closing mark');
         assert.equal(look.closingPosition, 'static', name + ': after the last word, in the column');
         assert.equal(look.closingColor, look.markColor, name + ': in the same colour');
-        assert.equal(look.opacity, '0.35 0.35', name + ': both faint');
+        // In Midnight blue the owner asked for them stronger, to read clearly on the navy (16 December 2026).
+        var faint = THEMES[t] === 'jason-midnight' ? '0.6' : '0.35';
+        assert.equal(look.opacity, faint + ' ' + faint, name + ': both faint');
         assert.equal(look.copied, 'A quotation, long enough to run onto a second line on a phone or a desk.', name + ': the mark is not in the text');
         assert.ok(look.textContrast >= 4.5, name + ': the text reads at 4.5:1: ' + look.textContrast.toFixed(2));
         assert.ok(look.fits, name + ': nothing is wider than the screen');

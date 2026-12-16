@@ -1868,6 +1868,13 @@ html .wo-editable .wo-ghost::spelling-error {
   margin-left: 0.09em;
 }
 
+/* Midnight blue: stronger, so the marks read clearly on the navy and stay quieter than the
+ * text (the owner, 16 December 2026). */
+html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::before,
+html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::after {
+  opacity: 0.6;
+}
+
 @media (max-width: 600px) {
   .wo-block[data-type="quote"] .wo-editable {
     padding: 0 0.75em;
