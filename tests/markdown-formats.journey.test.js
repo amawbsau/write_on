@@ -496,7 +496,8 @@ test('U20: a quote typed as “text” shows one opening mark, keeps the typed o
     return { text: ed.innerText, mark: getComputedStyle(ed, '::before').content };
   });
   assert.match(shown.mark, /^"“"/, 'the red mark the page draws');
-  assert.equal(shown.text, 'Gulls waited.”', 'and no second, typed mark: ' + JSON.stringify(shown));
+  // U22 (16 December 2026) hides the typed closing mark too, so neither typed mark shows.
+  assert.equal(shown.text, 'Gulls waited.', 'and no second, typed mark: ' + JSON.stringify(shown));
   var blocks = await blocksOf(page);
   assert.equal(blocks[2].type, 'quote');
   assert.equal(blocks[2].text, '“Gulls waited.”', 'the typed mark is kept in the text');
@@ -519,6 +520,85 @@ test('U20: a quote typed as “text” shows one opening mark, keeps the typed o
 
   await reloadDraftWith(page, 'Gulls waited');
   assert.equal((await blocksOf(page))[2].text, '“A Gulls waited.”', 'kept over a reload');
+  assert.deepEqual(app.errors, []);
+  await app.context.close();
+});
+
+// Slice U22 (the owner, 16 December 2026): a faint pair of large marks, one at each end of a quote,
+// level with each other and the same space from the words; the typed marks are hidden and kept.
+// The drawn marks are pseudo-elements, which have no boxes to measure, so the measure stands real
+// spans with the marks' computed styles in their places for a moment.
+function quoteMarksLook(ed) {
+  var styles = { open: getComputedStyle(ed, '::before'), close: getComputedStyle(ed, '::after') };
+  var look = { text: ed.innerText, open: styles.open.content, close: styles.close.content, opacity: styles.open.opacity + ' ' + styles.close.opacity };
+  var height = ed.getBoundingClientRect().height;
+  var off = document.createElement('style');
+  off.textContent = '.u22-probe::before, .u22-probe::after { content: none !important; }';
+  document.head.appendChild(off);
+  ed.classList.add('u22-probe');
+  look.heightWithout = ed.getBoundingClientRect().height;
+  look.height = height;
+  function stand(style, glyph) {
+    var span = document.createElement('span');
+    span.textContent = glyph;
+    ['fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'lineHeight', 'verticalAlign', 'marginLeft', 'marginRight'].forEach(function (p) { span.style[p] = style[p]; });
+    return span;
+  }
+  var open = stand(styles.open, '“');
+  var close = stand(styles.close, '”');
+  ed.insertBefore(open, ed.firstChild);
+  ed.appendChild(close);
+  var words = document.createRange();
+  words.setStartAfter(open);
+  words.setEndBefore(close);
+  var rects = words.getClientRects();
+  var o = open.getBoundingClientRect();
+  var c = close.getBoundingClientRect();
+  look.tops = [o.top, c.top];
+  look.gaps = [rects[0].left - o.right, c.left - rects[rects.length - 1].right];
+  open.remove();
+  close.remove();
+  ed.classList.remove('u22-probe');
+  off.remove();
+  return look;
+}
+
+test('U22: a typed “quote”. shows the two drawn marks, neither typed one, level and evenly spaced; its start and end still edit', async function () {
+  var app = await openApp(DESKTOP, '# Harbour\n\nStart.');
+  var page = app.page;
+  await paragraph(page, 'Start.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('> “Gulls waited”.');
+  var quote = page.locator('.wo-block[data-type="quote"] .wo-editable');
+  var look = await quote.evaluate(quoteMarksLook);
+  assert.match(look.open, /^"“"/, 'the drawn opening mark');
+  assert.match(look.close, /^"”"/, 'the drawn closing mark');
+  assert.equal(look.opacity, '0.35 0.35', 'both faint');
+  assert.equal(look.text, 'Gulls waited.', 'neither typed mark shows; the full stop does: ' + JSON.stringify(look));
+  assert.equal(look.height, look.heightWithout, 'the marks don\'t change the line\'s height');
+  assert.ok(Math.abs(look.tops[0] - look.tops[1]) <= 1, 'the marks are level: ' + look.tops);
+  assert.ok(look.gaps[0] > 0 && Math.abs(look.gaps[0] - look.gaps[1]) <= 1, 'and the same space from the words: ' + look.gaps);
+  assert.equal((await blocksOf(page))[2].text, '“Gulls waited”.', 'both typed marks are kept in the text');
+
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Nets');
+  assert.equal((await blocksOf(page))[2].text, '“Gulls waited. Nets”', 'typing at the end goes inside the marks, as they show');
+  await page.keyboard.press('Backspace');
+  assert.equal((await blocksOf(page))[2].text, '“Gulls waited. Net”', 'Backspace at the end deletes a letter');
+  await page.keyboard.press('Home');
+  await page.keyboard.type('The ');
+  assert.equal((await blocksOf(page))[2].text, '“The Gulls waited. Net”', 'Home and typing edit the start');
+  assert.equal(await quote.evaluate(function (ed) { return ed.innerText; }), 'The Gulls waited. Net');
+
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('> “Terns” flew');
+  assert.equal((await blocksOf(page))[3].text, '“Terns flew”', 'a space and words after a typed closing mark go inside it');
+  assert.equal(await page.locator('.wo-block[data-type="quote"] .wo-editable').nth(1).evaluate(function (ed) { return ed.innerText; }), 'Terns flew');
+
+  await reloadDraftWith(page, 'Gulls waited');
+  assert.equal((await blocksOf(page))[2].text, '“The Gulls waited. Net”', 'kept over a reload');
   assert.deepEqual(app.errors, []);
   await app.context.close();
 });

@@ -376,3 +376,36 @@ test('U20: a quote\'s typed opening mark is set apart from the words after it', 
   });
   assert.deepEqual(Formats.quoteOpening(null), { mark: '', rest: '' });
 });
+
+// Slice U22 (the owner, 16 December 2026): the page draws a faint pair of marks round a quote, so
+// the writer's typed closing mark is set apart too, like U20's opening one. Punctuation after the
+// mark stays on screen, before the drawn mark. A closing mark that closes a quotation inside the
+// quote (its opening mark is in the words) is not set apart.
+test('U22: a quote\'s typed closing mark is set apart from the words before it and the punctuation after it', function () {
+  [['Gulls waited.”', 'Gulls waited.', '”', ''],
+    ['underpants”.', 'underpants', '”', '.'],
+    ['Gulls"', 'Gulls', '"', ''],
+    ['Gulls’ ', 'Gulls', '’', ' '],
+    ['Mouettes »', 'Mouettes', ' »', ''],
+    ['Gulls\'!? ', 'Gulls', '\'', '!? '],
+    ['Gulls “waited”, he said.”', 'Gulls “waited”, he said.', '”', ''],
+    ['*Gulls*”;', '*Gulls*', '”', ';'],
+    ['Gulls ”', 'Gulls ', '”', '']
+  ].forEach(function (c) {
+    assert.deepEqual(Formats.quoteClosing(c[0]), { rest: c[1], mark: c[2], tail: c[3] }, c[0]);
+  });
+  ['Gulls waited', '”', '  ” .', 'Gulls ” waited', '*Gulls”*', '{Gulls || Terns”}', '', 'Gulls “waited”',
+    'He said "no"', '‘Gulls’', '« Mouettes »', 'Gulls\\"'].forEach(function (text) {
+    assert.deepEqual(Formats.quoteClosing(text), { rest: text, mark: '', tail: '' }, JSON.stringify(text));
+  });
+  assert.deepEqual(Formats.quoteClosing(null), { rest: '', mark: '', tail: '' });
+});
+
+test('U22: a quote\'s text is split into its two typed marks, its words and what follows the closing mark', function () {
+  assert.deepEqual(Formats.quoteMarks('“Gulls waited.”'), { open: '“', words: 'Gulls waited.', close: '”', tail: '' });
+  assert.deepEqual(Formats.quoteMarks('“underpants”.'), { open: '“', words: 'underpants', close: '”', tail: '.' });
+  assert.deepEqual(Formats.quoteMarks('« Mouettes »'), { open: '« ', words: 'Mouettes', close: ' »', tail: '' });
+  assert.deepEqual(Formats.quoteMarks('“”'), { open: '“', words: '”', close: '', tail: '' }, 'the opening mark keeps a word after it');
+  assert.deepEqual(Formats.quoteMarks('Gulls'), { open: '', words: 'Gulls', close: '', tail: '' });
+  assert.deepEqual(Formats.quoteMarks('“'), { open: '', words: '“', close: '', tail: '' });
+});

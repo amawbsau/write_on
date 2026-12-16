@@ -3070,7 +3070,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
 // passage; it has no side bar; it is indented from both sides (less on a phone); its large
 // opening mark is in the accent colour, inside the column. Measured in every theme.
 [['desktop', DESKTOP, 20], ['phone', PHONE, 8]].forEach(function (place) {
-  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its mark readable, in all five themes', async function () {
+  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all five themes', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var context = await browser.newContext({ viewport: place[1] });
       var page = await context.newPage();
@@ -3109,6 +3109,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
           var para = eds[0], quote = eds[1], ghosted = eds[2];
           var qs = getComputedStyle(quote);
           var mark = getComputedStyle(quote, '::before');
+          var closing = getComputedStyle(quote, '::after');
           var pr = para.getBoundingClientRect();
           var qr = quote.getBoundingClientRect();
           return {
@@ -3118,8 +3119,9 @@ test('on a desktop the save status is the nib, its popout says where the draft i
             indentLeft: parseFloat(qs.paddingLeft) + qr.left - pr.left,
             indentRight: parseFloat(qs.paddingRight) + pr.right - qr.right,
             mark: mark.content, markPosition: mark.position, markFloat: mark.cssFloat,
+            closing: closing.content, closingPosition: closing.position, closingColor: closing.color,
+            opacity: mark.opacity + ' ' + closing.opacity,
             textContrast: contrast(qs.color, background(quote)),
-            markContrast: contrast(mark.color, background(quote)),
             accent: getComputedStyle(document.documentElement).getPropertyValue('--wo-accent').trim(),
             markColor: mark.color,
             copied: quote.textContent,
@@ -3133,12 +3135,19 @@ test('on a desktop the save status is the nib, its popout says where the draft i
         assert.equal(look.border, '0px none', name + ': no side bar');
         assert.ok(look.indentLeft >= place[2] && look.indentRight >= place[2], name + ': indented from both sides: ' + look.indentLeft + ', ' + look.indentRight);
         assert.ok(look.indentLeft <= 40 && look.indentRight <= 40, name + ': and not too far');
+        // U22 (the owner, 16 December 2026) replaced U5's single readable mark with a faint pair:
+        // decorative, skipped by screen readers, in the accent colour at 0.35, so no 3:1 for them.
         assert.match(look.mark, /^"“"/, name + ': the opening mark');
         assert.equal(look.markPosition, 'static', name + ': at the start of the first line, in the column');
         assert.equal(look.markFloat, 'none', name);
+        assert.match(look.closing, /^"”"/, name + ': and the closing mark');
+        assert.equal(look.closingPosition, 'static', name + ': after the last word, in the column');
+        assert.equal(look.closingColor, look.markColor, name + ': in the same colour');
+        // In Midnight blue the owner asked for them stronger, to read clearly on the navy (16 December 2026).
+        var faint = THEMES[t] === 'jason-midnight' ? '0.6' : '0.35';
+        assert.equal(look.opacity, faint + ' ' + faint, name + ': both faint');
         assert.equal(look.copied, 'A quotation, long enough to run onto a second line on a phone or a desk.', name + ': the mark is not in the text');
         assert.ok(look.textContrast >= 4.5, name + ': the text reads at 4.5:1: ' + look.textContrast.toFixed(2));
-        assert.ok(look.markContrast >= 3, name + ': the mark at 3:1: ' + look.markContrast.toFixed(2));
         assert.ok(look.fits, name + ': nothing is wider than the screen');
         assert.deepEqual(errors, []);
       } finally {

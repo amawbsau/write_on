@@ -306,6 +306,44 @@
     return m ? { mark: m[0], rest: str.slice(m[0].length) } : { mark: '', rest: str };
   }
 
+  /* A quote's closing mark (slice U22) ---------------------------------------------------- */
+
+  var QUOTE_CLOSING = /([ \u00A0\u202F]?\u00BB|[\u201D"\u2019'])([.,;:!?\s]*)$/;
+  var QUOTE_PAIRS = { '\u201D': '\u201C', '\u2019': '\u2018', '\u00BB': '\u00AB' };
+
+  function count(str, ch) {
+    return str.split(ch).length - 1;
+  }
+
+  /** Whether `mark`, after `before`, closes a quotation that opens inside `before`. */
+  function closesInner(before, mark) {
+    var ch = mark.trim();
+    if (ch === '"') return count(before, '"') % 2 === 1;
+    var opener = QUOTE_PAIRS[ch];
+    return Boolean(opener) && count(before, opener) > count(before, ch);
+  }
+
+  /**
+   * A quote's text split into its words, the closing mark it ends with (a guillemet with the space before it)
+   * and the punctuation and spaces after that mark. The page draws its own closing mark, so it shows
+   * `rest` then `tail` and keeps `mark` in the text. A mark with no words before it, one inside
+   * formatting, a take or after a backslash, or one closing a quotation inside the quote, is not set apart.
+   */
+  function quoteClosing(text) {
+    var str = String(text == null ? '' : text);
+    var m = QUOTE_CLOSING.exec(str);
+    var rest = m ? str.slice(0, m.index) : '';
+    if (!m || !/\S/.test(rest) || /\\$/.test(rest) || closesInner(rest, m[1])) return { rest: str, mark: '', tail: '' };
+    return { rest: rest, mark: m[1], tail: m[2] };
+  }
+
+  /** A quote's text as the page shows it: the typed marks it keeps apart, and the words between them. */
+  function quoteMarks(text) {
+    var opening = quoteOpening(text);
+    var closing = quoteClosing(opening.rest);
+    return { open: opening.mark, words: closing.rest, close: closing.mark, tail: closing.tail };
+  }
+
   var WriteOnFormats = {
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,
@@ -327,7 +365,9 @@
     codeTrigger: codeTrigger,
     retype: retype,
     toggleStrike: toggleStrike,
-    quoteOpening: quoteOpening
+    quoteOpening: quoteOpening,
+    quoteClosing: quoteClosing,
+    quoteMarks: quoteMarks
   };
 
   root.WriteOnFormats = WriteOnFormats;
