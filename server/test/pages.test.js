@@ -303,3 +303,64 @@ test('the typeface applies to every page and the index at once, with no publishi
   assert.equal(s.pages.index('ada').typeface, 'ibm-plex-mono');
   s.db.close();
 });
+
+// Writers' subdomains (issue #175, SD1; docs/adr/0029).
+function people(s) {
+  s.db.createUser({ id: 'u2', name: 'Bo', admin: false, now: 1 });
+  s.db.createUser({ id: 'u3', name: 'Cy', admin: false, now: 1 });
+}
+
+test('an @name must be a host name too: the site\'s host names are reserved, and no xn--', function () {
+  require('../lib/pages-host.js').RESERVED_HOSTS.forEach(function (name) {
+    if (/^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/.test(name)) assert.throws(function () { pagesLib.handleOf(name); }, { code: 'reserved_handle' }, name);
+  });
+  ['xn--bcher-kva', 'ab--cd'].forEach(function (name) {
+    assert.throws(function () { pagesLib.handleOf(name); }, { code: 'bad_handle' }, name);
+  });
+  assert.equal(pagesLib.handleOf('a--b'), 'a--b', 'two hyphens elsewhere are a host name');
+});
+
+test('the names in use: a writer with a page (published or gone) or the index on, with their old names', function () {
+  var s = store();
+  people(s);
+  s.pages.claim('u1', 'ada');
+  s.pages.claim('u2', 'bo');
+  s.pages.claim('u3', 'cy');
+  assert.deepEqual(s.pages.namesInUse(), [], 'an @name alone gets no subdomain');
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '' });
+  s.pages.claim('u1', 'ada-new');
+  s.pages.setIndex('u2', true);
+  s.pages.publish('u3', { draftId: 'd1', title: 'T', slug: 't', html: '' });
+  s.pages.unpublish('u3', 'd1');
+  assert.deepEqual(s.pages.namesInUse(), ['ada', 'ada-new', 'bo', 'cy']);
+  s.db.close();
+});
+
+test('a writer\'s site by a name in use: their @name now, from it or an old one; null otherwise', function () {
+  var s = store();
+  people(s);
+  s.pages.claim('u1', 'ada');
+  s.pages.claim('u2', 'bo');
+  assert.equal(s.pages.site('ada'), null);
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '' });
+  s.pages.claim('u1', 'ada-new');
+  assert.deepEqual(s.pages.site('ada-new'), { handle: 'ada-new' });
+  assert.deepEqual(s.pages.site('ada'), { handle: 'ada-new' });
+  assert.equal(s.pages.site('bo'), null);
+  assert.equal(s.pages.site('nobody'), null);
+  s.db.close();
+});
+
+test('an image by its writer: only one their published pages show', function () {
+  var s = store();
+  people(s);
+  s.pages.claim('u1', 'ada');
+  s.pages.claim('u2', 'bo');
+  var html = s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p><img src="wo-img://i1" alt="a"></p>', images: { i1: PNG } }).page;
+  var hash = /\/@\/images\/([0-9a-f]{64})\.png/.exec(s.pages.exported('u1').pages.next().value.html)[1];
+  assert.ok(html);
+  assert.ok(s.pages.image(hash, 'png'), 'anyone\'s, on the main host');
+  assert.ok(s.pages.image(hash, 'png', 'ada'));
+  assert.equal(s.pages.image(hash, 'png', 'bo'), null);
+  s.db.close();
+});

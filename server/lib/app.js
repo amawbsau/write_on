@@ -2,7 +2,8 @@
 
 // The request handler (docs/adr/0006): the built page at /, /api/health, and the routes it is
 // given (auth-routes.js), and routes by prefix for paths that carry names (`/@name/slug`,
-// pages-routes.js), tried only when no route matches exactly. Each route lists its methods; GET also answers HEAD. A request that
+// pages-routes.js), tried only when no route matches exactly. A request for a writer's subdomain (issue #175)
+// goes to that route alone (`options.site`, from its Host), never to any other. Each route lists its methods; GET also answers HEAD. A request that
 // changes anything must come from the app's own origin and carry X-Write-On: 1 (CSRF): another
 // site can't add that header without a CORS preflight, which this server never grants. Every
 // response carries the security headers; each request is logged once, by path only.
@@ -83,10 +84,17 @@ function createApp(options) {
     return prefix ? prefixes[prefix] : null;
   }
 
+  /** A writer's subdomain's route (issue #175), which answers GET and HEAD only, and nothing else. */
+  function siteFor(req) {
+    var route = options.site ? options.site(req.headers.host) : null;
+    if (route && SAFE.indexOf(req.method) === -1) throw new HttpError(404, 'not_found');
+    return route;
+  }
+
   /** The handler for a request, or the HttpError that answers it instead. */
   function handlerFor(req, path) {
     if (path === null) throw new HttpError(400, 'bad_request');
-    var route = routeFor(path);
+    var route = siteFor(req) || routeFor(path);
     if (!route) throw new HttpError(404, 'not_found');
     var method = req.method === 'HEAD' ? 'GET' : req.method;
     var handler = Object.prototype.hasOwnProperty.call(route, method) ? route[method] : null;

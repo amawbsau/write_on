@@ -274,3 +274,21 @@ test('setTypeface: the face now chosen, or why not; nothing sent for a face not 
   assert.match(early.message, /@name first/);
   assert.match((await Pages.setTypeface(fakeApi({}), 'serif')).message, /reach Write_On/);
 });
+
+// Writers' subdomains (issue #175, SD1): when the server gives a page's address and the writer's site, they are shown.
+test('the server\'s addresses are shown when it gives them: a page\'s, the list\'s, the index\'s and its feed', function () {
+  var at = Date.UTC(2026, 11, 15);
+  var page = { draftId: 'd', title: 'T', path: '/@ada/t', address: 'https://ada.w.example/t', state: 'published', publishedAt: at, updatedAt: at };
+  assert.equal(Pages.view(page, 'https://w.example').address, 'https://ada.w.example/t');
+  assert.equal(Pages.view(Object.assign({}, page, { state: 'gone' }), 'https://w.example').address, 'https://ada.w.example/t');
+  assert.equal(Pages.listView([page], 'https://w.example')[0].address, 'https://ada.w.example/t');
+  assert.deepEqual(Pages.indexView('ada', true, 'https://w.example', 'https://ada.w.example'),
+    { show: true, on: true, address: 'https://ada.w.example', feed: 'https://ada.w.example/feed.xml' });
+  assert.deepEqual(Pages.indexView('ada', false, 'https://w.example', 'https://ada.w.example'), { show: true, on: false, address: '', feed: '' });
+  return Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', index: true, typeface: 'serif', pages: [], site: 'https://ada.w.example' } } })).then(function (loaded) {
+    assert.equal(loaded.site, 'https://ada.w.example');
+    return Pages.claim(fakeApi({ 'PUT /api/pages/handle': { status: 200, json: { handle: 'ada', site: 'https://ada.w.example' } } }), 'ada');
+  }).then(function (claimed) {
+    assert.deepEqual(claimed, { ok: true, handle: 'ada', site: 'https://ada.w.example' });
+  });
+});

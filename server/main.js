@@ -75,7 +75,7 @@ function routesFor(config, store, log, opts, page) {
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
   var pageStore = createPages({ db: store });
-  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, fonts: createFonts(page), limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
+  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, pagesDomain: config.pages, fonts: createFonts(page), limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
   var routes = combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
@@ -91,7 +91,38 @@ function routesFor(config, store, log, opts, page) {
     limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) }),
   pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf || PDF_LIMIT) }), pages.routes]);
-  return { routes: routes, prefixes: pages.prefixes };
+  return { routes: routes, prefixes: pages.prefixes, site: pages.site, provider: pages.provider };
+}
+
+function listen(server, port, host) {
+  return new Promise(function (resolve) { server.listen(port, host, resolve); });
+}
+
+/**
+ * Traefik's HTTP provider for writers' subdomains (docs/adr/0029), on a port of its own that no public router
+ * reaches: null unless a pages domain and WRITE_ON_PROVIDER_PORT are set. A failed read answers 500 and is logged.
+ */
+async function startProvider(config, route, log) {
+  if (!route || config.providerPort === null) return null;
+  var server = http.createServer(function (req, res) {
+    try {
+      route(req, res);
+    } catch (err) {
+      log.error('provider failed', { error: err });
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Server error');
+    }
+  });
+  await listen(server, config.providerPort, config.host);
+  return server;
+}
+
+function closed(server) {
+  return new Promise(function (resolve) {
+    if (!server) return resolve();
+    server.close(resolve);
+    server.closeIdleConnections();
+  });
 }
 
 function sealedWith(keys) {
@@ -106,22 +137,20 @@ async function start(env, options) {
   var page = await fs.promises.readFile(config.page);
   var store = db.openDatabase(db.databaseFile(config));
   var routes = routesFor(config, store, log, opts, page);
-  var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes.routes, prefixes: routes.prefixes }));
-  await new Promise(function (resolve) { server.listen(config.port, config.host, resolve); });
+  var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes.routes, prefixes: routes.prefixes, site: routes.site }));
+  await listen(server, config.port, config.host);
+  var provider = await startProvider(config, routes.provider, log);
   var port = server.address().port;
-  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', version: version });
+  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off',
+    pages: config.pages ? config.pages.domain + ' (' + config.pages.mode + ')' : 'off', traefik: provider ? provider.address().port : 'off', version: version });
   return {
     server: server,
     url: 'http://' + config.host + ':' + port,
-    close: function () {
-      return new Promise(function (resolve) {
-        server.close(function () {
-          store.close();
-          log.info('stopped');
-          resolve();
-        });
-        server.closeIdleConnections();
-      });
+    providerUrl: provider ? 'http://' + config.host + ':' + provider.address().port : null,
+    close: async function () {
+      await Promise.all([closed(server), closed(provider)]);
+      store.close();
+      log.info('stopped');
     }
   };
 }

@@ -320,18 +320,25 @@ function shell(o) {
     '<footer class="wo-page-foot">' + (o.foot || 'Published with Write_On.') + '</footer>\n</body>\n</html>\n';
 }
 
-/** The writer's @name at a page's head: a link to their index when it is on (PP3). */
-function bylineOf(handle, index) {
+/** A page's canonical address, when it has one (issue #175: a writer's subdomain). */
+function canonicalOf(address) {
+  return address ? '<link rel="canonical" href="' + escapeAttr(address) + '" />\n' : '';
+}
+
+/** The writer's @name at a page's head: a link to their index when it is on (PP3), at home ('' on their subdomain). */
+function bylineOf(handle, index, home) {
   var name = '@' + escapeText(handle);
-  return index ? '<a href="/@' + escapeAttr(handle) + '">' + name + '</a>' : name;
+  var href = home === undefined ? '/@' + handle : home || '/';
+  return index ? '<a href="' + escapeAttr(href) + '">' + name + '</a>' : name;
 }
 
 /**
  * The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt,
- * updatedAt, hideFromSearch, index, typeface }.
+ * updatedAt, hideFromSearch, index, typeface }, and on a writer's subdomain home ('') and canonical (its address).
  */
 function page(p) {
-  return shell({ typeface: p.typeface, title: p.title, noindex: p.hideFromSearch, byline: bylineOf(p.handle, p.index) + ' · ' + when(p), body: '<article>\n' + p.html + '\n</article>' });
+  return shell({ typeface: p.typeface, title: p.title, noindex: p.hideFromSearch, head: canonicalOf(p.canonical),
+    byline: bylineOf(p.handle, p.index, p.home) + ' · ' + when(p), body: '<article>\n' + p.html + '\n</article>' });
 }
 
-module.exports = { sanitise: sanitise, page: page, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };
+module.exports = { sanitise: sanitise, canonicalOf: canonicalOf, page: page, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };

@@ -184,3 +184,14 @@ test('an embedded face\'s page loads its files from this origin and sets the tex
   assert.match(style, /body\{font-family:"Alegreya Sans"/);
   assert.ok(style.indexOf('body{font-family:"Alegreya Sans"') > style.indexOf('body{margin:0'), 'after the default, so it wins');
 });
+
+// Writers' subdomains (issue #175, SD1; docs/adr/0029).
+test('on a writer\'s subdomain the byline links to its root, and the page names its canonical address', function () {
+  var at = Date.UTC(2026, 11, 15);
+  var page = pageHtml.page({ title: 'T', html: '', handle: 'ada', publishedAt: at, updatedAt: at, index: true, home: '', canonical: 'https://ada.keepwriti.ng/t?"<' });
+  assert.match(page, /<a href="\/">@ada<\/a>/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/ada\.keepwriti\.ng\/t\?&quot;&lt;" \/>/);
+  var path = pageHtml.page({ title: 'T', html: '', handle: 'ada', publishedAt: at, updatedAt: at, index: true });
+  assert.match(path, /<a href="\/@ada">@ada<\/a>/);
+  assert.doesNotMatch(path, /canonical/, 'off: as before');
+});
