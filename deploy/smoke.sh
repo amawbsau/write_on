@@ -10,8 +10,12 @@
 # folder, has no network and isn't root. Keys are made here, in a temporary folder, and removed
 # with it. Caddy and the throwaway Traefik listen on free high ports picked here, not the
 # runner's 80 and 443, which may be taken; every request reaches https://localhost through them,
-# so the name, the certificate and the Origin are the ones the app expects. Needs Docker, curl,
-# openssl and Node.
+# so the name, the certificate and the Origin are the ones the app expects. Behind Traefik it
+# also turns writers' subdomains on (docs/adr/0029; RUNBOOK.md, step 14): Traefik's HTTP provider
+# reads the hosts from the server's port 8081, published on 127.0.0.1 alone
+# (compose.traefik-host.yml); a writer's host serves their page, /@name/… on the main host 301s
+# there, and GET /traefik answers on Write_On's network but never through Traefik. Needs Docker,
+# curl, openssl and Node.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -24,9 +28,13 @@ free_port() { node -e "var s = require('node:net').createServer().listen(0, func
 export WRITE_ON_HTTP_PORT="$(free_port)" WRITE_ON_HTTPS_PORT="$(free_port)"
 # A request to https://localhost/..., sent to the chosen port.
 https() { curl --connect-to "localhost:443:localhost:$WRITE_ON_HTTPS_PORT" "$@"; }
+# A request to https://jane.localhost/..., a writer's subdomain, sent to the same port.
+writer() { curl --connect-to "jane.localhost:443:localhost:$WRITE_ON_HTTPS_PORT" "$@"; }
 traefik_image=traefik:v3.6.25@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d
 compose() { docker compose -p write_on_smoke --project-directory "$here" -f "$here/compose.yaml" "$@"; }
 behind_traefik() { compose -f "$here/compose.traefik.yml" "$@"; }
+# As on a KVM4 whose Traefik is on the host network, with writers' subdomains on.
+behind_traefik_host() { behind_traefik -f "$here/compose.traefik-host.yml" "$@"; }
 # The backups folder belongs to the container's user (uid 1000), as on the server: only root
 # (or that user) can list or remove it, so this script asks the container, or sudo.
 cleanup() { docker rm -f write_on_smoke_traefik >/dev/null 2>&1 || true; compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$work" 2>/dev/null || sudo rm -rf "$work"; }
@@ -184,13 +192,56 @@ behind_traefik config --quiet
 if behind_traefik config --format json | grep -q '"published"'; then echo "smoke: the Traefik overlay publishes a port" >&2; exit 1; fi
 echo "smoke: the Traefik overlay runs the server and the compile worker without Caddy, and publishes nothing"
 
+# Writers' subdomains on (RUNBOOK.md, step 14): the provider port is published on 127.0.0.1
+# alone, at a free port here, and the base overlay still publishes nothing.
+export WRITE_ON_PAGES_DOMAIN=localhost WRITE_ON_PROVIDER_HOST_PORT="$(free_port)"
+if behind_traefik config --format json | grep -q '"published"'; then echo "smoke: with subdomains on, the Traefik overlay publishes a port" >&2; exit 1; fi
+published=$(behind_traefik_host config --format json |
+  node -e "var c = JSON.parse(require('node:fs').readFileSync(0, 'utf8')); console.log(Object.keys(c.services).map(function (n) { return (c.services[n].ports || []).map(function (p) { return n + ' ' + p.host_ip + ':' + p.published + ':' + p.target; }).join(' '); }).filter(Boolean).join(' '))")
+[ "$published" = "server 127.0.0.1:$WRITE_ON_PROVIDER_HOST_PORT:8081" ] || { echo "smoke: the host overlay publishes $published, not the provider on 127.0.0.1 alone" >&2; exit 1; }
+echo "smoke: the host overlay publishes the provider port on 127.0.0.1 alone"
+
 docker run -d --name write_on_smoke_traefik --network host -v /var/run/docker.sock:/var/run/docker.sock:ro "$traefik_image" \
-  --providers.docker=true --providers.docker.exposedbydefault=false --entrypoints.websecure.address=:"$WRITE_ON_HTTPS_PORT" >/dev/null
-behind_traefik up -d --wait
+  --providers.docker=true --providers.docker.exposedbydefault=false --entrypoints.websecure.address=:"$WRITE_ON_HTTPS_PORT" \
+  --providers.http.endpoint=http://127.0.0.1:"$WRITE_ON_PROVIDER_HOST_PORT"/traefik --providers.http.pollInterval=2s >/dev/null
+behind_traefik_host up -d --wait
 wait_healthy || { docker logs write_on_smoke_traefik >&2; exit 1; }
 https -fsk https://localhost/api/health | grep -q '"status":"ok"'
-behind_traefik logs server | grep '"msg":"listening"' | grep -q '"drafts":"sealed"'
-echo "smoke: healthy over HTTPS behind Traefik, drafts sealed"
+behind_traefik_host logs server | grep '"msg":"listening"' | grep -q '"drafts":"sealed"'
+behind_traefik_host logs server | grep '"msg":"listening"' | grep '"pages":"localhost (per-host)"' | grep -q '"traefik":8081'
+echo "smoke: healthy over HTTPS behind Traefik, drafts sealed, writers' subdomains on with the provider on 8081"
 
 forged_addresses_limited
 echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Traefik"
+
+# @jane and one page of hers, as publishing makes them (server/lib/pages.js), straight into the
+# database: signing in takes a passkey, which a script can't hold.
+compose exec -T server node -e "
+  var store = require('./lib/db.js').openDatabase('/data/write_on.sqlite');
+  var pages = require('./lib/pages.js').createPages({ db: store });
+  store.prepare('INSERT INTO users (id, name, admin, created_at) VALUES (?, ?, 0, ?)').run('smoke-jane', 'Jane', Date.now());
+  pages.claim('smoke-jane', 'jane');
+  pages.publish('smoke-jane', { draftId: 'smoke-d1', title: 'Settling in', slug: 'settling-in', html: '<p>Settling in, slowly.</p>' });
+  store.close();"
+
+# Inside Write_On's network the provider answers with jane's router; Traefik polls it every 2 s.
+inside=$(docker run --rm --network write_on_smoke_default --entrypoint node write_on-server:local -e "
+  fetch('http://server:8081/traefik').then(function (r) { return r.text(); }).then(console.log, function (e) { console.log('failed: ' + e.message); });")
+echo "$inside" | grep -qF 'Host(`jane.localhost`)' || { echo "smoke: the provider on write_on_smoke_default answered: $inside" >&2; exit 1; }
+echo "smoke: GET /traefik on write_on_smoke_default answers with jane.localhost's router"
+for _ in $(seq 1 30); do
+  if writer -fsk https://jane.localhost/settling-in 2>/dev/null | grep -q 'Settling in, slowly.'; then break; fi
+  sleep 1
+done
+writer -fsk https://jane.localhost/settling-in | grep -q 'Settling in, slowly.' || { echo "smoke: jane.localhost didn't serve her page" >&2; docker logs write_on_smoke_traefik >&2; exit 1; }
+echo "smoke: through Traefik, https://jane.localhost/settling-in serves jane's page"
+moved=$(https -sk -o /dev/null -w '%{http_code} %{redirect_url}' https://localhost/@jane/settling-in)
+[ "$moved" = "301 https://jane.localhost/settling-in" ] || { echo "smoke: /@jane/settling-in answered $moved" >&2; exit 1; }
+echo "smoke: https://localhost/@jane/settling-in answers 301 to https://jane.localhost/settling-in"
+
+# Never through Traefik: neither the main host nor a writer's host answers the provider's JSON.
+for answer in "$(https -sk https://localhost/traefik)" "$(writer -sk https://jane.localhost/traefik)"; do
+  if echo "$answer" | grep -q 'routers'; then echo "smoke: GET /traefik answered through Traefik" >&2; exit 1; fi
+done
+[ "$(writer -sk -o /dev/null -w '%{http_code}' https://jane.localhost/traefik)" = 404 ] || { echo "smoke: jane.localhost/traefik isn't 404" >&2; exit 1; }
+echo "smoke: GET /traefik doesn't answer through Traefik, on the main host or a writer's"

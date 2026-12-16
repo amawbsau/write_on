@@ -8,12 +8,27 @@
 # The server trusts the last X-Forwarded-For entry (WRITE_ON_TRUST_PROXY in compose.yaml):
 # Traefik sets it to the address that reached it, as Caddy did, so rate limits count each
 # client, and a forged header from a client gets round none of them (deploy/smoke.sh checks).
+#
+# Writers' subdomains (docs/adr/0029; RUNBOOK.md, step 14) are off until WRITE_ON_PAGES_DOMAIN is
+# set in deploy/.env. Then the server also answers Traefik's HTTP provider (GET /traefik) on port
+# 8081, which is only exposed on Write_On's own network: never published here, and no label of
+# Traefik's names it, so no public router can reach it. A Traefik on the host network reads it
+# through compose.traefik-host.yml, which publishes it on 127.0.0.1 alone. The writers' routers
+# use the main router's entrypoint and resolver unless .env names others.
 services:
   caddy:
     profiles:
       - caddy
 
   server:
+    environment:
+      WRITE_ON_PAGES_DOMAIN: ${WRITE_ON_PAGES_DOMAIN:-}
+      WRITE_ON_PAGES_MODE: ${WRITE_ON_PAGES_MODE:-per-host}
+      WRITE_ON_PAGES_ENTRYPOINT: ${WRITE_ON_PAGES_ENTRYPOINT:-${WRITE_ON_ENTRYPOINT:-websecure}}
+      WRITE_ON_PAGES_RESOLVER: ${WRITE_ON_PAGES_RESOLVER:-${WRITE_ON_CERTRESOLVER:-letsencrypt}}
+      WRITE_ON_PROVIDER_PORT: ${WRITE_ON_PAGES_DOMAIN:+8081}
+    expose:
+      - "8081"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.write_on.rule=Host(`${WRITE_ON_DOMAIN:?set WRITE_ON_DOMAIN in deploy/.env}`)"

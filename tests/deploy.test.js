@@ -224,3 +224,67 @@ test('the runbook copies backups off-site to a sub-account of the existing Stora
   assert.match(backup, /^OFFSITE_SSH_PORT=23$/m);
   assert.match(backup, /rsync -a -e "ssh -p \$OFFSITE_SSH_PORT" "\$backups\/" "\$\{OFFSITE#rsync:\}"/);
 });
+
+// Writers' subdomains (issue #175, SD2; docs/adr/0029): the server's pages settings come from
+// deploy/.env through the Traefik overlay, and Traefik's HTTP provider reads the writers' hosts
+// from port 8081 on Write_On's own network. That port is never public: `expose` only in the
+// overlay, no Traefik label names it, and for a Traefik on the host network a third overlay
+// publishes it on 127.0.0.1 alone.
+test('the Traefik overlay passes the pages settings from .env and exposes the provider port, publishing nothing', function () {
+  var overlay = read('compose.traefik.yml');
+  var server = block(overlay, 'server', '  ');
+  ['WRITE_ON_PAGES_DOMAIN: ${WRITE_ON_PAGES_DOMAIN:-}',
+    'WRITE_ON_PAGES_MODE: ${WRITE_ON_PAGES_MODE:-per-host}',
+    'WRITE_ON_PAGES_ENTRYPOINT: ${WRITE_ON_PAGES_ENTRYPOINT:-${WRITE_ON_ENTRYPOINT:-websecure}}',
+    'WRITE_ON_PAGES_RESOLVER: ${WRITE_ON_PAGES_RESOLVER:-${WRITE_ON_CERTRESOLVER:-letsencrypt}}',
+    // Only with a pages domain: the server refuses a provider port without one.
+    'WRITE_ON_PROVIDER_PORT: ${WRITE_ON_PAGES_DOMAIN:+8081}'].forEach(function (line) {
+    assert.ok(server.indexOf('      ' + line + '\n') !== -1, 'the server is given ' + line);
+  });
+  assert.match(server, /expose:\n\s+- "8081"$/m, 'the provider port is exposed to the network only');
+  assert.doesNotMatch(overlay, /ports:/, 'nothing is published on the host');
+  overlay.split('\n').filter(function (l) { return /traefik\./.test(l); }).forEach(function (l) {
+    assert.doesNotMatch(l, /8081/, 'no Traefik label names the provider port: ' + l.trim());
+  });
+  assert.doesNotMatch(read('compose.traefik-network.yml'), /8081|ports:/);
+});
+
+test('for a Traefik on the host network, an overlay publishes the provider on 127.0.0.1 alone', function () {
+  var overlay = read('compose.traefik-host.yml');
+  var ports = overlay.match(/^\s+- "[^"]*"$/gm);
+  assert.deepEqual(ports.map(function (l) { return l.trim(); }), ['- "127.0.0.1:${WRITE_ON_PROVIDER_HOST_PORT:-8081}:8081"']);
+  assert.doesNotMatch(overlay, /0\.0\.0\.0|\[::\]|traefik\.(enable|http)|image:|build:/);
+  assert.match(block(overlay, 'server', '  '), /^ {4}ports:$/m);
+});
+
+test('the env example names the pages settings, off until the domain is set', function () {
+  var env = read('env.example');
+  ['WRITE_ON_PAGES_DOMAIN', 'WRITE_ON_PAGES_MODE', 'WRITE_ON_PAGES_ENTRYPOINT', 'WRITE_ON_PAGES_RESOLVER', 'compose.traefik-host.yml'].forEach(function (s) {
+    assert.ok(env.indexOf(s) !== -1, 'env.example names ' + s);
+  });
+  assert.doesNotMatch(env, /^WRITE_ON_PAGES_DOMAIN=/m, 'off by default');
+});
+
+test('the runbook turns on writers\' subdomains by hand, each step with its check and its undo', function () {
+  var runbook = read('RUNBOOK.md');
+  var start = runbook.indexOf('## 14. Writers\' subdomains');
+  assert.ok(start !== -1, 'the runbook has the section');
+  var section = runbook.slice(start, runbook.indexOf('\n## ', start + 1));
+  ['*.keepwriti.ng', 'A', 'AAAA', 'dig +short A jane.keepwriti.ng', 'traefik version', 'NetworkMode',
+    '--providers.http.endpoint=http://127.0.0.1:8081/traefik', '--providers.http.endpoint=http://write_on-server-1:8081/traefik',
+    '--providers.http.pollInterval=30s', 'compose.traefik-host.yml', 'acme.json', 'com.docker.compose.project.working_dir',
+    'WRITE_ON_PAGES_DOMAIN=keepwriti.ng', 'curl -v https://', '/@', '301', 'http://<KVM4 IPv4>:8081/traefik',
+    'Undo', 'WRITE_ON_PAGES_MODE=wildcard', 'Cloudflare', 'Gandi', 'Dynadot', 'dnsChallenge', '50', 'docs/adr/0029'].forEach(function (s) {
+    assert.ok(section.indexOf(s) !== -1, 'the section says ' + s);
+  });
+  assert.doesNotMatch(section, /0\.0\.0\.0:8081|traefik\.http\.[^\n]*8081/, 'never the provider port in public');
+});
+
+test('the smoke test turns subdomains on behind Traefik: a writer\'s host serves the page, /@name 301s there, and the provider is not public', function () {
+  var smoke = read('smoke.sh');
+  ['WRITE_ON_PAGES_DOMAIN=localhost', 'compose.traefik-host.yml', '--providers.http.endpoint=http://127.0.0.1:',
+    'jane.localhost', '/@jane/settling-in', '301', '/traefik', 'write_on_smoke_default'].forEach(function (s) {
+    assert.ok(smoke.indexOf(s) !== -1, 'smoke.sh has ' + s);
+  });
+  assert.match(smoke, /^writer\(\) \{ curl --connect-to "jane\.localhost:443:localhost:\$WRITE_ON_HTTPS_PORT" "\$@"; \}$/m);
+});
