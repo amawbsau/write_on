@@ -179,3 +179,104 @@ test('exports: the blog HTML and the clean .md carry nested emphasis', function 
   assert.match(html, /<strong>bold and <\/strong><strong><em>italic<\/em><\/strong><strong> word<\/strong>/);
   assert.equal(Core.serializeCleanMarkdown(doc).trim(), md);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Slice M3: backslash escapes, <address> links, code spans of any number of backticks, and
+// writing bold and italic back as standard nesting
+
+test('a backslash before punctuation shows the mark itself, and it is never formatting', function () {
+  assert.deepEqual(Core.parseInlineRuns('\\*not italic\\*'), [
+    { text: '*', escaped: true },
+    { text: 'not italic' },
+    { text: '*', escaped: true }
+  ]);
+  assert.equal(Core.stripMarkdownFormatting('\\*a\\* and 5\\_6, \\[x\\](y) \\$5'), '*a* and 5_6, [x](y) $5');
+  assert.deepEqual(Core.parseInlineRuns('**a \\* b**'), [
+    { text: 'a ', bold: true },
+    { text: '*', escaped: true, bold: true },
+    { text: ' b', bold: true }
+  ]);
+  assert.deepEqual(Core.parseInlineRuns('C:\\Users'), [{ text: 'C:\\Users' }], 'a backslash before a letter stays');
+  assert.deepEqual(Core.parseInlineRuns('`a\\*b`'), [{ text: 'a\\*b', code: true }], 'code is kept as written');
+  var html = Core.buildGhostPostHtml(Core.parseWorkingMarkdown('# T\n\n\\*not italic\\* 3 \\< 4'), {});
+  assert.match(html, /<p>\*not italic\* 3 &lt; 4<\/p>/);
+});
+
+test('an address in angle brackets is a link to it', function () {
+  assert.deepEqual(Core.parseInlineRuns('See <https://e.com/a?b=1>.'), [
+    { text: 'See ' },
+    { text: 'https://e.com/a?b=1', link: true, href: 'https://e.com/a?b=1' },
+    { text: '.' }
+  ]);
+  assert.deepEqual(Core.parseInlineRuns('*<mailto:a@b.co>*'), [{ text: 'mailto:a@b.co', link: true, href: 'mailto:a@b.co', italic: true }]);
+  assert.deepEqual(Core.parseInlineRuns('a <b> c'), [{ text: 'a <b> c' }], 'other angle brackets are words');
+});
+
+test('code spans of two or more backticks hold backticks, a space either side taken off', function () {
+  assert.deepEqual(Core.parseInlineRuns('``a ` b``'), [{ text: 'a ` b', code: true }]);
+  assert.deepEqual(Core.parseInlineRuns('`` `x` ``'), [{ text: '`x`', code: true }]);
+  assert.deepEqual(Core.parseInlineRuns('`a` and ` b `'), [{ text: 'a', code: true }, { text: ' and ' }, { text: 'b', code: true }]);
+  assert.deepEqual(Core.parseInlineRuns('`` ` ``'), [{ text: '`', code: true }]);
+  assert.deepEqual(Core.parseInlineRuns('```'), [{ text: '```' }]);
+});
+
+test('a code span is written with enough backticks for what it holds', function () {
+  var Formats = require('../src/md-formats.js');
+  assert.equal(Formats.codeSpan('x'), '`x`');
+  assert.equal(Formats.codeSpan('a ` b'), '``a ` b``');
+  assert.equal(Formats.codeSpan('`x`'), '`` `x` ``');
+  assert.equal(Formats.codeSpan('a `` b'), '`a `` b`');
+});
+
+test('escaping: punctuation the page shows as itself is written with a backslash before it', function () {
+  var Formats = require('../src/md-formats.js');
+  assert.equal(Formats.escapeMarks('*'), '\\*');
+  assert.equal(Formats.escapeMarks('*a_'), '\\*a\\_');
+  assert.equal(Formats.escapeMarks('é'), 'é');
+  assert.equal(Formats.escapeMarks(null), '');
+});
+
+var WRITE_ATOMS = Core.INLINE_ATOMS;
+
+function write(pieces) {
+  return Emphasis.write(pieces, WRITE_ATOMS);
+}
+
+test('writing: bold and italic go back as standard nesting, spaces outside the marks', function () {
+  assert.equal(write([{ text: 'plain' }]), 'plain');
+  assert.equal(write([]), '');
+  assert.equal(
+    write([{ text: 'A ' }, { text: 'bold and ', bold: true }, { text: 'italic', bold: true, italic: true }, { text: ' word', bold: true }, { text: ' here.' }]),
+    'A **bold and *italic* word** here.'
+  );
+  assert.equal(write([{ text: 'gently ', italic: true }, { text: 'italic', bold: true, italic: true }, { text: ' phrase', italic: true }]), '*gently **italic** phrase*');
+  assert.equal(write([{ text: 'very ', bold: true }, { text: 'phrase' }]), '**very** phrase');
+  assert.equal(write([{ text: 'very ', bold: true }, { text: 'bold' }, { text: ' phrase', bold: true }]), '**very** bold **phrase**');
+  assert.equal(write([{ text: 'a', bold: true }, { text: 'b', bold: true }]), '**ab**');
+  assert.equal(write([{ text: 'bold ', bold: true }, { text: 'both', bold: true, italic: true }]), '**bold *both***');
+  assert.equal(write([{ text: 'both', bold: true, italic: true }, { text: ' italic', italic: true }]), '***both** italic*');
+  assert.equal(write([{ text: 'both', bold: true, italic: true }]), '***both***');
+  assert.equal(write([{ text: ' ', bold: true }, { text: 'x' }]), ' x', 'marks around nothing but space are dropped');
+});
+
+test('writing: links, code and escapes are kept whole inside the marks', function () {
+  assert.equal(write([{ text: 'see ', bold: true }, { md: '[the *harbour*](https://e.com)', bold: true }]), '**see [the *harbour*](https://e.com)**');
+  assert.equal(write([{ text: 'a ', italic: true }, { md: '\\*', italic: true }, { text: ' b', italic: true }]), '*a \\* b*');
+  assert.equal(write([{ md: '`x`', bold: true }]), '**`x`**');
+});
+
+test('writing: where CommonMark cannot say it, nothing is written (null), so the caller keeps its own', function () {
+  assert.equal(write([{ text: '"q"', bold: true }, { text: 'word' }]), null);
+  assert.equal(write([{ text: '**raw**' }]), null, 'typed marks are read as formatting, so not as these words');
+});
+
+test('trims inside nested emphasis ghost the phrase in its own style and keep the rest as it looks', function () {
+  var trimmed = Core.applyTrimToVariant('**A *very* really long phrase**', { phrase: 'really', replacement: '' });
+  assert.equal(trimmed.applied, true);
+  assert.equal(trimmed.text, '**A *very*** {~~**really**~~} **long phrase**');
+  assert.equal(Core.stripMarkdownFormatting(Core.resolveInlineClean(trimmed.text)), 'A very long phrase');
+
+  var swapped = Core.applyTrimToVariant('*In order to **really** test*', { phrase: 'In order to', replacement: 'To' });
+  assert.equal(swapped.text, '{~~*In order to*~~} *To **really** test*');
+  assert.equal(Core.resolveInlineClean(swapped.text), '*To **really** test*');
+});

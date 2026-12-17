@@ -30,7 +30,7 @@
   /** A run of one mark, and whether it can open or close emphasis (CommonMark, "delimiter run"). */
   function delimiter(mark, count, before, after) {
     var can = sides(mark, sort(before), sort(after));
-    return { mark: mark, count: count, length: count, open: can.open, close: can.close, live: true };
+    return { mark: mark, count: count, length: count, open: can.open, close: can.close, live: true, usedLeft: 0, usedRight: 0 };
   }
 
   /** The words and runs of marks in text[from..to); flanking looks at the whole line. */
@@ -42,7 +42,7 @@
       var start = from + m.index;
       var end = start + m[0].length;
       if (start > at) out.push({ text: text.slice(at, start) });
-      out.push(delimiter(m[0][0], m[0].length, text.charAt(start - 1), text.charAt(end)));
+      out.push(Object.assign(delimiter(m[0][0], m[0].length, text.charAt(start - 1), text.charAt(end)), { start: start }));
       at = end;
     }
     if (to > at) out.push({ text: text.slice(at, to) });
@@ -55,7 +55,7 @@
     var pattern = new RegExp(atoms.source, 'g');
     for (var m = pattern.exec(text); m; m = pattern.exec(text)) {
       pushWords(out, text, at, m.index);
-      out.push({ atom: m[0] });
+      out.push({ atom: m[0], start: m.index });
       at = pattern.lastIndex;
     }
     pushWords(out, text, at, text.length);
@@ -89,7 +89,9 @@
       var used = strong ? 2 : 1;
       pairs.push({ from: o, to: c, strong: strong });
       nodes[o].count -= used;
+      nodes[o].usedRight += used;
       closer.count -= used;
+      closer.usedLeft += used;
       for (var k = o + 1; k < c; k += 1) {
         if (nodes[k].mark) nodes[k].live = false;
       }
@@ -145,6 +147,23 @@
     return { pieces: pieces, doubled: doubled };
   }
 
+  /**
+   * Where the marks are that the page does not show (slice M3): each run of * or _ that became
+   * bold or italic, as { start, end } in the line (an opener's inner end, a closer's outer start),
+   * and each atom as { start, end, atom }, in order.
+   */
+  function marks(text, atoms) {
+    var nodes = scan(String(text == null ? '' : text), atoms);
+    pairUp(nodes);
+    var out = [];
+    nodes.forEach(function (n) {
+      if (n.atom !== undefined) out.push({ start: n.start, end: n.start + n.atom.length, atom: n.atom });
+      if (n.usedLeft) out.push({ start: n.start, end: n.start + n.usedLeft });
+      if (n.usedRight) out.push({ start: n.start + n.length - n.usedRight, end: n.start + n.length });
+    });
+    return out;
+  }
+
   /** The line as pieces (read, without whether it doubles). */
   function spans(text, atoms) {
     return read(text, atoms).pieces;
@@ -153,12 +172,125 @@
   /** How many * and _ a reading of a line leaves showing as words (code, equations, images and links aside). */
   function strayMarks(runs) {
     return runs.reduce(function (n, r) {
-      if (r.code || r.math || r.image || r.link) return n;
+      if (r.code || r.math || r.image || r.link || r.escaped) return n;
       return n + (String(r.text).match(/[*_]/g) || []).length;
     }, 0);
   }
 
-  var api = { read: read, spans: spans, strayMarks: strayMarks };
+  /* ------------------------------------------------------------------------------------------
+   * Writing: pieces of a line, each words ({ text }) or Markdown kept whole ({ md }: a link, code,
+   * an escape), with bold and italic, back to Markdown nested the standard way (slice M3).
+   * ----------------------------------------------------------------------------------------*/
+
+  var MARKS = { b: '**', i: '*' };
+  var PLAIN = { b: false, i: false };
+
+  function styleOf(p) {
+    return { b: Boolean(p.bold), i: Boolean(p.italic) };
+  }
+
+  /** A piece cut into its leading space, its words and its trailing space; Markdown kept whole is all words. */
+  function pushBits(bits, p) {
+    if (p.md !== undefined) {
+      bits.push({ s: p.md, st: styleOf(p), words: true });
+      return;
+    }
+    var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(String(p.text));
+    if (m[1]) bits.push({ s: m[1] });
+    if (m[2]) bits.push({ s: m[2], st: styleOf(p), words: true });
+    if (m[3]) bits.push({ s: m[3] });
+  }
+
+  /** The style of the nearest words from k in dir, or plain at the line's end. */
+  function nearest(bits, k, dir) {
+    for (var j = k + dir; j >= 0 && j < bits.length; j += dir) {
+      if (bits[j].words) return bits[j].st;
+    }
+    return PLAIN;
+  }
+
+  function sameSt(a, b) {
+    return a.b === b.b && a.i === b.i;
+  }
+
+  /** The line's bits, each space styled only as both its neighbours are, so marks never open or close beside a space; neighbours alike joined. */
+  function settle(pieces) {
+    var bits = [];
+    pieces.forEach(function (p) { pushBits(bits, p); });
+    bits.forEach(function (bit, k) {
+      if (bit.words) return;
+      var before = nearest(bits, k, -1);
+      var after = nearest(bits, k, 1);
+      bit.st = { b: before.b && after.b, i: before.i && after.i };
+    });
+    return bits.reduce(function (out, bit) {
+      var last = out[out.length - 1];
+      if (last && sameSt(last.st, bit.st)) last.s += bit.s;
+      else out.push({ s: bit.s, st: bit.st });
+      return out;
+    }, []);
+  }
+
+  /** How many parts from k on keep the mark. */
+  function reach(parts, k, mark) {
+    var n = 0;
+    while (k + n < parts.length && parts[k + n].st[mark]) n += 1;
+    return n;
+  }
+
+  /** The marks part k opens, the one that lasts longer first, so it is outside. */
+  function toOpen(parts, k, open) {
+    return ['b', 'i']
+      .filter(function (m) { return parts[k].st[m] && open.indexOf(m) === -1; })
+      .sort(function (x, y) { return reach(parts, k, y) - reach(parts, k, x); });
+  }
+
+  function closing(marks) {
+    return marks.reverse().map(function (m) { return MARKS[m]; }).join('');
+  }
+
+  function emit(parts) {
+    var out = '';
+    var open = [];
+    parts.forEach(function (p, k) {
+      var keep = 0;
+      while (keep < open.length && p.st[open[keep]]) keep += 1;
+      out += closing(open.splice(keep));
+      toOpen(parts, k, open).forEach(function (m) {
+        out += MARKS[m];
+        open.push(m);
+      });
+      out += p.s;
+    });
+    return out + closing(open);
+  }
+
+  /** A line's looks: its strings, each with bold and italic, neighbours alike joined. */
+  function looks(list) {
+    return list.reduce(function (out, x) {
+      var last = out[out.length - 1];
+      if (last && last[1] === x[1] && last[2] === x[2]) last[0] += x[0];
+      else out.push(x.slice());
+      return out;
+    }, []);
+  }
+
+  /**
+   * The pieces as Markdown, bold and italic nested as CommonMark nests them, spaces outside the
+   * marks. null when reading the Markdown back (with `atoms`, as `read` does) would not give the same
+   * words in the same styles, so the caller can keep what it would have written.
+   */
+  function write(pieces, atoms) {
+    var parts = settle(pieces);
+    var md = emit(parts);
+    var wanted = looks(parts.map(function (p) { return [p.s, p.st.b, p.st.i]; }));
+    var got = looks(read(md, atoms).pieces.map(function (p) {
+      return [p.atom !== undefined ? p.atom : p.text, Boolean(p.bold), Boolean(p.italic)];
+    }));
+    return JSON.stringify(got) === JSON.stringify(wanted) ? md : null;
+  }
+
+  var api = { marks: marks, read: read, spans: spans, strayMarks: strayMarks, write: write };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnEmphasis = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

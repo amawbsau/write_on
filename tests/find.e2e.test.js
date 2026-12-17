@@ -326,3 +326,20 @@ test('without the Highlight API, redrawing while typing leaves the caret where i
   assert.equal(sel.anchorOffset, 3);
   await appDom.closeApp(ctx.dom);
 });
+
+test('slice M3: in nested bold and italic, and after escaped marks, the match selected is the word found', async function () {
+  var ctx = open();
+  var state = ctx.App.getState();
+  state.docs.unshift(ctx.Core.parseWorkingMarkdown('# Rope\n\n**Mend and *tar* the nets** \\*twice\\* daily.', { title: 'Rope' }));
+  ctx.App.switchDraft(state.docs[0].id);
+  press(ctx, null, 'f', { ctrl: true });
+  var sel = ctx.win.getSelection();
+  type(ctx, 'findInput', 'nets');
+  assert.equal(sel.toString(), 'nets');
+  type(ctx, 'findInput', 'daily');
+  assert.equal(sel.toString(), 'daily');
+  type(ctx, 'findInput', 'tar');
+  assert.equal(sel.toString(), 'tar');
+  assert.ok(sel.anchorNode.parentElement.closest('em'), 'inside the italic word');
+  await appDom.closeApp(ctx.dom);
+});

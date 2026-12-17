@@ -365,6 +365,69 @@ test('nested bold and italic: editing the paragraph, or italicising a word in bo
   await appDom.closeApp(ctx.dom);
 });
 
+/** Type at the end of the paragraph that shows `words`, as the browser would, and return what it stores. */
+function editEnd(ctx, words, added) {
+  var ed = editableWith(ctx, words);
+  var walker = ctx.doc.createTreeWalker(ed, 4);
+  var last = null;
+  for (var n = walker.nextNode(); n; n = walker.nextNode()) last = n;
+  last.nodeValue += added;
+  caretAtEnd(ctx, ed);
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'x' }));
+  return variants(ctx)[ctx.App.getDoc().blocks.findIndex(function (b) { return b.variants[0].indexOf(words.split(' ')[0]) !== -1; })];
+}
+
+test('slice M3: the editor writes nested bold and italic the standard way', async function () {
+  var ctx = open();
+  openDraft(ctx, 'A truly bold phrase.\n\nA gently italic phrase.\n\nOld **very **bold** phrase** kept.');
+  place(ctx, 'truly bold phrase', true);
+  press(ctx, { key: 'b', ctrlKey: true });
+  var node = textNodeWith(editableWith(ctx, 'truly'), 'bold');
+  var r = ctx.doc.createRange();
+  r.setStart(node, node.nodeValue.indexOf('bold'));
+  r.setEnd(node, node.nodeValue.indexOf('bold') + 4);
+  selectRange(ctx, r);
+  press(ctx, { key: 'i', ctrlKey: true });
+  assert.equal(variants(ctx)[0], 'A **truly *bold* phrase**.');
+
+  place(ctx, 'gently italic phrase', true);
+  press(ctx, { key: 'i', ctrlKey: true });
+  node = textNodeWith(editableWith(ctx, 'gently'), 'italic');
+  r = ctx.doc.createRange();
+  r.setStart(node, node.nodeValue.indexOf('italic'));
+  r.setEnd(node, node.nodeValue.indexOf('italic') + 6);
+  selectRange(ctx, r);
+  press(ctx, { key: 'b', ctrlKey: true });
+  assert.equal(variants(ctx)[1], 'A *gently **italic** phrase*.');
+
+  assert.equal(editEnd(ctx, 'Old very', ' Yes.'), 'Old **very** bold **phrase** kept. Yes.', 'an old line is written the standard way once edited, looking the same');
+  var stored = Array.from(ctx.Core.parseInlineRuns(variants(ctx)[2]), function (x) { return [x.text, x.bold ? 'b' : '']; });
+  assert.deepEqual(stored, [['Old ', ''], ['very', 'b'], [' bold ', ''], ['phrase', 'b'], [' kept. Yes.', '']]);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('slice M3: escaped marks show as themselves and stay escaped when the paragraph is edited', async function () {
+  var ctx = open();
+  openDraft(ctx, 'Say \\*not italic\\* and 3 \\< 4.');
+  var ed = editableWith(ctx, 'Say');
+  assert.equal(ed.textContent, 'Say *not italic* and 3 < 4.');
+  assert.equal(ed.querySelector('em'), null);
+  assert.equal(editEnd(ctx, 'Say', ' Done.'), 'Say \\*not italic\\* and 3 \\< 4. Done.');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('slice M3: <address> links and code with backticks in it show, edit and export', async function () {
+  var ctx = open();
+  var md = '# Harbour\n\nSee <https://example.com/h> and ``a ` b`` here.\n';
+  openDraft(ctx, md);
+  var ed = editableWith(ctx, 'See');
+  assert.equal(ed.querySelector('a.wo-link').getAttribute('href'), 'https://example.com/h');
+  assert.equal(ed.querySelector('code').textContent, 'a ` b');
+  assert.equal(await ctx.App.exportCleanMarkdown(), md, 'opened, then exported: the same Markdown');
+  assert.equal(editEnd(ctx, 'See', ' Ok.'), 'See [https://example.com/h](https://example.com/h) and ``a ` b`` here. Ok.', 'edited, the link is written as links are');
+  await appDom.closeApp(ctx.dom);
+});
+
 // ---------------------------------------------------------------------------------------------
 // Links
 

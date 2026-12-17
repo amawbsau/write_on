@@ -12,7 +12,7 @@
   var MAX_LEVEL = 2;
   var INDENT = '    ';
   var BULLET = /^([ \t]*)[-*+][ \t]+(.*)$/;
-  var NUMBERED = /^([ \t]*)(\d{1,9})\.[ \t]+(.*)$/;
+  var NUMBERED = /^([ \t]*)(\d{1,9})[.)][ \t]+(.*)$/;
   var FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$/;
   var FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
@@ -39,6 +39,22 @@
   }
 
   /** A list line read: { lead, type, number, text }, or null when it is no list item. */
+  /** Inline code as Markdown: fenced by the fewest backticks no run inside it has, a space inside where it starts or ends with one (slice M3). */
+  function codeSpan(text) {
+    var str = String(text == null ? '' : text);
+    var runs = str.match(/`+/g) || [];
+    var n = 1;
+    while (runs.indexOf('`'.repeat(n)) !== -1) n += 1;
+    var fence = '`'.repeat(n);
+    var pad = /^`|`$/.test(str) ? ' ' : '';
+    return fence + pad + str + pad + fence;
+  }
+
+  /** Text as Markdown that shows it as it is: a backslash before each ASCII punctuation mark (slice M3). */
+  function escapeMarks(text) {
+    return String(text == null ? '' : text).replace(/[!-/:-@[-`{-~]/g, '\\$&');
+  }
+
   function listItem(line) {
     var str = String(line == null ? '' : line);
     var m = NUMBERED.exec(str);
@@ -348,6 +364,8 @@
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,
     levelOf: levelOf,
+    codeSpan: codeSpan,
+    escapeMarks: escapeMarks,
     listItem: listItem,
     levelFor: levelFor,
     numbering: numbering,

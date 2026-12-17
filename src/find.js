@@ -10,6 +10,12 @@
   'use strict';
 
   var WORD = '[\\p{L}\\p{N}_]';
+  var Emphasis = root.WriteOnEmphasis || require('./emphasis.js');
+
+  /** The core, loaded before this module on the page; required in Node only when first used. */
+  function core() {
+    return root.WriteOnCore || require('./core.js');
+  }
 
   function segment(start, end, where) {
     return { start: start, end: end, where: where };
@@ -110,8 +116,16 @@
 
   /** How many characters of mark a run's token has at each end; -1 for an equation, image or note, which shows no words. */
   function markLength(token) {
-    if (token[0] === '$' || token[0] === '!' || token[0] === '^' || token[0] === '[') return -1;
-    return /^(\*\*\*|\*\*|\*|__|_|`)/.exec(token)[0].length;
+    if ('$!^['.indexOf(token[0]) !== -1) return -1;
+    if (token[0] === '`') return fenceLength(token);
+    return /^(\*\*\*|\*\*|\*|__|_|~~)/.exec(token)[0].length;
+  }
+
+  /** A code span's fence, and the space inside it the page leaves out when both ends have one. */
+  function fenceLength(token) {
+    var n = /^`+/.exec(token)[0].length;
+    var inner = token.slice(n, -n);
+    return n + (/^ [\s\S]* $/.test(inner) && inner.trim() !== '' ? 1 : 0);
   }
 
   // A link's words show; its [ is a mark and its ](address) is never searched, so Replace all can't break it.
@@ -119,6 +133,8 @@
 
   function hiddenRun(s, e, token) {
     if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    if (token[0] === '\\') return [{ start: s, end: s + 1 }];
+    if (token[0] === '<') return [{ start: s, end: s + 1 }, { start: e - 1, end: e }];
     var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
     if (tail) return [{ start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true }];
     var d = markLength(token);
@@ -131,6 +147,19 @@
    * which are not searched) and the marks around code, bold, italic and a new thought.
    */
   function hiddenIn(text, from, to) {
+    var Core = core();
+    var part = text.slice(from, to);
+    if (Core.readsFlat(part)) return flatHidden(text, from, to);
+    var atoms = new RegExp(NOTE_RUNS + '|' + Core.INLINE_ATOMS.source);
+    return Emphasis.marks(part, atoms).reduce(function (out, h) {
+      var s = from + h.start;
+      var e = from + h.end;
+      return out.concat(h.atom !== undefined ? hiddenRun(s, e, h.atom) : [{ start: s, end: e }]);
+    }, []);
+  }
+
+  /** As hiddenIn, for a line the page reads the old flat way (src/core.js, readsFlat). */
+  function flatHidden(text, from, to) {
     var re = new RegExp(NOTE_RUNS + '|' + INLINE_RUNS, 'g');
     var part = text.slice(from, to);
     var out = [];

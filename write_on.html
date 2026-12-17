@@ -12668,7 +12668,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var MAX_LEVEL = 2;
   var INDENT = '    ';
   var BULLET = /^([ \t]*)[-*+][ \t]+(.*)$/;
-  var NUMBERED = /^([ \t]*)(\d{1,9})\.[ \t]+(.*)$/;
+  var NUMBERED = /^([ \t]*)(\d{1,9})[.)][ \t]+(.*)$/;
   var FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$/;
   var FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
@@ -12695,6 +12695,22 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** A list line read: { lead, type, number, text }, or null when it is no list item. */
+  /** Inline code as Markdown: fenced by the fewest backticks no run inside it has, a space inside where it starts or ends with one (slice M3). */
+  function codeSpan(text) {
+    var str = String(text == null ? '' : text);
+    var runs = str.match(/`+/g) || [];
+    var n = 1;
+    while (runs.indexOf('`'.repeat(n)) !== -1) n += 1;
+    var fence = '`'.repeat(n);
+    var pad = /^`|`$/.test(str) ? ' ' : '';
+    return fence + pad + str + pad + fence;
+  }
+
+  /** Text as Markdown that shows it as it is: a backslash before each ASCII punctuation mark (slice M3). */
+  function escapeMarks(text) {
+    return String(text == null ? '' : text).replace(/[!-/:-@[-`{-~]/g, '\\$&');
+  }
+
   function listItem(line) {
     var str = String(line == null ? '' : line);
     var m = NUMBERED.exec(str);
@@ -13004,6 +13020,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,
     levelOf: levelOf,
+    codeSpan: codeSpan,
+    escapeMarks: escapeMarks,
     listItem: listItem,
     levelFor: levelFor,
     numbering: numbering,
@@ -13065,7 +13083,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** A run of one mark, and whether it can open or close emphasis (CommonMark, "delimiter run"). */
   function delimiter(mark, count, before, after) {
     var can = sides(mark, sort(before), sort(after));
-    return { mark: mark, count: count, length: count, open: can.open, close: can.close, live: true };
+    return { mark: mark, count: count, length: count, open: can.open, close: can.close, live: true, usedLeft: 0, usedRight: 0 };
   }
 
   /** The words and runs of marks in text[from..to); flanking looks at the whole line. */
@@ -13077,7 +13095,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       var start = from + m.index;
       var end = start + m[0].length;
       if (start > at) out.push({ text: text.slice(at, start) });
-      out.push(delimiter(m[0][0], m[0].length, text.charAt(start - 1), text.charAt(end)));
+      out.push(Object.assign(delimiter(m[0][0], m[0].length, text.charAt(start - 1), text.charAt(end)), { start: start }));
       at = end;
     }
     if (to > at) out.push({ text: text.slice(at, to) });
@@ -13090,7 +13108,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var pattern = new RegExp(atoms.source, 'g');
     for (var m = pattern.exec(text); m; m = pattern.exec(text)) {
       pushWords(out, text, at, m.index);
-      out.push({ atom: m[0] });
+      out.push({ atom: m[0], start: m.index });
       at = pattern.lastIndex;
     }
     pushWords(out, text, at, text.length);
@@ -13124,7 +13142,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       var used = strong ? 2 : 1;
       pairs.push({ from: o, to: c, strong: strong });
       nodes[o].count -= used;
+      nodes[o].usedRight += used;
       closer.count -= used;
+      closer.usedLeft += used;
       for (var k = o + 1; k < c; k += 1) {
         if (nodes[k].mark) nodes[k].live = false;
       }
@@ -13180,6 +13200,23 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { pieces: pieces, doubled: doubled };
   }
 
+  /**
+   * Where the marks are that the page does not show (slice M3): each run of * or _ that became
+   * bold or italic, as { start, end } in the line (an opener's inner end, a closer's outer start),
+   * and each atom as { start, end, atom }, in order.
+   */
+  function marks(text, atoms) {
+    var nodes = scan(String(text == null ? '' : text), atoms);
+    pairUp(nodes);
+    var out = [];
+    nodes.forEach(function (n) {
+      if (n.atom !== undefined) out.push({ start: n.start, end: n.start + n.atom.length, atom: n.atom });
+      if (n.usedLeft) out.push({ start: n.start, end: n.start + n.usedLeft });
+      if (n.usedRight) out.push({ start: n.start + n.length - n.usedRight, end: n.start + n.length });
+    });
+    return out;
+  }
+
   /** The line as pieces (read, without whether it doubles). */
   function spans(text, atoms) {
     return read(text, atoms).pieces;
@@ -13188,14 +13225,250 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** How many * and _ a reading of a line leaves showing as words (code, equations, images and links aside). */
   function strayMarks(runs) {
     return runs.reduce(function (n, r) {
-      if (r.code || r.math || r.image || r.link) return n;
+      if (r.code || r.math || r.image || r.link || r.escaped) return n;
       return n + (String(r.text).match(/[*_]/g) || []).length;
     }, 0);
   }
 
-  var api = { read: read, spans: spans, strayMarks: strayMarks };
+  /* ------------------------------------------------------------------------------------------
+   * Writing: pieces of a line, each words ({ text }) or Markdown kept whole ({ md }: a link, code,
+   * an escape), with bold and italic, back to Markdown nested the standard way (slice M3).
+   * ----------------------------------------------------------------------------------------*/
+
+  var MARKS = { b: '**', i: '*' };
+  var PLAIN = { b: false, i: false };
+
+  function styleOf(p) {
+    return { b: Boolean(p.bold), i: Boolean(p.italic) };
+  }
+
+  /** A piece cut into its leading space, its words and its trailing space; Markdown kept whole is all words. */
+  function pushBits(bits, p) {
+    if (p.md !== undefined) {
+      bits.push({ s: p.md, st: styleOf(p), words: true });
+      return;
+    }
+    var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(String(p.text));
+    if (m[1]) bits.push({ s: m[1] });
+    if (m[2]) bits.push({ s: m[2], st: styleOf(p), words: true });
+    if (m[3]) bits.push({ s: m[3] });
+  }
+
+  /** The style of the nearest words from k in dir, or plain at the line's end. */
+  function nearest(bits, k, dir) {
+    for (var j = k + dir; j >= 0 && j < bits.length; j += dir) {
+      if (bits[j].words) return bits[j].st;
+    }
+    return PLAIN;
+  }
+
+  function sameSt(a, b) {
+    return a.b === b.b && a.i === b.i;
+  }
+
+  /** The line's bits, each space styled only as both its neighbours are, so marks never open or close beside a space; neighbours alike joined. */
+  function settle(pieces) {
+    var bits = [];
+    pieces.forEach(function (p) { pushBits(bits, p); });
+    bits.forEach(function (bit, k) {
+      if (bit.words) return;
+      var before = nearest(bits, k, -1);
+      var after = nearest(bits, k, 1);
+      bit.st = { b: before.b && after.b, i: before.i && after.i };
+    });
+    return bits.reduce(function (out, bit) {
+      var last = out[out.length - 1];
+      if (last && sameSt(last.st, bit.st)) last.s += bit.s;
+      else out.push({ s: bit.s, st: bit.st });
+      return out;
+    }, []);
+  }
+
+  /** How many parts from k on keep the mark. */
+  function reach(parts, k, mark) {
+    var n = 0;
+    while (k + n < parts.length && parts[k + n].st[mark]) n += 1;
+    return n;
+  }
+
+  /** The marks part k opens, the one that lasts longer first, so it is outside. */
+  function toOpen(parts, k, open) {
+    return ['b', 'i']
+      .filter(function (m) { return parts[k].st[m] && open.indexOf(m) === -1; })
+      .sort(function (x, y) { return reach(parts, k, y) - reach(parts, k, x); });
+  }
+
+  function closing(marks) {
+    return marks.reverse().map(function (m) { return MARKS[m]; }).join('');
+  }
+
+  function emit(parts) {
+    var out = '';
+    var open = [];
+    parts.forEach(function (p, k) {
+      var keep = 0;
+      while (keep < open.length && p.st[open[keep]]) keep += 1;
+      out += closing(open.splice(keep));
+      toOpen(parts, k, open).forEach(function (m) {
+        out += MARKS[m];
+        open.push(m);
+      });
+      out += p.s;
+    });
+    return out + closing(open);
+  }
+
+  /** A line's looks: its strings, each with bold and italic, neighbours alike joined. */
+  function looks(list) {
+    return list.reduce(function (out, x) {
+      var last = out[out.length - 1];
+      if (last && last[1] === x[1] && last[2] === x[2]) last[0] += x[0];
+      else out.push(x.slice());
+      return out;
+    }, []);
+  }
+
+  /**
+   * The pieces as Markdown, bold and italic nested as CommonMark nests them, spaces outside the
+   * marks. null when reading the Markdown back (with `atoms`, as `read` does) would not give the same
+   * words in the same styles, so the caller can keep what it would have written.
+   */
+  function write(pieces, atoms) {
+    var parts = settle(pieces);
+    var md = emit(parts);
+    var wanted = looks(parts.map(function (p) { return [p.s, p.st.b, p.st.i]; }));
+    var got = looks(read(md, atoms).pieces.map(function (p) {
+      return [p.atom !== undefined ? p.atom : p.text, Boolean(p.bold), Boolean(p.italic)];
+    }));
+    return JSON.stringify(got) === JSON.stringify(wanted) ? md : null;
+  }
+
+  var api = { marks: marks, read: read, spans: spans, strayMarks: strayMarks, write: write };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnEmphasis = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Markdown import (slice M3, issue #21)
+ * Markdown from elsewhere that the working .md writes its own way, rewritten as it is opened or
+ * pasted. Footnotes ([^1] referring to a "[^1]: text" line) become side notes, ^[text], as the app
+ * keeps them (ADR 0008); reference links ([words][ref], [ref][] and [ref], with "[ref]: address")
+ * become ordinary [words](address) links. Definitions go, used or not, as CommonMark shows none.
+ * Code, fenced or inline, is left as it is. Pure: text in, text out.
+ */
+(function (root) {
+  'use strict';
+
+  var FENCE = /^ {0,3}(`{3,}|~{3,})/;
+  var FOOTNOTE_DEF = /^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/;
+  var LINK_DEF = /^ {0,3}\[([^\]^\n][^\]\n]*)\]:[ \t]*(<[^>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/;
+  var CONTINUED = /^(?: {4}|\t)/;
+  var CODE_SPAN = /(`+)[\s\S]*?\1/g;
+  var FOOTNOTE_REF = /\[\^([^\]\n]+)\]/g;
+  var LINK_REF = /(\]|\^)?\[([^\]\n]+)\](?:\[([^\]\n]*)\])?(?![[({:])/g;
+
+  /** A label as CommonMark matches it: case and runs of space ignored. */
+  function key(label) {
+    return String(label).trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  /** An address as a link in the working .md can hold it: no angle brackets, spaces or parentheses. */
+  function address(raw) {
+    return raw.replace(/^<|>$/g, '').replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29');
+  }
+
+  /** Whether each line is inside fenced code (its fences included). */
+  function codeLines(lines) {
+    var open = null;
+    return lines.map(function (line) {
+      var m = FENCE.exec(line);
+      if (open) {
+        if (m && m[1][0] === open[0] && m[1].length >= open.length && line.trim() === m[1]) open = null;
+        return true;
+      }
+      if (m) open = m[1];
+      return Boolean(m);
+    });
+  }
+
+  /** A footnote's text: its first line and the indented lines (and blank lines between them) that follow. */
+  function footnoteAt(lines, i, inCode) {
+    var parts = [FOOTNOTE_DEF.exec(lines[i])[2].trim()];
+    var end = i + 1;
+    for (var j = i + 1; j < lines.length && !inCode[j]; j += 1) {
+      if (CONTINUED.test(lines[j])) {
+        parts.push(lines[j].trim());
+        end = j + 1;
+      } else if (lines[j].trim() !== '') {
+        break;
+      }
+    }
+    return { text: parts.filter(Boolean).join(' '), end: end };
+  }
+
+  /** The definitions outside code, and the lines left once they are taken out. */
+  function collect(lines) {
+    var inCode = codeLines(lines);
+    var out = { notes: {}, links: {}, kept: [], keptCode: [] };
+    for (var i = 0; i < lines.length; i += 1) {
+      var link = inCode[i] ? null : LINK_DEF.exec(lines[i]);
+      if (!inCode[i] && FOOTNOTE_DEF.test(lines[i])) {
+        var note = footnoteAt(lines, i, inCode);
+        out.notes[key(FOOTNOTE_DEF.exec(lines[i])[1])] = note.text;
+        i = note.end - 1;
+      } else if (link) {
+        out.links[key(link[1])] = address(link[2]);
+      } else {
+        out.kept.push(lines[i]);
+        out.keptCode.push(inCode[i]);
+      }
+    }
+    return out;
+  }
+
+  /** A line's text outside code spans, rewritten by `fn`; code spans kept as they are. */
+  function outsideCode(line, fn) {
+    var out = '';
+    var at = 0;
+    CODE_SPAN.lastIndex = 0;
+    for (var m = CODE_SPAN.exec(line); m; m = CODE_SPAN.exec(line)) {
+      out += fn(line.slice(at, m.index)) + m[0];
+      at = CODE_SPAN.lastIndex;
+    }
+    return out + fn(line.slice(at));
+  }
+
+  function rewrite(text, defs) {
+    var noted = text.replace(FOOTNOTE_REF, function (whole, label) {
+      var note = defs.notes[key(label)];
+      return note === undefined ? whole : '^[' + note + ']';
+    });
+    return noted.replace(LINK_REF, function (whole, before, words, label) {
+      var href = defs.links[key(label || words)];
+      if (before || href === undefined) return whole;
+      return '[' + words + '](' + href + ')';
+    });
+  }
+
+  /** The Markdown with its footnotes as side notes and its reference links as ordinary links. */
+  function resolveReferences(md) {
+    var text = String(md == null ? '' : md);
+    if (text.indexOf('[') === -1) return text;
+    var defs = collect(text.split('\n'));
+    return defs.kept
+      .map(function (line, i) {
+        return defs.keptCode[i] ? line : outsideCode(line, function (part) { return rewrite(part, defs); });
+      })
+      .join('\n');
+  }
+
+  var WriteOnMdImport = { resolveReferences: resolveReferences };
+
+  root.WriteOnMdImport = WriteOnMdImport;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMdImport;
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -17413,6 +17686,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
+  var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
 
@@ -17753,16 +18027,25 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
   }
 
-  // What is read whole inside a line: code, equations, images, links and struck words. Bold and
-  // italic around them are paired by src/emphasis.js.
-  var INLINE_ATOMS = /`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})/;
+  // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
+  // images, links (and <address> links) and struck words. Bold and italic around them are paired by
+  // src/emphasis.js. Group 1 is a code span's backticks.
+  var INLINE_ATOMS = /\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
 
   /** A code, equation or image token as its run, or null for any other token. */
   function atomRun(token) {
-    if (token[0] === '`') return { text: token.slice(1, -1), code: true };
+    if (token[0] === '`') return codeRun(token);
     if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
     if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
     return token.startsWith('![') ? imageRun(token) : null;
+  }
+
+  /** A code span's run: inside its fences, one space taken off each side when both have one (CommonMark). */
+  function codeRun(token) {
+    var n = /^`+/.exec(token)[0].length;
+    var inner = token.slice(n, -n);
+    var padded = /^ [\s\S]* $/.test(inner) && inner.trim() !== '';
+    return { text: padded ? inner.slice(1, -1) : inner, code: true };
   }
 
   function imageRun(token) {
@@ -17782,6 +18065,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var own = atomRun(token);
     if (own) {
       runs.push(own);
+    } else if (token[0] === '\\') {
+      runs.push(withEmphasis({ text: token[1], escaped: true }, style));
+    } else if (token[0] === '<') {
+      var address = token.slice(1, -1);
+      runs.push(withEmphasis({ text: address, link: true, href: address }, style));
     } else if (token.startsWith('[')) {
       pushLinkedRuns(runs, withEmphasis({ text: token }, style));
     } else {
@@ -18135,41 +18423,59 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         continue;
       }
 
-      // Blockquote (consecutive > lines)
-      if (/^>\s?/.test(trimmed)) {
-        var qParts = [];
-        while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
-          qParts.push(lines[i].trim().replace(/^>\s?/, ''));
-          i += 1;
-        }
-        blocks.push(createBlock('quote', [qParts.join(' ')], 0, false));
-        continue;
-      }
-
-      // Standard paragraph (join wrapped lines until blank line or block starter)
-      var pLines = [trimmed];
-      i += 1;
-      while (i < lines.length) {
-        var nextTrim = lines[i].trim();
-        if (
-          nextTrim === '' ||
-          /^:::/.test(nextTrim) ||
-          /^(#{1,3}\s+|#$)/.test(nextTrim) ||
-          /^(---|\*\*\*|___)\s*$/.test(nextTrim) ||
-          /^>\s?/.test(nextTrim) ||
-          /^[-*+]\s+/.test(nextTrim) ||
-          /^\d+\.\s+/.test(nextTrim) ||
-          Formats.fenceOpen(lines[i])
-        ) {
-          break;
-        }
-        pLines.push(nextTrim);
-        i += 1;
-      }
-      blocks.push(createBlock('p', [pLines.join(' ')], 0, false));
+      // Blockquote (consecutive > lines; a blank > line starts its next paragraph, slice M3)
+      var read = /^>\s?/.test(trimmed) ? readQuotes(lines, i) : readParagraph(lines, i);
+      read.blocks.forEach(function (b) { blocks.push(b); });
+      i = read.next;
     }
 
     return { blocks: blocks, explicitTitle: explicitTitle };
+  }
+
+  /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
+  function readQuotes(lines, i) {
+    var paras = [[]];
+    while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+      var text = lines[i].trim().replace(/^>\s?/, '').trim();
+      if (text) paras[paras.length - 1].push(text);
+      else paras.push([]);
+      i += 1;
+    }
+    var blocks = paras.filter(function (p) { return p.length; }).map(function (p) {
+      return createBlock('quote', [p.join(' ')], 0, false);
+    });
+    return { blocks: blocks, next: i };
+  }
+
+  /** Whether a line ends the paragraph above it: blank, or the start of another block. */
+  function endsParagraph(line) {
+    var t = line.trim();
+    return (
+      t === '' ||
+      /^:::/.test(t) ||
+      /^(#{1,3}\s+|#$|>)/.test(t) ||
+      /^(---|\*\*\*|___)\s*$/.test(t) ||
+      Formats.listItem(t) !== null ||
+      Formats.fenceOpen(line)
+    );
+  }
+
+  /**
+   * A paragraph from i, its wrapped lines joined until a blank line or another block; with a line
+   * of = or - under it (an underlined heading, slice M3), heading 1 or 2.
+   */
+  function readParagraph(lines, i) {
+    var pLines = [lines[i].trim()];
+    for (i += 1; i < lines.length; i += 1) {
+      var under = /^(=+|-+)\s*$/.exec(lines[i].trim());
+      if (under) {
+        var heading = createBlock(under[1][0] === '=' ? 'h1' : 'h2', [pLines.join(' ')], 0, false);
+        return { blocks: [heading], next: i + 1 };
+      }
+      if (endsParagraph(lines[i])) break;
+      pLines.push(lines[i].trim());
+    }
+    return { blocks: [createBlock('p', [pLines.join(' ')], 0, false)], next: i };
   }
 
   function parseOverflowSection(overflowText) {
@@ -18240,7 +18546,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var bodyPart = markerMatch ? mainAndCards.slice(0, markerMatch.index) : mainAndCards;
     var overflowPart = markerMatch ? mainAndCards.slice(markerMatch.index + markerMatch[0].length) : '';
 
-    var parsedBody = parseBodyBlocks(bodyPart);
+    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(bodyPart));
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || (opts && opts.title) || inferTitleFromBlocks(blocks);
     var existingImages = opts && opts.meta && opts.meta.images ? clone(opts.meta.images) : {};
@@ -19522,6 +19828,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       var idx = tok.value.indexOf(proposal.phrase);
       if (idx === -1) return tok;
       applied = true;
+      var nested = trimInPieces(tok.value, proposal);
+      if (nested !== null) return { kind: 'text', value: nested };
 
       var runRegex = createInlineRunRegex();
       var match;
@@ -19568,6 +19876,37 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       };
     });
     return { text: serializeInlineTokens(updated), applied: applied };
+  }
+
+  function piecesToWrite(pieces) {
+    return pieces.map(function (x) {
+      return x.atom !== undefined ? { md: x.atom, bold: x.bold, italic: x.italic } : x;
+    });
+  }
+
+  /**
+   * A trim in bold or italic words of a line read the CommonMark way (slice M3): the words before,
+   * the phrase ghosted in its own style, then the replacement in that style joined to the words
+   * after, each written whole so the ghost can't split a mark. null to trim the old way: the line
+   * reads the old flat way, the phrase isn't inside one styled run, or it can't be written.
+   */
+  function trimInPieces(value, proposal) {
+    if (readInline(value).flat) return null;
+    var pieces = Emphasis.read(value, INLINE_ATOMS).pieces;
+    var k = pieces.findIndex(function (p) { return p.text !== undefined && p.text.indexOf(proposal.phrase) !== -1; });
+    var p = pieces[k];
+    if (!p || !(p.bold || p.italic)) return null;
+    var styled = function (text) { return { text: text, bold: p.bold, italic: p.italic }; };
+    var at = p.text.indexOf(proposal.phrase);
+    var repl = proposal.replacement ? proposal.replacement.trim() : '';
+    var after = [styled(p.text.slice(at + proposal.phrase.length))].concat(piecesToWrite(pieces.slice(k + 1)));
+    var parts = [
+      Emphasis.write(piecesToWrite(pieces.slice(0, k)).concat([styled(p.text.slice(0, at))]), INLINE_ATOMS),
+      Emphasis.write([styled(proposal.phrase)], INLINE_ATOMS),
+      Emphasis.write(repl ? [styled(repl)].concat(after) : after, INLINE_ATOMS)
+    ];
+    if (parts.indexOf(null) !== -1) return null;
+    return parts[0] + '{~~' + parts[1] + '~~}' + (repl ? ' ' : '') + parts[2];
   }
 
   /* --------------------------------------------------------------------------
@@ -20798,6 +21137,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
     createInlineRunRegex: createInlineRunRegex,
+    INLINE_ATOMS: INLINE_ATOMS,
+    readsFlat: function (text) { return readInline(String(text == null ? '' : text)).flat; },
     stripMarkdownFormatting: stripMarkdownFormatting,
     stripBlockPrefix: stripBlockPrefix,
     formatBlockWithPrefix: formatBlockWithPrefix,
@@ -22244,6 +22585,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   var WORD = '[\\p{L}\\p{N}_]';
+  var Emphasis = root.WriteOnEmphasis || require('./emphasis.js');
+
+  /** The core, loaded before this module on the page; required in Node only when first used. */
+  function core() {
+    return root.WriteOnCore || require('./core.js');
+  }
 
   function segment(start, end, where) {
     return { start: start, end: end, where: where };
@@ -22344,8 +22691,16 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** How many characters of mark a run's token has at each end; -1 for an equation, image or note, which shows no words. */
   function markLength(token) {
-    if (token[0] === '$' || token[0] === '!' || token[0] === '^' || token[0] === '[') return -1;
-    return /^(\*\*\*|\*\*|\*|__|_|`)/.exec(token)[0].length;
+    if ('$!^['.indexOf(token[0]) !== -1) return -1;
+    if (token[0] === '`') return fenceLength(token);
+    return /^(\*\*\*|\*\*|\*|__|_|~~)/.exec(token)[0].length;
+  }
+
+  /** A code span's fence, and the space inside it the page leaves out when both ends have one. */
+  function fenceLength(token) {
+    var n = /^`+/.exec(token)[0].length;
+    var inner = token.slice(n, -n);
+    return n + (/^ [\s\S]* $/.test(inner) && inner.trim() !== '' ? 1 : 0);
   }
 
   // A link's words show; its [ is a mark and its ](address) is never searched, so Replace all can't break it.
@@ -22353,6 +22708,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   function hiddenRun(s, e, token) {
     if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    if (token[0] === '\\') return [{ start: s, end: s + 1 }];
+    if (token[0] === '<') return [{ start: s, end: s + 1 }, { start: e - 1, end: e }];
     var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
     if (tail) return [{ start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true }];
     var d = markLength(token);
@@ -22365,6 +22722,19 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * which are not searched) and the marks around code, bold, italic and a new thought.
    */
   function hiddenIn(text, from, to) {
+    var Core = core();
+    var part = text.slice(from, to);
+    if (Core.readsFlat(part)) return flatHidden(text, from, to);
+    var atoms = new RegExp(NOTE_RUNS + '|' + Core.INLINE_ATOMS.source);
+    return Emphasis.marks(part, atoms).reduce(function (out, h) {
+      var s = from + h.start;
+      var e = from + h.end;
+      return out.concat(h.atom !== undefined ? hiddenRun(s, e, h.atom) : [{ start: s, end: e }]);
+    }, []);
+  }
+
+  /** As hiddenIn, for a line the page reads the old flat way (src/core.js, readsFlat). */
+  function flatHidden(text, from, to) {
     var re = new RegExp(NOTE_RUNS + '|' + INLINE_RUNS, 'g');
     var part = text.slice(from, to);
     var out = [];
@@ -36528,6 +36898,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
+  var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var Shelf = globalThis.WriteOnDraftShelf;
   var Folders = globalThis.WriteOnFolders;
@@ -38857,23 +39228,23 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       var code = document.createElement('code');
       code.textContent = r.text;
       parent.appendChild(code);
-    } else if (r.bold && r.italic) {
-      var strong = document.createElement('strong');
-      var em = document.createElement('em');
-      em.textContent = r.text;
-      strong.appendChild(em);
-      parent.appendChild(strong);
-    } else if (r.bold) {
-      var b = document.createElement('strong');
-      b.textContent = r.text;
-      parent.appendChild(b);
-    } else if (r.italic) {
-      var it = document.createElement('em');
-      it.textContent = r.text;
-      parent.appendChild(it);
     } else {
-      parent.appendChild(document.createTextNode(r.text));
+      parent.appendChild(styledWords(r));
     }
+  }
+
+  /**
+   * A run's words in their style (strong around em for both). An escaped mark (slice M3) is a
+   * wo-esc span, so it is written back with its backslash.
+   */
+  function styledWords(r) {
+    var node = document.createTextNode(r.text);
+    if (r.escaped) {
+      node = wrapIn('span', node);
+      node.className = 'wo-esc';
+    }
+    if (r.italic) node = wrapIn('em', node);
+    return r.bold ? wrapIn('strong', node) : node;
   }
 
   /**
@@ -39176,7 +39547,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
   }
 
-  function serializeDomNodes(rootNode) {
+  /**
+   * The Markdown of a paragraph's nodes, or of a piece of one. `standard` (a whole paragraph only)
+   * writes bold and italic nested the standard way with the spaces outside the marks (slice M3);
+   * a piece keeps its edge spaces inside, so pieces joined back together keep their looks.
+   */
+  function serializeDomNodes(rootNode, standard) {
     function walk(node) {
       if (node.nodeType === 3) {
         return (node.nodeValue || '').replace(/[\u200B\u2060]/g, '');
@@ -39214,6 +39590,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         return '![' + imgAlt + '](' + imgSrc + ')';
       }
       if (tag === 'BR') return '';
+      if (node.classList && node.classList.contains('wo-esc')) return Formats.escapeMarks(node.textContent);
 
       var inner = joinChildren(node);
       if (tag === 'A') return linkMarkdown(node, inner);
@@ -39230,7 +39607,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       if (tag === 'CODE') {
         if (!inner) return '';
         if (!inner.trim()) return inner;
-        return '`' + inner + '`';
+        return Formats.codeSpan(inner);
       }
       if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') {
         if (!inner.trim()) return inner;
@@ -39255,7 +39632,38 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       return out;
     }
 
-    return joinChildren(rootNode);
+    /**
+     * The paragraph as pieces for Emphasis.write (slice M3): its words with their bold and italic,
+     * and everything else (links, code, escapes, notes, takes) as the Markdown walk writes for it.
+     * Spans that only mark words (Find, the Lab, spelling) are looked through.
+     */
+    function flatten(parent, style, pieces) {
+      for (var i = 0; i < parent.childNodes.length; i += 1) {
+        var child = parent.childNodes[i];
+        var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] : '';
+        if (child.nodeType === 3) {
+          pieces.push({ text: walk(child), bold: style.bold, italic: style.italic });
+        } else if (tag) {
+          flatten(child, { bold: style.bold || tag === 'b', italic: style.italic || tag === 'i' }, pieces);
+        } else if (child.nodeType === 1 && !keptWhole(child)) {
+          flatten(child, style, pieces);
+        } else {
+          pieces.push({ md: walk(child), bold: style.bold, italic: style.italic });
+        }
+      }
+      return pieces;
+    }
+
+    var written = standard ? Emphasis.write(flatten(rootNode, { bold: false, italic: false }, []), Core.INLINE_ATOMS) : null;
+    return written !== null ? written : joinChildren(rootNode);
+  }
+
+  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought'];
+  var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
+
+  /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
+  function keptWhole(node) {
+    return KEPT_WHOLE_TAGS[node.tagName] || KEPT_WHOLE.some(function (c) { return node.classList.contains(c); });
   }
 
   var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
@@ -39273,7 +39681,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function serializeEditableDom(editable) {
-    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable));
+    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable, true));
   }
 
   /* --------------------------------------------------------------------------
@@ -42856,11 +43264,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     blk.variants[blk.activeVariant] = combined;
     renderSingleBlock(selInfo.blockId);
     state.liveFormatEntered = null;
-    scheduleSave();
 
     var refreshedEditable = el('editorContainer')
       ? el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"] .wo-editable')
       : null;
+    // The toggles join Markdown by hand; stored as the editor writes it, nesting is standard (slice M3).
+    if (refreshedEditable) blk.variants[blk.activeVariant] = serializeEditableDom(refreshedEditable);
+    scheduleSave();
     if (refreshedEditable) {
       if (wasCollapsedWord) {
         selectPlainOffsetRangeInEditable(refreshedEditable, visCaret, visCaret);

@@ -12,10 +12,10 @@ A Markdown library (markdown-it, marked, micromark) was considered and not taken
 
 1. **Emphasis is paired by CommonMark's own rules**, in a small pure module, `src/emphasis.js`: runs of `*` or `_`, whether each can open or close (flanking; `_` never inside a word), and the rule of three. Code, maths, images, links and struck words are read whole, as before, and take the bold or italic around them; code, maths and images keep their own look.
 2. **The editor's own writing reads as it did.** A line takes the old flat reading where that leaves fewer `*` and `_` showing than CommonMark's, or no more of them where CommonMark's would put bold inside bold or italic inside italic (which looks no different, so only marks written side by side make it). Otherwise CommonMark's reading. The clean text's tidy (moving a space out of the marks) applies only to lines the flat reading takes.
-3. **Nothing stored changes.** No file is rewritten. What the editor writes is unchanged in this slice; writing nested emphasis the standard way (`**a *b* c**`) is the next slice.
+3. **Nothing stored changes.** No file is rewritten. What the editor writes is unchanged here; [ADR 0031](0031-markdown-from-elsewhere-escapes-and-standard-nesting.md) has it write nested emphasis the standard way (`**a *b* c**`).
 
 ## Consequences
 
 - Standard nested Markdown that is opened, pasted, typed or imported shows as written, on the page, in every export and on published pages.
 - Code inside bold (`**run `npm test` now**`) now shows as code, not as bold words with backticks.
-- Find and the Lab's trims still locate marks with the flat pattern (`createInlineRunRegex`, kept the same in `src/find.js`), so they are not yet aware of nesting and may mis-place a highlight or a ghost in a nested line. Bringing them onto `src/emphasis.js` is a later slice.
+- Find and the Lab's trims located marks with the flat pattern (`createInlineRunRegex`, kept the same in `src/find.js`); [ADR 0031](0031-markdown-from-elsewhere-escapes-and-standard-nesting.md) brings them onto `src/emphasis.js`, keeping the flat pattern for lines that take the old reading.

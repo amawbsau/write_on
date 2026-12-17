@@ -188,3 +188,17 @@ test('a link\'s words are found and replaced, its address never', function () {
   assert.deepEqual(Find.pagePlace(text, found[1]), { markup: 0, inMarkup: false, start: 23, end: 30 }, 'shown words leave out the [ and the address');
   assert.deepEqual(Find.findInText('[a margin]{.marginnote} margin', 'margin', {}).length, 1, 'a margin note is still not searched');
 });
+
+test('slice M3: page places in nested bold and italic, escapes, <address> links and long code fences', function () {
+  function place(text, query) {
+    return Find.findInText(text, query, {}).map(function (m) { var p = Find.pagePlace(text, m); return [p.start, p.end]; });
+  }
+  assert.deepEqual(place('**bold and *italic* inside**', 'inside'), [[16, 22]], 'shown: bold and italic inside');
+  assert.deepEqual(place('*it __bold__ it* end', 'end'), [[11, 14]]);
+  assert.deepEqual(place('**very **bold** phrase** here', 'here'), [[17, 21]], 'a line the old way still places as before');
+  assert.deepEqual(place('Say \\*not\\* here', 'here'), [[10, 14]], 'shown: Say *not* here');
+  assert.deepEqual(place('See <https://e.com> now', 'now'), [[18, 21]], 'shown: See https://e.com now');
+  assert.deepEqual(place('``a ` b`` and x', 'x'), [[10, 11]], 'shown: a ` b and x');
+  assert.deepEqual(place('A **b** ~~gone~~ c', 'c'), [[9, 10]], 'shown: A b gone c');
+  assert.deepEqual(place('A $x$ **b** c', 'c'), [[5, 6]], 'an equation shows no words');
+});
