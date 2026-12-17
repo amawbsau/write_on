@@ -262,9 +262,10 @@
     }
     out = moveSpacesOutOfMarks(out)
       .replace(/[ \t]{2,}/g, ' ')
-      .replace(/\s+([,.;:!?])/g, '$1')
-      .replace(/\(\s+/g, '(')
-      .replace(/\s+\)/g, ')')
+      .replace(/\n[ \t]+/g, '\n')
+      .replace(/[ \t]+([,.;:!?])/g, '$1')
+      .replace(/\([ \t]+/g, '(')
+      .replace(/[ \t]+\)/g, ')')
       .trim();
     return out;
   }
@@ -357,7 +358,7 @@
   // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
   // images, links (and <address> links) and struck words. Bold and italic around them are paired by
   // src/emphasis.js. Group 1 is a code span's backticks.
-  var INLINE_ATOMS = /\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
+  var INLINE_ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
 
   /** A code, equation or image token as its run, or null for any other token. */
   function atomRun(token) {
@@ -392,6 +393,8 @@
     var own = atomRun(token);
     if (own) {
       runs.push(own);
+    } else if (token === '\\\n') {
+      runs.push(withEmphasis({ text: '\n', hardBreak: true }, style));
     } else if (token[0] === '\\') {
       runs.push(withEmphasis({ text: token[1], escaped: true }, style));
     } else if (token[0] === '<') {
@@ -471,7 +474,20 @@
     if (lastIdx < str.length) {
       runs.push({ text: str.slice(lastIdx) });
     }
-    return runs;
+    return runs.reduce(splitBreaks, []);
+  }
+
+  /** A run of words cut at its hard line breaks (slice M4), each break a run of its own; others as they are. */
+  function splitBreaks(out, run) {
+    if (run.code || run.math || run.image || run.link || String(run.text).indexOf('\\\n') === -1) {
+      out.push(run);
+      return out;
+    }
+    run.text.split('\\\n').forEach(function (part, k) {
+      if (k > 0) out.push(Object.assign({}, run, { text: '\n', hardBreak: true }));
+      if (part) out.push(Object.assign({}, run, { text: part }));
+    });
+    return out;
   }
 
   /** A run of marked words, ***both***, **bold** or __bold__, *italic* or _italic_, as its run. */
@@ -497,6 +513,9 @@
    * Working .md Parser & Serializer
    * ------------------------------------------------------------------------*/
 
+  // A rule: three or more -, * or _, spaces allowed between them (CommonMark; spaced ones, slice M4).
+  var RULE_LINE = /^([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+
   function stripBlockPrefix(rawLine) {
     var raw = String(rawLine == null ? '' : rawLine);
     var lines = raw.split('\n');
@@ -505,17 +524,19 @@
       return { type: 'code', text: code.text, lang: code.lang };
     }
     var line = raw.trim();
-    if (/^###\s+/.test(line)) return { type: 'h3', text: line.replace(/^###\s+/, '') };
-    if (/^##\s+/.test(line)) return { type: 'h2', text: line.replace(/^##\s+/, '') };
-    if (/^#(\s+|$)/.test(line)) return { type: 'h1', text: line.replace(/^#\s*/, '') };
+    var heading = /^(#{2,6})\s+/.exec(line) || /^#(\s+|$)/.exec(line);
+    if (heading) return { type: 'h' + (heading[1] && heading[1][0] === '#' ? heading[1].length : 1), text: line.slice(heading[0].length) };
     if (/^>\s?/.test(line)) return { type: 'quote', text: line.replace(/^>\s?/, '') };
     if (/^[-*+]\s+/.test(line)) return { type: 'ul', text: line.replace(/^[-*+]\s+/, '') };
     if (/^\d+\.\s+/.test(line)) return { type: 'ol', text: line.replace(/^\d+\.\s+/, '') };
-    if (/^(---|\*\*\*|___)\s*$/.test(line)) return { type: 'hr', text: '---' };
+    if (RULE_LINE.test(line)) return { type: 'hr', text: '---' };
     return { type: 'p', text: line };
   }
 
   /** A block's line in the .md; `b` gives a list item's level and a code block's language (slice M2). */
+  // Headings 4 to 6 in the LaTeX export (slice M4): LaTeX's two run-in levels below \subsubsection.
+  var LATEX_MINOR_HEADINGS = { h4: '\\paragraph*', h5: '\\subparagraph*', h6: '\\subparagraph*' };
+
   function formatBlockWithPrefix(type, inlineText, olNum, b) {
     var content = String(inlineText == null ? '' : inlineText);
     var pad = b ? Formats.indentText(Formats.levelOf(b)) : '';
@@ -525,9 +546,12 @@
       case 'h2':
         return '## ' + content;
       case 'h3':
-        return '### ' + content;
+      case 'h4':
+      case 'h5':
+      case 'h6':
+        return '#'.repeat(Number(type[1])) + ' ' + content;
       case 'quote':
-        return '> ' + content;
+        return '> ' + content.replace(/\n/g, '\n> ');
       case 'ul':
         return pad + '- ' + content;
       case 'ol':
@@ -727,7 +751,7 @@
       }
 
       // List items, nested by their indent (slice M2)
-      var item = /^(---|\*\*\*|___)\s*$/.test(trimmed) ? null : Formats.listItem(line);
+      var item = RULE_LINE.test(trimmed) ? null : Formats.listItem(line);
       if (item) {
         blocks.push(listShape(createBlock(item.type, [item.text.trim()], 0, false), item, ctx));
         i += 1;
@@ -736,7 +760,7 @@
       ctx.stack.length = 0;
 
       // Headings (a lone # is an empty title line, WH17)
-      if (/^(#{1,3}\s+|#$)/.test(trimmed)) {
+      if (/^(#{1,6}\s+|#$)/.test(trimmed)) {
         var hParsed = stripBlockPrefix(trimmed);
         blocks.push(createBlock(hParsed.type, [hParsed.text], 0, false));
         i += 1;
@@ -744,7 +768,7 @@
       }
 
       // Horizontal rule
-      if (/^(---|\*\*\*|___)\s*$/.test(trimmed)) {
+      if (RULE_LINE.test(trimmed)) {
         blocks.push(createBlock('hr', ['---'], 0, false));
         i += 1;
         continue;
@@ -763,13 +787,13 @@
   function readQuotes(lines, i) {
     var paras = [[]];
     while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
-      var text = lines[i].trim().replace(/^>\s?/, '').trim();
-      if (text) paras[paras.length - 1].push(text);
+      var text = lines[i].replace(/^\s*>\s?/, '');
+      if (text.trim()) paras[paras.length - 1].push(text);
       else paras.push([]);
       i += 1;
     }
     var blocks = paras.filter(function (p) { return p.length; }).map(function (p) {
-      return createBlock('quote', [p.join(' ')], 0, false);
+      return createBlock('quote', [joinLines(p)], 0, false);
     });
     return { blocks: blocks, next: i };
   }
@@ -780,8 +804,8 @@
     return (
       t === '' ||
       /^:::/.test(t) ||
-      /^(#{1,3}\s+|#$|>)/.test(t) ||
-      /^(---|\*\*\*|___)\s*$/.test(t) ||
+      /^(#{1,6}\s+|#$|>)/.test(t) ||
+      RULE_LINE.test(t) ||
       Formats.listItem(t) !== null ||
       Formats.fenceOpen(line)
     );
@@ -792,17 +816,37 @@
    * of = or - under it (an underlined heading, slice M3), heading 1 or 2.
    */
   function readParagraph(lines, i) {
-    var pLines = [lines[i].trim()];
+    var pLines = [lines[i]];
     for (i += 1; i < lines.length; i += 1) {
       var under = /^(=+|-+)\s*$/.exec(lines[i].trim());
       if (under) {
-        var heading = createBlock(under[1][0] === '=' ? 'h1' : 'h2', [pLines.join(' ')], 0, false);
+        var heading = createBlock(under[1][0] === '=' ? 'h1' : 'h2', [joinLines(pLines).replace(/\\\n/g, ' ')], 0, false);
         return { blocks: [heading], next: i + 1 };
       }
       if (endsParagraph(lines[i])) break;
-      pLines.push(lines[i].trim());
+      pLines.push(lines[i]);
     }
-    return { blocks: [createBlock('p', [pLines.join(' ')], 0, false)], next: i };
+    return { blocks: [createBlock('p', [joinLines(pLines)], 0, false)], next: i };
+  }
+
+  /**
+   * A paragraph's (or a quote's) lines as its text: joined by a space, or by a hard line break
+   * (`\` and a newline, slice M4) where the line above ends in a backslash or two spaces.
+   */
+  function joinLines(lines) {
+    return lines.reduce(function (out, line, k) {
+      var text = k === lines.length - 1 ? line.trim() : line.replace(/^\s+/, '');
+      if (k === 0) return text;
+      var hard = endsInBreak(lines[k - 1]);
+      return hard ? out.replace(/(\\| +)$/, '') + '\\\n' + text : out.replace(/\s+$/, '') + ' ' + text;
+    }, '');
+  }
+
+  /** Whether a line ends in a hard break: two spaces or more, or a backslash that isn't itself escaped. */
+  function endsInBreak(line) {
+    if (/ {2,}$/.test(line)) return true;
+    var slashes = /\\+$/.exec(line);
+    return Boolean(slashes) && slashes[0].length % 2 === 1;
   }
 
   function parseOverflowSection(overflowText) {
@@ -1305,6 +1349,7 @@
     if (runs.length === 0) return '<w:r><w:t xml:space="preserve"></w:t></w:r>';
     return runs
       .map(function (r) {
+        if (r.hardBreak) return '<w:r><w:br/></w:r>';
         if (r.image && mediaCollector) {
           var src = r.src || '';
           var dataUri = src;
@@ -1425,8 +1470,8 @@
         continue;
       }
 
-      if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') {
-        var styleId = b.type === 'h1' ? 'Heading1' : b.type === 'h2' ? 'Heading2' : 'Heading3';
+      if (/^h[1-6]$/.test(b.type)) {
+        var styleId = 'Heading' + b.type[1];
         bodyParagraphs.push(
           '<w:p><w:pPr><w:pStyle w:val="' + styleId + '"/></w:pPr>' + runsFor(b.text) + '</w:p>'
         );
@@ -1527,6 +1572,12 @@
       '<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
       '<w:pPr><w:keepNext/><w:spacing w:before="200" w:after="100" w:line="300" w:lineRule="auto"/></w:pPr>' +
       '<w:rPr><w:b/><w:sz w:val="26"/><w:szCs w:val="26"/></w:rPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
+      '<w:pPr><w:keepNext/><w:spacing w:before="180" w:after="80"/></w:pPr><w:rPr><w:b/><w:i/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="Heading5"><w:name w:val="heading 5"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
+      '<w:pPr><w:keepNext/><w:spacing w:before="160" w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="23"/><w:szCs w:val="23"/></w:rPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="Heading6"><w:name w:val="heading 6"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
+      '<w:pPr><w:keepNext/><w:spacing w:before="160" w:after="80"/></w:pPr><w:rPr><w:i/><w:sz w:val="23"/><w:szCs w:val="23"/></w:rPr></w:style>' +
       '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
       '<w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="12" w:color="C86D1F"/></w:pBdr><w:ind w:left="720"/><w:spacing w:before="140" w:after="180" w:line="336" w:lineRule="auto"/></w:pPr>' +
       '<w:rPr><w:i/><w:color w:val="4A4741"/></w:rPr></w:style>' +
@@ -1625,6 +1676,7 @@
         }
         if (r.image) return latexImage(r, images);
         if (r.link) return latexLink(r);
+        if (r.hardBreak) return '\\\\\n';
         return latexStyled(r, escapeLatex(r.text));
       })
       .join('');
@@ -1774,6 +1826,9 @@
         lines.push('');
       } else if (b.type === 'h3') {
         lines.push('\\subsubsection*{' + formatLatexWithNotes(b.text) + '}');
+        lines.push('');
+      } else if (LATEX_MINOR_HEADINGS[b.type]) {
+        lines.push(LATEX_MINOR_HEADINGS[b.type] + '{' + formatLatexWithNotes(b.text) + '}');
         lines.push('');
       } else if (b.type === 'quote') {
         lines.push('\\begin{quote}');

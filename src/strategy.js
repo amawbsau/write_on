@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
 
-  var HEADINGS = ['h1', 'h2', 'h3'];
+  var HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
   var LISTS = ['ul', 'ol'];
 
   /** A goal dressed as a strategy: to be, become or remain the leading, the best, number one… */

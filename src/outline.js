@@ -18,7 +18,7 @@
   var MANY_WORDS = 180;
   var SAME_JOB = 0.5;
   var MIN_CONTENT = 3;
-  var HEADINGS = { h1: 1, h2: 2, h3: 3 };
+  var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
 
   /** Opening words that point back to the paragraph before. */
   var LEANS = ['this', 'that', 'these', 'those', 'it', 'they', 'such'];

@@ -1621,6 +1621,13 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   margin-bottom: 10px;
 }
 
+.wo-block[data-type="h4"],
+.wo-block[data-type="h5"],
+.wo-block[data-type="h6"] {
+  margin-top: 18px;
+  margin-bottom: 6px;
+}
+
 .wo-block[data-type="ul"],
 .wo-block[data-type="ol"] {
   margin-bottom: 8px;
@@ -1829,6 +1836,22 @@ html .wo-editable .wo-ghost::spelling-error {
   font-style: italic;
   font-weight: 400;
   line-height: 1.38;
+}
+
+/* Headings 4 to 6 (slice M4) at text size, each a step quieter than the one above, in embedded
+ * faces only (as U21): H4 bold upright, H5 italic and regular, H6 regular in the softer ink. */
+.wo-block[data-type="h4"] .wo-editable {
+  font-weight: 700;
+}
+
+.wo-block[data-type="h5"] .wo-editable {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.wo-block[data-type="h6"] .wo-editable {
+  color: var(--wo-ink-soft);
+  font-weight: 400;
 }
 
 /* Slice U5 (the owner, 13 December 2026): a quote is indented from both sides, italic, in the
@@ -6355,7 +6378,10 @@ html[data-theme="jason-midnight"] .wo-block[data-type="h1"] {
 
 html[data-theme="jason-midnight"] .wo-block[data-type="h1"] .wo-editable,
 html[data-theme="jason-midnight"] .wo-block[data-type="h2"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable {
+html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable,
+html[data-theme="jason-midnight"] .wo-block[data-type="h4"] .wo-editable,
+html[data-theme="jason-midnight"] .wo-block[data-type="h5"] .wo-editable,
+html[data-theme="jason-midnight"] .wo-block[data-type="h6"] .wo-editable {
   color: var(--wo-heading-ink);
   font-size: 1em;
   font-weight: 700;
@@ -6377,8 +6403,13 @@ html[data-theme="jason-midnight"] .wo-block[data-type="h2"] {
   margin-top: calc(var(--wo-editor-lh) * 2em);
 }
 
-html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable {
+html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable,
+html[data-theme="jason-midnight"] .wo-block[data-type="h5"] .wo-editable {
   font-style: italic;
+  font-weight: 400;
+}
+
+html[data-theme="jason-midnight"] .wo-block[data-type="h6"] .wo-editable {
   font-weight: 400;
 }
 

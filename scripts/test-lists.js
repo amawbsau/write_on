@@ -49,6 +49,7 @@ var UNIT = [
   'tests/markdown-formats.test.js',
   'tests/emphasis.test.js',
   'tests/md-import.test.js',
+  'tests/breaks-headings.test.js',
   'tests/view-mode.test.js',
   'tests/tour.test.js',
   'tests/tutorial.test.js',

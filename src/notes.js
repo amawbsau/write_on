@@ -133,8 +133,8 @@
   // A full-width block has no margin, so its notes are set inline, small and in brackets.
   var WIDE = { inline: true, newthought: 'newthought' };
   var HEADINGS = {
-    book: { h1: 'chapter', h2: 'section', h3: 'subsection' },
-    handout: { h1: 'section', h2: 'subsection', h3: 'paragraph' }
+    book: { h1: 'chapter', h2: 'section', h3: 'subsection', h4: 'subsubsection', h5: 'paragraph', h6: 'subparagraph' },
+    handout: { h1: 'section', h2: 'subsection', h3: 'paragraph', h4: 'subparagraph', h5: 'subparagraph', h6: 'subparagraph' }
   };
 
   /** LaTeX for text with notes in it: formatRuns does the words, commands name each note's macro. */
@@ -271,7 +271,7 @@
     }).join('');
   }
 
-  var HTML_TAGS = { h1: 'h1', h2: 'h2', h3: 'h3', p: 'p' };
+  var HTML_TAGS = { h1: 'h1', h2: 'h2', h3: 'h3', h4: 'h4', h5: 'h5', h6: 'h6', p: 'p' };
 
   function htmlBlock(b, inline) {
     if (b.type === 'hr') return '<hr />';

@@ -50,7 +50,7 @@ var MATH_ATTRS = ['mathvariant', 'stretchy', 'fence', 'separator', 'lspace', 'rs
 
 // What the renderer makes (src/notes.js, src/md-formats.js, src/publishing.js), and each one's attributes.
 var ELEMENTS = {
-  h1: [], h2: [], h3: [], h4: [], p: [], blockquote: [], ul: [], ol: ['start'], li: [], pre: [], hr: [], br: [],
+  h1: [], h2: [], h3: [], h4: [], h5: [], h6: [], p: [], blockquote: [], ul: [], ol: ['start'], li: [], pre: [], hr: [], br: [],
   em: [], strong: [], s: [], del: [], sup: [], sub: [], code: ['class'], a: ['href'],
   div: ['class'], span: ['class'], label: ['for', 'class'], input: ['type', 'id', 'class'], img: ['src', 'alt', 'loading'],
   math: ['xmlns', 'display'], annotation: ['encoding']

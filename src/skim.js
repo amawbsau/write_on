@@ -17,7 +17,7 @@
 
   var Marketing = root.WriteOnMarketingChecks || (typeof require === 'function' ? require('./marketing-checks.js') : null);
 
-  var HEADINGS = { h1: 1, h2: 2, h3: 3 };
+  var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
   var LISTS = { ul: true, ol: true };
 
   /** Words that carry no point of their own. */

@@ -189,8 +189,12 @@
     return { b: Boolean(p.bold), i: Boolean(p.italic) };
   }
 
-  /** A piece cut into its leading space, its words and its trailing space; Markdown kept whole is all words. */
+  /** A piece cut into its leading space, its words and its trailing space; Markdown kept whole is all words, a hard break (slice M4) all space. */
   function pushBits(bits, p) {
+    if (p.md === '\\\n') {
+      bits.push({ s: p.md });
+      return;
+    }
     if (p.md !== undefined) {
       bits.push({ s: p.md, st: styleOf(p), words: true });
       return;

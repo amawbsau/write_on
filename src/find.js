@@ -133,6 +133,7 @@
 
   function hiddenRun(s, e, token) {
     if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    if (token === '\\\n') return [{ start: s, end: e, atom: true }];
     if (token[0] === '\\') return [{ start: s, end: s + 1 }];
     if (token[0] === '<') return [{ start: s, end: s + 1 }, { start: e - 1, end: e }];
     var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
