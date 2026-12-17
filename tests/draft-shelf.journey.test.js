@@ -110,3 +110,31 @@ test('on a phone, the list entries and a row\'s buttons fit the sidebar, each a 
   });
   await context.close();
 });
+
+test('in Recently deleted, a row\'s title and when it goes take the row\'s width; Restore and Delete now sit under them', async function () {
+  var context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  var page = await context.newPage();
+  await boot(page);
+  await page.click('#draftsMenuBtn');
+  await page.click('#newDraftBtn');
+  await page.locator('#editorContainer .wo-block[data-type="h1"] .wo-editable').first().click();
+  await page.keyboard.type('Testing the shelf');
+  await page.click('#newDraftBtn');
+  await page.click('[aria-label="Delete draft Testing the shelf"]');
+  await page.click('#draftsShelves [data-shelf="deleted"]');
+  var box = await page.evaluate(function () {
+    function rect(sel) { var r = document.querySelector('#draftsList ' + sel).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
+    var meta = document.querySelector('#draftsList .wo-draft-gone .wo-draft-select-meta');
+    return {
+      row: rect('.wo-draft-row'), gone: rect('.wo-draft-gone'), title: rect('.wo-draft-gone .wo-draft-select-title'),
+      meta: rect('.wo-draft-gone .wo-draft-select-meta'), metaLine: parseFloat(getComputedStyle(meta).lineHeight) || 16,
+      restore: rect('[aria-label="Restore Testing the shelf"]'), remove: rect('[aria-label="Delete now Testing the shelf"]')
+    };
+  });
+  var info = JSON.stringify(box);
+  assert.ok(box.gone.width >= box.row.width - 8, 'the title and its line take the row\'s width: ' + info);
+  assert.ok(box.title.height < 24, 'the title stays on one line: ' + info);
+  assert.ok(box.meta.height < box.metaLine * 1.6, '"… · Gone for good in 30 days" stays on one line: ' + info);
+  assert.ok(box.restore.top >= box.gone.bottom - 1 && box.remove.top >= box.gone.bottom - 1, 'the actions sit under it: ' + info);
+  await context.close();
+});
