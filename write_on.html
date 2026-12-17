@@ -1125,6 +1125,18 @@ button {
   flex: 1 1 100%;
 }
 
+/* In Recently deleted, the same: the title and when it goes for good take the row's width;
+ * Restore and Delete now sit on a line of their own under them, at its end. */
+.wo-draft-row:has(> .wo-draft-gone) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0;
+}
+
+.wo-draft-row > .wo-draft-gone {
+  flex: 1 1 100%;
+}
+
 .wo-draft-row.is-current {
   background: var(--wo-accent-wash);
 }
