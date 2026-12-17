@@ -72,6 +72,7 @@ src/consistency.js
 src/critic-markup.js
 src/draft-shelf.js
 src/drafts.js
+src/emphasis.js
 src/estimates.js
 src/experiments.js
 src/feedback-only.js
@@ -94,6 +95,7 @@ src/margin-notes.js
 src/marketing-checks.js
 src/marketing-laws.js
 src/md-formats.js
+src/md-import.js
 src/milestones.js
 src/notes.js
 src/outline.js

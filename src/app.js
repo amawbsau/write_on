@@ -13,6 +13,7 @@
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
+  var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var Shelf = globalThis.WriteOnDraftShelf;
   var Folders = globalThis.WriteOnFolders;
@@ -2342,23 +2343,23 @@
       var code = document.createElement('code');
       code.textContent = r.text;
       parent.appendChild(code);
-    } else if (r.bold && r.italic) {
-      var strong = document.createElement('strong');
-      var em = document.createElement('em');
-      em.textContent = r.text;
-      strong.appendChild(em);
-      parent.appendChild(strong);
-    } else if (r.bold) {
-      var b = document.createElement('strong');
-      b.textContent = r.text;
-      parent.appendChild(b);
-    } else if (r.italic) {
-      var it = document.createElement('em');
-      it.textContent = r.text;
-      parent.appendChild(it);
     } else {
-      parent.appendChild(document.createTextNode(r.text));
+      parent.appendChild(styledWords(r));
     }
+  }
+
+  /**
+   * A run's words in their style (strong around em for both). An escaped mark (slice M3) is a
+   * wo-esc span, so it is written back with its backslash.
+   */
+  function styledWords(r) {
+    var node = document.createTextNode(r.text);
+    if (r.escaped) {
+      node = wrapIn('span', node);
+      node.className = 'wo-esc';
+    }
+    if (r.italic) node = wrapIn('em', node);
+    return r.bold ? wrapIn('strong', node) : node;
   }
 
   /**
@@ -2661,7 +2662,12 @@
     }
   }
 
-  function serializeDomNodes(rootNode) {
+  /**
+   * The Markdown of a paragraph's nodes, or of a piece of one. `standard` (a whole paragraph only)
+   * writes bold and italic nested the standard way with the spaces outside the marks (slice M3);
+   * a piece keeps its edge spaces inside, so pieces joined back together keep their looks.
+   */
+  function serializeDomNodes(rootNode, standard) {
     function walk(node) {
       if (node.nodeType === 3) {
         return (node.nodeValue || '').replace(/[\u200B\u2060]/g, '');
@@ -2699,6 +2705,7 @@
         return '![' + imgAlt + '](' + imgSrc + ')';
       }
       if (tag === 'BR') return '';
+      if (node.classList && node.classList.contains('wo-esc')) return Formats.escapeMarks(node.textContent);
 
       var inner = joinChildren(node);
       if (tag === 'A') return linkMarkdown(node, inner);
@@ -2715,7 +2722,7 @@
       if (tag === 'CODE') {
         if (!inner) return '';
         if (!inner.trim()) return inner;
-        return '`' + inner + '`';
+        return Formats.codeSpan(inner);
       }
       if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') {
         if (!inner.trim()) return inner;
@@ -2740,7 +2747,38 @@
       return out;
     }
 
-    return joinChildren(rootNode);
+    /**
+     * The paragraph as pieces for Emphasis.write (slice M3): its words with their bold and italic,
+     * and everything else (links, code, escapes, notes, takes) as the Markdown walk writes for it.
+     * Spans that only mark words (Find, the Lab, spelling) are looked through.
+     */
+    function flatten(parent, style, pieces) {
+      for (var i = 0; i < parent.childNodes.length; i += 1) {
+        var child = parent.childNodes[i];
+        var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] : '';
+        if (child.nodeType === 3) {
+          pieces.push({ text: walk(child), bold: style.bold, italic: style.italic });
+        } else if (tag) {
+          flatten(child, { bold: style.bold || tag === 'b', italic: style.italic || tag === 'i' }, pieces);
+        } else if (child.nodeType === 1 && !keptWhole(child)) {
+          flatten(child, style, pieces);
+        } else {
+          pieces.push({ md: walk(child), bold: style.bold, italic: style.italic });
+        }
+      }
+      return pieces;
+    }
+
+    var written = standard ? Emphasis.write(flatten(rootNode, { bold: false, italic: false }, []), Core.INLINE_ATOMS) : null;
+    return written !== null ? written : joinChildren(rootNode);
+  }
+
+  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought'];
+  var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
+
+  /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
+  function keptWhole(node) {
+    return KEPT_WHOLE_TAGS[node.tagName] || KEPT_WHOLE.some(function (c) { return node.classList.contains(c); });
   }
 
   var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
@@ -2758,7 +2796,7 @@
   }
 
   function serializeEditableDom(editable) {
-    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable));
+    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable, true));
   }
 
   /* --------------------------------------------------------------------------
@@ -6341,11 +6379,13 @@
     blk.variants[blk.activeVariant] = combined;
     renderSingleBlock(selInfo.blockId);
     state.liveFormatEntered = null;
-    scheduleSave();
 
     var refreshedEditable = el('editorContainer')
       ? el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"] .wo-editable')
       : null;
+    // The toggles join Markdown by hand; stored as the editor writes it, nesting is standard (slice M3).
+    if (refreshedEditable) blk.variants[blk.activeVariant] = serializeEditableDom(refreshedEditable);
+    scheduleSave();
     if (refreshedEditable) {
       if (wasCollapsedWord) {
         selectPlainOffsetRangeInEditable(refreshedEditable, visCaret, visCaret);

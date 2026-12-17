@@ -495,7 +495,7 @@ test('Ghosting and restoring preserves bold, italic, and inline code formatting 
   doc.dispatchEvent(new win.Event('selectionchange'));
   doc.getElementById('selBoldBtn').click();
 
-  assert.equal(App.getDoc().blocks[2].variants[0], 'A **very **bold** phrase** here.');
+  assert.equal(App.getDoc().blocks[2].variants[0], 'A **very** bold **phrase** here.');
   var unboldedEd2 = doc.querySelectorAll('.wo-block')[2].querySelector('.wo-editable');
   var midPlainNode = unboldedEd2.childNodes[2]; // "bold"
   assert.equal(midPlainNode.nodeValue, 'bold');
