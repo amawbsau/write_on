@@ -263,6 +263,8 @@ test('writing: links, code and escapes are kept whole inside the marks', functio
   assert.equal(write([{ text: 'see ', bold: true }, { md: '[the *harbour*](https://e.com)', bold: true }]), '**see [the *harbour*](https://e.com)**');
   assert.equal(write([{ text: 'a ', italic: true }, { md: '\\*', italic: true }, { text: ' b', italic: true }]), '*a \\* b*');
   assert.equal(write([{ md: '`x`', bold: true }]), '**`x`**');
+  assert.equal(write([{ text: 'a', bold: true }, { md: '\\\n', bold: true }, { text: 'b' }]), '**a**\\\nb', 'a break is like a space: marks close before it');
+  assert.equal(write([{ text: 'a', bold: true }, { md: '\\\n', bold: true }, { text: 'b', bold: true }]), '**a\\\nb**');
 });
 
 test('writing: where CommonMark cannot say it, nothing is written (null), so the caller keeps its own', function () {

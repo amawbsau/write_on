@@ -602,3 +602,58 @@ test('U22: a typed “quote”. shows the two drawn marks, neither typed one, le
   assert.deepEqual(app.errors, []);
   await app.context.close();
 });
+
+test('M4: Shift+Enter breaks the line in place: the caret and the typing go on the new line, kept over a reload', async function () {
+  var s = await openApp(DESKTOP, 'Roses are red, violets blue.');
+  var ed = paragraph(s.page, 'Roses');
+  await ed.click();
+  await s.page.evaluate(function () {
+    var ed = Array.prototype.filter.call(document.querySelectorAll('.wo-editable'), function (e) { return e.textContent.indexOf('Roses') !== -1; })[0];
+    var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    var node = walker.nextNode();
+    while (node.nodeValue.indexOf(', violets') === -1) node = walker.nextNode();
+    var r = document.createRange();
+    r.setStart(node, node.nodeValue.indexOf(', violets') + 1);
+    r.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  });
+  var before = await ed.boundingBox();
+  await s.page.keyboard.press('Shift+Enter');
+  await s.page.keyboard.press('Delete');
+  await s.page.keyboard.type('and ');
+  var text = await s.page.evaluate(function () { return window.WriteOnApp.getDoc().blocks[0].variants[0]; });
+  assert.equal(text, 'Roses are red,\\\nand violets blue.');
+  var after = await ed.boundingBox();
+  assert.ok(after.height > before.height * 1.6, 'the paragraph is a line taller: ' + before.height + ' to ' + after.height);
+  var lines = await s.page.evaluate(function () {
+    var ed = Array.prototype.filter.call(document.querySelectorAll('.wo-editable'), function (e) { return e.textContent.indexOf('Roses') !== -1; })[0];
+    var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    var tops = [];
+    for (var n = walker.nextNode(); n; n = walker.nextNode()) {
+      var r = document.createRange();
+      r.selectNodeContents(n);
+      tops.push([n.nodeValue, Math.round(r.getBoundingClientRect().top)]);
+    }
+    return tops;
+  });
+  assert.ok(lines[0][1] < lines[lines.length - 1][1], 'the words after the break are lower: ' + JSON.stringify(lines));
+
+  await s.page.keyboard.press('End');
+  await s.page.keyboard.press('Shift+Enter');
+  await s.page.keyboard.type('Sugar is sweet.');
+  await s.page.waitForFunction(function () {
+    var st = document.getElementById('saveStatus').textContent;
+    return window.WriteOnApp.getDoc().blocks[0].variants[0].indexOf('Sugar') !== -1 && st.indexOf('Saving') === -1;
+  });
+  await s.page.reload();
+  await s.page.waitForSelector('.wo-editable');
+  var kept = await s.page.evaluate(function () {
+    var doc = window.WriteOnApp.getState().docs.filter(function (d) { return JSON.stringify(d.blocks).indexOf('Sugar') !== -1; })[0];
+    return doc ? doc.blocks[0].variants[0] : null;
+  });
+  assert.equal(kept, 'Roses are red,\\\nand violets blue.\\\nSugar is sweet.');
+  assert.deepEqual(s.errors, []);
+  await s.context.close();
+});
+

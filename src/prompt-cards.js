@@ -173,7 +173,7 @@
   }
 
   function isHeading(b) {
-    return Boolean(b) && HEADINGS.indexOf(b.type) !== -1;
+    return Boolean(b) && /^h[1-6]$/.test(b.type);
   }
 
   /** The type of the nearest heading at or above a block, '' when there is none. */

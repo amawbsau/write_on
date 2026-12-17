@@ -2343,9 +2343,18 @@
       var code = document.createElement('code');
       code.textContent = r.text;
       parent.appendChild(code);
+    } else if (r.hardBreak) {
+      parent.appendChild(hardBreakElement());
     } else {
       parent.appendChild(styledWords(r));
     }
+  }
+
+  /** A hard line break on the page (slice M4): a br the writer knows from a browser's own. */
+  function hardBreakElement() {
+    var br = document.createElement('br');
+    br.className = 'wo-br';
+    return br;
   }
 
   /**
@@ -2704,7 +2713,7 @@
         var imgAlt = decodeURIComponent(node.getAttribute('data-img-alt') || '').replace(/[[\]\r\n]/g, ' ').trim();
         return '![' + imgAlt + '](' + imgSrc + ')';
       }
-      if (tag === 'BR') return '';
+      if (tag === 'BR') return node.classList.contains('wo-br') ? '\\\n' : '';
       if (node.classList && node.classList.contains('wo-esc')) return Formats.escapeMarks(node.textContent);
 
       var inner = joinChildren(node);
@@ -2773,7 +2782,7 @@
     return written !== null ? written : joinChildren(rootNode);
   }
 
-  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought'];
+  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
@@ -2795,8 +2804,40 @@
     return '[' + inner.replace(/([[\]])/g, '\\$1') + '](' + href + ')';
   }
 
+  /**
+   * Shift+Enter in a paragraph or quote (slice M4): a hard line break at the caret, in place of what
+   * is selected, the caret after it. At the end, a plain br after it gives the new line its height;
+   * the writer leaves that one out. Then the paragraph is stored as any edit stores it.
+   */
+  function insertHardBreak(editable) {
+    var sel = window.getSelection();
+    var range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (!range || !editable.contains(range.startContainer)) return;
+    pushUndoSnapshot();
+    range.deleteContents();
+    var br = hardBreakElement();
+    range.insertNode(br);
+    if (endsEditable(editable, br)) editable.appendChild(document.createElement('br'));
+    var after = document.createRange();
+    after.setStartAfter(br);
+    after.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(after);
+    editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }));
+  }
+
+  /** Whether nothing that shows comes after node in the paragraph. */
+  function endsEditable(editable, node) {
+    var rest = document.createRange();
+    rest.setStartAfter(node);
+    rest.setEnd(editable, editable.childNodes.length);
+    return rest.toString() === '' && !rest.cloneContents().querySelector('br, img, .wo-math, .wo-inline-image');
+  }
+
   function serializeEditableDom(editable) {
-    return editable.classList && editable.classList.contains('wo-code') ? codeText(editable) : hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable, true));
+    if (editable.classList && editable.classList.contains('wo-code')) return codeText(editable);
+    var md = hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable, true));
+    return md.replace(/(\\\n)+$/, '');
   }
 
   /* --------------------------------------------------------------------------
@@ -4461,9 +4502,8 @@
       // Markdown block prefix shortcuts when starting a paragraph
       if (block.type === 'p') {
         var prefixMatch = null;
-        if (/^###\s/.test(serialized)) prefixMatch = { type: 'h3', rest: serialized.slice(4) };
-        else if (/^##\s/.test(serialized)) prefixMatch = { type: 'h2', rest: serialized.slice(3) };
-        else if (/^#\s/.test(serialized)) prefixMatch = { type: 'h1', rest: serialized.slice(2) };
+        var hashes = /^(#{1,6})\s/.exec(serialized);
+        if (hashes) prefixMatch = { type: 'h' + hashes[1].length, rest: serialized.slice(hashes[0].length) };
         else if (/^>\s/.test(serialized)) prefixMatch = { type: 'quote', rest: serialized.slice(2) };
         else if (/^[-*]\s/.test(serialized)) prefixMatch = { type: 'ul', rest: serialized.slice(2) };
         else if (/^\d{1,9}\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.replace(/^\d{1,9}\.\s/, ''), start: parseInt(serialized, 10) };
@@ -4554,6 +4594,12 @@
 
       if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && Formats.isItem(block)) {
         if (indentListItem(editable, idx, ev.shiftKey ? -1 : 1)) ev.preventDefault();
+        return;
+      }
+
+      if (ev.key === 'Enter' && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        ev.preventDefault();
+        if (block.type === 'p' || block.type === 'quote') insertHardBreak(editable);
         return;
       }
 
@@ -4830,9 +4876,7 @@
       if (!asMarkdown) {
         clean = Core.stripMarkdownFormatting(clean);
       } else {
-        if (b.type === 'h1') clean = '# ' + clean;
-        else if (b.type === 'h2') clean = '## ' + clean;
-        else if (b.type === 'h3') clean = '### ' + clean;
+        if (/^h[1-6]$/.test(b.type)) clean = '#'.repeat(Number(b.type[1])) + ' ' + clean;
         else if (b.type === 'quote') clean = '> ' + clean;
         else if (b.type === 'ul') clean = Formats.indentText(Formats.levelOf(b)) + '- ' + clean;
         else if (b.type === 'ol') clean = Formats.indentText(Formats.levelOf(b)) + nums[i] + '. ' + clean;
@@ -8743,7 +8787,7 @@
   }
 
   function isHeading(b) {
-    return b.type === 'h1' || b.type === 'h2' || b.type === 'h3';
+    return /^h[1-6]$/.test(b.type);
   }
 
   /**

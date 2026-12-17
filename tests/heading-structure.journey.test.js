@@ -51,6 +51,9 @@ async function headings(options) {
       C.createBlock('h1', ['Headings']),
       C.createBlock('h2', ['A section']),
       C.createBlock('h3', ['A smaller section']),
+      C.createBlock('h4', ['Heading four']),
+      C.createBlock('h5', ['Heading five']),
+      C.createBlock('h6', ['Heading six']),
       C.createBlock('p', ['Some text under it.'])
     ];
     window.WriteOnApp.switchDraft(doc.id);
@@ -63,11 +66,11 @@ async function headings(options) {
     return document.fonts.ready.then(function () {
       function read(type) {
         var s = getComputedStyle(document.querySelector('.wo-block[data-type="' + type + '"] .wo-editable'));
-        return { style: s.fontStyle, weight: s.fontWeight, size: parseFloat(s.fontSize) };
+        return { style: s.fontStyle, weight: s.fontWeight, size: parseFloat(s.fontSize), color: s.color };
       }
       var loaded = Array.from(document.fonts).filter(function (f) { return f.status === 'loaded'; })
         .map(function (f) { return f.family.replace(/"/g, '') + ' ' + f.style + ' ' + f.weight; });
-      return { font: document.documentElement.getAttribute('data-font'), h1: read('h1'), h2: read('h2'), h3: read('h3'), p: read('p'), loaded: loaded };
+      return { font: document.documentElement.getAttribute('data-font'), h1: read('h1'), h2: read('h2'), h3: read('h3'), h4: read('h4'), h5: read('h5'), h6: read('h6'), p: read('p'), loaded: loaded };
     });
   }, options);
   assert.deepEqual(errors, []);
@@ -108,4 +111,16 @@ test('Midnight blue keeps its own headings: H2 bold upright, H3 italic regular, 
   assert.deepEqual([s.h3.style, s.h3.weight], ['italic', '400']);
   assert.equal(s.h2.size, s.p.size);
   assert.equal(s.h3.size, s.p.size);
+});
+
+test('slice M4: headings 4 to 6 at text size, each quieter than the one above, in embedded faces', async function () {
+  var s = await headings({ font: 'alegreya' });
+  assert.deepEqual([s.h4.style, s.h4.weight, s.h4.size], ['normal', '700', s.p.size], 'H4 bold upright');
+  assert.deepEqual([s.h5.style, s.h5.weight, s.h5.size], ['italic', '400', s.p.size], 'H5 italic regular');
+  assert.deepEqual([s.h6.style, s.h6.weight, s.h6.size], ['normal', '400', s.p.size], 'H6 regular');
+  assert.notEqual(s.h6.color, s.p.color, 'H6 in the softer ink');
+  var m = await headings({ theme: 'jason-midnight' });
+  assert.deepEqual([m.h4.style, m.h4.weight], ['normal', '700']);
+  assert.deepEqual([m.h5.style, m.h5.weight], ['italic', '400']);
+  assert.deepEqual([m.h6.style, m.h6.weight], ['normal', '400']);
 });

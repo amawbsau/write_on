@@ -944,7 +944,7 @@
 
   /** A heading's words echo nothing: a heading names what the text under it says again. */
   function isHeading(block) {
-    return /^h[1-3]$/.test(block.type || '');
+    return /^h[1-6]$/.test(block.type || '');
   }
 
   /** The words of a sentence, a hyphenated word as one ("twenty-five"). */

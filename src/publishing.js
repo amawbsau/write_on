@@ -791,6 +791,7 @@
           containsMath = true;
           return renderLatex(r.text, Boolean(r.display));
         }
+        if (r.hardBreak) return '<br />';
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
         return r.strike ? '<s>' + htmlStyled(r, content) + '</s>' : htmlStyled(r, content);
       })
@@ -893,7 +894,7 @@
       var wrappedHtml;
       if (b.type === 'h1') wrappedHtml = '<h1>' + blockRendered.html + '</h1>';
       else if (b.type === 'h2') wrappedHtml = '<h2>' + blockRendered.html + '</h2>';
-      else if (b.type === 'h3') wrappedHtml = '<h3>' + blockRendered.html + '</h3>';
+      else if (/^h[3-6]$/.test(b.type)) wrappedHtml = '<' + b.type + '>' + blockRendered.html + '</' + b.type + '>';
       else if (b.type === 'quote') wrappedHtml = '<blockquote>' + blockRendered.html + '</blockquote>';
       else wrappedHtml = '<p>' + blockRendered.html + '</p>';
 

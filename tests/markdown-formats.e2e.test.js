@@ -428,6 +428,86 @@ test('slice M3: <address> links and code with backticks in it show, edit and exp
   await appDom.closeApp(ctx.dom);
 });
 
+test('slice M4: typing "#### " makes heading 4, the menu makes heading 5, and both export', async function () {
+  var ctx = open();
+  openDraft(ctx);
+  var ed = enterAtEnd(ctx);
+  typeInto(ctx, ed, '#### ');
+  assert.equal(ctx.App.getDoc().blocks[3].type, 'h4');
+  typeInto(ctx, lastEditable(ctx), 'Small heading');
+  assert.equal(variants(ctx)[3], 'Small heading');
+  assert.equal(lastEditable(ctx).closest('.wo-block').getAttribute('data-type'), 'h4');
+
+  place(ctx, 'Nets dried');
+  ctx.App.getState().blockMenuId = ctx.App.getDoc().blocks[2].id;
+  var chip = ctx.doc.querySelector('.js-blk-type[data-type="h5"]');
+  assert.ok(chip, 'the paragraph menu offers H5');
+  assert.ok(ctx.doc.querySelector('.js-ctx-blk-type[data-type="h6"]'), 'and the right-click menu H6');
+  chip.dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true }));
+  assert.equal(ctx.App.getDoc().blocks[2].type, 'h5');
+  var md = await ctx.App.exportCleanMarkdown();
+  assert.match(md, /\n##### Nets dried in the sun\.\n\n#### Small heading\n$/);
+  await appDom.closeApp(ctx.dom);
+});
+
+/** A caret in a paragraph after `words`, in the text node that holds them. */
+function caretAfter(ctx, words) {
+  var ed = editableWith(ctx, words);
+  ed.focus();
+  ed.dispatchEvent(new ctx.win.FocusEvent('focus'));
+  var node = textNodeWith(ed, words);
+  var r = ctx.doc.createRange();
+  r.setStart(node, node.nodeValue.indexOf(words) + words.length);
+  r.collapse(true);
+  selectRange(ctx, r);
+  return ed;
+}
+
+test('slice M4: a hard line break shows as a line, is kept on edit, and Shift+Enter makes one', async function () {
+  var ctx = open();
+  openDraft(ctx, '# Poem\n\nRoses are red,\\\nviolets blue.\n\nSugar is sweet and so are you.');
+  var ed = editableWith(ctx, 'Roses');
+  assert.equal(ed.querySelectorAll('br.wo-br').length, 1, 'the break is a line on the page');
+  assert.equal(editEnd(ctx, 'Roses', ' Yes.'), 'Roses are red,\\\nviolets blue. Yes.', 'edited, the break is kept');
+
+  caretAfter(ctx, 'Sugar is sweet');
+  var ev = press(ctx, { key: 'Enter', shiftKey: true });
+  assert.equal(ev.defaultPrevented, true);
+  assert.equal(variants(ctx)[2], 'Sugar is sweet\\\n and so are you.');
+  assert.equal(types(ctx).length, 3, 'no new paragraph');
+  press(ctx, { key: 'z', ctrlKey: true });
+  assert.equal(variants(ctx)[2], 'Sugar is sweet and so are you.', 'Undo takes the break away');
+
+  caretAfter(ctx, 'Poem');
+  press(ctx, { key: 'Enter', shiftKey: true });
+  assert.equal(variants(ctx)[0], 'Poem', 'a heading takes no break');
+  assert.equal(await ctx.App.exportCleanMarkdown(), '# Poem\n\nRoses are red,\\\nviolets blue. Yes.\n\nSugar is sweet and so are you.\n');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('slice M4: Shift+Enter at the end of a paragraph, then typing, puts the words on a new line', async function () {
+  var ctx = open();
+  openDraft(ctx, '> First line');
+  var ed = caretAfter(ctx, 'First line');
+  press(ctx, { key: 'Enter', shiftKey: true });
+  assert.equal(variants(ctx)[0], 'First line', 'a break with nothing after it is not stored');
+  var sel = ctx.win.getSelection();
+  var at = sel.getRangeAt(0);
+  var text = ctx.doc.createTextNode('second line');
+  at.insertNode(text);
+  ed.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'x' }));
+  assert.equal(variants(ctx)[0], 'First line\\\nsecond line');
+  assert.match(working(ctx), /\n> First line\\\n> second line\n/);
+
+  openDraft(ctx, 'A **bold** end.');
+  caretAfter(ctx, 'bold');
+  press(ctx, { key: 'Enter', shiftKey: true });
+  var bed = editableWith(ctx, 'end.');
+  assert.equal(bed.querySelectorAll('br').length, 1, 'mid-paragraph, no extra line is added');
+  assert.equal(variants(ctx)[0], 'A **bold**\\\n end.', 'the marks close before the break');
+  await appDom.closeApp(ctx.dom);
+});
+
 // ---------------------------------------------------------------------------------------------
 // Links
 

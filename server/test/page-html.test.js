@@ -12,7 +12,8 @@ var clean = pageHtml.sanitise;
 test('the renderer\'s own output is kept as it is', function () {
   var made = [
     '<h1>A title</h1>',
-    '<h2>Part</h2><h3>Sub</h3>',
+    '<h2>Part</h2><h3>Sub</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>',
+    '<p>Roses are red,<br/>violets blue.</p>',
     '<p>Plain, <em>em</em>, <strong>strong</strong>, <strong><em>both</em></strong>, <code>x</code>, <s>gone</s>.</p>',
     '<p>A side note<label for="sn-1" class="margin-toggle sidenote-number"></label><input type="checkbox" id="sn-1" class="margin-toggle"/><span class="sidenote">its words</span> and a margin note<label for="mn-2" class="margin-toggle">&#8853;</label><input type="checkbox" id="mn-2" class="margin-toggle"/><span class="marginnote">aside</span>.</p>',
     '<p><span class="newthought">New thought</span> begins.</p>',
