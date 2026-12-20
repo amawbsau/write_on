@@ -1091,3 +1091,9 @@ test('stripBlockPrefix reads a missing line as an empty paragraph', function () 
   assert.equal(Core.stripBlockPrefix(null).text, '');
   assert.equal(Core.stripBlockPrefix(undefined).text, '');
 });
+
+test('an alternative splits only at a || outside nested braces', function () {
+  var tokens = Core.parseInlineTokens('{a {x || y} || b}');
+  assert.equal(tokens.length, 1);
+  assert.deepEqual(tokens[0].options, ['a {x || y}', 'b']);
+});

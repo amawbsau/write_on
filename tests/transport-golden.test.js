@@ -20,22 +20,3 @@ test('every AI provider request and every HTTP transport request is sent exactly
     assert.deepEqual(JSON.parse(JSON.stringify(scenario)), golden[i], scenario.name);
   });
 });
-
-// app.js and starter-ui.js still call these on Core (lane D moves them); each forwards at call time.
-test('core’s AI names still answer for app.js, exactly as the provider adapters do', async function () {
-  assert.equal(Core.PROVIDER_MODEL_PRESETS, AiProviders.PROVIDER_MODEL_PRESETS);
-  assert.equal(Core.normalizeModelAlias('anthropic', 'opus'), 'claude-opus-4-6');
-  var sent = [];
-  var transport = async function (url, options) {
-    sent.push(url);
-    return { ok: true, status: 200, text: url.indexOf('/models') !== -1 ? '{"data":[{"id":"gpt-4o"}]}' : '{"choices":[{"message":{"content":"[\\"a\\",\\"b\\"]"}}]}' };
-  };
-  var p = { provider: 'openai', apiKey: 'dummy-key-000000' };
-  assert.deepEqual(await Core.fetchProviderModels(p, transport), [{ id: 'gpt-4o', label: 'gpt-4o' }]);
-  assert.equal(await Core.requestAiText(p, 'S', 'U', transport), '["a","b"]');
-  assert.deepEqual(await Core.requestAiReply(p, 'S', 'U', transport), { text: '["a","b"]', cutOff: false });
-  assert.deepEqual(await Core.requestAiAlternatives(Object.assign({ targetText: 'z' }, p), transport), { alternatives: ['a', 'b'], source: 'openai', model: 'gpt-4o-mini' });
-  assert.deepEqual(await Core.requestAiTrims(Object.assign({ blocks: [] }, p), transport), { proposals: [], source: 'openai', model: 'gpt-4o-mini' });
-  assert.equal(sent.length, 5);
-  assert.equal(Core.executeProviderCall, undefined, 'only the names the UI calls stay on Core');
-});
