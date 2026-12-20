@@ -137,6 +137,7 @@ src/tour.js
 src/tutorial.js
 src/view-mode.js
 src/watch-list.js
+src/words.js
 src/writing-chain.js
 src/writing-log.js
 tools/crap.mjs

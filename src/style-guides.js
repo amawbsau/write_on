@@ -13,6 +13,7 @@
 
   var Core = sibling('WriteOnCore', './core.js');
   var Quotes = sibling('WriteOnQuotes', './quotes.js');
+  var Words = sibling('WriteOnWords', './words.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -36,22 +37,14 @@
       .replace(/(^|[^\w])_([^_]+)_(?!\w)/g, '$1$2');
   }
 
+  /** The words in a line, its simple Markdown off (src/words.js has what a word is). */
   function countWordsSimple(text) {
-    var clean = stripMarkdownSimple(text).trim();
-    if (!clean) return 0;
-    var matches = clean.match(/[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g);
-    return matches ? matches.length : 0;
+    return Words.countWords(stripMarkdownSimple(text));
   }
 
+  /** The sentences in a line, its simple Markdown off (src/words.js has where one ends). */
   function splitSentencesSimple(text) {
-    var clean = stripMarkdownSimple(text).trim();
-    if (!clean) return [];
-    var parts = clean.split(/(?<=[.!?])\s+(?=[A-Z0-9"'\u201C\u2018(])/);
-    return parts
-      .map(function (s) {
-        return s.trim();
-      })
-      .filter(Boolean);
+    return Words.splitSentences(stripMarkdownSimple(text));
   }
 
   /* --------------------------------------------------------------------------
