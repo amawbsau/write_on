@@ -24,6 +24,7 @@ var LOGIC_MODULES = {
   'src/storage-policy.js': [],
   'src/style-guides.js': [],
   'src/quotes.js': [],
+  'src/words.js': [],
   'src/toolbar.js': [],
   'src/drafts.js': [],
   'src/draft-shelf.js': [],

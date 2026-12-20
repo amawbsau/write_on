@@ -1,0 +1,90 @@
+/*
+ * Write_On words
+ * What the app means by a word and a sentence in plain text, and how a replacement takes the case
+ * of the word it replaces: one definition the word count (src/core.js), the style guides
+ * (src/style-guides.js) and the writing log (src/writing-log.js) share (stream #187). Callers
+ * take Markdown off first. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  // A word: letters (Latin, accented included), digits and apostrophes, straight or curly,
+  // joined by hyphens or underscores.
+  var WORD = /[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g;
+  // Where one sentence ends and the next starts: . ! or ? then space, before a capital, a digit,
+  // a quote or a bracket.
+  var SENTENCE_BREAK = /(?<=[.!?])\s+(?=[A-Z0-9"'\u201C\u2018(])/g;
+  var WORDS_READ_PER_MINUTE = 225;
+
+  function text(value) {
+    return String(value == null ? '' : value);
+  }
+
+  /** The words in plain text, in order. */
+  function wordsIn(value) {
+    return text(value).match(WORD) || [];
+  }
+
+  /** How many words plain text holds. */
+  function countWords(value) {
+    return wordsIn(value).length;
+  }
+
+  /** Each sentence in plain text, trimmed, with its [start, end) in the text. */
+  function sentencesOf(value) {
+    var str = text(value);
+    var out = [];
+    var at = 0;
+    SENTENCE_BREAK.lastIndex = 0;
+    for (var m = SENTENCE_BREAK.exec(str); m; m = SENTENCE_BREAK.exec(str)) {
+      pushTrimmed(out, str, at, m.index);
+      at = SENTENCE_BREAK.lastIndex;
+    }
+    pushTrimmed(out, str, at, str.length);
+    return out;
+  }
+
+  /** Push str's [from, to) as a sentence, its spaces off, unless it is blank. */
+  function pushTrimmed(out, str, from, to) {
+    var piece = str.slice(from, to);
+    var body = piece.trim();
+    if (!body) return;
+    var start = from + piece.indexOf(body);
+    out.push({ text: body, start: start, end: start + body.length });
+  }
+
+  /** The sentences in plain text, trimmed. */
+  function splitSentences(value) {
+    return sentencesOf(value).map(function (s) { return s.text; });
+  }
+
+  /** The replacement in the case of the source: all capitals, a capital first, or as it is. */
+  function matchCase(source, replacement) {
+    if (!source) return replacement;
+    if (source === source.toUpperCase() && source.length > 1) return replacement.toUpperCase();
+    if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
+      return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+    }
+    return replacement;
+  }
+
+  /** Minutes to read this many words, rounded up: none for no words, at least one for any. */
+  function readingMinutes(words) {
+    return words === 0 ? 0 : Math.max(1, Math.ceil(words / WORDS_READ_PER_MINUTE));
+  }
+
+  var WriteOnWords = {
+    WORDS_READ_PER_MINUTE: WORDS_READ_PER_MINUTE,
+    wordsIn: wordsIn,
+    countWords: countWords,
+    sentencesOf: sentencesOf,
+    splitSentences: splitSentences,
+    matchCase: matchCase,
+    readingMinutes: readingMinutes
+  };
+
+  root.WriteOnWords = WriteOnWords;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnWords;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
