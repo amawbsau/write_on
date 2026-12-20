@@ -1098,3 +1098,61 @@ test('an alternative splits only at a || outside nested braces', function () {
   assert.equal(tokens.length, 1);
   assert.deepEqual(tokens[0].options, ['a {x || y}', 'b']);
 });
+
+test('stripBlockPrefix reads each block prefix: headings, quote, bullet, number and rule', function () {
+  assert.deepEqual(Core.stripBlockPrefix('### Three'), { type: 'h3', text: 'Three' });
+  assert.deepEqual(Core.stripBlockPrefix('# One'), { type: 'h1', text: 'One' });
+  assert.deepEqual(Core.stripBlockPrefix('#'), { type: 'h1', text: '' });
+  assert.deepEqual(Core.stripBlockPrefix('> said'), { type: 'quote', text: 'said' });
+  assert.deepEqual(Core.stripBlockPrefix('* item'), { type: 'ul', text: 'item' });
+  assert.deepEqual(Core.stripBlockPrefix('4. step'), { type: 'ol', text: 'step' });
+  assert.deepEqual(Core.stripBlockPrefix('***'), { type: 'hr', text: '---' });
+  assert.deepEqual(Core.stripBlockPrefix('```js\nlet a;\n```'), { type: 'code', text: 'let a;', lang: 'js' });
+});
+
+test('formatBlockWithPrefix writes each type, and leaves an unknown type as its text', function () {
+  assert.equal(Core.formatBlockWithPrefix('h4', 'x'), '#### x');
+  assert.equal(Core.formatBlockWithPrefix('quote', 'a\nb'), '> a\n> b');
+  assert.equal(Core.formatBlockWithPrefix('ol', 'x', 3, { indent: 1 }), '    3. x');
+  assert.equal(Core.formatBlockWithPrefix('ol', 'x'), '1. x');
+  assert.equal(Core.formatBlockWithPrefix('hr', ''), '---');
+  assert.equal(Core.formatBlockWithPrefix('constructor', 'x'), 'x');
+  assert.equal(Core.formatBlockWithPrefix(undefined, null), '');
+});
+
+test('a ghost with no closing mark and an alternative with one option stay plain text', function () {
+  assert.deepEqual(Core.parseInlineTokens('a {~~open').map(function (t) { return t.kind; }), ['text']);
+  assert.deepEqual(Core.parseInlineTokens('{only || }').map(function (t) { return t.kind; }), ['alt']);
+  assert.deepEqual(Core.parseInlineTokens('{~~ || x ~~}').map(function (t) { return t.kind; }), ['ghost']);
+  assert.equal(Core.parseInlineTokens('{unclosed || a').length, 1);
+});
+
+test('a ghost block holding an alternatives block keeps its closing marks paired', function () {
+  var doc = Core.parseWorkingMarkdown(':::ghost\n:::alt\none\n---\ntwo\n:::\n:::\n\nafter');
+  assert.equal(doc.blocks.length, 2);
+  assert.equal(doc.blocks[0].ghosted, true);
+  assert.equal(doc.blocks[0].variants.length, 2);
+  assert.equal(doc.blocks[1].ghosted, false);
+});
+
+test('an empty ghost block and an unclosed one still make a ghosted block', function () {
+  assert.equal(Core.parseWorkingMarkdown(':::ghost\n:::').blocks[0].ghosted, true);
+  var open = Core.parseWorkingMarkdown(':::ghost\nstill ghost');
+  assert.equal(open.blocks[0].ghosted, true);
+  assert.equal(open.blocks[0].variants[0], 'still ghost');
+});
+
+test('a draft with only a title comment and a wrong images value reads back sound', function () {
+  var doc = Core.parseWorkingMarkdown('<!-- title: Named -->');
+  assert.equal(doc.title, 'Named');
+  assert.equal(doc.blocks.length, 1);
+  assert.deepEqual(Core.createDocument({ meta: { images: 'bad' } }).meta.images, {});
+});
+
+test('computeDocumentStats counts a ghosted block\'s words and its alternatives apart from the shown text', function () {
+  var doc = Core.parseWorkingMarkdown('shown {~~cut these~~} words\n\n:::ghost\nparked block\n:::');
+  var stats = Core.computeDocumentStats(doc);
+  assert.equal(stats.activeWords, 2);
+  assert.equal(stats.ghostedWords, 4);
+  assert.equal(Core.computeDocumentStats(null).activeWords, 0);
+});
