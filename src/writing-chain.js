@@ -10,7 +10,8 @@
 (function (root) {
   'use strict';
 
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var Days = root.WriteOnDays || require('./days.js');
+  var MONTHS = Days.MONTHS;
   var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // The grid's columns, from Monday; `day` is the weekday as Date has it (Sunday 0).
   var WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map(function (day) {
@@ -21,28 +22,10 @@
   var MAX_FREEZES = 2;
   var DEFAULT_WEEK_DAYS = 5;
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function keyOf(date) {
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-  }
-
-  /** The date of a day's key, at noon so that a clock change never moves it to another day. */
-  function dateOf(key) {
-    var p = key.split('-').map(Number);
-    return new Date(p[0], p[1] - 1, p[2], 12);
-  }
-
-  function addDays(date, n) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
-  }
-
-  /** The Monday of the week a date is in. */
-  function monday(date) {
-    return addDays(date, -((date.getDay() + 6) % 7));
-  }
+  var keyOf = Days.dayKey;
+  var dateOf = Days.dateOf;
+  var addDays = Days.addDays;
+  var monday = Days.monday;
 
   function clamp(value, min, max, fallback) {
     var n = Math.round(Number(value));

@@ -11,6 +11,7 @@
   'use strict';
 
   var History = root.WriteOnHistory || (typeof require === 'function' ? require('./history.js') : null);
+  var Days = root.WriteOnDays || require('./days.js');
   var Core = root.WriteOnCore || require('./core.js');
 
   var RECENT = 30;
@@ -22,7 +23,6 @@
   var FULL_AT = 80;
   // localStorage holds about five million characters per origin in the browsers Write_On runs in.
   var LOCAL_LIMIT = 5000000;
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var KEEP_CHOICES = [
     { days: 0, label: 'Keep every snapshot' },
@@ -175,16 +175,8 @@
     return text ? REVISION_LABEL + ': ' + text : REVISION_LABEL;
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
   function when(timestamp, now) {
-    var at = new Date(timestamp);
-    var today = new Date(now);
-    var sameDay = at.toDateString() === today.toDateString();
-    var day = sameDay ? 'today' : at.getDate() + ' ' + MONTHS[at.getMonth()];
-    return day + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes());
+    return Days.when(timestamp, now, 'snapshot');
   }
 
   /** The scrubber's caption for the snapshot at `index` of `count`. */

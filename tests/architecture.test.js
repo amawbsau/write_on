@@ -25,6 +25,7 @@ var LOGIC_MODULES = {
   'src/style-guides.js': [],
   'src/quotes.js': [],
   'src/words.js': [],
+  'src/days.js': [],
   'src/inline-runs.js': [],
   'src/phrase-pattern.js': [],
   'src/toolbar.js': [],

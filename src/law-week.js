@@ -14,20 +14,15 @@
 
   var Laws = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
 
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
+
   var WEEKS = Laws.LAWS.length;
   var NOTE_MAX = 280;
   var DAY_MS = 24 * 60 * 60 * 1000;
   var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
   var NOTES_TITLE = 'My notes on the ' + WEEKS + ' laws';
 
-  function two(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  /** A day as the list keeps it: the local date, YYYY-MM-DD. */
-  function dateKey(date) {
-    return date.getFullYear() + '-' + two(date.getMonth() + 1) + '-' + two(date.getDate());
-  }
+  var dateKey = Days.dayKey;
 
   function isRecord(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
