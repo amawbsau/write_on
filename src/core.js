@@ -1,14 +1,13 @@
 /*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
- * live stats, offline Trim engine (the Lab is src/lab.js), LaTeX (.tex) exporter (Word is src/docx.js, the Welcome draft src/welcome.js),
+ * live stats, offline Trim engine (the Lab is src/lab.js), LaTeX (.tex) exporter (src/latex.js; Word is src/docx.js, the Welcome draft src/welcome.js),
  * offline ?? dictionary, and BYOK AI provider adapters.
  */
 (function (root) {
   'use strict';
 
   var Notes = sibling('WriteOnNotes', './notes.js');
-  var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
@@ -342,9 +341,6 @@
   }
 
   /** A block's line in the .md; `b` gives a list item's level and a code block's language (slice M2). */
-  // Headings 4 to 6 in the LaTeX export (slice M4): LaTeX's two run-in levels below \subsubsection.
-  var LATEX_MINOR_HEADINGS = { h4: '\\paragraph*', h5: '\\subparagraph*', h6: '\\subparagraph*' };
-
   function formatBlockWithPrefix(type, inlineText, olNum, b) {
     var content = String(inlineText == null ? '' : inlineText);
     var pad = b ? Formats.indentText(Formats.levelOf(b)) : '';
@@ -985,218 +981,6 @@
       alternativeCount: alternativeCount,
       overflowCount: overflowCount
     };
-  }
-
-  /* --------------------------------------------------------------------------
-   * LaTeX (.tex) Exporter
-   * ------------------------------------------------------------------------*/
-
-  function escapeLatex(text) {
-    var str = String(text == null ? '' : text);
-    var out = '';
-    for (var i = 0; i < str.length; i += 1) {
-      var ch = str[i];
-      if (ch === '\\') out += '\\textbackslash{}';
-      else if (ch === '{') out += '\\{';
-      else if (ch === '}') out += '\\}';
-      else if (ch === '$') out += '\\$';
-      else if (ch === '&') out += '\\&';
-      else if (ch === '#') out += '\\#';
-      else if (ch === '^') out += '\\textasciicircum{}';
-      else if (ch === '_') out += '\\_';
-      else if (ch === '%') out += '\\%';
-      else if (ch === '~') out += '\\textasciitilde{}';
-      else if (ch === '\u2014') out += '---';
-      else if (ch === '\u2013') out += '--';
-      else out += ch;
-    }
-    return out;
-  }
-
-  /** An image: \\includegraphics when the export's zip holds its file (images maps src to it), else its placeholder. */
-  function latexImage(r, images) {
-    var file = images && images[r.src];
-    if (file) return '\\includegraphics[width=\\linewidth,height=0.75\\textheight,keepaspectratio]{' + file + '}';
-    return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
-  }
-
-  function formatLatexRuns(text, images) {
-    var runs = parseInlineRuns(text);
-    return runs
-      .map(function (r) {
-        if (r.math) {
-          return r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$');
-        }
-        if (r.image) return latexImage(r, images);
-        if (r.link) return latexLink(r);
-        if (r.hardBreak) return '\\\\\n';
-        return latexStyled(r, escapeLatex(r.text));
-      })
-      .join('');
-  }
-
-  /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
-  function latexStyled(r, esc) {
-    if (r.strike) return '\\sout{' + latexStyled(Object.assign({}, r, { strike: false }), esc) + '}';
-    if (r.code) return '\\texttt{' + esc + '}';
-    if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
-    if (r.bold) return '\\textbf{' + esc + '}';
-    if (r.italic) return '\\emph{' + esc + '}';
-    return esc;
-  }
-
-  /** A link run in LaTeX: \\href to a safe address (its \\, %, # and braces escaped), else its words. */
-  function latexLink(r) {
-    var words = escapeLatex(stripMarkdownFormatting(r.text));
-    if (r.bold) words = '\\textbf{' + words + '}';
-    if (r.italic) words = '\\emph{' + words + '}';
-    if (r.strike) words = '\\sout{' + words + '}';
-    var href = Links.safeHref(r.href);
-    if (!href) return words;
-    return '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
-  }
-
-  var ENUM_COUNTERS = ['enumi', 'enumii', 'enumiii'];
-
-  /**
-   * The run of list items from blocks[i] as nested itemize and enumerate environments, a
-   * numbered list's start set on its counter (slice M2): { lines, next }. `run` renders an
-   * item's words.
-   */
-  function latexList(blocks, i, run) {
-    var out = Formats.renderList(blocks, i, {
-      joiner: '\n',
-      list: function (type, start, level, inner, path) {
-        var pad = new Array(2 * level + 1).join(' ');
-        var env = type === 'ul' ? 'itemize' : 'enumerate';
-        var depth = path.filter(function (t) { return t === 'ol'; }).length;
-        var counter = type === 'ol' && start !== 1 ? [pad + '\\setcounter{' + ENUM_COUNTERS[depth] + '}{' + (start - 1) + '}'] : [];
-        return [pad + '\\begin{' + env + '}'].concat(counter, inner ? [inner] : [], [pad + '\\end{' + env + '}']).join('\n');
-      },
-      item: function (b, children, level) {
-        return new Array(2 * level + 3).join(' ') + '\\item ' + run(b.text) + (children ? '\n' + children : '');
-      }
-    });
-    return { lines: out.text.split('\n').concat(''), next: out.next };
-  }
-
-  /** A code block in LaTeX, as it is. */
-  function latexCode(b) {
-    return ['\\begin{verbatim}', b.text, '\\end{verbatim}', ''];
-  }
-
-  /** Whether any shown words are struck through, so the LaTeX needs ulem. */
-  function usesStrike(blocks) {
-    return blocks.some(function (b) {
-      return b.type !== 'hr' && b.type !== 'code' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.strike); });
-    });
-  }
-
-  /**
-   * The article's LaTeX: side notes as footnotes, margin notes in \\marginpar. opts.images maps an
-   * image's src to its file in the export's zip (src/latex-bundle.js); without it, images stay placeholders.
-   */
-  function exportLatex(doc, opts) {
-    var images = (opts && opts.images) || {};
-    var cleanBlocks = resolveCleanBlocks(doc, { keepNotes: true });
-    var words = function (t) { return formatLatexRuns(t, images); };
-    var formatLatexWithNotes = function (t) { return Notes.latex(t, words); };
-    var titleText = (doc && doc.title ? doc.title : '').trim();
-    var hasLeadingH1 = cleanBlocks.length > 0 && cleanBlocks[0].type === 'h1';
-    if (!titleText || titleText === 'Untitled') {
-      if (hasLeadingH1) {
-        titleText = stripMarkdownFormatting(cleanBlocks[0].text);
-      }
-    }
-
-    var usesMath = cleanBlocks.some(function (b) {
-      return b.type !== 'hr' && b.type !== 'code' && parseInlineRuns(b.text).some(function (r) { return Boolean(r.math); });
-    });
-
-    var lines = [
-      '\\documentclass[11pt]{article}',
-      '\\usepackage[utf8]{inputenc}',
-      '\\usepackage[T1]{fontenc}',
-      '\\usepackage{lmodern}',
-      '\\usepackage[margin=1.15in]{geometry}',
-      '\\usepackage{parskip}',
-      '\\usepackage{microtype}',
-      '\\usepackage[hidelinks]{hyperref}'
-    ];
-    if (usesMath) {
-      lines.splice(4, 0, '\\usepackage{amsmath,amssymb}');
-    }
-    if (usesStrike(cleanBlocks)) lines.push('\\usepackage[normalem]{ulem}');
-    if (Object.keys(images).length) lines.push('\\usepackage{graphicx}');
-    lines.push('');
-
-    if (titleText && titleText !== 'Untitled') {
-      lines.push('\\title{' + escapeLatex(titleText) + '}');
-      lines.push('\\date{}');
-      lines.push('');
-    }
-
-    lines.push('\\begin{document}');
-    if (titleText && titleText !== 'Untitled') {
-      lines.push('\\maketitle');
-    }
-    lines.push('');
-
-    var i = 0;
-    // Skip redundant leading H1 if it exactly matches the \title
-    if (
-      hasLeadingH1 &&
-      titleText &&
-      stripMarkdownFormatting(cleanBlocks[0].text).trim() === titleText.trim()
-    ) {
-      i = 1;
-    }
-
-    while (i < cleanBlocks.length) {
-      var b = cleanBlocks[i];
-
-      if (b.type === 'ul' || b.type === 'ol') {
-        var list = latexList(cleanBlocks, i, formatLatexWithNotes);
-        lines = lines.concat(list.lines);
-        i = list.next;
-        continue;
-      }
-
-      if (b.type === 'code') {
-        lines = lines.concat(latexCode(b));
-        i += 1;
-        continue;
-      }
-
-      if (b.type === 'hr') {
-        lines.push('\\bigskip\\hrule\\bigskip');
-        lines.push('');
-      } else if (b.type === 'h1') {
-        lines.push('\\section*{' + formatLatexWithNotes(b.text) + '}');
-        lines.push('');
-      } else if (b.type === 'h2') {
-        lines.push('\\subsection*{' + formatLatexWithNotes(b.text) + '}');
-        lines.push('');
-      } else if (b.type === 'h3') {
-        lines.push('\\subsubsection*{' + formatLatexWithNotes(b.text) + '}');
-        lines.push('');
-      } else if (LATEX_MINOR_HEADINGS[b.type]) {
-        lines.push(LATEX_MINOR_HEADINGS[b.type] + '{' + formatLatexWithNotes(b.text) + '}');
-        lines.push('');
-      } else if (b.type === 'quote') {
-        lines.push('\\begin{quote}');
-        lines.push(formatLatexWithNotes(b.text));
-        lines.push('\\end{quote}');
-        lines.push('');
-      } else {
-        lines.push(formatLatexWithNotes(b.text));
-        lines.push('');
-      }
-      i += 1;
-    }
-
-    lines.push('\\end{document}');
-    return lines.join('\n');
   }
 
   /* --------------------------------------------------------------------------
@@ -2619,17 +2403,14 @@
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
     serializeCleanMarkdown: serializeCleanMarkdown,
-    latexList: latexList,
-    latexCode: latexCode,
-    usesStrike: usesStrike,
     cleanMarkdownOf: cleanMarkdownOf,
     countWords: countWords,
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,
     buildStoredZip: Bytes.buildStoredZip, // app.js's exports call it here
-    exportLatex: exportLatex,
-    escapeLatex: escapeLatex,
-    formatLatexRuns: formatLatexRuns,
+    // The LaTeX export is src/latex.js (stream #187, core-split); app.js still calls it here, so it forwards
+    // at call time (latex.js loads after core.js, which it requires).
+    exportLatex: function (doc, opts) { return sibling('WriteOnLatex', './latex.js').exportLatex(doc, opts); },
     // The Lab is src/lab.js (stream #187, core-split); app.js still calls it here, so it forwards
     // at call time (lab.js loads after core.js, which it requires).
     analyzeLab: function (doc, lensIds) { return sibling('WriteOnLab', './lab.js').analyzeLab(doc, lensIds); },

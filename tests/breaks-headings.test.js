@@ -6,6 +6,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var zlib = require('node:zlib');
 var Core = require('../src/core.js');
+var Latex = require('../src/latex.js');
 var Docx = require('../src/docx.js');
 var Publish = require('../src/publishing.js');
 var Notes = require('../src/notes.js');
@@ -55,7 +56,7 @@ test('headings 4 to 6 in every export: HTML, Word, LaTeX and the outline', funct
   var xml = docxXml(Docx.exportDocxBytes(doc));
   assert.match(xml, /<w:pStyle w:val="Heading4"\/><\/w:pPr><w:r>[\s\S]*?Four/);
   assert.match(xml, /<w:pStyle w:val="Heading6"\/>/);
-  var tex = Core.exportLatex(doc);
+  var tex = Latex.exportLatex(doc);
   assert.match(tex, /\\paragraph\*\{Four\}/);
   assert.match(tex, /\\subparagraph\*\{Five\}/);
   assert.match(tex, /\\subparagraph\*\{Six\}/);
@@ -105,7 +106,7 @@ test('a break in every export: HTML, Word, LaTeX, LinkedIn and the clean .md', f
   assert.match(Publish.buildGhostPostHtml(doc, {}), /<p>Roses are red,<br \/>violets <em>blue<\/em>\.<\/p>/);
   assert.match(Publish.buildGhostPostHtml(doc, {}), /One<br \/>two/);
   assert.match(docxXml(Docx.exportDocxBytes(doc)), /Roses are red,<\/w:t><\/w:r><w:r><w:br\/><\/w:r><w:r><w:t[^>]*>violets/);
-  assert.match(Core.exportLatex(doc), /Roses are red,\\\\\nviolets \\emph\{blue\}\./);
+  assert.match(Latex.exportLatex(doc), /Roses are red,\\\\\nviolets \\emph\{blue\}\./);
   assert.match(Publish.formatDraftForLinkedin(doc).text, /Roses are red,\nviolets blue\./);
   assert.match(Core.serializeCleanMarkdown(doc), /Roses are red,\\\nviolets \*blue\*\.\n\n> One\\\n> two/);
 });

@@ -8,6 +8,7 @@ var path = require('node:path');
 var execFileSync = require('node:child_process').execFileSync;
 
 var Core = require('../src/core.js');
+var Latex = require('../src/latex.js');
 var Docx = require('../src/docx.js');
 var Guides = require('../src/style-guides.js');
 var Lab = require('../src/lab.js');
@@ -231,7 +232,7 @@ test('LaTeX (.tex) exporter formats structure, escapes all special characters, a
   ].join('\n');
 
   var doc = Core.parseWorkingMarkdown(md);
-  var tex = Core.exportLatex(doc);
+  var tex = Latex.exportLatex(doc);
 
   assert.match(tex, /\\documentclass\[11pt\]\{article\}/);
   assert.match(tex, /\\title\{Paper Title\}/);
@@ -944,7 +945,7 @@ test('Smart Typography, offline KaTeX math, inline images round-trip, DOCX & TeX
   assert.equal(sourceReparsed.meta.ghostPost.id, 'gp1');
 
   // 4. LaTeX export preserves equations unescaped & DOCX embeds PNG drawing + math
-  var texOut = Core.exportLatex(doc);
+  var texOut = Latex.exportLatex(doc);
   assert.ok(texOut.includes('\\usepackage{amsmath,amssymb}'));
   assert.ok(texOut.includes('$a^2 + b^2 = c^2$'));
   assert.ok(!texOut.includes('\\$a^2'));
@@ -1489,4 +1490,29 @@ test('resolveInlineClean: the space before an inline image or link stays', funct
 
 test('resolveInlineClean: a space before closing punctuation is still dropped', function () {
   assert.equal(Core.resolveInlineClean('Wait ! Really ?'), 'Wait! Really?');
+});
+
+// Stream #187, core-split: the document model's edges (nulls, odd inputs, underscore runs) are pinned
+// with exact values, since moving the LaTeX export out left them as core.js's own.
+test('joinMarkdownSegments merges touching runs of underscores and keeps unlike ones apart', function () {
+  assert.equal(Core.joinMarkdownSegments('__a __', '__b__'), '__a b__');
+  assert.equal(Core.joinMarkdownSegments('_a _', '_b_'), '_a b_');
+  assert.equal(Core.joinMarkdownSegments('_a_', '__b__'), '_a___b__');
+  assert.equal(Core.joinMarkdownSegments(null, 'x'), 'x');
+  assert.equal(Core.joinMarkdownSegments('x', undefined), 'x');
+  assert.equal(Core.joinMarkdownSegments(undefined, null), '');
+});
+
+test('the inline token functions answer an empty draft for input that is not a token list', function () {
+  assert.deepEqual(Core.mergeAdjacentTextTokens(null), []);
+  assert.equal(Core.serializeInlineTokens('nope'), '');
+  assert.deepEqual(Core.parseInlineTokens(null), []);
+  assert.equal(Core.serializeInlineTokens([{ kind: 'mystery' }, { kind: 'text', value: 'a' }]), 'a');
+  assert.deepEqual(Core.mergeAdjacentTextTokens([null, { kind: 'text', value: '' }, { kind: 'text', value: 'a' }]), [{ kind: 'text', value: 'a' }]);
+});
+
+test('nextId counts up under its prefix, and is "id" without one', function () {
+  assert.match(Core.nextId(), /^id_/);
+  assert.match(Core.nextId('blk'), /^blk_/);
+  assert.notEqual(Core.nextId('blk'), Core.nextId('blk'));
 });
