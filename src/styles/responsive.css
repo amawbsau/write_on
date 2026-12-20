@@ -104,7 +104,6 @@
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
-  .wo-drawer { bottom: calc(var(--wo-phone-bar-h) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
   .wo-toasts,
   .wo-lab-guide,
   .wo-walkthrough-bar { bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -221,11 +220,7 @@ html[data-pointer="touch"] .wo-draft-row > .wo-draft-more {
   right: 2px;
 }
 html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-title { margin-right: 40px; }
-.wo-drawer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
 .wo-palette-backdrop { padding-top: max(12vh, calc(16px + env(safe-area-inset-top, 0px))); }
 @media (max-width: 600px) {
   .wo-palette-backdrop { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
-}
-@media (max-width: 640px) {
-  .wo-drawer { padding-bottom: 16px; }
 }

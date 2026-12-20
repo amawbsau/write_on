@@ -2577,42 +2577,6 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   resize: vertical;
 }
 
-/* Side Drawers: Overflow & The Lab */
-.wo-drawer {
-  position: relative;
-  z-index: 46;
-  width: 340px;
-  max-width: 90vw;
-  background: var(--wo-chrome);
-  border-left: 1px solid var(--wo-border);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  overflow-y: auto;
-  padding: 16px;
-  gap: 14px;
-}
-
-.wo-drawer-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wo-drawer-header h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.wo-drawer-sub {
-  margin: 3px 0 0;
-  font-size: 12px;
-  color: var(--wo-ink-muted);
-  line-height: 1.4;
-}
-
 /* The writing box in the cards' face, size and line height, as tall as its note (the owner,
  * 14 December, U11c): app.js sets its height from its text, so nothing scrolls inside it. */
 .wo-overflow-form textarea {
@@ -2643,12 +2607,6 @@ html[data-theme="jason-midnight"] #overflowInput {
   display: flex;
   justify-content: flex-end;
   margin-top: 6px;
-}
-
-.wo-drawer-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .wo-card {
@@ -2738,6 +2696,108 @@ input[type="checkbox"] {
   text-align: center;
   border: 1px dashed var(--wo-border-strong);
   border-radius: 8px;
+}
+
+/* Side Drawers: Overflow & The Lab */
+.wo-drawer {
+  position: relative;
+  z-index: 46;
+  width: 340px;
+  max-width: 90vw;
+  background: var(--wo-chrome);
+  border-left: 1px solid var(--wo-border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  gap: 14px;
+}
+
+.wo-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wo-drawer-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.wo-drawer-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+  line-height: 1.4;
+}
+
+
+.wo-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* iPad Portrait & Split View: the drawers float over the page from the right (the Library from
+ * the left). */
+@media (max-width: 960px) {
+  .wo-drawer {
+    position: fixed;
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    width: 350px;
+    max-width: 92vw;
+    box-shadow: var(--wo-shadow-lg);
+  }
+  html[data-chrome="minimal"] .wo-drawer {
+    top: 0;
+    padding-top: max(16px, env(safe-area-inset-top, 0px));
+  }
+  .wo-drafts-sidebar {
+    left: 0;
+    right: auto;
+    width: 300px;
+  }
+}
+
+/* From 641 to 960 px (an iPad held upright) the Lab, Overflow and the Outline sit beside the page,
+ * as the Lab does above 960, not over it: the page column narrows by the panel's 280 px and no
+ * line runs under it. The margin notes measure up to the panel (MarginNotes.room) and go to the
+ * page's foot when the margin is too narrow. Drafts, which opens from the left and closes once a
+ * draft is chosen, and a phone's full-screen panels stay as they are. Only one of these panels is
+ * open at a time under 961 px (app.js). Midnight's own selector is with its rules in phone.css. */
+@media (min-width: 641px) and (max-width: 960px) {
+  .wo-drawer:not(.wo-drafts-sidebar),
+  html[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar) {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    width: 280px;
+    max-width: none;
+    box-shadow: none;
+    z-index: 46;
+  }
+}
+
+/* A phone: the drawers fill the width under the bar and clear the phone bar below. */
+@media (max-width: 640px) {
+  .wo-drawer {
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    left: 0;
+    right: 0;
+    bottom: calc(var(--wo-phone-bar-h) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+    width: 100vw;
+    max-width: 100vw;
+    border-left: 0;
+    padding-bottom: 16px;
+  }
 }
 
 /* Lab Sections */
@@ -5412,25 +5472,6 @@ html[data-touch="true"] .wo-gutter-btn {
 
 /* iPad Portrait & Split View Responsive Chrome */
 @media (max-width: 960px) {
-  .wo-drawer {
-    position: fixed;
-    top: calc(52px + env(safe-area-inset-top, 0px));
-    right: 0;
-    bottom: 0;
-    z-index: 55;
-    width: 350px;
-    max-width: 92vw;
-    box-shadow: var(--wo-shadow-lg);
-  }
-  html[data-chrome="minimal"] .wo-drawer {
-    top: 0;
-    padding-top: max(16px, env(safe-area-inset-top, 0px));
-  }
-  .wo-drafts-sidebar {
-    left: 0;
-    right: auto;
-    width: 300px;
-  }
   .wo-page-sheet {
     padding: 38px 36px 40px 52px;
   }
@@ -6209,14 +6250,6 @@ html[data-high-contrast="on"] select:focus-visible {
   #chromeToggleBtn,
   #settingsBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 44px; }
-  .wo-drawer {
-    top: calc(58px + env(safe-area-inset-top, 0px));
-    left: 0;
-    right: 0;
-    width: 100vw;
-    max-width: 100vw;
-    border-left: 0;
-  }
   .wo-page-footer-actions .wo-hint-inline { display: none; }
 }
 
@@ -6326,7 +6359,6 @@ html[data-high-contrast="on"] select:focus-visible {
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
-  .wo-drawer { bottom: calc(var(--wo-phone-bar-h) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
   .wo-toasts,
   .wo-lab-guide,
   .wo-walkthrough-bar { bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -6443,13 +6475,9 @@ html[data-pointer="touch"] .wo-draft-row > .wo-draft-more {
   right: 2px;
 }
 html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-title { margin-right: 40px; }
-.wo-drawer { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
 .wo-palette-backdrop { padding-top: max(12vh, calc(16px + env(safe-area-inset-top, 0px))); }
 @media (max-width: 600px) {
   .wo-palette-backdrop { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
-}
-@media (max-width: 640px) {
-  .wo-drawer { padding-bottom: 16px; }
 }
 
 /* ==========================================================================
@@ -9909,15 +9937,8 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
  * Slice DR1 (issue #21, the design review of 14 December): the iPad upright and the phone.
  * ========================================================================*/
 
-/* From 641 to 960 px (an iPad held upright) the Lab, Overflow and the Outline sit beside the page,
- * as the Lab does above 960, not over it: the page column narrows by the panel's 280 px and no
- * line runs under it (the owner's U9 decision, at every width). The margin notes measure up to the
- * panel (MarginNotes.room) and go to the page's foot when the margin is too narrow. Drafts, which
- * opens from the left and closes once a draft is chosen, and a phone's full-screen panels stay as
- * they are. Only one of these panels is open at a time under 961 px (app.js). */
+/* Midnight's drawers beside the page from 641 to 960 px, like the others (drawers.css). */
 @media (min-width: 641px) and (max-width: 960px) {
-  .wo-drawer:not(.wo-drafts-sidebar),
-  html[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar),
   html[data-theme="jason-midnight"] .wo-drawer:not(.wo-drafts-sidebar) {
     position: relative;
     top: auto;

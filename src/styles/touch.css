@@ -41,25 +41,6 @@ html[data-touch="true"] .wo-gutter-btn {
 
 /* iPad Portrait & Split View Responsive Chrome */
 @media (max-width: 960px) {
-  .wo-drawer {
-    position: fixed;
-    top: calc(52px + env(safe-area-inset-top, 0px));
-    right: 0;
-    bottom: 0;
-    z-index: 55;
-    width: 350px;
-    max-width: 92vw;
-    box-shadow: var(--wo-shadow-lg);
-  }
-  html[data-chrome="minimal"] .wo-drawer {
-    top: 0;
-    padding-top: max(16px, env(safe-area-inset-top, 0px));
-  }
-  .wo-drafts-sidebar {
-    left: 0;
-    right: auto;
-    width: 300px;
-  }
   .wo-page-sheet {
     padding: 38px 36px 40px 52px;
   }
