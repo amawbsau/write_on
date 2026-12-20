@@ -722,9 +722,12 @@ test('Style Guides Desk, Floating Lab Guide lenses, Walkthrough, Budget, Craft L
   App.openTimelapse();
   assert.ok(!doc.getElementById('timelapseBar').classList.contains('wo-hidden'));
   App.previewTimelapseAt(0);
-  assert.equal(App.getDoc().blocks[1].id, beforeMoveId, 'Previewing baseline snapshot restores pre-move block order');
+  assert.equal(App.getState().timelapse.shown[1].id, beforeMoveId, 'Previewing baseline snapshot shows pre-move block order');
+  assert.equal(doc.querySelectorAll('#editorContainer .wo-block')[1].getAttribute('data-block-id'), beforeMoveId, 'and the page draws it');
+  assert.equal(App.getDoc().blocks[2].id, beforeMoveId, 'while the draft itself is untouched');
   App.closeTimelapse();
   assert.equal(App.getDoc().blocks[2].id, beforeMoveId, 'Return Live restores pre-preview state');
+  assert.equal(doc.querySelectorAll('#editorContainer .wo-block')[2].getAttribute('data-block-id'), beforeMoveId, 'and the page draws the draft again');
   App.openTimelapse();
   App.previewTimelapseAt(0);
   App.restoreTimelapseState();
