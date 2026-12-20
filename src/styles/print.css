@@ -1,0 +1,35 @@
+@media print {
+  .wo-topbar,
+  .wo-drawer,
+  .wo-page-footer-actions,
+  .wo-block-gutter,
+  .wo-float-toolbar,
+  .wo-popover,
+  .wo-toasts,
+  .wo-min-hud,
+  .wo-lab-guide,
+  .wo-walkthrough-bar,
+  .wo-cadence-rail {
+    display: none !important;
+  }
+  .wo-page-scroll {
+    padding: 0;
+  }
+  .wo-page-sheet {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .wo-block.is-ghosted,
+  .wo-ghost {
+    display: none !important;
+  }
+  .wo-alt {
+    background: none;
+    border-bottom: none;
+    padding: 0;
+  }
+  .wo-alt-badge {
+    display: none;
+  }
+}

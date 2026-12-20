@@ -18,12 +18,12 @@ var CSS_FILES = [
   'editor.css', 'alternatives.css', 'footer-hints.css', 'source-view.css', 'drawers.css', 'lab.css',
   'selection-toolbar.css', 'popovers.css', 'context-menus.css', 'dialogs.css', 'toasts.css',
   'minimal-chrome.css', 'stats.css', 'overflow.css', 'style-guide.css',
-  'bars.css', 'figures.css', 'touch.css',
-  'accessibility.css', 'keep-writing.css', 'responsive.css', 'themes/midnight.css',
+  'bars.css', 'figures.css',
+  'accessibility.css', 'keep-writing.css', 'themes/midnight.css',
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'channel-previews.css', 'outline.css', 'readers-report.css', 'skim.css', 'margin-notes.css',
   'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',
-  'takes-and-top-bar.css', 'phone.css', 'boot.css', 'tour.css', 'plan-checks.css'
+  'takes-and-top-bar.css', 'phone.css', 'print.css', 'boot.css', 'tour.css', 'plan-checks.css'
 ];
 var CSS_JOIN = '\n';
 

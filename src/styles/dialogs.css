@@ -24,7 +24,7 @@
 /* Command palette (Ctrl+K): one input over the page, grouped results, the keys at its foot. */
 .wo-palette-backdrop {
   align-items: flex-start;
-  padding-top: 12vh;
+  padding-top: max(12vh, calc(16px + env(safe-area-inset-top, 0px)));
 }
 
 .wo-palette {
@@ -750,7 +750,7 @@
 
 @media (max-width: 600px) {
   .wo-palette-backdrop {
-    padding-top: 16px;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
   }
 
   .wo-palette-item {
