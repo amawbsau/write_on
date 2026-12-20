@@ -13,6 +13,7 @@
 
   var Core = sibling('WriteOnCore', './core.js');
   var Quotes = sibling('WriteOnQuotes', './quotes.js');
+  var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
 
   /** A module the page loads before this one, or, in Node, required. */
@@ -348,7 +349,7 @@
 
       if (active.tone) {
         JARGON_TONE_WORDS.forEach(function (entry) {
-          unquotedMatches(new RegExp('\\b' + entry.word + '\\b', 'gi'), plain).forEach(function (hit) {
+          unquotedMatches(Phrase.wordPattern(entry.word, { flags: 'giu' }), plain).forEach(function (hit) {
             var tm = hit.groups;
             if (docAvgLen < 6.0) {
               countsByLens.tone += 1;
@@ -368,8 +369,7 @@
 
       if (active.filler) {
         LAB_FILLER_LIST.forEach(function (fp) {
-          var esc = fp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-          unquotedMatches(new RegExp('\\b' + esc + '\\b', 'gi'), plain).forEach(function (hit) {
+          unquotedMatches(Phrase.wordPattern(fp, { flags: 'giu' }), plain).forEach(function (hit) {
             var fm = hit.groups;
             countsByLens.filler += 1;
             findings.push({

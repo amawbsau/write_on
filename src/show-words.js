@@ -11,6 +11,8 @@
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   /** The room left of the text column, in px, that B needs for its bracket and note. */
   var ROOM = 120;
 
@@ -18,9 +20,6 @@
   var LASTS = 6000;
 
   var KINDS = { opener: true, usedOften: true, nearEcho: true, echo: true };
-
-  /** A part of a word: letters, digits, marks and apostrophes. */
-  var WORDISH = /[\p{L}\p{N}\p{M}'’]/u;
 
   /** Before a sentence's first word: the text's start, or a sentence's end and space, then any opening quote. */
   var SENTENCE_START = /(?:^|[.!?…]["'”’)\]]*\s+)["'“‘([]*$/;
@@ -42,25 +41,18 @@
     return ids.filter(function (id, i) { return id && ids.indexOf(id) === i; });
   }
 
-  function escape(s) {
-    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function whole(text, start, end) {
-    return !WORDISH.test(text.charAt(start - 1)) && !WORDISH.test(text.charAt(end));
-  }
-
-  /** Each whole occurrence of words in text, ignoring case and the space between words; an opener's only where it opens a sentence. */
+  /**
+   * Each whole occurrence of words in text (an apostrophe is part of a word), ignoring case, the
+   * space between words and which apostrophe; an opener's only where it opens a sentence.
+   */
   function occurrences(text, words, opener) {
-    var parts = String(words).trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return [];
-    var re = new RegExp(parts.map(escape).join('\\s+'), 'giu');
+    var phrase = String(words).trim();
+    if (!phrase) return [];
+    var re = Phrase.wordPattern(phrase, { flags: 'giu', joiners: '\'’' });
     var out = [];
     var m;
     while ((m = re.exec(text))) {
-      var end = m.index + m[0].length;
-      var placed = !opener || SENTENCE_START.test(text.slice(0, m.index));
-      if (placed && whole(text, m.index, end)) out.push({ start: m.index, end: end });
+      if (!opener || SENTENCE_START.test(text.slice(0, m.index))) out.push({ start: m.index, end: m.index + m[0].length });
     }
     return out;
   }

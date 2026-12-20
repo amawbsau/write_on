@@ -91,6 +91,13 @@ test('a word the card avoids is asked about where it is used, once a paragraph a
   assert.match(found[0].question, /avoid “eco”/);
 });
 
+// phrase-pattern-2 (stream #187): an avoid word matches with either apostrophe and across any spaces.
+test('an avoid word is found whichever apostrophe the draft uses, and across a line break', function () {
+  var list = Positioning.fromCard({ avoid: ['world\'s first', 'game changer'] });
+  var found = Positioning.check(paras(['The world’s first retrofit.', 'A real game\nchanger.']), list);
+  assert.deepEqual(found.map(function (f) { return [f.blockId, f.words, f.index]; }), [['b0', 'world’s first', 4], ['b1', 'game\nchanger', 7]]);
+});
+
 test('a piece that uses none of the card\'s words, nor who it serves, is asked once whether it has drifted', function () {
   var list = Positioning.fromCard(CARD);
   var long = 'We fit windows and doors across the region for anyone who asks, at a fair price, quickly and with care. ' +

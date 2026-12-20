@@ -39,6 +39,8 @@
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var MIT = 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and ' +
     'associated documentation files (the "Software"), to deal in the Software without restriction, including ' +
     'without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell ' +
@@ -500,17 +502,13 @@
     return list ? listEntries(list) : [];
   }
 
-  function pattern(phrase) {
-    return phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, '[\'’]').replace(/ /g, '\\s+');
-  }
-
   /** A list made ready to match: one expression, longest phrases first, and each entry by its phrase. */
   function compile(list) {
     var all = listEntries(list);
     var index = {};
     all.forEach(function (e) { index[e.phrase] = e; });
     var phrases = Object.keys(index).sort(function (a, b) { return b.length - a.length; });
-    return { list: list, index: index, re: new RegExp('\\b(?:' + phrases.map(pattern).join('|') + ')(?![\\w\'’-])', 'gi') };
+    return { list: list, index: index, re: Phrase.wordPattern(phrases, { flags: 'giu', joiners: '-\'’_' }) };
   }
 
   var compiled = {};
@@ -526,17 +524,12 @@
     return quote(words) + ': would ' + plainer.slice(0, 2).map(quote).join(' or ') + ' do?';
   }
 
-  /** Whether the match runs on from a hyphen or an apostrophe before it: non-utilize, rock-hard. */
-  function joinedBefore(text, at) {
-    return at > 0 && /[-'’]/.test(text.charAt(at - 1));
-  }
-
   function matchesIn(c, p, skip, out) {
     var m;
     c.re.lastIndex = 0;
     while ((m = c.re.exec(p.words)) !== null) {
       var e = c.index[normal(m[0])];
-      if (joinedBefore(p.words, m.index) || skip[e.phrase]) {
+      if (skip[e.phrase]) {
         c.re.lastIndex = m.index + 1;
         continue;
       }

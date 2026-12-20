@@ -90,6 +90,12 @@ test('only whole words match: no phrase inside a longer word or a hyphenated one
   assert.deepEqual(words('A rock-hard place, the acid testing.'), []);
 });
 
+// phrase-pattern-2 (stream #187): a word's edge is any script's letter, not only a Latin one.
+test('a phrase run into a letter of any script is not a whole word', function () {
+  assert.deepEqual(words('Señutilize; utilizeñ; utilizeд; δutilize.'), []);
+  assert.deepEqual(words('Señor, we utilize it.'), ['utilize']);
+});
+
 test('where phrases overlap, the longer one is asked about once', function () {
   var found = Phrases.find(paras(['By virtue of the fact that we won, we stayed.']));
   assert.deepEqual(found.map(function (f) { return f.words; }), ['By virtue of the fact that'], 'not “By virtue of” as well');

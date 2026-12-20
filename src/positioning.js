@@ -188,7 +188,7 @@
         var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
-          kind: 'positioning', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
+          kind: 'positioning', blockId: p.id, index: m.index, words: m[0],
           question: 'Your positioning card says to avoid “' + word.toLowerCase() + '”. What would you say instead, in words you do use?'
         });
       });

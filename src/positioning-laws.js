@@ -101,7 +101,7 @@
         var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
-          kind: 'rivalWord', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
+          kind: 'rivalWord', blockId: p.id, index: m.index, words: m[0],
           question: rivalQuestion(word)
         });
       });
