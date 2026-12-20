@@ -13,7 +13,7 @@
   border-radius: 9px;
   box-shadow: var(--wo-shadow-lg);
   padding: 6px;
-  z-index: 60;
+  z-index: var(--wo-z-menu);
 }
 
 .wo-menu-right {
@@ -36,7 +36,7 @@
   align-items: center;
   gap: 6px;
   padding: 2px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 /* DR2: in Drafts and Finished the title takes the row's whole width; the row's actions (folder,
@@ -165,7 +165,7 @@
   flex-shrink: 0;
   font-size: 10px;
   padding: 1px 5px;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   border: 1px solid var(--wo-border);
   color: var(--wo-ink-soft);
 }
@@ -244,7 +244,7 @@ html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current) > .wo-draft-acts
   right: 2px;
   bottom: 2px;
   padding: 2px 2px 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-chrome);
   box-shadow: -8px 0 8px -4px var(--wo-chrome);
   opacity: 0;
@@ -275,8 +275,8 @@ html[data-pointer="touch"] .wo-draft-more {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--wo-touch);
+  min-height: var(--wo-touch);
 }
 
 /* The menu by a row's `…` or a tag chip (DR2b): fixed, so the list's scroll doesn't clip it. */
@@ -287,7 +287,7 @@ html[data-pointer="touch"] .wo-draft-more {
 }
 
 html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
-  min-height: 44px;
+  min-height: var(--wo-touch);
 }
 
 /* WH18: folders as groups in the Drafts list, unfiled drafts above them. */
@@ -395,7 +395,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   margin: 0;
   padding: 0 2px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: transparent;
   font: 12px/1.5 var(--wo-font-sans);
   color: var(--wo-ink-muted);
@@ -512,7 +512,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   color: var(--wo-ink);
   font-size: 13px;
   text-align: left;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
 }
 

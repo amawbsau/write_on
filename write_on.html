@@ -263,6 +263,37 @@
   --wo-editor-font: var(--wo-font-serif);
   --wo-editor-size: 19px;
   --wo-editor-lh: 1.72;
+
+  /* Layers, lowest first: what sits over what. A new overlay takes the layer it belongs to, not a
+     number of its own. (Numbers inside one component, like a card over its own rail, stay local.) */
+  --wo-z-find-bar: 20;
+  --wo-z-bar: 30;           /* the top bar */
+  --wo-z-hud: 45;           /* focus mode's corners */
+  --wo-z-drawer: 46;        /* Library, Overflow, Lab and Outline beside the page */
+  --wo-z-phone-bar: 50;
+  --wo-z-drawer-over: 55;   /* a drawer floating over the page (960 px and narrower; Midnight's side panels) */
+  --wo-z-hud-over-drawer: 56;
+  --wo-z-menu: 60;          /* the top bar's menus, and the top bar while one is open */
+  --wo-z-guide: 65;         /* the Lab guide's bar */
+  --wo-z-walkthrough: 66;
+  --wo-z-popover: 75;       /* popovers and the block menu */
+  --wo-z-float: 80;         /* the selection toolbar, the phone's More menu */
+  --wo-z-nudge: 90;
+  --wo-z-callout: 95;       /* the right-click menu, the weekly recap */
+  --wo-z-dialog: 100;
+  --wo-z-toast: 120;
+  --wo-z-top: 10000;        /* over everything: the goal and sprint bars, the skip link */
+  --wo-z-confetti: 10001;
+  --wo-z-tour: 10002;       /* the tour's ring */
+  --wo-z-tour-card: 10003;
+
+  /* The least a finger can hit (WCAG 2.5.5, Apple's 44 pt). */
+  --wo-touch: 44px;
+
+  /* Corners: a chip or a small control; a button or a field; a card, a popover or a dialog. */
+  --wo-radius-sm: 4px;
+  --wo-radius: 6px;
+  --wo-radius-lg: 8px;
 }
 
 html[data-theme="dark"] {
@@ -552,14 +583,14 @@ body {
   background: var(--wo-chrome);
   border-bottom: 1px solid var(--wo-border);
   flex-shrink: 0;
-  z-index: 30;
+  z-index: var(--wo-z-bar);
 }
 
 /* The top bar is its own layer (a flex item with a z-index), under the Lab and Overflow beside the
    page: while one of its menus is open it rises above them, so File's items aren't behind the Lab
    (found in slice T2, where the tutorial's publishing lesson follows its Lab lesson). */
 .wo-topbar:has(.wo-menu:not(.wo-hidden)) {
-  z-index: 60;
+  z-index: var(--wo-z-menu);
 }
 
 html[data-theme="gwilym-light"] .wo-topbar,
@@ -676,7 +707,7 @@ html[data-scheme="dark"] .wo-brand {
   margin: 0;
   padding: 0 3px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -684,8 +715,7 @@ html[data-scheme="dark"] .wo-brand {
   -webkit-tap-highlight-color: transparent;
 }
 
-html[data-pointer="touch"] .wo-nib { min-width: 44px; min-height: 44px; }
-@media (pointer: coarse) { .wo-nib { min-width: 44px; min-height: 44px; } }
+html[data-pointer="touch"] .wo-nib { min-width: var(--wo-touch); min-height: var(--wo-touch); }
 
 .wo-nib-zigzag { display: none; }
 
@@ -742,7 +772,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   font-weight: 600;
   font-size: 13.5px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   /* The title takes the room the toolbar leaves, so a full title shows when it fits. */
   width: auto;
   flex: 1 1 240px;
@@ -813,7 +843,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   font: 500 12px/1.45 var(--wo-font-sans);
   color: var(--wo-ink);
   white-space: normal;
-  z-index: 60;
+  z-index: var(--wo-z-menu);
   display: none;
   pointer-events: none;
 }
@@ -868,7 +898,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   font-family: var(--wo-font-sans);
   font-weight: 600;
   cursor: pointer;
@@ -945,7 +975,7 @@ button {
   border: none;
   background: transparent;
   color: var(--wo-ink-muted);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
   font-size: 18px;
   line-height: 1;
@@ -1047,7 +1077,7 @@ button {
 
 .wo-mobile-mode-switch .wo-mode-btn {
   flex: 1 1 0;
-  min-height: 44px;
+  min-height: var(--wo-touch);
   font-size: 13px;
 }
 
@@ -1096,7 +1126,7 @@ button {
   border-radius: 9px;
   box-shadow: var(--wo-shadow-lg);
   padding: 6px;
-  z-index: 60;
+  z-index: var(--wo-z-menu);
 }
 
 .wo-menu-right {
@@ -1119,7 +1149,7 @@ button {
   align-items: center;
   gap: 6px;
   padding: 2px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 /* DR2: in Drafts and Finished the title takes the row's whole width; the row's actions (folder,
@@ -1248,7 +1278,7 @@ button {
   flex-shrink: 0;
   font-size: 10px;
   padding: 1px 5px;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   border: 1px solid var(--wo-border);
   color: var(--wo-ink-soft);
 }
@@ -1327,7 +1357,7 @@ html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current) > .wo-draft-acts
   right: 2px;
   bottom: 2px;
   padding: 2px 2px 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-chrome);
   box-shadow: -8px 0 8px -4px var(--wo-chrome);
   opacity: 0;
@@ -1358,8 +1388,8 @@ html[data-pointer="touch"] .wo-draft-more {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--wo-touch);
+  min-height: var(--wo-touch);
 }
 
 /* The menu by a row's `…` or a tag chip (DR2b): fixed, so the list's scroll doesn't clip it. */
@@ -1370,7 +1400,7 @@ html[data-pointer="touch"] .wo-draft-more {
 }
 
 html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
-  min-height: 44px;
+  min-height: var(--wo-touch);
 }
 
 /* WH18: folders as groups in the Drafts list, unfiled drafts above them. */
@@ -1478,7 +1508,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   margin: 0;
   padding: 0 2px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: transparent;
   font: 12px/1.5 var(--wo-font-sans);
   color: var(--wo-ink-muted);
@@ -1595,7 +1625,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   color: var(--wo-ink);
   font-size: 13px;
   text-align: left;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
 }
 
@@ -1728,7 +1758,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 .wo-find-bar {
   position: sticky;
   top: -40px;
-  z-index: 20;
+  z-index: var(--wo-z-find-bar);
   max-width: 740px;
   margin: -40px auto 16px;
   padding: 8px 10px;
@@ -1785,7 +1815,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 .wo-block.wo-find-current {
   outline: 2px solid var(--wo-accent);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 /* The match itself (slice 6b): the current one in the accent, the others more quietly. */
@@ -1798,7 +1828,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   background-color: color-mix(in srgb, var(--wo-accent) 22%, transparent);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-find-input {
     flex-basis: 90px;
   }
@@ -1810,7 +1840,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   .wo-find-input,
   .wo-find-bar .wo-btn,
   .wo-find-options label {
-    min-height: 44px;
+    min-height: var(--wo-touch);
   }
 }
 
@@ -1837,7 +1867,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   display: flex;
   align-items: flex-start;
   margin: 0 0 18px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   transition: background 0.15s ease;
 }
 
@@ -1886,7 +1916,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--wo-chrome);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   padding: 10px 14px;
   tab-size: 4;
 }
@@ -2102,7 +2132,7 @@ html .wo-editable .wo-ghost::spelling-error {
   margin-left: 0.09em;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-block[data-type="quote"] .wo-editable {
     padding: 0 0.75em;
   }
@@ -2120,7 +2150,7 @@ html .wo-editable .wo-ghost::spelling-error {
   font-size: 0.85em;
   background: var(--wo-chrome);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 /* Links (slice M1): the words keep the ink, so they read in every theme; the accent underline marks them. */
@@ -2484,7 +2514,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   font-size: 11px;
   background: var(--wo-chrome);
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 /* Raw Source View */
@@ -2561,7 +2591,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 .wo-card {
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   padding: 10px 12px;
   box-shadow: var(--wo-shadow-sm);
 }
@@ -2594,7 +2624,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   margin: 0 0 8px;
   padding: 4px 6px;
   border: 1px solid var(--wo-accent);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
@@ -2616,21 +2646,19 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   background: transparent;
 }
 
-@media (pointer: coarse) {
-  .wo-btn.wo-btn-quiet {
-    min-width: 44px;
-    min-height: 0;
-  }
+:where(html[data-pointer="touch"]) .wo-btn.wo-btn-quiet {
+  min-width: var(--wo-touch);
+  min-height: 0;
+}
 
-  .wo-btn.wo-btn-quiet::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 44px;
-    transform: translateY(-50%);
-  }
+:where(html[data-pointer="touch"]) .wo-btn.wo-btn-quiet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--wo-touch);
+  transform: translateY(-50%);
 }
 
 /* Every checkbox in the theme's accent, never the browser's own blue (U11c). */
@@ -2644,13 +2672,13 @@ input[type="checkbox"] {
   padding: 14px 8px;
   text-align: center;
   border: 1px dashed var(--wo-border-strong);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
 }
 
 /* Side Drawers: Overflow & The Lab */
 .wo-drawer {
   position: relative;
-  z-index: 46;
+  z-index: var(--wo-z-drawer);
   width: 340px;
   max-width: 90vw;
   background: var(--wo-chrome);
@@ -2699,7 +2727,7 @@ input[type="checkbox"] {
     top: calc(52px + env(safe-area-inset-top, 0px));
     right: 0;
     bottom: 0;
-    z-index: 55;
+    z-index: var(--wo-z-drawer-over);
     width: 350px;
     max-width: 92vw;
     box-shadow: var(--wo-shadow-lg);
@@ -2731,7 +2759,7 @@ input[type="checkbox"] {
     width: 280px;
     max-width: none;
     box-shadow: none;
-    z-index: 46;
+    z-index: var(--wo-z-drawer);
   }
 }
 
@@ -2850,7 +2878,7 @@ input[type="checkbox"] {
   gap: 2px;
   padding: 8px 10px;
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: var(--wo-sheet);
 }
 
@@ -2955,7 +2983,7 @@ input[type="checkbox"] {
   font-weight: 700;
   text-transform: uppercase;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   margin-bottom: 4px;
   background: var(--wo-warn-wash);
   color: var(--wo-accent-label);
@@ -2981,9 +3009,9 @@ input[type="checkbox"] {
   padding: 4px 6px;
   background: var(--wo-ink);
   color: var(--wo-sheet);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   box-shadow: var(--wo-shadow-lg);
-  z-index: 80;
+  z-index: var(--wo-z-float);
 }
 
 /* Quote's button (U5): the opening mark, large enough to read as the quote it makes. */
@@ -3040,7 +3068,7 @@ input[type="checkbox"] {
   border-radius: 10px;
   box-shadow: var(--wo-shadow-lg);
   padding: 10px 12px;
-  z-index: 75;
+  z-index: var(--wo-z-popover);
 }
 
 /* The takes popover sits beside its word: a pointer at the word, each take in its sentence, the
@@ -3173,7 +3201,7 @@ input[type="checkbox"] {
 .wo-alt-add-form input {
   flex: 1;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-size: 12.5px;
@@ -3197,7 +3225,7 @@ input[type="checkbox"] {
   color: var(--wo-ink-muted);
   background: var(--wo-bg);
   padding: 8px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   max-height: 110px;
   overflow-y: auto;
 }
@@ -3277,7 +3305,7 @@ input[type="checkbox"] {
   padding: 0 4px;
   margin-right: 2px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 .wo-alt-scope-tabs {
@@ -3297,7 +3325,7 @@ input[type="checkbox"] {
   font-size: 11px;
   font-weight: 600;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   cursor: pointer;
 }
 
@@ -3340,7 +3368,7 @@ input[type="checkbox"] {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-size: 13px;
@@ -3368,7 +3396,7 @@ input[type="checkbox"] {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-size: 16px; /* 16 px or more: a phone doesn't zoom in when it takes focus */
@@ -3388,7 +3416,7 @@ input[type="checkbox"] {
 .wo-math-preview {
   min-height: 38px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-bg);
   border: 1px solid var(--wo-border);
   display: flex;
@@ -3563,7 +3591,7 @@ del.wo-alt-cut {
 .wo-block-menu {
   position: fixed;
   width: 265px;
-  z-index: 75;
+  z-index: var(--wo-z-popover);
 }
 
 .wo-block-types-row {
@@ -3604,7 +3632,7 @@ del.wo-alt-cut {
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
-  z-index: 95;
+  z-index: var(--wo-z-callout);
 }
 
 .wo-menu-item:disabled {
@@ -3670,7 +3698,7 @@ del.wo-alt-cut {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  z-index: var(--wo-z-dialog);
   padding: 16px;
 }
 
@@ -3707,7 +3735,7 @@ del.wo-alt-cut {
   font: inherit;
   font-size: 17px;
   padding: 14px 16px;
-  min-height: 44px;
+  min-height: var(--wo-touch);
 }
 
 .wo-palette-list {
@@ -3823,7 +3851,7 @@ del.wo-alt-cut {
   max-width: 58%;
   padding: 6px 9px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-size: 13px;
@@ -3946,7 +3974,7 @@ del.wo-alt-cut {
 
 .wo-settings-tab {
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: transparent;
   color: var(--wo-ink-muted);
   font: inherit;
@@ -4008,7 +4036,7 @@ del.wo-alt-cut {
   min-height: 36px;
   padding: 6px 8px;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
   font-size: 13px;
 }
@@ -4032,7 +4060,7 @@ del.wo-alt-cut {
   width: 28px;
   height: 22px;
   border: 1px solid;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   overflow: hidden;
 }
 
@@ -4131,7 +4159,7 @@ del.wo-alt-cut {
 
 .wo-cors-details {
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   padding: 8px 12px;
   background: var(--wo-bg);
   font-size: 12.5px;
@@ -4272,7 +4300,7 @@ del.wo-alt-cut {
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-size: 12.5px;
@@ -4289,7 +4317,7 @@ del.wo-alt-cut {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
@@ -4301,7 +4329,7 @@ del.wo-alt-cut {
 .wo-code-box {
   margin: 6px 0;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-chrome);
   color: var(--wo-ink);
   font-family: var(--wo-font-mono);
@@ -4312,7 +4340,7 @@ del.wo-alt-cut {
 
 .wo-pub-result {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: var(--wo-accent-wash);
   border: 1px solid var(--wo-accent);
   font-size: 13px;
@@ -4407,17 +4435,17 @@ del.wo-alt-cut {
   color: var(--wo-ink);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-palette-backdrop {
     padding-top: calc(16px + env(safe-area-inset-top, 0px));
   }
 
   .wo-palette-item {
-    min-height: 44px;
+    min-height: var(--wo-touch);
   }
 
   .wo-choice {
-    min-height: 44px;
+    min-height: var(--wo-touch);
   }
 
   .wo-settings-layout {
@@ -4445,7 +4473,7 @@ del.wo-alt-cut {
 
   .wo-settings-tab {
     flex: 0 0 auto;
-    min-height: 44px;
+    min-height: var(--wo-touch);
     white-space: nowrap;
   }
 
@@ -4477,7 +4505,7 @@ del.wo-alt-cut {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 120;
+  z-index: var(--wo-z-toast);
   pointer-events: none;
 }
 
@@ -4529,7 +4557,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   flex-direction: column;
   justify-content: space-between;
   padding: max(10px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--wo-kb-offset, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  z-index: 45;
+  z-index: var(--wo-z-hud);
 }
 
 /* The hairline at the very top, filling towards the word target. */
@@ -4646,7 +4674,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   font-family: var(--wo-meta-font, var(--wo-font-mono));
   font-size: 11px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -4667,10 +4695,10 @@ html[data-chrome="minimal"] .wo-min-hud {
 }
 
 /* Phone: the dock and the way out are 44 px touch targets. */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-min-chip {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
     justify-content: center;
   }
 }
@@ -4690,7 +4718,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   color: var(--wo-ink-muted);
   width: 24px;
   height: 22px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   font-size: 12px;
   cursor: pointer;
 }
@@ -4913,7 +4941,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   border-radius: 10px;
   box-shadow: var(--wo-shadow-lg);
   padding: 14px 16px;
-  z-index: 65;
+  z-index: var(--wo-z-guide);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -4948,7 +4976,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   align-items: center;
   gap: 6px;
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   border: 1px solid var(--wo-border);
   font-size: 12px;
   cursor: pointer;
@@ -4976,7 +5004,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   font-size: 11.5px;
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
 }
 
@@ -5006,7 +5034,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   border-radius: 10px;
   box-shadow: var(--wo-shadow-lg);
   padding: 9px 14px;
-  z-index: 66;
+  z-index: var(--wo-z-walkthrough);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5159,7 +5187,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
 }
 
 /* On a phone the rail is narrower and its bars shorter, so the text keeps most of its room. */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-cadence-rail {
     width: 44px;
     margin-right: 6px;
@@ -5241,7 +5269,7 @@ html[data-spine="on"] .wo-spine-controls {
   font-size: 10px;
   line-height: 1;
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   cursor: pointer;
 }
 
@@ -5438,7 +5466,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
 /* Multi-Block Selection (Cross-bullet / Cross-paragraph in Edge & Desktop Browsers) */
 .wo-block.is-multi-selected {
   background: var(--wo-accent-wash);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 .wo-block.is-multi-selected .wo-editable::selection {
@@ -5450,7 +5478,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   display: inline-flex;
   align-items: baseline;
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   cursor: pointer;
   transition: background 0.12s ease;
 }
@@ -5483,7 +5511,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   max-width: 100%;
   margin: 6px 2px;
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: var(--wo-chrome);
   overflow: hidden;
   cursor: pointer;
@@ -5533,7 +5561,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
 
 .wo-mobile-actions {
   position: fixed;
-  z-index: 80;
+  z-index: var(--wo-z-float);
   top: calc(58px + env(safe-area-inset-top, 0px));
   right: 10px;
   width: min(310px, calc(100vw - 20px));
@@ -5548,7 +5576,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   gap: 8px;
 }
 .wo-mobile-actions:not(.wo-hidden) { display: grid; }
-.wo-mobile-actions .wo-btn { justify-content: flex-start; min-height: 44px; }
+.wo-mobile-actions .wo-btn { justify-content: flex-start; min-height: var(--wo-touch); }
 .wo-mobile-actions .is-primary { grid-column: 1 / -1; justify-content: center; }
 
 html[data-high-contrast="on"] {
@@ -5568,7 +5596,7 @@ html[data-high-contrast="on"] {
 .wo-security-note {
   padding: 9px 10px;
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: var(--wo-bg);
 }
 
@@ -5688,7 +5716,7 @@ html[data-high-contrast="on"] select:focus-visible {
   left: 0;
   right: 0;
   height: 2px;
-  z-index: 10000;
+  z-index: var(--wo-z-top);
   pointer-events: none;
 }
 
@@ -5705,7 +5733,7 @@ html[data-high-contrast="on"] select:focus-visible {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: 10001;
+  z-index: var(--wo-z-confetti);
 }
 
 .wo-confetti-piece {
@@ -5889,7 +5917,7 @@ html[data-high-contrast="on"] select:focus-visible {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 95;
+  z-index: var(--wo-z-callout);
   width: 300px;
   max-width: calc(100vw - 32px);
   box-sizing: border-box;
@@ -5940,7 +5968,7 @@ html[data-high-contrast="on"] select:focus-visible {
   right: 0;
   bottom: 0;
   height: 3px;
-  z-index: 10000;
+  z-index: var(--wo-z-top);
   pointer-events: none;
   background: var(--wo-border);
 }
@@ -5968,7 +5996,7 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-nudge-edges {
   position: fixed;
   inset: 0;
-  z-index: 90; /* over the page, under dialogs (100) */
+  z-index: var(--wo-z-nudge); /* over the page, under dialogs */
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.32) 100%);
@@ -6103,7 +6131,7 @@ html[data-high-contrast="on"] select:focus-visible {
   margin-top: 8px;
   padding: 9px 11px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: inherit;
@@ -6188,7 +6216,7 @@ html[data-high-contrast="on"] select:focus-visible {
   position: fixed;
   left: 50%;
   bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
-  z-index: 90;
+  z-index: var(--wo-z-nudge);
   width: max-content;
   max-width: min(560px, calc(100vw - 32px));
   box-sizing: border-box;
@@ -6212,12 +6240,12 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-left-off-btn {
   display: block;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--wo-touch);
   box-sizing: border-box;
   margin: 0;
   padding: 6px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
@@ -6452,7 +6480,7 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
 html[data-theme="jason-midnight"] .wo-menu {
   background: var(--wo-popover-bg);
   border-color: #212235;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 html[data-theme="jason-midnight"] .wo-menu-item {
@@ -6460,7 +6488,7 @@ html[data-theme="jason-midnight"] .wo-menu-item {
   padding: 0 10px;
   font-size: 13px;
   color: var(--wo-ink);
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 html[data-theme="jason-midnight"] .wo-menu-item kbd {
@@ -6497,7 +6525,7 @@ html[data-theme="jason-midnight"] .wo-toast {
     border-radius: 0;
     box-shadow: none;
     padding: 24px 22px;
-    z-index: 55;
+    z-index: var(--wo-z-drawer-over);
   }
 
   html[data-theme="jason-midnight"] .wo-drawer {
@@ -6670,7 +6698,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
   height: 25px;
   padding: 0;
   border: 1px dashed var(--wo-ink-muted);
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   opacity: 1;
   font-size: 0;
   text-transform: uppercase;
@@ -6827,10 +6855,8 @@ html[data-theme="jason-midnight"] #overflowList .wo-card:focus-within .wo-card-a
   }
 }
 
-@media (pointer: coarse) {
-  html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
-    opacity: 1;
-  }
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowList .wo-card-actions {
+  opacity: 1;
 }
 
 /* --------------------------------------------------------------------------
@@ -6915,16 +6941,14 @@ html[data-theme="jason-midnight"] #overflowDrawer .wo-mid-hint {
 }
 
 /* By touch, a 44 px target round the small word, without moving the hint. */
-@media (pointer: coarse) {
-  .wo-mid-hint-btn {
-    position: relative;
-  }
+:where(html[data-pointer="touch"]) .wo-mid-hint-btn {
+  position: relative;
+}
 
-  .wo-mid-hint-btn::after {
-    content: '';
-    position: absolute;
-    inset: -15px -6px;
-  }
+:where(html[data-pointer="touch"]) .wo-mid-hint-btn::after {
+  content: '';
+  position: absolute;
+  inset: -15px -6px;
 }
 
 html[data-theme="jason-midnight"] #altKeys {
@@ -6933,7 +6957,7 @@ html[data-theme="jason-midnight"] #altKeys {
 
 /* Focus mode: the count line and the icons over the sidebars; the sidebars' × below the icons. */
 html[data-theme="jason-midnight"] .wo-min-hud {
-  z-index: 56;
+  z-index: var(--wo-z-hud-over-drawer);
 }
 
 html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close,
@@ -7203,7 +7227,7 @@ html[data-theme="jason-midnight"] .wo-lab-guide {
   gap: 0;
   background: var(--wo-popover-bg);
   border: 1px solid #212235;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   box-shadow: none;
   font-family: var(--wo-mid-face);
   color: var(--wo-ink);
@@ -7222,7 +7246,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
   height: 32.5px;
   padding: 0 10px 0 9px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
   font-size: 14px;
@@ -7288,7 +7312,7 @@ html[data-theme="jason-midnight"] .wo-guide-trim-btn {
   height: 45px;
   padding: 0;
   border: 1px solid #212235;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
   font-size: 13px;
@@ -7375,11 +7399,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 }
 
 /* By touch each take's row is 44 px tall, so its radio's 44 px target (DR9) meets the next one's without overlapping. */
-@media (pointer: coarse) {
-  html[data-theme="jason-midnight"] .wo-alt-option-row,
-  html[data-theme="jason-midnight"] .wo-alt-option-row.is-active { height: 44px; }
-  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline { height: auto; min-height: 44px; }
-}
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row,
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row.is-active { height: var(--wo-touch); }
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row.is-multiline { height: auto; min-height: var(--wo-touch); }
 
 /* A paragraph's take typed in the takes list previews in a copy laid over the paragraph, which
  * waits underneath, unchanged (slice 15f). */
@@ -7630,8 +7652,8 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
   transform: translateY(-50%);
 }
 
-@media (pointer: coarse) and (max-width: 640px) {
-  html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
     right: 72px;
   }
 }
@@ -7653,8 +7675,8 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
   }
 
   html[data-theme="jason-midnight"] #minCountText {
@@ -7717,12 +7739,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     width: 280px;
     max-width: none;
     box-shadow: none;
-    z-index: 46;
+    z-index: var(--wo-z-drawer);
   }
 }
 
-@media (pointer: coarse) and (max-width: 640px) {
-  html[data-theme="jason-midnight"] #overflowInput {
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowInput {
     font-size: 16px;
   }
 }
@@ -7772,7 +7794,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   font-size: 13px;
   padding: 6px 8px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
 }
@@ -7808,7 +7830,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   font-size: 12.5px;
 }
 
@@ -7938,7 +7960,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   flex: 1 1 auto;
   min-width: 40px;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   overflow: hidden;
   background: var(--wo-border-strong);
 }
@@ -8081,7 +8103,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   display: inline;
   margin: 0 0.15em;
   padding: 0 0.3em;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: var(--wo-accent-wash);
   color: var(--wo-ink);
   font-size: 0.78em;
@@ -8255,7 +8277,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   width: 100%;
   padding: 10px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 .wo-account-confirm p {
@@ -8331,7 +8353,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   overflow: auto;
   padding: 8px;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-mono, ui-monospace, monospace);
@@ -8362,7 +8384,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--wo-danger);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 .wo-history-settings summary {
@@ -8427,7 +8449,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   gap: 2px;
   padding: 6px 8px;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -8476,7 +8498,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 .wo-outline-item {
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -8516,7 +8538,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 .wo-outline-note {
   width: 100%;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
@@ -8630,7 +8652,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   min-height: 32px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -8799,7 +8821,7 @@ html[data-scheme="dark"] {
   min-height: 32px;
   padding: 2px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -9055,7 +9077,7 @@ html[data-scheme="dark"] {
 .wo-ideas-framework {
   padding: 10px 12px;
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
 }
 
 .wo-ideas-framework h3 {
@@ -9382,7 +9404,7 @@ html[data-scheme="dark"] {
   gap: 4px;
   padding: 10px 12px;
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
 }
 
 .wo-shelf-found {
@@ -9488,10 +9510,8 @@ html[data-scheme="dark"] {
   line-height: 1;
 }
 
-@media (pointer: coarse) {
-  .wo-min-leave {
-    min-height: 44px;
-  }
+:where(html[data-pointer="touch"]) .wo-min-leave {
+  min-height: var(--wo-touch);
 }
 
 
@@ -9564,11 +9584,11 @@ kbd {
   position: fixed;
   top: 8px;
   left: 8px;
-  z-index: 10000;
-  min-height: 44px;
+  z-index: var(--wo-z-top);
+  min-height: var(--wo-touch);
   padding: 8px 14px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
@@ -9598,41 +9618,36 @@ kbd {
  * 44 x 44 target at every width. Each width's rules sit after the base rule they change. */
 
 /* By touch: the gutter buttons and the floating toolbar are quieter, and the text fields keep
- * 16 px so iOS doesn't zoom the page when one takes the focus. */
-@media (hover: none), (pointer: coarse) {
-  .wo-gutter-btn {
-    opacity: 0.72;
-  }
-  .wo-float-btn {
-    padding: 6px 10px;
-    font-size: 13px;
-  }
-  .wo-menu-item {
-    padding: 10px 12px;
-  }
-}
-
-html[data-touch="true"] .wo-gutter-btn {
+ * 16 px so iOS doesn't zoom the page when one takes the focus. Touch is html[data-pointer="touch"]
+ * (syncPointerMode in app.js: the last pointer used, else the device), the one touch signal; it sits
+ * in :where() so a rule weighs what it weighed in the old (pointer: coarse) block. The gutter
+ * buttons' rule keeps its weight, which beats .has-badge's opacity. */
+html[data-pointer="touch"] .wo-gutter-btn {
   opacity: 0.72;
 }
+:where(html[data-pointer="touch"]) .wo-float-btn {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+:where(html[data-pointer="touch"]) .wo-menu-item {
+  padding: 10px 12px;
+}
 
-@media (pointer: coarse) {
-  .wo-title-input,
-  .wo-alt-option-input,
-  .wo-alt-add-form input,
-  .wo-overflow-scratchpad,
-  .wo-card-editor,
-  .wo-budget-row input,
-  .wo-modal input[type="text"],
-  .wo-modal input[type="password"],
-  .wo-modal select {
-    font-size: 16px;
-  }
+:where(html[data-pointer="touch"]) .wo-title-input,
+:where(html[data-pointer="touch"]) .wo-alt-option-input,
+:where(html[data-pointer="touch"]) .wo-alt-add-form input,
+:where(html[data-pointer="touch"]) .wo-overflow-scratchpad,
+:where(html[data-pointer="touch"]) .wo-card-editor,
+:where(html[data-pointer="touch"]) .wo-budget-row input,
+:where(html[data-pointer="touch"]) .wo-modal input[type="text"],
+:where(html[data-pointer="touch"]) .wo-modal input[type="password"],
+:where(html[data-pointer="touch"]) .wo-modal select {
+  font-size: 16px;
 }
 
 /* On a phone the writing box keeps 16 px too; on the iPad and wider it is in the cards' size. */
-@media (pointer: coarse) and (max-width: 640px) {
-  .wo-overflow-form textarea {
+@media (max-width: 640px) {
+  :where(html[data-pointer="touch"]) .wo-overflow-form textarea {
     font-size: 16px;
   }
 }
@@ -9696,7 +9711,7 @@ html[data-touch="true"] .wo-gutter-btn {
   .wo-mode-switch,
   .wo-tools-wrap,
   #publishModalBtn { display: none !important; }
-  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
   #mobileFileBtn,
@@ -9708,7 +9723,7 @@ html[data-touch="true"] .wo-gutter-btn {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
@@ -9731,12 +9746,12 @@ html[data-touch="true"] .wo-gutter-btn {
 @media (max-width: 640px) {
   .wo-page-sheet { padding: 28px 18px 36px 52px; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
-  .wo-block-gutter button { min-width: 44px; min-height: 44px; }
+  .wo-block-gutter button { min-width: var(--wo-touch); min-height: var(--wo-touch); }
   .wo-lab-guide-checks { grid-template-columns: 1fr; }
   .wo-blind-grid { grid-template-columns: 1fr; }
 
   /* The nib stays on a phone, a 44 px target. */
-  .wo-nib { min-width: 44px; min-height: 44px; }
+  .wo-nib { min-width: var(--wo-touch); min-height: var(--wo-touch); }
   #draftsMenuBtn,
   #statsPillBtn,
   #addParagraphBtn,
@@ -9754,8 +9769,8 @@ html[data-touch="true"] .wo-gutter-btn {
   .wo-tag-filter,
   .wo-tag-act,
   .wo-tag-input,
-  .wo-draft-select { min-height: 44px; min-width: 44px; }
-  .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
+  .wo-draft-select { min-height: var(--wo-touch); min-width: var(--wo-touch); }
+  .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: var(--wo-touch); padding-inline: 5px; }
   .wo-save-wrap { flex: 0 1 auto; }
   #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   .wo-places-group,
@@ -9767,10 +9782,10 @@ html[data-touch="true"] .wo-gutter-btn {
   #fileMenuBtn,
   #chromeToggleBtn,
   #settingsBtn { display: none !important; }
-  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 44px; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: var(--wo-touch); }
   .wo-page-footer-actions .wo-hint-inline { display: none; }
-  #publishModalBtn { min-height: 44px; flex-shrink: 0; }
-  #mobileAccountBtn { min-height: 44px; }
+  #publishModalBtn { min-height: var(--wo-touch); flex-shrink: 0; }
+  #mobileAccountBtn { min-height: var(--wo-touch); }
 
   /* A problem's words stay whole beside the title: while the status needs the writer the title
    * gives way first, down to a 72 px target, and a long status wraps between its words rather
@@ -9781,7 +9796,7 @@ html[data-touch="true"] .wo-gutter-btn {
     align-items: center;
     flex: 0 0 auto;
     max-width: min(48vw, 190px);
-    min-height: 44px;
+    min-height: var(--wo-touch);
     line-height: 1.2;
     white-space: normal;
     text-overflow: clip;
@@ -9794,7 +9809,7 @@ html[data-touch="true"] .wo-gutter-btn {
     left: 0;
     right: 0;
     bottom: var(--wo-kb-offset, 0px);
-    z-index: 50;
+    z-index: var(--wo-z-phone-bar);
     align-items: center;
     justify-content: space-between;
     gap: 2px;
@@ -9809,8 +9824,8 @@ html[data-touch="true"] .wo-gutter-btn {
     flex: 1 1 0;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
     max-width: 96px;
     padding: 0 4px;
     font: 600 12px var(--wo-font-sans);
@@ -9840,77 +9855,73 @@ html[data-touch="true"] .wo-gutter-btn {
 
 /* By touch, every control is a 44 x 44 target at every width. The rules above and the tablet
  * "More" button's 34 px come first, so these win. */
-@media (pointer: coarse) {
-  .wo-btn,
-  .wo-icon-btn,
-  .wo-stats-pill,
-  .wo-mode-btn,
-  .wo-title-input,
-  .wo-mobile-more-btn,
-  .wo-gutter-btn,
-  .wo-float-btn,
-  .wo-menu-item,
-  .wo-drafts-search,
-  .wo-drafts-shelf,
-  #newFolderBtn,
-  .wo-new-folder .wo-btn,
-  .wo-folder-head .wo-draft-act,
-  .wo-folder-toggle,
-  .wo-draft-folder,
-  .wo-tag-filter,
-  .wo-tag-act,
-  .wo-tag-input,
-  .wo-draft-select { min-width: 44px; min-height: 44px; }
-  /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
-   * a button in a crowded row would shrink until its one-line label spilled out of it. */
-  .wo-btn { flex-shrink: 0; }
-  .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
-}
+:where(html[data-pointer="touch"]) .wo-btn,
+:where(html[data-pointer="touch"]) .wo-icon-btn,
+:where(html[data-pointer="touch"]) .wo-stats-pill,
+:where(html[data-pointer="touch"]) .wo-mode-btn,
+:where(html[data-pointer="touch"]) .wo-title-input,
+:where(html[data-pointer="touch"]) .wo-mobile-more-btn,
+:where(html[data-pointer="touch"]) .wo-gutter-btn,
+:where(html[data-pointer="touch"]) .wo-float-btn,
+:where(html[data-pointer="touch"]) .wo-menu-item,
+:where(html[data-pointer="touch"]) .wo-drafts-search,
+:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) #newFolderBtn,
+:where(html[data-pointer="touch"]) .wo-new-folder .wo-btn,
+:where(html[data-pointer="touch"]) .wo-folder-head .wo-draft-act,
+:where(html[data-pointer="touch"]) .wo-folder-toggle,
+:where(html[data-pointer="touch"]) .wo-draft-folder,
+:where(html[data-pointer="touch"]) .wo-tag-filter,
+:where(html[data-pointer="touch"]) .wo-tag-act,
+:where(html[data-pointer="touch"]) .wo-tag-input,
+:where(html[data-pointer="touch"]) .wo-draft-select { min-width: var(--wo-touch); min-height: var(--wo-touch); }
+/* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
+ * a button in a crowded row would shrink until its one-line label spilled out of it. */
+:where(html[data-pointer="touch"]) .wo-btn { flex-shrink: 0; }
+:where(html[data-pointer="touch"]) .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
 
 /* Draw small, hit big: by touch these controls are drawn at the size the fine pointer draws them,
  * and keep their 44 px target as an invisible ::after. Their neighbours sit far enough off that no
  * two targets overlap. */
-@media (pointer: coarse) {
-  #newDraftBtn,
-  #newFolderBtn,
-  .wo-drafts-shelf,
-  .wo-tag-filter,
-  .wo-stats-pill,
-  .wo-gutter-btn.has-badge,
-  .wo-page-tags-line {
-    position: relative;
-    min-height: 0;
-  }
-  .wo-drafts-shelf { min-width: 0; }
-  .wo-gutter-btn.has-badge { min-width: 0; }
-
-  #newDraftBtn::after,
-  #newFolderBtn::after,
-  .wo-drafts-shelf::after,
-  .wo-tag-filter::after,
-  .wo-stats-pill::after,
-  .wo-gutter-btn.has-badge::after,
-  .wo-page-tags-line::after,
-  .wo-alt-radio::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, 44px);
-    height: 44px;
-    transform: translate(-50%, -50%);
-  }
-
-  /* Room for the targets: the switch and the chips' row (which clips what overflows it) keep
-   * 12 px above and below what they draw; the gutter keeps its 44 px; the line clears the title. */
-  .wo-drafts-shelves { margin-block: 4px; }
-  .wo-tag-chips { padding-block: 12px; }
-  .wo-block-gutter { min-height: 44px; }
-  .wo-draft-tags-bar:has(> .wo-page-tags-line) { margin: 12px 0 14px; }
-
-  /* The takes popover's radios: drawn as with a fine pointer, with room beside them for the target. */
-  .wo-alt-radio { position: relative; margin-inline: 12px 16px; }
+:where(html[data-pointer="touch"]) #newDraftBtn,
+:where(html[data-pointer="touch"]) #newFolderBtn,
+:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) .wo-tag-filter,
+:where(html[data-pointer="touch"]) .wo-stats-pill,
+:where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge,
+:where(html[data-pointer="touch"]) .wo-page-tags-line {
+  position: relative;
+  min-height: 0;
 }
+:where(html[data-pointer="touch"]) .wo-drafts-shelf { min-width: 0; }
+:where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge { min-width: 0; }
+
+:where(html[data-pointer="touch"]) #newDraftBtn::after,
+:where(html[data-pointer="touch"]) #newFolderBtn::after,
+:where(html[data-pointer="touch"]) .wo-drafts-shelf::after,
+:where(html[data-pointer="touch"]) .wo-tag-filter::after,
+:where(html[data-pointer="touch"]) .wo-stats-pill::after,
+:where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge::after,
+:where(html[data-pointer="touch"]) .wo-page-tags-line::after,
+:where(html[data-pointer="touch"]) .wo-alt-radio::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, var(--wo-touch));
+  height: var(--wo-touch);
+  transform: translate(-50%, -50%);
+}
+
+/* Room for the targets: the switch and the chips' row (which clips what overflows it) keep
+ * 12 px above and below what they draw; the gutter keeps its 44 px; the line clears the title. */
+:where(html[data-pointer="touch"]) .wo-drafts-shelves { margin-block: 4px; }
+:where(html[data-pointer="touch"]) .wo-tag-chips { padding-block: 12px; }
+:where(html[data-pointer="touch"]) .wo-block-gutter { min-height: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-draft-tags-bar:has(> .wo-page-tags-line) { margin: 12px 0 14px; }
+
+/* The takes popover's radios: drawn as with a fine pointer, with room beside them for the target. */
+:where(html[data-pointer="touch"]) .wo-alt-radio { position: relative; margin-inline: 12px 16px; }
 
 /* "…" on the title's line: by touch a row is its three lines; the title leaves room for it. */
 html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) { position: relative; }
@@ -9968,9 +9979,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   html:not([data-booted]) .wo-mobile-bar > .wo-phone-slot {
     display: block;
     flex: 1 1 0;
-    min-width: 44px;
+    min-width: var(--wo-touch);
     max-width: 96px;
-    min-height: 44px;
+    min-height: var(--wo-touch);
   }
 }
 
@@ -9979,16 +9990,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    the control under the ring. */
 .wo-tour-ring {
   position: fixed;
-  z-index: 10002;
+  z-index: var(--wo-z-tour);
   border: 2px solid var(--wo-accent);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   pointer-events: none;
   box-sizing: border-box;
 }
 
 .wo-tour-card {
   position: fixed;
-  z-index: 10003;
+  z-index: var(--wo-z-tour-card);
   left: 8px;
   top: 8px;
   box-sizing: border-box;
@@ -10040,8 +10051,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 /* By touch, every button a 44 px target. */
 .wo-tour-card.is-touch .wo-btn {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--wo-touch);
+  min-width: var(--wo-touch);
 }
 
 /* Next (Done) in the accent's readable ink, outlined: the accent fill is under 4.5:1 with its text in some themes. */
@@ -10086,7 +10097,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   gap: 4px;
   padding: 8px;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   font-size: 12px;
   color: var(--wo-ink);
 }
@@ -16278,7 +16289,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     PG: 'a number of=several/a few/many|a sufficient number of=enough|at this point in time=now|is able to=can|' +
         'are able to=can|on a monthly basis=monthly|on the ground that=because|on the grounds that=because|' +
         'in order to=to|no fewer than=at least|has not yet attained=is under|an amount of',
-    // The Lab's filler and hedges and its over-formal words (src/core.js, analyzeLab), written
+    // The Lab's filler and hedges and its over-formal words (src/lab.js, analyzeLab), written
     // for Write_On.
     LF: 'in order to|due to the fact that|for all intents and purposes|at the end of the day|' +
         'it is important to note that|needless to say|in the event that|as a matter of fact|' +
@@ -16447,7 +16458,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   };
 
   /**
-   * The Lab's lists (src/core.js, analyzeLab; stream #187, lab-engine), not among LISTS: its filler
+   * The Lab's lists (src/lab.js, analyzeLab; stream #187, lab-engine), not among LISTS: its filler
    * and hedges, the one filler list the Lab and its filler lens use, and its over-formal words, each
    * with a plainer word, for the tone lens. Read with entries(list).
    */
@@ -16474,13 +16485,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 /*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
- * live stats, offline Lab & Trim engine, OOXML (.docx) & LaTeX (.tex) exporters,
+ * live stats, offline Trim engine (the Lab is src/lab.js), OOXML (.docx) & LaTeX (.tex) exporters,
  * offline ?? dictionary, and BYOK AI provider adapters.
  */
 (function (root) {
   'use strict';
 
-  var Quotes = sibling('WriteOnQuotes', './quotes.js');
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
@@ -16490,10 +16500,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
-  var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Bytes = sibling('WriteOnBytes', './bytes.js');
-  var Articles = sibling('WriteOnArticles', './articles.js');
-  var PhraseLists = sibling('WriteOnPhraseLists', './phrase-lists.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -18033,268 +18040,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /* --------------------------------------------------------------------------
-   * The Lab: Offline Prose Diagnostics & Deterministic Trim Proposals
+   * Deterministic Trim Proposals (the Lab's checks are in src/lab.js)
    * ------------------------------------------------------------------------*/
-
-  /*
-   * One Lab engine (stream #187, lab-engine; the owner's Q1): every check the Lab makes, each
-   * finding of one kind with one name. The Lab shows them all; a Lab guide lens marks the page with
-   * the kinds it names (LAB_LENSES), so analyzeLab with every lens on is the Lab.
-   */
-
-  /** A sentence worth a second look, and one to split. */
-  var LONG_SENTENCE_WORDS = 25;
-  var VERY_LONG_SENTENCE_WORDS = 35;
-
-  var LAB_LENSES = [
-    { id: 'grammar', label: 'Check grammar and typos', kinds: ['repeatedWord', 'article', 'spaceBeforePunctuation'] },
-    { id: 'weak', label: 'Mark the weakest sentences', kinds: ['passive', 'expletive', 'adverb'] },
-    { id: 'long', label: 'Mark sentences that run long', kinds: ['longSentence', 'veryLongSentence'] },
-    { id: 'convoluted', label: 'Mark convoluted sentences', kinds: ['convoluted'] },
-    { id: 'tone', label: "Mark words that don't fit the tone", kinds: ['overFormal'] },
-    { id: 'filler', label: 'Mark hedges and filler', kinds: ['filler'] }
-  ];
-
-  /** What each kind is counted as in a report's counts. */
-  var LAB_COUNTS = {
-    repeatedWord: 'repeatedWords', article: 'articles', spaceBeforePunctuation: 'spacesBeforePunctuation',
-    passive: 'passive', expletive: 'expletives', adverb: 'adverbs', longSentence: 'longSentences',
-    veryLongSentence: 'veryLongSentences', convoluted: 'convoluted', overFormal: 'overFormal', filler: 'filler'
-  };
-
-  /** The one filler list (src/phrase-lists.js), longest phrases first. */
-  var FILLER_PHRASES = PhraseLists.entries(PhraseLists.FILLER).map(function (e) { return e.phrase; });
-  var FILLER_RE = Phrase.wordPattern(FILLER_PHRASES.slice().sort(function (a, b) { return b.length - a.length; }), { flags: 'giu' });
-
-  /** The over-formal words, each with its plainer word (src/phrase-lists.js). */
-  var PLAINER = {};
-  PhraseLists.entries(PhraseLists.OVER_FORMAL).forEach(function (e) { PLAINER[e.phrase] = e.plainer[0]; });
-  var OVER_FORMAL_RE = Phrase.wordPattern(Object.keys(PLAINER), { flags: 'giu' });
-
-  /** A draft is plain-voiced, so an over-formal word stands out, while its words average under this many letters. */
-  var PLAIN_VOICE_WORD_LENGTH = 6;
-  /** A convoluted sentence: this many words or more, with many pauses, or many subordinate clauses in a draft of long words. */
-  var CONVOLUTED_WORDS = 18;
-
-  var NON_ADVERB_LY = {
-    only: true,
-    early: true,
-    family: true,
-    likely: true,
-    friendly: true,
-    daily: true,
-    weekly: true,
-    monthly: true,
-    yearly: true,
-    lively: true,
-    lovely: true,
-    lonely: true,
-    reply: true,
-    supply: true,
-    apply: true,
-    rely: true,
-    fly: true,
-    july: true,
-    ally: true,
-    rally: true,
-    belly: true,
-    jelly: true,
-    fully: true,
-    holy: true,
-    ugly: true,
-    silly: true,
-    costly: true,
-    timely: true,
-    elderly: true,
-    orderly: true,
-    scholarly: true,
-    manly: true,
-    womanly: true,
-    assembly: true,
-    monopoly: true
-  };
-
-  /**
-   * Adverbs a stronger verb can't replace (DR7, issue #21): the frequency adverbs. Only the -ly
-   * ones can reach the check; the rest are listed so the rule reads as decided.
-   */
-  var FREQUENCY_ADVERBS = {
-    usually: true, often: true, rarely: true, sometimes: true, always: true, never: true,
-    frequently: true, occasionally: true
-  };
-
-  /** Whether text[index] starts a sentence: the block's start, or after . ! or ?, past any opening quote or bracket. */
-  function opensSentence(text, index) {
-    return /(^|[.!?]["'\u201d\u2019)\]]*\s)[\s"'\u201c\u2018([]*$/.test(text.slice(0, index));
-  }
-
-  /** Whether an -ly word is an adverb a stronger verb could do the work of. */
-  function adverbToFlag(word, text, index) {
-    var lower = word.toLowerCase();
-    if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) return false;
-    return !FREQUENCY_ADVERBS[lower] && !opensSentence(text, index);
-  }
-
-  var PASSIVE_RE = /\b(am|is|are|was|were|be|been|being)\s+([a-z]+ed|written|made|built|done|seen|known|given|taken|shown|found|held|kept|left|meant|put|read|run|said|sent|set|spoken|spent|thought|told|understood|won|chosen|driven|eaten|fallen|forgotten|forgiven|frozen|gotten|hidden|ridden|risen|shaken|stolen|sworn|thrown|woken|worn)\b/gi;
-
-  /** A finding of one kind: what it found (match) and what it says. */
-  function labFinding(kind, severity, match, message, extra) {
-    return Object.assign({ kind: kind, severity: severity, match: match, message: message }, extra);
-  }
-
-  /** The finds of re in a block, never inside a quotation, each made a finding by make(hit). */
-  function unquotedFindings(re, block, make) {
-    return Quotes.unquotedMatches(re, block.plain).map(make).filter(Boolean);
-  }
-
-  function repeatedWords(block) {
-    return unquotedFindings(/\b([A-Za-z']+)\s+\1\b/gi, block, function (hit) {
-      return labFinding('repeatedWord', 'warn', hit.text, 'Repeated word "' + hit.text + '".', { replacement: hit.groups[1] });
-    });
-  }
-
-  /** "a" or "an" where the next word's sound wants the other (src/articles.js); a lone capital A is left alone. */
-  function articleSlips(block) {
-    var out = [];
-    var re = /\b(a|an|A|An)\s+([A-Za-z0-9][A-Za-z0-9'-]*)/g;
-    var m;
-    while ((m = re.exec(block.plain)) !== null) {
-      var want = Articles.articleFor(m[2]);
-      if (m[1].charAt(0) === 'A') want = want.charAt(0).toUpperCase() + want.slice(1);
-      if (want !== m[1] && !(m[1] === 'A' && m[2].length === 1)) {
-        out.push(labFinding('article', 'warn', m[0], 'Article check: prefer "' + want + ' ' + m[2] + '".', { replacement: want + ' ' + m[2] }));
-      }
-    }
-    return out;
-  }
-
-  function spacesBeforePunctuation(block) {
-    var out = [];
-    var re = /[A-Za-z0-9]\s+([,.;!?])(?=\s|$)/g;
-    var m;
-    while ((m = re.exec(block.plain)) !== null) {
-      out.push(labFinding('spaceBeforePunctuation', 'info', m[0], 'Stray space before "' + m[1] + '".', { replacement: m[0].charAt(0) + m[1] }));
-    }
-    return out;
-  }
-
-  function passives(block) {
-    return unquotedFindings(PASSIVE_RE, block, function (hit) {
-      return labFinding('passive', 'info', hit.text, 'Passive construction "' + hit.text + '" — try an active verb.');
-    });
-  }
-
-  var EXPLETIVE_RE = /^(?:There\s+(?:is|are|was|were)|It\s+(?:is|was)\s+(?:important|clear|obvious|worth|true))\b/i;
-
-  function expletives(block) {
-    return block.sentences.filter(function (sent) { return EXPLETIVE_RE.test(sent); }).map(function (sent) {
-      return labFinding('expletive', 'info', sent, 'Weak expletive opener ("There is / It is") — lead with the real actor.');
-    });
-  }
-
-  /** Heavy -ly adverbs: not filler (counted already), frequency or sentence-opening ones. */
-  function adverbs(block) {
-    return unquotedFindings(/\b([A-Za-z]{4,}ly)\b/gi, block, function (hit) {
-      if (!adverbToFlag(hit.groups[1], block.plain, hit.index)) return null;
-      return labFinding('adverb', 'info', hit.text, 'Adverb "' + hit.text + '" — check if a stronger verb works.');
-    });
-  }
-
-  function longSentences(block) {
-    return block.sentences.map(function (sent) {
-      var wc = countWords(sent);
-      if (wc < LONG_SENTENCE_WORDS) return null;
-      var very = wc >= VERY_LONG_SENTENCE_WORDS;
-      return labFinding(very ? 'veryLongSentence' : 'longSentence', very ? 'high' : 'warn', sent,
-        (very ? 'Very long' : 'Long') + ' sentence (' + wc + ' words) — test splitting into two breaths.', { wordCount: wc });
-    }).filter(Boolean);
-  }
-
-  function convolutedSentences(block, page) {
-    return block.sentences.map(function (sent) {
-      var breaks = (sent.match(/[,;:]|\([^)]+\)|--|\u2014/g) || []).length;
-      var subord = (sent.match(/\b(?:which|although|whereas|because|however|nevertheless|furthermore|moreover)\b/gi) || []).length;
-      var tangled = breaks >= 3 || (subord >= 2 && page.averageWordLength >= 4.4);
-      if (countWords(sent) < CONVOLUTED_WORDS || !tangled) return null;
-      return labFinding('convoluted', 'warn', sent, 'Convoluted clause chain (' + breaks + ' pauses / nested clauses) — untangle the core claim.');
-    }).filter(Boolean);
-  }
-
-  function overFormalWords(block, page) {
-    if (page.averageWordLength >= PLAIN_VOICE_WORD_LENGTH) return [];
-    return unquotedFindings(OVER_FORMAL_RE, block, function (hit) {
-      var plainer = PLAINER[hit.text.toLowerCase()];
-      return labFinding('overFormal', 'info', hit.text, 'Over-formal word "' + hit.text + '" breaks plain voice — try "' + plainer + '".', { replacement: plainer });
-    });
-  }
-
-  function fillers(block) {
-    return unquotedFindings(FILLER_RE, block, function (hit) {
-      return labFinding('filler', 'info', hit.text, 'Filler / hedge "' + hit.text + '" — test if cutting sharpens it.');
-    });
-  }
-
-  /** Each check, in the lenses' order, with the kinds it finds. */
-  var LAB_CHECKS = [
-    { kinds: ['repeatedWord'], find: repeatedWords },
-    { kinds: ['article'], find: articleSlips },
-    { kinds: ['spaceBeforePunctuation'], find: spacesBeforePunctuation },
-    { kinds: ['passive'], find: passives },
-    { kinds: ['expletive'], find: expletives },
-    { kinds: ['adverb'], find: adverbs },
-    { kinds: ['longSentence', 'veryLongSentence'], find: longSentences },
-    { kinds: ['convoluted'], find: convolutedSentences },
-    { kinds: ['overFormal'], find: overFormalWords },
-    { kinds: ['filler'], find: fillers }
-  ];
-
-  /** The kinds the lenses named find (every kind when none are named). */
-  function kindsOn(lensIds) {
-    var on = {};
-    LAB_LENSES.forEach(function (lens) {
-      if (!lensIds || lensIds.indexOf(lens.id) !== -1) lens.kinds.forEach(function (k) { on[k] = true; });
-    });
-    return on;
-  }
-
-  /** The draft's live blocks as the Lab reads them: plain text and sentences. */
-  function labBlocks(doc) {
-    return resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
-      var plain = stripMarkdownFormatting(b.text);
-      return { id: b.id, plain: plain, sentences: splitSentences(plain) };
-    });
-  }
-
-  /** The average length of the draft's words of two letters or more (5 for a draft with none). */
-  function averageWordLength(blocks) {
-    var words = [];
-    blocks.forEach(function (b) { words = words.concat(b.plain.match(/[A-Za-z]{2,}/g) || []); });
-    return words.length ? words.join('').length / words.length : 5;
-  }
-
-  /**
-   * The Lab's findings in a draft, with the lenses named on (LAB_LENSES' ids; every lens when none
-   * are given): each { id, blockId, kind, severity, match, message } with wordCount for a sentence's
-   * length and replacement where there is a better text, in the page's order, each block's by
-   * check. counts has a count for every kind (LAB_COUNTS), summary the total.
-   */
-  function analyzeLab(doc, lensIds) {
-    var on = kindsOn(lensIds);
-    var blocks = labBlocks(doc);
-    var page = { averageWordLength: averageWordLength(blocks) };
-    var counts = {};
-    Object.keys(LAB_COUNTS).forEach(function (k) { counts[LAB_COUNTS[k]] = 0; });
-    var findings = [];
-    blocks.forEach(function (block) {
-      LAB_CHECKS.filter(function (check) { return on[check.kinds[0]]; }).forEach(function (check) {
-        check.find(block, page).forEach(function (f) {
-          counts[LAB_COUNTS[f.kind]] += 1;
-          findings.push(Object.assign({ id: nextId('lab'), blockId: block.id }, f));
-        });
-      });
-    });
-    return { findings: findings, counts: counts, summary: { totalFindings: findings.length } };
-  }
 
   var TRIM_REPLACEMENTS = [
     { re: /\bdue to the fact that\b/gi, replacement: 'because', reason: 'Wordy connector' },
@@ -19757,11 +19504,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     exportLatex: exportLatex,
     escapeLatex: escapeLatex,
     formatLatexRuns: formatLatexRuns,
-    analyzeLab: analyzeLab,
-    LAB_LENSES: LAB_LENSES,
-    LONG_SENTENCE_WORDS: LONG_SENTENCE_WORDS,
-    VERY_LONG_SENTENCE_WORDS: VERY_LONG_SENTENCE_WORDS,
-    PASSIVE_RE: PASSIVE_RE,
+    // The Lab is src/lab.js (stream #187, core-split); app.js still calls it here, so it forwards
+    // at call time (lab.js loads after core.js, which it requires).
+    analyzeLab: function (doc, lensIds) { return sibling('WriteOnLab', './lab.js').analyzeLab(doc, lensIds); },
     proposeOfflineTrims: proposeOfflineTrims,
     applyTrimToVariant: applyTrimToVariant,
     unwrapTrivialAltDecorator: unwrapTrivialAltDecorator,
@@ -19792,10 +19537,306 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On Lab: the offline prose checks (stream #187, core-split). One engine (ADR 0038):
+ * analyzeLab runs every check the Lab makes, each finding of one kind with one name; a Lab guide
+ * lens (LAB_LENSES) marks the page with the kinds it names. Pure: it reads a draft through
+ * core.js's document model and returns findings.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = sibling('WriteOnCore', './core.js');
+  var Words = sibling('WriteOnWords', './words.js');
+  var Quotes = sibling('WriteOnQuotes', './quotes.js');
+  var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
+  var Articles = sibling('WriteOnArticles', './articles.js');
+  var PhraseLists = sibling('WriteOnPhraseLists', './phrase-lists.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
+
+  /*
+   * One Lab engine (stream #187, lab-engine; the owner's Q1): every check the Lab makes, each
+   * finding of one kind with one name. The Lab shows them all; a Lab guide lens marks the page with
+   * the kinds it names (LAB_LENSES), so analyzeLab with every lens on is the Lab.
+   */
+
+  /** A sentence worth a second look, and one to split. */
+  var LONG_SENTENCE_WORDS = 25;
+  var VERY_LONG_SENTENCE_WORDS = 35;
+
+  var LAB_LENSES = [
+    { id: 'grammar', label: 'Check grammar and typos', kinds: ['repeatedWord', 'article', 'spaceBeforePunctuation'] },
+    { id: 'weak', label: 'Mark the weakest sentences', kinds: ['passive', 'expletive', 'adverb'] },
+    { id: 'long', label: 'Mark sentences that run long', kinds: ['longSentence', 'veryLongSentence'] },
+    { id: 'convoluted', label: 'Mark convoluted sentences', kinds: ['convoluted'] },
+    { id: 'tone', label: "Mark words that don't fit the tone", kinds: ['overFormal'] },
+    { id: 'filler', label: 'Mark hedges and filler', kinds: ['filler'] }
+  ];
+
+  /** What each kind is counted as in a report's counts. */
+  var LAB_COUNTS = {
+    repeatedWord: 'repeatedWords', article: 'articles', spaceBeforePunctuation: 'spacesBeforePunctuation',
+    passive: 'passive', expletive: 'expletives', adverb: 'adverbs', longSentence: 'longSentences',
+    veryLongSentence: 'veryLongSentences', convoluted: 'convoluted', overFormal: 'overFormal', filler: 'filler'
+  };
+
+  /** The one filler list (src/phrase-lists.js), longest phrases first. */
+  var FILLER_PHRASES = PhraseLists.entries(PhraseLists.FILLER).map(function (e) { return e.phrase; });
+  var FILLER_RE = Phrase.wordPattern(FILLER_PHRASES.slice().sort(function (a, b) { return b.length - a.length; }), { flags: 'giu' });
+
+  /** The over-formal words, each with its plainer word (src/phrase-lists.js). */
+  var PLAINER = {};
+  PhraseLists.entries(PhraseLists.OVER_FORMAL).forEach(function (e) { PLAINER[e.phrase] = e.plainer[0]; });
+  var OVER_FORMAL_RE = Phrase.wordPattern(Object.keys(PLAINER), { flags: 'giu' });
+
+  /** A draft is plain-voiced, so an over-formal word stands out, while its words average under this many letters. */
+  var PLAIN_VOICE_WORD_LENGTH = 6;
+  /** A convoluted sentence: this many words or more, with many pauses, or many subordinate clauses in a draft of long words. */
+  var CONVOLUTED_WORDS = 18;
+
+  var NON_ADVERB_LY = {
+    only: true,
+    early: true,
+    family: true,
+    likely: true,
+    friendly: true,
+    daily: true,
+    weekly: true,
+    monthly: true,
+    yearly: true,
+    lively: true,
+    lovely: true,
+    lonely: true,
+    reply: true,
+    supply: true,
+    apply: true,
+    rely: true,
+    fly: true,
+    july: true,
+    ally: true,
+    rally: true,
+    belly: true,
+    jelly: true,
+    fully: true,
+    holy: true,
+    ugly: true,
+    silly: true,
+    costly: true,
+    timely: true,
+    elderly: true,
+    orderly: true,
+    scholarly: true,
+    manly: true,
+    womanly: true,
+    assembly: true,
+    monopoly: true
+  };
+
+  /**
+   * Adverbs a stronger verb can't replace (DR7, issue #21): the frequency adverbs. Only the -ly
+   * ones can reach the check; the rest are listed so the rule reads as decided.
+   */
+  var FREQUENCY_ADVERBS = {
+    usually: true, often: true, rarely: true, sometimes: true, always: true, never: true,
+    frequently: true, occasionally: true
+  };
+
+  /** Whether text[index] starts a sentence: the block's start, or after . ! or ?, past any opening quote or bracket. */
+  function opensSentence(text, index) {
+    return /(^|[.!?]["'\u201d\u2019)\]]*\s)[\s"'\u201c\u2018([]*$/.test(text.slice(0, index));
+  }
+
+  /** Whether an -ly word is an adverb a stronger verb could do the work of. */
+  function adverbToFlag(word, text, index) {
+    var lower = word.toLowerCase();
+    if (NON_ADVERB_LY[lower] || FILLER_PHRASES.indexOf(lower) !== -1) return false;
+    return !FREQUENCY_ADVERBS[lower] && !opensSentence(text, index);
+  }
+
+  var PASSIVE_RE = /\b(am|is|are|was|were|be|been|being)\s+([a-z]+ed|written|made|built|done|seen|known|given|taken|shown|found|held|kept|left|meant|put|read|run|said|sent|set|spoken|spent|thought|told|understood|won|chosen|driven|eaten|fallen|forgotten|forgiven|frozen|gotten|hidden|ridden|risen|shaken|stolen|sworn|thrown|woken|worn)\b/gi;
+
+  /** A finding of one kind: what it found (match) and what it says. */
+  function labFinding(kind, severity, match, message, extra) {
+    return Object.assign({ kind: kind, severity: severity, match: match, message: message }, extra);
+  }
+
+  /** The finds of re in a block, never inside a quotation, each made a finding by make(hit). */
+  function unquotedFindings(re, block, make) {
+    return Quotes.unquotedMatches(re, block.plain).map(make).filter(Boolean);
+  }
+
+  function repeatedWords(block) {
+    return unquotedFindings(/\b([A-Za-z']+)\s+\1\b/gi, block, function (hit) {
+      return labFinding('repeatedWord', 'warn', hit.text, 'Repeated word "' + hit.text + '".', { replacement: hit.groups[1] });
+    });
+  }
+
+  /** "a" or "an" where the next word's sound wants the other (src/articles.js); a lone capital A is left alone. */
+  function articleSlips(block) {
+    var out = [];
+    var re = /\b(a|an|A|An)\s+([A-Za-z0-9][A-Za-z0-9'-]*)/g;
+    var m;
+    while ((m = re.exec(block.plain)) !== null) {
+      var want = Articles.articleFor(m[2]);
+      if (m[1].charAt(0) === 'A') want = want.charAt(0).toUpperCase() + want.slice(1);
+      if (want !== m[1] && !(m[1] === 'A' && m[2].length === 1)) {
+        out.push(labFinding('article', 'warn', m[0], 'Article check: prefer "' + want + ' ' + m[2] + '".', { replacement: want + ' ' + m[2] }));
+      }
+    }
+    return out;
+  }
+
+  function spacesBeforePunctuation(block) {
+    var out = [];
+    var re = /[A-Za-z0-9]\s+([,.;!?])(?=\s|$)/g;
+    var m;
+    while ((m = re.exec(block.plain)) !== null) {
+      out.push(labFinding('spaceBeforePunctuation', 'info', m[0], 'Stray space before "' + m[1] + '".', { replacement: m[0].charAt(0) + m[1] }));
+    }
+    return out;
+  }
+
+  function passives(block) {
+    return unquotedFindings(PASSIVE_RE, block, function (hit) {
+      return labFinding('passive', 'info', hit.text, 'Passive construction "' + hit.text + '" — try an active verb.');
+    });
+  }
+
+  var EXPLETIVE_RE = /^(?:There\s+(?:is|are|was|were)|It\s+(?:is|was)\s+(?:important|clear|obvious|worth|true))\b/i;
+
+  function expletives(block) {
+    return block.sentences.filter(function (sent) { return EXPLETIVE_RE.test(sent); }).map(function (sent) {
+      return labFinding('expletive', 'info', sent, 'Weak expletive opener ("There is / It is") — lead with the real actor.');
+    });
+  }
+
+  /** Heavy -ly adverbs: not filler (counted already), frequency or sentence-opening ones. */
+  function adverbs(block) {
+    return unquotedFindings(/\b([A-Za-z]{4,}ly)\b/gi, block, function (hit) {
+      if (!adverbToFlag(hit.groups[1], block.plain, hit.index)) return null;
+      return labFinding('adverb', 'info', hit.text, 'Adverb "' + hit.text + '" — check if a stronger verb works.');
+    });
+  }
+
+  function longSentences(block) {
+    return block.sentences.map(function (sent) {
+      var wc = Core.countWords(sent);
+      if (wc < LONG_SENTENCE_WORDS) return null;
+      var very = wc >= VERY_LONG_SENTENCE_WORDS;
+      return labFinding(very ? 'veryLongSentence' : 'longSentence', very ? 'high' : 'warn', sent,
+        (very ? 'Very long' : 'Long') + ' sentence (' + wc + ' words) — test splitting into two breaths.', { wordCount: wc });
+    }).filter(Boolean);
+  }
+
+  function convolutedSentences(block, page) {
+    return block.sentences.map(function (sent) {
+      var breaks = (sent.match(/[,;:]|\([^)]+\)|--|\u2014/g) || []).length;
+      var subord = (sent.match(/\b(?:which|although|whereas|because|however|nevertheless|furthermore|moreover)\b/gi) || []).length;
+      var tangled = breaks >= 3 || (subord >= 2 && page.averageWordLength >= 4.4);
+      if (Core.countWords(sent) < CONVOLUTED_WORDS || !tangled) return null;
+      return labFinding('convoluted', 'warn', sent, 'Convoluted clause chain (' + breaks + ' pauses / nested clauses) — untangle the core claim.');
+    }).filter(Boolean);
+  }
+
+  function overFormalWords(block, page) {
+    if (page.averageWordLength >= PLAIN_VOICE_WORD_LENGTH) return [];
+    return unquotedFindings(OVER_FORMAL_RE, block, function (hit) {
+      var plainer = PLAINER[hit.text.toLowerCase()];
+      return labFinding('overFormal', 'info', hit.text, 'Over-formal word "' + hit.text + '" breaks plain voice — try "' + plainer + '".', { replacement: plainer });
+    });
+  }
+
+  function fillers(block) {
+    return unquotedFindings(FILLER_RE, block, function (hit) {
+      return labFinding('filler', 'info', hit.text, 'Filler / hedge "' + hit.text + '" — test if cutting sharpens it.');
+    });
+  }
+
+  /** Each check, in the lenses' order, with the kinds it finds. */
+  var LAB_CHECKS = [
+    { kinds: ['repeatedWord'], find: repeatedWords },
+    { kinds: ['article'], find: articleSlips },
+    { kinds: ['spaceBeforePunctuation'], find: spacesBeforePunctuation },
+    { kinds: ['passive'], find: passives },
+    { kinds: ['expletive'], find: expletives },
+    { kinds: ['adverb'], find: adverbs },
+    { kinds: ['longSentence', 'veryLongSentence'], find: longSentences },
+    { kinds: ['convoluted'], find: convolutedSentences },
+    { kinds: ['overFormal'], find: overFormalWords },
+    { kinds: ['filler'], find: fillers }
+  ];
+
+  /** The kinds the lenses named find (every kind when none are named). */
+  function kindsOn(lensIds) {
+    var on = {};
+    LAB_LENSES.forEach(function (lens) {
+      if (!lensIds || lensIds.indexOf(lens.id) !== -1) lens.kinds.forEach(function (k) { on[k] = true; });
+    });
+    return on;
+  }
+
+  /** The draft's live blocks as the Lab reads them: plain text and sentences. */
+  function labBlocks(doc) {
+    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      var plain = Core.stripMarkdownFormatting(b.text);
+      return { id: b.id, plain: plain, sentences: Words.splitSentences(plain) };
+    });
+  }
+
+  /** The average length of the draft's words of two letters or more (5 for a draft with none). */
+  function averageWordLength(blocks) {
+    var words = [];
+    blocks.forEach(function (b) { words = words.concat(b.plain.match(/[A-Za-z]{2,}/g) || []); });
+    return words.length ? words.join('').length / words.length : 5;
+  }
+
+  /**
+   * The Lab's findings in a draft, with the lenses named on (LAB_LENSES' ids; every lens when none
+   * are given): each { id, blockId, kind, severity, match, message } with wordCount for a sentence's
+   * length and replacement where there is a better text, in the page's order, each block's by
+   * check. counts has a count for every kind (LAB_COUNTS), summary the total.
+   */
+  function analyzeLab(doc, lensIds) {
+    var on = kindsOn(lensIds);
+    var blocks = labBlocks(doc);
+    var page = { averageWordLength: averageWordLength(blocks) };
+    var counts = {};
+    Object.keys(LAB_COUNTS).forEach(function (k) { counts[LAB_COUNTS[k]] = 0; });
+    var findings = [];
+    blocks.forEach(function (block) {
+      LAB_CHECKS.filter(function (check) { return on[check.kinds[0]]; }).forEach(function (check) {
+        check.find(block, page).forEach(function (f) {
+          counts[LAB_COUNTS[f.kind]] += 1;
+          findings.push(Object.assign({ id: Core.nextId('lab'), blockId: block.id }, f));
+        });
+      });
+    });
+    return { findings: findings, counts: counts, summary: { totalFindings: findings.length } };
+  }
+
+  var WriteOnLab = {
+    analyzeLab: analyzeLab,
+    LAB_LENSES: LAB_LENSES,
+    LONG_SENTENCE_WORDS: LONG_SENTENCE_WORDS,
+    VERY_LONG_SENTENCE_WORDS: VERY_LONG_SENTENCE_WORDS,
+    PASSIVE_RE: PASSIVE_RE
+  };
+
+  root.WriteOnLab = WriteOnLab;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnLab;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Style Guides & Editorial Craft Engine
  * Pure linguistic analyzers over the document model (src/core.js, which the page loads first):
  * - Phonetic a/an sync & sentence-start case adaptation
- * - The Lab Guide's six lenses, views of the one Lab engine (Core.analyzeLab)
+ * - The Lab Guide's six lenses, views of the one Lab engine (src/lab.js, Lab.analyzeLab)
  * - 7 Style Guides (Orwell, The Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway)
  * - Optional BYOK AI Style Review (privacy-preserving: excludes ghosts & overflow)
  * - Craft Analyzers: Cadence & Breath Map, Spoken-Ear Script, Semantic Echo Radar,
@@ -19805,6 +19846,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   'use strict';
 
   var Core = sibling('WriteOnCore', './core.js');
+  var Lab = sibling('WriteOnLab', './lab.js');
   var Quotes = sibling('WriteOnQuotes', './quotes.js');
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
@@ -19906,11 +19948,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /* --------------------------------------------------------------------------
-   * The Lab Guide: its lenses are views of the one Lab engine (Core.analyzeLab, stream #187
+   * The Lab Guide: its lenses are views of the one Lab engine (Lab.analyzeLab, stream #187
    * lab-engine), each marking the page with the kinds it names.
    * ------------------------------------------------------------------------*/
 
-  var LAB_GUIDE_LENSES = Core.LAB_LENSES;
+  var LAB_GUIDE_LENSES = Lab.LAB_LENSES;
 
   var LENS_OF_KIND = {};
   LAB_GUIDE_LENSES.forEach(function (lens) {
@@ -19937,7 +19979,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function analyzeLabGuideLenses(doc, enabledLenses) {
     var countsByLens = {};
     LAB_GUIDE_LENSES.forEach(function (lens) { countsByLens[lens.id] = 0; });
-    var findings = Core.analyzeLab(doc, enabledLenses || []).findings.map(function (f) {
+    var findings = Lab.analyzeLab(doc, enabledLenses || []).findings.map(function (f) {
       var lensId = LENS_OF_KIND[f.kind];
       countsByLens[lensId] += 1;
       return {
@@ -20224,7 +20266,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     getDocActiveBlocks(doc).forEach(function (b) {
       var block = Object.assign({}, b, {
         sentences: Words.splitSentences(b.plain),
-        passives: unquotedMatches(Core.PASSIVE_RE, b.plain).map(function (hit) { return hit.text; })
+        passives: unquotedMatches(Lab.PASSIVE_RE, b.plain).map(function (hit) { return hit.text; })
       });
       tally.passive += block.passives.length;
       guides.forEach(function (guide) {

@@ -11,7 +11,7 @@
   display: flex;
   align-items: flex-start;
   margin: 0 0 18px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   transition: background 0.15s ease;
 }
 
@@ -60,7 +60,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--wo-chrome);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   padding: 10px 14px;
   tab-size: 4;
 }
@@ -276,7 +276,7 @@ html .wo-editable .wo-ghost::spelling-error {
   margin-left: 0.09em;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-block[data-type="quote"] .wo-editable {
     padding: 0 0.75em;
   }
@@ -294,7 +294,7 @@ html .wo-editable .wo-ghost::spelling-error {
   font-size: 0.85em;
   background: var(--wo-chrome);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 /* Links (slice M1): the words keep the ink, so they read in every theme; the accent underline marks them. */

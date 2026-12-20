@@ -5,41 +5,36 @@
  * 44 x 44 target at every width. Each width's rules sit after the base rule they change. */
 
 /* By touch: the gutter buttons and the floating toolbar are quieter, and the text fields keep
- * 16 px so iOS doesn't zoom the page when one takes the focus. */
-@media (hover: none), (pointer: coarse) {
-  .wo-gutter-btn {
-    opacity: 0.72;
-  }
-  .wo-float-btn {
-    padding: 6px 10px;
-    font-size: 13px;
-  }
-  .wo-menu-item {
-    padding: 10px 12px;
-  }
-}
-
-html[data-touch="true"] .wo-gutter-btn {
+ * 16 px so iOS doesn't zoom the page when one takes the focus. Touch is html[data-pointer="touch"]
+ * (syncPointerMode in app.js: the last pointer used, else the device), the one touch signal; it sits
+ * in :where() so a rule weighs what it weighed in the old (pointer: coarse) block. The gutter
+ * buttons' rule keeps its weight, which beats .has-badge's opacity. */
+html[data-pointer="touch"] .wo-gutter-btn {
   opacity: 0.72;
 }
+:where(html[data-pointer="touch"]) .wo-float-btn {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+:where(html[data-pointer="touch"]) .wo-menu-item {
+  padding: 10px 12px;
+}
 
-@media (pointer: coarse) {
-  .wo-title-input,
-  .wo-alt-option-input,
-  .wo-alt-add-form input,
-  .wo-overflow-scratchpad,
-  .wo-card-editor,
-  .wo-budget-row input,
-  .wo-modal input[type="text"],
-  .wo-modal input[type="password"],
-  .wo-modal select {
-    font-size: 16px;
-  }
+:where(html[data-pointer="touch"]) .wo-title-input,
+:where(html[data-pointer="touch"]) .wo-alt-option-input,
+:where(html[data-pointer="touch"]) .wo-alt-add-form input,
+:where(html[data-pointer="touch"]) .wo-overflow-scratchpad,
+:where(html[data-pointer="touch"]) .wo-card-editor,
+:where(html[data-pointer="touch"]) .wo-budget-row input,
+:where(html[data-pointer="touch"]) .wo-modal input[type="text"],
+:where(html[data-pointer="touch"]) .wo-modal input[type="password"],
+:where(html[data-pointer="touch"]) .wo-modal select {
+  font-size: 16px;
 }
 
 /* On a phone the writing box keeps 16 px too; on the iPad and wider it is in the cards' size. */
-@media (pointer: coarse) and (max-width: 640px) {
-  .wo-overflow-form textarea {
+@media (max-width: 640px) {
+  :where(html[data-pointer="touch"]) .wo-overflow-form textarea {
     font-size: 16px;
   }
 }
@@ -103,7 +98,7 @@ html[data-touch="true"] .wo-gutter-btn {
   .wo-mode-switch,
   .wo-tools-wrap,
   #publishModalBtn { display: none !important; }
-  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
   #mobileFileBtn,
@@ -115,7 +110,7 @@ html[data-touch="true"] .wo-gutter-btn {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
@@ -138,12 +133,12 @@ html[data-touch="true"] .wo-gutter-btn {
 @media (max-width: 640px) {
   .wo-page-sheet { padding: 28px 18px 36px 52px; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
-  .wo-block-gutter button { min-width: 44px; min-height: 44px; }
+  .wo-block-gutter button { min-width: var(--wo-touch); min-height: var(--wo-touch); }
   .wo-lab-guide-checks { grid-template-columns: 1fr; }
   .wo-blind-grid { grid-template-columns: 1fr; }
 
   /* The nib stays on a phone, a 44 px target. */
-  .wo-nib { min-width: 44px; min-height: 44px; }
+  .wo-nib { min-width: var(--wo-touch); min-height: var(--wo-touch); }
   #draftsMenuBtn,
   #statsPillBtn,
   #addParagraphBtn,
@@ -161,8 +156,8 @@ html[data-touch="true"] .wo-gutter-btn {
   .wo-tag-filter,
   .wo-tag-act,
   .wo-tag-input,
-  .wo-draft-select { min-height: 44px; min-width: 44px; }
-  .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
+  .wo-draft-select { min-height: var(--wo-touch); min-width: var(--wo-touch); }
+  .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: var(--wo-touch); padding-inline: 5px; }
   .wo-save-wrap { flex: 0 1 auto; }
   #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   .wo-places-group,
@@ -174,10 +169,10 @@ html[data-touch="true"] .wo-gutter-btn {
   #fileMenuBtn,
   #chromeToggleBtn,
   #settingsBtn { display: none !important; }
-  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 44px; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: var(--wo-touch); }
   .wo-page-footer-actions .wo-hint-inline { display: none; }
-  #publishModalBtn { min-height: 44px; flex-shrink: 0; }
-  #mobileAccountBtn { min-height: 44px; }
+  #publishModalBtn { min-height: var(--wo-touch); flex-shrink: 0; }
+  #mobileAccountBtn { min-height: var(--wo-touch); }
 
   /* A problem's words stay whole beside the title: while the status needs the writer the title
    * gives way first, down to a 72 px target, and a long status wraps between its words rather
@@ -188,7 +183,7 @@ html[data-touch="true"] .wo-gutter-btn {
     align-items: center;
     flex: 0 0 auto;
     max-width: min(48vw, 190px);
-    min-height: 44px;
+    min-height: var(--wo-touch);
     line-height: 1.2;
     white-space: normal;
     text-overflow: clip;
@@ -201,7 +196,7 @@ html[data-touch="true"] .wo-gutter-btn {
     left: 0;
     right: 0;
     bottom: var(--wo-kb-offset, 0px);
-    z-index: 50;
+    z-index: var(--wo-z-phone-bar);
     align-items: center;
     justify-content: space-between;
     gap: 2px;
@@ -216,8 +211,8 @@ html[data-touch="true"] .wo-gutter-btn {
     flex: 1 1 0;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
     max-width: 96px;
     padding: 0 4px;
     font: 600 12px var(--wo-font-sans);
@@ -247,77 +242,73 @@ html[data-touch="true"] .wo-gutter-btn {
 
 /* By touch, every control is a 44 x 44 target at every width. The rules above and the tablet
  * "More" button's 34 px come first, so these win. */
-@media (pointer: coarse) {
-  .wo-btn,
-  .wo-icon-btn,
-  .wo-stats-pill,
-  .wo-mode-btn,
-  .wo-title-input,
-  .wo-mobile-more-btn,
-  .wo-gutter-btn,
-  .wo-float-btn,
-  .wo-menu-item,
-  .wo-drafts-search,
-  .wo-drafts-shelf,
-  #newFolderBtn,
-  .wo-new-folder .wo-btn,
-  .wo-folder-head .wo-draft-act,
-  .wo-folder-toggle,
-  .wo-draft-folder,
-  .wo-tag-filter,
-  .wo-tag-act,
-  .wo-tag-input,
-  .wo-draft-select { min-width: 44px; min-height: 44px; }
-  /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
-   * a button in a crowded row would shrink until its one-line label spilled out of it. */
-  .wo-btn { flex-shrink: 0; }
-  .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
-}
+:where(html[data-pointer="touch"]) .wo-btn,
+:where(html[data-pointer="touch"]) .wo-icon-btn,
+:where(html[data-pointer="touch"]) .wo-stats-pill,
+:where(html[data-pointer="touch"]) .wo-mode-btn,
+:where(html[data-pointer="touch"]) .wo-title-input,
+:where(html[data-pointer="touch"]) .wo-mobile-more-btn,
+:where(html[data-pointer="touch"]) .wo-gutter-btn,
+:where(html[data-pointer="touch"]) .wo-float-btn,
+:where(html[data-pointer="touch"]) .wo-menu-item,
+:where(html[data-pointer="touch"]) .wo-drafts-search,
+:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) #newFolderBtn,
+:where(html[data-pointer="touch"]) .wo-new-folder .wo-btn,
+:where(html[data-pointer="touch"]) .wo-folder-head .wo-draft-act,
+:where(html[data-pointer="touch"]) .wo-folder-toggle,
+:where(html[data-pointer="touch"]) .wo-draft-folder,
+:where(html[data-pointer="touch"]) .wo-tag-filter,
+:where(html[data-pointer="touch"]) .wo-tag-act,
+:where(html[data-pointer="touch"]) .wo-tag-input,
+:where(html[data-pointer="touch"]) .wo-draft-select { min-width: var(--wo-touch); min-height: var(--wo-touch); }
+/* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
+ * a button in a crowded row would shrink until its one-line label spilled out of it. */
+:where(html[data-pointer="touch"]) .wo-btn { flex-shrink: 0; }
+:where(html[data-pointer="touch"]) .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
 
 /* Draw small, hit big: by touch these controls are drawn at the size the fine pointer draws them,
  * and keep their 44 px target as an invisible ::after. Their neighbours sit far enough off that no
  * two targets overlap. */
-@media (pointer: coarse) {
-  #newDraftBtn,
-  #newFolderBtn,
-  .wo-drafts-shelf,
-  .wo-tag-filter,
-  .wo-stats-pill,
-  .wo-gutter-btn.has-badge,
-  .wo-page-tags-line {
-    position: relative;
-    min-height: 0;
-  }
-  .wo-drafts-shelf { min-width: 0; }
-  .wo-gutter-btn.has-badge { min-width: 0; }
-
-  #newDraftBtn::after,
-  #newFolderBtn::after,
-  .wo-drafts-shelf::after,
-  .wo-tag-filter::after,
-  .wo-stats-pill::after,
-  .wo-gutter-btn.has-badge::after,
-  .wo-page-tags-line::after,
-  .wo-alt-radio::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, 44px);
-    height: 44px;
-    transform: translate(-50%, -50%);
-  }
-
-  /* Room for the targets: the switch and the chips' row (which clips what overflows it) keep
-   * 12 px above and below what they draw; the gutter keeps its 44 px; the line clears the title. */
-  .wo-drafts-shelves { margin-block: 4px; }
-  .wo-tag-chips { padding-block: 12px; }
-  .wo-block-gutter { min-height: 44px; }
-  .wo-draft-tags-bar:has(> .wo-page-tags-line) { margin: 12px 0 14px; }
-
-  /* The takes popover's radios: drawn as with a fine pointer, with room beside them for the target. */
-  .wo-alt-radio { position: relative; margin-inline: 12px 16px; }
+:where(html[data-pointer="touch"]) #newDraftBtn,
+:where(html[data-pointer="touch"]) #newFolderBtn,
+:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) .wo-tag-filter,
+:where(html[data-pointer="touch"]) .wo-stats-pill,
+:where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge,
+:where(html[data-pointer="touch"]) .wo-page-tags-line {
+  position: relative;
+  min-height: 0;
 }
+:where(html[data-pointer="touch"]) .wo-drafts-shelf { min-width: 0; }
+:where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge { min-width: 0; }
+
+:where(html[data-pointer="touch"]) #newDraftBtn::after,
+:where(html[data-pointer="touch"]) #newFolderBtn::after,
+:where(html[data-pointer="touch"]) .wo-drafts-shelf::after,
+:where(html[data-pointer="touch"]) .wo-tag-filter::after,
+:where(html[data-pointer="touch"]) .wo-stats-pill::after,
+:where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge::after,
+:where(html[data-pointer="touch"]) .wo-page-tags-line::after,
+:where(html[data-pointer="touch"]) .wo-alt-radio::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, var(--wo-touch));
+  height: var(--wo-touch);
+  transform: translate(-50%, -50%);
+}
+
+/* Room for the targets: the switch and the chips' row (which clips what overflows it) keep
+ * 12 px above and below what they draw; the gutter keeps its 44 px; the line clears the title. */
+:where(html[data-pointer="touch"]) .wo-drafts-shelves { margin-block: 4px; }
+:where(html[data-pointer="touch"]) .wo-tag-chips { padding-block: 12px; }
+:where(html[data-pointer="touch"]) .wo-block-gutter { min-height: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-draft-tags-bar:has(> .wo-page-tags-line) { margin: 12px 0 14px; }
+
+/* The takes popover's radios: drawn as with a fine pointer, with room beside them for the target. */
+:where(html[data-pointer="touch"]) .wo-alt-radio { position: relative; margin-inline: 12px 16px; }
 
 /* "…" on the title's line: by touch a row is its three lines; the title leaves room for it. */
 html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) { position: relative; }

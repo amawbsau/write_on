@@ -6,6 +6,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Tutorial = require('../src/tutorial.js');
 var Core = require('../src/core.js');
+var Lab = require('../src/lab.js');
 var Preflight = require('../src/preflight.js');
 
 function ctx(extra) {
@@ -48,7 +49,7 @@ test('five lessons, in order, each with what it is for and what to do', function
 
 test('the practice text sets off what each lesson teaches', function () {
   var doc = parse(ctx());
-  var lab = Core.analyzeLab(doc);
+  var lab = Lab.analyzeLab(doc);
   assert.ok(lab.counts.veryLongSentences >= 1, 'a winding sentence');
   assert.ok(lab.counts.filler >= 1, 'filler');
   assert.ok(lab.counts.passive >= 1, 'a passive');

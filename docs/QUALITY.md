@@ -98,7 +98,7 @@ coherent part of `app.js`) per pull request, with no change in behaviour:
 1. `src/audio.js` (no function over complexity; coverage only).
 2. `src/style-guides.js`, then `src/spellcheck.js`.
 3. `src/publishing.js` (the transports behind an adapter, as the architecture test anticipates).
-4. `src/core.js`, by area: parser and serializer, stats, the Lab and trims, exporters, AI adapters.
+4. `src/core.js`, by area: parser and serializer, stats, trims (the Lab is gated `src/lab.js`), exporters, AI adapters.
 5. `src/app.js`, by place: storage and settings, the editor, alternatives, the Lab, Overflow,
    menus and modals, publishing. Each part that becomes its own module joins the gated list:
    a place a writer sees becomes a UI part, `src/<place>-ui.js` (ADR 0037).

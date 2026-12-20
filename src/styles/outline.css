@@ -22,7 +22,7 @@
 .wo-outline-item {
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -62,7 +62,7 @@
 .wo-outline-note {
   width: 100%;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);

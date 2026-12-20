@@ -2,7 +2,7 @@
  * Write_On Style Guides & Editorial Craft Engine
  * Pure linguistic analyzers over the document model (src/core.js, which the page loads first):
  * - Phonetic a/an sync & sentence-start case adaptation
- * - The Lab Guide's six lenses, views of the one Lab engine (Core.analyzeLab)
+ * - The Lab Guide's six lenses, views of the one Lab engine (src/lab.js, Lab.analyzeLab)
  * - 7 Style Guides (Orwell, The Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway)
  * - Optional BYOK AI Style Review (privacy-preserving: excludes ghosts & overflow)
  * - Craft Analyzers: Cadence & Breath Map, Spoken-Ear Script, Semantic Echo Radar,
@@ -12,6 +12,7 @@
   'use strict';
 
   var Core = sibling('WriteOnCore', './core.js');
+  var Lab = sibling('WriteOnLab', './lab.js');
   var Quotes = sibling('WriteOnQuotes', './quotes.js');
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
@@ -113,11 +114,11 @@
   }
 
   /* --------------------------------------------------------------------------
-   * The Lab Guide: its lenses are views of the one Lab engine (Core.analyzeLab, stream #187
+   * The Lab Guide: its lenses are views of the one Lab engine (Lab.analyzeLab, stream #187
    * lab-engine), each marking the page with the kinds it names.
    * ------------------------------------------------------------------------*/
 
-  var LAB_GUIDE_LENSES = Core.LAB_LENSES;
+  var LAB_GUIDE_LENSES = Lab.LAB_LENSES;
 
   var LENS_OF_KIND = {};
   LAB_GUIDE_LENSES.forEach(function (lens) {
@@ -144,7 +145,7 @@
   function analyzeLabGuideLenses(doc, enabledLenses) {
     var countsByLens = {};
     LAB_GUIDE_LENSES.forEach(function (lens) { countsByLens[lens.id] = 0; });
-    var findings = Core.analyzeLab(doc, enabledLenses || []).findings.map(function (f) {
+    var findings = Lab.analyzeLab(doc, enabledLenses || []).findings.map(function (f) {
       var lensId = LENS_OF_KIND[f.kind];
       countsByLens[lensId] += 1;
       return {
@@ -431,7 +432,7 @@
     getDocActiveBlocks(doc).forEach(function (b) {
       var block = Object.assign({}, b, {
         sentences: Words.splitSentences(b.plain),
-        passives: unquotedMatches(Core.PASSIVE_RE, b.plain).map(function (hit) { return hit.text; })
+        passives: unquotedMatches(Lab.PASSIVE_RE, b.plain).map(function (hit) { return hit.text; })
       });
       tally.passive += block.passives.length;
       guides.forEach(function (guide) {

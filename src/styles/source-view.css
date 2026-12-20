@@ -72,7 +72,7 @@
 .wo-card {
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   padding: 10px 12px;
   box-shadow: var(--wo-shadow-sm);
 }
@@ -105,7 +105,7 @@
   margin: 0 0 8px;
   padding: 4px 6px;
   border: 1px solid var(--wo-accent);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
@@ -127,21 +127,19 @@
   background: transparent;
 }
 
-@media (pointer: coarse) {
-  .wo-btn.wo-btn-quiet {
-    min-width: 44px;
-    min-height: 0;
-  }
+:where(html[data-pointer="touch"]) .wo-btn.wo-btn-quiet {
+  min-width: var(--wo-touch);
+  min-height: 0;
+}
 
-  .wo-btn.wo-btn-quiet::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 44px;
-    transform: translateY(-50%);
-  }
+:where(html[data-pointer="touch"]) .wo-btn.wo-btn-quiet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--wo-touch);
+  transform: translateY(-50%);
 }
 
 /* Every checkbox in the theme's accent, never the browser's own blue (U11c). */
@@ -155,5 +153,5 @@ input[type="checkbox"] {
   padding: 14px 8px;
   text-align: center;
   border: 1px dashed var(--wo-border-strong);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
 }

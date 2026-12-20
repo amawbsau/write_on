@@ -9,7 +9,7 @@
   left: 0;
   right: 0;
   height: 2px;
-  z-index: 10000;
+  z-index: var(--wo-z-top);
   pointer-events: none;
 }
 
@@ -26,7 +26,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: 10001;
+  z-index: var(--wo-z-confetti);
 }
 
 .wo-confetti-piece {
@@ -210,7 +210,7 @@
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 95;
+  z-index: var(--wo-z-callout);
   width: 300px;
   max-width: calc(100vw - 32px);
   box-sizing: border-box;
@@ -261,7 +261,7 @@
   right: 0;
   bottom: 0;
   height: 3px;
-  z-index: 10000;
+  z-index: var(--wo-z-top);
   pointer-events: none;
   background: var(--wo-border);
 }
@@ -289,7 +289,7 @@
 .wo-nudge-edges {
   position: fixed;
   inset: 0;
-  z-index: 90; /* over the page, under dialogs (100) */
+  z-index: var(--wo-z-nudge); /* over the page, under dialogs */
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.32) 100%);
@@ -424,7 +424,7 @@
   margin-top: 8px;
   padding: 9px 11px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: inherit;
@@ -509,7 +509,7 @@
   position: fixed;
   left: 50%;
   bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
-  z-index: 90;
+  z-index: var(--wo-z-nudge);
   width: max-content;
   max-width: min(560px, calc(100vw - 32px));
   box-sizing: border-box;
@@ -533,12 +533,12 @@
 .wo-left-off-btn {
   display: block;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--wo-touch);
   box-sizing: border-box;
   margin: 0;
   padding: 6px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);

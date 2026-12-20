@@ -43,7 +43,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   min-height: 32px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: transparent;
   color: inherit;
   font: inherit;
