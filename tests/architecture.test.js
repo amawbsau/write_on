@@ -144,8 +144,23 @@ test('every source module is in the build, in a load order that exists', functio
   assert.equal(build.SOURCE_SCRIPTS[build.SOURCE_SCRIPTS.length - 1], 'app.js', 'the UI loads last, after what it uses');
 });
 
+// The UI parts (docs/adr/0037-a-ui-part-per-place.md): one src/<place>-ui.js per place a writer
+// sees, installed by app.js with the app context. They work with the page, as app.js does.
+var UI_PARTS = fs.readdirSync(path.join(ROOT, 'src')).filter(function (n) { return /-ui\.js$/.test(n); });
+
+test('each UI part registers WriteOn…Ui = { install } and loads before app.js, which installs it', function () {
+  assert.ok(UI_PARTS.indexOf('keep-writing-ui.js') !== -1, 'the Keep-writing place is a UI part');
+  var app = read('src/app.js');
+  UI_PARTS.forEach(function (name) {
+    var global = /root\.(WriteOn\w+Ui) = \{ install: install \};/.exec(read('src/' + name));
+    assert.ok(global, name + ' registers root.WriteOn…Ui = { install: install }');
+    assert.ok(build.SOURCE_SCRIPTS.indexOf(name) < build.SOURCE_SCRIPTS.indexOf('app.js'), name + ' loads before app.js');
+    assert.match(app, new RegExp('globalThis\\.' + global[1] + '\\.install\\(appContext\\)'), 'app.js installs ' + name);
+  });
+});
+
 test('every logic module is listed above, so a new module gets a rule', function () {
-  var ui = ['src/app.js', 'src/audio.js'];
+  var ui = ['src/app.js', 'src/audio.js'].concat(UI_PARTS.map(function (n) { return 'src/' + n; }));
   var wiring = ['electron/main.js', 'electron/preload.js'];
   var all = ['src', 'electron'].reduce(function (acc, dir) {
     return acc.concat(fs.readdirSync(path.join(ROOT, dir)).filter(function (n) { return n.endsWith('.js'); }).map(function (n) { return dir + '/' + n; }));

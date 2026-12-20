@@ -250,6 +250,26 @@
     setTimeout(dismiss, ms || (action ? TOAST_ACTION_MS : 2400));
   }
 
+  /**
+   * The app context each UI part is installed with (docs/adr/0037-a-ui-part-per-place.md): the
+   * shared state and the few things every place needs. A member that serves one part names what
+   * app.js still owns for it, and leaves when that owner moves into a part.
+   */
+  var appContext = {
+    state: state,
+    el: el,
+    showToast: showToast,
+    saveSettings: saveSettings,
+    scheduleSave: scheduleSave,
+    activeDoc: activeDoc,
+    modal: { open: openAccessibleModal, close: closeAccessibleModal, closePopovers: closeAllPopoversExcept.bind(null, null) },
+    // The writing log: this device's, read and written again; and the one shown, with other devices' added.
+    log: { load: loadWritingLog, save: saveWritingLog, shown: shownLog },
+    noteDraftEdit: noteDraftEdit,
+    draftTitle: draftTitle,
+    setChainOptions: setChainOptions
+  };
+
   /* --------------------------------------------------------------------------
    * Storage & Settings Persistence
    * ------------------------------------------------------------------------*/
@@ -731,266 +751,8 @@
     setTimeout(function () { shower.remove(); }, WritingLog.CONFETTI_MS + 200);
   }
 
-  // The chain calendar (slice K2): the month shown, from this month when it opens.
-  var chainMonth = { year: 0, month: 0 };
-
-  /** The calendar's two ways in, the count popover and the Tools menu, shown only with it turned on. */
-  function renderChainEntryPoints() {
-    ['chainCalendarBtn', 'menuChainCalendar'].forEach(function (id) {
-      if (el(id)) el(id).classList.toggle('wo-hidden', !state.settings.chainCalendar);
-    });
-  }
-
-  function openChainCalendar(trigger) {
-    var now = new Date();
-    chainMonth = { year: now.getFullYear(), month: now.getMonth() };
-    closeAllPopoversExcept(null);
-    // Days logged before each day kept its goal take today's, once (the owner's choice, issue #26).
-    loadWritingLog();
-    var stamped = WritingLog.stampGoals(state.writingLog, state.settings.dailyGoal);
-    if (stamped !== state.writingLog) {
-      state.writingLog = stamped;
-      saveWritingLog();
-    }
-    renderChainCalendar();
-    openAccessibleModal('chainModal', trigger);
-  }
-
-  function moveChainMonth(delta) {
-    chainMonth = WritingChain.shiftMonth(chainMonth.year, chainMonth.month, delta);
-    renderChainCalendar();
-  }
-
-  function chainHeadRow() {
-    var row = document.createElement('tr');
-    WritingChain.WEEKDAYS.forEach(function (d) {
-      var th = document.createElement('th');
-      th.scope = 'col';
-      th.textContent = d.short;
-      th.title = d.name;
-      row.appendChild(th);
-    });
-    return row;
-  }
-
-  /** One day of the grid: its number, its mark, whether it rested, was frozen or is today, and its milestones. */
-  function chainDayCell(day, h, todayKey, marks, log) {
-    var td = document.createElement('td');
-    var info = h.days[day.key] || { mark: '', rest: false, frozen: false };
-    var dayOfWeek = new Date(day.key + 'T12:00:00').getDay();
-    var rest = info.rest || (!h.days[day.key] && state.settings.chainRestDays.indexOf(dayOfWeek) !== -1);
-    var span = document.createElement('span');
-    span.className = 'wo-chain-day';
-    span.setAttribute('data-day', day.key);
-    span.textContent = String(day.day);
-    span.classList.toggle('wo-chain-outside', !day.inMonth);
-    if (info.mark) span.classList.add('wo-chain-' + info.mark);
-    span.classList.toggle('wo-chain-rest', rest);
-    span.classList.toggle('wo-chain-frozen', info.frozen);
-    span.classList.toggle('wo-chain-today', day.key === todayKey);
-    if (day.key === todayKey) span.setAttribute('aria-current', 'date');
-    var label = WritingChain.describe(day.key, log.days[day.key], { rest: rest, frozen: info.frozen });
-    var milestones = Milestones.describeMarks(marks[day.key], draftTitle);
-    span.classList.toggle('wo-chain-milestone', Boolean(milestones));
-    span.setAttribute('aria-label', milestones ? label + ' ' + milestones : label);
-    span.title = span.getAttribute('aria-label');
-    td.appendChild(span);
-    return td;
-  }
-
-  function renderChainCalendar() {
-    var now = new Date();
-    var log = shownLog();
-    var h = WritingChain.history(log, WritingChain.options(state.settings), now);
-    el('chainSummary').textContent = WritingChain.summary(h);
-    el('chainMonthTitle').textContent = WritingChain.monthTitle(chainMonth.year, chainMonth.month);
-    var grid = el('chainGrid');
-    grid.tHead.replaceChildren(chainHeadRow());
-    var body = grid.tBodies[0];
-    body.replaceChildren();
-    var todayKey = WritingLog.dayKey(now);
-    var marks = state.settings.milestones ? Milestones.marks(log, h) : {};
-    el('chainMilestoneLegend').classList.toggle('wo-hidden', !state.settings.milestones);
-    WritingChain.monthGrid(chainMonth.year, chainMonth.month).forEach(function (week) {
-      var row = document.createElement('tr');
-      week.forEach(function (day) { row.appendChild(chainDayCell(day, h, todayKey, marks, log)); });
-      body.appendChild(row);
-    });
-  }
-
-  function syncChainSettingsFields() {
-    el('settingChainCalendar').checked = state.settings.chainCalendar;
-    document.querySelectorAll('[data-rest-day]').forEach(function (box) {
-      box.checked = state.settings.chainRestDays.indexOf(Number(box.getAttribute('data-rest-day'))) !== -1;
-    });
-    el('settingChainFreezes').value = String(state.settings.chainFreezes);
-    el('settingChainBy').value = state.settings.chainBy;
-    el('settingChainWeekDays').value = String(state.settings.chainWeekDays);
-  }
-
-  /** A change to one of the chain's settings: normalised, saved, and the fields shown as kept. */
-  function changeChainSetting(name, value) {
-    state.settings[name] = value;
-    setChainOptions(WritingChain.options(state.settings));
-    syncChainSettingsFields();
-    saveSettings();
-  }
-
-  function restDaysChecked() {
-    return Array.prototype.filter.call(document.querySelectorAll('[data-rest-day]'), function (box) {
-      return box.checked;
-    }).map(function (box) { return Number(box.getAttribute('data-rest-day')); });
-  }
-
-  function bindChainCalendar() {
-    el('settingChainCalendar').addEventListener('change', function (e) {
-      state.settings.chainCalendar = Boolean(e.target.checked);
-      saveSettings();
-    });
-    document.querySelectorAll('[data-rest-day]').forEach(function (box) {
-      box.addEventListener('change', function () { changeChainSetting('chainRestDays', restDaysChecked()); });
-    });
-    el('settingChainFreezes').addEventListener('change', function (e) { changeChainSetting('chainFreezes', e.target.value); });
-    el('settingChainBy').addEventListener('change', function (e) { changeChainSetting('chainBy', e.target.value); });
-    el('settingChainWeekDays').addEventListener('change', function (e) { changeChainSetting('chainWeekDays', e.target.value); });
-    el('chainCalendarBtn').addEventListener('click', function () { openChainCalendar(el('statsPillBtn')); });
-    el('menuChainCalendar').addEventListener('click', function () { openChainCalendar(el('toolsMenuBtn')); });
-    el('chainPrevBtn').addEventListener('click', function () { moveChainMonth(-1); });
-    el('chainNextBtn').addEventListener('click', function () { moveChainMonth(1); });
-    el('closeChainBtn').addEventListener('click', function () { closeAccessibleModal('chainModal'); });
-  }
-
-  // Sprints (slice K3): a 15, 25 or 45-minute timer with a slim bar, ending in a one-line result logged to the day.
-  var sprintTimer = null;
-
-  /** The sprint's two ways in, the count popover and the Tools menu, shown only with sprints turned on. */
-  function renderSprintEntryPoints() {
-    ['sprintBtn', 'menuSprint'].forEach(function (id) {
-      if (el(id)) el(id).classList.toggle('wo-hidden', !state.settings.sprints);
-    });
-  }
-
-  /** Count what has been typed but not yet saved, so it lands on the right side of a sprint's start or end. */
-  function flushWordsWritten() {
-    var doc = activeDoc();
-    if (doc) noteDraftEdit(doc);
-  }
-
-  function startSprint(minutes) {
-    flushWordsWritten();
-    state.sprint = Sprints.start(minutes, Date.now());
-    clearInterval(sprintTimer);
-    sprintTimer = setInterval(tickSprint, 1000);
-    closeAccessibleModal('sprintModal');
-    renderSprintBar();
-  }
-
-  function tickSprint() {
-    if (!state.sprint) return;
-    if (Sprints.over(state.sprint, Date.now())) endSprint();
-    else renderSprint();
-  }
-
-  /** The sprint over or stopped: its result logged to the day (from a minute on) and shown in one line. */
-  function endSprint() {
-    flushWordsWritten();
-    var sprint = state.sprint;
-    var entry = Sprints.finish(sprint, Date.now());
-    state.sprint = null;
-    clearInterval(sprintTimer);
-    if (entry) {
-      loadWritingLog(); // another window may have written since
-      state.writingLog = WritingLog.addSprint(state.writingLog, entry);
-      saveWritingLog();
-    }
-    state.sprintResult = Sprints.result(entry, sprint.minutes);
-    showToast(state.sprintResult);
-    renderSprint();
-  }
-
-  function renderSprint() {
-    renderSprintBar();
-    renderSprintDialog();
-  }
-
-  /** The slim bar along the bottom of the page: the share of the sprint gone, shown only while one runs. */
-  function renderSprintBar() {
-    var bar = el('sprintBar');
-    bar.classList.toggle('wo-hidden', !state.sprint);
-    if (!state.sprint) return;
-    var now = Date.now();
-    var gone = Sprints.share(state.sprint, now) * 100;
-    bar.setAttribute('aria-valuenow', String(Math.round(gone)));
-    bar.setAttribute('aria-valuetext', Sprints.describeLeft(state.sprint, now));
-    bar.title = 'Sprint: ' + Sprints.clock(Sprints.left(state.sprint, now)) + ' left';
-    el('sprintBarFill').style.width = gone.toFixed(2) + '%';
-  }
-
-  function renderSprintDialog() {
-    var running = Boolean(state.sprint);
-    el('sprintChoices').classList.toggle('wo-hidden', running);
-    el('sprintStopBtn').classList.toggle('wo-hidden', !running);
-    var status = state.sprintResult ? 'Last: ' + state.sprintResult : 'Write for a set time; the words you add are counted.';
-    if (running) status = Sprints.clock(Sprints.left(state.sprint, Date.now())) + ' left · ' + state.sprint.words + (state.sprint.words === 1 ? ' word' : ' words');
-    el('sprintStatus').textContent = status;
-  }
-
-  function openSprintDialog(trigger) {
-    closeAllPopoversExcept(null);
-    flushWordsWritten();
-    renderSprintDialog();
-    openAccessibleModal('sprintModal', trigger);
-  }
-
-  function bindSprints() {
-    el('settingSprints').addEventListener('change', function (e) {
-      state.settings.sprints = Boolean(e.target.checked);
-      saveSettings();
-    });
-    el('sprintBtn').addEventListener('click', function () { openSprintDialog(el('statsPillBtn')); });
-    el('menuSprint').addEventListener('click', function () { openSprintDialog(el('toolsMenuBtn')); });
-    document.querySelectorAll('[data-sprint-minutes]').forEach(function (button) {
-      button.addEventListener('click', function () { startSprint(Number(button.getAttribute('data-sprint-minutes'))); });
-    });
-    el('sprintStopBtn').addEventListener('click', function () {
-      if (state.sprint) endSprint();
-      closeAccessibleModal('sprintModal');
-    });
-    el('closeSprintBtn').addEventListener('click', function () { closeAccessibleModal('sprintModal'); });
-  }
-
-  // The keep-going nudge (slice K3): after a pause in writing the page's edges slowly dim; typing brings them back.
-  var nudgeTimer = null;
-
-  function liftNudge() {
-    clearTimeout(nudgeTimer);
-    el('nudgeEdges').classList.remove('wo-nudge-dim');
-  }
-
-  /** Writing in the page or the source view: the page comes back, and the pause is waited for again. */
-  function noteWriting(e) {
-    var target = e.target;
-    if (!target || !(el('pageView').contains(target) || target.id === 'sourceTextarea')) return;
-    liftNudge();
-    if (!state.settings.nudge) return;
-    nudgeTimer = setTimeout(function () {
-      el('nudgeEdges').classList.add('wo-nudge-dim');
-    }, state.settings.nudgeAfter * 1000);
-  }
-
-  function bindNudge() {
-    document.addEventListener('input', noteWriting, true);
-    el('settingNudge').addEventListener('change', function (e) {
-      state.settings.nudge = Boolean(e.target.checked);
-      if (!state.settings.nudge) liftNudge();
-      saveSettings();
-    });
-    el('settingNudgeAfter').addEventListener('change', function (e) {
-      state.settings.nudgeAfter = Sprints.normalizePause(e.target.value);
-      e.target.value = String(state.settings.nudgeAfter);
-      saveSettings();
-    });
-  }
+  // The Keep-writing place (src/keep-writing-ui.js): the chain calendar, sprints and the nudge.
+  var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
   // Milestones and the weekly recap (slice K4).
 
@@ -1651,10 +1413,7 @@
     document.addEventListener('input', putStarterAwayOnTyping);
   }
 
-  function syncSprintSettingsFields() {
-    el('settingSprints').checked = state.settings.sprints;
-    el('settingNudge').checked = state.settings.nudge;
-    el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
+  function syncHabitSettingsFields() {
     el('settingMilestones').checked = state.settings.milestones;
     el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
     el('settingLeftOff').checked = state.settings.leftOff;
@@ -1949,8 +1708,7 @@
     html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     renderGoalBar();
-    renderChainEntryPoints();
-    renderSprintEntryPoints();
+    keepWriting.renderEntryPoints();
     renderStarterEntryPoints();
     syncOpenDrawersLayout();
 
@@ -15276,8 +15034,8 @@
     el('settingReviewPen').value = state.settings.reviewPen;
     el('settingGoalBar').checked = state.settings.goalBar;
     el('settingGoalConfetti').checked = state.settings.goalConfetti;
-    syncChainSettingsFields();
-    syncSprintSettingsFields();
+    keepWriting.syncSettingsFields();
+    syncHabitSettingsFields();
     syncPhraseSettingsFields();
     fillVoiceSelects();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
@@ -16828,9 +16586,7 @@
       state.settings.goalConfetti = Boolean(e.target.checked);
       saveSettings();
     });
-    bindChainCalendar();
-    bindSprints();
-    bindNudge();
+    keepWriting.bind();
     bindMilestones();
     bindLeftOff();
     bindHandInk();
@@ -18738,7 +18494,7 @@
   function applyGoals(goals) {
     Object.assign(state.settings, GoalsSync.of(goals));
     normalizeGoalSettings();
-    if (!state.settings.nudge) liftNudge();
+    if (!state.settings.nudge) keepWriting.liftNudge();
     forgetLeftOffWhenOff();
     goalsSync.known = GoalsSync.of(state.settings);
     saveSettings();

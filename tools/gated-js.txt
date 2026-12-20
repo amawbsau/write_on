@@ -87,6 +87,7 @@ src/goals-sync.js
 src/history.js
 src/inline-runs.js
 src/jargon.js
+src/keep-writing-ui.js
 src/lab-view.js
 src/ladder.js
 src/latex-bundle.js
