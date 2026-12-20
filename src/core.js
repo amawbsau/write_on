@@ -19,16 +19,6 @@
     return root[name] || require(file);
   }
 
-  /** The offline takes and trims, looked up at call time: they load after core.js, which they require. */
-  function takes() {
-    return sibling('WriteOnOfflineTakes', './offline-takes.js');
-  }
-
-  /** The AI provider adapters, looked up at call time: they load after core.js, which they require. */
-  function ai() {
-    return sibling('WriteOnAiProviders', './ai-providers.js');
-  }
-
   var ID_SEQ = 0;
   function nextId(prefix) {
     ID_SEQ += 1;
@@ -1017,28 +1007,7 @@
     countWords: countWords,
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,
-    buildStoredZip: Bytes.buildStoredZip, // app.js's exports call it here
-    // The offline takes and trims are src/offline-takes.js (stream #187, core-split); app.js still calls
-    // these here, so they forward at call time (offline-takes.js loads after core.js, which it requires).
-    proposeOfflineTrims: function (doc, targetPercent) { return takes().proposeOfflineTrims(doc, targetPercent); },
-    applyTrimToVariant: function (rawVariant, proposal) { return takes().applyTrimToVariant(rawVariant, proposal); },
-    filterDistinctAlternatives: function (candidates, targetText, existingOptions, maxCount) {
-      return takes().filterDistinctAlternatives(candidates, targetText, existingOptions, maxCount);
-    },
-    inferAlternativeLevel: function (targetText, mode) { return takes().inferAlternativeLevel(targetText, mode); },
-    buildAlternativeContext: function (doc, opts) { return takes().buildAlternativeContext(doc, opts); },
-    suggestOfflineAlternatives: function (targetText, contextText, steer, existingOptions) {
-      return takes().suggestOfflineAlternatives(targetText, contextText, steer, existingOptions);
-    },
-    // The AI provider adapters are src/ai-providers.js (stream #187, core-split); app.js and starter-ui.js
-    // still call these here, so they forward at call time (ai-providers.js loads after core.js, which it requires).
-    get PROVIDER_MODEL_PRESETS() { return ai().PROVIDER_MODEL_PRESETS; },
-    normalizeModelAlias: function (provider, rawModel) { return ai().normalizeModelAlias(provider, rawModel); },
-    fetchProviderModels: function (cfg, transportFn) { return ai().fetchProviderModels(cfg, transportFn); },
-    requestAiAlternatives: function (params, transportFn) { return ai().requestAiAlternatives(params, transportFn); },
-    requestAiTrims: function (params, transportFn) { return ai().requestAiTrims(params, transportFn); },
-    requestAiText: function (params, system, user, transportFn) { return ai().requestAiText(params, system, user, transportFn); },
-    requestAiReply: function (params, system, user, transportFn) { return ai().requestAiReply(params, system, user, transportFn); }
+    buildStoredZip: Bytes.buildStoredZip // app.js's exports call it here
   };
 
   root.WriteOnCore = WriteOnCore;

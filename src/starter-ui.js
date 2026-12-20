@@ -9,6 +9,7 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var AiProviders = root.WriteOnAiProviders;
   var Starter = root.WriteOnStarter;
   var LawWeek = root.WriteOnLawWeek;
   var MarketingLaws = root.WriteOnMarketingLaws;
@@ -163,7 +164,7 @@
       renderStarterCards();
       var more = null;
       try {
-        more = Starter.fromAi(await Core.requestAiText({
+        more = Starter.fromAi(await AiProviders.requestAiText({
           provider: state.settings.provider,
           apiKey: app.aiKeyParam(),
           model: state.settings.model,

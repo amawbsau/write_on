@@ -8,6 +8,8 @@
   'use strict';
 
   var Core = globalThis.WriteOnCore;
+  var AiProviders = globalThis.WriteOnAiProviders;
+  var OfflineTakes = globalThis.WriteOnOfflineTakes;
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
@@ -24,7 +26,6 @@
   var SettingsView = globalThis.WriteOnSettingsView;
   var Settings = globalThis.WriteOnSettings;
   var LabView = globalThis.WriteOnLabView;
-  var Consistency = globalThis.WriteOnConsistency;
   var Slips = globalThis.WriteOnSlips;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
@@ -45,7 +46,6 @@
   var Ladder = globalThis.WriteOnLadder;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
-  var Repeats = globalThis.WriteOnRepeats;
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
@@ -299,6 +299,23 @@
     toggleDraftsSidebar: toggleDraftsSidebar,
     renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
     startersKey: STORAGE_STARTERS_KEY,
+    // What the Lab's places (src/lab-ui.js) still use of app.js: the Lab drawer and its finding cards, the
+    // plain paragraphs the checks read, the AI calls, and the page's marks and history.
+    aiAttempt: aiAttempt,
+    aiParams: aiParams,
+    bodyParagraphs: bodyParagraphs,
+    cardButton: cardButton,
+    findBlock: findBlock,
+    labFindingCard: labFindingCard,
+    labWorthALook: labWorthALook,
+    markSessionActivity: markSessionActivity,
+    markShownWords: markShownWords,
+    phraseListIds: phraseListIds,
+    plainParagraphs: plainParagraphs,
+    pushUndoSnapshot: pushUndoSnapshot,
+    renderLabDrawer: renderLabDrawer,
+    renderSingleBlock: renderSingleBlock,
+    showMeButton: showMeButton,
     // What the hosted app's account and sync places still use of app.js: the settings and drafts they
     // touch, and what the hosted app's server places (src/hosted-ui.js) need of it.
     renderSaveStatus: renderSaveStatus,
@@ -801,6 +818,31 @@
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
   var draftSpan = draftsUi.draftSpan;
+
+  // The Lab's places that read the draft (src/lab-ui.js): style guides, Echo Radar, the checks, Show me, the reader's report.
+  var labUi = globalThis.WriteOnLabUi.install(appContext);
+  var focusAndPulseBlock = labUi.focusAndPulseBlock;
+  var applyStyleFindingAsAlt = labUi.applyStyleFindingAsAlt;
+  var applyStyleFindingAsGhost = labUi.applyStyleFindingAsGhost;
+  var refreshStyleReport = labUi.refreshStyleReport;
+  var craftLensReport = labUi.craftLensReport;
+  var toggleStyleGuide = labUi.toggleStyleGuide;
+  var renderStyleGuidesSection = labUi.renderStyleGuidesSection;
+  var runAiStyleReview = labUi.runAiStyleReview;
+  var renderEchoRadarList = labUi.renderEchoRadarList;
+  var consistencyClashes = labUi.consistencyClashes;
+  var likelySlips = labUi.likelySlips;
+  var listedPhrases = labUi.listedPhrases;
+  var claimsFound = labUi.claimsFound;
+  var isHeading = labUi.isHeading;
+  var benefitsFound = labUi.benefitsFound;
+  var usedOftenFound = labUi.usedOftenFound;
+  var showLabFinding = labUi.showLabFinding;
+  var readerItem = labUi.readerItem;
+  var renderReadersReport = labUi.renderReadersReport;
+  var fetchAiReport = labUi.fetchAiReport;
+  var reportToast = labUi.reportToast;
+  var askReadersReport = labUi.askReadersReport;
 
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
@@ -5922,7 +5964,7 @@
 
     var accepted = [];
     if (isBotSource) {
-      accepted = Core.filterDistinctAlternatives(
+      accepted = OfflineTakes.filterDistinctAlternatives(
         newItems,
         currentText,
         existingOpts,
@@ -6436,7 +6478,7 @@
    */
   function suggestOffered(text, existing) {
     var clean = Core.stripMarkdownFormatting(String(text || '').trim());
-    var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+    var offline = clean ? OfflineTakes.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
     return Alternatives.canSuggest(FeedbackOnly.wordingSettings(state.settings), offline);
   }
 
@@ -6456,9 +6498,9 @@
       if (!ctx) return [];
       targetText = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
       existingOptions = ctx.token.options.slice();
-      level = Core.inferAlternativeLevel(targetText, 'inline');
+      level = OfflineTakes.inferAlternativeLevel(targetText, 'inline');
       blockType = ctx.block.type || 'p';
-      surrounding = Core.buildAlternativeContext(doc, {
+      surrounding = OfflineTakes.buildAlternativeContext(doc, {
         blockId: target.blockId,
         mode: 'inline',
         targetText: targetText,
@@ -6474,7 +6516,7 @@
       });
       level = 'paragraph';
       blockType = blk.type || 'p';
-      surrounding = Core.buildAlternativeContext(doc, {
+      surrounding = OfflineTakes.buildAlternativeContext(doc, {
         blockId: target.blockId,
         mode: 'block',
         targetText: targetText
@@ -6519,7 +6561,7 @@
     suggestBtn.textContent = 'Thinking…';
     try {
       var wording = FeedbackOnly.wordingSettings(state.settings);
-      var res = FeedbackOnly.alternatives(await Core.requestAiAlternatives({
+      var res = FeedbackOnly.alternatives(await AiProviders.requestAiAlternatives({
         provider: wording.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
@@ -6532,7 +6574,7 @@
         blockType: blockType,
         steer: steer || ''
       }, aiTransport()), state.settings);
-      var alts = Core.filterDistinctAlternatives(
+      var alts = OfflineTakes.filterDistinctAlternatives(
         res && Array.isArray(res.alternatives) ? res.alternatives : [],
         targetText,
         existingOptions,
@@ -6945,338 +6987,6 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Place 3: The Lab, Style Guides Copy Desk, Lab Guide & Craft Lenses
-   * ------------------------------------------------------------------------*/
-
-  /** A paragraph scrolled to the middle of the page; null when it isn't on the page. */
-  function scrollToBlock(blockId) {
-    var blkEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    if (blkEl && typeof blkEl.scrollIntoView === 'function') blkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return blkEl;
-  }
-
-  function focusAndPulseBlock(blockId) {
-    var blkEl = scrollToBlock(blockId);
-    if (!blkEl) return;
-    blkEl.classList.add('is-pulse');
-    setTimeout(function () {
-      blkEl.classList.remove('is-pulse');
-    }, 1100);
-  }
-
-  function replaceFirstPhraseWithAlt(rawVariant, phrase, suggestion) {
-    if (!rawVariant || !phrase || !suggestion) return { applied: false, text: rawVariant };
-    var tokens = Core.parseInlineTokens(rawVariant);
-    for (var i = 0; i < tokens.length; i += 1) {
-      if (tokens[i].kind !== 'text') continue;
-      var val = tokens[i].value || '';
-      var idx = val.indexOf(phrase);
-      if (idx === -1) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
-      if (idx !== -1) {
-        var matched = val.slice(idx, idx + phrase.length);
-        var rep = suggestion;
-        if (/^[A-Z]/.test(matched) && /^[a-z]/.test(rep)) {
-          rep = rep.charAt(0).toUpperCase() + rep.slice(1);
-        }
-        var replacementTokens = [];
-        var before = val.slice(0, idx);
-        var after = val.slice(idx + phrase.length);
-        if (before) replacementTokens.push({ kind: 'text', value: before });
-        replacementTokens.push({ kind: 'alt', options: [matched, rep], active: 1 });
-        if (after) replacementTokens.push({ kind: 'text', value: after });
-        tokens.splice.apply(tokens, [i, 1].concat(replacementTokens));
-        if (Guides.syncArticlesInTokens) tokens = Guides.syncArticlesInTokens(tokens).tokens;
-        return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
-      }
-    }
-    return { applied: false, text: rawVariant };
-  }
-
-  function applyStyleFindingAsAlt(blockId, phrase, suggestion) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk || !phrase || !suggestion) return false;
-    var res = replaceFirstPhraseWithAlt(blk.variants[blk.activeVariant], phrase, suggestion);
-    if (!res.applied) return false;
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = res.text;
-    state.styleReport = null;
-    recordHistorySnapshot('Stacked style suggestion as Alt');
-    renderSingleBlock(blockId);
-    if (state.labOpen) renderLabDrawer();
-    saveToStorage();
-    if (Audio) Audio.playTick(1);
-    showToast('Stacked "' + suggestion + '" as a take');
-    return true;
-  }
-
-  function applyStyleFindingAsGhost(blockId, phrase) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk || !phrase) return false;
-    var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: phrase, replacement: '' });
-    if (!res.applied) return false;
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = res.text;
-    state.styleReport = null;
-    markSessionActivity(blockId, 'ghosted');
-    recordHistorySnapshot('Ghosted style flag');
-    renderSingleBlock(blockId);
-    if (state.labOpen) renderLabDrawer();
-    saveToStorage();
-    if (Audio) Audio.playSweep();
-    showToast('Ghosted flagged phrase');
-    return true;
-  }
-
-  /**
-   * The style guides' report on this draft as it is now: made again whenever the draft, the take
-   * shown, the ghosting or the guides change, so the Lab never shows another draft's findings.
-   * An AI review stands only while the draft it read is unchanged.
-   */
-  function refreshStyleReport(doc) {
-    var ids = state.activeStyleGuides || [];
-    if (!doc || !ids.length || !Guides.analyzeStyleGuides) {
-      state.styleReport = null;
-      return null;
-    }
-    var key = LabView.draftKey(doc, ids);
-    if (!state.styleReport || state.styleReport.draftKey !== key) {
-      state.styleReport = Guides.analyzeStyleGuides(doc, ids);
-      state.styleReport.draftKey = key;
-    }
-    return state.styleReport;
-  }
-
-  /** A craft lens's report on this draft as it is now, made once per change of the draft. */
-  var lensReports = { key: null, reports: {} };
-  function craftLensReport(name, doc, make) {
-    var key = LabView.draftKey(doc, []);
-    if (lensReports.key !== key) lensReports = { key: key, reports: {} };
-    if (!lensReports.reports[name]) lensReports.reports[name] = make();
-    return lensReports.reports[name];
-  }
-
-  function toggleStyleGuide(guideId, force) {
-    var list = Array.isArray(state.activeStyleGuides) ? state.activeStyleGuides.slice() : [];
-    var idx = list.indexOf(guideId);
-    var shouldEnable = typeof force === 'boolean' ? force : idx === -1;
-    if (shouldEnable && idx === -1) list.push(guideId);
-    else if (!shouldEnable && idx !== -1) list.splice(idx, 1);
-    state.activeStyleGuides = list;
-    state.styleReport = null;
-    if (state.labOpen) renderStyleGuidesSection();
-    renderPageBlocks();
-    return state.activeStyleGuides;
-  }
-
-  function renderStyleGuidesSection() {
-    var doc = activeDoc();
-    if (!doc) return;
-    var activeIds = state.activeStyleGuides || [];
-
-    var chips = document.querySelectorAll('.js-style-guide-chip');
-    for (var i = 0; i < chips.length; i += 1) {
-      var gid = chips[i].getAttribute('data-guide');
-      chips[i].classList.toggle('is-active', activeIds.indexOf(gid) !== -1);
-    }
-
-    var report = refreshStyleReport(doc) || { scorecard: {}, findings: [] };
-    var scoreEl = el('styleScorecardGrid');
-    var listEl = el('styleFindingsList');
-    if (!scoreEl || !listEl) return;
-
-    scoreEl.innerHTML = '';
-    var sc = report.scorecard || {};
-    [
-      { label: 'Flags', val: sc.flags || 0 },
-      { label: 'Passive verbs', val: sc.passive || 0 },
-      { label: 'Words you could cut', val: sc.wordsToCut || 0 }
-    ].forEach(function (item) {
-      var chip = document.createElement('span');
-      chip.className = 'wo-count-chip';
-      chip.textContent = item.label + ': ' + item.val;
-      scoreEl.appendChild(chip);
-    });
-
-    listEl.innerHTML = '';
-    var shown = labWorthALook().filter(function (f) { return f.lens === 'style'; });
-    if (!shown.length) {
-      var msg = document.createElement('div');
-      msg.className = 'wo-empty-state';
-      msg.textContent = activeIds.length
-        ? 'Nothing from the style guides that the Lab hasn’t said already.'
-        : 'Select one or more Style Guides above (Orwell, Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway).';
-      listEl.appendChild(msg);
-      return;
-    }
-    shown.forEach(function (f) {
-      listEl.appendChild(labFindingCard(f));
-    });
-  }
-
-  async function runAiStyleReview() {
-    var doc = activeDoc();
-    if (!doc || !Guides.requestAiStyleReview) return null;
-    var btn = el('aiStyleReviewBtn');
-    var prev = btn ? btn.textContent : '';
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Reviewing…';
-    }
-    try {
-      var res = FeedbackOnly.styleReview(await Guides.requestAiStyleReview({
-        provider: state.settings.provider,
-        apiKey: aiKeyParam(),
-        model: state.settings.model,
-        baseUrl: state.settings.baseUrl,
-        azure: aiAzure(),
-        blocks: doc.blocks,
-        guideIds: state.activeStyleGuides
-      }, aiTransport()), state.settings);
-      res.draftKey = LabView.draftKey(doc, state.activeStyleGuides);
-      state.styleReport = res;
-      renderStyleGuidesSection();
-      renderPageBlocks();
-      showToast(['Editorial Desk refreshed (' + (res.source || 'offline') + ')', FeedbackOnly.droppedNote(res.dropped)].filter(Boolean).join('. '));
-      return res;
-    } catch (err) {
-      showToast(err && err.message ? err.message : 'AI style review failed');
-      return null;
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = prev || 'Deepen w/ AI';
-      }
-    }
-  }
-
-  function renderEchoRadarList() {
-    var listEl = el('echoRadarList');
-    if (!listEl) return;
-    listEl.innerHTML = '';
-
-    if (el('craftCadenceToggle')) el('craftCadenceToggle').checked = Boolean(state.craftCadence);
-    if (el('craftAbstractToggle')) el('craftAbstractToggle').checked = Boolean(state.craftAbstract);
-    if (el('craftEchoToggle')) el('craftEchoToggle').checked = Boolean(state.craftEcho);
-    el('craftRepeatsToggle').checked = Boolean(state.craftRepeats);
-    if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
-    if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
-
-    if (!state.craftEcho || !Guides.analyzeEchoRadar) return;
-    var echoes = Guides.analyzeEchoRadar(activeDoc(), 60);
-    state.echoReport = echoes;
-
-    if (echoes.length === 0) {
-      var clean = document.createElement('div');
-      clean.className = 'wo-empty-state';
-      clean.textContent = 'Echo Radar clear — no unintentional repeated words within 60 words.';
-      listEl.appendChild(clean);
-      return;
-    }
-
-    echoes.slice(0, 8).forEach(function (ec) {
-      var card = document.createElement('div');
-      card.className = 'wo-card wo-finding-card';
-
-      var badge = document.createElement('span');
-      badge.className = 'wo-finding-kind';
-      badge.textContent = 'Echo · ' + ec.distanceWords + 'w apart';
-
-      var msg = document.createElement('p');
-      msg.className = 'wo-card-text';
-      msg.textContent = '"' + ec.word + '" repeats nearby.';
-
-      var acts = document.createElement('div');
-      acts.className = 'wo-card-actions';
-      // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
-      (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-        acts.appendChild(cardButton('+ Take: ' + syn, function () {
-          applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
-        }));
-      });
-      acts.appendChild(showMeButton('Show me', function () {
-        showLabFinding({ kind: 'nearEcho', matches: [ec.word], blockId: ec.secondBlockId, alsoIn: [ec.firstBlockId] });
-      }));
-
-      card.addEventListener('click', function () {
-        focusAndPulseBlock(ec.secondBlockId);
-      });
-      card.appendChild(badge);
-      card.appendChild(msg);
-      card.appendChild(acts);
-      listEl.appendChild(card);
-    });
-  }
-
-  /**
-   * Where the draft disagrees with itself (src/consistency.js, writing help item 2a): its shown,
-   * unghosted paragraphs as plain text, quotations left out of the words it counts.
-   */
-  function consistencyClashes(doc) {
-    return Consistency.clashes(plainParagraphs(doc), Quotes.withoutQuotes);
-  }
-
-  /** The likely slips (src/slips.js, writing help item 2b), asked of the same plain paragraphs. */
-  function likelySlips(doc) {
-    return Slips.slips(plainParagraphs(doc), Quotes.withoutQuotes);
-  }
-
-  /**
-   * The phrase lists' findings (src/phrase-lists.js, writing help item 4a), asked of the same
-   * plain paragraphs, with the author's watch list and "never check" (src/watch-list.js, item 4b).
-   */
-  function listedPhrases(doc) {
-    var opts = WatchList.options(state.settings, phraseListIds());
-    opts.unquote = Quotes.withoutQuotes;
-    return PhraseLists.find(plainParagraphs(doc), opts);
-  }
-
-  /**
-   * The claims that need proof (src/claims.js, issue #42 CM2), asked of the same plain paragraphs,
-   * less those the author ticked as backed in this draft.
-   */
-  function claimsFound(doc) {
-    return Claims.find(plainParagraphs(doc), { unquote: Quotes.withoutQuotes, backed: doc.meta.backedClaims });
-  }
-
-  function isHeading(b) {
-    return /^h[1-6]$/.test(b.type);
-  }
-
-  /**
-   * The specs and features with no "so what" (src/marketing-checks.js, issue #42 CM3), asked of
-   * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
-   */
-  function benefitsFound(doc) {
-    return Marketing.benefits(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-  }
-
-  /**
-   * The words and phrases used often across the draft (src/repeats.js, writing help item 6), asked
-   * of the paragraphs less the headings, without the author's "never check" phrases.
-   */
-  function usedOftenFound(doc) {
-    return Repeats.find(bodyParagraphs(doc), {
-      unquote: Quotes.withoutQuotes, skip: WatchList.stored(state.settings.phraseNeverCheck)
-    }).items;
-  }
-
-  /**
-   * Show me: a finding's paragraph, or for one in several (used often), the next of them each time.
-   * A finding about repeated words marks the words (slice U8); any other pulses the paragraph.
-   */
-  function showLabFinding(f) {
-    var target = f.blockId;
-    if (f.blockIds) {
-      target = Repeats.nextPlace(f, state.usedOftenShown[f.key]);
-      state.usedOftenShown[f.key] = target;
-    }
-    if (markShownWords(f, target)) scrollToBlock(target);
-    else focusAndPulseBlock(target);
-  }
-
-  /* --------------------------------------------------------------------------
    * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
    * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
    * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
@@ -7684,7 +7394,7 @@
     if (!blk) return;
     pushUndoSnapshot();
     f.matches.forEach(function (word) {
-      var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
+      var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
       if (res.applied) blk.variants[blk.activeVariant] = res.text;
     });
     markSessionActivity(blk.id, 'ghosted');
@@ -7886,107 +7596,6 @@
   }
 
   /* --------------------------------------------------------------------------
-   * The reader's report (writing help item 12; logic in src/readers-report.js): the author's AI
-   * provider says what the draft is saying and comments on up to five phrases it quotes. It is
-   * sent only when asked, the active draft's shown words only, as AI trims are; the answer is
-   * kept for this session only, never stored. Comments are found again in the draft each time
-   * they're shown, so one whose words were edited away goes.
-   * ------------------------------------------------------------------------*/
-
-  function readerItem(c) {
-    var row = document.createElement('li');
-    row.className = 'wo-reader-item';
-    row.setAttribute('data-reader-key', c.key);
-    var quote = document.createElement('q');
-    quote.className = 'wo-reader-quote';
-    quote.textContent = c.quote;
-    var said = document.createElement('p');
-    said.className = 'wo-reader-comment';
-    said.textContent = c.comment;
-    var show = showMeButton('Show me “' + c.quote + '”', function () { showLabFinding(c); });
-    row.appendChild(quote);
-    row.appendChild(said);
-    row.appendChild(show);
-    return row;
-  }
-
-  function readerGoneNote(gone) {
-    if (!gone) return '';
-    return gone + (gone === 1 ? ' comment no longer matches' : ' comments no longer match') + ' the draft: its words have changed.';
-  }
-
-  /** The active draft's report, its comments found again in the draft as it is now. */
-  function renderReadersReport() {
-    var doc = activeDoc();
-    var report = state.readerReport;
-    var mine = Boolean(doc && report && report.docId === doc.id);
-    el('readerReportBtn').disabled = state.readerAsking;
-    el('readerReportBody').classList.toggle('wo-hidden', !mine);
-    var list = el('readerReportList');
-    list.innerHTML = '';
-    if (!mine) return;
-    var placed = ReadersReport.place(report.comments, plainParagraphs(doc));
-    el('readerReportSaying').textContent = report.saying;
-    placed.comments.forEach(function (c) { list.appendChild(readerItem(c)); });
-    el('readerReportStatus').textContent = readerGoneNote(placed.gone);
-  }
-
-  function readerStatus(text) {
-    el('readerReportStatus').textContent = text;
-  }
-
-  /*
-   * A report's reply may hold the model's thinking before its answer (a current Claude model thinks
-   * when the request leaves `thinking` out, and the thinking counts against the limit): 8,000 tokens
-   * leaves room for both on a long draft (WH12c, the owner's decision of 14 December 2026; WH12b's
-   * 4,000 could run short, and 1,500 cut reports off).
-   */
-  var REPORT_TOKENS = 8000;
-
-  /**
-   * The provider's report for `prompt`, read as a reader's report is: pinned, wording cut. As
-   * { report, why }: no report, and why, when the reply can't be read (cut off, no text, not one).
-   */
-  async function fetchAiReport(prompt, paragraphs) {
-    var reply = await Core.requestAiReply(aiParams(REPORT_TOKENS), prompt.system, prompt.user, aiTransport());
-    var read = ReadersReport.read(reply);
-    if (!read.body) return { report: null, why: read.why };
-    var clean = FeedbackOnly.report(read.body);
-    var report = ReadersReport.pin(clean, paragraphs);
-    report.wordingCut += clean.dropped;
-    return { report: report, why: '' };
-  }
-
-  /** The toast after asking for a report: why it failed, or `note` on the report that came. */
-  function reportToast(got, note) {
-    if (got.failed) return 'The AI didn’t answer (' + got.failed + '): the report is as it was';
-    if (got.value.why) return got.value.why + ': the report is as it was. Try again';
-    return note(got.value.report);
-  }
-
-  /** Ask the author's AI provider for a reader's report on the active draft. */
-  async function askReadersReport() {
-    var doc = activeDoc();
-    if (!doc || state.readerAsking) return null;
-    if (!aiReady()) {
-      readerStatus('Choose an AI provider and its key in Settings, AI: the report comes from your provider.');
-      return null;
-    }
-    state.readerAsking = true;
-    renderReadersReport();
-    readerStatus('Asking your AI provider…');
-    var paragraphs = plainParagraphs(doc);
-    var got = await aiAttempt(function () { return fetchAiReport(ReadersReport.prompts(paragraphs), paragraphs); });
-    var report = got.value && got.value.report;
-    state.readerAsking = false;
-    if (report) state.readerReport = { docId: doc.id, saying: report.saying, comments: report.comments };
-    readerStatus('');
-    renderReadersReport();
-    showToast(reportToast(got, ReadersReport.note));
-    return report || null;
-  }
-
-  /* --------------------------------------------------------------------------
    * AI-key options (issue #42, CM11; src/ai-options.js): more headline takes, a sceptic's
    * objections and the brief's reader. Each is sent only when the author asks, only while the
    * draft has the checks on and an AI provider is set up; the draft's shown words and its brief
@@ -8093,7 +7702,7 @@
     renderWorkshop();
     el('ideasAiTakesStatus').textContent = 'Asking your AI provider…';
     var got = await aiAttempt(async function () {
-      return AiOptions.headlines(await Core.requestAiText(aiParams(600), prompt.system, prompt.user, aiTransport()),
+      return AiOptions.headlines(await AiProviders.requestAiText(aiParams(600), prompt.system, prompt.user, aiTransport()),
         existing, FeedbackOnly.isOn(state.settings));
     });
     var res = got.value;
@@ -9500,7 +9109,7 @@
       return [];
     }
     try {
-      var res = FeedbackOnly.trims(await Core.requestAiTrims({
+      var res = FeedbackOnly.trims(await AiProviders.requestAiTrims({
         provider: state.settings.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
@@ -9519,7 +9128,7 @@
       }
       return state.trimProposals;
     } catch (err) {
-      state.trimProposals = Core.proposeOfflineTrims(doc, pct);
+      state.trimProposals = OfflineTakes.proposeOfflineTrims(doc, pct);
       renderTrimProposals();
       showToast('Using offline trim rules (' + (err.message || 'error') + ')');
       if (openWalkthrough && state.trimProposals.length > 0 && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) {
@@ -9543,7 +9152,7 @@
     if (!blk) return false;
     if (!batch) pushUndoSnapshot();
 
-    var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], prop);
+    var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], prop);
     if (res.applied) {
       blk.variants[blk.activeVariant] = res.text;
       markSessionActivity(blk.id, 'ghosted');
@@ -13717,7 +13326,7 @@
 
     var list =
       (state.fetchedModels && state.fetchedModels[provider]) ||
-      (Core.PROVIDER_MODEL_PRESETS && Core.PROVIDER_MODEL_PRESETS[provider]) ||
+      (AiProviders.PROVIDER_MODEL_PRESETS && AiProviders.PROVIDER_MODEL_PRESETS[provider]) ||
       [];
 
     list.forEach(function (m) {
@@ -13733,7 +13342,7 @@
     selectEl.appendChild(customOpt);
 
     var rawModel = (state.settings.model || '').trim();
-    var normalized = Core.normalizeModelAlias ? Core.normalizeModelAlias(provider, rawModel) : rawModel;
+    var normalized = AiProviders.normalizeModelAlias ? AiProviders.normalizeModelAlias(provider, rawModel) : rawModel;
     var matched = list.some(function (m) {
       return m.id === rawModel || m.id === normalized;
     });
@@ -15451,7 +15060,7 @@
       st.textContent = 'Loading models…';
       el('loadModelsBtn').disabled = true;
       try {
-        var models = await Core.fetchProviderModels({
+        var models = await AiProviders.fetchProviderModels({
           provider: prov,
           apiKey: aiKeyParam(),
           baseUrl: state.settings.baseUrl,
@@ -15489,7 +15098,7 @@
       var st = el('testAiStatus');
       st.textContent = 'Testing…';
       try {
-        var r = await Core.requestAiAlternatives({
+        var r = await AiProviders.requestAiAlternatives({
           provider: state.settings.provider,
           apiKey: aiKeyParam(),
           model: state.settings.model,
