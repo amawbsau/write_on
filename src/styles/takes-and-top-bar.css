@@ -1,0 +1,512 @@
+/* ==========================================================================
+ * Slice U11a (issue #21; the owner's iPad feedback of 13 December): the takes popover and the
+ * top bar.
+ * ========================================================================*/
+
+/* File and Publish… are quiet like Tools; Publish… in the accent's ink, with no fill (2A). */
+.wo-topbar .wo-btn-publish,
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn-publish {
+  color: var(--wo-accent-ink, var(--wo-accent));
+  border-color: transparent;
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-topbar .wo-btn-publish:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-accent-ink, var(--wo-accent));
+  }
+}
+
+/* No heading or pager: × sits at the end of the tabs' row (5A). */
+.wo-alt-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--wo-border);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.wo-alt-tabs-row .wo-alt-scope-tabs {
+  flex: 1;
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tabs-row {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+/* A paragraph's take reads as it will print (1A). */
+.wo-alt-read-key {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-take {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-alt-read {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-alt-read-choice {
+  text-decoration: underline dotted var(--wo-accent);
+  text-underline-offset: 3px;
+}
+
+mark.wo-alt-diff {
+  color: inherit;
+  background: var(--wo-accent-wash);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+del.wo-alt-cut {
+  color: var(--wo-ink-soft);
+  text-decoration-color: var(--wo-accent);
+}
+
+.wo-alt-edit-btn {
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--wo-accent-ink, var(--wo-accent));
+  cursor: pointer;
+}
+
+.wo-alt-one-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+
+.wo-alt-one-version p,
+.wo-alt-para-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-para-hint {
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
+/* The Sentence tab's offer: nothing to add to or keep until there is a second version. */
+.wo-alt-popover.is-offer .wo-alt-add-form,
+.wo-alt-popover.is-offer .wo-alt-foot,
+.wo-alt-popover.is-offer #altKeys {
+  display: none;
+}
+
+/* More's items in plain words, each with its note; the menu opens in place under the foot's
+ * buttons, inside the popover, so it never covers Add (5B1). */
+.wo-alt-foot .wo-alt-more {
+  display: contents;
+}
+
+.wo-alt-foot .wo-alt-more-menu {
+  position: static;
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 2px 0 0;
+  box-shadow: none;
+}
+
+.wo-menu-item.wo-menu-item-noted {
+  display: grid;
+  gap: 2px;
+  white-space: normal;
+  text-align: left;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.wo-menu-note {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--wo-ink-soft);
+}
+
+/* The word on the page keeps its longest take's width while the popover is open (5C1). */
+.wo-alt.is-held {
+  display: inline-block;
+  text-indent: 0;
+}
+
+/* ⌘↩ drawn as text, never as an emoji keycap (4A). */
+kbd {
+  font-variant-emoji: text;
+}
+
+/* The light theme's add box: one ring, the accent border, not the accent and the outline. */
+.wo-alt-add-form input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The popover stays inside the window at 820 px tall: the takes scroll, the foot stays. */
+.wo-alt-popover {
+  max-height: calc(100vh - 16px);
+  display: flex;
+  flex-direction: column;
+}
+
+.wo-alt-popover.wo-hidden {
+  display: none;
+}
+
+.wo-alt-popover .wo-alt-options {
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+/* Midnight blue at 1180: the takes sidebar lies over the window's left; while it is open the
+ * page centres in the room right of it, as the Lab's does (U9), so no line starts under it. From
+ * 1366 px the 780 px column already starts clear of the 280 px sidebar, and stays put. */
+@media (min-width: 961px) and (max-width: 1365px) {
+  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-page-scroll {
+    padding-left: calc(var(--wo-mid-sidebar) + 28px);
+  }
+}
+
+.wo-key-return {
+  width: 0.85em;
+  height: 0.85em;
+  vertical-align: -0.1em;
+}
+
+/* "Skip to the page" (DR6): the first tab stop, above the top bar's left end only while it has the
+ * focus; out of sight, not out of the tab order, the rest of the time. */
+.wo-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  transform: translateY(calc(-100% - 16px));
+}
+
+.wo-skip-link:focus {
+  transform: none;
+}
+
+/* Read aloud, not shown. */
+.wo-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Midnight blue's handwritten headings are larger (the owner's decision of 13 December): the
+ * sidebars' headings 28 px, the takes' tabs 24 px with 10 px between them (at 28 px "Paragraph"
+ * is clipped at the 280 px sidebar's edge). Overflow's heading keeps its line height, so its
+ * cards stay where they are. */
+html[data-theme="jason-midnight"] .wo-drawer-header h2 {
+  font-size: 28px;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tab,
+html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
+  font-size: 24px;
+}
+
+/* U14: "Library" at 28 px is wider than "Drafts" was; the Library's header keeps + New, + Folder
+ * and × inside the 280 px sidebar with tighter gaps and side padding (touch keeps DR9's targets). */
+html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+  gap: 4px;
+}
+
+html[data-theme="jason-midnight"] .wo-drafts-head-actions {
+  gap: 2px;
+}
+
+html[data-theme="jason-midnight"] .wo-drafts-head-actions .wo-btn {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+/* U15 (the owner's decision of 15 December): "+ New" sat hard against the handwritten "Library".
+ * Where the sidebar is 280 px (from 961 px) the heading, 12 px, + New, + Folder and × don't fit one
+ * row, by touch least of all, so × stays at the heading's row's end and + New and + Folder go on a
+ * row of their own under the heading. Under 961 px the sidebar is 300 px and they fit one row with
+ * 12 px or more to spare. */
+html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+  column-gap: 12px;
+}
+
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: start;
+    column-gap: 2px;
+    row-gap: 12px;
+  }
+
+  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+
+  html[data-theme="jason-midnight"] .wo-drafts-head-actions {
+    display: contents;
+  }
+
+  html[data-theme="jason-midnight"] #closeDraftsBtn {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  html[data-theme="jason-midnight"] #newDraftBtn,
+  html[data-theme="jason-midnight"] #newFolderBtn {
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+
+/* U15: in focus mode the count line starts after a sidebar open on the left, 24 px in from its
+ * edge as it is from the window's, never over its heading: the Library at every width from 641 px,
+ * and a word's takes where they are a sidebar (961 px and up). Overflow and the Lab open on the
+ * right. (The HUD's left padding is 16 px and the line's margin 8 px.) */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line,
+  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-min-line {
+    margin-left: calc(var(--wo-mid-sidebar) + 8px);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 960px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line {
+    margin-left: 308px;
+  }
+}
+
+/* U16: the same rule for the foot and the dock. With a sidebar open on the left, the foot's icons
+ * (save, open, LinkedIn) start 22.5 px in from its edge, as they do from the window's. With
+ * Overflow or the Lab open on the right, the XYZ box and the keyboard stand 22.5 px in from its
+ * edge. Below 961 px, where the page doesn't narrow beside a sidebar, the dock's Library moves left
+ * with them, and LAB centres in the room either sidebar leaves. */
+@media (min-width: 961px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-mid-foot,
+  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-mid-foot {
+    left: calc(var(--wo-mid-sidebar) + 22.5px);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 960px) {
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-mid-foot {
+    left: 322.5px;
+  }
+
+  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-dock #minLabBtn {
+    left: calc(50% + 150px);
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock {
+    padding-right: calc(var(--wo-mid-sidebar) + 46px);
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minLabBtn,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minLabBtn {
+    left: calc(50% - var(--wo-mid-sidebar) / 2);
+  }
+}
+
+@media (min-width: 641px) {
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minOverflowBtn,
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minPaletteBtn,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minOverflowBtn,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minPaletteBtn {
+    right: calc(var(--wo-mid-sidebar) + 22.5px);
+  }
+}
+
+/* U17: the same rule for the top row. The view dots and M↓ (68 px wide) keep 24 px clear of
+ * "Leave focus ×" (whose left edge is 164.5 px in from the right), so on an iPad upright they move
+ * left of it rather than under it. With Overflow or the Lab open, "Leave focus ×" moves in by the
+ * sidebar's width, staying left of the keyboard as it does without one, and the dots and M↓ with
+ * it; in the desktop app, where the window controls hold the row's end in flow, the row's margin
+ * does the same below 961 px (from 961 px the page narrows beside the sidebar). */
+@media (min-width: 641px) {
+  html[data-theme="jason-midnight"] .wo-mid-views {
+    left: min(740px, calc(100vw - 256.5px));
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-mid-views,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-mid-views {
+    left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 256.5px));
+  }
+
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+    right: calc(var(--wo-mid-sidebar) + 60px);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 960px) {
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right {
+    margin-right: calc(var(--wo-mid-sidebar) + 46px);
+  }
+}
+
+html[data-theme="jason-midnight"] .wo-alt-tab {
+  margin-right: 10px;
+}
+
+/* The larger tabs stay level with the title: their row starts 3.5 px higher. */
+html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
+  margin-top: 3px;
+  margin-bottom: 12px;
+}
+
+/* Overflow's heading sits on a line of its own: kept at the 19 px it had at 20 px, so the cards
+ * under it don't move. */
+html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header > div {
+  height: 19px;
+}
+
+/* Focus mode on a phone in Midnight blue (the owner's decision of 13 December): the keyboard icon
+ * beside "Leave focus ×", their middles level and their 44 px targets apart; the foot's icons on a
+ * band of the page's own colour, so the text passes under them rather than through them. */
+html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
+  top: 32.25px;
+  transform: translateY(-50%);
+}
+
+@media (pointer: coarse) and (max-width: 640px) {
+  html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+    right: 72px;
+  }
+}
+
+/* U18 (the owner's decision of 15 December, option B): on a phone the view dots and M↓ join the
+ * top row between the count and the leave button, their middles level with it, each a 44 px
+ * target; centred in the room between the count's 60 px and "Leave ×" (about 136 px in from the
+ * right), at 360 px wide too. To fit, the count reads "162 w" (its title and accessible name the
+ * full count) and "Leave focus ×" reads "Leave ×" (its accessible name unchanged). */
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"] .wo-mid-views {
+    top: 32.25px;
+    left: calc(50vw - 82px);
+    gap: 0;
+    transform: translateY(-50%);
+  }
+
+  html[data-theme="jason-midnight"] .wo-mid-views .wo-mid-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  html[data-theme="jason-midnight"] #minCountText {
+    font-size: 0;
+  }
+
+  html[data-theme="jason-midnight"] #minCountText::after {
+    content: attr(data-short);
+    font-size: 12px;
+  }
+
+  html[data-theme="jason-midnight"] .wo-min-leave-word {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"] .wo-min-hud::after {
+    content: '';
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 72px;
+    background: var(--wo-bg);
+    z-index: -1;
+    pointer-events: none;
+  }
+}
+
+/* Midnight blue's quiet top-bar buttons (File, Tools and the rest) in the lighter muted ink that
+ * Settings uses, at 6:1 rather than 3.8:1 (slice U11a). */
+html[data-theme="jason-midnight"] .wo-topbar .wo-btn:not(.wo-btn-publish) {
+  color: var(--wo-ink-muted);
+}
+
+/* A paragraph's take, read or being edited, runs the row's width as U7's textarea did; Edit sits
+ * on the line under it, at the end, beside who wrote it (slice U11a). */
+.wo-alt-option-row.is-multiline .wo-alt-take {
+  grid-column: 2 / 4;
+}
+
+.wo-alt-option-row.is-multiline > .wo-alt-read {
+  grid-column: 1 / 4;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-edit-btn {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+}
+
+.wo-alt-option-row.is-editing .wo-alt-edit-btn {
+  visibility: hidden;
+}
+
+.wo-alt-take .wo-alt-option-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Midnight blue: Edit shows, as × does, only while the take is focused or pointed at; tapping the
+ * take's text opens it too (slice U11a). */
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-edit-btn {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .wo-alt-edit-btn {
+  display: inline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:hover .wo-alt-edit-btn {
+    display: inline;
+  }
+}

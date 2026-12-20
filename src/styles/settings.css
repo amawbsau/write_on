@@ -1,0 +1,516 @@
+/* Settings Modal */
+.wo-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 19, 17, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 16px;
+}
+
+.wo-modal {
+  width: 500px;
+  max-width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 12px;
+  box-shadow: var(--wo-shadow-lg);
+}
+
+/* Command palette (Ctrl+K): one input over the page, grouped results, the keys at its foot. */
+.wo-palette-backdrop {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.wo-palette {
+  width: 560px;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wo-palette-input {
+  border: 0;
+  border-bottom: 1px solid var(--wo-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  padding: 14px 16px;
+  min-height: 44px;
+}
+
+.wo-palette-list {
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.wo-palette-group-label {
+  padding: 8px 16px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wo-ink-soft);
+}
+
+.wo-palette-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.wo-palette-item.is-selected {
+  background: var(--wo-chrome);
+  box-shadow: inset 3px 0 0 var(--wo-accent);
+}
+
+.wo-palette-label {
+  flex: 1 1 auto;
+}
+
+.wo-palette-hint,
+.wo-palette-item kbd,
+.wo-palette-foot,
+.wo-palette-empty {
+  font-size: 12px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-palette-item kbd,
+.wo-palette-foot kbd {
+  font-family: var(--wo-font-sans);
+}
+
+.wo-palette-empty {
+  padding: 12px 16px;
+}
+
+.wo-palette-foot {
+  border-top: 1px solid var(--wo-border);
+  padding: 8px 16px;
+}
+
+@media (max-width: 600px) {
+  .wo-palette-backdrop {
+    padding-top: 16px;
+  }
+
+  .wo-palette-item {
+    min-height: 44px;
+  }
+}
+
+.wo-modal-head,
+.wo-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-modal-foot {
+  border-bottom: none;
+  border-top: 1px solid var(--wo-border);
+  justify-content: flex-end;  gap: 8px;
+}
+
+.wo-modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.wo-modal-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.wo-settings-group h3 {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wo-ink-muted);
+}
+
+.wo-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.wo-setting-row label {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.wo-setting-row select,
+.wo-setting-row input[type="text"],
+.wo-setting-row input[type="password"],
+.wo-setting-row input[type="number"] {
+  width: 240px;
+  max-width: 58%;
+  padding: 6px 9px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 13px;
+}
+
+.wo-setting-row-stack {
+  align-items: flex-start;
+}
+
+.wo-model-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 240px;
+  max-width: 62%;
+}
+
+.wo-model-select-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-model-select-row select {
+  flex: 1;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+}
+
+.wo-model-controls input[type="text"] {
+  width: 100%;
+  max-width: none;
+}
+
+.wo-setting-note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+  line-height: 1.45;
+}
+
+/* The glossary's note (issue #42, CM4) and Skim view's (CM5): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
+.wo-setting-note.wo-glossary-note,
+.wo-setting-note.wo-skim-note {
+  color: var(--wo-ink);
+}
+
+.wo-setting-status {
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+}
+
+/* Settings > AI: a key kept on the account reads as ready (W13). */
+.wo-ai-stored-line {
+  margin: 0;
+}
+
+.wo-ai-stored-tick {
+  color: var(--wo-success);
+  font-weight: 700;
+}
+
+.wo-ai-stored-tick:not(.wo-hidden) ~ #aiStoredStatus {
+  color: var(--wo-ink);
+}
+
+/* Settings > Shortcuts: generated from the command registry (src/commands.js). */
+.wo-shortcuts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wo-shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-shortcut-keys {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.wo-shortcut-keys kbd {
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  color: var(--wo-ink-soft);
+}
+
+/* Settings in sections (slice 8): a section list beside one section at a time. */
+.wo-settings-modal {
+  width: 760px;
+  height: min(660px, 90vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wo-settings-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.wo-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 172px;
+  padding: 12px 8px;
+  border-right: 1px solid var(--wo-border);
+  background: var(--wo-chrome);
+}
+
+.wo-settings-tab {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wo-ink-muted);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  padding: 7px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.wo-settings-tab[aria-selected="true"] {
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  box-shadow: inset 3px 0 0 var(--wo-accent);
+}
+
+.wo-settings-panels {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* The text size slider's live sample, in the page's type at the chosen size. */
+.wo-settings-modal input[type="range"] {
+  accent-color: var(--wo-accent);
+}
+
+.wo-size-sample {
+  margin: 0 0 8px;
+  font-family: var(--wo-editor-font);
+  font-size: var(--wo-editor-size);
+  line-height: 1.5;
+  color: var(--wo-ink);
+}
+
+/* Appearance: themes as swatches, alternative markers as examples (slice 8b). */
+.wo-setting-row.wo-setting-choices {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.wo-setting-choices-label {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.wo-choice-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.wo-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.wo-choice input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.wo-choice:has(input:checked) {
+  border-color: var(--wo-accent);
+  box-shadow: inset 0 0 0 1px var(--wo-accent);
+}
+
+.wo-choice:has(input:focus-visible) {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-swatch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 22px;
+  border: 1px solid;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.wo-swatch-ink,
+.wo-swatch-accent {
+  position: absolute;
+  left: 5px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.wo-swatch-ink {
+  top: 6px;
+  width: 16px;
+}
+
+.wo-swatch-accent {
+  top: 13px;
+  width: 10px;
+}
+
+.wo-marker-sample {
+  flex: 0 0 auto;
+  font-family: var(--wo-editor-font);
+  font-size: 15px;
+  color: var(--wo-ink);
+  white-space: nowrap;
+}
+
+.wo-choice-name {
+  color: var(--wo-ink-muted);
+}
+
+#settingHighlight .wo-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+@media (max-width: 600px) {
+  .wo-choice {
+    min-height: 44px;
+  }
+}
+
+/* On/off settings are switches, each just before its label. */
+.wo-setting-row.wo-setting-switch {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.wo-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--wo-border-strong);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.wo-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--wo-sheet);
+  transition: transform 0.12s ease;
+}
+
+.wo-switch:checked {
+  background: var(--wo-accent);
+}
+
+.wo-switch:checked::before {
+  transform: translateX(14px);
+}
+
+@media (max-width: 600px) {
+  .wo-settings-layout {
+    flex-direction: column;
+  }
+
+  /* The sections are one row that scrolls sideways, as the Drafts chips do (DR12, the owner's mark on
+     finding 12): wrapped, nine took three rows of a 650 px dialog. The selected tab is scrolled into
+     view on opening and on change (showSelectedSettingsTab in app.js). */
+  .wo-settings-nav {
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 0 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--wo-border);
+  }
+
+  .wo-settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wo-settings-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .wo-settings-tab[aria-selected="true"] {
+    box-shadow: inset 0 -3px 0 var(--wo-accent);
+  }
+
+  /* Publish Studio: each label above its input, the input full width. */
+  .wo-publish-modal .wo-setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .wo-publish-modal .wo-setting-row select,
+  .wo-publish-modal .wo-setting-row input[type="text"],
+  .wo-publish-modal .wo-setting-row input[type="password"] {
+    width: 100%;
+    max-width: 100%;
+  }
+}

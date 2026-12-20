@@ -2,7 +2,7 @@
 
 // Import a hand-edited write_on.html back into src/ (docs/adr/0004-src-is-the-source.md).
 // write_on.html is built from src/; edits made to a built copy are lost at the next build unless
-// they are brought back. This splits such a copy into template.html, styles.css and the scripts,
+// they are brought back. This splits such a copy into template.html, the stylesheets and the scripts,
 // using the current src/ files' boundaries, and writes the parts that changed.
 //
 //   node scripts/import-build.js path/to/write_on_rev_05.html           # show what would change
@@ -50,7 +50,24 @@ function indexOrThrow(haystack, needle, from, what) {
   return at;
 }
 
-/** Split a built page into its source parts, keyed by src/ file name. */
+/**
+ * Cut text that the build joined from src/ files (names, in order, with join between them) back
+ * into those files, each found by its first bytes as src/ has them today.
+ */
+function splitJoined(text, names, join, parts) {
+  var pos = 0;
+  names.forEach(function (name, i) {
+    var end = text.length;
+    if (i < names.length - 1) {
+      end = text.indexOf(join + read(names[i + 1]).slice(0, 200), pos);
+      if (end === -1) throw new Error(OLDER_COPY.replace('%s', 'src/' + names[i + 1]));
+    }
+    parts[name] = text.slice(pos, end);
+    pos = end + join.length;
+  });
+}
+
+/** Split a built page into its source parts, keyed by path under src/. */
 function split(html) {
   var page = html.replace(SAVE_LABEL, '');
   var template = read('template.html');
@@ -70,22 +87,11 @@ function split(html) {
   if (head.indexOf(pwaBlock()) === -1) throw new Error('Cannot find the icon links in the copy\'s head.');
   var parts = {
     'template.html': head.split(pwaBlock()).join('<!--__PWA_HEAD__-->') + '/*__INLINE_CSS__*/' +
-      page.slice(cssEnd, jsStart) + '/*__INLINE_JS__*/' + page.slice(jsEnd),
-    'styles.css': page.slice(cssStart + fonts.length, cssEnd)
+      page.slice(cssEnd, jsStart) + '/*__INLINE_JS__*/' + page.slice(jsEnd)
   };
-
-  var js = page.slice(jsStart + katex.length + JOIN.length, jsEnd);
-  var names = build.SOURCE_SCRIPTS;
-  var pos = 0;
-  names.forEach(function (name, i) {
-    var end = js.length;
-    if (i < names.length - 1) {
-      end = js.indexOf(JOIN + read(names[i + 1]).slice(0, 200), pos);
-      if (end === -1) throw new Error(OLDER_COPY.replace('%s', 'src/' + names[i + 1]));
-    }
-    parts[name] = js.slice(pos, end);
-    pos = end + JOIN.length;
-  });
+  var styles = build.CSS_FILES.map(function (name) { return 'styles/' + name; });
+  splitJoined(page.slice(cssStart + fonts.length, cssEnd), styles, build.CSS_JOIN, parts);
+  splitJoined(page.slice(jsStart + katex.length + JOIN.length, jsEnd), build.SOURCE_SCRIPTS, JOIN, parts);
   return parts;
 }
 

@@ -1,0 +1,626 @@
+/* Dropdown Menus */
+.wo-dropdown-wrap {
+  position: relative;
+}
+
+.wo-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 250px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 9px;
+  box-shadow: var(--wo-shadow-lg);
+  padding: 6px;
+  z-index: 60;
+}
+
+.wo-menu-right {
+  left: auto;
+  right: 0;
+  min-width: 285px;
+}
+
+.wo-menu-section-label {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wo-ink-soft);
+}
+
+.wo-draft-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px;
+  border-radius: 6px;
+}
+
+/* DR2: in Drafts and Finished the title takes the row's whole width; the row's actions (folder,
+ * tags, finished, delete) sit on a line of their own under it, at its end. */
+.wo-draft-row:has(> .wo-draft-select) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0;
+}
+
+.wo-draft-row > .wo-draft-select {
+  flex: 1 1 100%;
+}
+
+/* In Recently deleted, the same: the title and when it goes for good take the row's width;
+ * Restore and Delete now sit on a line of their own under them, at its end. */
+.wo-draft-row:has(> .wo-draft-gone) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0;
+}
+
+.wo-draft-row > .wo-draft-gone {
+  flex: 1 1 100%;
+}
+
+.wo-draft-row.is-current {
+  background: var(--wo-accent-wash);
+}
+
+.wo-draft-select {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 6px 8px;
+  color: var(--wo-ink);
+  cursor: pointer;
+  border-radius: 5px;
+  min-width: 0;
+}
+
+.wo-draft-select-title {
+  /* DR2: two lines, then an ellipsis; a long word breaks rather than spilling out. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.wo-draft-select-meta {
+  display: block;
+  font-size: 11px;
+  color: var(--wo-ink-soft);
+}
+
+/* DR2: the line under the title: words and when edited, the marks, then the tags. */
+.wo-draft-select-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.wo-draft-select-line .wo-draft-select-meta {
+  flex-shrink: 0;
+}
+
+/* The drafts sidebar (slice 4): a drawer on the left, in place of the old drafts menu. */
+.wo-drafts-sidebar {
+  border-left: 0;
+  border-right: 1px solid var(--wo-border);
+  width: 290px;
+  gap: 10px;
+}
+
+.wo-drafts-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-drafts-search {
+  width: 100%;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 7px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: 13px var(--wo-font-sans);
+  padding: 7px 10px;
+}
+
+.wo-drafts-list {
+  flex: 1;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.wo-draft-row.is-current {
+  box-shadow: inset 3px 0 0 var(--wo-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-draft-select:hover {
+    background: var(--wo-accent-wash);
+  }
+}
+
+.wo-draft-first-line {
+  display: block;
+  margin: 2px 0;
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wo-draft-mark {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--wo-border);
+  color: var(--wo-ink-soft);
+}
+
+.wo-draft-mark-alt {
+  color: var(--wo-accent-label);
+  border-color: var(--wo-accent);
+}
+
+/* Ghosts told apart by a dashed edge, not by fading the word (slice DR8). */
+.wo-draft-mark-ghost {
+  border-style: dashed;
+}
+
+.wo-drafts-backup {
+  align-self: stretch;
+}
+
+/* WH17: Drafts, Finished and Recently deleted, one entry each (folders join this list in WH18). */
+/* DR2: one small segmented switch under the search, so the list below takes the height. */
+.wo-drafts-shelves {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.wo-drafts-shelf {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 3px 4px;
+  font: 11.5px/1.2 var(--wo-font-sans);
+  color: var(--wo-ink-muted);
+  cursor: pointer;
+}
+
+.wo-drafts-shelf[aria-current="true"] {
+  background: var(--wo-accent-wash);
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-drafts-shelf:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-draft-row .wo-draft-act {
+  flex-shrink: 0;
+}
+
+/* DR2b: a row's actions (folder, tags, finished, delete) in one wrapper. With a fine pointer they
+ * show on the row's hover and on focus within it, and always on the open draft's row. Hidden, they
+ * keep their place in the Tab order (opacity, not display) and lie over the end of the lines under
+ * the title, so rows take no extra line; on the open draft's row they keep a line of their own. */
+.wo-draft-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.wo-draft-row:has(> .wo-draft-acts) {
+  position: relative;
+}
+
+html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current) > .wo-draft-acts {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 2px 2px 2px 8px;
+  border-radius: 6px;
+  background: var(--wo-chrome);
+  box-shadow: -8px 0 8px -4px var(--wo-chrome);
+  opacity: 0;
+}
+
+html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current):focus-within > .wo-draft-acts {
+  opacity: 1;
+}
+
+/* The pointer over a hidden action is over its row, so the action shows before it can be pressed. */
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-pointer="touch"]) .wo-draft-row:not(.is-current):hover > .wo-draft-acts {
+    opacity: 1;
+  }
+}
+
+/* By touch, one `…` per row stands for them: a 44 px button that opens a small menu. */
+.wo-draft-more {
+  display: none;
+}
+
+html[data-pointer="touch"] .wo-draft-acts {
+  display: none;
+}
+
+html[data-pointer="touch"] .wo-draft-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* The menu by a row's `…` or a tag chip (DR2b): fixed, so the list's scroll doesn't clip it. */
+.wo-context-menu.wo-popup-menu {
+  width: auto;
+  min-width: 180px;
+  max-width: min(280px, calc(100vw - 16px));
+}
+
+html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
+  min-height: 44px;
+}
+
+/* WH18: folders as groups in the Drafts list, unfiled drafts above them. */
+.wo-new-folder {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-new-folder input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wo-folder-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--wo-border);
+  padding-top: 4px;
+}
+
+.wo-folder-toggle {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font: 600 12.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-folder-toggle:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-folder-empty {
+  padding: 2px 8px 4px 22px;
+}
+
+.wo-folder .wo-draft-row {
+  margin-left: 12px;
+}
+
+.wo-draft-folder {
+  max-width: 96px;
+  font: 11.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  background: transparent;
+  border: 1px solid var(--wo-border);
+  border-radius: 5px;
+  padding: 2px 4px;
+}
+
+/* WH19: tags. Chips under the search filter the Drafts list; a draft's tags on its row and above its page. */
+.wo-tag-chips,
+.wo-tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* DR2: the Drafts list's chips in one row that scrolls sideways. */
+.wo-tag-chips {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.wo-tag-chips .wo-tag-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.wo-tag-editor-row {
+  margin: 0 0 4px 12px;
+}
+
+.wo-draft-tags-bar {
+  margin: 0 0 12px;
+}
+
+/* DR9: the page's tags as one quiet line in the page's small type; a click or tap opens the editor. */
+.wo-page-tags-line {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 2px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font: 12px/1.5 var(--wo-font-sans);
+  color: var(--wo-ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wo-page-tags-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-page-tags-line:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-tag-chip {
+  /* A long-press opens the chip's menu (DR2b), not the system's text callout. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  padding: 0 2px 0 8px;
+  font: 11.5px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
+.wo-tag-filter {
+  background: transparent;
+  border: none;
+  padding: 3px 2px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wo-tag-filter[aria-pressed="true"] {
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+.wo-tag-chip:has(.wo-tag-filter[aria-pressed="true"]) {
+  border-color: var(--wo-ink-soft);
+}
+
+.wo-tag-form {
+  display: inline-flex;
+}
+
+.wo-tag-input {
+  width: 9em;
+  font: 12px var(--wo-font-sans);
+  color: var(--wo-ink);
+  background: transparent;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.wo-draft-tags {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 11px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wo-draft-gone {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.wo-finished-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font: 600 12px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
+.wo-toast-act {
+  margin-left: 10px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.wo-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: var(--wo-ink);
+  font-size: 13px;
+  text-align: left;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-menu-item:hover {
+    background: var(--wo-chrome);
+  }
+}
+
+.wo-menu-item kbd {
+  font-family: var(--wo-font-sans);
+  font-size: 11px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-menu-danger {
+  color: var(--wo-danger);
+}
+
+.wo-menu-divider {
+  height: 1px;
+  background: var(--wo-border);
+  margin: 5px 4px;
+}
+
+.wo-stats-popover {
+  left: auto;
+  right: 0;
+  min-width: 290px;
+  padding: 12px;
+}
+
+.wo-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.wo-stats-grid div {
+  background: var(--wo-bg);
+  border: 1px solid var(--wo-border);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.wo-stats-grid strong {
+  display: block;
+  font-size: 16px;
+  color: var(--wo-ink);
+}
+
+.wo-stats-grid span {
+  font-size: 11px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-stats-note {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: var(--wo-ink-soft);
+  line-height: 1.4;
+}
+
+/* Readability gauge (writing help, item 5): in the word-count popover */
+.wo-readability {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-readability-title,
+.wo-readability-subtitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-readability-subtitle {
+  margin: 10px 0 6px;
+}
+
+.wo-readability-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wo-readability-grid div {
+  padding: 6px 8px;
+}
+
+.wo-readability-grid span {
+  /* The page's own ink: the muted inks fall below 4.5:1 on Midnight's tiles. */
+  color: var(--wo-ink);
+}
+
+.wo-readability-hardest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wo-readability-hardest button {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  color: var(--wo-ink);
+}

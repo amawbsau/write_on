@@ -1,0 +1,204 @@
+/* ==========================================================================
+ * Write_On — 37signals Editorial Design System
+ * Warm Paper (Default) & Dark Paper themes, high-contrast typography,
+ * calm tactile surfaces, and distraction-free affordances.
+ * ========================================================================*/
+
+:root {
+  color-scheme: light;
+  --wo-bg: #faf8f5;
+  --wo-sheet: #ffffff;
+  --wo-popover-bg: #ffffff;
+  --wo-chrome: #f2efe9;
+  --wo-chrome-hover: #e9e4db;
+  --wo-border: #e2ddd4;
+  --wo-border-strong: #cfc8bc;
+  --wo-ink: #1c1b18;
+  --wo-ink-muted: #67635c;
+  --wo-ink-soft: #625d55;
+  --wo-ghost-ink: rgba(28, 27, 24, 0.22);
+  --wo-accent: #c86d1f;
+  /* The accent as text on the light chrome, at 4.5:1 or more (slice U11a); other themes' accent reads as it is. */
+  --wo-accent-ink: #a5540e;
+  --wo-accent-hover: #ae5b15;
+  /* Slice DR8: a filled accent button's fill, its hover and the ink on it, at 4.5:1 or more in every theme
+   * (light keeps white words on a slightly deeper fill; the dark themes put their paper on the accent);
+   * and the accent as a small label (a count, a ¶, a tab) on its own wash, at 4.5:1 or more. */
+  --wo-accent-fill: #ae5b15;
+  --wo-accent-fill-hover: #974c0f;
+  --wo-on-accent: #ffffff;
+  --wo-accent-label: #8f4709;
+  --wo-accent-dotted: rgba(200, 109, 31, 0.50);
+  --wo-accent-wash: rgba(200, 109, 31, 0.09);
+  --wo-accent-wash-strong: rgba(200, 109, 31, 0.16);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23c86d1f' stroke-opacity='0.65' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-hl: #fff59a;
+  --wo-warn-wash: rgba(196, 134, 24, 0.12);
+  --wo-danger: #b53d2c;
+  --wo-danger-wash: rgba(181, 61, 44, 0.11);
+  --wo-spell-line: rgba(181, 61, 44, 0.58);
+  --wo-spell-bg: rgba(181, 61, 44, 0.045);
+  --wo-grammar-line: rgba(110, 106, 99, 0.55);
+  --wo-success: #2c6e49;
+  --wo-shadow-sm: 0 2px 8px rgba(28, 27, 24, 0.06);
+  --wo-shadow-lg: 0 12px 32px rgba(28, 27, 24, 0.12), 0 2px 6px rgba(28, 27, 24, 0.06);
+  --wo-font-serif: "Charter", "Iowan Old Style", "Sitka Text", "Palatino Linotype", Georgia, serif;
+  --wo-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --wo-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --wo-meta-font: var(--wo-font-sans);
+  --wo-editor-font: var(--wo-font-serif);
+  --wo-editor-size: 19px;
+  --wo-editor-lh: 1.72;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --wo-bg: #161513;
+  --wo-sheet: #1d1b18;
+  --wo-popover-bg: #1d1b18;
+  --wo-chrome: #1a1815;
+  --wo-chrome-hover: #26231f;
+  --wo-border: #302d27;
+  --wo-border-strong: #443f37;
+  --wo-ink: #ece8e1;
+  --wo-ink-muted: #9e978d;
+  --wo-ink-soft: #aaa49b;
+  --wo-ghost-ink: rgba(236, 232, 225, 0.16);
+  --wo-accent: #e58e3c;
+  --wo-accent-ink: var(--wo-accent);
+  --wo-accent-hover: #f09e50;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #161513;
+  --wo-accent-label: var(--wo-accent);
+  --wo-danger-label: #e97f71;
+  --wo-accent-dotted: rgba(229, 142, 60, 0.52);
+  --wo-accent-wash: rgba(229, 142, 60, 0.14);
+  --wo-accent-wash-strong: rgba(229, 142, 60, 0.24);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23e58e3c' stroke-opacity='0.72' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-hl: rgba(255, 245, 154, 0.22);
+  --wo-warn-wash: rgba(229, 165, 60, 0.14);
+  --wo-danger: #e26b5b;
+  --wo-danger-wash: rgba(226, 107, 91, 0.15);
+  --wo-spell-line: rgba(226, 107, 91, 0.58);
+  --wo-spell-bg: rgba(226, 107, 91, 0.065);
+  --wo-grammar-line: rgba(158, 151, 141, 0.55);
+  --wo-success: #5fb884;
+  --wo-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --wo-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* gwilym.blog — Marginalia (Modern Tufte) Light & Dark Themes */
+html[data-theme="gwilym-light"] {
+  color-scheme: light;
+  --wo-bg: #fffff8;
+  --wo-sheet: #fffff8;
+  --wo-popover-bg: #fffffc;
+  --wo-chrome: #f3f2e6;
+  --wo-chrome-hover: #e9e7d8;
+  --wo-border: #dedccf;
+  --wo-border-strong: #c8c5b4;
+  --wo-ink: #111111;
+  --wo-ink-muted: #5e5d55;
+  --wo-ink-soft: #625f57;
+  --wo-ghost-ink: rgba(17, 17, 17, 0.20);
+  --wo-accent: #b22d2a;
+  --wo-accent-ink: var(--wo-accent);
+  --wo-accent-hover: #922320;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #ffffff;
+  --wo-accent-label: var(--wo-accent);
+  --wo-accent-dotted: rgba(178, 45, 42, 0.50);
+  --wo-accent-wash: rgba(178, 45, 42, 0.08);
+  --wo-accent-wash-strong: rgba(178, 45, 42, 0.16);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23b22d2a' stroke-opacity='0.56' stroke-width='1.25' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-hl: #fff59a;
+  --wo-warn-wash: rgba(178, 45, 42, 0.10);
+  --wo-danger: #b22d2a;
+  --wo-danger-wash: rgba(178, 45, 42, 0.12);
+  --wo-spell-line: rgba(164, 74, 63, 0.52);
+  --wo-spell-bg: rgba(164, 74, 63, 0.04);
+  --wo-grammar-line: rgba(94, 93, 85, 0.50);
+  --wo-shadow-sm: 0 2px 8px rgba(17, 17, 17, 0.05);
+  --wo-shadow-lg: 0 12px 32px rgba(17, 17, 17, 0.12), 0 2px 6px rgba(17, 17, 17, 0.05);
+}
+
+html[data-theme="gwilym-dark"] {
+  color-scheme: dark;
+  --wo-bg: #161614;
+  --wo-sheet: #161614;
+  --wo-popover-bg: #22221f;
+  --wo-chrome: #22221f;
+  --wo-chrome-hover: #2d2d28;
+  --wo-border: #3b3a35;
+  --wo-border-strong: #525049;
+  --wo-ink: #eceae0;
+  --wo-ink-muted: #a9a79b;
+  --wo-ink-soft: #b8b5aa;
+  --wo-ghost-ink: rgba(236, 234, 224, 0.16);
+  --wo-accent: #d17f7d;
+  --wo-accent-ink: var(--wo-accent);
+  --wo-accent-hover: #df9290;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #161614;
+  --wo-accent-label: #e3a3a1;
+  --wo-accent-dotted: rgba(209, 127, 125, 0.55);
+  --wo-accent-wash: rgba(209, 127, 125, 0.14);
+  --wo-accent-wash-strong: rgba(209, 127, 125, 0.24);
+  --wo-hl: rgba(255, 245, 154, 0.22);
+  --wo-warn-wash: rgba(209, 127, 125, 0.14);
+  --wo-danger: #e27d7a;
+  --wo-danger-wash: rgba(226, 125, 122, 0.15);
+  --wo-spell-line: rgba(218, 128, 124, 0.56);
+  --wo-spell-bg: rgba(218, 128, 124, 0.065);
+  --wo-grammar-line: rgba(169, 167, 155, 0.50);
+  --wo-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --wo-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23d17f7d' stroke-opacity='0.72' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+/* Midnight blue (slice 15): measured from a reference writing tool's demo at 1548 x 976 CSS px.
+ * The colours here; the layout, the type and the chrome in "Midnight blue" at the end. */
+html[data-theme="jason-midnight"] {
+  color-scheme: dark;
+  --wo-bg: #070a1e;
+  --wo-sheet: #070a1e;
+  --wo-popover-bg: #121424;
+  --wo-chrome: #0b0e20;
+  --wo-chrome-hover: #262430;
+  --wo-border: #1c1f31;
+  --wo-border-strong: #2a2c42;
+  --wo-ink: #ecc8b7;
+  --wo-heading-ink: #f3ccbd;
+  /* Slice DR8: L1's lighter muted ink (#958c96, first used inside Settings) for the whole theme, so its
+   * small counts and labels read at 4.5:1 on the chrome, the popovers and a hovered row. */
+  --wo-ink-muted: #958c96;
+  --wo-ink-soft: #958c96;
+  --wo-ink-faint: #26293b;
+  --wo-ink-dimmed: #534c57;
+  --wo-ghost-ink: rgba(236, 200, 183, 0.32);
+  --wo-accent: #7f79cf;
+  --wo-accent-ink: var(--wo-accent);
+  --wo-accent-hover: #9a95e0;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #070a1e;
+  --wo-accent-label: #9a95e0;
+  --wo-accent-dotted: #4b4a8a;
+  --wo-accent-wash: rgba(127, 121, 207, 0.14);
+  --wo-accent-wash-strong: rgba(127, 121, 207, 0.24);
+  --wo-selection: #262b54;
+  --wo-hl: rgba(127, 121, 207, 0.22);
+  --wo-warn-wash: rgba(243, 204, 189, 0.12);
+  --wo-danger: #e47b78;
+  --wo-danger-wash: rgba(228, 123, 120, 0.18);
+  --wo-spell-line: rgba(228, 123, 120, 0.60);
+  --wo-spell-bg: rgba(228, 123, 120, 0.075);
+  --wo-grammar-line: rgba(127, 121, 207, 0.55);
+  --wo-success: #7ce0b0;
+  --wo-shadow-sm: none;
+  --wo-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 3.5 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%234b4a8a' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}

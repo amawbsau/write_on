@@ -12,7 +12,7 @@
 
   var STYLES = ['tidy', 'hand'];
 
-  /** The pens, in the order offered: the stored id and the name. Their inks are in styles.css. */
+  /** The pens, in the order offered: the stored id and the name. Their inks are in src/styles/margin-notes.css. */
   var PENS = [
     { id: 'red', name: 'Red pen' },
     { id: 'blue', name: 'Blue pen' },

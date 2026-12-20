@@ -1,0 +1,16 @@
+/* No jump as the app starts (finding 16): until init has run (app.js sets data-booted), the
+ * stylesheet already draws the phone's bars as init leaves them: Drafts and More are kept out of
+ * the top bar and their places in the bottom bar are held; the page's foot, which the draft pushes
+ * down once it is drawn, is not shown. */
+html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
+@media (max-width: 640px) {
+  html:not([data-booted]) .wo-topbar #draftsMenuBtn,
+  html:not([data-booted]) .wo-topbar #mobileMoreBtn { display: none !important; }
+  html:not([data-booted]) .wo-mobile-bar > .wo-phone-slot {
+    display: block;
+    flex: 1 1 0;
+    min-width: 44px;
+    max-width: 96px;
+    min-height: 44px;
+  }
+}

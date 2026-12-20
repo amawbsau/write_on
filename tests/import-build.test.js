@@ -16,7 +16,8 @@ test('a fresh build splits back into exactly the files it was built from', funct
   Object.keys(parts).forEach(function (name) {
     assert.ok(parts[name] === read(name), name + ' round-trips');
   });
-  assert.deepEqual(Object.keys(parts).sort(), ['styles.css', 'template.html'].concat(build.SOURCE_SCRIPTS).sort());
+  var styles = build.CSS_FILES.map(function (name) { return 'styles/' + name; });
+  assert.deepEqual(Object.keys(parts).sort(), ['template.html'].concat(styles, build.SOURCE_SCRIPTS).sort());
   assert.deepEqual(Import.changedParts(parts), []);
 });
 
@@ -27,6 +28,15 @@ test('edits to the built copy are found in the file they belong to', function ()
   var parts = Import.split(html);
   assert.deepEqual(Import.changedParts(parts).sort(), ['app.js', 'template.html']);
   assert.ok(parts['app.js'].indexOf('// edited by hand') !== -1);
+});
+
+test('an edit to a rule is found in the stylesheet file of its place', function () {
+  var rule = 'html[data-theme="jason-midnight"] .wo-topbar {';
+  assert.ok(read('styles/themes/midnight.css').indexOf(rule) > 200, 'past the opening the split looks for');
+  var html = build.buildHtmlString().replace(rule, rule + ' /* edited by hand */');
+  var parts = Import.split(html);
+  assert.deepEqual(Import.changedParts(parts), ['styles/themes/midnight.css']);
+  assert.ok(parts['styles/themes/midnight.css'].indexOf('/* edited by hand */') !== -1);
 });
 
 test('the label Office or Edge adds on save is not imported', function () {
