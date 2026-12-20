@@ -8,7 +8,9 @@
 (function (root) {
   'use strict';
 
-  /** The drafts in a stored payload, or null when it holds none. */
+  var Core = root.WriteOnCore || require('./core.js');
+
+  /** The drafts in a stored payload, each read once (Core.storedDraft), or null when it holds none. */
   function parseDocsPayload(raw) {
     if (typeof raw !== 'string' || !raw) return null;
     var parsed;
@@ -18,7 +20,7 @@
       return null;
     }
     if (!parsed || !Array.isArray(parsed.docs) || parsed.docs.length === 0) return null;
-    return { activeDocId: parsed.activeDocId || parsed.docs[0].id, docs: parsed.docs };
+    return { activeDocId: parsed.activeDocId || parsed.docs[0].id, docs: parsed.docs.map(Core.storedDraft) };
   }
 
   /** The time of the latest edit to any draft in a parsed payload (0 when none is dated). */

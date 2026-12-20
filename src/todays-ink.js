@@ -43,20 +43,15 @@
     });
   }
 
-  function shownText(block) {
-    var variants = block.variants || [];
-    return String(variants[block.activeVariant || 0] || '');
-  }
-
   /** { [blockId]: true } for each block that is not in `before` or whose shown text differs. */
   function changedBlocks(blocks, before) {
     var was = {};
     before.forEach(function (b) {
-      was[b.id] = shownText(b);
+      was[b.id] = snapshots().shownText(b);
     });
     var out = {};
     blocks.forEach(function (b) {
-      if (was[b.id] !== shownText(b)) out[b.id] = true;
+      if (was[b.id] !== snapshots().shownText(b)) out[b.id] = true;
     });
     return out;
   }

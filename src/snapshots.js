@@ -11,6 +11,7 @@
   'use strict';
 
   var History = root.WriteOnHistory || (typeof require === 'function' ? require('./history.js') : null);
+  var Core = root.WriteOnCore || require('./core.js');
 
   var RECENT = 30;
   var SESSION_LABEL = 'Start of session';
@@ -71,10 +72,9 @@
     return Array.isArray(blocks) ? blocks : null;
   }
 
-  /** The text a block shows: its active take. */
+  /** The text a block shows: its active take, as the page shows it (Core.shownVariant). */
   function shownText(block) {
-    var variants = block.variants || [];
-    return String(variants[block.activeVariant || 0] || '');
+    return String(Core.shownVariant(block));
   }
 
   function row(id, status, parts) {

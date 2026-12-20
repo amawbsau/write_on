@@ -198,6 +198,12 @@
     return state.docs[0] || null;
   }
 
+  /** The open draft's meta, or nothing when no draft is open. */
+  function activeMeta() {
+    var doc = activeDoc();
+    return doc ? doc.meta : {};
+  }
+
   function findBlock(doc, blockId) {
     if (!doc) return null;
     for (var i = 0; i < doc.blocks.length; i += 1) {
@@ -586,7 +592,7 @@
     }
 
     if (scriptBoot && Array.isArray(scriptBoot.docs) && scriptBoot.docs.length > 0) {
-      state.docs = scriptBoot.docs;
+      state.docs = scriptBoot.docs.map(Core.storedDraft);
       state.activeDocId = scriptBoot.activeDocId || scriptBoot.docs[0].id;
       bootFromScriptable = true;
       return;
@@ -1547,7 +1553,7 @@
   function renderLawWeek() {
     renderLawWeekLine();
     el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
-    renderLabLawWeek(Brief.checksOn(ensureDocMeta(activeDoc())));
+    renderLabLawWeek(Brief.checksOn(activeMeta()));
     if (!el('lawWeekModal').classList.contains('wo-hidden')) renderLawWeekModal();
   }
 
@@ -1680,22 +1686,6 @@
     return Math.abs(h) % 6;
   }
 
-  function ensureDocMeta(doc) {
-    if (!doc) return {};
-    if (!doc.meta || typeof doc.meta !== 'object') {
-      doc.meta = {};
-    }
-    if (typeof doc.meta.targetWords !== 'number') doc.meta.targetWords = 0;
-    if (!doc.meta.botOptions || typeof doc.meta.botOptions !== 'object') doc.meta.botOptions = {};
-    if (typeof doc.meta.overflowNotes !== 'string') doc.meta.overflowNotes = '';
-    if (!doc.meta.images || typeof doc.meta.images !== 'object') doc.meta.images = {};
-    if (!doc.meta.sessionStats || typeof doc.meta.sessionStats !== 'object') {
-      doc.meta.sessionStats = { drafted: 0, ghosted: 0, settled: 0 };
-    }
-    if (!Array.isArray(doc.meta.historySnapshots)) doc.meta.historySnapshots = [];
-    return doc.meta;
-  }
-
   /**
    * A Time-Lapse snapshot of the draft as it is; one that
    * matches the last is skipped unless `keepSame`. Every snapshot is kept (writing help item 8,
@@ -1704,7 +1694,7 @@
   function recordHistorySnapshot(label, keepSame) {
     var doc = activeDoc();
     if (!doc) return;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var live = doc.blocks;
     var blocksJson = JSON.stringify(live);
     var last = meta.historySnapshots.length ? meta.historySnapshots[meta.historySnapshots.length - 1] : null;
@@ -1770,7 +1760,7 @@
 
   /** Every snapshot of the draft, archived and recent, oldest first. */
   function allSnapshotsOf(doc, archived) {
-    return Snapshots.merge(archived, ensureDocMeta(doc).historySnapshots);
+    return Snapshots.merge(archived, doc.meta.historySnapshots);
   }
 
   function warnOnce(kind, message) {
@@ -1830,7 +1820,7 @@
     var day = TodaysInk.dayStart(Date.now());
     if (state.startOfDayChecked[doc.id] === day) return;
     state.startOfDayChecked[doc.id] = day;
-    if (TodaysInk.needsStartOfDay(ensureDocMeta(doc).historySnapshots, day)) {
+    if (TodaysInk.needsStartOfDay(doc.meta.historySnapshots, day)) {
       recordHistorySnapshot(TodaysInk.START_LABEL, true);
       state.sessionStarted[doc.id] = true;
     }
@@ -1855,7 +1845,7 @@
     return TodaysInk.todaysInk({
       blocks: doc.blocks,
       createdAt: doc.createdAt,
-      snapshots: ensureDocMeta(doc).historySnapshots,
+      snapshots: doc.meta.historySnapshots,
       sessionTouched: state.sessionTouchedBlocks,
       now: Date.now()
     });
@@ -1864,7 +1854,7 @@
   function markSessionActivity(blockId, kind) {
     var doc = activeDoc();
     if (!doc) return;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (kind && typeof meta.sessionStats[kind] === 'number') {
       meta.sessionStats[kind] += 1;
     } else if (kind) {
@@ -2733,7 +2723,7 @@
    * ------------------------------------------------------------------------*/
 
   function updateBudgetAndSessionUi(doc, stats) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
@@ -2901,7 +2891,7 @@
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
-    renderWordPill(stats.activeWords, ensureDocMeta(doc).targetWords);
+    renderWordPill(stats.activeWords, doc.meta.targetWords);
     el('statActiveWords').textContent = String(stats.activeWords);
     el('statReadingTime').textContent = stats.readingTimeMinutes + 'm';
     el('statSentences').textContent = String(stats.sentences);
@@ -5000,7 +4990,6 @@
   function insertImageDataUri(dataUri, filename, altText, targetBlockId) {
     var doc = activeDoc();
     if (!doc || !dataUri) return null;
-    ensureDocMeta(doc);
     pushUndoSnapshot();
 
     var imgId = Core.nextId('img');
@@ -5096,7 +5085,6 @@
       var cleanAlt = String(nextAltOrNull || '').replace(/[[\]\r\n]/g, ' ').trim();
       blk.variants[blk.activeVariant] = raw.replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
       if (imgSrc.indexOf('wo-img://') === 0) {
-        ensureDocMeta(doc);
         var id = imgSrc.slice('wo-img://'.length);
         if (doc.meta.images[id]) doc.meta.images[id].alt = cleanAlt;
       }
@@ -5110,7 +5098,6 @@
     closeAllPopoversExcept('imagePopover');
     var doc = activeDoc();
     if (!doc || !imgSpan) return;
-    ensureDocMeta(doc);
 
     var imgSrc = decodeURIComponent(imgSpan.getAttribute('data-img-src') || '');
     var imgAlt = decodeURIComponent(imgSpan.getAttribute('data-img-alt') || '');
@@ -6840,7 +6827,7 @@
     if (state.altSentenceOffer) return;
     var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     var botMap = meta.botOptions || {};
     var hasBotOpt = false;
 
@@ -7345,7 +7332,7 @@
     if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
 
     var doc = activeDoc();
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var ctx = null;
     var blk = null;
     var currentText = '';
@@ -7453,7 +7440,7 @@
     var target = state.altTarget;
     if (!target) return false;
     var doc = activeDoc();
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var botMap = meta.botOptions || {};
     pushUndoSnapshot();
 
@@ -8194,7 +8181,7 @@
     var doc = activeDoc();
     var list = el('overflowList');
     if (!doc || !list) return;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
 
     var scratch = el('overflowScratchpad');
     if (scratch && document.activeElement !== scratch) {
@@ -8974,12 +8961,12 @@
 
   /** The draft's kind of piece (src/piece-kinds.js, issue #147 TS1), '' for none. */
   function draftKind(doc) {
-    return PieceKinds.kindOf(ensureDocMeta(doc));
+    return PieceKinds.kindOf(doc.meta);
   }
 
   /** The brief as the checks read it for the draft's kind (a strategy's has no call to action); null while the checks are off. */
   function draftBrief(doc) {
-    return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(ensureDocMeta(doc)));
+    return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(doc.meta));
   }
 
   /**
@@ -9241,7 +9228,7 @@
 
   /** Keep the draft's backed claims in its own record, only those ticked, and ask the Lab again. */
   function setBackedClaims(doc, list) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var kept = Claims.backed(list);
     if (kept.length) meta.backedClaims = kept;
     else delete meta.backedClaims;
@@ -9758,7 +9745,7 @@
 
   /** Keep the brief and the switch in the draft's own record, only what says something. */
   function setDraftBrief(doc, brief, checksOn) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var kept = Brief.stored({ brief: brief, clearWriting: checksOn });
     delete meta.brief;
     delete meta.clearWriting;
@@ -9768,7 +9755,7 @@
 
   /** The Lab's switch, and the brief's summary only while the draft has the checks on. */
   function renderLabClearWriting() {
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     var on = Brief.checksOn(meta);
     el('labClearWritingToggle').checked = on;
     var rows = on ? briefRows(meta) : [];
@@ -9827,7 +9814,7 @@
   }
 
   function openBrief(trigger) {
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     var brief = Brief.normalize(meta.brief);
     briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
     el('briefChecksToggle').checked = Brief.checksOn(meta);
@@ -9859,7 +9846,7 @@
 
   /** Keep the draft's kind of piece in its own record, beside the brief, only when it has one. */
   function setDraftKind(doc, kind) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     delete meta.pieceKind;
     Object.assign(meta, PieceKinds.stored({ pieceKind: kind }));
   }
@@ -9944,7 +9931,7 @@
   }
 
   function openIdeas(trigger, tab) {
-    if (!Brief.checksOn(ensureDocMeta(activeDoc()))) return;
+    if (!Brief.checksOn(activeMeta())) return;
     if (tab) ideas.tab = tab;
     ideasFollowKind();
     renderIdeas();
@@ -10313,7 +10300,7 @@
   }
 
   function briefProblem() {
-    return (Brief.forChecks(ensureDocMeta(activeDoc())) || {}).problem || '';
+    return (Brief.forChecks(activeMeta()) || {}).problem || '';
   }
 
   function renderWords() {
@@ -11177,7 +11164,7 @@
   function setTargetWordBudget(words) {
     var doc = activeDoc();
     if (!doc) return 0;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     meta.targetWords = Math.max(0, parseInt(words, 10) || 0);
     refreshStatsAndLabIndicators();
     scheduleSave();
@@ -11187,7 +11174,7 @@
   function runBudgetTrim() {
     var doc = activeDoc();
     if (!doc || !Core.proposeBudgetTrims) return [];
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (!meta.targetWords || meta.targetWords <= 0) {
       showToast('Set a positive Target budget word count first');
       return [];
@@ -13350,7 +13337,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())), hosted: account.hosted });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(Shelf.live(state.docs).map(function (d) {
       return { id: d.id, title: Shelf.title(d.title) };
     }), state.activeDocId));
@@ -13828,7 +13815,7 @@
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
       if (!b || b.ghosted || b.type === 'hr') continue;
-      var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
+      var raw = Core.shownVariant(b);
       var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(raw));
       var matches = plain.match(/[A-Za-z'\u2019-]{2,}/g) || [];
       for (var m = 0; m < matches.length; m += 1) {
@@ -14738,7 +14725,7 @@
   var plan = { drawn: '' };
 
   function setPlanMeta(key, kept) {
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     delete meta[key];
     Object.assign(meta, kept);
     scheduleSave();
@@ -14747,7 +14734,7 @@
   /** The cards being written: those stored and any empty one just added (kept only while open). */
   function planCards() {
     var doc = activeDoc();
-    var stored = Experiments.list(ensureDocMeta(doc).experiments);
+    var stored = Experiments.list(doc.meta.experiments);
     if (plan.cardsFor !== doc.id || JSON.stringify(Experiments.list(plan.cards)) !== JSON.stringify(stored)) plan.cards = stored;
     plan.cardsFor = doc.id;
     return plan.cards;
@@ -14839,7 +14826,7 @@
       input.id = 'briefReader-' + row.role + '-' + pair[0];
       input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
       input.addEventListener('input', function () {
-        var rows = Readers.change(ensureDocMeta(activeDoc()).readers, row.role, pair[0], input.value);
+        var rows = Readers.change(activeMeta().readers, row.role, pair[0], input.value);
         setPlanMeta('readers', Readers.stored({ readers: rows }));
       });
       box.appendChild(input);
@@ -14851,7 +14838,7 @@
   function renderBriefReaders() {
     var rows = el('briefReadersRows');
     rows.innerHTML = '';
-    Readers.rows(ensureDocMeta(activeDoc()).readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
+    Readers.rows(activeMeta().readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
   }
 
   /** The cards, drawn again only for another draft or another set of cards, so typing keeps its place. */
@@ -14938,11 +14925,11 @@
     });
     var missed = el('planReadersMissed');
     missed.innerHTML = '';
-    var named = Readers.named(ensureDocMeta(doc).readers).length;
+    var named = Readers.named(doc.meta.readers).length;
     el('planReadersNote').textContent = named
       ? 'Who signs, pays, uses and can block, from the brief: those this draft says nothing to are below.'
       : 'Name who signs, pays, uses and can block in the brief, and the Lab asks which of them this draft says nothing to.';
-    Readers.unaddressed(ensureDocMeta(doc).readers, plainParagraphs(doc)).forEach(function (r) { missed.appendChild(missedItem(r)); });
+    Readers.unaddressed(doc.meta.readers, plainParagraphs(doc)).forEach(function (r) { missed.appendChild(missedItem(r)); });
     var pads = el('planEstimatesList');
     pads.innerHTML = '';
     Estimates.pads(codeBlocks(doc)).forEach(function (p, i) { pads.appendChild(estimateItem(p, i + 1)); });
@@ -14951,7 +14938,7 @@
   /** The Plan section, only while the draft has the checks on; its parts follow the kind of piece (TS1). */
   function renderPlan() {
     var doc = activeDoc();
-    var on = Boolean(doc) && Brief.checksOn(ensureDocMeta(doc));
+    var on = Boolean(doc) && Brief.checksOn(doc.meta);
     el('labPlan').classList.toggle('wo-hidden', !on);
     if (!on) return;
     var parts = PieceKinds.planParts(draftKind(doc));
@@ -14980,7 +14967,7 @@
 
   /** The draft's group, deleted drafts left out; [] while it has no link. */
   function draftSiblings(doc) {
-    var link = Channels.linkOf(ensureDocMeta(doc));
+    var link = Channels.linkOf(doc.meta);
     return link ? Channels.members(Shelf.live(state.docs), link.group) : [];
   }
 
@@ -14990,7 +14977,7 @@
   }
 
   function setDraftChannel(doc, channel) {
-    ensureDocMeta(doc).sibling = { group: Channels.groupFor(doc), channel: channel };
+    doc.meta.sibling = { group: Channels.groupFor(doc), channel: channel };
     scheduleSave();
   }
 
@@ -14998,14 +14985,14 @@
   function makeSibling(channel) {
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (!Channels.linkOf(meta)) setDraftChannel(doc, '');
     var title = Channels.siblingTitle(doc.title, channel);
     var copy = Core.parseWorkingMarkdown(Core.serializeWorkingMarkdown(doc), { meta: { images: meta.images } });
     if (copy.blocks[0].type === 'h1') copy.blocks[0] = Core.createBlock('h1', [title]);
     copy.title = title;
     copy.createdAt = Date.now();
-    Object.assign(ensureDocMeta(copy), Brief.stored(meta), PieceKinds.stored(meta), Folders.metaFields(meta), Tags.metaFields(meta));
+    Object.assign(copy.meta, Brief.stored(meta), PieceKinds.stored(meta), Folders.metaFields(meta), Tags.metaFields(meta));
     copy.meta.sibling = { group: Channels.linkOf(meta).group, channel: channel };
     state.docs.unshift(copy);
     switchDraft(copy.id);
@@ -15015,7 +15002,7 @@
   }
 
   function leaveSiblings() {
-    delete ensureDocMeta(activeDoc()).sibling;
+    delete activeMeta().sibling;
     scheduleSave();
     renderChannels();
     showToast('This draft is no longer linked to its other versions');
@@ -15095,7 +15082,7 @@
   /** The Channels section, only while the draft has the checks on and its kind offers channels. */
   function renderChannels() {
     var doc = activeDoc();
-    var meta = doc ? ensureDocMeta(doc) : {};
+    var meta = doc ? doc.meta : {};
     var on = Boolean(doc) && Brief.checksOn(meta) && Channels.offered(draftKind(doc), meta);
     el('labChannels').classList.toggle('wo-hidden', !on);
     if (!on) return;
@@ -15149,14 +15136,14 @@
     var blocks = Core.resolveCleanBlocks(doc).map(function (b) {
       return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
     });
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var out = Outline.build(blocks, meta.paragraphNotes);
     if (out.changed) storeParagraphNotes(doc, out.notes);
     return out;
   }
 
   function storeParagraphNotes(doc, notes) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (notes.length) meta.paragraphNotes = notes;
     else delete meta.paragraphNotes;
     scheduleSave();
@@ -15186,7 +15173,7 @@
     input.setAttribute('aria-label', 'Note for paragraph ' + row.number);
     input.addEventListener('change', function () {
       var doc = activeDoc();
-      storeParagraphNotes(doc, Outline.setNote(ensureDocMeta(doc).paragraphNotes, row, input.value));
+      storeParagraphNotes(doc, Outline.setNote(doc.meta.paragraphNotes, row, input.value));
       input.value = Outline.cleanNote(input.value);
     });
     input.addEventListener('keydown', function (ev) {
@@ -15233,7 +15220,7 @@
     drop.setAttribute('aria-label', 'Remove the note “' + note.note + '”');
     drop.addEventListener('click', function () {
       var doc = activeDoc();
-      storeParagraphNotes(doc, Outline.removeNote(ensureDocMeta(doc).paragraphNotes, note));
+      storeParagraphNotes(doc, Outline.removeNote(doc.meta.paragraphNotes, note));
       renderOutlinePanel();
     });
     li.appendChild(text);
@@ -15909,7 +15896,6 @@
   function openPublishModal(defaultTab) {
     var doc = activeDoc();
     if (!doc) return;
-    ensureDocMeta(doc);
     closeAllPopoversExcept(null);
 
     var gCfg = state.settings.ghost || {};
@@ -15962,7 +15948,6 @@
   async function publishCurrentDraftToGhost(overrides, transportFn) {
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
-    ensureDocMeta(doc);
     readPublishFieldsToSettings();
     var o = overrides || {};
     if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('ghostSiteUrlInput')) el('ghostSiteUrlInput').focus();
@@ -16201,7 +16186,6 @@
         var nextW = this.getAttribute('data-width') || 'regular';
         if (!t || !t.imgId) return;
         var doc = activeDoc();
-        ensureDocMeta(doc);
         if (!doc.meta.images[t.imgId]) return;
         doc.meta.images[t.imgId].cardWidth = nextW;
         for (var j = 0; j < widthBtns.length; j += 1) {
@@ -16216,7 +16200,6 @@
         var t = state.imageTarget;
         if (!t) return;
         var doc = activeDoc();
-        ensureDocMeta(doc);
         doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
         el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature image ✓' : 'Set as feature image';
         saveToStorage();
@@ -17137,7 +17120,7 @@
 
     if (el('overflowScratchpad')) {
       el('overflowScratchpad').addEventListener('input', function (e) {
-        var meta = ensureDocMeta(activeDoc());
+        var meta = activeMeta();
         meta.overflowNotes = e.target.value;
         scheduleSave();
       });
@@ -18225,7 +18208,7 @@
       meta.historySnapshots = old.meta.historySnapshots;
       meta.sessionStats = old.meta.sessionStats;
     }
-    var doc = Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta });
+    var doc = Core.storedDraft(Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta }));
     doc.title = draft.title;
     doc.updatedAt = draft.updatedAt || Date.now();
     doc.editedAt = doc.updatedAt;
