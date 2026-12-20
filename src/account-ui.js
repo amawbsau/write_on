@@ -1,0 +1,701 @@
+/*
+ * Write_On's hosted-app account and sync places (docs/adr/0006, W4a and W4b; slice 7d of the app split,
+ * stream #188): signing in, registering from an invitation, recovery codes, the account's settings, and the
+ * sync of drafts, shelves and the writing log that runs while someone is signed in. A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app) once; the
+ * rules live in src/account.js, src/sync.js and src/shelf-sync.js. Opened as a file, or as the iPad's or the
+ * desktop app's build, none of this shows and nothing is fetched.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Account = root.WriteOnAccount;
+  var Sync = root.WriteOnSync;
+  var ShelfSync = root.WriteOnShelfSync;
+  var Shelves = root.WriteOnShelves;
+  var ProblemLog = root.WriteOnProblemLog;
+  var Positioning = root.WriteOnPositioning;
+  var LawWeek = root.WriteOnLawWeek;
+
+  /**
+   * The part, wired to the app context. Returns the account the rest of app.js reads (`account`), and the
+   * calls it still makes: the failure and sign-out handlers every hosted call uses, the sync, the account's
+   * opening, and the drafts' and sync books' readers.
+   */
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var showToast = app.showToast;
+    var hosted = app.hosted;
+    var saveSettings = app.saveSettings;
+    var saveToStorage = app.saveToStorage;
+    var renderPageBlocks = app.renderPageBlocks;
+    var renderSaveStatus = app.renderSaveStatus;
+    var showSettingsSection = app.showSettingsSection;
+    var syncSettingsModalFields = app.syncSettingsModalFields;
+    var writeClipboard = app.writeClipboard;
+    var toggleDraftsSidebar = app.toggleDraftsSidebar;
+    var keepADraftShown = app.keepADraftShown;
+    var forgetSnapshotArchive = app.forgetSnapshotArchive;
+    var purgeDeletedDrafts = app.purgeDeletedDrafts;
+    var afterShelfChange = app.afterShelfChange;
+    var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
+    var renderIdeas = app.renderIdeas;
+
+    /* --------------------------------------------------------------------------
+     * The hosted app: sign-in, registration from an invitation, recovery codes,
+     * signing out and an admin's invitations (docs/adr/0006, W4a; logic in src/account.js).
+     * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and
+     * nothing is fetched.
+     * ------------------------------------------------------------------------*/
+
+    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null };
+
+    function accountKeys() {
+      var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
+      return Account.passkeys(creds, window.PublicKeyCredential);
+    }
+
+    function setAccountStatus(message) {
+      el('accountStatus').textContent = message || '';
+    }
+
+    /**
+     * The account in Settings, its last tab on the hosted app (slice U10: off the top bar), holding
+     * the account itself (U11c); on phones More opens it too. Signed out, the tab's first line says
+     * no one is; signed in, the signed-in view's own line says who.
+     */
+    function renderAccountButton() {
+      ['settingsTab-account', 'mobileAccountBtn'].forEach(function (id) {
+        el(id).classList.toggle('wo-hidden', !account.hosted);
+      });
+      el('settingsAccountWho').textContent = Account.button(account.user).who;
+      showAccountWho();
+      hosted.renderHistoryButton();
+      hosted.renderAiKeys();
+      hosted.renderGoals();
+      hosted.renderPdf();
+    }
+
+    /** "No one is signed in" leads the tab only while that is what it is: an invitation leads with its welcome (DR3). */
+    function showAccountWho() {
+      el('settingsAccountWho').classList.toggle('wo-hidden', Boolean(account.user) || account.view === 'register');
+    }
+
+    /** One view at a time; the account settings show with the signed-in view (data-account-with, U11c) and load as it shows. */
+    function showAccountView(view) {
+      account.view = view;
+      showAccountWho();
+      Array.prototype.forEach.call(document.querySelectorAll('[data-account-view], [data-account-with]'), function (section) {
+        var of = section.getAttribute('data-account-view') || section.getAttribute('data-account-with');
+        section.classList.toggle('wo-hidden', of !== view);
+      });
+      el('accountUserName').textContent = account.user ? account.user.name : '';
+      var admin = view === 'signedIn' && Boolean(account.user && account.user.admin);
+      el('accountAdmin').classList.toggle('wo-hidden', !admin);
+      hideAccountConfirm();
+      if (admin) loadInvitations();
+      if (view === 'signedIn') showAccountSettings();
+    }
+
+    function defaultAccountView() {
+      if (account.invitation) return 'register';
+      return account.user ? 'signedIn' : 'signedOut';
+    }
+
+    /**
+     * The account, in place in Settings' Account tab (U11c; the owner: "don't make people click again
+     * for no reason"), opened by the palette, More, an invitation and the sync status.
+     */
+    function openAccount() {
+      if (el('settingsModal').classList.contains('wo-hidden')) {
+        app.modal.closePopovers();
+        syncSettingsModalFields();
+        app.modal.open('settingsModal', document.activeElement);
+      }
+      showSettingsSection(el('settingsTab-account'));
+    }
+
+    /** The Account tab as it opens: the view for now, unless recovery codes are still waiting to be kept. */
+    function refreshAccountTab() {
+      setAccountStatus('');
+      showAccountView(account.view === 'codes' ? 'codes' : defaultAccountView());
+    }
+
+    /** Signed in (by passkey, registration or a code): the button and the view follow. */
+    function becomeSignedIn(user, view) {
+      account.user = user;
+      renderAccountButton();
+      showAccountView(view || 'signedIn');
+      noteSync(null);
+      startSync();
+    }
+
+    /** A failure on the account's status line: said once while the page already says it is offline. */
+    function onAccountLine(result) {
+      setAccountStatus(Account.statusFor(result, pageKnowsOffline()));
+    }
+
+    /** The sync line already says the page is offline, or the browser does (DR12: the tab says it once). */
+    function pageKnowsOffline() {
+      var browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      return browserOffline || Boolean(state.syncShown && state.syncShown.status === 'offline');
+    }
+
+    function signInWithPasskey() {
+      setAccountStatus('Waiting for your passkey…');
+      return Account.signIn(account.api, accountKeys()).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        setAccountStatus('');
+        becomeSignedIn(r.user);
+        showToast('Signed in as ' + r.user.name);
+        return true;
+      });
+    }
+
+    function registerFromInvitation() {
+      setAccountStatus('Waiting for your passkey…');
+      return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        account.invitation = null;
+        showRecoveryCodes(r.recoveryCodes);
+        setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
+        becomeSignedIn(r.user, 'codes');
+        return true;
+      });
+    }
+
+    /** Recovery codes, shown once (at registration, or when new ones are made) and never stored. */
+    function showRecoveryCodes(codes) {
+      account.codes = codes;
+      el('accountCodesList').innerHTML = '';
+      codes.forEach(function (code) {
+        var li = document.createElement('li');
+        li.textContent = code;
+        el('accountCodesList').appendChild(li);
+      });
+    }
+
+    function forgetRecoveryCodes() {
+      if (state.internalClipboard === Account.codesText(account.codes)) state.internalClipboard = '';
+      account.codes = [];
+      el('accountCodesList').innerHTML = '';
+      setAccountStatus('');
+      showAccountView('signedIn');
+    }
+
+    function recoverWithCode() {
+      return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        el('accountRecoveryCode').value = '';
+        setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
+        becomeSignedIn(r.user);
+        return true;
+      });
+    }
+
+    /** This page is signed out (by sign-out, sign-out everywhere, deletion or an ended session). */
+    function signedOutHere(message) {
+      account.user = null;
+      stopSync();
+      renderAccountButton();
+      noteSync(null);
+      setAccountStatus(message);
+      showAccountView('signedOut');
+    }
+
+    function signOutOfAccount() {
+      return Account.signOut(account.api).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        signedOutHere('Signed out. Your drafts are still here, on this device.');
+        return true;
+      });
+    }
+
+    function renderInvitations(list) {
+      var ul = el('accountInvitations');
+      ul.innerHTML = '';
+      Account.invitationRows(list).forEach(function (row) {
+        var li = document.createElement('li');
+        var text = document.createElement('span');
+        text.textContent = row.label + ': ' + row.detail;
+        li.appendChild(text);
+        if (row.canRevoke) {
+          var revoke = document.createElement('button');
+          revoke.type = 'button';
+          revoke.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+          revoke.textContent = 'Revoke';
+          revoke.setAttribute('data-revoke', row.id);
+          revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
+          li.appendChild(revoke);
+        }
+        ul.appendChild(li);
+      });
+    }
+
+    function loadInvitations() {
+      return Account.invitations(account.api).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        renderInvitations(r.invitations);
+        return true;
+      });
+    }
+
+    function makeInvitation() {
+      return Account.invite(account.api, el('accountInviteAdmin').checked).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        el('accountInviteLink').value = r.url;
+        el('accountInviteLinkRow').classList.remove('wo-hidden');
+        setAccountStatus((r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: send the link to the person you’re inviting.');
+        return loadInvitations();
+      });
+    }
+
+    function revokeInvitation(id) {
+      return Account.revoke(account.api, id).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        setAccountStatus('Revoked: that link no longer works.');
+        return loadInvitations();
+      });
+    }
+
+    function bindAccount() {
+      el('accountSignInBtn').addEventListener('click', signInWithPasskey);
+      el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
+      el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+      el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
+      el('accountCopyCodesBtn').addEventListener('click', function () {
+        writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
+      });
+      el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
+      el('accountInviteBtn').addEventListener('click', makeInvitation);
+      el('accountCopyInviteBtn').addEventListener('click', function () {
+        writeClipboard(el('accountInviteLink').value).then(function () { showToast('Invitation link copied'); });
+      });
+      el('accountInvitations').addEventListener('click', function (ev) {
+        var btn = ev.target.closest('[data-revoke]');
+        if (btn) revokeInvitation(btn.getAttribute('data-revoke'));
+      });
+    }
+
+    /* Account settings (W8p; logic in src/account.js): the person's passkeys (adding one, W8q), new recovery codes,
+     * the export, signing out everywhere and deleting the account. Each change that can't be undone
+     * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
+
+    function renderPasskeys(list) {
+      var ul = el('accountPasskeys');
+      ul.innerHTML = '';
+      Account.passkeyRows(list).forEach(function (row) {
+        var li = document.createElement('li');
+        var text = document.createElement('span');
+        text.textContent = row.label + ': ' + row.detail;
+        li.appendChild(text);
+        if (row.canRemove) {
+          var remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+          remove.textContent = 'Remove';
+          remove.setAttribute('data-remove-passkey', row.id);
+          remove.setAttribute('aria-label', 'Remove: ' + row.label + ', ' + row.detail);
+          li.appendChild(remove);
+        }
+        ul.appendChild(li);
+      });
+    }
+
+    function loadAccountSettings() {
+      return Account.settings(account.api).then(function (r) {
+        if (r.offline) {
+          showSyncStatus(Sync.message({ status: 'offline' })); // one line, the sync's own (DR3)
+          return false;
+        }
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        renderPasskeys(r.passkeys);
+        el('accountCodesLeft').textContent = Account.codesLeftText(r.recoveryCodesLeft);
+        return true;
+      });
+    }
+
+    /** The account settings, under the signed-in view: the export's link, then the passkeys and codes left as they load. */
+    function showAccountSettings() {
+      el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
+      el('accountPasskeys').innerHTML = '';
+      el('accountCodesLeft').textContent = '';
+      hosted.loadPages();
+      return loadAccountSettings();
+    }
+
+    function removeAccountPasskey(id) {
+      return Account.removePasskey(account.api, id).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        setAccountStatus('Passkey removed: it no longer signs you in.');
+        return loadAccountSettings();
+      });
+    }
+
+    /** Another passkey on this device (W8q): a cancel by the person says nothing. */
+    function addAccountPasskey() {
+      var btn = el('accountAddPasskeyBtn');
+      btn.disabled = true;
+      setAccountStatus('Waiting for your passkey…');
+      return Account.addPasskey(account.api, accountKeys()).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        setAccountStatus('Passkey added: it signs you in too.');
+        return loadAccountSettings();
+      });
+    }
+
+    function makeNewRecoveryCodes() {
+      return Account.newRecoveryCodes(account.api).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        showRecoveryCodes(r.recoveryCodes);
+        setAccountStatus('Your new recovery codes: the old ones no longer work.');
+        showAccountView('codes');
+        el('accountCodesHeading').focus();
+        return true;
+      });
+    }
+
+    function signOutEverywhere() {
+      return Account.signOutEverywhere(account.api).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        signedOutHere('Signed out everywhere, on this device too. Your drafts are still here.');
+        el('accountSignInBtn').focus();
+        return true;
+      });
+    }
+
+    function deleteTheAccount(name) {
+      return Account.deleteAccount(account.api, name).then(function (r) {
+        if (!r.ok) return serverFailed(r, onAccountLine);
+        signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
+        el('accountSignInBtn').focus();
+        return true;
+      });
+    }
+
+    var ACCOUNT_CONFIRMS = {
+      passkey: { text: 'Remove this passkey? The device that holds it won’t sign you in any more.', action: 'Remove it', run: removeAccountPasskey },
+      codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
+      remove: { text: 'Delete your account and everything of it on the server? This can’t be undone. Type your name to confirm.', action: 'Delete the account', run: deleteTheAccount, name: true }
+    };
+
+    function askAccountConfirm(kind, id) {
+      var ask = ACCOUNT_CONFIRMS[kind];
+      account.confirm = { kind: kind, id: id };
+      setAccountStatus('');
+      el('accountConfirmText').textContent = ask.text;
+      el('accountConfirmBtn').textContent = ask.action;
+      el('accountConfirmNameRow').classList.toggle('wo-hidden', !ask.name);
+      el('accountConfirmName').value = '';
+      el('accountConfirmBtn').disabled = Boolean(ask.name);
+      el('accountConfirm').classList.remove('wo-hidden');
+      el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+    }
+
+    function hideAccountConfirm() {
+      account.confirm = null;
+      el('accountConfirm').classList.add('wo-hidden');
+    }
+
+    function confirmAccountAction() {
+      var asked = account.confirm;
+      var name = el('accountConfirmName').value;
+      hideAccountConfirm();
+      if (!asked) return Promise.resolve(false);
+      var ask = ACCOUNT_CONFIRMS[asked.kind];
+      return ask.run(ask.name ? name : asked.id);
+    }
+
+    function cancelAccountConfirm() {
+      hideAccountConfirm();
+      el('accountSettingsHeading').focus();
+    }
+
+    function bindAccountSettings() {
+      el('accountPasskeys').addEventListener('click', function (ev) {
+        var btn = ev.target.closest('[data-remove-passkey]');
+        if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
+      });
+      el('accountAddPasskeyBtn').addEventListener('click', addAccountPasskey);
+      el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
+      el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
+      el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
+      el('accountConfirmName').addEventListener('input', function () {
+        el('accountConfirmBtn').disabled = !Account.namesAccount(el('accountConfirmName').value, account.user);
+      });
+      el('accountConfirmBtn').addEventListener('click', confirmAccountAction);
+      el('accountConfirmCancelBtn').addEventListener('click', cancelAccountConfirm);
+    }
+
+    /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
+    function startAccount() {
+      if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+      bindAccount();
+      bindAccountSettings();
+      hosted.bindHistory();
+      hosted.bindAiKeys();
+      account.api = Account.client(fetch.bind(window));
+      return Account.detect(account.api, location.protocol).then(function (found) {
+        account.hosted = found.hosted;
+        account.user = found.user;
+        renderAccountButton();
+        if (found.user) startSync();
+        if (!found.hosted) return found;
+        account.invitation = Account.invitationIn(location.hash);
+        if (account.invitation) {
+          history.replaceState(null, '', location.pathname + location.search);
+          openAccount();
+        }
+        return found;
+      });
+    }
+
+    /* --------------------------------------------------------------------------
+     * The hosted app: syncing drafts and their meta (docs/adr/0006, W4b; logic in src/sync.js).
+     * Only while someone is signed in on the hosted app. This device's storage stays the first
+     * copy: a pass runs a few seconds after a save, every minute and when the page comes back,
+     * and a draft changed here and elsewhere is kept as two drafts.
+     * ------------------------------------------------------------------------*/
+
+    var SYNC_AFTER_SAVE_MS = 3000;
+    var SYNC_EVERY_MS = 60000;
+    var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null };
+
+    function syncBooks() {
+      if (!sync.books) {
+        try {
+          sync.books = Sync.readBooks(localStorage.getItem(Sync.STORAGE_KEY));
+        } catch (_) {
+          sync.books = {};
+        }
+      }
+      return sync.books;
+    }
+
+    function keepSyncBooks() {
+      try {
+        localStorage.setItem(Sync.STORAGE_KEY, JSON.stringify(syncBooks()));
+      } catch (_) {
+        // the next pass finds the same drafts again; nothing is lost
+      }
+    }
+
+    function syncBody(doc) {
+      return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
+    }
+
+    function syncSum(doc) {
+      return Sync.sum(syncBody(doc));
+    }
+
+    function untouchedWelcome(text) {
+      if (sync.welcome === null) sync.welcome = Core.serializeWorkingMarkdown(Core.createWelcomeDocument(), { omitImagePayloads: true });
+      return text === sync.welcome;
+    }
+
+    function syncItems() {
+      return state.docs.map(function (doc) {
+        var sent = syncBody(doc);
+        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) };
+      });
+    }
+
+    /** The page's draft from the server's; an existing one keeps its id, file and this device's Time-Lapse. */
+    function draftFromServer(draft, old) {
+      var meta = Object.assign({}, draft.meta);
+      if (old) {
+        meta.historySnapshots = old.meta.historySnapshots;
+        meta.sessionStats = old.meta.sessionStats;
+      }
+      var doc = Core.storedDraft(Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta }));
+      doc.title = draft.title;
+      doc.updatedAt = draft.updatedAt || Date.now();
+      doc.editedAt = doc.updatedAt;
+      // Words written on another device aren't today's words here.
+      state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc), at: doc.editedAt };
+      return doc;
+    }
+
+    /**
+     * The account's sync, under the name: what needs saying, or nothing; and when it last synced,
+     * beside the name ("Signed in as Writer · synced at 04:43", DR3), kept while a pass fails.
+     */
+    function showSyncStatus(text, syncedAt) {
+      el('accountSyncStatus').textContent = text;
+      if (syncedAt !== undefined) el('accountSyncedAt').textContent = syncedAt ? ' · ' + syncedAt : '';
+    }
+
+    /** What the last pass asks of the writer, for the save status (slice U1): null while signed out by hand or not syncing. */
+    function noteSync(shown) {
+      state.syncShown = shown;
+      renderSaveStatus();
+    }
+
+    /**
+     * The server ended the session (any call answered 401): the drafts stay here, and the status says
+     * so. The one way the page is signed out by the server; once signed out, a later 401 changes nothing.
+     */
+    function serverSignedOut() {
+      if (!account.user) return;
+      account.user = null;
+      stopSync();
+      renderAccountButton();
+      showAccountView('signedOut');
+      noteSync({ status: 'signedOut', waiting: false, kept: [] });
+    }
+
+    /** A server call that failed: signed out by the server, the page signs out the one way; `say` shows the failure where the call was asked. */
+    function serverFailed(result, say) {
+      if (result.signedOut) serverSignedOut();
+      say(result);
+      return false;
+    }
+
+    /** A status that needs the writer, clicked: the account says more (and signs in); a draft kept twice shows the drafts. */
+    function openWhatSyncNeeds(act) {
+      if (act === 'account') {
+        openAccount();
+        return;
+      }
+      noteSync(Object.assign({}, state.syncShown, { kept: [] }));
+      app.modal.closePopovers();
+      toggleDraftsSidebar(true);
+    }
+
+    function afterSyncPass(run) {
+      var book = syncBooks()[account.user.id];
+      var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
+      keepSyncBooks();
+      showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
+      if (applied.touched.length || applied.dropped.length) {
+        state.docs = applied.docs;
+        applied.dropped.forEach(function (id) {
+          app.forgetPlace(id);
+          forgetSnapshotArchive(id);
+        });
+        keepADraftShown();
+        renderPageBlocks();
+        saveToStorage();
+      }
+      if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
+      var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
+      noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date() });
+      if (run.status === 'signedOut') {
+        serverSignedOut();
+        showToast(Sync.message(run, new Date()));
+      }
+    }
+
+    /*
+     * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
+     * customer words and swipe file are merged with the account's and saved there. Only those three
+     * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
+     * them, stay on this device. What came in is merged with any change made here meanwhile.
+     */
+    var SHELF_SETTINGS = {
+      proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
+      problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
+    };
+
+    function takeShelves(sent, merged) {
+      var here = ShelfSync.pick(state.settings);
+      var next = ShelfSync.merge(sent, here, merged);
+      if (ShelfSync.same(next, here)) return;
+      ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
+      saveSettings();
+      refreshStatsAndLabIndicators();
+      renderIdeas();
+      app.renderLawWeek();
+    }
+
+    function syncShelves(user, run) {
+      var sent = ShelfSync.pick(state.settings);
+      return ShelfSync.pass(account.api, Sync.book(syncBooks(), user.id), sent).then(function (shelved) {
+        if (shelved.status === 'ok' && account.user === user) takeShelves(sent, shelved.shelves);
+        run.status = shelved.status;
+        return run;
+      });
+    }
+
+    /** One pass now (or, while one runs, another straight after it). Resolves when it's done. */
+    function syncNow() {
+      if (!account.user) return Promise.resolve(null);
+      if (sync.running) {
+        sync.again = true;
+        return sync.running;
+      }
+      if (state.sourceMode) return Promise.resolve(null);
+      if (purgeDeletedDrafts()) afterShelfChange();
+      var user = account.user;
+      sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
+        return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
+      }).then(function (run) {
+        return run.status === 'ok' && account.user === user ? hosted.syncLog(user, run) : run;
+      }).then(function (run) {
+        if (account.user === user) afterSyncPass(run);
+        sync.running = null;
+        if (!sync.again) return run;
+        sync.again = false;
+        return syncNow();
+      });
+      return sync.running;
+    }
+
+    /** After a save here, a pass a few seconds later (saves come with typing). */
+    function syncSoon() {
+      if (!account.user) return;
+      clearTimeout(sync.soon);
+      sync.soon = setTimeout(syncNow, SYNC_AFTER_SAVE_MS);
+    }
+
+    function syncWhenBack() {
+      if (document.visibilityState !== 'hidden') syncNow();
+    }
+
+    function startSync() {
+      if (!sync.every) {
+        sync.every = setInterval(syncWhenBack, SYNC_EVERY_MS);
+        window.addEventListener('online', syncNow);
+        window.addEventListener('focus', syncWhenBack);
+      }
+      return syncNow();
+    }
+
+    function stopSync() {
+      clearInterval(sync.every);
+      clearTimeout(sync.soon);
+      sync.every = null;
+      window.removeEventListener('online', syncNow);
+      window.removeEventListener('focus', syncWhenBack);
+      showSyncStatus('', '');
+    }
+
+    /** A draft deleted here goes from the server too, now or at the next pass. */
+    function forgetSyncedDraft(docId) {
+      if (Sync.forget(syncBooks(), docId)) keepSyncBooks();
+    }
+
+    return {
+      account: account,
+      startAccount: startAccount,
+      openAccount: openAccount,
+      refreshAccountTab: refreshAccountTab,
+      renderAccountButton: renderAccountButton,
+      setAccountStatus: setAccountStatus,
+      serverFailed: serverFailed,
+      serverSignedOut: serverSignedOut,
+      openWhatSyncNeeds: openWhatSyncNeeds,
+      syncNow: syncNow,
+      syncSoon: syncSoon,
+      syncBooks: syncBooks,
+      syncBody: syncBody,
+      draftFromServer: draftFromServer,
+      forgetSyncedDraft: forgetSyncedDraft
+    };
+  }
+
+  root.WriteOnAccountUi = { install: install };
+})(globalThis);
