@@ -90,3 +90,65 @@ test('aiKeysFor: the configured AI keys, or locally their own beside the databas
   assert.equal(encryption.aiKeysFor({ aiKeys: configured, dataDir: dir }), configured);
   assert.equal(encryption.aiKeysFor({ aiKeys: null, dataDir: dir }).current, 'local-ai');
 });
+
+// A sealed per-person table (ADR 0006 §7): a record sealed under the rotating key, bound to a
+// context. Declared once; open, seal and reseal come with it.
+var openDatabase = require('../lib/db.js').openDatabase;
+
+function rotatedDb() {
+  var db = openDatabase(':memory:');
+  db.createUser({ id: 'ada', name: 'Ada', admin: false, now: 1 });
+  return db;
+}
+
+function sealedLogs(db, keys) {
+  return encryption.sealedTable({
+    db: db, sealer: encryption.createSealer(keys), table: 'writing_logs', keyColumns: ['user_id', 'device'],
+    context: function (row) { return 'writing-log/' + row.user_id + '/' + row.device + '/' + row.updated_at; }
+  });
+}
+
+test('a sealed table opens what it sealed, and reseals under the current key a batch at a time', function () {
+  var db = rotatedDb();
+  var oldKeys = encryption.parseKeys('k1:' + newKey());
+  var old = sealedLogs(db, oldKeys);
+  ['a', 'b'].forEach(function (device) {
+    var row = { user_id: 'ada', device: device, updated_at: 5 };
+    var sealed = old.seal('{"' + device + '":1}', row);
+    db.prepare('INSERT INTO writing_logs (user_id, device, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('ada', device, 5, sealed.scheme, sealed.keyId, sealed.body);
+  });
+  var rotated = sealedLogs(db, encryption.parseKeys('k2:' + newKey() + ',k1:' + oldKeys.byId.k1.toString('base64')));
+  assert.deepEqual(rotated.reseal(1), { resealed: 1, remaining: 1 });
+  assert.deepEqual(rotated.reseal(), { resealed: 1, remaining: 0 });
+  assert.deepEqual(rotated.reseal(), { resealed: 0, remaining: 0 });
+  var row = db.prepare("SELECT * FROM writing_logs WHERE device = 'b'").get();
+  assert.equal(row.key_id, 'k2');
+  assert.equal(rotated.open(row), '{"b":1}');
+});
+
+test('a sealed table never opens a record under another person\'s or version\'s context', function () {
+  var db = rotatedDb();
+  var table = sealedLogs(db, encryption.parseKeys('k1:' + newKey()));
+  var sealed = table.seal('x', { user_id: 'ada', device: 'a', updated_at: 5 });
+  var row = { user_id: 'bo', device: 'a', updated_at: 5, scheme: sealed.scheme, key_id: sealed.keyId, body: sealed.body };
+  assert.throws(function () { table.open(row); }, /could not be opened/);
+});
+
+test('the stores keep their context strings byte for byte: records sealed with the old strings open with the new code', function () {
+  var db = rotatedDb();
+  var keys = encryption.parseKeys('k1:' + newKey());
+  var sealer = encryption.createSealer(keys);
+  function put(sql, args, text, context) {
+    var sealed = sealer.seal(text, context);
+    db.prepare(sql).run.apply(db.prepare(sql), args.concat([sealed.scheme, sealed.keyId, sealed.body]));
+  }
+  put('INSERT INTO goals (user_id, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?)', ['ada', 7], '{"dailyGoal":5}', 'goals/ada/7');
+  put('INSERT INTO shelves (user_id, head, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?)', ['ada', 'h1', 7], '{"proofShelf":[]}', 'shelves/ada/h1');
+  put('INSERT INTO writing_logs (user_id, device, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?)', ['ada', 'dev', 7], '{"days":{}}', 'writing-log/ada/dev/7');
+  put('INSERT INTO ai_keys (user_id, provider, saved_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?)', ['ada', 'openai', 7], 'sk-test-12345678', 'ai-key/ada/openai');
+  assert.deepEqual(require('../lib/goals.js').createGoals({ db: db, keys: keys }).read('ada'), { goals: { dailyGoal: 5 }, updatedAt: 7 });
+  assert.equal(require('../lib/shelves.js').createShelves({ db: db, keys: keys }).read('ada').head, 'h1');
+  assert.equal(require('../lib/writing-logs.js').createWritingLogs({ db: db, keys: keys }).read('ada').devices[0].device, 'dev');
+  assert.equal(require('../lib/ai-keys.js').createAiKeys({ db: db, keys: keys }).key('ada', 'openai'), 'sk-test-12345678');
+});

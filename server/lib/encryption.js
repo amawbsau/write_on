@@ -104,7 +104,47 @@ function createSealer(keys) {
   };
 }
 
+var RESEAL_BATCH = 500;
+
+/**
+ * A table of records sealed under the rotating key, each bound to a context (ADR 0006 §7), declared
+ * once: { open(row), seal(text, row), reseal(limit) }. The table has the columns scheme, key_id and
+ * body beside `keyColumns` (its primary key); `context(row)` names what a record is bound to, from the
+ * row's own column names. The stores keep only their own reads and saves.
+ */
+function sealedTable(options) {
+  var db = options.db;
+  var sealer = options.sealer;
+  var table = options.table;
+  var where = options.keyColumns.map(function (name) { return name + ' = ?'; }).join(' AND ');
+  var notUnder = db.prepare('SELECT * FROM ' + table + ' WHERE key_id != ? ORDER BY rowid LIMIT ?');
+  var countNotUnder = db.prepare('SELECT COUNT(*) AS n FROM ' + table + ' WHERE key_id != ?');
+  var update = db.prepare('UPDATE ' + table + ' SET scheme = ?, key_id = ?, body = ? WHERE ' + where);
+
+  function open(row) {
+    return sealer.open({ scheme: row.scheme, keyId: row.key_id, body: row.body }, options.context(row));
+  }
+
+  function resealRow(row) {
+    var sealed = sealer.seal(open(row), options.context(row));
+    update.run.apply(update, [sealed.scheme, sealed.keyId, sealed.body].concat(options.keyColumns.map(function (name) { return row[name]; })));
+  }
+
+  return {
+    /** The text sealed in a stored row (it carries every column the context names). */
+    open: open,
+    /** `text` sealed for the record whose context columns `row` holds: { scheme, keyId, body }. */
+    seal: function (text, row) { return sealer.seal(text, options.context(row)); },
+    /** After a rotation: reseals up to `limit` records under the current key. */
+    reseal: function (limit) {
+      var rows = notUnder.all(sealer.current, limit || RESEAL_BATCH);
+      db.transaction(function () { rows.forEach(resealRow); });
+      return { resealed: rows.length, remaining: countNotUnder.get(sealer.current).n };
+    }
+  };
+}
+
 module.exports = {
-  parseKeys: parseKeys, createSealer: createSealer, localKeys: localKeys, keysFor: keysFor, aiKeysFor: aiKeysFor,
+  parseKeys: parseKeys, createSealer: createSealer, sealedTable: sealedTable, localKeys: localKeys, keysFor: keysFor, aiKeysFor: aiKeysFor,
   LOCAL_KEYS_FILE: LOCAL_KEYS_FILE, LOCAL_AI_KEYS_FILE: LOCAL_AI_KEYS_FILE, SCHEME: SCHEME
 };

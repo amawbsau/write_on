@@ -13,7 +13,6 @@ var encryption = require('./encryption.js');
 
 var FLAGS = ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
 var MAX_GOAL = 100000; // src/writing-log.js
-var RESEAL_BATCH = 500;
 
 function isFlag(value) {
   return typeof value === 'boolean';
@@ -45,12 +44,9 @@ FLAGS.forEach(function (name) { CHECKS[name] = isFlag; });
 var FIELDS = Object.keys(CHECKS);
 
 var SQL = {
-  read: 'SELECT updated_at, scheme, key_id, body FROM goals WHERE user_id = ?',
+  read: 'SELECT user_id, updated_at, scheme, key_id, body FROM goals WHERE user_id = ?',
   save: 'INSERT INTO goals (user_id, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?) ' +
-    'ON CONFLICT (user_id) DO UPDATE SET updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body',
-  notUnder: 'SELECT user_id, updated_at, scheme, key_id, body FROM goals WHERE key_id != ? ORDER BY rowid LIMIT ?',
-  countNotUnder: 'SELECT COUNT(*) AS n FROM goals WHERE key_id != ?',
-  reseal: 'UPDATE goals SET scheme = ?, key_id = ?, body = ? WHERE user_id = ?'
+    'ON CONFLICT (user_id) DO UPDATE SET updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body'
 };
 
 function isObject(value) {
@@ -68,17 +64,12 @@ function goalsOf(value) {
   return out;
 }
 
-function sealedOf(row) {
-  return { scheme: row.scheme, keyId: row.key_id, body: row.body };
-}
-
-function context(userId, updatedAt) {
-  return 'goals/' + userId + '/' + updatedAt;
-}
-
 function createGoals(options) {
   var db = options.db;
-  var sealer = encryption.createSealer(options.keys);
+  var sealed = encryption.sealedTable({
+    db: db, sealer: encryption.createSealer(options.keys), table: 'goals', keyColumns: ['user_id'],
+    context: function (row) { return 'goals/' + row.user_id + '/' + row.updated_at; }
+  });
   var clock = options.clock || Date.now;
   var q = {};
   Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
@@ -86,7 +77,7 @@ function createGoals(options) {
   function read(userId) {
     var row = q.read.get(userId);
     if (!row) return { goals: null, updatedAt: null };
-    return { goals: JSON.parse(sealer.open(sealedOf(row), context(userId, row.updated_at))), updatedAt: row.updated_at };
+    return { goals: JSON.parse(sealed.open(row)), updatedAt: row.updated_at };
   }
 
   return {
@@ -96,22 +87,12 @@ function createGoals(options) {
     save: function (userId, request) {
       var goals = goalsOf(request);
       var now = clock();
-      var sealed = sealer.seal(JSON.stringify(goals), context(userId, now));
-      q.save.run(userId, now, sealed.scheme, sealed.keyId, sealed.body);
+      var box = sealed.seal(JSON.stringify(goals), { user_id: userId, updated_at: now });
+      q.save.run(userId, now, box.scheme, box.keyId, box.body);
       return { goals: goals, updatedAt: now };
     },
-    /** After a rotation of WRITE_ON_DRAFT_KEYS: reseals up to `limit` records under the current key. */
-    reseal: function (limit) {
-      var rows = q.notUnder.all(sealer.current, limit || RESEAL_BATCH);
-      db.transaction(function () {
-        rows.forEach(function (row) {
-          var ctx = context(row.user_id, row.updated_at);
-          var sealed = sealer.seal(sealer.open(sealedOf(row), ctx), ctx);
-          q.reseal.run(sealed.scheme, sealed.keyId, sealed.body, row.user_id);
-        });
-      });
-      return { resealed: rows.length, remaining: q.countNotUnder.get(sealer.current).n };
-    }
+    /** After a key rotation: reseals up to `limit` records under the current key. */
+    reseal: sealed.reseal
   };
 }
 

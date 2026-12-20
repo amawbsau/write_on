@@ -31,27 +31,37 @@ function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
 }
 
+// Every sealed store, in the order they are resealed and reported: the result's key, how to count
+// them in words, and which keys seal them. A new sealed store is listed here and nowhere else.
+var STORES = [
+  { name: 'resealed', make: createDrafts, one: 'version', many: 'versions', aiKeys: false },
+  { name: 'shelves', make: createShelves, one: 'set of shelves', many: 'sets of shelves', aiKeys: false },
+  { name: 'goals', make: createGoals, one: 'set of goals', many: 'sets of goals', aiKeys: false },
+  { name: 'writingLogs', make: createWritingLogs, one: 'writing log', many: 'writing logs', aiKeys: false },
+  { name: 'aiKeys', make: createAiKeys, one: 'AI key', many: 'AI keys', aiKeys: true }
+];
+
 function run(env, write) {
   var config = loadConfig(env);
   var keys = encryption.keysFor(config);
   var aiKeys = encryption.aiKeysFor(config);
   var store = db.openDatabase(db.databaseFile(config));
-  var total, shelvesTotal, goalsTotal, logsTotal, aiTotal;
+  var totals = [];
   try {
-    total = resealAll(createDrafts({ db: store, keys: keys }));
-    shelvesTotal = resealAll(createShelves({ db: store, keys: keys }));
-    goalsTotal = resealAll(createGoals({ db: store, keys: keys }));
-    logsTotal = resealAll(createWritingLogs({ db: store, keys: keys }));
-    aiTotal = resealAll(createAiKeys({ db: store, keys: aiKeys }));
+    STORES.forEach(function (spec) {
+      totals.push(resealAll(spec.make({ db: store, keys: spec.aiKeys ? aiKeys : keys })));
+    });
   } finally {
     store.close();
   }
-  write('Resealed ' + plural(total, 'version', 'versions') + ' under key "' + keys.current + '"; none is left under an older key.\n');
-  write('Resealed ' + plural(shelvesTotal, 'set of shelves', 'sets of shelves') + ' under key "' + keys.current + '"; none is left under an older key.\n');
-  write('Resealed ' + plural(goalsTotal, 'set of goals', 'sets of goals') + ' under key "' + keys.current + '"; none is left under an older key.\n');
-  write('Resealed ' + plural(logsTotal, 'writing log', 'writing logs') + ' under key "' + keys.current + '"; none is left under an older key.\n');
-  write('Resealed ' + plural(aiTotal, 'AI key', 'AI keys') + ' under key "' + aiKeys.current + '"; none is left under an older key.\n');
-  return { resealed: total, keyId: keys.current, shelves: shelvesTotal, goals: goalsTotal, writingLogs: logsTotal, aiKeys: { resealed: aiTotal, keyId: aiKeys.current } };
+  var result = {};
+  STORES.forEach(function (spec, i) {
+    var keyId = spec.aiKeys ? aiKeys.current : keys.current;
+    write('Resealed ' + plural(totals[i], spec.one, spec.many) + ' under key "' + keyId + '"; none is left under an older key.\n');
+    result[spec.name] = spec.aiKeys ? { resealed: totals[i], keyId: keyId } : totals[i];
+  });
+  result.keyId = keys.current;
+  return result;
 }
 
 if (require.main === module) {

@@ -36,15 +36,11 @@ var COUNT_MAX = 100000;
 var ENTRIES_MAX = 100;
 var TEXT_MAX = 1000;
 var JSON_MAX = 1024 * 1024;
-var RESEAL_BATCH = 500;
 
 var SQL = {
-  read: 'SELECT head, updated_at, scheme, key_id, body FROM shelves WHERE user_id = ?',
+  read: 'SELECT user_id, head, updated_at, scheme, key_id, body FROM shelves WHERE user_id = ?',
   save: 'INSERT INTO shelves (user_id, head, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?) ' +
-    'ON CONFLICT (user_id) DO UPDATE SET head = excluded.head, updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body',
-  notUnder: 'SELECT user_id, head, scheme, key_id, body FROM shelves WHERE key_id != ? ORDER BY rowid LIMIT ?',
-  countNotUnder: 'SELECT COUNT(*) AS n FROM shelves WHERE key_id != ?',
-  reseal: 'UPDATE shelves SET scheme = ?, key_id = ?, body = ? WHERE user_id = ?'
+    'ON CONFLICT (user_id) DO UPDATE SET head = excluded.head, updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body'
 };
 
 function isObject(value) {
@@ -102,31 +98,22 @@ function withKept(shelves, current) {
   return sized(out);
 }
 
-function sealedOf(row) {
-  return { scheme: row.scheme, keyId: row.key_id, body: row.body };
-}
-
-function context(userId, head) {
-  return 'shelves/' + userId + '/' + head;
-}
-
 function createShelves(options) {
   var db = options.db;
-  var sealer = encryption.createSealer(options.keys);
+  var sealed = encryption.sealedTable({
+    db: db, sealer: encryption.createSealer(options.keys), table: 'shelves', keyColumns: ['user_id'],
+    context: function (row) { return 'shelves/' + row.user_id + '/' + row.head; }
+  });
   var clock = options.clock || Date.now;
   var q = {};
   Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
-
-  function open(userId, row) {
-    return JSON.parse(sealer.open(sealedOf(row), context(userId, row.head)));
-  }
 
   return {
     /** A person's shelves and their version ({ shelves, head, updatedAt }); all null when none is saved. */
     read: function (userId) {
       var row = q.read.get(userId);
       if (!row) return { shelves: null, head: null, updatedAt: null };
-      return { shelves: open(userId, row), head: row.head, updatedAt: row.updated_at };
+      return { shelves: JSON.parse(sealed.open(row)), head: row.head, updatedAt: row.updated_at };
     },
     /** Saves `shelves` on version `base`: { conflict, head, updatedAt }, the new version or, on a conflict, the current one. */
     save: function (userId, request) {
@@ -137,26 +124,16 @@ function createShelves(options) {
         var row = q.read.get(userId);
         var current = row || { head: null, updated_at: null };
         if (value.base !== current.head) return { conflict: true, head: current.head, updatedAt: current.updated_at };
-        var kept = withKept(shelves, row && open(userId, row));
+        var kept = withKept(shelves, row && JSON.parse(sealed.open(row)));
         var head = tokens.randomToken(16);
         var now = clock();
-        var sealed = sealer.seal(JSON.stringify(kept), context(userId, head));
-        q.save.run(userId, head, now, sealed.scheme, sealed.keyId, sealed.body);
+        var box = sealed.seal(JSON.stringify(kept), { user_id: userId, head: head });
+        q.save.run(userId, head, now, box.scheme, box.keyId, box.body);
         return { conflict: false, head: head, updatedAt: now };
       });
     },
-    /** After a rotation of WRITE_ON_DRAFT_KEYS: reseals up to `limit` records under the current key. */
-    reseal: function (limit) {
-      var rows = q.notUnder.all(sealer.current, limit || RESEAL_BATCH);
-      db.transaction(function () {
-        rows.forEach(function (row) {
-          var ctx = context(row.user_id, row.head);
-          var sealed = sealer.seal(sealer.open(sealedOf(row), ctx), ctx);
-          q.reseal.run(sealed.scheme, sealed.keyId, sealed.body, row.user_id);
-        });
-      });
-      return { resealed: rows.length, remaining: q.countNotUnder.get(sealer.current).n };
-    }
+    /** After a key rotation: reseals up to `limit` records under the current key. */
+    reseal: sealed.reseal
   };
 }
 
