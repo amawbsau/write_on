@@ -116,6 +116,7 @@ src/readers.js
 src/repeats.js
 src/rhythm.js
 src/settings-view.js
+src/settings.js
 src/shelf-sync.js
 src/shelves.js
 src/show-words.js

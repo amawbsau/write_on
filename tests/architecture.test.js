@@ -34,6 +34,7 @@ var LOGIC_MODULES = {
   'src/find.js': [],
   'src/alternatives.js': [],
   'src/settings-view.js': [],
+  'src/settings.js': [],
   'src/consistency.js': [],
   'src/articles.js': [],
   'src/slips.js': [],
