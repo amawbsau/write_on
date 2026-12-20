@@ -127,3 +127,35 @@ test('reading time is the words over 225 a minute, rounded up, at least a minute
   assert.equal(Words.readingMinutes(225), 1);
   assert.equal(Words.readingMinutes(226), 2);
 });
+
+// plainText: a line's Markdown off, as the editor's count reads it (core's rules, stream #187).
+test('plainText takes bold, italic and code marks off and keeps their words', function () {
+  assert.equal(Words.plainText('**bold**, *it*, ***both***, __b__, _i_ and `code`'), 'bold, it, both, b, i and code');
+});
+
+test('plainText keeps a link\u2019s words and drops its address', function () {
+  assert.equal(Words.plainText('see [the **docs**](https://x.y/z) now'), 'see the docs now');
+  assert.equal(Words.plainText('mail <https://a.b/c>'), 'mail https://a.b/c');
+});
+
+test('plainText reads an image as its alt text', function () {
+  assert.equal(Words.plainText('![a cat](cat.png) sat'), 'a cat sat');
+  assert.equal(Words.plainText('![](cat.png)sat'), 'sat');
+});
+
+test('plainText keeps struck words, an equation\u2019s text and escaped marks', function () {
+  assert.equal(Words.plainText('~~gone~~ $x+y$ \\*not\\*'), 'gone x+y *not*');
+});
+
+test('plainText leaves words inside a word\u2019s underscores and {++\u2026++} as written', function () {
+  assert.equal(Words.plainText('snake_case_name {++new words++}'), 'snake_case_name {++new words++}');
+});
+
+test('plainText of nothing is empty', function () {
+  assert.equal(Words.plainText(null), '');
+  assert.equal(Words.plainText(undefined), '');
+});
+
+test('a link\u2019s address is not counted as words once Markdown is off', function () {
+  assert.equal(Words.countWords(Words.plainText('Read [the guide](https://example.com/a/b) today.')), 4);
+});

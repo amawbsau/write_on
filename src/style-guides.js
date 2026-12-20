@@ -27,26 +27,9 @@
     return (prefix || 'sg') + '_' + Date.now().toString(36) + '_' + ID_SEQ.toString(36);
   }
 
-  function stripMarkdownSimple(text) {
-    return String(text == null ? '' : text)
-      .replace(/\{\+\+[^}]+\+\+\}/g, '')
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
-      .replace(/\*\*([^*]+)\*\*/g, '$1')
-      .replace(/\*([^*]+)\*/g, '$1')
-      .replace(/(^|[^\w])__([^_]+)__(?!\w)/g, '$1$2')
-      .replace(/(^|[^\w])_([^_]+)_(?!\w)/g, '$1$2');
-  }
-
-  /** The words in a line, its simple Markdown off (src/words.js has what a word is). */
-  function countWordsSimple(text) {
-    return Words.countWords(stripMarkdownSimple(text));
-  }
-
-  /** The sentences in a line, its simple Markdown off (src/words.js has where one ends). */
-  function splitSentencesSimple(text) {
-    return Words.splitSentences(stripMarkdownSimple(text));
-  }
+  // A line's plain text, its Markdown off as the editor's count takes it (src/words.js). Words
+  // and sentences are read in a block's plain text once, not stripped again.
+  var plainText = Words.plainText;
 
   /* --------------------------------------------------------------------------
    * Quoted words (src/quotes.js): no check flags words inside a quotation.
@@ -69,7 +52,7 @@
   }
 
   function needsIndefiniteAn(phrase) {
-    var clean = stripMarkdownSimple(String(phrase == null ? '' : phrase)).trim();
+    var clean = plainText(String(phrase == null ? '' : phrase)).trim();
     return clean !== '' && articles().articleFor(clean) === 'an';
   }
 
@@ -136,7 +119,7 @@
     var tok = tokens && tokens[altIndex];
     if (!tok || tok.kind !== 'alt' || !opt) return opt;
     if (isSentenceStartContext(tokens, altIndex)) {
-      if (/^[a-z]/.test(opt) && tok.options[0] && /^[A-Z]/.test(stripMarkdownSimple(tok.options[0]))) {
+      if (/^[a-z]/.test(opt) && tok.options[0] && /^[A-Z]/.test(plainText(tok.options[0]))) {
         return opt.charAt(0).toUpperCase() + opt.slice(1);
       }
     }
@@ -207,7 +190,7 @@
       if (!b || b.ghosted || b.type === 'hr') continue;
       var raw = Core.shownVariant(b);
       var clean = Core.resolveInlineClean(raw);
-      out.push({ id: b.id, type: b.type, text: clean, plain: stripMarkdownSimple(clean) });
+      out.push({ id: b.id, type: b.type, text: clean, plain: plainText(clean) });
     }
     return out;
   }
@@ -237,7 +220,7 @@
 
     blocks.forEach(function (b) {
       var plain = b.plain;
-      var sents = splitSentencesSimple(plain);
+      var sents = Words.splitSentences(plain);
 
       if (active.grammar) {
         unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
@@ -311,7 +294,7 @@
 
       if (active.long) {
         sents.forEach(function (sent) {
-          var wc = countWordsSimple(sent);
+          var wc = Words.countWords(sent);
           if (wc >= 25) {
             countsByLens.long += 1;
             findings.push({
@@ -329,7 +312,7 @@
 
       if (active.convoluted) {
         sents.forEach(function (sent) {
-          var wc = countWordsSimple(sent);
+          var wc = Words.countWords(sent);
           var breaks = (sent.match(/[,;:]|\([^)]+\)|--|\u2014/g) || []).length;
           var subord = (sent.match(/\b(?:which|although|whereas|because|however|nevertheless|furthermore|moreover)\b/gi) || []).length;
           if (wc >= 18 && (breaks >= 3 || (subord >= 2 && docAvgLen >= 4.4))) {
@@ -541,7 +524,7 @@
 
     blocks.forEach(function (b) {
       var plain = b.plain;
-      var sents = splitSentencesSimple(plain);
+      var sents = Words.splitSentences(plain);
       var pMatches = unquotedMatches(PASSIVE_VERBS_RE, plain).map(function (hit) { return hit.text; });
       passiveCount += pMatches.length;
 
@@ -557,9 +540,9 @@
             if (rep && /^[A-Z]/.test(matched)) {
               rep = rep.charAt(0).toUpperCase() + rep.slice(1);
             }
-            var saved = Math.max(0, countWordsSimple(matched) - countWordsSimple(rep));
+            var saved = Math.max(0, Words.countWords(matched) - Words.countWords(rep));
             if (gid === 'strunk' || gid === 'zinsser' || gid === 'orwell') {
-              needlessWordsSavable += Math.max(saved, rep === '' ? countWordsSimple(matched) : 0);
+              needlessWordsSavable += Math.max(saved, rep === '' ? Words.countWords(matched) : 0);
             }
             if (ruleSpec.rule.indexOf('Metaphor') !== -1 || ruleSpec.rule.indexOf('Buzzword') !== -1 || ruleSpec.rule.indexOf('Cliché') !== -1) {
               buzzOrMetaphorCount += 1;
@@ -575,7 +558,7 @@
               phrase: matched,
               suggestion: rep,
               action: rep ? 'alt' : 'ghost',
-              wordsSaved: Math.max(saved, rep === '' ? countWordsSimple(matched) : 1),
+              wordsSaved: Math.max(saved, rep === '' ? Words.countWords(matched) : 1),
               message: ruleSpec.msg
             });
           });
@@ -647,7 +630,7 @@
 
         if (gid === 'plain') {
           sents.forEach(function (sent) {
-            var wc = countWordsSimple(sent);
+            var wc = Words.countWords(sent);
             if (wc > 25) {
               findings.push({
                 id: nextId('sgf'),
@@ -670,7 +653,7 @@
         if (gid === 'hemingway') {
           sents.forEach(function (sent) {
             var commas = (sent.match(/,/g) || []).length;
-            if (commas >= 3 && countWordsSimple(sent) >= 24) {
+            if (commas >= 3 && Words.countWords(sent) >= 24) {
               findings.push({
                 id: nextId('sgf'),
                 guideId: guide.id,
@@ -767,7 +750,7 @@
         phrase: String(item.phrase),
         suggestion: sug,
         action: sug ? 'alt' : 'ghost',
-        wordsSaved: Math.max(0, countWordsSimple(item.phrase) - countWordsSimple(sug)),
+        wordsSaved: Math.max(0, Words.countWords(item.phrase) - Words.countWords(sug)),
         message: item.message ? String(item.message) : 'Style suggestion from ' + g.name
       });
     }
@@ -793,9 +776,9 @@
     var monotonousBlocks = 0;
 
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(b.plain);
+      var sents = Words.splitSentences(b.plain);
       var sentMeta = sents.map(function (s) {
-        var wc = countWordsSimple(s);
+        var wc = Words.countWords(s);
         var bucket = wc <= 9 ? 'short' : wc <= 21 ? 'medium' : 'long';
         return { text: s, words: wc, bucket: bucket };
       });
@@ -833,14 +816,14 @@
     var blocks = getDocActiveBlocks(doc);
     var cues = [];
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(b.plain);
+      var sents = Words.splitSentences(b.plain);
       if (sents.length === 0 && b.plain.trim()) {
         cues.push({
           id: nextId('ear'),
           blockId: b.id,
           sentenceIndex: 0,
           text: b.plain.trim(),
-          wordCount: countWordsSimple(b.plain)
+          wordCount: Words.countWords(b.plain)
         });
       } else {
         sents.forEach(function (s, idx) {
@@ -849,7 +832,7 @@
             blockId: b.id,
             sentenceIndex: idx,
             text: s,
-            wordCount: countWordsSimple(s)
+            wordCount: Words.countWords(s)
           });
         });
       }
@@ -919,7 +902,7 @@
     var globalPos = 0;
 
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(withoutQuotes(b.plain));
+      var sents = Words.splitSentences(withoutQuotes(b.plain));
       sents.forEach(function (sent, sentIdx) {
         var words = sentenceWords(sent);
         for (var wi = 0; wi < words.length; wi += 1) {
