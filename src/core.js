@@ -590,6 +590,42 @@
     };
   }
 
+  /** The words a block shows: its chosen variant, or the nearest one when the choice is out of range. */
+  function shownVariant(block) {
+    var b = block || {};
+    var variants = b.variants || [];
+    var at = Math.max(0, Math.min(b.activeVariant || 0, variants.length - 1));
+    return variants[at] || '';
+  }
+
+  /*
+   * The meta fields every draft has, each with its test and its default: createDocument's, less
+   * ghostPost (absent reads as null), in the order a draft read before slice 3 filled them in.
+   */
+  function isObject(v) { return Boolean(v) && typeof v === 'object'; }
+  var STORED_META = [
+    ['targetWords', function (v) { return typeof v === 'number'; }, function () { return 0; }],
+    ['botOptions', isObject, function () { return {}; }],
+    ['overflowNotes', function (v) { return typeof v === 'string'; }, function () { return ''; }],
+    ['images', isObject, function () { return {}; }],
+    ['sessionStats', isObject, function () { return { drafted: 0, ghosted: 0, settled: 0 }; }],
+    ['historySnapshots', Array.isArray, function () { return []; }]
+  ];
+
+  /**
+   * A draft as stored, read once where it enters (stream #188, slice 3): its meta gains each field
+   * it lacks or holds of the wrong kind; what it holds already is kept, so a draft stored today
+   * comes back byte for byte. What it is given is left alone; what isn't a draft passes through.
+   */
+  function storedDraft(raw) {
+    if (!isObject(raw)) return raw;
+    var meta = Object.assign({}, isObject(raw.meta) ? raw.meta : {});
+    STORED_META.forEach(function (field) {
+      if (!field[1](meta[field[0]])) meta[field[0]] = field[2]();
+    });
+    return Object.assign({}, raw, { meta: meta });
+  }
+
   function createDocument(opts) {
     var options = opts || {};
     var baseMeta = {
@@ -1050,8 +1086,8 @@
   function cleanBlockOf(b, opts) {
     var text = '---';
     if (b.type !== 'hr') {
-      var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-      text = b.type === 'code' ? String(b.variants[idx] || '') : resolveInlineClean(b.variants[idx] || '', opts);
+      var shown = shownVariant(b);
+      text = b.type === 'code' ? String(shown) : resolveInlineClean(shown, opts);
     }
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
@@ -1128,7 +1164,7 @@
         if (blk.variants.length > 1) {
           alternativeCount += 1;
         }
-        var activeRaw = blk.variants[Math.max(0, Math.min(blk.activeVariant || 0, blk.variants.length - 1))] || '';
+        var activeRaw = shownVariant(blk);
         var tokens = parseInlineTokens(activeRaw);
         for (var k = 0; k < tokens.length; k += 1) {
           if (tokens[k].kind === 'alt') alternativeCount += 1;
@@ -2116,7 +2152,7 @@
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
       if (b.ghosted || b.type === 'hr' || b.type === 'h1') continue;
-      var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
+      var raw = shownVariant(b);
       var tokens = parseInlineTokens(raw);
 
       // Only propose cuts inside plain text tokens so existing alts/ghosts are untouched
@@ -3505,6 +3541,8 @@
     clone: clone,
     createBlock: createBlock,
     createDocument: createDocument,
+    shownVariant: shownVariant,
+    storedDraft: storedDraft,
     createWelcomeDocument: createWelcomeDocument,
     parseInlineTokens: parseInlineTokens,
     joinMarkdownSegments: joinMarkdownSegments,

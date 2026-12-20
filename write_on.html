@@ -15754,6 +15754,42 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     };
   }
 
+  /** The words a block shows: its chosen variant, or the nearest one when the choice is out of range. */
+  function shownVariant(block) {
+    var b = block || {};
+    var variants = b.variants || [];
+    var at = Math.max(0, Math.min(b.activeVariant || 0, variants.length - 1));
+    return variants[at] || '';
+  }
+
+  /*
+   * The meta fields every draft has, each with its test and its default: createDocument's, less
+   * ghostPost (absent reads as null), in the order a draft read before slice 3 filled them in.
+   */
+  function isObject(v) { return Boolean(v) && typeof v === 'object'; }
+  var STORED_META = [
+    ['targetWords', function (v) { return typeof v === 'number'; }, function () { return 0; }],
+    ['botOptions', isObject, function () { return {}; }],
+    ['overflowNotes', function (v) { return typeof v === 'string'; }, function () { return ''; }],
+    ['images', isObject, function () { return {}; }],
+    ['sessionStats', isObject, function () { return { drafted: 0, ghosted: 0, settled: 0 }; }],
+    ['historySnapshots', Array.isArray, function () { return []; }]
+  ];
+
+  /**
+   * A draft as stored, read once where it enters (stream #188, slice 3): its meta gains each field
+   * it lacks or holds of the wrong kind; what it holds already is kept, so a draft stored today
+   * comes back byte for byte. What it is given is left alone; what isn't a draft passes through.
+   */
+  function storedDraft(raw) {
+    if (!isObject(raw)) return raw;
+    var meta = Object.assign({}, isObject(raw.meta) ? raw.meta : {});
+    STORED_META.forEach(function (field) {
+      if (!field[1](meta[field[0]])) meta[field[0]] = field[2]();
+    });
+    return Object.assign({}, raw, { meta: meta });
+  }
+
   function createDocument(opts) {
     var options = opts || {};
     var baseMeta = {
@@ -16214,8 +16250,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function cleanBlockOf(b, opts) {
     var text = '---';
     if (b.type !== 'hr') {
-      var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-      text = b.type === 'code' ? String(b.variants[idx] || '') : resolveInlineClean(b.variants[idx] || '', opts);
+      var shown = shownVariant(b);
+      text = b.type === 'code' ? String(shown) : resolveInlineClean(shown, opts);
     }
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
@@ -16292,7 +16328,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         if (blk.variants.length > 1) {
           alternativeCount += 1;
         }
-        var activeRaw = blk.variants[Math.max(0, Math.min(blk.activeVariant || 0, blk.variants.length - 1))] || '';
+        var activeRaw = shownVariant(blk);
         var tokens = parseInlineTokens(activeRaw);
         for (var k = 0; k < tokens.length; k += 1) {
           if (tokens[k].kind === 'alt') alternativeCount += 1;
@@ -17280,7 +17316,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
       if (b.ghosted || b.type === 'hr' || b.type === 'h1') continue;
-      var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
+      var raw = shownVariant(b);
       var tokens = parseInlineTokens(raw);
 
       // Only propose cuts inside plain text tokens so existing alts/ghosts are untouched
@@ -18669,6 +18705,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     clone: clone,
     createBlock: createBlock,
     createDocument: createDocument,
+    shownVariant: shownVariant,
+    storedDraft: storedDraft,
     createWelcomeDocument: createWelcomeDocument,
     parseInlineTokens: parseInlineTokens,
     joinMarkdownSegments: joinMarkdownSegments,
@@ -19024,7 +19062,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
       if (!b || b.ghosted || b.type === 'hr') continue;
-      var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
+      var raw = Core.shownVariant(b);
       var clean = Core.resolveInlineClean(raw);
       out.push({ id: b.id, type: b.type, text: clean, plain: stripMarkdownSimple(clean) });
     }
@@ -21390,7 +21428,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
-  /** The drafts in a stored payload, or null when it holds none. */
+  var Core = root.WriteOnCore || require('./core.js');
+
+  /** The drafts in a stored payload, each read once (Core.storedDraft), or null when it holds none. */
   function parseDocsPayload(raw) {
     if (typeof raw !== 'string' || !raw) return null;
     var parsed;
@@ -21400,7 +21440,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       return null;
     }
     if (!parsed || !Array.isArray(parsed.docs) || parsed.docs.length === 0) return null;
-    return { activeDocId: parsed.activeDocId || parsed.docs[0].id, docs: parsed.docs };
+    return { activeDocId: parsed.activeDocId || parsed.docs[0].id, docs: parsed.docs.map(Core.storedDraft) };
   }
 
   /** The time of the latest edit to any draft in a parsed payload (0 when none is dated). */
@@ -32006,20 +32046,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
   }
 
-  function shownText(block) {
-    var variants = block.variants || [];
-    return String(variants[block.activeVariant || 0] || '');
-  }
-
   /** { [blockId]: true } for each block that is not in `before` or whose shown text differs. */
   function changedBlocks(blocks, before) {
     var was = {};
     before.forEach(function (b) {
-      was[b.id] = shownText(b);
+      was[b.id] = snapshots().shownText(b);
     });
     var out = {};
     blocks.forEach(function (b) {
-      if (was[b.id] !== shownText(b)) out[b.id] = true;
+      if (was[b.id] !== snapshots().shownText(b)) out[b.id] = true;
     });
     return out;
   }
@@ -33755,6 +33790,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   var History = root.WriteOnHistory || (typeof require === 'function' ? require('./history.js') : null);
+  var Core = root.WriteOnCore || require('./core.js');
 
   var RECENT = 30;
   var SESSION_LABEL = 'Start of session';
@@ -33815,10 +33851,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return Array.isArray(blocks) ? blocks : null;
   }
 
-  /** The text a block shows: its active take. */
+  /** The text a block shows: its active take, as the page shows it (Core.shownVariant). */
   function shownText(block) {
-    var variants = block.variants || [];
-    return String(variants[block.activeVariant || 0] || '');
+    return String(Core.shownVariant(block));
   }
 
   function row(id, status, parts) {
@@ -37390,6 +37425,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return state.docs[0] || null;
   }
 
+  /** The open draft's meta, or nothing when no draft is open. */
+  function activeMeta() {
+    var doc = activeDoc();
+    return doc ? doc.meta : {};
+  }
+
   function findBlock(doc, blockId) {
     if (!doc) return null;
     for (var i = 0; i < doc.blocks.length; i += 1) {
@@ -37778,7 +37819,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
 
     if (scriptBoot && Array.isArray(scriptBoot.docs) && scriptBoot.docs.length > 0) {
-      state.docs = scriptBoot.docs;
+      state.docs = scriptBoot.docs.map(Core.storedDraft);
       state.activeDocId = scriptBoot.activeDocId || scriptBoot.docs[0].id;
       bootFromScriptable = true;
       return;
@@ -38739,7 +38780,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function renderLawWeek() {
     renderLawWeekLine();
     el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
-    renderLabLawWeek(Brief.checksOn(ensureDocMeta(activeDoc())));
+    renderLabLawWeek(Brief.checksOn(activeMeta()));
     if (!el('lawWeekModal').classList.contains('wo-hidden')) renderLawWeekModal();
   }
 
@@ -38872,22 +38913,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return Math.abs(h) % 6;
   }
 
-  function ensureDocMeta(doc) {
-    if (!doc) return {};
-    if (!doc.meta || typeof doc.meta !== 'object') {
-      doc.meta = {};
-    }
-    if (typeof doc.meta.targetWords !== 'number') doc.meta.targetWords = 0;
-    if (!doc.meta.botOptions || typeof doc.meta.botOptions !== 'object') doc.meta.botOptions = {};
-    if (typeof doc.meta.overflowNotes !== 'string') doc.meta.overflowNotes = '';
-    if (!doc.meta.images || typeof doc.meta.images !== 'object') doc.meta.images = {};
-    if (!doc.meta.sessionStats || typeof doc.meta.sessionStats !== 'object') {
-      doc.meta.sessionStats = { drafted: 0, ghosted: 0, settled: 0 };
-    }
-    if (!Array.isArray(doc.meta.historySnapshots)) doc.meta.historySnapshots = [];
-    return doc.meta;
-  }
-
   /**
    * A Time-Lapse snapshot of the draft as it is; one that
    * matches the last is skipped unless `keepSame`. Every snapshot is kept (writing help item 8,
@@ -38896,7 +38921,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function recordHistorySnapshot(label, keepSame) {
     var doc = activeDoc();
     if (!doc) return;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var live = doc.blocks;
     var blocksJson = JSON.stringify(live);
     var last = meta.historySnapshots.length ? meta.historySnapshots[meta.historySnapshots.length - 1] : null;
@@ -38962,7 +38987,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** Every snapshot of the draft, archived and recent, oldest first. */
   function allSnapshotsOf(doc, archived) {
-    return Snapshots.merge(archived, ensureDocMeta(doc).historySnapshots);
+    return Snapshots.merge(archived, doc.meta.historySnapshots);
   }
 
   function warnOnce(kind, message) {
@@ -39022,7 +39047,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var day = TodaysInk.dayStart(Date.now());
     if (state.startOfDayChecked[doc.id] === day) return;
     state.startOfDayChecked[doc.id] = day;
-    if (TodaysInk.needsStartOfDay(ensureDocMeta(doc).historySnapshots, day)) {
+    if (TodaysInk.needsStartOfDay(doc.meta.historySnapshots, day)) {
       recordHistorySnapshot(TodaysInk.START_LABEL, true);
       state.sessionStarted[doc.id] = true;
     }
@@ -39047,7 +39072,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return TodaysInk.todaysInk({
       blocks: doc.blocks,
       createdAt: doc.createdAt,
-      snapshots: ensureDocMeta(doc).historySnapshots,
+      snapshots: doc.meta.historySnapshots,
       sessionTouched: state.sessionTouchedBlocks,
       now: Date.now()
     });
@@ -39056,7 +39081,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function markSessionActivity(blockId, kind) {
     var doc = activeDoc();
     if (!doc) return;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (kind && typeof meta.sessionStats[kind] === 'number') {
       meta.sessionStats[kind] += 1;
     } else if (kind) {
@@ -39925,7 +39950,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * ------------------------------------------------------------------------*/
 
   function updateBudgetAndSessionUi(doc, stats) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
@@ -40093,7 +40118,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
-    renderWordPill(stats.activeWords, ensureDocMeta(doc).targetWords);
+    renderWordPill(stats.activeWords, doc.meta.targetWords);
     el('statActiveWords').textContent = String(stats.activeWords);
     el('statReadingTime').textContent = stats.readingTimeMinutes + 'm';
     el('statSentences').textContent = String(stats.sentences);
@@ -42192,7 +42217,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function insertImageDataUri(dataUri, filename, altText, targetBlockId) {
     var doc = activeDoc();
     if (!doc || !dataUri) return null;
-    ensureDocMeta(doc);
     pushUndoSnapshot();
 
     var imgId = Core.nextId('img');
@@ -42288,7 +42312,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       var cleanAlt = String(nextAltOrNull || '').replace(/[[\]\r\n]/g, ' ').trim();
       blk.variants[blk.activeVariant] = raw.replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
       if (imgSrc.indexOf('wo-img://') === 0) {
-        ensureDocMeta(doc);
         var id = imgSrc.slice('wo-img://'.length);
         if (doc.meta.images[id]) doc.meta.images[id].alt = cleanAlt;
       }
@@ -42302,7 +42325,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     closeAllPopoversExcept('imagePopover');
     var doc = activeDoc();
     if (!doc || !imgSpan) return;
-    ensureDocMeta(doc);
 
     var imgSrc = decodeURIComponent(imgSpan.getAttribute('data-img-src') || '');
     var imgAlt = decodeURIComponent(imgSpan.getAttribute('data-img-alt') || '');
@@ -44032,7 +44054,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (state.altSentenceOffer) return;
     var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     var botMap = meta.botOptions || {};
     var hasBotOpt = false;
 
@@ -44537,7 +44559,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
 
     var doc = activeDoc();
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var ctx = null;
     var blk = null;
     var currentText = '';
@@ -44645,7 +44667,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var target = state.altTarget;
     if (!target) return false;
     var doc = activeDoc();
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var botMap = meta.botOptions || {};
     pushUndoSnapshot();
 
@@ -45386,7 +45408,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var doc = activeDoc();
     var list = el('overflowList');
     if (!doc || !list) return;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
 
     var scratch = el('overflowScratchpad');
     if (scratch && document.activeElement !== scratch) {
@@ -46166,12 +46188,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** The draft's kind of piece (src/piece-kinds.js, issue #147 TS1), '' for none. */
   function draftKind(doc) {
-    return PieceKinds.kindOf(ensureDocMeta(doc));
+    return PieceKinds.kindOf(doc.meta);
   }
 
   /** The brief as the checks read it for the draft's kind (a strategy's has no call to action); null while the checks are off. */
   function draftBrief(doc) {
-    return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(ensureDocMeta(doc)));
+    return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(doc.meta));
   }
 
   /**
@@ -46433,7 +46455,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** Keep the draft's backed claims in its own record, only those ticked, and ask the Lab again. */
   function setBackedClaims(doc, list) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var kept = Claims.backed(list);
     if (kept.length) meta.backedClaims = kept;
     else delete meta.backedClaims;
@@ -46950,7 +46972,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** Keep the brief and the switch in the draft's own record, only what says something. */
   function setDraftBrief(doc, brief, checksOn) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var kept = Brief.stored({ brief: brief, clearWriting: checksOn });
     delete meta.brief;
     delete meta.clearWriting;
@@ -46960,7 +46982,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** The Lab's switch, and the brief's summary only while the draft has the checks on. */
   function renderLabClearWriting() {
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     var on = Brief.checksOn(meta);
     el('labClearWritingToggle').checked = on;
     var rows = on ? briefRows(meta) : [];
@@ -47019,7 +47041,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function openBrief(trigger) {
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     var brief = Brief.normalize(meta.brief);
     briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
     el('briefChecksToggle').checked = Brief.checksOn(meta);
@@ -47051,7 +47073,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** Keep the draft's kind of piece in its own record, beside the brief, only when it has one. */
   function setDraftKind(doc, kind) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     delete meta.pieceKind;
     Object.assign(meta, PieceKinds.stored({ pieceKind: kind }));
   }
@@ -47136,7 +47158,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function openIdeas(trigger, tab) {
-    if (!Brief.checksOn(ensureDocMeta(activeDoc()))) return;
+    if (!Brief.checksOn(activeMeta())) return;
     if (tab) ideas.tab = tab;
     ideasFollowKind();
     renderIdeas();
@@ -47505,7 +47527,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function briefProblem() {
-    return (Brief.forChecks(ensureDocMeta(activeDoc())) || {}).problem || '';
+    return (Brief.forChecks(activeMeta()) || {}).problem || '';
   }
 
   function renderWords() {
@@ -48369,7 +48391,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function setTargetWordBudget(words) {
     var doc = activeDoc();
     if (!doc) return 0;
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     meta.targetWords = Math.max(0, parseInt(words, 10) || 0);
     refreshStatsAndLabIndicators();
     scheduleSave();
@@ -48379,7 +48401,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function runBudgetTrim() {
     var doc = activeDoc();
     if (!doc || !Core.proposeBudgetTrims) return [];
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (!meta.targetWords || meta.targetWords <= 0) {
       showToast('Set a positive Target budget word count first');
       return [];
@@ -50542,7 +50564,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(ensureDocMeta(activeDoc())), hosted: account.hosted });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(Shelf.live(state.docs).map(function (d) {
       return { id: d.id, title: Shelf.title(d.title) };
     }), state.activeDocId));
@@ -51020,7 +51042,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
       if (!b || b.ghosted || b.type === 'hr') continue;
-      var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
+      var raw = Core.shownVariant(b);
       var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(raw));
       var matches = plain.match(/[A-Za-z'\u2019-]{2,}/g) || [];
       for (var m = 0; m < matches.length; m += 1) {
@@ -51930,7 +51952,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var plan = { drawn: '' };
 
   function setPlanMeta(key, kept) {
-    var meta = ensureDocMeta(activeDoc());
+    var meta = activeMeta();
     delete meta[key];
     Object.assign(meta, kept);
     scheduleSave();
@@ -51939,7 +51961,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** The cards being written: those stored and any empty one just added (kept only while open). */
   function planCards() {
     var doc = activeDoc();
-    var stored = Experiments.list(ensureDocMeta(doc).experiments);
+    var stored = Experiments.list(doc.meta.experiments);
     if (plan.cardsFor !== doc.id || JSON.stringify(Experiments.list(plan.cards)) !== JSON.stringify(stored)) plan.cards = stored;
     plan.cardsFor = doc.id;
     return plan.cards;
@@ -52031,7 +52053,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       input.id = 'briefReader-' + row.role + '-' + pair[0];
       input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
       input.addEventListener('input', function () {
-        var rows = Readers.change(ensureDocMeta(activeDoc()).readers, row.role, pair[0], input.value);
+        var rows = Readers.change(activeMeta().readers, row.role, pair[0], input.value);
         setPlanMeta('readers', Readers.stored({ readers: rows }));
       });
       box.appendChild(input);
@@ -52043,7 +52065,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function renderBriefReaders() {
     var rows = el('briefReadersRows');
     rows.innerHTML = '';
-    Readers.rows(ensureDocMeta(activeDoc()).readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
+    Readers.rows(activeMeta().readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
   }
 
   /** The cards, drawn again only for another draft or another set of cards, so typing keeps its place. */
@@ -52130,11 +52152,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     });
     var missed = el('planReadersMissed');
     missed.innerHTML = '';
-    var named = Readers.named(ensureDocMeta(doc).readers).length;
+    var named = Readers.named(doc.meta.readers).length;
     el('planReadersNote').textContent = named
       ? 'Who signs, pays, uses and can block, from the brief: those this draft says nothing to are below.'
       : 'Name who signs, pays, uses and can block in the brief, and the Lab asks which of them this draft says nothing to.';
-    Readers.unaddressed(ensureDocMeta(doc).readers, plainParagraphs(doc)).forEach(function (r) { missed.appendChild(missedItem(r)); });
+    Readers.unaddressed(doc.meta.readers, plainParagraphs(doc)).forEach(function (r) { missed.appendChild(missedItem(r)); });
     var pads = el('planEstimatesList');
     pads.innerHTML = '';
     Estimates.pads(codeBlocks(doc)).forEach(function (p, i) { pads.appendChild(estimateItem(p, i + 1)); });
@@ -52143,7 +52165,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** The Plan section, only while the draft has the checks on; its parts follow the kind of piece (TS1). */
   function renderPlan() {
     var doc = activeDoc();
-    var on = Boolean(doc) && Brief.checksOn(ensureDocMeta(doc));
+    var on = Boolean(doc) && Brief.checksOn(doc.meta);
     el('labPlan').classList.toggle('wo-hidden', !on);
     if (!on) return;
     var parts = PieceKinds.planParts(draftKind(doc));
@@ -52172,7 +52194,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** The draft's group, deleted drafts left out; [] while it has no link. */
   function draftSiblings(doc) {
-    var link = Channels.linkOf(ensureDocMeta(doc));
+    var link = Channels.linkOf(doc.meta);
     return link ? Channels.members(Shelf.live(state.docs), link.group) : [];
   }
 
@@ -52182,7 +52204,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function setDraftChannel(doc, channel) {
-    ensureDocMeta(doc).sibling = { group: Channels.groupFor(doc), channel: channel };
+    doc.meta.sibling = { group: Channels.groupFor(doc), channel: channel };
     scheduleSave();
   }
 
@@ -52190,14 +52212,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function makeSibling(channel) {
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (!Channels.linkOf(meta)) setDraftChannel(doc, '');
     var title = Channels.siblingTitle(doc.title, channel);
     var copy = Core.parseWorkingMarkdown(Core.serializeWorkingMarkdown(doc), { meta: { images: meta.images } });
     if (copy.blocks[0].type === 'h1') copy.blocks[0] = Core.createBlock('h1', [title]);
     copy.title = title;
     copy.createdAt = Date.now();
-    Object.assign(ensureDocMeta(copy), Brief.stored(meta), PieceKinds.stored(meta), Folders.metaFields(meta), Tags.metaFields(meta));
+    Object.assign(copy.meta, Brief.stored(meta), PieceKinds.stored(meta), Folders.metaFields(meta), Tags.metaFields(meta));
     copy.meta.sibling = { group: Channels.linkOf(meta).group, channel: channel };
     state.docs.unshift(copy);
     switchDraft(copy.id);
@@ -52207,7 +52229,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function leaveSiblings() {
-    delete ensureDocMeta(activeDoc()).sibling;
+    delete activeMeta().sibling;
     scheduleSave();
     renderChannels();
     showToast('This draft is no longer linked to its other versions');
@@ -52287,7 +52309,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** The Channels section, only while the draft has the checks on and its kind offers channels. */
   function renderChannels() {
     var doc = activeDoc();
-    var meta = doc ? ensureDocMeta(doc) : {};
+    var meta = doc ? doc.meta : {};
     var on = Boolean(doc) && Brief.checksOn(meta) && Channels.offered(draftKind(doc), meta);
     el('labChannels').classList.toggle('wo-hidden', !on);
     if (!on) return;
@@ -52341,14 +52363,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var blocks = Core.resolveCleanBlocks(doc).map(function (b) {
       return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
     });
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     var out = Outline.build(blocks, meta.paragraphNotes);
     if (out.changed) storeParagraphNotes(doc, out.notes);
     return out;
   }
 
   function storeParagraphNotes(doc, notes) {
-    var meta = ensureDocMeta(doc);
+    var meta = doc.meta;
     if (notes.length) meta.paragraphNotes = notes;
     else delete meta.paragraphNotes;
     scheduleSave();
@@ -52378,7 +52400,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     input.setAttribute('aria-label', 'Note for paragraph ' + row.number);
     input.addEventListener('change', function () {
       var doc = activeDoc();
-      storeParagraphNotes(doc, Outline.setNote(ensureDocMeta(doc).paragraphNotes, row, input.value));
+      storeParagraphNotes(doc, Outline.setNote(doc.meta.paragraphNotes, row, input.value));
       input.value = Outline.cleanNote(input.value);
     });
     input.addEventListener('keydown', function (ev) {
@@ -52425,7 +52447,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     drop.setAttribute('aria-label', 'Remove the note “' + note.note + '”');
     drop.addEventListener('click', function () {
       var doc = activeDoc();
-      storeParagraphNotes(doc, Outline.removeNote(ensureDocMeta(doc).paragraphNotes, note));
+      storeParagraphNotes(doc, Outline.removeNote(doc.meta.paragraphNotes, note));
       renderOutlinePanel();
     });
     li.appendChild(text);
@@ -53101,7 +53123,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function openPublishModal(defaultTab) {
     var doc = activeDoc();
     if (!doc) return;
-    ensureDocMeta(doc);
     closeAllPopoversExcept(null);
 
     var gCfg = state.settings.ghost || {};
@@ -53154,7 +53175,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   async function publishCurrentDraftToGhost(overrides, transportFn) {
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
-    ensureDocMeta(doc);
     readPublishFieldsToSettings();
     var o = overrides || {};
     if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('ghostSiteUrlInput')) el('ghostSiteUrlInput').focus();
@@ -53393,7 +53413,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         var nextW = this.getAttribute('data-width') || 'regular';
         if (!t || !t.imgId) return;
         var doc = activeDoc();
-        ensureDocMeta(doc);
         if (!doc.meta.images[t.imgId]) return;
         doc.meta.images[t.imgId].cardWidth = nextW;
         for (var j = 0; j < widthBtns.length; j += 1) {
@@ -53408,7 +53427,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         var t = state.imageTarget;
         if (!t) return;
         var doc = activeDoc();
-        ensureDocMeta(doc);
         doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
         el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature image ✓' : 'Set as feature image';
         saveToStorage();
@@ -54329,7 +54347,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     if (el('overflowScratchpad')) {
       el('overflowScratchpad').addEventListener('input', function (e) {
-        var meta = ensureDocMeta(activeDoc());
+        var meta = activeMeta();
         meta.overflowNotes = e.target.value;
         scheduleSave();
       });
@@ -55417,7 +55435,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       meta.historySnapshots = old.meta.historySnapshots;
       meta.sessionStats = old.meta.sessionStats;
     }
-    var doc = Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta });
+    var doc = Core.storedDraft(Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta }));
     doc.title = draft.title;
     doc.updatedAt = draft.updatedAt || Date.now();
     doc.editedAt = doc.updatedAt;

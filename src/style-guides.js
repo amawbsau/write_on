@@ -205,7 +205,7 @@
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
       if (!b || b.ghosted || b.type === 'hr') continue;
-      var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
+      var raw = Core.shownVariant(b);
       var clean = Core.resolveInlineClean(raw);
       out.push({ id: b.id, type: b.type, text: clean, plain: stripMarkdownSimple(clean) });
     }
