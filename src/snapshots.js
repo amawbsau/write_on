@@ -175,8 +175,9 @@
     return text ? REVISION_LABEL + ': ' + text : REVISION_LABEL;
   }
 
+  /** A snapshot is an entry in a series, so it says its moment (ADR 0042): "today at 09:05". */
   function when(timestamp, now) {
-    return Days.when(timestamp, now, 'snapshot');
+    return Days.when(timestamp, now, 'moment');
   }
 
   /** The scrubber's caption for the snapshot at `index` of `count`. */

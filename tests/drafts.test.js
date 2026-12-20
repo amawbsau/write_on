@@ -19,14 +19,16 @@ test('the first line is the first line of text that is not the title, without Ma
   assert.equal(Drafts.firstLine(null, null), '');
 });
 
-test('when it was edited reads as a person would say it', function () {
+test('when it was edited is said the app\'s one way: minutes ago within the hour, then the moment (ADR 0042)', function () {
   assert.equal(Drafts.editedAgo(NOW - 20 * 1000, NOW), 'just now');
   assert.equal(Drafts.editedAgo(NOW + 5 * MIN, NOW), 'just now', 'a clock that ran ahead');
-  assert.equal(Drafts.editedAgo(NOW - 5 * MIN, NOW), '5 min ago');
-  assert.equal(Drafts.editedAgo(NOW - 3 * HOUR, NOW), '3 h ago');
-  assert.equal(Drafts.editedAgo(NOW - 30 * HOUR, NOW), 'yesterday');
-  assert.equal(Drafts.editedAgo(NOW - 4 * DAY, NOW), '4 days ago');
-  assert.equal(Drafts.editedAgo(new Date(2026, 10, 2, 9).getTime(), NOW), '2026-11-02');
+  assert.equal(Drafts.editedAgo(NOW - MIN, NOW), '1 minute ago');
+  assert.equal(Drafts.editedAgo(NOW - 5 * MIN, NOW), '5 minutes ago');
+  assert.equal(Drafts.editedAgo(NOW - 3 * HOUR, NOW), 'today at 12:00');
+  assert.equal(Drafts.editedAgo(NOW - 30 * HOUR, NOW), 'yesterday at 09:00');
+  assert.equal(Drafts.editedAgo(NOW - 4 * DAY, NOW), '7 Dec at 15:00');
+  assert.equal(Drafts.editedAgo(new Date(2026, 10, 2, 9).getTime(), NOW), '2 Nov at 09:00');
+  assert.equal(Drafts.editedAgo(new Date(2025, 10, 2, 9).getTime(), NOW), '2 Nov 2025 at 09:00', 'another year names it');
   assert.equal(Drafts.editedAgo(0, NOW), '');
   assert.equal(Drafts.editedAgo('nonsense', NOW), '');
 });
@@ -43,7 +45,7 @@ test('a row has the title, first line, words, when edited, and marks for alterna
     title: 'Harbour',
     firstLine: 'The boats came in late.',
     words: '160 words',
-    edited: '5 min ago',
+    edited: '5 minutes ago',
     alternatives: 2,
     ghosts: true,
     text: '# Harbour\n\nThe boats came in late.'
@@ -58,8 +60,8 @@ test('a row has the title, first line, words, when edited, and marks for alterna
 
 test('a row says when the text was last edited, not when the draft was last saved', function () {
   var doc = { id: 'doc_1', title: 'Harbour', updatedAt: NOW, editedAt: NOW - 3 * HOUR };
-  assert.equal(Drafts.summarize(doc, {}, '', NOW).edited, '3 h ago');
-  assert.equal(Drafts.summarize({ id: 'doc_2', title: 'Old', updatedAt: NOW - 5 * MIN }, {}, '', NOW).edited, '5 min ago',
+  assert.equal(Drafts.summarize(doc, {}, '', NOW).edited, 'today at 12:00');
+  assert.equal(Drafts.summarize({ id: 'doc_2', title: 'Old', updatedAt: NOW - 5 * MIN }, {}, '', NOW).edited, '5 minutes ago',
     'a draft stored before editedAt falls back to updatedAt');
 });
 

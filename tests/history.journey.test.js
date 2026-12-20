@@ -66,7 +66,7 @@ test('signed in, a draft\'s versions on the server are read, compared and restor
   await page.waitForSelector('#historyList button[data-version] >> nth=1');
   assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'historyHeading');
   var labels = await page.$$eval('#historyList button[data-version]', function (bs) { return bs.map(function (b) { return b.textContent; }); });
-  assert.match(labels[0], /^Today, \d\d:\d\d · [\d,]+ characters \(current\)$/);
+  assert.match(labels[0], /^Today at \d\d:\d\d · [\d,]+ characters \(current\)$/);
 
   await page.click('#historyList button[data-version] >> nth=1');
   await page.waitForSelector('#historyVersion:visible');

@@ -11,6 +11,7 @@
   'use strict';
 
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
 
   var STORAGE_KEY = 'writeon_sync_v1';
   var DRAFTS = '/api/drafts';
@@ -287,19 +288,19 @@
     });
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
   var MESSAGES = {
     offline: 'Offline. Changes are saved here and will sync when you’re back.',
     failed: 'Syncing didn’t work this time; your drafts are safe on this device and it will try again.',
     signedOut: 'You’ve been signed out, so your drafts stay on this device. Sign in again to sync them.'
   };
 
-  /** When the drafts last synced, beside the person's name in the account (DR3): "synced at 09:05". */
+  /**
+   * When the drafts last synced, beside the person's name in the account (DR3): "synced at 09:05".
+   * The clock alone, not "5 minutes ago": the line is written once, as the pass ends, and never
+   * said again, so the time it names must not go stale (ADR 0042).
+   */
   function syncedAt(at) {
-    return 'synced at ' + pad(at.getHours()) + ':' + pad(at.getMinutes());
+    return 'synced at ' + Days.clock(at);
   }
 
   /** What the account says under the name after a pass: nothing when all went well. */

@@ -29,10 +29,10 @@
     return '';
   }
 
-  /** When a draft was last edited, as a person would say it; a week or more back, its date. */
+  /** When a draft was last edited, the app's one way of saying when (ADR 0042): "5 minutes ago", "yesterday at 21:20". */
   function editedAgo(time, now) {
     var at = Number(time);
-    return at > 0 ? Days.when(at, now, 'ago') : '';
+    return at > 0 ? Days.when(at, now) : '';
   }
 
   /**

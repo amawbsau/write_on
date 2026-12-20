@@ -89,9 +89,9 @@ test('a revision pass names its snapshot; the session and the pass have their la
 
 test('the scrubber names a snapshot with its place, label, words and when', function () {
   var s = { label: 'Start of session', words: 1234, timestamp: new Date(2026, 11, 13, 9, 5).getTime() };
-  assert.equal(Snap.caption(s, 2, 40, NOW), 'Snapshot 3/40: Start of session (1234w), today 09:05');
+  assert.equal(Snap.caption(s, 2, 40, NOW), 'Snapshot 3/40: Start of session (1234w), today at 09:05');
   var old = { label: 'Edit milestone', words: 5, timestamp: new Date(2026, 10, 2, 17, 30).getTime() };
-  assert.equal(Snap.caption(old, 0, 1, NOW), 'Snapshot 1/1: Edit milestone (5w), 2 Nov 17:30');
+  assert.equal(Snap.caption(old, 0, 1, NOW), 'Snapshot 1/1: Edit milestone (5w), 2 Nov at 17:30');
   assert.equal(Snap.caption({ label: 'x', words: 1 }, 0, 1, NOW), 'Snapshot 1/1: x (1w)');
 });
 

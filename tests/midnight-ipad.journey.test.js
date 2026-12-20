@@ -327,7 +327,7 @@ for (var theme of ['jason-midnight', 'gwilym-light']) {
         await s.page.clock.runFor(5 * 60 * 1000 + 15000); // said again every 15 s
         assert.deepEqual(await said(s.page), { text: 'Saved 5 minutes ago', tip: ['Saved 5 minutes ago'] }, 'without a new save');
         await s.page.clock.runFor(60 * 60 * 1000);
-        assert.equal((await said(s.page)).text, 'Saved at 21:00');
+        assert.equal((await said(s.page)).text, 'Saved today at 21:00');
         assert.deepEqual(s.errors, []);
       } finally {
         await s.context.close();

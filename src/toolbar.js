@@ -125,9 +125,9 @@
     return null;
   }
 
-  /** When, in plain time (slice U10): "just now", "5 minutes ago" up to an hour, "at 21:20", "on 12 Dec at 21:20". */
+  /** When, in plain time (slice U10, ADR 0042): "just now", "5 minutes ago" up to an hour, "today at 21:20", "12 Dec at 21:20". */
   function plainTime(at, now) {
-    return Days.when(at, now, 'plain');
+    return Days.when(at, now);
   }
 
   /** Saved here, but the sync hasn't caught up: its last pass failed (it tries again), or the save came after it. */

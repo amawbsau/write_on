@@ -116,7 +116,7 @@ test('Compare with now: the then-and-now table and the changed paragraph word by
   ctx.App.openTimelapse();
   await ctx.App.getState().timelapseReady;
   ctx.App.previewTimelapseAt(0);
-  assert.match(ctx.doc.getElementById('timelapseLabel').textContent, /^Snapshot 1\/2: Start of day \(\d+w\), today \d\d:\d\d$/);
+  assert.match(ctx.doc.getElementById('timelapseLabel').textContent, /^Snapshot 1\/2: Start of day \(\d+w\), today at \d\d:\d\d$/);
   assert.ok(ctx.doc.getElementById('timelapseCompare').classList.contains('wo-hidden'));
   ctx.doc.getElementById('timelapseCompareBtn').click();
   assert.equal(ctx.doc.getElementById('timelapseCompareBtn').getAttribute('aria-pressed'), 'true');

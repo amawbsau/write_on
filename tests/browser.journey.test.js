@@ -6,6 +6,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
+var Days = require('../src/days.js');
 
 var app = staticPage();
 
@@ -661,7 +662,7 @@ test('"last edited" holds across reloads, a mode switch and a draft switch, and 
 
     await reload(s.page);
     assert.equal(await storedEditedAt(s.page, 'Harbour'), edited, 'opening keeps the time');
-    assert.match(await draftMeta(s.page, 'Harbour'), /· 3 days ago$/);
+    assert.ok((await draftMeta(s.page, 'Harbour')).endsWith(' · ' + Days.when(edited, Date.now())), 'three days back, the day and time it was edited');
 
     await s.page.locator('#draftsList .wo-draft-row', { hasText: 'Recipes' }).locator('.wo-draft-select').click();
     await s.page.locator('#draftsList .wo-draft-row', { hasText: 'Harbour' }).locator('.wo-draft-select').click();
@@ -679,7 +680,7 @@ test('"last edited" holds across reloads, a mode switch and a draft switch, and 
     assert.ok(await storedEditedAt(s.page, 'Harbour') > edited, 'typing moves it, and the new time is stored');
     assert.equal(await storedEditedAt(s.page, 'Recipes'), edited, 'the other draft keeps its time');
     assert.match(await draftMeta(s.page, 'Harbour'), /· just now$/);
-    assert.match(await draftMeta(s.page, 'Recipes'), /· 3 days ago$/);
+    assert.ok((await draftMeta(s.page, 'Recipes')).endsWith(' · ' + Days.when(edited, Date.now())));
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();

@@ -86,7 +86,7 @@ test('each draft shows its title, first line, words, when edited and its marks; 
 
   var harbour = rowFor(ctx.doc, 'Harbour');
   assert.equal(harbour.querySelector('.wo-draft-first-line').textContent, 'The boats came home tonight.');
-  assert.match(harbour.querySelector('.wo-draft-select-meta').textContent, /\d+ words · (just now|\d+ min ago)/);
+  assert.match(harbour.querySelector('.wo-draft-select-meta').textContent, /\d+ words · (just now|\d+ minutes? ago)/);
   assert.ok(harbour.querySelector('.wo-draft-mark-alt'), 'a mark for open alternatives');
   assert.ok(harbour.querySelector('.wo-draft-mark-ghost'), 'a mark for ghosts');
 
@@ -182,6 +182,7 @@ test('"Back up all drafts" writes one working .md per draft into a .zip, and sto
 var DAY = 24 * 60 * 60 * 1000;
 var EDITED = Date.now() - 3 * DAY;
 var CoreNode = require('../src/core.js');
+var Days = require('../src/days.js');
 
 function storedDraft(md, id, title, times) {
   var d = CoreNode.parseWorkingMarkdown(md, { id: id, title: title });
@@ -242,7 +243,7 @@ test('opening, switching drafts and modes, a Source round trip and a save of the
 
   ctx.doc.getElementById('draftsMenuBtn').click();
   rows(ctx.doc).forEach(function (row) {
-    assert.match(row.querySelector('.wo-draft-select-meta').textContent, /· 3 days ago$/, 'every row still says three days');
+    assert.ok(row.querySelector('.wo-draft-select-meta').textContent.endsWith(' · ' + Days.when(EDITED, Date.now())), 'every row still says the moment three days back');
   });
   await appDom.closeApp(ctx.dom);
 });
