@@ -19,9 +19,9 @@
   },
   "src/core.js": {
     "lines": 0.92,
-    "branches": 0.839,
-    "overComplexity": 27,
-    "overCrap": 25
+    "branches": 0.847,
+    "overComplexity": 25,
+    "overCrap": 23
   },
   "src/publishing.js": {
     "lines": 0.817,

@@ -196,27 +196,32 @@
    * The draft as a Tufte LaTeX book or handout (kind 'book' or 'handout'), rules only. opts.images
    * maps an image's src to its file in the export's zip (src/latex-bundle.js).
    */
+  /** The LaTeX exporter's helpers, looked up at call time: latex.js loads after core.js, which loads after this. */
+  function Latex() {
+    return root.WriteOnLatex || require('./latex.js');
+  }
+
   function tufteLatex(doc, Core, kind, opts) {
     var images = (opts && opts.images) || {};
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
-    var words = function (t) { return Core.formatLatexRuns(t, images); };
+    var words = function (t) { return Latex().formatLatexRuns(t, images); };
     var run = function (t) { return latex(t, words, TUFTE); };
     run.formatRuns = words;
     var headings = HEADINGS[kind] || HEADINGS.handout;
-    var uses = { math: usesMath(blocks, Core), strike: Core.usesStrike(blocks), graphics: Object.keys(images).length > 0 };
-    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Core.escapeLatex);
+    var uses = { math: usesMath(blocks, Core), strike: Latex().usesStrike(blocks), graphics: Object.keys(images).length > 0 };
+    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Latex().escapeLatex);
     var i = 0;
     while (i < blocks.length) {
       lines = lines.concat(fenceEdge(blocks, i, '\\begin{fullwidth}', '\\end{fullwidth}'));
       if (Formats.isItem(blocks[i])) {
-        var list = Core.latexList(blocks, i, run);
+        var list = Latex().latexList(blocks, i, run);
         lines = lines.concat(list.lines);
         i = list.next;
       } else {
-        lines = lines.concat(blocks[i].type === 'code' ? Core.latexCode(blocks[i]) : latexBlock(blocks[i], run, headings));
+        lines = lines.concat(blocks[i].type === 'code' ? Latex().latexCode(blocks[i]) : latexBlock(blocks[i], run, headings));
         i += 1;
       }
     }

@@ -6,6 +6,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
+var Latex = require('../src/latex.js');
 var Bundle = require('../src/latex-bundle.js');
 
 var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -144,15 +145,15 @@ var GRAPHIC = '\\includegraphics[width=\\linewidth,height=0.75\\textheight,keepa
 
 test('an image with a file in the zip becomes \\includegraphics; one without keeps its placeholder', function () {
   var paths = { 'wo-img://a': 'images/chart.png' };
-  assert.equal(Core.formatLatexRuns('See ![Chart](wo-img://a).', paths), 'See ' + GRAPHIC + '.');
-  assert.equal(Core.formatLatexRuns('See ![Other](wo-img://b).', paths), 'See \\emph{[Image: Other]}.');
-  assert.equal(Core.formatLatexRuns('See ![Chart](wo-img://a).'), 'See \\emph{[Image: Chart]}.', 'without paths, as before');
+  assert.equal(Latex.formatLatexRuns('See ![Chart](wo-img://a).', paths), 'See ' + GRAPHIC + '.');
+  assert.equal(Latex.formatLatexRuns('See ![Other](wo-img://b).', paths), 'See \\emph{[Image: Other]}.');
+  assert.equal(Latex.formatLatexRuns('See ![Chart](wo-img://a).'), 'See \\emph{[Image: Chart]}.', 'without paths, as before');
 });
 
 test('the article, the Tufte book and the handout load graphicx and point at images/ when given paths', function () {
   var doc = draft('# Pictures\n\n![Chart](wo-img://a) with words^[and a note].\n', { a: { id: 'a', filename: 'chart.png', dataUri: PNG } });
   var paths = Bundle.collect(doc, Core).paths;
-  var article = Core.exportLatex(doc, { images: paths });
+  var article = Latex.exportLatex(doc, { images: paths });
   assert.match(article, /\\usepackage\{graphicx\}/);
   assert.ok(article.indexOf(GRAPHIC + ' with words\\footnote{and a note}.') !== -1, article);
   ['book', 'handout'].forEach(function (kind) {
@@ -164,7 +165,7 @@ test('the article, the Tufte book and the handout load graphicx and point at ima
 
 test('without images the LaTeX is exactly as before: no graphicx', function () {
   var doc = draft('# Pictures\n\nWords.\n');
-  assert.doesNotMatch(Core.exportLatex(doc, { images: {} }), /graphicx/);
-  assert.equal(Core.exportLatex(doc, { images: {} }), Core.exportLatex(doc));
+  assert.doesNotMatch(Latex.exportLatex(doc, { images: {} }), /graphicx/);
+  assert.equal(Latex.exportLatex(doc, { images: {} }), Latex.exportLatex(doc));
   assert.equal(Notes.tufteLatex(doc, Core, 'handout', { images: {} }), Notes.tufteLatex(doc, Core, 'handout'));
 });

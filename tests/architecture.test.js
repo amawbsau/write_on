@@ -25,6 +25,7 @@ var LOGIC_MODULES = {
   'src/lab.js': [],
   'src/welcome.js': [],
   'src/docx.js': [],
+  'src/latex.js': [],
   'src/style-guides.js': [],
   'src/quotes.js': [],
   'src/words.js': [],
