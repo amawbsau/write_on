@@ -17,12 +17,6 @@
     "overComplexity": 0,
     "overCrap": 1
   },
-  "src/core.js": {
-    "lines": 0.98,
-    "branches": 0.93,
-    "overComplexity": 9,
-    "overCrap": 7
-  },
   "src/publishing.js": {
     "lines": 0.873,
     "branches": 0.591,

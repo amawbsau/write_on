@@ -54,87 +54,78 @@
     }
 
     while (i < len) {
-      if (str.startsWith('{~~', i)) {
-        var ghostEnd = str.indexOf('~~}', i + 3);
-        if (ghostEnd !== -1) {
-          flushText();
-          tokens.push({
-            kind: 'ghost',
-            id: nextId('g'),
-            text: str.slice(i + 3, ghostEnd)
-          });
-          i = ghostEnd + 3;
-          continue;
-        }
-      }
-
-      var noteHit = Notes.readAt(str, i);
-      if (noteHit) {
+      var hit = readGhostAt(str, i) || readNoteAt(str, i) || readAltAt(str, i);
+      if (hit) {
         flushText();
-        tokens.push(Object.assign({ start: i, end: noteHit.end }, noteHit.token));
-        i = noteHit.end;
-        continue;
+        tokens.push(hit.token);
+        i = hit.end;
+      } else {
+        textBuf += str[i];
+        i += 1;
       }
-
-      if (str[i] === '{') {
-        var depth = 0;
-        var j = i;
-        var foundClose = -1;
-        while (j < len) {
-          if (str[j] === '{') {
-            depth += 1;
-          } else if (str[j] === '}') {
-            depth -= 1;
-            if (depth === 0) {
-              foundClose = j;
-              break;
-            }
-          }
-          j += 1;
-        }
-        if (foundClose !== -1) {
-          var inner = str.slice(i + 1, foundClose);
-          var rawInner = inner;
-          var chordGroup = null;
-          var chordMatch = rawInner.match(/^#([A-Za-z0-9_-]+):([\s\S]+)$/);
-          if (chordMatch) {
-            chordGroup = chordMatch[1];
-            rawInner = chordMatch[2];
-          }
-          if (rawInner.indexOf('||') !== -1 && !rawInner.startsWith('~~')) {
-            var parts = splitTopLevelPipes(rawInner);
-            if (parts.length >= 2) {
-              var active = 0;
-              var options = parts.map(function (raw, idx) {
-                var trimmed = raw.trim();
-                if (idx > 0 && trimmed.startsWith('>')) {
-                  active = idx;
-                  trimmed = trimmed.slice(1).trimStart();
-                }
-                return trimmed;
-              });
-              flushText();
-              var altObj = {
-                kind: 'alt',
-                id: nextId('alt'),
-                options: options,
-                active: active
-              };
-              if (chordGroup) altObj.chordGroup = chordGroup;
-              tokens.push(altObj);
-              i = foundClose + 1;
-              continue;
-            }
-          }
-        }
-      }
-
-      textBuf += str[i];
-      i += 1;
     }
 
     flushText();
     return tokens;
+  }
+
+  /** An inline ghost {~~ … ~~} starting at i: its token and where it ends, or null. */
+  function readGhostAt(str, i) {
+    if (!str.startsWith('{~~', i)) return null;
+    var ghostEnd = str.indexOf('~~}', i + 3);
+    if (ghostEnd === -1) return null;
+    return { end: ghostEnd + 3, token: { kind: 'ghost', id: nextId('g'), text: str.slice(i + 3, ghostEnd) } };
+  }
+
+  /** A side or margin note, or a new thought, starting at i: its token and where it ends, or null. */
+  function readNoteAt(str, i) {
+    var noteHit = Notes.readAt(str, i);
+    if (!noteHit) return null;
+    return { end: noteHit.end, token: Object.assign({ start: i, end: noteHit.end }, noteHit.token) };
+  }
+
+  /** The index of the } that closes the { at i, or -1. */
+  function closingBraceFrom(str, i) {
+    var depth = 0;
+    for (var j = i; j < str.length; j += 1) {
+      if (str[j] === '{') depth += 1;
+      else if (str[j] === '}') {
+        depth -= 1;
+        if (depth === 0) return j;
+      }
+    }
+    return -1;
+  }
+
+  /** The options of an inline alternative, and which one a leading > marks as chosen. */
+  function altOptions(parts) {
+    var active = 0;
+    var options = parts.map(function (raw, idx) {
+      var trimmed = raw.trim();
+      if (idx > 0 && trimmed.startsWith('>')) {
+        active = idx;
+        trimmed = trimmed.slice(1).trimStart();
+      }
+      return trimmed;
+    });
+    return { options: options, active: active };
+  }
+
+  /** An inline alternative {a || >b} (with an optional #group: prefix) starting at i: its token and end, or null. */
+  function readAltAt(str, i) {
+    if (str[i] !== '{') return null;
+    var close = closingBraceFrom(str, i);
+    if (close === -1) return null;
+    var rawInner = str.slice(i + 1, close);
+    var chordMatch = rawInner.match(/^#([A-Za-z0-9_-]+):([\s\S]+)$/);
+    if (chordMatch) rawInner = chordMatch[2];
+    if (rawInner.indexOf('||') === -1 || rawInner.startsWith('~~')) return null;
+    var parts = splitTopLevelPipes(rawInner);
+    if (parts.length < 2) return null;
+    var chosen = altOptions(parts);
+    var token = { kind: 'alt', id: nextId('alt'), options: chosen.options, active: chosen.active };
+    if (chordMatch) token.chordGroup = chordMatch[1];
+    return { end: close + 1, token: token };
   }
 
   function splitTopLevelPipes(str) {
@@ -154,6 +145,16 @@
     return parts;
   }
 
+  /** Closed runs of one delimiter level that touch and are merged: [ends the left, starts the right, delimiter length]. */
+  var MERGEABLE_RUNS = [
+    [/\*\*\*[^*]+\*\*\*$/, /^\*\*\*[^*]+\*\*\*/, 3],
+    [/(?:^|[^*])\*\*[^*]+\*\*$/, /^\*\*[^*]+\*\*(?:[^*]|$)/, 2],
+    [/(?:^|[^*])\*[^*\n]+\*$/, /^\*[^*\n]+\*(?:[^*]|$)/, 1],
+    [/`[^`]+`$/, /^`[^`]+`/, 1],
+    [/(?<!\w)__[^_]+__$/, /^__[^_]+__(?!\w)/, 2],
+    [/(?<!\w)_[^_\n]+_$/, /^_[^_\n]+_(?!\w)/, 1]
+  ];
+
   function joinMarkdownSegments(left, right) {
     var a = String(left == null ? '' : left);
     var b = String(right == null ? '' : right);
@@ -161,25 +162,8 @@
     if (!b) return a;
 
     // Only merge touching closed runs of the exact same delimiter level
-    if (/\*\*\*[^*]+\*\*\*$/.test(a) && /^\*\*\*[^*]+\*\*\*/.test(b)) {
-      return a.slice(0, -3) + b.slice(3);
-    }
-    if (/(?:^|[^*])\*\*[^*]+\*\*$/.test(a) && /^\*\*[^*]+\*\*(?:[^*]|$)/.test(b)) {
-      return a.slice(0, -2) + b.slice(2);
-    }
-    if (/(?:^|[^*])\*[^*\n]+\*$/.test(a) && /^\*[^*\n]+\*(?:[^*]|$)/.test(b)) {
-      return a.slice(0, -1) + b.slice(1);
-    }
-    if (/`[^`]+`$/.test(a) && /^`[^`]+`/.test(b)) {
-      return a.slice(0, -1) + b.slice(1);
-    }
-    if (/(?<!\w)__[^_]+__$/.test(a) && /^__[^_]+__(?!\w)/.test(b)) {
-      return a.slice(0, -2) + b.slice(2);
-    }
-    if (/(?<!\w)_[^_\n]+_$/.test(a) && /^_[^_\n]+_(?!\w)/.test(b)) {
-      return a.slice(0, -1) + b.slice(1);
-    }
-    return a + b;
+    var run = MERGEABLE_RUNS.filter(function (r) { return r[0].test(a) && r[1].test(b); })[0];
+    return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
 
   function mergeAdjacentTextTokens(tokens) {
@@ -320,6 +304,13 @@
   // A rule: three or more -, * or _, spaces allowed between them (CommonMark; spaced ones, slice M4).
   var RULE_LINE = /^([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 
+  /** The prefixes that mark a line as a quote or a list item, and the block each makes. */
+  var LINE_PREFIXES = [
+    [/^>\s?/, 'quote'],
+    [/^[-*+]\s+/, 'ul'],
+    [/^\d+\.\s+/, 'ol']
+  ];
+
   function stripBlockPrefix(rawLine) {
     var raw = String(rawLine == null ? '' : rawLine);
     var lines = raw.split('\n');
@@ -328,42 +319,32 @@
       return { type: 'code', text: code.text, lang: code.lang };
     }
     var line = raw.trim();
-    var heading = /^(#{2,6})\s+/.exec(line) || /^#(\s+|$)/.exec(line);
-    if (heading) return { type: 'h' + (heading[1] && heading[1][0] === '#' ? heading[1].length : 1), text: line.slice(heading[0].length) };
-    if (/^>\s?/.test(line)) return { type: 'quote', text: line.replace(/^>\s?/, '') };
-    if (/^[-*+]\s+/.test(line)) return { type: 'ul', text: line.replace(/^[-*+]\s+/, '') };
-    if (/^\d+\.\s+/.test(line)) return { type: 'ol', text: line.replace(/^\d+\.\s+/, '') };
+    var heading = /^(#{2,6})\s+/.exec(line);
+    if (heading) return { type: 'h' + heading[1].length, text: line.slice(heading[0].length) };
+    heading = /^#(\s+|$)/.exec(line);
+    if (heading) return { type: 'h1', text: line.slice(heading[0].length) };
+    var prefix = LINE_PREFIXES.filter(function (p) { return p[0].test(line); })[0];
+    if (prefix) return { type: prefix[1], text: line.replace(prefix[0], '') };
     if (RULE_LINE.test(line)) return { type: 'hr', text: '---' };
     return { type: 'p', text: line };
   }
 
+  /** How each non-heading block type is written in the .md: (content, indent, number, block) → its line. */
+  var BLOCK_LINES = {
+    quote: function (content) { return '> ' + content.replace(/\n/g, '\n> '); },
+    ul: function (content, pad) { return pad + '- ' + content; },
+    ol: function (content, pad, olNum) { return pad + (olNum == null ? 1 : olNum) + '. ' + content; },
+    code: function (content, pad, olNum, b) { return Formats.fence(content, b && b.lang); },
+    hr: function () { return '---'; }
+  };
+
   /** A block's line in the .md; `b` gives a list item's level and a code block's language (slice M2). */
   function formatBlockWithPrefix(type, inlineText, olNum, b) {
     var content = String(inlineText == null ? '' : inlineText);
-    var pad = b ? Formats.indentText(Formats.levelOf(b)) : '';
-    switch (type) {
-      case 'h1':
-        return '# ' + content;
-      case 'h2':
-        return '## ' + content;
-      case 'h3':
-      case 'h4':
-      case 'h5':
-      case 'h6':
-        return '#'.repeat(Number(type[1])) + ' ' + content;
-      case 'quote':
-        return '> ' + content.replace(/\n/g, '\n> ');
-      case 'ul':
-        return pad + '- ' + content;
-      case 'ol':
-        return pad + (olNum == null ? 1 : olNum) + '. ' + content;
-      case 'code':
-        return Formats.fence(content, b && b.lang);
-      case 'hr':
-        return '---';
-      default:
-        return content;
-    }
+    if (/^h[1-6]$/.test(type)) return '#'.repeat(Number(type[1])) + ' ' + content;
+    var line = Object.prototype.hasOwnProperty.call(BLOCK_LINES, type) ? BLOCK_LINES[type] : null;
+    if (!line) return content;
+    return line(content, b ? Formats.indentText(Formats.levelOf(b)) : '', olNum, b);
   }
 
   function createBlock(type, variants, activeVariant, ghosted) {
@@ -414,9 +395,9 @@
     return Object.assign({}, raw, { meta: meta });
   }
 
-  function createDocument(opts) {
-    var options = opts || {};
-    var baseMeta = {
+  /** A draft's meta: the defaults, then what it was given (its images always an object). */
+  function documentMeta(given) {
+    var meta = {
       targetWords: 0,
       botOptions: {},
       overflowNotes: '',
@@ -425,10 +406,14 @@
       sessionStats: { drafted: 0, ghosted: 0, settled: 0 },
       historySnapshots: []
     };
-    if (options.meta && typeof options.meta === 'object') {
-      Object.assign(baseMeta, options.meta);
-      if (!baseMeta.images || typeof baseMeta.images !== 'object') baseMeta.images = {};
-    }
+    if (!isObject(given)) return meta;
+    Object.assign(meta, given);
+    if (!isObject(meta.images)) meta.images = {};
+    return meta;
+  }
+
+  function createDocument(opts) {
+    var options = opts || {};
     return {
       id: options.id || nextId('doc'),
       title: options.title || 'Untitled',
@@ -436,7 +421,7 @@
       filePath: options.filePath || null,
       blocks: Array.isArray(options.blocks) && options.blocks.length > 0 ? options.blocks : [createBlock('p', [''])],
       overflow: Array.isArray(options.overflow) ? options.overflow : [],
-      meta: baseMeta
+      meta: documentMeta(options.meta)
     };
   }
 
@@ -489,6 +474,105 @@
     return block;
   }
 
+  var TITLE_COMMENT = /^<!--\s*title:\s*(.*?)\s*-->$/;
+  var GHOST_OPEN = /^:::ghost\s*$/;
+  var ALT_OPEN = /^:::alt(?:\s+\[(\d+)\])?\s*$/;
+
+  /** What a reader found at line i: its blocks, where reading goes on, and a title comment's text. */
+  function found(blocks, next, title) {
+    return { blocks: blocks, next: next, title: title };
+  }
+
+  /** A fenced code block (slice M2): kept line for line, nothing in it read as Markdown. */
+  function readCodeFence(lines, i, ctx) {
+    var code = Formats.collectFence(lines, i);
+    var codeBlock = createBlock('code', [code.text], 0, false);
+    if (code.lang) codeBlock.lang = code.lang;
+    return found([listShape(codeBlock, null, ctx)], code.next);
+  }
+
+  /** Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts). */
+  function readFullwidth(lines, i, ctx) {
+    var fence = Notes.collectFence(lines, i);
+    var wide = parseBodyBlocks(fence.inner.join('\n'), ctx).blocks;
+    if (wide.length === 0) wide = [createBlock('p', [''])];
+    wide.forEach(function (wb) { wb.fullwidth = true; });
+    return found(wide, fence.next);
+  }
+
+  /** The lines of a full-block ghost after its :::ghost line, up to its closing ::: (alternatives nest). */
+  function collectGhostLines(lines, i) {
+    var ghostLines = [];
+    var altDepth = 0;
+    for (; i < lines.length; i += 1) {
+      var gTrim = lines[i].trim();
+      if (ALT_OPEN.test(gTrim)) {
+        altDepth += 1;
+      } else if (gTrim === ':::') {
+        if (altDepth === 0) return { lines: ghostLines, next: i + 1 };
+        altDepth -= 1;
+      }
+      ghostLines.push(lines[i]);
+    }
+    return { lines: ghostLines, next: i };
+  }
+
+  /** Full-block ghost :::ghost ... ::: */
+  function readGhostBlock(lines, i, ctx) {
+    var ghost = collectGhostLines(lines, i + 1);
+    var inner = parseBodyBlocks(ghost.lines.join('\n'), ctx).blocks;
+    if (inner.length === 0) return found([createBlock('p', [''], 0, true)], ghost.next);
+    inner.forEach(function (b) { b.ghosted = true; });
+    return found(inner, ghost.next);
+  }
+
+  /** Paragraph alternatives :::alt [N] ... ::: */
+  function readAltBlock(lines, i, ctx, altMatch) {
+    var activeNum = altMatch[1] ? parseInt(altMatch[1], 10) : 1;
+    var altLines = [];
+    for (i += 1; i < lines.length && lines[i].trim() !== ':::'; i += 1) altLines.push(lines[i]);
+    if (i < lines.length) i += 1;
+    return found([parseAltInnerLines(altLines, activeNum, ctx)], i);
+  }
+
+  /** A list item, a heading, a rule, a quote or a paragraph: what a line starts when no fence does. */
+  function readPlainBlock(lines, i, ctx) {
+    var line = lines[i];
+    var trimmed = line.trim();
+    // List items, nested by their indent (slice M2)
+    var item = RULE_LINE.test(trimmed) ? null : Formats.listItem(line);
+    if (item) {
+      return found([listShape(createBlock(item.type, [item.text.trim()], 0, false), item, ctx)], i + 1);
+    }
+    ctx.stack.length = 0;
+
+    // Headings (a lone # is an empty title line, WH17)
+    if (/^(#{1,6}\s+|#$)/.test(trimmed)) {
+      var hParsed = stripBlockPrefix(trimmed);
+      return found([createBlock(hParsed.type, [hParsed.text], 0, false)], i + 1);
+    }
+    if (RULE_LINE.test(trimmed)) return found([createBlock('hr', ['---'], 0, false)], i + 1);
+
+    // Blockquote (consecutive > lines; a blank > line starts its next paragraph, slice M3)
+    var read = /^>\s?/.test(trimmed) ? readQuotes(lines, i) : readParagraph(lines, i);
+    return found(read.blocks, read.next);
+  }
+
+  /** What starts at line i: a blank line, a title comment, a fence, a ghost, alternatives or a plain block. */
+  function readBodyBlock(lines, i, ctx) {
+    var line = lines[i];
+    var trimmed = line.trim();
+    if (trimmed === '') return found([], i + 1);
+    if (Formats.fenceOpen(line)) return readCodeFence(lines, i, ctx);
+    var titleMatch = TITLE_COMMENT.exec(trimmed);
+    if (titleMatch) return found([], i + 1, titleMatch[1]);
+    if (Notes.isFenceOpen(trimmed)) return readFullwidth(lines, i, ctx);
+    if (GHOST_OPEN.test(trimmed)) return readGhostBlock(lines, i, ctx);
+    var altMatch = ALT_OPEN.exec(trimmed);
+    if (altMatch) return readAltBlock(lines, i, ctx, altMatch);
+    return readPlainBlock(lines, i, ctx);
+  }
+
   function parseBodyBlocks(bodyText, listCtx) {
     var lines = bodyText.replace(/\r\n/g, '\n').split('\n');
     var blocks = [];
@@ -497,122 +581,8 @@
     var ctx = listCtx || { stack: [] };
 
     while (i < lines.length) {
-      var line = lines[i];
-      var trimmed = line.trim();
-
-      if (trimmed === '') {
-        i += 1;
-        continue;
-      }
-
-      // Fenced code (slice M2): kept line for line, nothing in it read as Markdown
-      if (Formats.fenceOpen(line)) {
-        var code = Formats.collectFence(lines, i);
-        var codeBlock = createBlock('code', [code.text], 0, false);
-        if (code.lang) codeBlock.lang = code.lang;
-        blocks.push(listShape(codeBlock, null, ctx));
-        i = code.next;
-        continue;
-      }
-
-      var titleMatch = trimmed.match(/^<!--\s*title:\s*(.*?)\s*-->$/);
-      if (titleMatch) {
-        explicitTitle = titleMatch[1];
-        i += 1;
-        continue;
-      }
-
-      // Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts)
-      if (Notes.isFenceOpen(trimmed)) {
-        var fence = Notes.collectFence(lines, i);
-        var wide = parseBodyBlocks(fence.inner.join('\n'), ctx).blocks;
-        if (wide.length === 0) wide = [createBlock('p', [''])];
-        wide.forEach(function (wb) { wb.fullwidth = true; blocks.push(wb); });
-        i = fence.next;
-        continue;
-      }
-
-      // Full-block ghost :::ghost ... :::
-      if (/^:::ghost\s*$/.test(trimmed)) {
-        i += 1;
-        var ghostLines = [];
-        var altDepth = 0;
-        while (i < lines.length) {
-          var gTrim = lines[i].trim();
-          if (/^:::alt(?:\s+\[\d+\])?\s*$/.test(gTrim)) {
-            altDepth += 1;
-            ghostLines.push(lines[i]);
-            i += 1;
-            continue;
-          }
-          if (gTrim === ':::') {
-            if (altDepth > 0) {
-              altDepth -= 1;
-              ghostLines.push(lines[i]);
-              i += 1;
-              continue;
-            }
-            i += 1;
-            break;
-          }
-          ghostLines.push(lines[i]);
-          i += 1;
-        }
-        var innerBlocks = parseBodyBlocks(ghostLines.join('\n'), ctx).blocks;
-        if (innerBlocks.length === 0) {
-          blocks.push(createBlock('p', [''], 0, true));
-        } else {
-          for (var gb = 0; gb < innerBlocks.length; gb += 1) {
-            innerBlocks[gb].ghosted = true;
-            blocks.push(innerBlocks[gb]);
-          }
-        }
-        continue;
-      }
-
-      // Paragraph alternatives :::alt [N] ... :::
-      var altMatch = trimmed.match(/^:::alt(?:\s+\[(\d+)\])?\s*$/);
-      if (altMatch) {
-        var activeNum = altMatch[1] ? parseInt(altMatch[1], 10) : 1;
-        i += 1;
-        var altLines = [];
-        while (i < lines.length && lines[i].trim() !== ':::') {
-          altLines.push(lines[i]);
-          i += 1;
-        }
-        if (i < lines.length && lines[i].trim() === ':::') {
-          i += 1;
-        }
-        blocks.push(parseAltInnerLines(altLines, activeNum, ctx));
-        continue;
-      }
-
-      // List items, nested by their indent (slice M2)
-      var item = RULE_LINE.test(trimmed) ? null : Formats.listItem(line);
-      if (item) {
-        blocks.push(listShape(createBlock(item.type, [item.text.trim()], 0, false), item, ctx));
-        i += 1;
-        continue;
-      }
-      ctx.stack.length = 0;
-
-      // Headings (a lone # is an empty title line, WH17)
-      if (/^(#{1,6}\s+|#$)/.test(trimmed)) {
-        var hParsed = stripBlockPrefix(trimmed);
-        blocks.push(createBlock(hParsed.type, [hParsed.text], 0, false));
-        i += 1;
-        continue;
-      }
-
-      // Horizontal rule
-      if (RULE_LINE.test(trimmed)) {
-        blocks.push(createBlock('hr', ['---'], 0, false));
-        i += 1;
-        continue;
-      }
-
-      // Blockquote (consecutive > lines; a blank > line starts its next paragraph, slice M3)
-      var read = /^>\s?/.test(trimmed) ? readQuotes(lines, i) : readParagraph(lines, i);
+      var read = readBodyBlock(lines, i, ctx);
+      if (read.title !== undefined) explicitTitle = read.title;
       read.blocks.forEach(function (b) { blocks.push(b); });
       i = read.next;
     }
@@ -736,37 +706,42 @@
     return out;
   }
 
+  /** Text split at a marker comment: what comes before it, and after it (both whole when it is absent). */
+  function splitAtMarker(text, marker) {
+    var hit = marker.exec(text);
+    if (!hit) return { before: text, after: '', found: false };
+    return { before: text.slice(0, hit.index), after: text.slice(hit.index + hit[0].length), found: true };
+  }
+
+  /** A working .md cut into its body, overflow cards, overflow notes and images sections. */
+  function splitWorkingSections(raw) {
+    var images = splitAtMarker(raw, /<!--\s*writeon-images\s*-->/);
+    var notes = splitAtMarker(images.before, /<!--\s*overflow-notes\s*-->/);
+    var overflow = splitAtMarker(notes.before, /<!--\s*overflow\s*-->/);
+    return {
+      body: overflow.before,
+      overflow: overflow.after,
+      overflowNotes: notes.after.trim(),
+      images: images.after
+    };
+  }
+
   function parseWorkingMarkdown(mdText, opts) {
-    var raw = String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n');
-    var imagesMarker = /<!--\s*writeon-images\s*-->/;
-    var imagesMatch = imagesMarker.exec(raw);
-    var withoutImages = imagesMatch ? raw.slice(0, imagesMatch.index) : raw;
-    var imagesPart = imagesMatch ? raw.slice(imagesMatch.index + imagesMatch[0].length) : '';
-    var parsedImages = parseWorkingImagesSection(imagesPart);
-
-    var notesMarker = /<!--\s*overflow-notes\s*-->/;
-    var notesMatch = notesMarker.exec(withoutImages);
-    var mainAndCards = notesMatch ? withoutImages.slice(0, notesMatch.index) : withoutImages;
-    var overflowNotes = notesMatch ? withoutImages.slice(notesMatch.index + notesMatch[0].length).trim() : '';
-
-    var overflowMarker = /<!--\s*overflow\s*-->/;
-    var markerMatch = overflowMarker.exec(mainAndCards);
-    var bodyPart = markerMatch ? mainAndCards.slice(0, markerMatch.index) : mainAndCards;
-    var overflowPart = markerMatch ? mainAndCards.slice(markerMatch.index + markerMatch[0].length) : '';
-
-    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(bodyPart));
+    var o = opts || {};
+    var sections = splitWorkingSections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
+    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body));
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
-    var inferredTitle = parsedBody.explicitTitle || (opts && opts.title) || inferTitleFromBlocks(blocks);
-    var existingImages = opts && opts.meta && opts.meta.images ? clone(opts.meta.images) : {};
-    var mergedImages = Object.assign(existingImages, parsedImages);
+    var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
+    var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
+    var mergedImages = Object.assign(existingImages, parseWorkingImagesSection(sections.images));
 
     return createDocument({
-      id: opts && opts.id,
+      id: o.id,
       title: inferredTitle,
-      filePath: (opts && opts.filePath) || null,
+      filePath: o.filePath || null,
       blocks: blocks,
-      overflow: parseOverflowSection(overflowPart),
-      meta: Object.assign({ overflowNotes: overflowNotes }, (opts && opts.meta) || {}, { images: mergedImages })
+      overflow: parseOverflowSection(sections.overflow),
+      meta: Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages })
     });
   }
 
@@ -816,8 +791,42 @@
     return Object.keys(used);
   }
 
+  /** The overflow cards as the working .md holds them, or '' when there are none. */
+  function overflowSection(doc) {
+    if (!Array.isArray(doc.overflow) || doc.overflow.length === 0) return '';
+    var cardsText = doc.overflow
+      .map(function (card) {
+        return (card.text || '').trim();
+      })
+      .filter(Boolean)
+      .join('\n\n<!-- card -->\n\n');
+    return cardsText ? '\n\n<!-- overflow -->\n\n' + cardsText : '';
+  }
+
+  function overflowNotesSection(doc) {
+    var notes = doc.meta && doc.meta.overflowNotes ? String(doc.meta.overflowNotes).trim() : '';
+    return notes ? '\n\n<!-- overflow-notes -->\n\n' + notes : '';
+  }
+
+  function imageSection(doc) {
+    if (!doc.meta || !doc.meta.images) return '';
+    var refIds = collectReferencedImageIds(doc).filter(function (imgId) {
+      return doc.meta.images[imgId] && doc.meta.images[imgId].dataUri;
+    });
+    if (refIds.length === 0) return '';
+    var imgChunks = refIds.map(function (imgId) {
+      var info = doc.meta.images[imgId];
+      var headerMeta = {
+        filename: info.filename || imgId + '.png',
+        mimeType: info.mimeType || 'image/png',
+        cardWidth: info.cardWidth || 'regular'
+      };
+      return '<!-- img:' + imgId + ' ' + JSON.stringify(headerMeta) + ' -->\n' + info.dataUri;
+    });
+    return '\n\n<!-- writeon-images -->\n\n' + imgChunks.join('\n\n');
+  }
+
   function serializeWorkingMarkdown(doc, opts) {
-    var o = opts || {};
     var chunks = [];
     var inferredTitle = inferTitleFromBlocks(doc.blocks);
     var docTitle = (doc.title || '').trim();
@@ -826,44 +835,12 @@
     }
 
     var nums = Formats.numbers(doc.blocks, isGhosted);
-    for (var i = 0; i < doc.blocks.length; i += 1) {
-      var b = doc.blocks[i];
+    doc.blocks.forEach(function (b, i) {
       chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
-    }
+    });
 
-    var out = Notes.joinFenced(chunks);
-    if (Array.isArray(doc.overflow) && doc.overflow.length > 0) {
-      var cardsText = doc.overflow
-        .map(function (card) {
-          return (card.text || '').trim();
-        })
-        .filter(Boolean)
-        .join('\n\n<!-- card -->\n\n');
-      if (cardsText) {
-        out += '\n\n<!-- overflow -->\n\n' + cardsText;
-      }
-    }
-    if (doc.meta && doc.meta.overflowNotes && String(doc.meta.overflowNotes).trim()) {
-      out += '\n\n<!-- overflow-notes -->\n\n' + String(doc.meta.overflowNotes).trim();
-    }
-    if (!o.omitImagePayloads && doc.meta && doc.meta.images) {
-      var refIds = collectReferencedImageIds(doc).filter(function (imgId) {
-        return doc.meta.images[imgId] && doc.meta.images[imgId].dataUri;
-      });
-      if (refIds.length > 0) {
-        var imgChunks = refIds.map(function (imgId) {
-          var info = doc.meta.images[imgId];
-          var headerMeta = {
-            filename: info.filename || imgId + '.png',
-            mimeType: info.mimeType || 'image/png',
-            cardWidth: info.cardWidth || 'regular'
-          };
-          return '<!-- img:' + imgId + ' ' + JSON.stringify(headerMeta) + ' -->\n' + info.dataUri;
-        });
-        out += '\n\n<!-- writeon-images -->\n\n' + imgChunks.join('\n\n');
-      }
-    }
-    return out + '\n';
+    var images = opts && opts.omitImagePayloads ? '' : imageSection(doc);
+    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
@@ -930,53 +907,51 @@
 
   var splitSentences = Words.splitSentences;
 
-  function computeDocumentStats(doc) {
-    var cleanBlocks = resolveCleanBlocks(doc);
-    var activeWords = 0;
-    var activeChars = 0;
-    var sentences = 0;
+  /** The words, characters and sentences of the shown, unghosted text. */
+  function activeTotals(cleanBlocks) {
+    var totals = { words: 0, chars: 0, sentences: 0 };
+    cleanBlocks.forEach(function (cb) {
+      if (cb.type === 'hr') return;
+      var plain = stripMarkdownFormatting(cb.text);
+      totals.words += countWords(plain);
+      totals.chars += plain.length;
+      totals.sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
+    });
+    return totals;
+  }
 
-    for (var i = 0; i < cleanBlocks.length; i += 1) {
-      if (cleanBlocks[i].type === 'hr') continue;
-      var plain = stripMarkdownFormatting(cleanBlocks[i].text);
-      activeWords += countWords(plain);
-      activeChars += plain.length;
-      sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
+  /** One block's ghosted words and its alternatives: the block's own, and those inline in its shown variant. */
+  function blockGhostStats(blk) {
+    var raw = shownVariant(blk);
+    var stats = { ghostedWords: 0, alternatives: blk.variants.length > 1 ? 1 : 0 };
+    parseInlineTokens(raw).forEach(function (tok) {
+      if (tok.kind === 'alt') stats.alternatives += 1;
+      if (tok.kind === 'ghost' && !blk.ghosted) stats.ghostedWords += countWords(tok.text);
+    });
+    if (blk.ghosted && blk.type !== 'hr') {
+      stats.ghostedWords += countWords(resolveInlineClean(raw)) + countWords(extractInlineGhostText(raw));
     }
+    return stats;
+  }
 
+  function computeDocumentStats(doc) {
+    var active = activeTotals(resolveCleanBlocks(doc));
     var ghostedWords = 0;
     var alternativeCount = 0;
-    if (doc && Array.isArray(doc.blocks)) {
-      for (var j = 0; j < doc.blocks.length; j += 1) {
-        var blk = doc.blocks[j];
-        if (blk.variants.length > 1) {
-          alternativeCount += 1;
-        }
-        var activeRaw = shownVariant(blk);
-        var tokens = parseInlineTokens(activeRaw);
-        for (var k = 0; k < tokens.length; k += 1) {
-          if (tokens[k].kind === 'alt') alternativeCount += 1;
-          if (tokens[k].kind === 'ghost' && !blk.ghosted) {
-            ghostedWords += countWords(tokens[k].text);
-          }
-        }
-        if (blk.ghosted && blk.type !== 'hr') {
-          ghostedWords += countWords(resolveInlineClean(activeRaw)) + countWords(extractInlineGhostText(activeRaw));
-        }
-      }
-    }
-
-    var readingTimeMinutes = Words.readingMinutes(activeWords);
-    var overflowCount = doc && Array.isArray(doc.overflow) ? doc.overflow.length : 0;
+    ((doc && Array.isArray(doc.blocks) && doc.blocks) || []).forEach(function (blk) {
+      var s = blockGhostStats(blk);
+      ghostedWords += s.ghostedWords;
+      alternativeCount += s.alternatives;
+    });
 
     return {
-      activeWords: activeWords,
-      activeChars: activeChars,
-      sentences: sentences,
-      readingTimeMinutes: readingTimeMinutes,
+      activeWords: active.words,
+      activeChars: active.chars,
+      sentences: active.sentences,
+      readingTimeMinutes: Words.readingMinutes(active.words),
       ghostedWords: ghostedWords,
       alternativeCount: alternativeCount,
-      overflowCount: overflowCount
+      overflowCount: doc && Array.isArray(doc.overflow) ? doc.overflow.length : 0
     };
   }
 
