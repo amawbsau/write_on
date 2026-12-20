@@ -102,6 +102,7 @@ src/notes.js
 src/outline.js
 src/pages.js
 src/phrase-lists.js
+src/phrase-pattern.js
 src/piece-kinds.js
 src/positioning-laws.js
 src/positioning.js

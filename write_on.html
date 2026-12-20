@@ -15176,6 +15176,59 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On phrase pattern
+ * "Find this word or phrase in the author's prose" is one rule, not a RegExp built by hand in
+ * every module that needs it: a whole word, whatever its case, bounded by anything that isn't a
+ * letter or number in any script. Also the one way to fold a phrase for comparing two spellings of
+ * it. Pure (stream #187, phrase-pattern).
+ */
+(function (root) {
+  'use strict';
+
+  function text(value) {
+    return String(value == null ? '' : value);
+  }
+
+  /** The text with every pattern character made literal. */
+  function escapeRegExp(value) {
+    return text(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** A phrase as a pattern source that matches exactly that phrase. */
+  function phraseSource(phrase) {
+    return escapeRegExp(phrase);
+  }
+
+  /**
+   * A word or phrase as a whole-word pattern, its text in group 1. Flags default to 'iu'; plural
+   * also accepts a trailing s.
+   */
+  function wordPattern(phrase, options) {
+    var opts = options || {};
+    var source = phraseSource(phrase) + (opts.plural ? 's?' : '');
+    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + source + ')(?![\\p{L}\\p{N}])', opts.flags || 'iu');
+  }
+
+  /** A phrase as compared: lower case, one straight apostrophe, single spaces, trimmed. */
+  function fold(phrase) {
+    return String(phrase).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
+  }
+
+  var WriteOnPhrasePattern = {
+    escapeRegExp: escapeRegExp,
+    phraseSource: phraseSource,
+    wordPattern: wordPattern,
+    fold: fold
+  };
+
+  root.WriteOnPhrasePattern = WriteOnPhrasePattern;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPhrasePattern;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
  * live stats, offline Lab & Trim engine, OOXML (.docx) & LaTeX (.tex) exporters,
@@ -25001,6 +25054,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var PhraseLists = root.WriteOnPhraseLists || (typeof require === 'function' ? require('./phrase-lists.js') : null);
 
   var MAX_LENGTH = 80;
@@ -25073,9 +25128,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** Words that say where a figure in the same sentence comes from. */
   var SOURCED = /\b(?:measured|tested|tests?|testing|monitored|monitoring|metered|modelled|modeled|PHPP|SAP|according to|sources?|survey|study|studies|report|data|certificate|verified|audited|EPC|calculated|predicted)\b|\[\d+\]|\(\d{4}\)/i;
 
-  function folded(words) {
-    return String(words).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
-  }
+  var folded = Phrase.fold;
 
   /** The backed claims as stored: folded, unique, each cut to length, at most MAX_BACKED of them. */
   function backed(list) {
@@ -25758,6 +25811,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var MAX_TERM = 60;
   var MAX_GLOSS = 300;
   var MAX_ENTRIES = 200;
@@ -25998,9 +26053,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return '“' + words + '”';
   }
 
-  function folded(words) {
-    return String(words).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
-  }
+  var folded = Phrase.fold;
 
   function cleaned(text, max) {
     return String(text).replace(/\s+/g, ' ').trim().slice(0, max).trim();
@@ -27739,6 +27792,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var MAX_TEXT = 400;
   var MAX_WORD = 60;
   var MAX_WORDS = 20;
@@ -27901,20 +27956,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return out;
   }
 
-  function escape(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  /** A word or phrase as a whole-word pattern, whatever its case. */
-  function pattern(word) {
-    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + escape(word) + ')(?![\\p{L}\\p{N}])', 'iu');
-  }
-
   function avoidFound(paragraphs, avoid) {
     var out = [];
     paragraphs.forEach(function (p) {
       avoid.forEach(function (word) {
-        var m = pattern(word).exec(p.text);
+        var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
           kind: 'positioning', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
@@ -27933,7 +27979,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (!c.use.length) return [];
     var all = paragraphs.map(function (p) { return p.text; }).join('\n');
     if (wordCount(all) < DRIFT_WORDS) return [];
-    var said = c.use.concat(c.who ? [c.who] : []).some(function (w) { return pattern(w).test(all); });
+    var said = c.use.concat(c.who ? [c.who] : []).some(function (w) { return Phrase.wordPattern(w, { flags: 'iu' }).test(all); });
     if (said) return [];
     return [{
       kind: 'positioning', blockId: paragraphs[0].id, index: 0, words: '',
@@ -27994,6 +28040,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   // The laws' titles, wording and credit are ML1's, in one place (src/marketing-laws.js).
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
   var Shared = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
   var CREDIT = Shared.CREDIT;
   var FULL_CREDIT = Shared.BOOK;
@@ -28061,15 +28108,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return out;
   }
 
-  function escape(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  /** A word or phrase as a whole-word pattern, whatever its case. */
-  function pattern(word) {
-    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + escape(word) + ')(?![\\p{L}\\p{N}])', 'iu');
-  }
-
   function rivalQuestion(word) {
     return 'Your positioning card lists “' + lower(word) + '” as a rival’s word. Saying it louder won’t take it from them ' +
       '(Exclusivity, after Ries & Trout). Which word is yours?';
@@ -28085,7 +28123,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var out = [];
     (paragraphs || []).forEach(function (p) {
       rivals.forEach(function (word) {
-        var m = pattern(word).exec(p.text);
+        var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
           kind: 'rivalWord', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],

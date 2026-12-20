@@ -18,6 +18,8 @@
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var PhraseLists = root.WriteOnPhraseLists || (typeof require === 'function' ? require('./phrase-lists.js') : null);
 
   var MAX_LENGTH = 80;
@@ -90,9 +92,7 @@
   /** Words that say where a figure in the same sentence comes from. */
   var SOURCED = /\b(?:measured|tested|tests?|testing|monitored|monitoring|metered|modelled|modeled|PHPP|SAP|according to|sources?|survey|study|studies|report|data|certificate|verified|audited|EPC|calculated|predicted)\b|\[\d+\]|\(\d{4}\)/i;
 
-  function folded(words) {
-    return String(words).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
-  }
+  var folded = Phrase.fold;
 
   /** The backed claims as stored: folded, unique, each cut to length, at most MAX_BACKED of them. */
   function backed(list) {

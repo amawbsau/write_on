@@ -17,6 +17,8 @@
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var MAX_TEXT = 400;
   var MAX_WORD = 60;
   var MAX_WORDS = 20;
@@ -179,20 +181,11 @@
     return out;
   }
 
-  function escape(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  /** A word or phrase as a whole-word pattern, whatever its case. */
-  function pattern(word) {
-    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + escape(word) + ')(?![\\p{L}\\p{N}])', 'iu');
-  }
-
   function avoidFound(paragraphs, avoid) {
     var out = [];
     paragraphs.forEach(function (p) {
       avoid.forEach(function (word) {
-        var m = pattern(word).exec(p.text);
+        var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
           kind: 'positioning', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
@@ -211,7 +204,7 @@
     if (!c.use.length) return [];
     var all = paragraphs.map(function (p) { return p.text; }).join('\n');
     if (wordCount(all) < DRIFT_WORDS) return [];
-    var said = c.use.concat(c.who ? [c.who] : []).some(function (w) { return pattern(w).test(all); });
+    var said = c.use.concat(c.who ? [c.who] : []).some(function (w) { return Phrase.wordPattern(w, { flags: 'iu' }).test(all); });
     if (said) return [];
     return [{
       kind: 'positioning', blockId: paragraphs[0].id, index: 0, words: '',
