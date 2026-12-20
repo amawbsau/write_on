@@ -425,7 +425,18 @@
         'hub=website/service|portal=website/service',
     PG: 'a number of=several/a few/many|a sufficient number of=enough|at this point in time=now|is able to=can|' +
         'are able to=can|on a monthly basis=monthly|on the ground that=because|on the grounds that=because|' +
-        'in order to=to|no fewer than=at least|has not yet attained=is under|an amount of'
+        'in order to=to|no fewer than=at least|has not yet attained=is under|an amount of',
+    // The Lab's filler and hedges and its over-formal words (src/core.js, analyzeLab), written
+    // for Write_On.
+    LF: 'in order to|due to the fact that|for all intents and purposes|at the end of the day|' +
+        'it is important to note that|needless to say|in the event that|as a matter of fact|' +
+        'at this point in time|in my opinion|to be honest|kind of|sort of|more or less|just|really|very|' +
+        'actually|basically|literally|simply|quite|perhaps|somewhat|totally|definitely|certainly|' +
+        'honestly|clearly|obviously|essentially|virtually|extremely|incredible|rather|generally|' +
+        'practically|seemingly|apparently|currently|probably|possibly|maybe|hopefully|various|arguably',
+    LT: 'utilization=use|operationalize=run|synergy=fit|synergistic=joint|aforementioned=earlier|' +
+        'heretofore=until now|paradigmatic=classic|stakeholders=readers|deliverables=results|' +
+        'actionable=practical|incentivize=encourage|facilitate=help|ameliorate=improve'
   };
 
   function quote(words) {
@@ -496,9 +507,9 @@
     return LISTS.filter(function (l) { return l.id === id; })[0];
   }
 
-  /** A list's entries ({ phrase, plainer, source }), or none for a list it doesn't know. */
+  /** A list's entries ({ phrase, plainer, source }), by its id or the list itself; none for a list it doesn't know. */
   function entries(id) {
-    var list = byId(id);
+    var list = typeof id === 'string' ? byId(id) : id;
     return list ? listEntries(list) : [];
   }
 
@@ -583,10 +594,20 @@
     entries: [{ source: 'govuk', phrases: DATA.GB }]
   };
 
+  /**
+   * The Lab's lists (src/core.js, analyzeLab; stream #187, lab-engine), not among LISTS: its filler
+   * and hedges, the one filler list the Lab and its filler lens use, and its over-formal words, each
+   * with a plainer word, for the tone lens. Read with entries(list).
+   */
+  var FILLER = { id: 'filler', label: 'Filler and hedges', entries: [{ source: 'write-on', phrases: DATA.LF }] };
+  var OVER_FORMAL = { id: 'over-formal', label: 'Over-formal words', entries: [{ source: 'write-on', phrases: DATA.LT }] };
+
   var WriteOnPhraseLists = {
     SOURCES: SOURCES,
     LISTS: LISTS,
     BUZZWORDS: BUZZWORDS,
+    FILLER: FILLER,
+    OVER_FORMAL: OVER_FORMAL,
     entries: entries,
     find: find
   };

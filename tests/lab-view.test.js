@@ -16,14 +16,14 @@ function finding(kind, blockId, match, extra) {
 var BLOCKS = ['h', 'p1', 'p2', 'p3'];
 
 var REPORT = {
-  counts: { longSentences: 1, veryLongSentences: 1, filler: 3, passive: 1, echo: 1, adverbs: 1 },
+  counts: { longSentences: 1, veryLongSentences: 1, filler: 3, passive: 1, repeatedWords: 1, adverbs: 1 },
   findings: [
     finding('filler', 'p1', 'just'),
     finding('passive', 'p2', 'was written'),
     finding('filler', 'p1', 'really'),
     finding('adverb', 'p3', 'quickly'),
     finding('longSentence', 'p3', 'A winding one.', { wordCount: 27, severity: 'warn' }),
-    finding('echo', 'p2', 'the the', { severity: 'warn' }),
+    finding('repeatedWord', 'p2', 'the the', { severity: 'warn' }),
     finding('filler', 'p3', 'very'),
     finding('veryLongSentence', 'p2', 'A very long one.', { wordCount: 38, severity: 'high' })
   ]
@@ -41,7 +41,7 @@ test('three plain counts: long sentences of all, passive verbs, filler words', f
 test('the findings come most important first, each with its paragraph', function () {
   var list = Lab.worthALook(REPORT.findings, BLOCKS, {});
   assert.deepEqual(list.map(function (f) { return f.kind + ' ¶' + f.paragraph; }), [
-    'veryLongSentence ¶3', 'longSentence ¶4', 'passive ¶3', 'filler ¶2', 'filler ¶4', 'echo ¶3', 'adverb ¶4'
+    'veryLongSentence ¶3', 'longSentence ¶4', 'passive ¶3', 'filler ¶2', 'filler ¶4', 'repeatedWord ¶3', 'adverb ¶4'
   ]);
 });
 
@@ -59,7 +59,7 @@ test('each finding has the right remedy: passive voice gets an active alternativ
   assert.deepEqual(byKind.passive, { id: 'alternative', label: 'Add an active take' });
   assert.deepEqual(byKind.filler, { id: 'ghost', label: 'Ghost these' });
   assert.deepEqual(byKind.adverb, { id: 'alternative', label: 'Try a stronger verb' });
-  assert.deepEqual(byKind.echo, { id: 'show', label: 'Show me' });
+  assert.deepEqual(byKind.repeatedWord, { id: 'show', label: 'Show me' });
 });
 
 test('the descriptions are plain', function () {
@@ -70,7 +70,7 @@ test('the descriptions are plain', function () {
     'Passive voice: “was written”. Say who does it.',
     'Filler: “just”, “really”. Cut them and see if it reads better.',
     'Filler: “very”. Cut it and see if it reads better.',
-    'The same word twice: “the the”.',
+    'A repeated word: “the the”.',
     'An adverb: “quickly”. A stronger verb may do its work.'
   ]);
 });
@@ -186,7 +186,7 @@ test('the ranked list mixes the lenses by importance, the Lab first among equals
     'lab:filler ¶4',
     'style:swap ¶2',
     'style:cut ¶2',
-    'lab:echo ¶3',
+    'lab:repeatedWord ¶3',
     'style:question ¶4',
     'consistency:consistency ¶4',
     'echo:nearEcho ¶4',

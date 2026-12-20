@@ -68,13 +68,6 @@
   min-width: 44px;
 }
 
-html[data-theme="jason-midnight"] .wo-tour-title {
-  font-family: var(--wo-mid-script);
-  font-size: 24px;
-  font-weight: 400;
-  color: var(--wo-accent);
-}
-
 /* Next (Done) in the accent's readable ink, outlined: the accent fill is under 4.5:1 with its text in some themes. */
 .wo-tour-card .wo-tour-next {
   background: transparent;
