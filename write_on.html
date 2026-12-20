@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-font="serif" data-hl="squiggle" data-chrome="full" data-writeon="on">
+<html lang="en" data-theme="light" data-scheme="light" data-font="serif" data-hl="squiggle" data-chrome="full" data-writeon="on">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -665,9 +665,7 @@ html.wo-mica .wo-topbar {
   --wo-nib-on-tile: #fff;
 }
 
-html[data-theme="dark"] .wo-brand,
-html[data-theme="gwilym-dark"] .wo-brand,
-html[data-theme="jason-midnight"] .wo-brand {
+html[data-scheme="dark"] .wo-brand {
   --wo-nib-on-tile: var(--wo-bg);
 }
 
@@ -5372,7 +5370,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-filler: #6f8a1f;
 }
 
-html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+html[data-scheme="dark"] {
   --wo-lens-lab: #e26b5b;
   --wo-lens-style: #6fa3dc;
   --wo-lens-echo: #b98ad8;
@@ -8719,7 +8717,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   --wo-hand-source: #6e6a62;
 }
 
-html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+html[data-scheme="dark"] {
   --wo-pen-red: #f08c82;
   --wo-pen-blue: #8fb6ff;
   --wo-pen-pencil: #c4beb3;
@@ -23453,23 +23451,82 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return scrollLeft;
   }
 
+  // The font, size and marker a theme brings when it is chosen (see pairsOnChange).
+  var PLAIN = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
+  var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
+  var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
+
   /**
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
+   * What each theme brings is said here once (stream #189): whether it is dark (the page's
+   * data-scheme, which the stylesheet's dark rules key on), its font pairing, the view it starts
+   * in, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
+   * typed (slice 15f) and the short count and leave button on a phone (U18, U19).
    */
   var THEMES = [
-    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
-    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
-    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf' },
-    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
-    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
+    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
+      dark: false, pairs: PLAIN, firstView: 'review' },
+    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
+      dark: true, pairs: PLAIN, firstView: 'review' },
+    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf',
+      dark: true, pairs: MIDNIGHT, firstView: 'write', labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
+    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
+      dark: false, pairs: GWILYM, firstView: 'review' },
+    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
+      dark: true, pairs: GWILYM, firstView: 'review' }
   ];
+
+  /** The theme with this id, or null (System and anything unknown). */
+  function themeFor(id) {
+    return THEMES.filter(function (t) { return t.id === id; })[0] || null;
+  }
+
+  /** 'dark' or 'light': the page's data-scheme for a theme the page shows. */
+  function scheme(id) {
+    var theme = themeFor(id);
+    return theme && theme.dark ? 'dark' : 'light';
+  }
+
+  /** The font, size and marker a theme brings; System's (Warm or Dark paper) are the plain ones. */
+  function pairsFor(id) {
+    var theme = themeFor(id);
+    return Object.assign({}, theme ? theme.pairs : PLAIN);
+  }
+
+  /** What changing theme brings: the new theme's pairing when it differs from the old's, else null. */
+  function pairsOnChange(prevId, nextId) {
+    var was = pairsFor(prevId);
+    var next = pairsFor(nextId);
+    var same = Object.keys(next).every(function (k) { return was[k] === next[k]; });
+    return same ? null : next;
+  }
+
+  /** The view a theme starts in before one is chosen (slice 16), or null for none of the five. */
+  function firstView(id) {
+    var theme = themeFor(id);
+    return theme ? theme.firstView : null;
+  }
+
+  /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
+  function browserColour(id) {
+    return (themeFor(id) || THEMES[0]).paper;
+  }
+
+  /** Whether a theme has one of its own behaviours (labAsMenu, previewWhileTyping, compactOnPhone). */
+  function themeHas(id, flag) {
+    var theme = themeFor(id);
+    return Boolean(theme) && theme[flag] === true;
+  }
 
   /**
    * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
    * while it is dark. Its swatch is the one paper with the other's ink.
    */
   var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+
+  /** Every theme id a writer may have stored: System, then the five. */
+  var THEME_IDS = [SYSTEM_THEME.id].concat(THEMES.map(function (t) { return t.id; }));
 
   /** The theme the page shows for the one chosen: "System" by the system's scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
@@ -23504,6 +23561,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     tabAfter: tabAfter,
     scrollToShow: scrollToShow,
     THEMES: THEMES,
+    THEME_IDS: THEME_IDS,
+    themeFor: themeFor,
+    scheme: scheme,
+    pairsFor: pairsFor,
+    pairsOnChange: pairsOnChange,
+    firstView: firstView,
+    browserColour: browserColour,
+    themeHas: themeHas,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     MARKERS: MARKERS,
@@ -30929,9 +30994,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var FOUND = ['findings', 'spelling', 'lab'];
   var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND), skim: [] };
 
-  // Midnight blue starts plain, as its reference does; the other themes show everything, as the
-  // page did before the modes.
-  var FIRST_RUN = { 'jason-midnight': 'write' };
+  // The view each theme starts in comes from its row in SettingsView.THEMES (stream #189): Midnight
+  // blue starts plain, as its reference does; the others show everything, as the page did before the modes.
+  var SettingsView = root.WriteOnSettingsView || require('./settings-view.js');
 
   /** The modes offered: Skim joins the three while Skim view is on in Settings. */
   function modes(skimOn) {
@@ -30945,7 +31010,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** The mode in use: the stored one, else the theme's first-run mode, else Review. */
   function resolve(stored, theme, skimOn) {
-    return normalize(stored, skimOn) || FIRST_RUN[theme] || 'review';
+    return normalize(stored, skimOn) || SettingsView.firstView(theme) || 'review';
   }
 
   /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, (Skim,) Write. */
@@ -38956,7 +39021,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     noteGoals(); // the hosted app, signed in: Goals & habits go to the account (W12a)
   }
 
-  var VALID_THEMES = ['system', 'light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var VALID_THEMES = SettingsView.THEME_IDS;
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
 
   function hashSeed(str) {
@@ -39145,14 +39210,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (blockId) state.sessionTouchedBlocks[blockId] = true;
   }
 
-  var THEME_COLORS = {
-    light: '#faf8f5',
-    dark: '#161513',
-    'jason-midnight': '#070a1e',
-    'gwilym-light': '#fffff8',
-    'gwilym-dark': '#161614'
-  };
-
   function isTouchDevice() {
     if (typeof navigator !== 'undefined') {
       if (Number(navigator.maxTouchPoints) > 1) return true;
@@ -39199,6 +39256,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
+  /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
+  function shownThemeHas(flag) {
+    return SettingsView.themeHas(document.documentElement.getAttribute('data-theme'), flag);
+  }
+
   function applySettingsToDom() {
     var html = document.documentElement;
     var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
@@ -39207,7 +39269,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
     var hl = SettingsView.markerDrawn(state.settings.highlight);
     if (!hl) {
-      hl = theme === 'gwilym-light' || theme === 'gwilym-dark' ? 'dotted' : 'squiggle';
+      hl = SettingsView.pairsFor(theme).highlight;
       state.settings.highlight = hl;
     }
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
@@ -39216,6 +39278,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
     html.setAttribute('data-theme', theme);
+    html.setAttribute('data-scheme', SettingsView.scheme(theme));
     html.setAttribute('data-font', font);
     html.setAttribute('data-hl', hl);
     checkChoice('settingTheme', chosenTheme);
@@ -39261,7 +39324,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     var themeMeta = el('themeColorMeta');
     if (themeMeta) {
-      themeMeta.setAttribute('content', THEME_COLORS[theme] || '#faf8f5');
+      themeMeta.setAttribute('content', SettingsView.browserColour(theme));
     }
 
     var hasElectronWin = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
@@ -40085,7 +40148,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
   function midnightPhone() {
-    return document.documentElement.getAttribute('data-theme') === 'jason-midnight' &&
+    return shownThemeHas('compactOnPhone') &&
       typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
   }
 
@@ -44548,7 +44611,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var takePreview = null; // { span, label, html } or { editable, node }
 
   function previewShowsWhileTyping() {
-    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+    return shownThemeHas('previewWhileTyping');
   }
 
   function clearTakePreview() {
@@ -48309,7 +48372,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** In Midnight blue, LAB opens the Lab as a menu above it, as the reference does (slice 15e). */
   function labOpensAsMenu() {
-    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+    return shownThemeHas('labAsMenu');
   }
 
   /** Mark the trim whose cuts are on the page as the take showing; 0 is the original. */
@@ -54124,25 +54187,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('settingTheme').addEventListener('change', function (e) {
       var prevTheme = state.settings.theme;
       var nextTheme = e.target.value;
-      var wasGwilym = prevTheme === 'gwilym-light' || prevTheme === 'gwilym-dark';
-      var isGwilym = nextTheme === 'gwilym-light' || nextTheme === 'gwilym-dark';
-      var wasMidnight = prevTheme === 'jason-midnight';
-      var isMidnight = nextTheme === 'jason-midnight';
+      // The new theme's font, size and marker, when they differ from the last theme's (THEMES' pairs).
+      var pairs = SettingsView.pairsOnChange(prevTheme, nextTheme);
       state.settings.theme = nextTheme;
-      if (!wasGwilym && isGwilym) {
-        state.settings.font = 'alegreya';
-        state.settings.fontSize = 21;
-        state.settings.highlight = 'dotted';
-        syncSettingsModalFields();
-      } else if (!wasMidnight && isMidnight) {
-        state.settings.font = 'mono';
-        state.settings.fontSize = 20;
-        state.settings.highlight = 'squiggle';
-        syncSettingsModalFields();
-      } else if ((wasGwilym && !isGwilym && !isMidnight) || (wasMidnight && !isMidnight && !isGwilym)) {
-        state.settings.font = 'serif';
-        state.settings.fontSize = 19;
-        state.settings.highlight = 'squiggle';
+      if (pairs) {
+        Object.assign(state.settings, pairs);
         syncSettingsModalFields();
       }
       saveSettings();

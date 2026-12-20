@@ -8,7 +8,7 @@
   --wo-hand-source: #6e6a62;
 }
 
-html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+html[data-scheme="dark"] {
   --wo-pen-red: #f08c82;
   --wo-pen-blue: #8fb6ff;
   --wo-pen-pencil: #c4beb3;

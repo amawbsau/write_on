@@ -122,9 +122,7 @@ html.wo-mica .wo-topbar {
   --wo-nib-on-tile: #fff;
 }
 
-html[data-theme="dark"] .wo-brand,
-html[data-theme="gwilym-dark"] .wo-brand,
-html[data-theme="jason-midnight"] .wo-brand {
+html[data-scheme="dark"] .wo-brand {
   --wo-nib-on-tile: var(--wo-bg);
 }
 

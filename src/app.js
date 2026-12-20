@@ -1676,7 +1676,7 @@
     noteGoals(); // the hosted app, signed in: Goals & habits go to the account (W12a)
   }
 
-  var VALID_THEMES = ['system', 'light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var VALID_THEMES = SettingsView.THEME_IDS;
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
 
   function hashSeed(str) {
@@ -1865,14 +1865,6 @@
     if (blockId) state.sessionTouchedBlocks[blockId] = true;
   }
 
-  var THEME_COLORS = {
-    light: '#faf8f5',
-    dark: '#161513',
-    'jason-midnight': '#070a1e',
-    'gwilym-light': '#fffff8',
-    'gwilym-dark': '#161614'
-  };
-
   function isTouchDevice() {
     if (typeof navigator !== 'undefined') {
       if (Number(navigator.maxTouchPoints) > 1) return true;
@@ -1919,6 +1911,11 @@
     return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
+  /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
+  function shownThemeHas(flag) {
+    return SettingsView.themeHas(document.documentElement.getAttribute('data-theme'), flag);
+  }
+
   function applySettingsToDom() {
     var html = document.documentElement;
     var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
@@ -1927,7 +1924,7 @@
     // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
     var hl = SettingsView.markerDrawn(state.settings.highlight);
     if (!hl) {
-      hl = theme === 'gwilym-light' || theme === 'gwilym-dark' ? 'dotted' : 'squiggle';
+      hl = SettingsView.pairsFor(theme).highlight;
       state.settings.highlight = hl;
     }
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
@@ -1936,6 +1933,7 @@
     var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
     html.setAttribute('data-theme', theme);
+    html.setAttribute('data-scheme', SettingsView.scheme(theme));
     html.setAttribute('data-font', font);
     html.setAttribute('data-hl', hl);
     checkChoice('settingTheme', chosenTheme);
@@ -1981,7 +1979,7 @@
 
     var themeMeta = el('themeColorMeta');
     if (themeMeta) {
-      themeMeta.setAttribute('content', THEME_COLORS[theme] || '#faf8f5');
+      themeMeta.setAttribute('content', SettingsView.browserColour(theme));
     }
 
     var hasElectronWin = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
@@ -2805,7 +2803,7 @@
 
   /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
   function midnightPhone() {
-    return document.documentElement.getAttribute('data-theme') === 'jason-midnight' &&
+    return shownThemeHas('compactOnPhone') &&
       typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
   }
 
@@ -7268,7 +7266,7 @@
   var takePreview = null; // { span, label, html } or { editable, node }
 
   function previewShowsWhileTyping() {
-    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+    return shownThemeHas('previewWhileTyping');
   }
 
   function clearTakePreview() {
@@ -11029,7 +11027,7 @@
 
   /** In Midnight blue, LAB opens the Lab as a menu above it, as the reference does (slice 15e). */
   function labOpensAsMenu() {
-    return document.documentElement.getAttribute('data-theme') === 'jason-midnight';
+    return shownThemeHas('labAsMenu');
   }
 
   /** Mark the trim whose cuts are on the page as the take showing; 0 is the original. */
@@ -16844,25 +16842,11 @@
     el('settingTheme').addEventListener('change', function (e) {
       var prevTheme = state.settings.theme;
       var nextTheme = e.target.value;
-      var wasGwilym = prevTheme === 'gwilym-light' || prevTheme === 'gwilym-dark';
-      var isGwilym = nextTheme === 'gwilym-light' || nextTheme === 'gwilym-dark';
-      var wasMidnight = prevTheme === 'jason-midnight';
-      var isMidnight = nextTheme === 'jason-midnight';
+      // The new theme's font, size and marker, when they differ from the last theme's (THEMES' pairs).
+      var pairs = SettingsView.pairsOnChange(prevTheme, nextTheme);
       state.settings.theme = nextTheme;
-      if (!wasGwilym && isGwilym) {
-        state.settings.font = 'alegreya';
-        state.settings.fontSize = 21;
-        state.settings.highlight = 'dotted';
-        syncSettingsModalFields();
-      } else if (!wasMidnight && isMidnight) {
-        state.settings.font = 'mono';
-        state.settings.fontSize = 20;
-        state.settings.highlight = 'squiggle';
-        syncSettingsModalFields();
-      } else if ((wasGwilym && !isGwilym && !isMidnight) || (wasMidnight && !isMidnight && !isGwilym)) {
-        state.settings.font = 'serif';
-        state.settings.fontSize = 19;
-        state.settings.highlight = 'squiggle';
+      if (pairs) {
+        Object.assign(state.settings, pairs);
         syncSettingsModalFields();
       }
       saveSettings();

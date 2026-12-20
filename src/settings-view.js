@@ -36,23 +36,82 @@
     return scrollLeft;
   }
 
+  // The font, size and marker a theme brings when it is chosen (see pairsOnChange).
+  var PLAIN = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
+  var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
+  var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
+
   /**
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
+   * What each theme brings is said here once (stream #189): whether it is dark (the page's
+   * data-scheme, which the stylesheet's dark rules key on), its font pairing, the view it starts
+   * in, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
+   * typed (slice 15f) and the short count and leave button on a phone (U18, U19).
    */
   var THEMES = [
-    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f' },
-    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c' },
-    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf' },
-    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a' },
-    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d' }
+    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
+      dark: false, pairs: PLAIN, firstView: 'review' },
+    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
+      dark: true, pairs: PLAIN, firstView: 'review' },
+    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf',
+      dark: true, pairs: MIDNIGHT, firstView: 'write', labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
+    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
+      dark: false, pairs: GWILYM, firstView: 'review' },
+    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
+      dark: true, pairs: GWILYM, firstView: 'review' }
   ];
+
+  /** The theme with this id, or null (System and anything unknown). */
+  function themeFor(id) {
+    return THEMES.filter(function (t) { return t.id === id; })[0] || null;
+  }
+
+  /** 'dark' or 'light': the page's data-scheme for a theme the page shows. */
+  function scheme(id) {
+    var theme = themeFor(id);
+    return theme && theme.dark ? 'dark' : 'light';
+  }
+
+  /** The font, size and marker a theme brings; System's (Warm or Dark paper) are the plain ones. */
+  function pairsFor(id) {
+    var theme = themeFor(id);
+    return Object.assign({}, theme ? theme.pairs : PLAIN);
+  }
+
+  /** What changing theme brings: the new theme's pairing when it differs from the old's, else null. */
+  function pairsOnChange(prevId, nextId) {
+    var was = pairsFor(prevId);
+    var next = pairsFor(nextId);
+    var same = Object.keys(next).every(function (k) { return was[k] === next[k]; });
+    return same ? null : next;
+  }
+
+  /** The view a theme starts in before one is chosen (slice 16), or null for none of the five. */
+  function firstView(id) {
+    var theme = themeFor(id);
+    return theme ? theme.firstView : null;
+  }
+
+  /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
+  function browserColour(id) {
+    return (themeFor(id) || THEMES[0]).paper;
+  }
+
+  /** Whether a theme has one of its own behaviours (labAsMenu, previewWhileTyping, compactOnPhone). */
+  function themeHas(id, flag) {
+    var theme = themeFor(id);
+    return Boolean(theme) && theme[flag] === true;
+  }
 
   /**
    * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
    * while it is dark. Its swatch is the one paper with the other's ink.
    */
   var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+
+  /** Every theme id a writer may have stored: System, then the five. */
+  var THEME_IDS = [SYSTEM_THEME.id].concat(THEMES.map(function (t) { return t.id; }));
 
   /** The theme the page shows for the one chosen: "System" by the system's scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
@@ -87,6 +146,14 @@
     tabAfter: tabAfter,
     scrollToShow: scrollToShow,
     THEMES: THEMES,
+    THEME_IDS: THEME_IDS,
+    themeFor: themeFor,
+    scheme: scheme,
+    pairsFor: pairsFor,
+    pairsOnChange: pairsOnChange,
+    firstView: firstView,
+    browserColour: browserColour,
+    themeHas: themeHas,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     MARKERS: MARKERS,
