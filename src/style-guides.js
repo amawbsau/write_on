@@ -39,7 +39,7 @@
   function countWordsSimple(text) {
     var clean = stripMarkdownSimple(text).trim();
     if (!clean) return 0;
-    var matches = clean.match(/[A-Za-z0-9\u00C0-\u024F']+(?:[-_][A-Za-z0-9\u00C0-\u024F']+)*/g);
+    var matches = clean.match(/[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g);
     return matches ? matches.length : 0;
   }
 

@@ -13,7 +13,7 @@
 
   var DAY = /^\d{4}-\d{2}-\d{2}$/;
   // A word, as the word count has it (Core.countWords): letters, digits and apostrophes, joined by hyphens.
-  var WORD = /[A-Za-z0-9À-ɏ']+(?:[-_][A-Za-z0-9À-ɏ']+)*/g;
+  var WORD = /[A-Za-z0-9À-ɏ'\u2019]+(?:[-_][A-Za-z0-9À-ɏ'\u2019]+)*/g;
   var MAX_GOAL = 100000;
   var CONFETTI_MS = 2400;
   var CONFETTI_TONES = 4;

@@ -88,6 +88,20 @@ test('LaTeX\'s errors come back as 422 with their lines; a timeout is 504', asyn
   } finally { await s.running.close(); await w.close(); }
 });
 
+test('a worker reply that is not JSON (a proxy\'s 502 page) is 503 pdf_unavailable, not a 500', async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pdf-odd-'));
+  var socket = path.join(dir, 'pdf.sock');
+  var odd = http.createServer(function (req, res) { res.statusCode = 502; res.end('<html>Bad Gateway</html>'); });
+  await new Promise(function (r) { odd.listen(socket, r); });
+  var s = await h.server({ pdfSocket: socket });
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var res = await call(s, 'POST', PDF, { tex: 'x' }, { cookie: c });
+    assert.equal(res.status, 503);
+    assert.deepEqual(res.json, { error: 'pdf_unavailable' });
+  } finally { await s.running.close(); await new Promise(function (r) { odd.close(r); }); }
+});
+
 test('a busy worker is 503 busy with Retry-After', async function () {
   var compiler = { compile: function () { return Promise.reject(Object.assign(new Error('busy'), { code: 'busy' })); } };
   var w = await withWorker(compiler);

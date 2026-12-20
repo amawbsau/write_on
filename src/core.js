@@ -1101,7 +1101,7 @@
   function countWords(text) {
     var plain = stripMarkdownFormatting(text || '').trim();
     if (!plain) return 0;
-    var words = plain.match(/[A-Za-z0-9\u00C0-\u024F']+(?:[-_][A-Za-z0-9\u00C0-\u024F']+)*/g);
+    var words = plain.match(/[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g);
     return words ? words.length : 0;
   }
 
