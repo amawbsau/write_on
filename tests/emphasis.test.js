@@ -7,6 +7,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Emphasis = require('../src/emphasis.js');
 var Core = require('../src/core.js');
+var OfflineTakes = require('../src/offline-takes.js');
 var Publish = require('../src/publishing.js');
 
 var ATOMS = /`[^`]+`|\[[^\]\n]+\]\([^()\s]+\)/;
@@ -274,12 +275,12 @@ test('writing: where CommonMark cannot say it, nothing is written (null), so the
 });
 
 test('trims inside nested emphasis ghost the phrase in its own style and keep the rest as it looks', function () {
-  var trimmed = Core.applyTrimToVariant('**A *very* really long phrase**', { phrase: 'really', replacement: '' });
+  var trimmed = OfflineTakes.applyTrimToVariant('**A *very* really long phrase**', { phrase: 'really', replacement: '' });
   assert.equal(trimmed.applied, true);
   assert.equal(trimmed.text, '**A *very*** {~~**really**~~} **long phrase**');
   assert.equal(Core.stripMarkdownFormatting(Core.resolveInlineClean(trimmed.text)), 'A very long phrase');
 
-  var swapped = Core.applyTrimToVariant('*In order to **really** test*', { phrase: 'In order to', replacement: 'To' });
+  var swapped = OfflineTakes.applyTrimToVariant('*In order to **really** test*', { phrase: 'In order to', replacement: 'To' });
   assert.equal(swapped.text, '{~~*In order to*~~} *To **really** test*');
   assert.equal(Core.resolveInlineClean(swapped.text), '*To **really** test*');
 });

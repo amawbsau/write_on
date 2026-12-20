@@ -24,6 +24,7 @@
   var Slips = root.WriteOnSlips;
   var WatchList = root.WriteOnWatchList;
   var AiProviders = root.WriteOnAiProviders;
+  var OfflineTakes = root.WriteOnOfflineTakes;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the style guides and the
@@ -138,7 +139,7 @@
       var doc = activeDoc();
       var blk = findBlock(doc, blockId);
       if (!blk || !phrase) return false;
-      var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: phrase, replacement: '' });
+      var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: phrase, replacement: '' });
       if (!res.applied) return false;
       pushUndoSnapshot();
       blk.variants[blk.activeVariant] = res.text;

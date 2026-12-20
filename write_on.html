@@ -16659,17 +16659,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 /*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
- * live stats, offline Trim engine (the Lab is src/lab.js), LaTeX (.tex) exporter (src/latex.js; Word is src/docx.js, the Welcome draft src/welcome.js),
- * and the offline ?? dictionary. The BYOK AI provider adapters are src/ai-providers.js; the network, src/transport.js.
+ * live stats (the Lab is src/lab.js; the offline Trim and takes, src/offline-takes.js), LaTeX (.tex) exporter (src/latex.js; Word is src/docx.js, the Welcome draft src/welcome.js).
+ * The BYOK AI provider adapters are src/ai-providers.js; the network, src/transport.js.
  */
 (function (root) {
   'use strict';
 
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
-  var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
-  var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
   var Bytes = sibling('WriteOnBytes', './bytes.js');
@@ -17640,756 +17638,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     };
   }
 
-  /* --------------------------------------------------------------------------
-   * Deterministic Trim Proposals (the Lab's checks are in src/lab.js)
-   * ------------------------------------------------------------------------*/
-
-  var TRIM_REPLACEMENTS = [
-    { re: /\bdue to the fact that\b/gi, replacement: 'because', reason: 'Wordy connector' },
-    { re: /\bin order to\b/gi, replacement: 'to', reason: 'Wordy infinitive' },
-    { re: /\bat this point in time\b/gi, replacement: 'now', reason: 'Wordy time phrase' },
-    { re: /\bin the event that\b/gi, replacement: 'if', reason: 'Wordy conditional' },
-    { re: /\bfor all intents and purposes\b/gi, replacement: '', reason: 'Cliché padding' },
-    { re: /\bat the end of the day\b,?\s*/gi, replacement: '', reason: 'Cliché padding' },
-    { re: /\bit is important to note that\b\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
-    { re: /\bneedless to say\b,?\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
-    { re: /\bas a matter of fact\b,?\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
-    { re: /\bto be honest\b,?\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
-    { re: /\bin my opinion\b,?\s*/gi, replacement: '', reason: 'Hedging opener' },
-    { re: /\b(?:kind of|sort of)\b\s*/gi, replacement: '', reason: 'Vague qualifier' },
-    {
-      re: /\b(?:just|really|very|actually|basically|literally|simply|quite|somewhat|perhaps|essentially|virtually|definitely|certainly|clearly|obviously)\b\s*/gi,
-      replacement: '',
-      reason: 'Filler modifier'
-    },
-    { re: /\s*\([^)]{10,80}\)/g, replacement: '', reason: 'Parenthetical aside' },
-    { re: /,\s+which\s+[^,.!?]{8,70}(?=[,.!?])/gi, replacement: '', reason: 'Non-essential clause' }
-  ];
-
-  function getTrimSafeProseSegments(text) {
-    return parseInlineRuns(text).filter(function (run) {
-      return !run.image && !run.math && !run.code;
-    }).map(function (run) {
-      return run.text || '';
-    }).filter(Boolean);
-  }
-
-  function proposeOfflineTrims(doc, targetPercent) {
-    var pct = Math.max(5, Math.min(80, Number(targetPercent) || 20));
-    var stats = computeDocumentStats(doc);
-    var targetWordsToCut = Math.max(1, Math.round((stats.activeWords * pct) / 100));
-    var candidates = [];
-
-    if (!doc || !Array.isArray(doc.blocks)) return [];
-
-    for (var i = 0; i < doc.blocks.length; i += 1) {
-      var b = doc.blocks[i];
-      if (b.ghosted || b.type === 'hr' || b.type === 'h1') continue;
-      var raw = shownVariant(b);
-      var tokens = parseInlineTokens(raw);
-
-      // Only propose cuts inside plain text tokens so existing alts/ghosts are untouched
-      for (var t = 0; t < tokens.length; t += 1) {
-        if (tokens[t].kind !== 'text') continue;
-        var proseSegments = getTrimSafeProseSegments(tokens[t].value);
-        for (var ps = 0; ps < proseSegments.length; ps += 1) {
-          var seg = proseSegments[ps];
-
-          for (var r = 0; r < TRIM_REPLACEMENTS.length; r += 1) {
-            var rule = TRIM_REPLACEMENTS[r];
-            rule.re.lastIndex = 0;
-            var m;
-            while ((m = rule.re.exec(seg)) !== null) {
-              var phrase = m[0];
-              var saved = Math.max(1, countWords(phrase) - countWords(rule.replacement));
-              if (saved > 0) {
-                candidates.push({
-                  priority: rule.replacement ? 1 : 2,
-                  blockId: b.id,
-                  phrase: phrase.trim(),
-                  rawMatch: phrase,
-                  replacement: rule.replacement,
-                  wordsSaved: saved,
-                  reason: rule.reason
-                });
-              }
-            }
-          }
-
-          // At 30% or 50% trim targets, also propose trimming trailing/low-signal prose sentences.
-          if (pct >= 30 && b.type === 'p') {
-            var cleanSeg = seg.trim();
-            var sents = splitSentences(cleanSeg);
-            if (sents.length >= 2) {
-              var lastSent = sents[sents.length - 1];
-              var sw = countWords(lastSent);
-              if (sw >= 5) {
-                candidates.push({
-                  priority: 3,
-                  blockId: b.id,
-                  phrase: lastSent,
-                  rawMatch: lastSent,
-                  replacement: '',
-                  wordsSaved: sw,
-                  reason: 'Aggressive ' + pct + '% cut candidate'
-                });
-              }
-            }
-          }
-        }
-      }
-    }
-
-    // Deduplicate identical blockId+phrase pairs and sort by priority
-    var seen = {};
-    var unique = [];
-    candidates.sort(function (a, b) {
-      return a.priority - b.priority;
-    });
-    for (var c = 0; c < candidates.length; c += 1) {
-      var key = candidates[c].blockId + '::' + candidates[c].phrase.toLowerCase();
-      if (seen[key]) continue;
-      seen[key] = true;
-      unique.push(candidates[c]);
-    }
-
-    var selected = [];
-    var accumulated = 0;
-    for (var s = 0; s < unique.length; s += 1) {
-      selected.push({
-        id: nextId('trim'),
-        blockId: unique[s].blockId,
-        phrase: unique[s].phrase,
-        rawMatch: unique[s].rawMatch,
-        replacement: unique[s].replacement,
-        wordsSaved: unique[s].wordsSaved,
-        reason: unique[s].reason
-      });
-      accumulated += unique[s].wordsSaved;
-      if (accumulated >= targetWordsToCut) break;
-    }
-
-    return selected;
-  }
-
-  function applyTrimToVariant(rawVariant, proposal) {
-    var tokens = parseInlineTokens(rawVariant);
-    var applied = false;
-    var updated = tokens.map(function (tok) {
-      if (applied || tok.kind !== 'text') return tok;
-      var idx = tok.value.indexOf(proposal.phrase);
-      if (idx === -1) return tok;
-      applied = true;
-      var nested = trimInPieces(tok.value, proposal);
-      if (nested !== null) return { kind: 'text', value: nested };
-
-      var runRegex = createInlineRunRegex();
-      var match;
-      var enclosing = null;
-      while ((match = runRegex.exec(tok.value)) !== null) {
-        var mStart = match.index;
-        var mEnd = mStart + match[0].length;
-        var delim = getInlineRunDelimiter(match[0]);
-        var dLen = delim ? delim.length : 0;
-        if (dLen > 0 && idx >= mStart + dLen && idx + proposal.phrase.length <= mEnd - dLen) {
-          enclosing = { mStart: mStart, mEnd: mEnd, delim: delim, dLen: dLen };
-          break;
-        }
-      }
-
-      if (enclosing) {
-        var d = enclosing.delim;
-        var beforeCore = tok.value.slice(enclosing.mStart + enclosing.dLen, idx);
-        var afterCore = tok.value.slice(idx + proposal.phrase.length, enclosing.mEnd - enclosing.dLen);
-        var beforePart = beforeCore ? d + beforeCore + d : '';
-        var ghostPart = '{~~' + d + proposal.phrase + d + '~~}';
-        var afterPart = afterCore ? d + afterCore + d : '';
-        var replTrimmed = proposal.replacement ? proposal.replacement.trim() : '';
-        var tailPart = replTrimmed
-          ? ' ' + (afterPart ? joinMarkdownSegments(d + replTrimmed + d, afterPart) : d + replTrimmed + d)
-          : afterPart;
-        return {
-          kind: 'text',
-          value:
-            tok.value.slice(0, enclosing.mStart) +
-            beforePart +
-            ghostPart +
-            tailPart +
-            tok.value.slice(enclosing.mEnd)
-        };
-      }
-
-      var before = tok.value.slice(0, idx);
-      var after = tok.value.slice(idx + proposal.phrase.length);
-      var replacementPart = proposal.replacement ? proposal.replacement + ' ' : '';
-      return {
-        kind: 'text',
-        value: before + '{~~' + proposal.phrase + '~~}' + (replacementPart ? ' ' + replacementPart.trim() : '') + after
-      };
-    });
-    return { text: serializeInlineTokens(updated), applied: applied };
-  }
-
-  function piecesToWrite(pieces) {
-    return pieces.map(function (x) {
-      return x.atom !== undefined ? { md: x.atom, bold: x.bold, italic: x.italic } : x;
-    });
-  }
-
-  /**
-   * A trim in bold or italic words of a line read the CommonMark way (slice M3): the words before,
-   * the phrase ghosted in its own style, then the replacement in that style joined to the words
-   * after, each written whole so the ghost can't split a mark. null to trim the old way: the line
-   * reads the old flat way, the phrase isn't inside one styled run, or it can't be written.
-   */
-  function trimInPieces(value, proposal) {
-    if (readInline(value).flat) return null;
-    var pieces = Emphasis.read(value, INLINE_ATOMS).pieces;
-    var k = pieces.findIndex(function (p) { return p.text !== undefined && p.text.indexOf(proposal.phrase) !== -1; });
-    var p = pieces[k];
-    if (!p || !(p.bold || p.italic)) return null;
-    var styled = function (text) { return { text: text, bold: p.bold, italic: p.italic }; };
-    var at = p.text.indexOf(proposal.phrase);
-    var repl = proposal.replacement ? proposal.replacement.trim() : '';
-    var after = [styled(p.text.slice(at + proposal.phrase.length))].concat(piecesToWrite(pieces.slice(k + 1)));
-    var parts = [
-      Emphasis.write(piecesToWrite(pieces.slice(0, k)).concat([styled(p.text.slice(0, at))]), INLINE_ATOMS),
-      Emphasis.write([styled(proposal.phrase)], INLINE_ATOMS),
-      Emphasis.write(repl ? [styled(repl)].concat(after) : after, INLINE_ATOMS)
-    ];
-    if (parts.indexOf(null) !== -1) return null;
-    return parts[0] + '{~~' + parts[1] + '~~}' + (repl ? ' ' : '') + parts[2];
-  }
-
-  /* --------------------------------------------------------------------------
-   * Offline ?? Dictionary (with src/thesaurus.js) + BYOK AI Adapters
-   * ------------------------------------------------------------------------*/
-
-  var OFFLINE_ALT_DICT = {
-    good: ['sharp', 'solid', 'clear'],
-    great: ['remarkable', 'vivid', 'decisive'],
-    bad: ['clumsy', 'flat', 'weak'],
-    big: ['sweeping', 'substantial', 'weighty'],
-    small: ['modest', 'lean', 'compact'],
-    fast: ['brisk', 'snappy', 'immediate'],
-    slow: ['unhurried', 'deliberate', 'sluggish'],
-    important: ['vital', 'essential', 'pivotal'],
-    interesting: ['compelling', 'curious', 'telling'],
-    thing: ['detail', 'piece', 'element'],
-    things: ['details', 'pieces', 'parts'],
-    make: ['craft', 'build', 'shape'],
-    makes: ['shapes', 'turns', 'keeps'],
-    use: ['lean on', 'reach for', 'apply'],
-    used: ['relied on', 'chosen', 'applied'],
-    help: ['serve', 'steady', 'unlock'],
-    show: ['reveal', 'surface', 'prove'],
-    shows: ['reveals', 'signals', 'proves'],
-    think: ['reckon', 'sense', 'believe'],
-    feel: ['sense', 'notice', 'suspect'],
-    want: ['aim for', 'crave', 'seek'],
-    need: ['require', 'call for', 'depend on'],
-    work: ['hold up', 'land', 'click'],
-    write: ['draft', 'sketch', 'put down'],
-    writing: ['drafting', 'prose', 'shaping words'],
-    change: ['shift', 'reshape', 'swap'],
-    better: ['cleaner', 'truer', 'sharper'],
-    best: ['truest', 'cleanest', 'sharpest'],
-    hard: ['stubborn', 'knotty', 'demanding'],
-    easy: ['effortless', 'light', 'direct'],
-    simple: ['clean', 'plain', 'uncluttered'],
-    clear: ['crisp', 'plain', 'unmistakable'],
-    right: ['exact', 'fitting', 'true'],
-    wrong: ['off-key', 'forced', 'clumsy'],
-    start: ['open', 'begin', 'kick off'],
-    stop: ['pause', 'drop', 'cut'],
-    keep: ['hold onto', 'preserve', 'save'],
-    remove: ['strip out', 'cut', 'drop'],
-    delete: ['cut', 'sweep away', 'drop'],
-    hide: ['tuck away', 'dim', 'set aside'],
-    idea: ['notion', 'thread', 'angle'],
-    ideas: ['threads', 'hunches', 'angles'],
-    tool: ['instrument', 'workbench', 'system'],
-    tools: ['instruments', 'utilities', 'systems'],
-    feature: ['affordance', 'capability', 'control'],
-    features: ['affordances', 'controls', 'places'],
-    really: ['genuinely', 'truly', 'plainly'],
-    actually: ['in truth', 'quietly', 'honestly'],
-    just: ['merely', 'simply', 'only'],
-    very: ['remarkably', 'deeply', 'keenly'],
-    many: ['dozens of', 'plenty of', 'a handful of'],
-    often: ['routinely', 'regularly', 'time and again'],
-    always: ['invariably', 'consistently', 'at every turn'],
-    never: ['rarely', 'at no point', 'not once'],
-    problem: ['snag', 'friction', 'knot'],
-    solution: ['answer', 'way through', 'fix'],
-    place: ['spot', 'room', 'corner'],
-    places: ['spots', 'corners', 'rooms'],
-    way: ['path', 'manner', 'habit'],
-    process: ['rhythm', 'workflow', 'routine'],
-    moment: ['beat', 'breath', 'instant'],
-    draft: ['sketch', 'pass', 'cut'],
-    version: ['take', 'cut', 'pass'],
-    versions: ['takes', 'cuts', 'variations'],
-    alternative: ['take', 'option', 'angle'],
-    alternatives: ['takes', 'variations', 'options'],
-    sentence: ['line', 'clause', 'phrasing'],
-    paragraph: ['passage', 'block', 'section'],
-    word: ['term', 'phrase', 'note'],
-    words: ['phrasing', 'language', 'lines'],
-    dim: ['fade', 'quiet', 'ghost'],
-    quiet: ['calm', 'muted', 'still'],
-    loud: ['blunt', 'heavy', 'insistent'],
-    focus: ['attention', 'clarity', 'sightline'],
-    try: ['test', 'sample', 'attempt'],
-    play: ['experiment', 'tinker', 'explore'],
-    settle: ['land', 'lock in', 'arrive'],
-    settled: ['chosen', 'locked in', 'final'],
-    rough: ['raw', 'unpolished', 'early'],
-    polish: ['sharpen', 'tighten', 'refine'],
-    cut: ['trim', 'prune', 'pare back'],
-    story: ['arc', 'thread', 'narrative'],
-    reader: ['audience', 'person on the other side', 'listener'],
-    readers: ['audience', 'folks reading', 'subscribers'],
-    people: ['folks', 'writers', 'readers'],
-    time: ['space', 'stretch', 'afternoon'],
-    new: ['fresh', 'untried', 'latest'],
-    old: ['earlier', 'stale', 'worn'],
-    clutter: ['noise', 'distraction', 'excess'],
-    noise: ['static', 'chatter', 'din'],
-    unique: ['distinctive', 'singular', 'original'],
-    honest: ['candid', 'frank', 'forthright'],
-    unusual: ['uncommon', 'unexpected', 'striking'],
-    vintage: ['classic', 'timeworn', 'prior'],
-    earlier: ['prior', 'previous', 'older'],
-    older: ['earlier', 'prior', 'former'],
-    previous: ['prior', 'earlier', 'preceding'],
-    linear: ['straight-line', 'sequential', 'tidy'],
-    beat: ['cadence', 'pulse', 'moment'],
-    note: ['tone', 'chord', 'phrase'],
-    take: ['angle', 'cut', 'pass'],
-    stays: ['lingers', 'holds', 'endures'],
-    rings: ['resonates', 'lands', 'echoes'],
-    calm: ['quiet', 'unhurried', 'steady'],
-    spare: ['extra', 'stray', 'unused'],
-    safe: ['secure', 'quiet', 'protected'],
-    pocket: ['corner', 'drawer', 'alcove'],
-    nearby: ['close at hand', 'within reach', 'beside you'],
-    page: ['canvas', 'sheet', 'draft'],
-    prose: ['writing', 'copy', 'text'],
-    lines: ['sentences', 'phrases', 'passages'],
-    line: ['sentence', 'phrase', 'clause'],
-    system: ['workbench', 'tool', 'setup'],
-    momentum: ['pace', 'rhythm', 'flow'],
-    hesitate: ['pause', 'linger', 'waver'],
-    winding: ['rambling', 'meandering', 'sprawling'],
-    wander: ['drift', 'stray', 'meander'],
-    haste: ['a rush', 'hurry', 'speed'],
-    strong: ['firm', 'solid', 'decisive'],
-    sharp: ['keen', 'crisp', 'pointed'],
-    clean: ['trim', 'lean', 'uncluttered'],
-    brief: ['short', 'tight', 'spare'],
-    short: ['tight', 'terse', 'concise'],
-    long: ['wordy', 'sprawling', 'extended'],
-    deep: ['thorough', 'quiet', 'settled'],
-    true: ['honest', 'exact', 'fitting'],
-    open: ['begin', 'unlock', 'start'],
-    close: ['finish', 'wrap up', 'seal'],
-    move: ['shift', 'push', 'carry'],
-    turn: ['shift', 'bend', 'twist'],
-    build: ['shape', 'craft', 'frame'],
-    find: ['spot', 'uncover', 'catch'],
-    give: ['offer', 'lend', 'hand'],
-    look: ['glimpse', 'view', 'glance'],
-    seem: ['feel', 'sound', 'appear'],
-    point: ['claim', 'thread', 'idea'],
-    part: ['piece', 'section', 'bit'],
-    space: ['room', 'margin', 'stretch'],
-    room: ['space', 'margin', 'breathing room'],
-    voice: ['tone', 'cadence', 'register'],
-    tone: ['register', 'mood', 'edge'],
-    style: ['grain', 'manner', 'voice'],
-    choice: ['pick', 'option', 'selection'],
-    sense: ['feel', 'intuition', 'grasp'],
-    thought: ['hunch', 'notion', 'idea'],
-    chapter: ['part', 'section', 'act'],
-    section: ['part', 'passage', 'beat'],
-    opening: ['lead', 'start', 'entry'],
-    ending: ['close', 'finish', 'sign-off']
-  };
-
-  var matchCase = Words.matchCase;
-
-  function unwrapTrivialAltDecorator(raw) {
-    var s = stripMarkdownFormatting(String(raw || '')).trim();
-    var prev;
-    do {
-      prev = s;
-      if (s.length >= 4 && s.slice(0, 2) === '<<' && s.slice(-2) === '>>') {
-        s = s.slice(2, -2).trim();
-      }
-      s = s
-        .replace(/^(?:["']|\u201c|\u2018)([\s\S]*)(?:["']|\u201d|\u2019)$/, '$1')
-        .replace(/^(?:take(?:\s*\([^)]*\))?|alt(?:ernative)?(?:\s*\d*)?|option\s*\d*|suggestion\s*\d*|variant\s*\d*|choice\s*\d*)\s*[:\-\u2013\u2014]\s*/i, '')
-        .replace(/\s*(?:\((?:alt(?:ernative)?|option\s*\d*|take\s*\d*|\d+)\)|\[(?:alt(?:ernative)?|option\s*\d*|take\s*\d*|\d+)\]|(?:\u2014|--|-)\s*put more plainly\.?)\s*$/i, '')
-        .trim();
-    } while (s !== prev);
-    return s;
-  }
-
-  function normalizeAltComparisonKey(raw) {
-    var s = stripMarkdownFormatting(String(raw || '')).trim();
-    if (s.length >= 4 && s.slice(0, 2) === '<<' && s.slice(-2) === '>>') {
-      s = s.slice(2, -2).trim();
-    }
-    s = s.replace(/^\s*(?:[-*\u2022\u2726]|\d+[.)])\s*/, '');
-    s = s.replace(/^(?:["']|\u201c|\u2018)([\s\S]*)(?:["']|\u201d|\u2019)$/, '$1');
-    s = s.replace(/^[.,!?;:'"\u201c\u201d\u2018\u2019()[\]{}<>]+|[.,!?;:'"\u201c\u201d\u2018\u2019()[\]{}<>]+$/g, '');
-    return s.replace(/\s+/g, ' ').trim().toLowerCase();
-  }
-
-  function isFakeDecoratorTemplate(raw) {
-    var s = stripMarkdownFormatting(String(raw || '')).trim();
-    if (!s || /^[[\]{}]+$/.test(s)) return true;
-    if (/\((?:alt|alternative)\)\s*$/i.test(s)) return true;
-    if (/^\[(?:tighter|bolder|quieter)\s+take\]$/i.test(s)) return true;
-    if (/^take(?:\s*\([^)]*\))?\s*:/i.test(s)) return true;
-    if (/^(?:here\s+are|sure[,!]?\s+here|alternatives?\s*:|suggestions?\s*:|options?\s*:)/i.test(s)) return true;
-    return false;
-  }
-
-  function isReplicaAlternative(candidate, forbiddenList) {
-    if (candidate == null) return true;
-    var raw = String(candidate).trim();
-    if (!raw || isFakeDecoratorTemplate(raw)) return true;
-    var candKey = normalizeAltComparisonKey(raw);
-    var unwrappedKey = normalizeAltComparisonKey(unwrapTrivialAltDecorator(raw));
-    if (!candKey || !unwrappedKey) return true;
-    var list = Array.isArray(forbiddenList) ? forbiddenList : (forbiddenList ? [forbiddenList] : []);
-    for (var i = 0; i < list.length; i += 1) {
-      var f = list[i];
-      if (f == null) continue;
-      var fKey = normalizeAltComparisonKey(f);
-      var fUnwrappedKey = normalizeAltComparisonKey(unwrapTrivialAltDecorator(f));
-      if (fKey && (candKey === fKey || unwrappedKey === fKey)) return true;
-      if (fUnwrappedKey && (candKey === fUnwrappedKey || unwrappedKey === fUnwrappedKey)) return true;
-    }
-    return false;
-  }
-
-  function sanitizeAlternativeCandidate(raw, targetText) {
-    var str = typeof raw === 'string'
-      ? raw
-      : (raw && typeof raw === 'object' ? (raw.text || raw.option || raw.alternative || '') : '');
-    var s = String(str || '').trim();
-    if (!s) return '';
-    var targetStr = String(targetText || '').trim();
-    if (targetStr.indexOf('<<') === -1 && s.length >= 4 && s.slice(0, 2) === '<<' && s.slice(-2) === '>>') {
-      s = s.slice(2, -2).trim();
-    }
-    if (!/^\s*(?:[-*\u2022\u2726]|\d+[.)])\s+/.test(targetStr)) {
-      s = s.replace(/^\s*(?:[-\u2022\u2726]|\d+[.)])\s+|^\s*\*\s+/, '').trim();
-    }
-    if (!/^["'\u201c\u2018]/.test(targetStr) && !/["'\u201d\u2019]$/.test(targetStr)) {
-      if (
-        (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') ||
-        (s.length >= 2 && s[0] === '\u201c' && s[s.length - 1] === '\u201d') ||
-        (s.length >= 3 && s[0] === "'" && s[s.length - 1] === "'" && s.slice(1, -1).indexOf("'") === -1)
-      ) {
-        s = s.slice(1, -1).trim();
-      }
-    }
-    return s;
-  }
-
-  function filterDistinctAlternatives(candidates, targetText, existingOptions, maxCount) {
-    var forbidden = [];
-    if (targetText) forbidden.push(targetText);
-    if (Array.isArray(existingOptions)) {
-      for (var i = 0; i < existingOptions.length; i += 1) {
-        if (existingOptions[i]) forbidden.push(existingOptions[i]);
-      }
-    }
-    var seenKeys = {};
-    for (var j = 0; j < forbidden.length; j += 1) {
-      var fk = normalizeAltComparisonKey(forbidden[j]);
-      var fuk = normalizeAltComparisonKey(unwrapTrivialAltDecorator(forbidden[j]));
-      if (fk) seenKeys[fk] = true;
-      if (fuk) seenKeys[fuk] = true;
-    }
-    var limit = typeof maxCount === 'number' && maxCount > 0 ? maxCount : 3;
-    var list = Array.isArray(candidates) ? candidates : [];
-    var out = [];
-    for (var k = 0; k < list.length && out.length < limit; k += 1) {
-      var cleaned = sanitizeAlternativeCandidate(list[k], targetText);
-      if (!cleaned || isReplicaAlternative(cleaned, forbidden)) continue;
-      var key = normalizeAltComparisonKey(cleaned);
-      var unwrappedKey = normalizeAltComparisonKey(unwrapTrivialAltDecorator(cleaned));
-      if (!key || seenKeys[key] || (unwrappedKey && seenKeys[unwrappedKey])) continue;
-      seenKeys[key] = true;
-      if (unwrappedKey) seenKeys[unwrappedKey] = true;
-      out.push(cleaned);
-    }
-    return out;
-  }
-
-  function lookupOfflineWordSynonyms(lowerWord) {
-    if (!lowerWord) return null;
-    if (OFFLINE_ALT_DICT[lowerWord]) return OFFLINE_ALT_DICT[lowerWord];
-
-    if (lowerWord.length > 4 && /ies$/.test(lowerWord)) {
-      var singularY = lowerWord.slice(0, -3) + 'y';
-      if (OFFLINE_ALT_DICT[singularY]) {
-        return OFFLINE_ALT_DICT[singularY].map(function (w) {
-          if (w.indexOf(' ') !== -1) return w;
-          if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ies';
-          if (/(?:s|sh|ch|x|z)$/.test(w)) return w + 'es';
-          return w + 's';
-        });
-      }
-    }
-
-    if (lowerWord.length > 3 && /s$/.test(lowerWord) && !/ss$/.test(lowerWord)) {
-      var baseEs = /es$/.test(lowerWord) ? lowerWord.slice(0, -2) : '';
-      var baseS = lowerWord.slice(0, -1);
-      var matchedPluralBase = OFFLINE_ALT_DICT[baseS] ? baseS : (baseEs && OFFLINE_ALT_DICT[baseEs] ? baseEs : '');
-      if (matchedPluralBase) {
-        return OFFLINE_ALT_DICT[matchedPluralBase].map(function (w) {
-          if (w.indexOf(' ') !== -1) return w;
-          if (/(?:s|sh|ch|x|z)$/.test(w)) return w + 'es';
-          return w + 's';
-        });
-      }
-    }
-
-    if (lowerWord.length > 5 && /ly$/.test(lowerWord)) {
-      var adjBase = lowerWord.slice(0, -2);
-      if (!OFFLINE_ALT_DICT[adjBase] && OFFLINE_ALT_DICT[adjBase + 'e']) adjBase = adjBase + 'e';
-      if (OFFLINE_ALT_DICT[adjBase]) {
-        return OFFLINE_ALT_DICT[adjBase]
-          .filter(function (w) { return w.indexOf(' ') === -1; })
-          .map(function (w) {
-            if (/y$/.test(w)) return w.slice(0, -1) + 'ily';
-            if (/le$/.test(w)) return w.slice(0, -1) + 'y';
-            return w + 'ly';
-          });
-      }
-    }
-
-    if (lowerWord.length > 5 && /ed$/.test(lowerWord)) {
-      var edBase = OFFLINE_ALT_DICT[lowerWord.slice(0, -1)]
-        ? lowerWord.slice(0, -1)
-        : (OFFLINE_ALT_DICT[lowerWord.slice(0, -2)] ? lowerWord.slice(0, -2) : '');
-      if (edBase) {
-        return OFFLINE_ALT_DICT[edBase]
-          .filter(function (w) { return w.indexOf(' ') === -1 && /^[a-z]+$/i.test(w); })
-          .map(function (w) {
-            return /e$/.test(w) ? w + 'd' : w + 'ed';
-          });
-      }
-    }
-
-    return null;
-  }
-
-  function suggestOfflineAlternatives(targetText, contextText, steer, existingOptions) {
-    var clean = stripMarkdownFormatting(String(targetText || '').trim());
-    if (!clean) {
-      return { alternatives: [], source: 'offline' };
-    }
-
-    var words = clean.split(/\s+/);
-    var lower = clean.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '');
-    var punctTailMatch = clean.match(/([.,!?;:]+)$/);
-    var punctTail = punctTailMatch ? punctTailMatch[1] : '';
-
-    // 1. Single word: the hand-written list, then the word's other takes, then Open English
-    // WordNet, its part of speech hinted by the word before it (issue #21, U11b; zero replicas)
-    if (words.length === 1) {
-      var hint = Thesaurus.posHint(lower, contextText);
-      var dictHits = Thesaurus.shared().pool(lower, existingOptions, hint, lookupOfflineWordSynonyms);
-      if (!dictHits || !dictHits.length) {
-        return { alternatives: [], source: 'offline' };
-      }
-      var alts = dictHits.map(function (w) {
-        return matchCase(clean, w) + punctTail;
-      });
-      return {
-        alternatives: filterDistinctAlternatives(alts, clean, existingOptions, 3),
-        source: 'offline'
-      };
-    }
-
-    // 2. Multi-word phrase / sentence tightening variations (strictly genuine edits only)
-    var tightened = clean
-      .replace(/\b(?:in order to)\b/gi, 'to')
-      .replace(/\b(?:due to the fact that)\b/gi, 'because')
-      .replace(/\b(?:just|really|very|actually|basically|literally|simply|quite)\b\s*/gi, '')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-
-    var swapped = clean.replace(/\b([A-Za-z]+)\b/g, function (w) {
-      var hits = lookupOfflineWordSynonyms(w.toLowerCase());
-      if (hits && hits.length) {
-        return matchCase(w, hits[0]);
-      }
-      return w;
-    });
-
-    var secondaryUsed = false;
-    var swappedSecondary = clean.replace(/\b([A-Za-z]+)\b/g, function (w) {
-      var hits = lookupOfflineWordSynonyms(w.toLowerCase());
-      if (hits && hits.length > 1) {
-        if (!secondaryUsed) {
-          secondaryUsed = true;
-          return matchCase(w, hits[1]);
-        }
-        return matchCase(w, hits[0]);
-      }
-      return w;
-    });
-
-    var direct = clean
-      .replace(/^It is (?:worth noting|important to note) that\s+/i, '')
-      .replace(/^There (?:is|are)\s+/i, '')
-      .replace(/^(?:Maybe|Perhaps|I think)\s+/i, '');
-    if (direct && direct !== clean) {
-      direct = direct.charAt(0).toUpperCase() + direct.slice(1);
-    }
-
-    var pool = [tightened, direct, swapped, swappedSecondary];
-    if (words.length >= 4 && !steer) {
-      var half = Math.ceil(words.length * 0.72);
-      var shorter = words.slice(0, half).join(' ').replace(/[,;:\s]+$/, '') + (punctTail || '.');
-      pool.push(shorter);
-    }
-
-    return {
-      alternatives: filterDistinctAlternatives(pool, clean, existingOptions, 3),
-      source: 'offline'
-    };
-  }
-
-  /**
-   * Echo Radar's "+ Take" chips (issue #21, slice DR11): the hand-written list for the word, then
-   * only the first sense of its part of speech in its sentence (contextText marks the word with
-   * <<…>>), in the word's case; none when nothing fits. ?? keeps every sense.
-   */
-  function suggestEchoTakes(word, contextText) {
-    var clean = String(word || '').trim();
-    var lower = clean.toLowerCase();
-    if (!clean) return [];
-    var hint = Thesaurus.posHint(lower, contextText);
-    var found = (lookupOfflineWordSynonyms(lower) || []).concat(Thesaurus.shared().firstSense(lower, hint));
-    var alts = found.map(function (w) { return matchCase(clean, w); });
-    return filterDistinctAlternatives(alts, clean, [], 3);
-  }
-
-  function inferAlternativeLevel(targetText, mode) {
-    if (mode === 'block') return 'paragraph';
-    var clean = stripMarkdownFormatting(String(targetText || '').trim());
-    var words = countWords(clean);
-    if (words <= 1) return 'word';
-    if (words > 6 || /[.!?]["')\]]*$/.test(clean)) return 'sentence';
-    return 'phrase';
-  }
-
-  function markInlineTokenContextText(tokens, tokenIndex, cleanTarget) {
-    if (!Array.isArray(tokens)) return '';
-    var beforeOut = '';
-    var afterOut = '';
-    for (var i = 0; i < tokens.length; i += 1) {
-      var tok = tokens[i];
-      if (!tok || tok.kind === 'ghost') continue;
-      if (i === tokenIndex) continue;
-      var seg = '';
-      if (tok.kind === 'text') {
-        seg = tok.value || '';
-      } else if (tok.kind === 'alt') {
-        var idx = Math.max(0, Math.min(tok.active || 0, (tok.options || []).length - 1));
-        seg = tok.options && tok.options[idx] != null ? tok.options[idx] : '';
-      }
-      if (i < tokenIndex) beforeOut = joinMarkdownSegments(beforeOut, seg);
-      else afterOut = joinMarkdownSegments(afterOut, seg);
-    }
-    var marker = '<<' + String(cleanTarget || '').trim() + '>>';
-    var combined = joinMarkdownSegments(stripMarkdownFormatting(beforeOut), marker);
-    combined = joinMarkdownSegments(combined, stripMarkdownFormatting(afterOut));
-    return combined
-      .replace(/[ \t]{2,}/g, ' ')
-      .replace(/\s+([,.;:!?])/g, '$1')
-      .trim();
-  }
-
-  function buildAlternativeContext(doc, opts) {
-    var o = opts || {};
-    // Privacy invariant: strictly build from active non-ghosted prose blocks, never Overflow or ghosted spans/blocks
-    var cleanBlocks = resolveCleanBlocks({
-      title: doc && doc.title ? doc.title : '',
-      blocks: doc && Array.isArray(doc.blocks) ? doc.blocks : [],
-      overflow: []
-    }).filter(function (b) {
-      return b.type !== 'hr';
-    });
-
-    var cleanTarget = stripMarkdownFormatting(String(o.targetText || '').trim());
-    var targetIdx = -1;
-    for (var i = 0; i < cleanBlocks.length; i += 1) {
-      if (o.blockId && cleanBlocks[i].id === o.blockId) {
-        targetIdx = i;
-        break;
-      }
-    }
-
-    var markedTargetBlock = '';
-    if (o.mode === 'inline' && Array.isArray(o.tokens) && typeof o.tokenIndex === 'number' && o.tokenIndex >= 0) {
-      markedTargetBlock = markInlineTokenContextText(o.tokens, o.tokenIndex, cleanTarget);
-    } else if (targetIdx !== -1) {
-      var baseText = stripMarkdownFormatting(cleanBlocks[targetIdx].text);
-      if (o.mode === 'inline' && cleanTarget && baseText.indexOf(cleanTarget) !== -1) {
-        var pos = baseText.indexOf(cleanTarget);
-        markedTargetBlock =
-          baseText.slice(0, pos) + '<<' + cleanTarget + '>>' + baseText.slice(pos + cleanTarget.length);
-      } else {
-        markedTargetBlock = '<<' + baseText + '>>';
-      }
-    } else if (cleanTarget) {
-      markedTargetBlock = '<<' + cleanTarget + '>>';
-    }
-
-    if (targetIdx === -1) {
-      return markedTargetBlock;
-    }
-
-    var start = Math.max(0, targetIdx - 2);
-    var end = Math.min(cleanBlocks.length - 1, targetIdx + 2);
-    var parts = [];
-    for (var j = start; j <= end; j += 1) {
-      if (j === targetIdx) {
-        parts.push(markedTargetBlock);
-      } else {
-        parts.push(stripMarkdownFormatting(cleanBlocks[j].text));
-      }
-    }
-
-    var titleClean = doc && doc.title ? stripMarkdownFormatting(String(doc.title).trim()) : '';
-    if (titleClean) {
-      var firstClean = cleanBlocks[start] ? stripMarkdownFormatting(cleanBlocks[start].text).trim() : '';
-      if (titleClean !== firstClean && parts[0] !== '<<' + titleClean + '>>') {
-        parts.unshift('Title: ' + titleClean);
-      }
-    }
-
-    var joined = parts.filter(Boolean).join('\n\n');
-    if (joined.length <= 1400) return joined;
-
-    var markPos = joined.indexOf('<<');
-    if (markPos === -1) return joined.slice(0, 1400);
-    var sliceStart = Math.max(0, markPos - 550);
-    var sliceEnd = Math.min(joined.length, sliceStart + 1400);
-    if (sliceEnd === joined.length) sliceStart = Math.max(0, sliceEnd - 1400);
-    return joined.slice(sliceStart, sliceEnd).trim();
-  }
-
   var WriteOnCore = {
     nextId: nextId,
     clone: clone,
@@ -18417,17 +17665,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     countWords: countWords,
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,
-    buildStoredZip: Bytes.buildStoredZip, // app.js's exports call it here
-    proposeOfflineTrims: proposeOfflineTrims,
-    applyTrimToVariant: applyTrimToVariant,
-    unwrapTrivialAltDecorator: unwrapTrivialAltDecorator,
-    normalizeAltComparisonKey: normalizeAltComparisonKey,
-    isReplicaAlternative: isReplicaAlternative,
-    filterDistinctAlternatives: filterDistinctAlternatives,
-    inferAlternativeLevel: inferAlternativeLevel,
-    buildAlternativeContext: buildAlternativeContext,
-    suggestOfflineAlternatives: suggestOfflineAlternatives,
-    suggestEchoTakes: suggestEchoTakes
+    buildStoredZip: Bytes.buildStoredZip // app.js's exports call it here
   };
 
   root.WriteOnCore = WriteOnCore;
@@ -19385,6 +18623,795 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On's offline takes and trims (stream #187, core-split; ADR 0039): the cuts proposed for a
+ * Trim and how one is applied to a variant, and the takes offered for a word, phrase or sentence
+ * with no AI (the hand-written list, Open English WordNet through src/thesaurus.js), with the checks
+ * that keep a take distinct from the text and from the takes already there. Pure: it reads a draft
+ * through core.js's document model and returns proposals and takes. The AI adapters
+ * (src/ai-providers.js) use the same filters on what a model returns.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = sibling('WriteOnCore', './core.js');
+  var Words = sibling('WriteOnWords', './words.js');
+  var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
+  var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
+
+  var nextId = Core.nextId;
+  var shownVariant = Core.shownVariant;
+  var parseInlineTokens = Core.parseInlineTokens;
+  var serializeInlineTokens = Core.serializeInlineTokens;
+  var joinMarkdownSegments = Core.joinMarkdownSegments;
+  var resolveCleanBlocks = Core.resolveCleanBlocks;
+  var stripMarkdownFormatting = Core.stripMarkdownFormatting;
+  var computeDocumentStats = Core.computeDocumentStats;
+  var countWords = Core.countWords;
+  var splitSentences = Core.splitSentences;
+  var parseInlineRuns = InlineRuns.parseInlineRuns;
+  var createInlineRunRegex = InlineRuns.createInlineRunRegex;
+  var getInlineRunDelimiter = InlineRuns.getInlineRunDelimiter;
+  var INLINE_ATOMS = InlineRuns.INLINE_ATOMS;
+  var readInline = InlineRuns.readInline;
+
+  /* --------------------------------------------------------------------------
+   * Deterministic Trim Proposals (the Lab's checks are in src/lab.js)
+   * ------------------------------------------------------------------------*/
+
+  var TRIM_REPLACEMENTS = [
+    { re: /\bdue to the fact that\b/gi, replacement: 'because', reason: 'Wordy connector' },
+    { re: /\bin order to\b/gi, replacement: 'to', reason: 'Wordy infinitive' },
+    { re: /\bat this point in time\b/gi, replacement: 'now', reason: 'Wordy time phrase' },
+    { re: /\bin the event that\b/gi, replacement: 'if', reason: 'Wordy conditional' },
+    { re: /\bfor all intents and purposes\b/gi, replacement: '', reason: 'Cliché padding' },
+    { re: /\bat the end of the day\b,?\s*/gi, replacement: '', reason: 'Cliché padding' },
+    { re: /\bit is important to note that\b\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
+    { re: /\bneedless to say\b,?\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
+    { re: /\bas a matter of fact\b,?\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
+    { re: /\bto be honest\b,?\s*/gi, replacement: '', reason: 'Throat-clearing opener' },
+    { re: /\bin my opinion\b,?\s*/gi, replacement: '', reason: 'Hedging opener' },
+    { re: /\b(?:kind of|sort of)\b\s*/gi, replacement: '', reason: 'Vague qualifier' },
+    {
+      re: /\b(?:just|really|very|actually|basically|literally|simply|quite|somewhat|perhaps|essentially|virtually|definitely|certainly|clearly|obviously)\b\s*/gi,
+      replacement: '',
+      reason: 'Filler modifier'
+    },
+    { re: /\s*\([^)]{10,80}\)/g, replacement: '', reason: 'Parenthetical aside' },
+    { re: /,\s+which\s+[^,.!?]{8,70}(?=[,.!?])/gi, replacement: '', reason: 'Non-essential clause' }
+  ];
+
+  function getTrimSafeProseSegments(text) {
+    return parseInlineRuns(text).filter(function (run) {
+      return !run.image && !run.math && !run.code;
+    }).map(function (run) {
+      return run.text || '';
+    }).filter(Boolean);
+  }
+
+  /** The cuts the wordy-phrase table finds in one stretch of prose. */
+  function phraseCandidates(seg, blockId) {
+    var found = [];
+    TRIM_REPLACEMENTS.forEach(function (rule) {
+      rule.re.lastIndex = 0;
+      var m;
+      while ((m = rule.re.exec(seg)) !== null) {
+        found.push({
+          priority: rule.replacement ? 1 : 2,
+          blockId: blockId,
+          phrase: m[0].trim(),
+          rawMatch: m[0],
+          replacement: rule.replacement,
+          wordsSaved: Math.max(1, countWords(m[0]) - countWords(rule.replacement)),
+          reason: rule.reason
+        });
+      }
+    });
+    return found;
+  }
+
+  /** At a 30 % or deeper target, a paragraph's last sentence is a candidate too, when it is 5 words or more. */
+  function lastSentenceCandidates(seg, block, pct) {
+    if (pct < 30 || block.type !== 'p') return [];
+    var sents = splitSentences(seg.trim());
+    var lastSent = sents[sents.length - 1];
+    if (sents.length < 2 || countWords(lastSent) < 5) return [];
+    return [{
+      priority: 3,
+      blockId: block.id,
+      phrase: lastSent,
+      rawMatch: lastSent,
+      replacement: '',
+      wordsSaved: countWords(lastSent),
+      reason: 'Aggressive ' + pct + '% cut candidate'
+    }];
+  }
+
+  /** Every cut a block offers, in plain text only so existing takes and ghosts are untouched. */
+  function blockCandidates(block, pct) {
+    if (block.ghosted || block.type === 'hr' || block.type === 'h1') return [];
+    var found = [];
+    parseInlineTokens(shownVariant(block)).forEach(function (tok) {
+      if (tok.kind !== 'text') return;
+      getTrimSafeProseSegments(tok.value).forEach(function (seg) {
+        found = found.concat(phraseCandidates(seg, block.id), lastSentenceCandidates(seg, block, pct));
+      });
+    });
+    return found;
+  }
+
+  /** The candidates by priority, each blockId and phrase once. */
+  function uniqueByPriority(candidates) {
+    var seen = {};
+    return candidates.sort(function (a, b) {
+      return a.priority - b.priority;
+    }).filter(function (c) {
+      var key = c.blockId + '::' + c.phrase.toLowerCase();
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+  }
+
+  function proposeOfflineTrims(doc, targetPercent) {
+    var pct = Math.max(5, Math.min(80, Number(targetPercent) || 20));
+    var stats = computeDocumentStats(doc);
+    var targetWordsToCut = Math.max(1, Math.round((stats.activeWords * pct) / 100));
+    if (!doc || !Array.isArray(doc.blocks)) return [];
+
+    var candidates = [];
+    doc.blocks.forEach(function (b) {
+      candidates = candidates.concat(blockCandidates(b, pct));
+    });
+
+    var selected = [];
+    var accumulated = 0;
+    uniqueByPriority(candidates).some(function (c) {
+      selected.push({
+        id: nextId('trim'),
+        blockId: c.blockId,
+        phrase: c.phrase,
+        rawMatch: c.rawMatch,
+        replacement: c.replacement,
+        wordsSaved: c.wordsSaved,
+        reason: c.reason
+      });
+      accumulated += c.wordsSaved;
+      return accumulated >= targetWordsToCut;
+    });
+    return selected;
+  }
+
+  /** The styled run (`**…**`, `_…_`, …) of a text that holds the phrase wholly inside its marks, or null. */
+  function enclosingRun(value, idx, phrase) {
+    var runRegex = createInlineRunRegex();
+    var match;
+    while ((match = runRegex.exec(value)) !== null) {
+      var delim = getInlineRunDelimiter(match[0]);
+      var dLen = delim ? delim.length : 0;
+      var mEnd = match.index + match[0].length;
+      if (dLen > 0 && idx >= match.index + dLen && idx + phrase.length <= mEnd - dLen) {
+        return { mStart: match.index, mEnd: mEnd, delim: delim, dLen: dLen };
+      }
+    }
+    return null;
+  }
+
+  /** The phrase ghosted inside the run that holds it, the replacement in the same marks. */
+  function ghostInRun(value, idx, proposal, run) {
+    var d = run.delim;
+    var beforeCore = value.slice(run.mStart + run.dLen, idx);
+    var afterCore = value.slice(idx + proposal.phrase.length, run.mEnd - run.dLen);
+    var beforePart = beforeCore ? d + beforeCore + d : '';
+    var afterPart = afterCore ? d + afterCore + d : '';
+    var replTrimmed = proposal.replacement ? proposal.replacement.trim() : '';
+    var tailPart = replTrimmed
+      ? ' ' + (afterPart ? joinMarkdownSegments(d + replTrimmed + d, afterPart) : d + replTrimmed + d)
+      : afterPart;
+    return value.slice(0, run.mStart) + beforePart + '{~~' + d + proposal.phrase + d + '~~}' + tailPart + value.slice(run.mEnd);
+  }
+
+  /** The phrase ghosted in a text with no styled run around it. */
+  function ghostInText(value, idx, proposal) {
+    var replacementPart = proposal.replacement ? proposal.replacement + ' ' : '';
+    return value.slice(0, idx) + '{~~' + proposal.phrase + '~~}' +
+      (replacementPart ? ' ' + replacementPart.trim() : '') + value.slice(idx + proposal.phrase.length);
+  }
+
+  /** One text token with the phrase ghosted (and its replacement after it). */
+  function trimInText(value, idx, proposal) {
+    var nested = trimInPieces(value, proposal);
+    if (nested !== null) return nested;
+    var run = enclosingRun(value, idx, proposal.phrase);
+    return run ? ghostInRun(value, idx, proposal, run) : ghostInText(value, idx, proposal);
+  }
+
+  function applyTrimToVariant(rawVariant, proposal) {
+    var applied = false;
+    var updated = parseInlineTokens(rawVariant).map(function (tok) {
+      var idx = applied || tok.kind !== 'text' ? -1 : tok.value.indexOf(proposal.phrase);
+      if (idx === -1) return tok;
+      applied = true;
+      return { kind: 'text', value: trimInText(tok.value, idx, proposal) };
+    });
+    return { text: serializeInlineTokens(updated), applied: applied };
+  }
+
+  function piecesToWrite(pieces) {
+    return pieces.map(function (x) {
+      return x.atom !== undefined ? { md: x.atom, bold: x.bold, italic: x.italic } : x;
+    });
+  }
+
+  /**
+   * A trim in bold or italic words of a line read the CommonMark way (slice M3): the words before,
+   * the phrase ghosted in its own style, then the replacement in that style joined to the words
+   * after, each written whole so the ghost can't split a mark. null to trim the old way: the line
+   * reads the old flat way, the phrase isn't inside one styled run, or it can't be written.
+   */
+  function trimInPieces(value, proposal) {
+    if (readInline(value).flat) return null;
+    var pieces = Emphasis.read(value, INLINE_ATOMS).pieces;
+    var k = pieces.findIndex(function (p) { return p.text !== undefined && p.text.indexOf(proposal.phrase) !== -1; });
+    var p = pieces[k];
+    if (!p || !(p.bold || p.italic)) return null;
+    var styled = function (text) { return { text: text, bold: p.bold, italic: p.italic }; };
+    var at = p.text.indexOf(proposal.phrase);
+    var repl = proposal.replacement ? proposal.replacement.trim() : '';
+    var after = [styled(p.text.slice(at + proposal.phrase.length))].concat(piecesToWrite(pieces.slice(k + 1)));
+    var parts = [
+      Emphasis.write(piecesToWrite(pieces.slice(0, k)).concat([styled(p.text.slice(0, at))]), INLINE_ATOMS),
+      Emphasis.write([styled(proposal.phrase)], INLINE_ATOMS),
+      Emphasis.write(repl ? [styled(repl)].concat(after) : after, INLINE_ATOMS)
+    ];
+    if (parts.indexOf(null) !== -1) return null;
+    return parts[0] + '{~~' + parts[1] + '~~}' + (repl ? ' ' : '') + parts[2];
+  }
+
+  /* --------------------------------------------------------------------------
+   * Offline ?? Dictionary (with src/thesaurus.js) + BYOK AI Adapters
+   * ------------------------------------------------------------------------*/
+
+  var OFFLINE_ALT_DICT = {
+    good: ['sharp', 'solid', 'clear'],
+    great: ['remarkable', 'vivid', 'decisive'],
+    bad: ['clumsy', 'flat', 'weak'],
+    big: ['sweeping', 'substantial', 'weighty'],
+    small: ['modest', 'lean', 'compact'],
+    fast: ['brisk', 'snappy', 'immediate'],
+    slow: ['unhurried', 'deliberate', 'sluggish'],
+    important: ['vital', 'essential', 'pivotal'],
+    interesting: ['compelling', 'curious', 'telling'],
+    thing: ['detail', 'piece', 'element'],
+    things: ['details', 'pieces', 'parts'],
+    make: ['craft', 'build', 'shape'],
+    makes: ['shapes', 'turns', 'keeps'],
+    use: ['lean on', 'reach for', 'apply'],
+    used: ['relied on', 'chosen', 'applied'],
+    help: ['serve', 'steady', 'unlock'],
+    show: ['reveal', 'surface', 'prove'],
+    shows: ['reveals', 'signals', 'proves'],
+    think: ['reckon', 'sense', 'believe'],
+    feel: ['sense', 'notice', 'suspect'],
+    want: ['aim for', 'crave', 'seek'],
+    need: ['require', 'call for', 'depend on'],
+    work: ['hold up', 'land', 'click'],
+    write: ['draft', 'sketch', 'put down'],
+    writing: ['drafting', 'prose', 'shaping words'],
+    change: ['shift', 'reshape', 'swap'],
+    better: ['cleaner', 'truer', 'sharper'],
+    best: ['truest', 'cleanest', 'sharpest'],
+    hard: ['stubborn', 'knotty', 'demanding'],
+    easy: ['effortless', 'light', 'direct'],
+    simple: ['clean', 'plain', 'uncluttered'],
+    clear: ['crisp', 'plain', 'unmistakable'],
+    right: ['exact', 'fitting', 'true'],
+    wrong: ['off-key', 'forced', 'clumsy'],
+    start: ['open', 'begin', 'kick off'],
+    stop: ['pause', 'drop', 'cut'],
+    keep: ['hold onto', 'preserve', 'save'],
+    remove: ['strip out', 'cut', 'drop'],
+    delete: ['cut', 'sweep away', 'drop'],
+    hide: ['tuck away', 'dim', 'set aside'],
+    idea: ['notion', 'thread', 'angle'],
+    ideas: ['threads', 'hunches', 'angles'],
+    tool: ['instrument', 'workbench', 'system'],
+    tools: ['instruments', 'utilities', 'systems'],
+    feature: ['affordance', 'capability', 'control'],
+    features: ['affordances', 'controls', 'places'],
+    really: ['genuinely', 'truly', 'plainly'],
+    actually: ['in truth', 'quietly', 'honestly'],
+    just: ['merely', 'simply', 'only'],
+    very: ['remarkably', 'deeply', 'keenly'],
+    many: ['dozens of', 'plenty of', 'a handful of'],
+    often: ['routinely', 'regularly', 'time and again'],
+    always: ['invariably', 'consistently', 'at every turn'],
+    never: ['rarely', 'at no point', 'not once'],
+    problem: ['snag', 'friction', 'knot'],
+    solution: ['answer', 'way through', 'fix'],
+    place: ['spot', 'room', 'corner'],
+    places: ['spots', 'corners', 'rooms'],
+    way: ['path', 'manner', 'habit'],
+    process: ['rhythm', 'workflow', 'routine'],
+    moment: ['beat', 'breath', 'instant'],
+    draft: ['sketch', 'pass', 'cut'],
+    version: ['take', 'cut', 'pass'],
+    versions: ['takes', 'cuts', 'variations'],
+    alternative: ['take', 'option', 'angle'],
+    alternatives: ['takes', 'variations', 'options'],
+    sentence: ['line', 'clause', 'phrasing'],
+    paragraph: ['passage', 'block', 'section'],
+    word: ['term', 'phrase', 'note'],
+    words: ['phrasing', 'language', 'lines'],
+    dim: ['fade', 'quiet', 'ghost'],
+    quiet: ['calm', 'muted', 'still'],
+    loud: ['blunt', 'heavy', 'insistent'],
+    focus: ['attention', 'clarity', 'sightline'],
+    try: ['test', 'sample', 'attempt'],
+    play: ['experiment', 'tinker', 'explore'],
+    settle: ['land', 'lock in', 'arrive'],
+    settled: ['chosen', 'locked in', 'final'],
+    rough: ['raw', 'unpolished', 'early'],
+    polish: ['sharpen', 'tighten', 'refine'],
+    cut: ['trim', 'prune', 'pare back'],
+    story: ['arc', 'thread', 'narrative'],
+    reader: ['audience', 'person on the other side', 'listener'],
+    readers: ['audience', 'folks reading', 'subscribers'],
+    people: ['folks', 'writers', 'readers'],
+    time: ['space', 'stretch', 'afternoon'],
+    new: ['fresh', 'untried', 'latest'],
+    old: ['earlier', 'stale', 'worn'],
+    clutter: ['noise', 'distraction', 'excess'],
+    noise: ['static', 'chatter', 'din'],
+    unique: ['distinctive', 'singular', 'original'],
+    honest: ['candid', 'frank', 'forthright'],
+    unusual: ['uncommon', 'unexpected', 'striking'],
+    vintage: ['classic', 'timeworn', 'prior'],
+    earlier: ['prior', 'previous', 'older'],
+    older: ['earlier', 'prior', 'former'],
+    previous: ['prior', 'earlier', 'preceding'],
+    linear: ['straight-line', 'sequential', 'tidy'],
+    beat: ['cadence', 'pulse', 'moment'],
+    note: ['tone', 'chord', 'phrase'],
+    take: ['angle', 'cut', 'pass'],
+    stays: ['lingers', 'holds', 'endures'],
+    rings: ['resonates', 'lands', 'echoes'],
+    calm: ['quiet', 'unhurried', 'steady'],
+    spare: ['extra', 'stray', 'unused'],
+    safe: ['secure', 'quiet', 'protected'],
+    pocket: ['corner', 'drawer', 'alcove'],
+    nearby: ['close at hand', 'within reach', 'beside you'],
+    page: ['canvas', 'sheet', 'draft'],
+    prose: ['writing', 'copy', 'text'],
+    lines: ['sentences', 'phrases', 'passages'],
+    line: ['sentence', 'phrase', 'clause'],
+    system: ['workbench', 'tool', 'setup'],
+    momentum: ['pace', 'rhythm', 'flow'],
+    hesitate: ['pause', 'linger', 'waver'],
+    winding: ['rambling', 'meandering', 'sprawling'],
+    wander: ['drift', 'stray', 'meander'],
+    haste: ['a rush', 'hurry', 'speed'],
+    strong: ['firm', 'solid', 'decisive'],
+    sharp: ['keen', 'crisp', 'pointed'],
+    clean: ['trim', 'lean', 'uncluttered'],
+    brief: ['short', 'tight', 'spare'],
+    short: ['tight', 'terse', 'concise'],
+    long: ['wordy', 'sprawling', 'extended'],
+    deep: ['thorough', 'quiet', 'settled'],
+    true: ['honest', 'exact', 'fitting'],
+    open: ['begin', 'unlock', 'start'],
+    close: ['finish', 'wrap up', 'seal'],
+    move: ['shift', 'push', 'carry'],
+    turn: ['shift', 'bend', 'twist'],
+    build: ['shape', 'craft', 'frame'],
+    find: ['spot', 'uncover', 'catch'],
+    give: ['offer', 'lend', 'hand'],
+    look: ['glimpse', 'view', 'glance'],
+    seem: ['feel', 'sound', 'appear'],
+    point: ['claim', 'thread', 'idea'],
+    part: ['piece', 'section', 'bit'],
+    space: ['room', 'margin', 'stretch'],
+    room: ['space', 'margin', 'breathing room'],
+    voice: ['tone', 'cadence', 'register'],
+    tone: ['register', 'mood', 'edge'],
+    style: ['grain', 'manner', 'voice'],
+    choice: ['pick', 'option', 'selection'],
+    sense: ['feel', 'intuition', 'grasp'],
+    thought: ['hunch', 'notion', 'idea'],
+    chapter: ['part', 'section', 'act'],
+    section: ['part', 'passage', 'beat'],
+    opening: ['lead', 'start', 'entry'],
+    ending: ['close', 'finish', 'sign-off']
+  };
+
+  var matchCase = Words.matchCase;
+
+  function unwrapTrivialAltDecorator(raw) {
+    var s = stripMarkdownFormatting(String(raw || '')).trim();
+    var prev;
+    do {
+      prev = s;
+      if (s.length >= 4 && s.slice(0, 2) === '<<' && s.slice(-2) === '>>') {
+        s = s.slice(2, -2).trim();
+      }
+      s = s
+        .replace(/^(?:["']|\u201c|\u2018)([\s\S]*)(?:["']|\u201d|\u2019)$/, '$1')
+        .replace(/^(?:take(?:\s*\([^)]*\))?|alt(?:ernative)?(?:\s*\d*)?|option\s*\d*|suggestion\s*\d*|variant\s*\d*|choice\s*\d*)\s*[:\-\u2013\u2014]\s*/i, '')
+        .replace(/\s*(?:\((?:alt(?:ernative)?|option\s*\d*|take\s*\d*|\d+)\)|\[(?:alt(?:ernative)?|option\s*\d*|take\s*\d*|\d+)\]|(?:\u2014|--|-)\s*put more plainly\.?)\s*$/i, '')
+        .trim();
+    } while (s !== prev);
+    return s;
+  }
+
+  function normalizeAltComparisonKey(raw) {
+    var s = stripMarkdownFormatting(String(raw || '')).trim();
+    if (s.length >= 4 && s.slice(0, 2) === '<<' && s.slice(-2) === '>>') {
+      s = s.slice(2, -2).trim();
+    }
+    s = s.replace(/^\s*(?:[-*\u2022\u2726]|\d+[.)])\s*/, '');
+    s = s.replace(/^(?:["']|\u201c|\u2018)([\s\S]*)(?:["']|\u201d|\u2019)$/, '$1');
+    s = s.replace(/^[.,!?;:'"\u201c\u201d\u2018\u2019()[\]{}<>]+|[.,!?;:'"\u201c\u201d\u2018\u2019()[\]{}<>]+$/g, '');
+    return s.replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function isFakeDecoratorTemplate(raw) {
+    var s = stripMarkdownFormatting(String(raw || '')).trim();
+    if (!s || /^[[\]{}]+$/.test(s)) return true;
+    if (/\((?:alt|alternative)\)\s*$/i.test(s)) return true;
+    if (/^\[(?:tighter|bolder|quieter)\s+take\]$/i.test(s)) return true;
+    if (/^take(?:\s*\([^)]*\))?\s*:/i.test(s)) return true;
+    if (/^(?:here\s+are|sure[,!]?\s+here|alternatives?\s*:|suggestions?\s*:|options?\s*:)/i.test(s)) return true;
+    return false;
+  }
+
+  /** The keys a text goes by when compared: as written, and with a take's label or quotes taken off. */
+  function altKeys(raw) {
+    return [normalizeAltComparisonKey(raw), normalizeAltComparisonKey(unwrapTrivialAltDecorator(raw))];
+  }
+
+  function isReplicaAlternative(candidate, forbiddenList) {
+    if (candidate == null) return true;
+    var raw = String(candidate).trim();
+    if (!raw || isFakeDecoratorTemplate(raw)) return true;
+    var cand = altKeys(raw);
+    if (!cand[0] || !cand[1]) return true;
+    var list = Array.isArray(forbiddenList) ? forbiddenList : (forbiddenList ? [forbiddenList] : []);
+    return list.some(function (f) {
+      if (f == null) return false;
+      var theirs = altKeys(f);
+      // As written or unwrapped, either of theirs: a key that is empty matches nothing
+      return theirs.some(function (key) {
+        return Boolean(key) && cand.indexOf(key) !== -1;
+      });
+    });
+  }
+
+  /** A model's take as a string: the string itself, or the text of an { text | option | alternative } object. */
+  function takeText(raw) {
+    if (typeof raw === 'string') return raw;
+    return raw && typeof raw === 'object' ? (raw.text || raw.option || raw.alternative || '') : '';
+  }
+
+  function isWrappedIn(s, open, close) {
+    return s.length >= open.length + close.length && s.slice(0, open.length) === open && s.slice(-close.length) === close;
+  }
+
+  /** A take the model wrapped in "…", “…” or '…' (one pair only). */
+  function isQuotedTake(s) {
+    return isWrappedIn(s, '"', '"') || isWrappedIn(s, '\u201c', '\u201d') ||
+      (s.length >= 3 && isWrappedIn(s, "'", "'") && s.slice(1, -1).indexOf("'") === -1);
+  }
+
+  /** A take without the bullet or number a model put before it. */
+  function withoutListMarker(s) {
+    return s.replace(/^\s*(?:[-\u2022\u2726]|\d+[.)])\s+|^\s*\*\s+/, '').trim();
+  }
+
+  function sanitizeAlternativeCandidate(raw, targetText) {
+    var s = String(takeText(raw) || '').trim();
+    var targetStr = String(targetText || '').trim();
+    if (targetStr.indexOf('<<') === -1 && isWrappedIn(s, '<<', '>>') && s.length >= 4) {
+      s = s.slice(2, -2).trim();
+    }
+    s = /^\s*(?:[-*\u2022\u2726]|\d+[.)])\s+/.test(targetStr) ? s : withoutListMarker(s);
+    var targetQuoted = /^["'\u201c\u2018]/.test(targetStr) || /["'\u201d\u2019]$/.test(targetStr);
+    return !targetQuoted && isQuotedTake(s) ? s.slice(1, -1).trim() : s;
+  }
+
+  function filterDistinctAlternatives(candidates, targetText, existingOptions, maxCount) {
+    var forbidden = [targetText].concat(Array.isArray(existingOptions) ? existingOptions : []).filter(Boolean);
+    var seenKeys = {};
+    forbidden.forEach(function (f) {
+      altKeys(f).forEach(function (key) {
+        if (key) seenKeys[key] = true;
+      });
+    });
+    var limit = typeof maxCount === 'number' && maxCount > 0 ? maxCount : 3;
+    var out = [];
+    (Array.isArray(candidates) ? candidates : []).some(function (candidate) {
+      var cleaned = sanitizeAlternativeCandidate(candidate, targetText);
+      if (!cleaned || isReplicaAlternative(cleaned, forbidden)) return false;
+      var keys = altKeys(cleaned);
+      if (!keys[0] || seenKeys[keys[0]] || (keys[1] && seenKeys[keys[1]])) return false;
+      seenKeys[keys[0]] = true;
+      if (keys[1]) seenKeys[keys[1]] = true;
+      out.push(cleaned);
+      return out.length >= limit;
+    });
+    return out;
+  }
+
+  /** A word the hand-written list holds (and not an inherited name such as `constructor`). */
+  function dictEntry(word) {
+    return Object.prototype.hasOwnProperty.call(OFFLINE_ALT_DICT, word) ? OFFLINE_ALT_DICT[word] : null;
+  }
+
+  /** "policies" from "policy": each take in the plural. */
+  function pluralY(takes) {
+    return takes.map(function (w) {
+      if (w.indexOf(' ') !== -1) return w;
+      if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ies';
+      return /(?:s|sh|ch|x|z)$/.test(w) ? w + 'es' : w + 's';
+    });
+  }
+
+  function pluralS(takes) {
+    return takes.map(function (w) {
+      if (w.indexOf(' ') !== -1) return w;
+      return /(?:s|sh|ch|x|z)$/.test(w) ? w + 'es' : w + 's';
+    });
+  }
+
+  function adverbOf(takes) {
+    return takes
+      .filter(function (w) { return w.indexOf(' ') === -1; })
+      .map(function (w) {
+        if (/y$/.test(w)) return w.slice(0, -1) + 'ily';
+        return /le$/.test(w) ? w.slice(0, -1) + 'y' : w + 'ly';
+      });
+  }
+
+  function pastOf(takes) {
+    return takes
+      .filter(function (w) { return w.indexOf(' ') === -1 && /^[a-z]+$/i.test(w); })
+      .map(function (w) { return /e$/.test(w) ? w + 'd' : w + 'ed'; });
+  }
+
+  /** How a word with an ending is found in the list: [applies, the listed word it comes from, the takes in its form]. */
+  var SYNONYM_FORMS = [
+    [function (w) { return w.length > 4 && /ies$/.test(w); }, function (w) { return dictEntry(w.slice(0, -3) + 'y') ? w.slice(0, -3) + 'y' : ''; }, pluralY],
+    [function (w) { return w.length > 3 && /s$/.test(w) && !/ss$/.test(w); }, pluralBase, pluralS],
+    [function (w) { return w.length > 5 && /ly$/.test(w); }, adverbBase, adverbOf],
+    [function (w) { return w.length > 5 && /ed$/.test(w); }, pastBase, pastOf]
+  ];
+
+  function pluralBase(w) {
+    var baseEs = /es$/.test(w) ? w.slice(0, -2) : '';
+    if (dictEntry(w.slice(0, -1))) return w.slice(0, -1);
+    return baseEs && dictEntry(baseEs) ? baseEs : '';
+  }
+
+  function adverbBase(w) {
+    var base = w.slice(0, -2);
+    return !dictEntry(base) && dictEntry(base + 'e') ? base + 'e' : base;
+  }
+
+  function pastBase(w) {
+    if (dictEntry(w.slice(0, -1))) return w.slice(0, -1);
+    return dictEntry(w.slice(0, -2)) ? w.slice(0, -2) : '';
+  }
+
+  function lookupOfflineWordSynonyms(lowerWord) {
+    if (!lowerWord) return null;
+    if (dictEntry(lowerWord)) return dictEntry(lowerWord);
+    for (var i = 0; i < SYNONYM_FORMS.length; i += 1) {
+      var form = SYNONYM_FORMS[i];
+      var base = form[0](lowerWord) ? form[1](lowerWord) : '';
+      if (base && dictEntry(base)) return form[2](dictEntry(base));
+    }
+    return null;
+  }
+
+  /** A word in each place it stands, swapped for its first take; the second take for the first word that has one. */
+  function swapWords(clean, secondOnce) {
+    var secondaryUsed = false;
+    return clean.replace(/\b([A-Za-z]+)\b/g, function (w) {
+      var hits = lookupOfflineWordSynonyms(w.toLowerCase());
+      if (!hits || !hits.length || (secondOnce && hits.length < 2)) return w;
+      if (secondOnce && !secondaryUsed) {
+        secondaryUsed = true;
+        return matchCase(w, hits[1]);
+      }
+      return matchCase(w, hits[0]);
+    });
+  }
+
+  /** One word: the hand-written list, then the word's other takes, then Open English WordNet, its part of
+   * speech hinted by the word before it (issue #21, U11b; zero replicas). */
+  function singleWordTakes(clean, contextText, existingOptions) {
+    var lower = clean.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '');
+    var punctTailMatch = clean.match(/([.,!?;:]+)$/);
+    var punctTail = punctTailMatch ? punctTailMatch[1] : '';
+    var hint = Thesaurus.posHint(lower, contextText);
+    var dictHits = Thesaurus.shared().pool(lower, existingOptions, hint, lookupOfflineWordSynonyms) || [];
+    var alts = dictHits.map(function (w) {
+      return matchCase(clean, w) + punctTail;
+    });
+    return filterDistinctAlternatives(alts, clean, existingOptions, 3);
+  }
+
+  /** The sentence with its throat-clearing opener taken off, capitalised again. */
+  function withoutOpener(clean) {
+    var direct = clean
+      .replace(/^It is (?:worth noting|important to note) that\s+/i, '')
+      .replace(/^There (?:is|are)\s+/i, '')
+      .replace(/^(?:Maybe|Perhaps|I think)\s+/i, '');
+    return direct && direct !== clean ? direct.charAt(0).toUpperCase() + direct.slice(1) : direct;
+  }
+
+  /** Several words: genuine edits only (a tighter wording, no opener, listed words swapped, a shorter cut). */
+  function phraseTakes(clean, steer, existingOptions) {
+    var words = clean.split(/\s+/);
+    var punctTailMatch = clean.match(/([.,!?;:]+)$/);
+    var tightened = clean
+      .replace(/\b(?:in order to)\b/gi, 'to')
+      .replace(/\b(?:due to the fact that)\b/gi, 'because')
+      .replace(/\b(?:just|really|very|actually|basically|literally|simply|quite)\b\s*/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    var pool = [tightened, withoutOpener(clean), swapWords(clean, false), swapWords(clean, true)];
+    if (words.length >= 4 && !steer) {
+      var half = Math.ceil(words.length * 0.72);
+      pool.push(words.slice(0, half).join(' ').replace(/[,;:\s]+$/, '') + (punctTailMatch ? punctTailMatch[1] : '.'));
+    }
+    return filterDistinctAlternatives(pool, clean, existingOptions, 3);
+  }
+
+  function suggestOfflineAlternatives(targetText, contextText, steer, existingOptions) {
+    var clean = stripMarkdownFormatting(String(targetText || '').trim());
+    if (!clean) return { alternatives: [], source: 'offline' };
+    var alternatives = clean.split(/\s+/).length === 1
+      ? singleWordTakes(clean, contextText, existingOptions)
+      : phraseTakes(clean, steer, existingOptions);
+    return { alternatives: alternatives, source: 'offline' };
+  }
+
+  /**
+   * Echo Radar's "+ Take" chips (issue #21, slice DR11): the hand-written list for the word, then
+   * only the first sense of its part of speech in its sentence (contextText marks the word with
+   * <<…>>), in the word's case; none when nothing fits. ?? keeps every sense.
+   */
+  function suggestEchoTakes(word, contextText) {
+    var clean = String(word || '').trim();
+    var lower = clean.toLowerCase();
+    if (!clean) return [];
+    var hint = Thesaurus.posHint(lower, contextText);
+    var found = (lookupOfflineWordSynonyms(lower) || []).concat(Thesaurus.shared().firstSense(lower, hint));
+    var alts = found.map(function (w) { return matchCase(clean, w); });
+    return filterDistinctAlternatives(alts, clean, [], 3);
+  }
+
+  function inferAlternativeLevel(targetText, mode) {
+    if (mode === 'block') return 'paragraph';
+    var clean = stripMarkdownFormatting(String(targetText || '').trim());
+    var words = countWords(clean);
+    if (words <= 1) return 'word';
+    if (words > 6 || /[.!?]["')\]]*$/.test(clean)) return 'sentence';
+    return 'phrase';
+  }
+
+  /** What one token reads as in a take's context: its text, or the option shown; a ghost reads as nothing. */
+  function tokenReads(tok) {
+    if (tok.kind === 'text') return tok.value || '';
+    if (tok.kind !== 'alt') return '';
+    var options = tok.options || [];
+    var shown = options[Math.max(0, Math.min(tok.active || 0, options.length - 1))];
+    return shown != null ? shown : '';
+  }
+
+  function markInlineTokenContextText(tokens, tokenIndex, cleanTarget) {
+    if (!Array.isArray(tokens)) return '';
+    var beforeOut = '';
+    var afterOut = '';
+    tokens.forEach(function (tok, i) {
+      if (!tok || tok.kind === 'ghost' || i === tokenIndex) return;
+      if (i < tokenIndex) beforeOut = joinMarkdownSegments(beforeOut, tokenReads(tok));
+      else afterOut = joinMarkdownSegments(afterOut, tokenReads(tok));
+    });
+    var marker = '<<' + String(cleanTarget || '').trim() + '>>';
+    var combined = joinMarkdownSegments(stripMarkdownFormatting(beforeOut), marker);
+    combined = joinMarkdownSegments(combined, stripMarkdownFormatting(afterOut));
+    return combined
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .trim();
+  }
+
+  /** The target block's text with the target marked <<…>>: in its tokens, in its text, or alone. */
+  function markedBlockText(o, cleanTarget, block) {
+    if (o.mode === 'inline' && Array.isArray(o.tokens) && typeof o.tokenIndex === 'number' && o.tokenIndex >= 0) {
+      return markInlineTokenContextText(o.tokens, o.tokenIndex, cleanTarget);
+    }
+    if (!block) return cleanTarget ? '<<' + cleanTarget + '>>' : '';
+    var baseText = stripMarkdownFormatting(block.text);
+    var pos = o.mode === 'inline' && cleanTarget ? baseText.indexOf(cleanTarget) : -1;
+    if (pos === -1) return '<<' + baseText + '>>';
+    return baseText.slice(0, pos) + '<<' + cleanTarget + '>>' + baseText.slice(pos + cleanTarget.length);
+  }
+
+  /** The target block with the two blocks each side of it, and the title when the window leaves it out. */
+  function contextWindow(doc, cleanBlocks, targetIdx, marked) {
+    var start = Math.max(0, targetIdx - 2);
+    var end = Math.min(cleanBlocks.length - 1, targetIdx + 2);
+    var parts = [];
+    for (var j = start; j <= end; j += 1) {
+      parts.push(j === targetIdx ? marked : stripMarkdownFormatting(cleanBlocks[j].text));
+    }
+    var titleClean = doc && doc.title ? stripMarkdownFormatting(String(doc.title).trim()) : '';
+    var firstClean = cleanBlocks[start] ? stripMarkdownFormatting(cleanBlocks[start].text).trim() : '';
+    if (titleClean && titleClean !== firstClean && parts[0] !== '<<' + titleClean + '>>') {
+      parts.unshift('Title: ' + titleClean);
+    }
+    return parts.filter(Boolean).join('\n\n');
+  }
+
+  var CONTEXT_LIMIT = 1400;
+  var CONTEXT_BEFORE_MARK = 550;
+
+  /** At most CONTEXT_LIMIT characters, the marked target kept in view. */
+  function clipAroundMark(joined) {
+    if (joined.length <= CONTEXT_LIMIT) return joined;
+    var markPos = joined.indexOf('<<');
+    if (markPos === -1) return joined.slice(0, CONTEXT_LIMIT);
+    var sliceStart = Math.max(0, markPos - CONTEXT_BEFORE_MARK);
+    var sliceEnd = Math.min(joined.length, sliceStart + CONTEXT_LIMIT);
+    if (sliceEnd === joined.length) sliceStart = Math.max(0, sliceEnd - CONTEXT_LIMIT);
+    return joined.slice(sliceStart, sliceEnd).trim();
+  }
+
+  function buildAlternativeContext(doc, opts) {
+    var o = opts || {};
+    // Privacy invariant: strictly build from active non-ghosted prose blocks, never Overflow or ghosted spans/blocks
+    var cleanBlocks = resolveCleanBlocks({
+      title: doc && doc.title ? doc.title : '',
+      blocks: doc && Array.isArray(doc.blocks) ? doc.blocks : [],
+      overflow: []
+    }).filter(function (b) {
+      return b.type !== 'hr';
+    });
+    var cleanTarget = stripMarkdownFormatting(String(o.targetText || '').trim());
+    var targetIdx = o.blockId ? cleanBlocks.findIndex(function (b) { return b.id === o.blockId; }) : -1;
+    var marked = markedBlockText(o, cleanTarget, cleanBlocks[targetIdx]);
+    if (targetIdx === -1) return marked;
+    return clipAroundMark(contextWindow(doc, cleanBlocks, targetIdx, marked));
+  }
+
+  var WriteOnOfflineTakes = {
+    proposeOfflineTrims: proposeOfflineTrims,
+    applyTrimToVariant: applyTrimToVariant,
+    unwrapTrivialAltDecorator: unwrapTrivialAltDecorator,
+    normalizeAltComparisonKey: normalizeAltComparisonKey,
+    isReplicaAlternative: isReplicaAlternative,
+    filterDistinctAlternatives: filterDistinctAlternatives,
+    inferAlternativeLevel: inferAlternativeLevel,
+    buildAlternativeContext: buildAlternativeContext,
+    suggestOfflineAlternatives: suggestOfflineAlternatives,
+    suggestEchoTakes: suggestEchoTakes
+  };
+
+  root.WriteOnOfflineTakes = WriteOnOfflineTakes;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnOfflineTakes;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On's AI provider adapters (BYOK; stream #187, core-split; ADR 0040): for Anthropic, OpenAI,
  * Azure OpenAI, Gemini and Ollama, the request each is sent, how its reply and its model list are
  * read, the short model names each knows, and the retry with another model when one is gone.
@@ -19396,6 +19423,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   'use strict';
 
   var Core = sibling('WriteOnCore', './core.js');
+  var OfflineTakes = sibling('WriteOnOfflineTakes', './offline-takes.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
   var Transport = sibling('WriteOnTransport', './transport.js');
 
@@ -19893,7 +19921,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var list = [];
     [cleanTarget].concat(Array.isArray(existingOptions) ? existingOptions : []).forEach(function (val) {
       var c = Core.stripMarkdownFormatting(String(val || '').trim());
-      var key = Core.normalizeAltComparisonKey(c);
+      var key = OfflineTakes.normalizeAltComparisonKey(c);
       if (c && key && !seen[key]) {
         seen[key] = true;
         list.push(c);
@@ -19903,7 +19931,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function alternativesPrompt(p) {
-    var lvl = p.level || Core.inferAlternativeLevel(p.targetText, 'inline');
+    var lvl = p.level || OfflineTakes.inferAlternativeLevel(p.targetText, 'inline');
     var cleanTarget = Core.stripMarkdownFormatting(String(p.targetText || '').trim());
     var avoidList = avoidListOf(cleanTarget, p.existingOptions);
     var system =
@@ -19934,7 +19962,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   async function requestAiAlternatives(params, transportFn) {
     var p = params || {};
     var offline = function () {
-      return Core.suggestOfflineAlternatives(p.targetText, p.surroundingText, p.steer, p.existingOptions);
+      return OfflineTakes.suggestOfflineAlternatives(p.targetText, p.surroundingText, p.steer, p.existingOptions);
     };
     if (unconfigured(p)) return offline();
 
@@ -19942,7 +19970,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var execRes = await executeProviderCall(p, prompt.system, prompt.user, transportFn);
     if (!execRes) return offline();
 
-    var items = Core.filterDistinctAlternatives(
+    var items = OfflineTakes.filterDistinctAlternatives(
       parseJsonArrayFromLlm(execRes.contentText),
       p.targetText,
       p.existingOptions,
@@ -19996,7 +20024,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var cleanBlocks = Core.resolveCleanBlocks(activeDoc);
 
     if (unconfigured(p)) {
-      return { proposals: Core.proposeOfflineTrims(activeDoc, p.targetPercent), source: 'offline' };
+      return { proposals: OfflineTakes.proposeOfflineTrims(activeDoc, p.targetPercent), source: 'offline' };
     }
 
     var systemPrompt =
@@ -20055,6 +20083,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
   var Articles = sibling('WriteOnArticles', './articles.js');
+  var OfflineTakes = sibling('WriteOnOfflineTakes', './offline-takes.js');
   var AiProviders = sibling('WriteOnAiProviders', './ai-providers.js');
 
   /** A module the page loads before this one, or, in Node, required. */
@@ -20760,7 +20789,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           firstBlockId: prev.blockId,
           secondBlockId: cur.blockId,
           distanceWords: cur.globalPos - prev.globalPos,
-          suggestions: Core.suggestEchoTakes(cur.word, cur.context)
+          suggestions: OfflineTakes.suggestEchoTakes(cur.word, cur.context)
         });
       }
       lastByStem[cur.stem] = cur;
@@ -20840,7 +20869,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var over = stats.activeWords - cap;
     if (over <= 0) return [];
     var targetPct = Math.max(8, Math.min(75, Math.ceil((over / Math.max(1, stats.activeWords)) * 100) + 4));
-    var allCuts = Core.proposeOfflineTrims(doc, targetPct);
+    var allCuts = OfflineTakes.proposeOfflineTrims(doc, targetPct);
     var chosen = [];
     var acc = 0;
     for (var i = 0; i < allCuts.length; i += 1) {
@@ -40413,6 +40442,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Slips = root.WriteOnSlips;
   var WatchList = root.WriteOnWatchList;
   var AiProviders = root.WriteOnAiProviders;
+  var OfflineTakes = root.WriteOnOfflineTakes;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the style guides and the
@@ -40527,7 +40557,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var doc = activeDoc();
       var blk = findBlock(doc, blockId);
       if (!blk || !phrase) return false;
-      var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: phrase, replacement: '' });
+      var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: phrase, replacement: '' });
       if (!res.applied) return false;
       pushUndoSnapshot();
       blk.variants[blk.activeVariant] = res.text;
@@ -40941,6 +40971,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   var Core = globalThis.WriteOnCore;
   var AiProviders = globalThis.WriteOnAiProviders;
+  var OfflineTakes = globalThis.WriteOnOfflineTakes;
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
@@ -46895,7 +46926,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     var accepted = [];
     if (isBotSource) {
-      accepted = Core.filterDistinctAlternatives(
+      accepted = OfflineTakes.filterDistinctAlternatives(
         newItems,
         currentText,
         existingOpts,
@@ -47409,7 +47440,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    */
   function suggestOffered(text, existing) {
     var clean = Core.stripMarkdownFormatting(String(text || '').trim());
-    var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+    var offline = clean ? OfflineTakes.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
     return Alternatives.canSuggest(FeedbackOnly.wordingSettings(state.settings), offline);
   }
 
@@ -47429,9 +47460,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       if (!ctx) return [];
       targetText = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
       existingOptions = ctx.token.options.slice();
-      level = Core.inferAlternativeLevel(targetText, 'inline');
+      level = OfflineTakes.inferAlternativeLevel(targetText, 'inline');
       blockType = ctx.block.type || 'p';
-      surrounding = Core.buildAlternativeContext(doc, {
+      surrounding = OfflineTakes.buildAlternativeContext(doc, {
         blockId: target.blockId,
         mode: 'inline',
         targetText: targetText,
@@ -47447,7 +47478,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       });
       level = 'paragraph';
       blockType = blk.type || 'p';
-      surrounding = Core.buildAlternativeContext(doc, {
+      surrounding = OfflineTakes.buildAlternativeContext(doc, {
         blockId: target.blockId,
         mode: 'block',
         targetText: targetText
@@ -47505,7 +47536,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         blockType: blockType,
         steer: steer || ''
       }, aiTransport()), state.settings);
-      var alts = Core.filterDistinctAlternatives(
+      var alts = OfflineTakes.filterDistinctAlternatives(
         res && Array.isArray(res.alternatives) ? res.alternatives : [],
         targetText,
         existingOptions,
@@ -48325,7 +48356,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (!blk) return;
     pushUndoSnapshot();
     f.matches.forEach(function (word) {
-      var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
+      var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
       if (res.applied) blk.variants[blk.activeVariant] = res.text;
     });
     markSessionActivity(blk.id, 'ghosted');
@@ -50059,7 +50090,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       }
       return state.trimProposals;
     } catch (err) {
-      state.trimProposals = Core.proposeOfflineTrims(doc, pct);
+      state.trimProposals = OfflineTakes.proposeOfflineTrims(doc, pct);
       renderTrimProposals();
       showToast('Using offline trim rules (' + (err.message || 'error') + ')');
       if (openWalkthrough && state.trimProposals.length > 0 && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) {
@@ -50083,7 +50114,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (!blk) return false;
     if (!batch) pushUndoSnapshot();
 
-    var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], prop);
+    var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], prop);
     if (res.applied) {
       blk.variants[blk.activeVariant] = res.text;
       markSessionActivity(blk.id, 'ghosted');

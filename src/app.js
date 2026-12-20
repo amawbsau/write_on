@@ -9,6 +9,7 @@
 
   var Core = globalThis.WriteOnCore;
   var AiProviders = globalThis.WriteOnAiProviders;
+  var OfflineTakes = globalThis.WriteOnOfflineTakes;
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
@@ -5963,7 +5964,7 @@
 
     var accepted = [];
     if (isBotSource) {
-      accepted = Core.filterDistinctAlternatives(
+      accepted = OfflineTakes.filterDistinctAlternatives(
         newItems,
         currentText,
         existingOpts,
@@ -6477,7 +6478,7 @@
    */
   function suggestOffered(text, existing) {
     var clean = Core.stripMarkdownFormatting(String(text || '').trim());
-    var offline = clean ? Core.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+    var offline = clean ? OfflineTakes.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
     return Alternatives.canSuggest(FeedbackOnly.wordingSettings(state.settings), offline);
   }
 
@@ -6497,9 +6498,9 @@
       if (!ctx) return [];
       targetText = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
       existingOptions = ctx.token.options.slice();
-      level = Core.inferAlternativeLevel(targetText, 'inline');
+      level = OfflineTakes.inferAlternativeLevel(targetText, 'inline');
       blockType = ctx.block.type || 'p';
-      surrounding = Core.buildAlternativeContext(doc, {
+      surrounding = OfflineTakes.buildAlternativeContext(doc, {
         blockId: target.blockId,
         mode: 'inline',
         targetText: targetText,
@@ -6515,7 +6516,7 @@
       });
       level = 'paragraph';
       blockType = blk.type || 'p';
-      surrounding = Core.buildAlternativeContext(doc, {
+      surrounding = OfflineTakes.buildAlternativeContext(doc, {
         blockId: target.blockId,
         mode: 'block',
         targetText: targetText
@@ -6573,7 +6574,7 @@
         blockType: blockType,
         steer: steer || ''
       }, aiTransport()), state.settings);
-      var alts = Core.filterDistinctAlternatives(
+      var alts = OfflineTakes.filterDistinctAlternatives(
         res && Array.isArray(res.alternatives) ? res.alternatives : [],
         targetText,
         existingOptions,
@@ -7393,7 +7394,7 @@
     if (!blk) return;
     pushUndoSnapshot();
     f.matches.forEach(function (word) {
-      var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
+      var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
       if (res.applied) blk.variants[blk.activeVariant] = res.text;
     });
     markSessionActivity(blk.id, 'ghosted');
@@ -9127,7 +9128,7 @@
       }
       return state.trimProposals;
     } catch (err) {
-      state.trimProposals = Core.proposeOfflineTrims(doc, pct);
+      state.trimProposals = OfflineTakes.proposeOfflineTrims(doc, pct);
       renderTrimProposals();
       showToast('Using offline trim rules (' + (err.message || 'error') + ')');
       if (openWalkthrough && state.trimProposals.length > 0 && startTrimWalkthrough(state.trimProposals, 'Trim ~' + pct + '%')) {
@@ -9151,7 +9152,7 @@
     if (!blk) return false;
     if (!batch) pushUndoSnapshot();
 
-    var res = Core.applyTrimToVariant(blk.variants[blk.activeVariant], prop);
+    var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], prop);
     if (res.applied) {
       blk.variants[blk.activeVariant] = res.text;
       markSessionActivity(blk.id, 'ghosted');
