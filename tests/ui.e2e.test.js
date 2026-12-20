@@ -760,7 +760,7 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
 
   // 1. Touch detection & dynamic theme-color meta sync
   assert.equal(App.isTouchDevice(), true);
-  assert.equal(doc.documentElement.getAttribute('data-touch'), 'true');
+  assert.equal(doc.documentElement.getAttribute('data-pointer'), 'touch');
   doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
   assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#070a1e');
 
