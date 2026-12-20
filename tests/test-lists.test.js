@@ -12,13 +12,36 @@ var lists = require('../scripts/test-lists.js');
 var ROOT = path.resolve(__dirname, '..');
 var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-test('every listed test file exists', function () {
-  ['UNIT', 'DOM', 'SMOKE', 'BROWSER', 'ELECTRON', 'PACKAGE', 'VISUAL'].forEach(function (kind) {
-    assert.ok(Array.isArray(lists[kind]) && lists[kind].length > 0, kind + ' lists files');
-    lists[kind].forEach(function (file) {
-      assert.ok(fs.existsSync(path.join(ROOT, file)), kind + ': ' + file + ' exists');
+function onDisk() {
+  var found = [];
+  [['tests', /\.test\.js$/], ['server/test', /\.test\.js$/], ['tools', /\.test\.mjs$/]].forEach(function (spec) {
+    fs.readdirSync(path.join(ROOT, spec[0]), { withFileTypes: true }).forEach(function (entry) {
+      if (entry.isFile() && spec[1].test(entry.name)) found.push(spec[0] + '/' + entry.name);
     });
   });
+  return found.sort();
+}
+
+test('every test file on disk falls in exactly one kind', function () {
+  var kinds = ['UNIT', 'DOM', 'SMOKE', 'BROWSER', 'ELECTRON', 'PACKAGE', 'VISUAL'];
+  kinds.forEach(function (kind) {
+    assert.ok(Array.isArray(lists[kind]) && lists[kind].length > 0, kind + ' lists files');
+  });
+  onDisk().forEach(function (file) {
+    var in_ = kinds.filter(function (kind) { return lists[kind].indexOf(file) !== -1; });
+    assert.equal(in_.length, 1, file + ' is in exactly one kind, found: ' + in_.join(', '));
+  });
+  kinds.forEach(function (kind) {
+    lists[kind].forEach(function (file) {
+      assert.ok(onDisk().indexOf(file) !== -1, kind + ': ' + file + ' exists');
+    });
+  });
+});
+
+test('the suffix says the kind', function () {
+  lists.DOM.forEach(function (file) { assert.match(file, /\.e2e\.test\.js$/); });
+  lists.BROWSER.forEach(function (file) { assert.match(file, /\.journey\.test\.js$/); });
+  assert.ok(lists.DOM.indexOf('tests/markdown-formats.e2e.test.js') !== -1, 'the M2-M4 journeys run');
 });
 
 test('every jsdom journey runs under coverage on the source files', function () {
