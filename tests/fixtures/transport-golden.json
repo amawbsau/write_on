@@ -1,0 +1,3073 @@
+[
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   ""
+  ],
+  "out": "claude-sonnet-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "default"
+  ],
+  "out": "claude-sonnet-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "Sonnet"
+  ],
+  "out": "claude-sonnet-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "claude sonnet"
+  ],
+  "out": "claude-sonnet-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "sonnet-4"
+  ],
+  "out": "claude-sonnet-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "opus"
+  ],
+  "out": "claude-opus-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "claude_opus"
+  ],
+  "out": "claude-opus-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "opus-4"
+  ],
+  "out": "claude-opus-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "haiku"
+  ],
+  "out": "claude-haiku-4-5"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "claude-haiku"
+  ],
+  "out": "claude-haiku-4-5"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   "haiku-4"
+  ],
+  "out": "claude-haiku-4-5"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   " claude-opus-4-1-20250805 "
+  ],
+  "out": "claude-opus-4-1-20250805"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "anthropic",
+   null
+  ],
+  "out": "claude-sonnet-4-6"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "openai",
+   ""
+  ],
+  "out": "gpt-4o-mini"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "openai",
+   "default"
+  ],
+  "out": "gpt-4o-mini"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "openai",
+   "mini"
+  ],
+  "out": "gpt-4o-mini"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "openai",
+   "4o-mini"
+  ],
+  "out": "gpt-4o-mini"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "openai",
+   "4o"
+  ],
+  "out": "gpt-4o"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "openai",
+   "GPT4o"
+  ],
+  "out": "gpt-4o"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "openai",
+   "gpt-4.1"
+  ],
+  "out": "gpt-4.1"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "gemini",
+   ""
+  ],
+  "out": "gemini-2.5-flash"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "gemini",
+   "default"
+  ],
+  "out": "gemini-2.5-flash"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "gemini",
+   "flash"
+  ],
+  "out": "gemini-2.5-flash"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "gemini",
+   "PRO"
+  ],
+  "out": "gemini-2.5-pro"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "gemini",
+   "gemini-2.0-flash"
+  ],
+  "out": "gemini-2.0-flash"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "ollama",
+   ""
+  ],
+  "out": "llama3.2"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "ollama",
+   "default"
+  ],
+  "out": "llama3.2"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "ollama",
+   "mistral"
+  ],
+  "out": "mistral"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "azure",
+   "my-gpt"
+  ],
+  "out": "my-gpt"
+ },
+ {
+  "name": "alias",
+  "args": [
+   "azure",
+   ""
+  ],
+  "out": ""
+ },
+ {
+  "name": "alias",
+  "args": [
+   "none",
+   "x"
+  ],
+  "out": "x"
+ },
+ {
+  "name": "alias",
+  "args": [
+   null,
+   " y "
+  ],
+  "out": "y"
+ },
+ {
+  "name": "execute anthropic",
+  "args": {
+   "provider": "anthropic",
+   "apiKey": "fixture-key-000000",
+   "model": "",
+   "maxTokens": 900
+  },
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-sonnet-4-6\",\"max_tokens\":900,\"system\":\"SYSTEM\",\"messages\":[{\"role\":\"user\",\"content\":\"USER \\\"quoted\\\"\\nline\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "hm"
+      },
+      {
+       "type": "text",
+       "text": "[\"crisp\", \"direct\", \"plain\"]"
+      }
+     ],
+     "stop_reason": "end_turn"
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "claude-sonnet-4-6",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "models anthropic",
+  "args": {
+   "provider": "anthropic",
+   "apiKey": "fixture-key-000000",
+   "model": ""
+  },
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     }
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "claude-opus-4-7",
+     "label": "Claude Opus 4.7 (claude-opus-4-7)"
+    },
+    {
+     "id": "claude-sonnet-4-7",
+     "label": "claude-sonnet-4-7"
+    },
+    {
+     "id": "claude-haiku-4-7",
+     "label": "Haiku (claude-haiku-4-7)"
+    }
+   ]
+  }
+ },
+ {
+  "name": "build anthropic",
+  "out": {
+   "resolvedModel": "claude-sonnet-4-6",
+   "url": "https://api.anthropic.com/v1/messages",
+   "options": {
+    "method": "POST",
+    "headers": {
+     "content-type": "application/json",
+     "x-api-key": "fixture-key-000000",
+     "anthropic-version": "2023-06-01",
+     "anthropic-dangerous-direct-browser-access": "true"
+    },
+    "body": "{\"model\":\"claude-sonnet-4-6\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+   }
+  }
+ },
+ {
+  "name": "execute openai",
+  "args": {
+   "provider": "openai",
+   "apiKey": "fixture-key-000000",
+   "model": "",
+   "maxTokens": 900
+  },
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"SYSTEM\"},{\"role\":\"user\",\"content\":\"USER \\\"quoted\\\"\\nline\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gpt-4o-mini",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "models openai",
+  "args": {
+   "provider": "openai",
+   "apiKey": "fixture-key-000000",
+   "model": ""
+  },
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer fixture-key-000000"
+     }
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "chatgpt-4o-latest",
+     "label": "chatgpt-4o-latest"
+    },
+    {
+     "id": "gpt-4o",
+     "label": "gpt-4o"
+    },
+    {
+     "id": "gpt-5-mini",
+     "label": "gpt-5-mini"
+    },
+    {
+     "id": "o3",
+     "label": "o3"
+    }
+   ]
+  }
+ },
+ {
+  "name": "build openai",
+  "out": {
+   "resolvedModel": "gpt-4o-mini",
+   "url": "https://api.openai.com/v1/chat/completions",
+   "options": {
+    "method": "POST",
+    "headers": {
+     "content-type": "application/json",
+     "authorization": "Bearer fixture-key-000000"
+    },
+    "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+   }
+  }
+ },
+ {
+  "name": "execute gemini",
+  "args": {
+   "provider": "gemini",
+   "apiKey": "fixture-key-000000",
+   "model": "",
+   "maxTokens": 900
+  },
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"SYSTEM\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"USER \\\"quoted\\\"\\nline\"}]}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "candidates": [
+      {
+       "content": {
+        "parts": [
+         {
+          "text": "thinking",
+          "thought": true
+         },
+         {
+          "text": "[\"crisp\", \"direct\", \"plain\"]"
+         }
+        ]
+       },
+       "finishReason": "MAX_TOKENS"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gemini-2.5-flash",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "models gemini",
+  "args": {
+   "provider": "gemini",
+   "apiKey": "fixture-key-000000",
+   "model": ""
+  },
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=fixture-key-000000",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "gemini-3-pro",
+     "label": "Gemini 3 Pro (gemini-3-pro)"
+    },
+    {
+     "id": "gemini-3-flash",
+     "label": "gemini-3-flash"
+    }
+   ]
+  }
+ },
+ {
+  "name": "build gemini",
+  "out": {
+   "resolvedModel": "gemini-2.5-flash",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+   "options": {
+    "method": "POST",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
+   }
+  }
+ },
+ {
+  "name": "execute ollama",
+  "args": {
+   "provider": "ollama",
+   "apiKey": "",
+   "model": "",
+   "baseUrl": "http://localhost:11434/",
+   "maxTokens": 900
+  },
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"SYSTEM\"},{\"role\":\"user\",\"content\":\"USER \\\"quoted\\\"\\nline\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "message": {
+      "content": "[\"crisp\", \"direct\", \"plain\"]"
+     },
+     "done_reason": "length"
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "llama3.2",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "models ollama",
+  "args": {
+   "provider": "ollama",
+   "apiKey": "",
+   "model": "",
+   "baseUrl": "http://localhost:11434/"
+  },
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/tags",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "llama3.2",
+     "label": "llama3.2"
+    },
+    {
+     "id": "qwen3",
+     "label": "qwen3"
+    }
+   ]
+  }
+ },
+ {
+  "name": "build ollama",
+  "out": {
+   "resolvedModel": "llama3.2",
+   "url": "http://localhost:11434/api/chat",
+   "options": {
+    "method": "POST",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+   }
+  }
+ },
+ {
+  "name": "execute azure",
+  "args": {
+   "provider": "azure",
+   "apiKey": "fixture-key-000000",
+   "model": "my-gpt",
+   "azure": {
+    "endpoint": "https://fixture.openai.azure.com",
+    "apiVersion": "2024-10-21"
+   },
+   "maxTokens": 900
+  },
+  "sent": [
+   {
+    "url": "https://fixture.openai.azure.com/openai/deployments/my-gpt/chat/completions?api-version=2024-10-21",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "api-key": "fixture-key-000000"
+     },
+     "body": "{\"model\":\"my-gpt\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"SYSTEM\"},{\"role\":\"user\",\"content\":\"USER \\\"quoted\\\"\\nline\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "length"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "my-gpt",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "models azure",
+  "args": {
+   "provider": "azure",
+   "apiKey": "fixture-key-000000",
+   "model": "my-gpt",
+   "azure": {
+    "endpoint": "https://fixture.openai.azure.com",
+    "apiVersion": "2024-10-21"
+   }
+  },
+  "sent": [
+   {
+    "url": "https://fixture.openai.azure.com/openai/deployments?api-version=2024-10-21",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "api-key": "fixture-key-000000"
+     }
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "my-gpt",
+     "label": "my-gpt (gpt-4o)"
+    }
+   ]
+  }
+ },
+ {
+  "name": "build azure",
+  "out": {
+   "resolvedModel": "my-gpt",
+   "url": "https://fixture.openai.azure.com/openai/deployments/my-gpt/chat/completions?api-version=2024-10-21",
+   "options": {
+    "method": "POST",
+    "headers": {
+     "content-type": "application/json",
+     "api-key": "fixture-key-000000"
+    },
+    "body": "{\"model\":\"my-gpt\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+   }
+  }
+ },
+ {
+  "name": "execute none",
+  "args": {},
+  "sent": [],
+  "out": {
+   "value": null
+  }
+ },
+ {
+  "name": "execute no params",
+  "args": null,
+  "sent": [],
+  "out": {
+   "value": null
+  }
+ },
+ {
+  "name": "models none",
+  "args": {},
+  "sent": [],
+  "out": {
+   "value": []
+  }
+ },
+ {
+  "name": "models null cfg",
+  "args": null,
+  "sent": [],
+  "out": {
+   "value": []
+  }
+ },
+ {
+  "name": "models ollama default url",
+  "args": {},
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/tags",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "llama3.2",
+     "label": "llama3.2"
+    },
+    {
+     "id": "qwen3",
+     "label": "qwen3"
+    }
+   ]
+  }
+ },
+ {
+  "name": "build null",
+  "out": null
+ },
+ {
+  "name": "build ollama no base",
+  "out": {
+   "resolvedModel": "qwen3",
+   "url": "http://localhost:11434/api/chat",
+   "options": {
+    "method": "POST",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"model\":\"qwen3\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+   }
+  }
+ },
+ {
+  "name": "build azure bad",
+  "out": {
+   "error": "Azure OpenAI needs your resource’s endpoint, like https://your-resource.openai.azure.com, in Settings, AI."
+  }
+ },
+ {
+  "name": "anthropic models 401",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (401): bad key xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ },
+ {
+  "name": "anthropic models no reply",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (0)"
+  }
+ },
+ {
+  "name": "anthropic 500",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-sonnet-4-6\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "AI provider error (500): boom yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  }
+ },
+ {
+  "name": "openai models 401",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer fixture-key-000000"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (401): bad key xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ },
+ {
+  "name": "openai models no reply",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer fixture-key-000000"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (0)"
+  }
+ },
+ {
+  "name": "openai 500",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "AI provider error (500): boom yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  }
+ },
+ {
+  "name": "gemini models 401",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=fixture-key-000000",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (401): bad key xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ },
+ {
+  "name": "gemini models no reply",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=fixture-key-000000",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (0)"
+  }
+ },
+ {
+  "name": "gemini 500",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "AI provider error (500): boom yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  }
+ },
+ {
+  "name": "ollama models 401",
+  "args": null,
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/tags",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (401): bad key xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ },
+ {
+  "name": "ollama models no reply",
+  "args": null,
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/tags",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "error": "Could not load models (0)"
+  }
+ },
+ {
+  "name": "ollama 500",
+  "args": null,
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "AI provider error (500): boom yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  }
+ },
+ {
+  "name": "azure models 401",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://fixture.openai.azure.com/openai/deployments?api-version=2024-10-21",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "api-key": "fixture-key-000000"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Azure didn’t list your deployments (401). Type your deployment’s name instead."
+  }
+ },
+ {
+  "name": "azure models no reply",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://fixture.openai.azure.com/openai/deployments?api-version=2024-10-21",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "api-key": "fixture-key-000000"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Azure didn’t list your deployments (0). Type your deployment’s name instead."
+  }
+ },
+ {
+  "name": "azure 500",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://fixture.openai.azure.com/openai/deployments/my-gpt/chat/completions?api-version=2024-10-21",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "api-key": "fixture-key-000000"
+     },
+     "body": "{\"model\":\"my-gpt\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "AI provider error (500): boom yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  }
+ },
+ {
+  "name": "null reply",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gpt-4o-mini",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "null reply models",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer fixture-key-000000"
+     }
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "chatgpt-4o-latest",
+     "label": "chatgpt-4o-latest"
+    },
+    {
+     "id": "gpt-4o",
+     "label": "gpt-4o"
+    },
+    {
+     "id": "gpt-5-mini",
+     "label": "gpt-5-mini"
+    },
+    {
+     "id": "o3",
+     "label": "o3"
+    }
+   ]
+  }
+ },
+ {
+  "name": "openai 404 no text",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-9\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer fixture-key-000000"
+     }
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"chatgpt-4o-latest\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "Model \"gpt-9\" was not found for openai. Click \"Load models\" in Settings to pick an available model."
+  }
+ },
+ {
+  "name": "anthropic 404 live opus",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-opus-9\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     }
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-opus-4-7\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "hm"
+      },
+      {
+       "type": "text",
+       "text": "[\"crisp\", \"direct\", \"plain\"]"
+      }
+     ],
+     "stop_reason": "end_turn"
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "claude-opus-4-7",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "anthropic 404 cached",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-opus-4-7\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "hm"
+      },
+      {
+       "type": "text",
+       "text": "[\"crisp\", \"direct\", \"plain\"]"
+      }
+     ],
+     "stop_reason": "end_turn"
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "claude-opus-4-7",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "anthropic 404 haiku static",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-haiku-4-5\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     }
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-3-5-haiku-20241022\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "hm"
+      },
+      {
+       "type": "text",
+       "text": "[\"crisp\", \"direct\", \"plain\"]"
+      }
+     ],
+     "stop_reason": "end_turn"
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "claude-3-5-haiku-20241022",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "anthropic 404 sonnet static all fail",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "other-key-111111",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-sonnet-4-6\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "x-api-key": "other-key-111111",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     }
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "other-key-111111",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-sonnet-4-5\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "other-key-111111",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-sonnet-4-20250514\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "Model \"claude-sonnet-4-6\" was not found for anthropic. Click \"Load models\" in Settings to pick an available model."
+  }
+ },
+ {
+  "name": "anthropic 404 no keyword",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "third-key-222222",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-x\",\"max_tokens\":512,\"system\":\"S\",\"messages\":[{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.anthropic.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "x-api-key": "third-key-222222",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Model \"claude-x\" was not found for anthropic. Click \"Load models\" in Settings to pick an available model."
+  }
+ },
+ {
+  "name": "gemini 404 pro",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-9-pro:generateContent?key=fixture-key-000000",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "candidates": [
+      {
+       "content": {
+        "parts": [
+         {
+          "text": "thinking",
+          "thought": true
+         },
+         {
+          "text": "[\"crisp\", \"direct\", \"plain\"]"
+         }
+        ]
+       },
+       "finishReason": "MAX_TOKENS"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gemini-9-pro",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "gemini 404 flash hint",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=g2-key-333333",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
+    }
+   },
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=g2-key-333333",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   },
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent?key=g2-key-333333",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "candidates": [
+      {
+       "content": {
+        "parts": [
+         {
+          "text": "thinking",
+          "thought": true
+         },
+         {
+          "text": "[\"crisp\", \"direct\", \"plain\"]"
+         }
+        ]
+       },
+       "finishReason": "MAX_TOKENS"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gemini-3-flash",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "openai 404 mini",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-9-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer fixture-key-000000"
+     }
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-5-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gpt-5-mini",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "openai 404 4o",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-2099\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer fixture-key-000000"
+     }
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"chatgpt-4o-latest\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "chatgpt-4o-latest",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "openai 404 hint match",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer o-key-444444"
+     },
+     "body": "{\"model\":\"o3\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer o-key-444444"
+     }
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer o-key-444444"
+     },
+     "body": "{\"model\":\"o3-pro\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "o3-pro",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "openai 404 all fail",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer o2-key-555555"
+     },
+     "body": "{\"model\":\"gpt-x\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/models",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "authorization": "Bearer o2-key-555555"
+     }
+    }
+   },
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer o2-key-555555"
+     },
+     "body": "{\"model\":\"chatgpt-4o-latest\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "Model \"gpt-x\" was not found for openai. Click \"Load models\" in Settings to pick an available model."
+  }
+ },
+ {
+  "name": "ollama 404",
+  "args": null,
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"missing\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   },
+   {
+    "url": "http://localhost:11434/api/tags",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   },
+   {
+    "url": "http://localhost:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "message": {
+      "content": "[\"crisp\", \"direct\", \"plain\"]"
+     },
+     "done_reason": "length"
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "llama3.2",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "azure 404 kept",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://fixture.openai.azure.com/openai/deployments/my-gpt/chat/completions?api-version=2024-10-21",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "api-key": "fixture-key-000000"
+     },
+     "body": "{\"model\":\"my-gpt\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "AI provider error (404): DeploymentNotFound"
+  }
+ },
+ {
+  "name": "alternatives word",
+  "args": {
+   "provider": "anthropic",
+   "apiKey": "fixture-key-000000",
+   "targetText": "clear",
+   "surroundingText": "a word to <<clear>> as day",
+   "level": "word",
+   "steer": "warmer",
+   "blockType": "p",
+   "existingOptions": [
+    "plain",
+    "Clear",
+    "**lucid**"
+   ]
+  },
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-sonnet-4-6\",\"max_tokens\":512,\"system\":\"You are an editorial assistant inside Write_On. Study the surrounding prose and section context carefully (where <<...>> marks the target inside its sentence and neighboring paragraphs). Provide drop-in replacement words (or tight 1-2 word equivalents) that fit the grammar, tense, part of speech, and tone at the <<...>> position. Every suggestion MUST be genuinely different from the current text and every existing option listed. NEVER repeat or echo the current word/phrase (even with changed capitalization, punctuation, quotes, or wrapper labels such as \\\"(alt)\\\" or \\\"Take:\\\"), and never include duplicates. Return ONLY a JSON array of 3 distinct strings matching how they should read in place.\",\"messages\":[{\"role\":\"user\",\"content\":\"Level: word\\nBlock type: p\\nCurrent target to replace: \\\"clear\\\"\\nExisting options already in stack (do NOT repeat any of these): [\\\"clear\\\",\\\"plain\\\",\\\"lucid\\\"]\\nSurrounding active document context (with <<...>> marking target position):\\n\\\"\\\"\\\"\\na word to <<clear>> as day\\n\\\"\\\"\\\"\\nAuthor direction: warmer\\nReturn ONLY a JSON array of 3 genuinely different replacement strings.\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "alternatives": [
+     "crisp",
+     "direct"
+    ],
+    "source": "anthropic",
+    "model": "claude-sonnet-4-6"
+   }
+  }
+ },
+ {
+  "name": "alternatives inferred sentence",
+  "args": {
+   "provider": "openai",
+   "apiKey": "fixture-key-000000",
+   "targetText": "This is a whole sentence here.",
+   "surroundingText": ""
+  },
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"You are an editorial assistant inside Write_On. Study the surrounding prose and section context carefully (where <<...>> marks the target inside its sentence and neighboring paragraphs). Provide alternative sentence rephrasings that carry distinct rhythm or framing while fitting the surrounding paragraphs. Every suggestion MUST be genuinely different from the current text and every existing option listed. NEVER repeat or echo the current word/phrase (even with changed capitalization, punctuation, quotes, or wrapper labels such as \\\"(alt)\\\" or \\\"Take:\\\"), and never include duplicates. Return ONLY a JSON array of 3 distinct strings matching how they should read in place.\"},{\"role\":\"user\",\"content\":\"Level: sentence\\nCurrent target to replace: \\\"This is a whole sentence here.\\\"\\nDo NOT repeat \\\"This is a whole sentence here.\\\" or trivial variations of it.\\nSurrounding active document context (with <<...>> marking target position):\\n\\\"\\\"\\\"\\nThis is a whole sentence here.\\n\\\"\\\"\\\"\\nReturn ONLY a JSON array of 3 genuinely different replacement strings.\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "alternatives": [
+     "crisp",
+     "direct",
+     "plain"
+    ],
+    "source": "openai",
+    "model": "gpt-4o-mini"
+   }
+  }
+ },
+ {
+  "name": "alternatives paragraph",
+  "args": {
+   "provider": "gemini",
+   "apiKey": "fixture-key-000000",
+   "targetText": "x",
+   "level": "paragraph"
+  },
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You are an editorial assistant inside Write_On. Study the surrounding prose and section context carefully (where <<...>> marks the target inside its sentence and neighboring paragraphs). Provide distinct paragraph-level rewrites that vary cadence, opening, or structure while advancing the same section. Every suggestion MUST be genuinely different from the current text and every existing option listed. NEVER repeat or echo the current word/phrase (even with changed capitalization, punctuation, quotes, or wrapper labels such as \\\"(alt)\\\" or \\\"Take:\\\"), and never include duplicates. Return ONLY a JSON array of 3 distinct strings matching how they should read in place.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Level: paragraph\\nCurrent target to replace: \\\"x\\\"\\nDo NOT repeat \\\"x\\\" or trivial variations of it.\\nSurrounding active document context (with <<...>> marking target position):\\n\\\"\\\"\\\"\\nx\\n\\\"\\\"\\\"\\nReturn ONLY a JSON array of 3 genuinely different replacement strings.\"}]}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "alternatives": [
+     "crisp",
+     "direct",
+     "plain"
+    ],
+    "source": "gemini",
+    "model": "gemini-2.5-flash"
+   }
+  }
+ },
+ {
+  "name": "alternatives phrase",
+  "args": {
+   "provider": "ollama",
+   "targetText": "quite clear",
+   "level": "phrase",
+   "baseUrl": "http://box:11434"
+  },
+  "sent": [
+   {
+    "url": "http://box:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"You are an editorial assistant inside Write_On. Study the surrounding prose and section context carefully (where <<...>> marks the target inside its sentence and neighboring paragraphs). Provide tight, natural phrase replacements that drop cleanly into the <<...>> slot. Every suggestion MUST be genuinely different from the current text and every existing option listed. NEVER repeat or echo the current word/phrase (even with changed capitalization, punctuation, quotes, or wrapper labels such as \\\"(alt)\\\" or \\\"Take:\\\"), and never include duplicates. Return ONLY a JSON array of 3 distinct strings matching how they should read in place.\"},{\"role\":\"user\",\"content\":\"Level: phrase\\nCurrent target to replace: \\\"quite clear\\\"\\nDo NOT repeat \\\"quite clear\\\" or trivial variations of it.\\nSurrounding active document context (with <<...>> marking target position):\\n\\\"\\\"\\\"\\nquite clear\\n\\\"\\\"\\\"\\nReturn ONLY a JSON array of 3 genuinely different replacement strings.\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "alternatives": [
+     "crisp",
+     "direct",
+     "plain"
+    ],
+    "source": "ollama",
+    "model": "llama3.2"
+   }
+  }
+ },
+ {
+  "name": "alternatives azure",
+  "args": {
+   "provider": "azure",
+   "apiKey": "fixture-key-000000",
+   "model": "my-gpt",
+   "azure": {
+    "endpoint": "https://fixture.openai.azure.com",
+    "apiVersion": "2024-10-21"
+   },
+   "targetText": "clear"
+  },
+  "sent": [
+   {
+    "url": "https://fixture.openai.azure.com/openai/deployments/my-gpt/chat/completions?api-version=2024-10-21",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "api-key": "fixture-key-000000"
+     },
+     "body": "{\"model\":\"my-gpt\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"You are an editorial assistant inside Write_On. Study the surrounding prose and section context carefully (where <<...>> marks the target inside its sentence and neighboring paragraphs). Provide drop-in replacement words (or tight 1-2 word equivalents) that fit the grammar, tense, part of speech, and tone at the <<...>> position. Every suggestion MUST be genuinely different from the current text and every existing option listed. NEVER repeat or echo the current word/phrase (even with changed capitalization, punctuation, quotes, or wrapper labels such as \\\"(alt)\\\" or \\\"Take:\\\"), and never include duplicates. Return ONLY a JSON array of 3 distinct strings matching how they should read in place.\"},{\"role\":\"user\",\"content\":\"Level: word\\nCurrent target to replace: \\\"clear\\\"\\nDo NOT repeat \\\"clear\\\" or trivial variations of it.\\nSurrounding active document context (with <<...>> marking target position):\\n\\\"\\\"\\\"\\nclear\\n\\\"\\\"\\\"\\nReturn ONLY a JSON array of 3 genuinely different replacement strings.\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "alternatives": [
+     "crisp",
+     "direct",
+     "plain"
+    ],
+    "source": "azure",
+    "model": "my-gpt"
+   }
+  }
+ },
+ {
+  "name": "alternatives offline",
+  "args": {
+   "provider": "none",
+   "targetText": "clear",
+   "surroundingText": "Keep it clear."
+  },
+  "sent": [],
+  "out": {
+   "value": {
+    "alternatives": [
+     "crisp",
+     "plain",
+     "unmistakable"
+    ],
+    "source": "offline"
+   }
+  }
+ },
+ {
+  "name": "alternatives no key",
+  "args": {
+   "provider": "openai",
+   "targetText": "big"
+  },
+  "sent": [],
+  "out": {
+   "value": {
+    "alternatives": [
+     "sweeping",
+     "substantial",
+     "weighty"
+    ],
+    "source": "offline"
+   }
+  }
+ },
+ {
+  "name": "alternatives azure unset",
+  "args": {
+   "provider": "azure",
+   "apiKey": "fixture-key-000000",
+   "model": "",
+   "azure": {},
+   "targetText": "big"
+  },
+  "sent": [],
+  "out": {
+   "error": "Azure OpenAI needs your resource’s endpoint, like https://your-resource.openai.azure.com, in Settings, AI."
+  }
+ },
+ {
+  "name": "alternatives no params",
+  "args": null,
+  "sent": [],
+  "out": {
+   "value": {
+    "alternatives": [],
+    "source": "offline"
+   }
+  }
+ },
+ {
+  "name": "trims",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"You are an editor inside Write_On Lab. Identify specific substrings in the active prose to trim or tighten by roughly 35%. Return ONLY a JSON array of objects: [{\\\"blockId\\\":\\\"...\\\",\\\"phrase\\\":\\\"exact substring\\\",\\\"replacement\\\":\\\"\\\",\\\"reason\\\":\\\"short reason\\\"}].\"},{\"role\":\"user\",\"content\":\"Active blocks:\\n\\n[b0] A title worth keeping\\n\\n[b1] First paragraph is plain and short.\\n\\n[b2] The second one has a and a word to change, clear as day.\\n\\n[b5] Third paragraph *has* **marks** and [a link](https://example.com).\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "proposals": [
+     {
+      "blockId": "b2",
+      "phrase": "to change",
+      "rawMatch": "to change",
+      "replacement": "",
+      "wordsSaved": 2,
+      "reason": "tighten"
+     },
+     {
+      "blockId": "b4",
+      "phrase": "has marks",
+      "rawMatch": "has marks",
+      "replacement": "marks",
+      "wordsSaved": 1,
+      "reason": "AI tighten"
+     }
+    ],
+    "source": "openai",
+    "model": "gpt-4o-mini"
+   }
+  }
+ },
+ {
+  "name": "trims default percent",
+  "args": null,
+  "sent": [
+   {
+    "url": "http://localhost:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"You are an editor inside Write_On Lab. Identify specific substrings in the active prose to trim or tighten by roughly 20%. Return ONLY a JSON array of objects: [{\\\"blockId\\\":\\\"...\\\",\\\"phrase\\\":\\\"exact substring\\\",\\\"replacement\\\":\\\"\\\",\\\"reason\\\":\\\"short reason\\\"}].\"},{\"role\":\"user\",\"content\":\"Active blocks:\\n\\n[b0] A title worth keeping\\n\\n[b1] First paragraph is plain and short.\\n\\n[b2] The second one has a and a word to change, clear as day.\\n\\n[b5] Third paragraph *has* **marks** and [a link](https://example.com).\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "proposals": [],
+    "source": "ollama",
+    "model": "llama3.2"
+   }
+  }
+ },
+ {
+  "name": "trims offline",
+  "args": null,
+  "sent": [],
+  "out": {
+   "value": {
+    "proposals": [],
+    "source": "offline"
+   }
+  }
+ },
+ {
+  "name": "trims no params",
+  "args": null,
+  "sent": [],
+  "out": {
+   "value": {
+    "proposals": [],
+    "source": "offline"
+   }
+  }
+ },
+ {
+  "name": "text anthropic",
+  "args": {
+   "provider": "anthropic",
+   "apiKey": "fixture-key-000000",
+   "model": "opus",
+   "maxTokens": 600
+  },
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-opus-4-6\",\"max_tokens\":600,\"system\":\"SYS\",\"messages\":[{\"role\":\"user\",\"content\":\"USR\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": "[\"crisp\", \"direct\", \"plain\"]"
+  }
+ },
+ {
+  "name": "reply anthropic",
+  "args": {
+   "provider": "anthropic",
+   "apiKey": "fixture-key-000000",
+   "model": "opus",
+   "maxTokens": 600
+  },
+  "sent": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "fixture-key-000000",
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+     },
+     "body": "{\"model\":\"claude-opus-4-6\",\"max_tokens\":600,\"system\":\"SYS\",\"messages\":[{\"role\":\"user\",\"content\":\"USR\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "text": "[\"crisp\", \"direct\", \"plain\"]",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "text gemini",
+  "args": {
+   "provider": "gemini",
+   "apiKey": "fixture-key-000000"
+  },
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"SYS\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"USR\"}]}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": "[\"crisp\", \"direct\", \"plain\"]"
+  }
+ },
+ {
+  "name": "reply gemini",
+  "args": {
+   "provider": "gemini",
+   "apiKey": "fixture-key-000000"
+  },
+  "sent": [
+   {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"SYS\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"USR\"}]}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "text": "[\"crisp\", \"direct\", \"plain\"]",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "text none",
+  "args": {
+   "provider": "none"
+  },
+  "sent": [],
+  "out": {
+   "value": ""
+  }
+ },
+ {
+  "name": "reply none",
+  "args": {
+   "provider": "none"
+  },
+  "sent": [],
+  "out": {
+   "value": {
+    "text": "",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "text no key",
+  "args": {
+   "provider": "anthropic"
+  },
+  "sent": [],
+  "out": {
+   "value": ""
+  }
+ },
+ {
+  "name": "reply no key",
+  "args": {
+   "provider": "anthropic"
+  },
+  "sent": [],
+  "out": {
+   "value": {
+    "text": "",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "text ollama",
+  "args": {
+   "provider": "ollama",
+   "baseUrl": "http://box:11434/"
+  },
+  "sent": [
+   {
+    "url": "http://box:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"SYS\"},{\"role\":\"user\",\"content\":\"USR\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": "[\"crisp\", \"direct\", \"plain\"]"
+  }
+ },
+ {
+  "name": "reply ollama",
+  "args": {
+   "provider": "ollama",
+   "baseUrl": "http://box:11434/"
+  },
+  "sent": [
+   {
+    "url": "http://box:11434/api/chat",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "{\"model\":\"llama3.2\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"SYS\"},{\"role\":\"user\",\"content\":\"USR\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "text": "[\"crisp\", \"direct\", \"plain\"]",
+    "cutOff": true
+   }
+  }
+ },
+ {
+  "name": "text azure unset",
+  "args": {
+   "provider": "azure",
+   "apiKey": "fixture-key-000000",
+   "azure": {}
+  },
+  "sent": [],
+  "out": {
+   "error": "Azure OpenAI needs your resource’s endpoint, like https://your-resource.openai.azure.com, in Settings, AI."
+  }
+ },
+ {
+  "name": "reply azure unset",
+  "args": {
+   "provider": "azure",
+   "apiKey": "fixture-key-000000",
+   "azure": {}
+  },
+  "sent": [],
+  "out": {
+   "error": "Azure OpenAI needs your resource’s endpoint, like https://your-resource.openai.azure.com, in Settings, AI."
+  }
+ },
+ {
+  "name": "reply no params",
+  "args": null,
+  "sent": [],
+  "out": {
+   "value": {
+    "text": "",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "reply null content",
+  "args": null,
+  "sent": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "text": "",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "llm",
+  "args": "[\"a\", \"b\"]",
+  "out": [
+   "a",
+   "b"
+  ]
+ },
+ {
+  "name": "llm",
+  "args": "```json\n[\"fenced\"]\n```",
+  "out": [
+   "fenced"
+  ]
+ },
+ {
+  "name": "llm",
+  "args": "```\n[\"bare fence\"]\n```",
+  "out": [
+   "bare fence"
+  ]
+ },
+ {
+  "name": "llm",
+  "args": "Here you go: [\"x\", \"y\"] enjoy",
+  "out": [
+   "x",
+   "y"
+  ]
+ },
+ {
+  "name": "llm",
+  "args": "Sure, here are options:\n- one\n- \"two\"\n3. three\n[\n]",
+  "out": []
+ },
+ {
+  "name": "llm",
+  "args": "{\"not\":\"array\"}",
+  "out": [
+   "{\"not\":\"array\"}"
+  ]
+ },
+ {
+  "name": "llm",
+  "args": "",
+  "out": []
+ },
+ {
+  "name": "llm",
+  "args": null,
+  "out": []
+ },
+ {
+  "name": "llm",
+  "args": "Here are suggestions:\n1) a\n2) b",
+  "out": [
+   "a",
+   "b"
+  ]
+ },
+ {
+  "name": "llm",
+  "args": "Alternatives:\n* item 0\n* item 1\n* item 2\n* item 3\n* item 4\n* item 5\n* item 6\n* item 7\n* item 8\n* item 9\n* item 10\n* item 11\n* item 12\n* item 13",
+  "out": [
+   "item 0",
+   "item 1",
+   "item 2",
+   "item 3",
+   "item 4",
+   "item 5",
+   "item 6",
+   "item 7",
+   "item 8",
+   "item 9"
+  ]
+ },
+ {
+  "name": "llm",
+  "args": "oops [not json",
+  "out": [
+   "oops [not json"
+  ]
+ },
+ {
+  "name": "ai via electron",
+  "sent": [
+   {
+    "bridge": "aiRequest",
+    "url": "https://api.openai.com/v1/chat/completions",
+    "payload": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gpt-4o-mini",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "ai via fetch",
+  "sent": [
+   {
+    "fetch": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "parsedJson": {
+     "choices": [
+      {
+       "message": {
+        "content": "[\"crisp\", \"direct\", \"plain\"]"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
+    "usedModel": "gpt-4o-mini",
+    "cutOff": false
+   }
+  }
+ },
+ {
+  "name": "ai via fetch, no window",
+  "sent": [
+   {
+    "fetch": "https://api.openai.com/v1/chat/completions",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer fixture-key-000000"
+     },
+     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
+    }
+   }
+  ],
+  "out": {
+   "error": "AI provider error (429): slow down"
+  }
+ },
+ {
+  "name": "ai models via fetch",
+  "sent": [
+   {
+    "fetch": "http://localhost:11434/api/tags",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "value": [
+    {
+     "id": "llama3.2",
+     "label": "llama3.2"
+    },
+    {
+     "id": "qwen3",
+     "label": "qwen3"
+    }
+   ]
+  }
+ },
+ {
+  "name": "http custom",
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 201,
+    "text": "42",
+    "headers": {
+     "x-a": "v"
+    }
+   }
+  },
+  "sent": [
+   {
+    "url": "https://blog.example/ghost/api/admin/site/",
+    "options": {
+     "method": "POST",
+     "headers": {
+      "A": "1"
+     },
+     "body": "b",
+     "bodyBytes": [
+      0,
+      1,
+      2,
+      250,
+      255
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "http custom empty",
+  "out": {
+   "value": {
+    "ok": false,
+    "status": 0,
+    "text": "",
+    "headers": {}
+   }
+  }
+ },
+ {
+  "name": "http custom object headers",
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "",
+    "headers": {
+     "content-type": "x",
+     "n": "5"
+    }
+   }
+  }
+ },
+ {
+  "name": "http electronAPI bytes",
+  "sent": [
+   {
+    "bridge": "electronAPI",
+    "url": "https://api.linkedin.com/rest/images",
+    "payload": {
+     "method": "PUT",
+     "headers": {
+      "Content-Type": "image/png"
+     },
+     "bodyBase64": "AAEC+v8="
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "fine",
+    "headers": {
+     "x-writeon": "y"
+    }
+   }
+  }
+ },
+ {
+  "name": "http electronAPI text, no reply",
+  "sent": [
+   {
+    "bridge": "electronAPI",
+    "url": "https://blog.example/x",
+    "payload": {
+     "method": "GET",
+     "headers": {},
+     "body": "{\"a\":1}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": false,
+    "status": 0,
+    "text": "",
+    "headers": {}
+   }
+  }
+ },
+ {
+  "name": "http scriptableAPI bytes",
+  "sent": [
+   {
+    "bridge": "scriptableAPI",
+    "url": "https://api.linkedin.com/rest/images",
+    "payload": {
+     "method": "PUT",
+     "headers": {
+      "Content-Type": "image/png"
+     },
+     "bodyBase64": "AAEC+v8="
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "fine",
+    "headers": {
+     "x-writeon": "y"
+    }
+   }
+  }
+ },
+ {
+  "name": "http scriptableAPI text, no reply",
+  "sent": [
+   {
+    "bridge": "scriptableAPI",
+    "url": "https://blog.example/x",
+    "payload": {
+     "method": "GET",
+     "headers": {},
+     "body": "{\"a\":1}"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": false,
+    "status": 0,
+    "text": "",
+    "headers": {}
+   }
+  }
+ },
+ {
+  "name": "http fetch proxy 0",
+  "sent": [
+   {
+    "fetch": "http://localhost:8787/https://blog.example/a?b=c d",
+    "options": {
+     "method": "POST",
+     "headers": {},
+     "body": "text"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "ok",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   }
+  }
+ },
+ {
+  "name": "http fetch proxy 1",
+  "sent": [
+   {
+    "fetch": "https://relay.example/?url=https%3A%2F%2Fblog.example%2Fa%3Fb%3Dc%20d",
+    "options": {
+     "method": "POST",
+     "headers": {},
+     "body": "text"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "ok",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   }
+  }
+ },
+ {
+  "name": "http fetch proxy 2",
+  "sent": [
+   {
+    "fetch": "https://relay.example/fetch=https%3A%2F%2Fblog.example%2Fa%3Fb%3Dc%20d",
+    "options": {
+     "method": "POST",
+     "headers": {},
+     "body": "text"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "ok",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   }
+  }
+ },
+ {
+  "name": "http fetch proxy 3",
+  "sent": [
+   {
+    "fetch": "https://relay.example/go/https%3A%2F%2Fblog.example%2Fa%3Fb%3Dc%20d/now",
+    "options": {
+     "method": "POST",
+     "headers": {},
+     "body": "text"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "ok",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   }
+  }
+ },
+ {
+  "name": "http fetch proxy 4",
+  "sent": [
+   {
+    "fetch": "https://blog.example/a?b=c d",
+    "options": {
+     "method": "POST",
+     "headers": {},
+     "body": "text"
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "ok",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   }
+  }
+ },
+ {
+  "name": "http fetch bytes",
+  "sent": [
+   {
+    "fetch": "https://blog.example/img",
+    "options": {
+     "method": "POST",
+     "headers": {},
+     "body": {
+      "bytes": [
+       0,
+       1,
+       2,
+       250,
+       255
+      ]
+     }
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "ok",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   }
+  }
+ },
+ {
+  "name": "http fetch no body",
+  "sent": [
+   {
+    "fetch": "https://blog.example/get",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "ok",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   }
+  }
+ },
+ {
+  "name": "http relay 0",
+  "sent": [
+   {
+    "fetch": "https://blog.example/ghost/api/admin/site/",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   },
+   {
+    "fetch": "/__writeon_proxy?url=https%3A%2F%2Fblog.example%2Fghost%2Fapi%2Fadmin%2Fsite%2F",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "{\"relayed\":true}",
+    "headers": {
+     "x-writeon-proxy": "1"
+    }
+   }
+  }
+ },
+ {
+  "name": "http relay 1",
+  "sent": [
+   {
+    "fetch": "https://blog.example/ghost/api/admin/site/",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   },
+   {
+    "fetch": "/__writeon_proxy?url=https%3A%2F%2Fblog.example%2Fghost%2Fapi%2Fadmin%2Fsite%2F",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   }
+  ],
+  "out": {
+   "value": {
+    "ok": true,
+    "status": 200,
+    "text": "{\"relayed\":true}",
+    "headers": {
+     "x-writeon-proxy": "1"
+    }
+   }
+  }
+ },
+ {
+  "name": "http relay 2",
+  "sent": [
+   {
+    "fetch": "https://blog.example/ghost/api/admin/site/",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   },
+   {
+    "fetch": "/__writeon_proxy?url=https%3A%2F%2Fblog.example%2Fghost%2Fapi%2Fadmin%2Fsite%2F",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Failed to fetch (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)",
+   "cors": true
+  }
+ },
+ {
+  "name": "http relay 3",
+  "sent": [
+   {
+    "fetch": "https://blog.example/ghost/api/admin/site/",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Failed to fetch — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run \"python -m http.server 8765\"), use Write_On.exe, or enable Origin: null on your blog (see “Ghost refuses this page? How to allow it” below).",
+   "cors": true
+  }
+ },
+ {
+  "name": "http relay 4",
+  "sent": [
+   {
+    "fetch": "https://blog.example/ghost/api/admin/site/",
+    "options": {
+     "method": "GET",
+     "headers": {
+      "Authorization": "Ghost t"
+     }
+    }
+   }
+  ],
+  "out": {
+   "error": "Failed to fetch (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)",
+   "cors": true
+  }
+ },
+ {
+  "name": "http no location, error without message",
+  "sent": [
+   {
+    "fetch": "https://blog.example/x",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "error": "Network request blocked (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)",
+   "cors": true
+  }
+ },
+ {
+  "name": "http proxy set, no relay",
+  "sent": [
+   {
+    "fetch": "http://localhost:8787/https://blog.example/x",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "error": "Failed to fetch (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)",
+   "cors": true
+  }
+ },
+ {
+  "name": "http relay throws",
+  "sent": [
+   {
+    "fetch": "https://blog.example/x",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   },
+   {
+    "fetch": "/__writeon_proxy?url=https%3A%2F%2Fblog.example%2Fx",
+    "options": {
+     "method": "GET",
+     "headers": {}
+    }
+   }
+  ],
+  "out": {
+   "error": "Failed to fetch (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)",
+   "cors": true
+  }
+ }
+]
