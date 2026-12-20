@@ -8,6 +8,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Notes = require('../src/notes.js');
 var Core = require('../src/core.js');
+var Docx = require('../src/docx.js');
 var Publish = require('../src/publishing.js');
 
 var OLDER_FILE = [
@@ -236,9 +237,9 @@ test('Word export turns notes into real footnotes, and leaves a draft without no
   assert.match(xml, /<w:footnote w:id="2"><w:p>.*<w:footnoteRef\/>.*<r>m<\/r><\/w:p><\/w:footnote>/);
 
   function zipText(bytes) { return Buffer.from(bytes).toString('latin1'); }
-  var plain = zipText(Core.exportDocxBytes(Core.parseWorkingMarkdown('# T\n\nWords.')));
+  var plain = zipText(Docx.exportDocxBytes(Core.parseWorkingMarkdown('# T\n\nWords.')));
   assert.equal(plain.indexOf('footnotes'), -1);
-  var noted = zipText(Core.exportDocxBytes(Core.parseWorkingMarkdown('# T\n\nWords^[A note.] here.\n\n- item[m]{.marginnote}')));
+  var noted = zipText(Docx.exportDocxBytes(Core.parseWorkingMarkdown('# T\n\nWords^[A note.] here.\n\n- item[m]{.marginnote}')));
   assert.match(noted, /word\/footnotes\.xml/);
   assert.match(noted, /<w:footnoteReference w:id="1"\/>/);
   assert.match(noted, /<w:footnoteReference w:id="2"\/>/);

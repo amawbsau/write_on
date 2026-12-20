@@ -8,6 +8,7 @@ var path = require('node:path');
 var execFileSync = require('node:child_process').execFileSync;
 
 var Core = require('../src/core.js');
+var Docx = require('../src/docx.js');
 var Guides = require('../src/style-guides.js');
 var Lab = require('../src/lab.js');
 var Publish = require('../src/publishing.js');
@@ -172,7 +173,7 @@ test('Genuine OOXML Microsoft Word (.docx) export passes ZIP CRC & XML validatio
   ].join('\n');
 
   var doc = Core.parseWorkingMarkdown(md);
-  var bytes = Core.exportDocxBytes(doc);
+  var bytes = Docx.exportDocxBytes(doc);
   assert.ok(bytes instanceof Uint8Array);
   assert.equal(bytes[0], 0x50); // P
   assert.equal(bytes[1], 0x4b); // K
@@ -949,7 +950,7 @@ test('Smart Typography, offline KaTeX math, inline images round-trip, DOCX & TeX
   assert.ok(!texOut.includes('\\$a^2'));
   assert.ok(!texOut.includes('PRIVATE_GHOST') && !texOut.includes('PRIVATE_OVERFLOW'));
 
-  var docxBytes = Core.exportDocxBytes(doc);
+  var docxBytes = Docx.exportDocxBytes(doc);
   var docxText = Buffer.from(docxBytes).toString('latin1');
   assert.ok(docxText.includes('word/media/image1.png'), 'DOCX must embed inline image binary');
   assert.ok(docxText.includes('<wp:inline') && docxText.includes('Cambria Math'));
