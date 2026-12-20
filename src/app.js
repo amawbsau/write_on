@@ -214,6 +214,7 @@
     walkthroughLabel: '',
     earState: { active: false, playing: false, speed: 1.0, cues: [], currentIndex: 0, stumbles: [], timerId: null },
     timelapsePreviewBlocks: null,
+    timelapseDocId: null,
     // Compare with an earlier snapshot (writing help item 8, ADR 0009): each draft's archive of
     // older snapshots as read (a promise), one archive write at a time, the storage warnings
     // given this session, the drafts with a Start of session snapshot, and whether Compare is on.
@@ -564,7 +565,7 @@
     }
     var payload;
     try {
-      payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
+      payload = withLiveBlocks(function () { return JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs }); });
     } catch (err) {
       state.saveFailed = true;
       showSave('failed', 'Save failed — click to retry', 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.');
@@ -12137,6 +12138,7 @@
     if (!doc) return false;
     recordHistorySnapshot('Current milestone');
     state.timelapsePreviewBlocks = JSON.parse(JSON.stringify(doc.blocks));
+    state.timelapseDocId = doc.id;
     state.timelapseSnapshots = allSnapshotsOf(doc, []);
     el('timelapseBar').classList.remove('wo-hidden');
     showTimelapseSnapshots(null);
@@ -12164,7 +12166,7 @@
 
   function previewTimelapseAt(index) {
     var doc = activeDoc();
-    if (!doc || !state.timelapsePreviewBlocks) return false;
+    if (!doc || !state.timelapsePreviewBlocks || doc.id !== state.timelapseDocId) return false;
     var snaps = state.timelapseSnapshots;
     if (!snaps.length) return false;
     var idx = Math.max(0, Math.min(Number(index) || 0, snaps.length - 1));
@@ -12288,11 +12290,23 @@
     el('timelapseNameForm').classList.add('wo-hidden');
   }
 
+  /** The draft the Time-Lapse bar is previewing: its live blocks are kept apart while a snapshot is shown. */
+  function previewedDoc() {
+    return state.timelapsePreviewBlocks ? draftById(state.timelapseDocId) : null;
+  }
+
+  /** Runs `fn` with the previewed draft holding its live blocks, so a save or a sync never sees the snapshot. */
+  function withLiveBlocks(fn) {
+    var doc = previewedDoc();
+    if (!doc) return fn();
+    var shown = doc.blocks;
+    doc.blocks = state.timelapsePreviewBlocks;
+    try { return fn(); } finally { doc.blocks = shown; }
+  }
+
   function closeTimelapse() {
-    var doc = activeDoc();
-    if (doc && state.timelapsePreviewBlocks) {
-      doc.blocks = state.timelapsePreviewBlocks;
-    }
+    var doc = previewedDoc();
+    if (doc) doc.blocks = state.timelapsePreviewBlocks;
     state.timelapsePreviewBlocks = null;
     hideTimelapseBar();
     renderPageBlocks();
@@ -12361,6 +12375,7 @@
   }
 
   function switchDraft(docId) {
+    closeTimelapse(); // the snapshot on show goes back to its own draft first
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;
     state.trimProposals = [];
@@ -18314,9 +18329,11 @@
   }
 
   function syncItems() {
-    return state.docs.map(function (doc) {
-      var sent = syncBody(doc);
-      return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) };
+    return withLiveBlocks(function () {
+      return state.docs.map(function (doc) {
+        var sent = syncBody(doc);
+        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) };
+      });
     });
   }
 
@@ -19068,6 +19085,7 @@
     if (!Object.keys(out.days).length || text === logSync.sent) return Promise.resolve();
     return LogSync.save(account.api, device, out).then(function (r) {
       if (r.ok) logSync.sent = text;
+      return r;
     });
   }
 
@@ -19082,9 +19100,10 @@
   function syncWritingLog(user, run) {
     var device = deviceId();
     var map = LogSync.mapOf(Sync.book(syncBooks(), user.id));
-    return sendWritingLog(device, map).then(function () {
-      return LogSync.read(account.api);
+    return sendWritingLog(device, map).then(function (sent) {
+      return sent && sent.signedOut ? sent : LogSync.read(account.api);
     }).then(function (r) {
+      if (r.signedOut && account.user === user) { serverSignedOut(); return run; }
       if (r.ok && account.user === user) takeOtherLogs(r.devices, device, map);
       return run;
     });
