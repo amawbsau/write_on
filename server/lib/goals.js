@@ -96,4 +96,4 @@ function createGoals(options) {
   };
 }
 
-module.exports = { createGoals: createGoals, FIELDS: FIELDS };
+module.exports = { createGoals: createGoals, FIELDS: FIELDS, MAX_GOAL: MAX_GOAL };

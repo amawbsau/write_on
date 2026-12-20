@@ -19,6 +19,10 @@
 // index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has
 // (server/README.md, "Published pages").
 
+var Drafts = require('../../server/lib/drafts.js'); // the rules the fake repeats are the server's own
+var AiChoice = require('../../server/lib/ai-choice.js');
+var AiKeys = require('../../server/lib/ai-keys.js');
+
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
 }
@@ -107,14 +111,14 @@ function fakeServer(user) {
     'GET /api/settings/history': function () { return [200, { retentionDays: s.retentionDays }]; },
     'PUT /api/settings/history': function (body) {
       var days = body.retentionDays;
-      if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 36500)) return [400, { error: 'bad_retention' }];
+      if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= Drafts.RETENTION_MAX_DAYS)) return [400, { error: 'bad_retention' }];
       s.retentionDays = days;
       return [200, { retentionDays: days }];
     },
     'GET /api/settings/ai': function () { return [200, Object.assign({}, s.aiChoice)]; },
     'PUT /api/settings/ai': function (body) {
       if (Object.keys(body).some(function (f) { return ['provider', 'model', 'endpoint', 'apiVersion'].indexOf(f) === -1; })) return [400, { error: 'bad_choice' }];
-      if (['none', 'anthropic', 'gemini', 'openai', 'azure'].indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
+      if (AiChoice.PROVIDERS.indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
       if (typeof body.model !== 'string' || body.model.length > 200) return [400, { error: 'bad_model' }];
       s.aiChoice = { provider: body.provider, model: body.model, endpoint: body.endpoint || '', apiVersion: body.apiVersion || '', updatedAt: s.clock };
       return [200, Object.assign({}, s.aiChoice)];
@@ -146,7 +150,7 @@ function fakeServer(user) {
       return [200, { keys: Object.keys(s.aiKeys).sort().map(function (p) { return { provider: p, savedAt: s.aiKeys[p].savedAt }; }) }];
     },
     'PUT /api/ai-keys': function (body) {
-      if (['anthropic', 'azure', 'gemini', 'openai'].indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
+      if (AiKeys.PROVIDERS.indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
       if (!/^[\x21-\x7e]{8,1000}$/.test(body.key)) return [400, { error: 'bad_key' }];
       s.aiKeys[body.provider] = { key: body.key, savedAt: s.clock };
       return [200, { key: { provider: body.provider, savedAt: s.clock } }];

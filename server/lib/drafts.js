@@ -192,4 +192,4 @@ function createDrafts(options) {
   };
 }
 
-module.exports = { createDrafts: createDrafts, BODY_MAX: TEXT_MAX + META_MAX + MiB };
+module.exports = { createDrafts: createDrafts, RETENTION_MAX_DAYS: RETENTION_MAX_DAYS, BODY_MAX: TEXT_MAX + META_MAX + MiB };
