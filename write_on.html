@@ -1079,18 +1079,6 @@ button {
   min-width: 285px;
 }
 
-.wo-menu-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--wo-ink-muted);
-  border-bottom: 1px solid var(--wo-border);
-  margin-bottom: 4px;
-}
-
 .wo-menu-section-label {
   padding: 4px 10px;
   font-size: 11px;
@@ -1098,11 +1086,6 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--wo-ink-soft);
-}
-
-.wo-menu-list {
-  max-height: 260px;
-  overflow-y: auto;
 }
 
 .wo-draft-row {
@@ -2001,26 +1984,6 @@ html[data-theme="jason-midnight"] .wo-gutter-btn.has-alts {
   text-decoration-color: rgba(110, 106, 99, 0.55);
   text-decoration-color: var(--wo-grammar-line, rgba(110, 106, 99, 0.55));
   text-decoration-thickness: 1.5px;
-}
-
-html[data-theme="dark"] *::spelling-error {
-  text-decoration-color: rgba(226, 107, 91, 0.58);
-  background-color: rgba(226, 107, 91, 0.065);
-}
-
-html[data-theme="gwilym-light"] *::spelling-error {
-  text-decoration-color: rgba(164, 74, 63, 0.52);
-  background-color: rgba(164, 74, 63, 0.04);
-}
-
-html[data-theme="gwilym-dark"] *::spelling-error {
-  text-decoration-color: rgba(218, 128, 124, 0.56);
-  background-color: rgba(218, 128, 124, 0.065);
-}
-
-html[data-theme="jason-midnight"] *::spelling-error {
-  text-decoration-color: rgba(228, 123, 120, 0.60);
-  background-color: rgba(228, 123, 120, 0.075);
 }
 
 html .wo-block.is-ghosted .wo-editable::spelling-error,
@@ -3026,28 +2989,6 @@ input[type="checkbox"] {
   margin-bottom: 8px;
 }
 
-.wo-alt-stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.wo-alt-counter {
-  display: inline-block;
-  font-size: 11.5px;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  flex-shrink: 0;
-  color: var(--wo-accent);
-  background: var(--wo-accent-wash);
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
 .wo-alt-options {
   display: flex;
   flex-direction: column;
@@ -3502,20 +3443,6 @@ input[type="checkbox"] {
   font-size: 12px;
   color: var(--wo-ink-muted);
   line-height: 1.45;
-}
-
-/*
- * Settings' muted words in Midnight blue (L1, issue #21): its muted and soft inks are 3.83:1 on
- * the card, so inside Settings they are lightened to pass 4.5:1 on the card, the section list and
- * a hovered section. The rest of the page keeps Midnight blue's own. The More sheet's group titles
- * take the same (slice U6): Midnight blue's own soft ink is 4.12:1 on the sheet. So do focus
- * mode's "Leave focus" words (slice U9).
- */
-html[data-theme="jason-midnight"] .wo-settings-modal,
-html[data-theme="jason-midnight"] .wo-mobile-group-label,
-html[data-theme="jason-midnight"] .wo-min-leave {
-  --wo-ink-muted: #958c96;
-  --wo-ink-soft: #958c96;
 }
 
 /* The glossary's note (issue #42, CM4) and Skim view's (CM5): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
@@ -4401,43 +4328,6 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
-}
-
-.wo-style-stat {
-  background: var(--wo-sheet);
-  border: 1px solid var(--wo-border);
-  border-radius: 6px;
-  padding: 5px 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 11px;
-}
-
-.wo-style-stat strong {
-  font-family: var(--wo-font-mono);
-  font-size: 12px;
-  color: var(--wo-ink);
-}
-
-.wo-guide-card {
-  border-left: 3px solid var(--wo-accent);
-}
-
-.wo-guide-card[data-color="red"] {
-  border-left-color: #b22d2a;
-}
-
-.wo-guide-card[data-color="navy"] {
-  border-left-color: #2b4b80;
-}
-
-.wo-guide-card[data-color="sage"] {
-  border-left-color: #346858;
-}
-
-.wo-guide-card[data-color="ochre"] {
-  border-left-color: #c86d1f;
 }
 
 .wo-craft-toggles {
@@ -6420,7 +6310,7 @@ html[data-high-contrast="on"] select:focus-visible {
   #publishModalBtn { min-height: 44px; flex-shrink: 0; }
   /* Needing the writer on a phone: the words, a 44 px target (slice U1). */
   .wo-save-status.is-needs { max-width: 104px; line-height: 44px; }
-  #accountBtn, #mobileAccountBtn { min-height: 44px; }
+  #mobileAccountBtn { min-height: 44px; }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -6922,7 +6812,7 @@ html[data-theme="jason-midnight"] .wo-min-line {
   margin: 14px 0 0 8px;
   font-size: 12px;
   line-height: 15px;
-  color: #958c96;
+  color: var(--wo-ink-soft);
 }
 
 html[data-theme="jason-midnight"] .wo-min-dock {
@@ -6984,8 +6874,6 @@ html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close {
   right: 12px;
 }
 
-html[data-theme="jason-midnight"] #altPopoverTitle,
-html[data-theme="jason-midnight"] .wo-alt-stepper,
 html[data-theme="jason-midnight"] .wo-alt-context,
 html[data-theme="jason-midnight"] .wo-alt-prov {
   display: none;
@@ -9959,7 +9847,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
 /* Midnight blue's quiet top-bar buttons (File, Tools and the rest) in the lighter muted ink that
  * Settings uses, at 6:1 rather than 3.8:1 (slice U11a). */
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn:not(.wo-btn-publish) {
-  color: #958c96;
+  color: var(--wo-ink-muted);
 }
 
 /* A paragraph's take, read or being edited, runs the row's width as U7's textarea did; Edit sits
@@ -10127,11 +10015,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   margin-right: auto;
   font-size: 12px;
   color: var(--wo-ink-soft);
-}
-
-/* Midnight blue's soft ink is under 4.5:1 on its popovers: the lighter soft ink Settings uses there (L1). */
-html[data-theme="jason-midnight"] .wo-tour-count {
-  color: #958c96;
 }
 
 .wo-tour-card .wo-btn-ghost {
