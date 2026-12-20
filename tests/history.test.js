@@ -91,12 +91,12 @@ test('rows label each version by day, time and length; the newest is the current
     { id: 'v2', createdAt: new Date(2026, 10, 2, 23, 59).getTime(), chars: 999 },
     { id: 'v1', createdAt: new Date(2025, 0, 1, 0, 0).getTime(), chars: 1000000 }
   ], now);
-  assert.deepEqual(rows.map(function (r) { return r.day; }), ['Today', 'Yesterday', '2 Nov 2026', '1 Jan 2025']);
+  assert.deepEqual(rows.map(function (r) { return r.day; }), ['Today', 'Yesterday', '2 Nov', '1 Jan 2025']);
   assert.deepEqual(rows.map(function (r) { return r.time; }), ['14:05', '09:30', '23:59', '00:00']);
   assert.deepEqual(rows.map(function (r) { return r.current; }), [true, false, false, false]);
-  assert.equal(rows[0].label, 'Today, 14:05 · 12,345 characters (current)');
-  assert.equal(rows[1].label, 'Yesterday, 09:30 · 1 character');
-  assert.equal(rows[3].label, '1 Jan 2025, 00:00 · 1,000,000 characters');
+  assert.equal(rows[0].label, 'Today at 14:05 · 12,345 characters (current)');
+  assert.equal(rows[1].label, 'Yesterday at 09:30 · 1 character');
+  assert.equal(rows[3].label, '1 Jan 2025 at 00:00 · 1,000,000 characters');
   assert.equal(rows[0].id, 'v4');
   assert.deepEqual(History.rows([], now), []);
 });

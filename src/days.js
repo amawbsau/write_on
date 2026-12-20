@@ -1,10 +1,10 @@
 /*
  * Write_On days
  * A day is one concept: the author's local calendar day. Its key (YYYY-MM-DD), day arithmetic that
- * a clock change never moves, the month names the app words dates with, and the four ways the app
- * says "when" today (a draft's edit, the save line, a snapshot, a history version). The wordings
- * are kept as they were; unifying them is a design slice of its own (stream #187, days). The month
- * tables stay ours, not the platform's: ICU words September "Sept" and would move pinned strings.
+ * a clock change never moves, the month names the app words dates with, and the one way the app
+ * says "when" (ADR 0042, docs/GLOSSARY.md): "just now", "5 minutes ago" within the hour, then the
+ * moment, "today at 09:05", "yesterday at 21:20", "12 Dec at 21:20", "30 Dec 2025 at 09:00". The
+ * month tables stay ours, not the platform's: ICU words September "Sept" and would move pinned strings.
  * Pure: the moment and "now" come as arguments.
  */
 (function (root) {
@@ -14,7 +14,6 @@
   var MONTHS_SHORT = MONTHS.map(function (name) { return name.slice(0, 3); });
   var MINUTE = 60000;
   var HOUR = 60 * MINUTE;
-  var DAY = 24 * HOUR;
 
   function pad(n) {
     return (n < 10 ? '0' : '') + n;
@@ -60,57 +59,52 @@
     return value instanceof Date ? value : new Date(value);
   }
 
-  /** A draft's last edit: "just now", "5 min ago", "3 h ago", "yesterday", "3 days ago", then its date. */
-  function agoShort(at, now) {
-    var gap = now - at;
-    if (gap < MINUTE) return 'just now';
-    if (gap < HOUR) return Math.floor(gap / MINUTE) + ' min ago';
-    if (gap < DAY) return Math.floor(gap / HOUR) + ' h ago';
-    if (gap < 2 * DAY) return 'yesterday';
-    if (gap < 7 * DAY) return Math.floor(gap / DAY) + ' days ago';
-    return dayKey(new Date(at));
+  /** The day before a date's, at noon. */
+  function dayBefore(date) {
+    return addDays(date, -1);
   }
 
-  /** The save line: "just now", "5 minutes ago", "at 21:20", "on 12 Dec at 21:20". */
-  function plain(at, now) {
+  /** A day in words: "today", "yesterday", "5 Dec", or "30 Dec 2025" when it is not this year. */
+  function dayWords(at, now) {
+    var date = new Date(at);
+    var today = new Date(now);
+    if (sameDay(date, today)) return 'today';
+    if (sameDay(date, dayBefore(today))) return 'yesterday';
+    return dateLabel(date, date.getFullYear() !== today.getFullYear());
+  }
+
+  /** A moment in words: its day, then its time, "today at 09:05", "12 Dec at 21:20". */
+  function moment(at, now) {
+    return dayWords(at, now) + ' at ' + clock(new Date(at));
+  }
+
+  /** How long ago while it is fresh, "just now", "5 minutes ago"; an hour on, the moment. */
+  function recent(at, now) {
     var gap = now - at;
     if (gap < MINUTE) return 'just now';
     if (gap < HOUR) {
       var mins = Math.floor(gap / MINUTE);
       return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
     }
-    var when = new Date(at);
-    if (sameDay(when, new Date(now))) return 'at ' + clock(when);
-    return 'on ' + dateLabel(when) + ' at ' + clock(when);
+    return moment(at, now);
   }
 
-  /** A snapshot: "today 09:05" or "5 Dec 18:30". */
-  function snapshot(at, now) {
-    var when = new Date(at);
-    return (sameDay(when, new Date(now)) ? 'today' : dateLabel(when)) + ' ' + clock(when);
-  }
-
-  /** A history version's day: "Today", "Yesterday", or "5 Dec 2026". */
-  function day(at, now) {
-    var when = new Date(at);
-    var today = new Date(now);
-    if (sameDay(when, today)) return 'Today';
-    if (sameDay(when, new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))) return 'Yesterday';
-    return dateLabel(when, true);
-  }
-
-  var STYLES = { ago: agoShort, plain: plain, snapshot: snapshot, day: day };
+  var STYLES = { moment: moment, day: dayWords };
 
   /**
-   * A moment in words, as the style says it: 'ago' (a draft's edit), 'plain' (the save line),
-   * 'snapshot', 'day' (a history version's day); any other style says the full date. `at` and `now`
-   * are milliseconds or Dates.
+   * A moment in words, the one way the app says when (ADR 0042): "just now", "5 minutes ago" within
+   * the hour, then the moment. Style 'moment' says the moment even within the hour (an entry in a
+   * series: a snapshot, a server version); 'day' says the day alone. `at` and `now` are
+   * milliseconds or Dates.
    */
   function when(at, now, style) {
-    var moment = momentOf(at).getTime();
-    var present = momentOf(now).getTime();
-    var say = STYLES[style];
-    return say ? say(moment, present) : dateLabel(new Date(moment), true);
+    var say = STYLES[style] || recent;
+    return say(momentOf(at).getTime(), momentOf(now).getTime());
+  }
+
+  /** Words that start a line or a heading: "Today at 09:05". */
+  function capitalised(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
   var WriteOnDays = {
@@ -123,7 +117,8 @@
     clock: clock,
     sameDay: sameDay,
     dateLabel: dateLabel,
-    when: when
+    when: when,
+    capitalised: capitalised
   };
 
   root.WriteOnDays = WriteOnDays;

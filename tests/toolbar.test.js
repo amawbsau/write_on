@@ -97,7 +97,7 @@ test('while all is well the save status is calm, with its words kept for screen 
 });
 
 // Slice U10 (the owner, 13 December 2026): one short line in plain time, in every theme.
-test('the save status says when, in plain time: just now, minutes ago, at a time, on a day', function () {
+test('the save status says when, in plain time: just now, minutes ago, then the day and time (ADR 0042)', function () {
   var now = new Date(2026, 11, 13, 21, 30, 0).getTime();
   var MIN = 60000;
   function said(at) {
@@ -108,10 +108,12 @@ test('the save status says when, in plain time: just now, minutes ago, at a time
   assert.equal(said(now - MIN).text, 'Saved 1 minute ago');
   assert.equal(said(now - 5 * MIN - 30000).text, 'Saved 5 minutes ago');
   assert.equal(said(now - 59 * MIN).text, 'Saved 59 minutes ago');
-  assert.equal(said(new Date(2026, 11, 13, 20, 20).getTime()).text, 'Saved at 20:20', 'an hour or more, the time');
-  assert.equal(said(new Date(2026, 11, 13, 8, 5).getTime()).text, 'Saved at 08:05');
-  assert.equal(said(new Date(2026, 11, 12, 21, 20).getTime()).text, 'Saved on 12 Dec at 21:20', 'another day, its date');
-  assert.equal(said(new Date(2026, 0, 3, 9, 0).getTime()).text, 'Saved on 3 Jan at 09:00');
+  assert.equal(said(new Date(2026, 11, 13, 20, 20).getTime()).text, 'Saved today at 20:20', 'an hour or more, the time');
+  assert.equal(said(new Date(2026, 11, 13, 8, 5).getTime()).text, 'Saved today at 08:05');
+  assert.equal(said(new Date(2026, 11, 12, 21, 20).getTime()).text, 'Saved yesterday at 21:20', 'the day before');
+  assert.equal(said(new Date(2026, 11, 10, 21, 20).getTime()).text, 'Saved 10 Dec at 21:20', 'another day, its date');
+  assert.equal(said(new Date(2026, 0, 3, 9, 0).getTime()).text, 'Saved 3 Jan at 09:00');
+  assert.equal(said(new Date(2025, 11, 30, 9, 0).getTime()).text, 'Saved 30 Dec 2025 at 09:00', 'another year names it');
   assert.equal(said(now + 5 * MIN).text, 'Saved just now', 'a clock that ran ahead');
   assert.deepEqual(said(now - 5 * MIN).detail, ['Saved 5 minutes ago'], 'the popout says the same one line');
   assert.equal(Toolbar.saveStatus({ state: 'saved', text: 'Saved locally', title: '' }, null, now).text, 'Saved', 'no time known: just saved');

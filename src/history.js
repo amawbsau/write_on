@@ -68,8 +68,9 @@
     return api.put('/api/settings/history', { retentionDays: days }).then(expect('retentionDays'));
   }
 
+  /** A version's day, starting its line (ADR 0042): "Today", "Yesterday", "2 Nov", "1 Jan 2025". */
   function dayLabel(at, now) {
-    return Days.when(at, now, 'day');
+    return Days.capitalised(Days.when(at, now, 'day'));
   }
 
   function grouped(n) {
@@ -82,7 +83,7 @@
       var at = new Date(v.createdAt);
       var row = { id: v.id, day: dayLabel(at, now), time: Days.clock(at), current: i === 0 };
       var length = grouped(v.chars) + (v.chars === 1 ? ' character' : ' characters');
-      row.label = row.day + ', ' + row.time + ' · ' + length + (row.current ? ' (current)' : '');
+      row.label = row.day + ' at ' + row.time + ' · ' + length + (row.current ? ' (current)' : '');
       return row;
     });
   }

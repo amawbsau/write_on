@@ -1,8 +1,9 @@
 'use strict';
 
 // Calendar days and "when, in words" (src/days.js): the local-day key, day arithmetic, the month
-// tables and the four wordings the app has for a moment (stream #187, days). The wordings are
-// today's, kept exactly; unifying them is a design slice of its own.
+// tables and the one way the app says when (ADR 0042, docs/GLOSSARY.md "when"): "just now",
+// "5 minutes ago" within the hour, then the moment, "today at 09:05", "yesterday at 21:20",
+// "12 Dec at 21:20", with the year only when it is not this year.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Days = require('../src/days.js');
@@ -61,39 +62,51 @@ test('dateLabel is "5 Dec", or "5 Dec 2026" with the year', function () {
 var NOW = local(2026, 12, 20, 12, 0).getTime();
 var MIN = 60000;
 var HOUR = 60 * MIN;
-var DAY = 24 * HOUR;
 
-test('when "ago" says a draft’s edit as a person would, a week or more back its date', function () {
-  function ago(gap) { return Days.when(NOW - gap, NOW, 'ago'); }
-  assert.equal(ago(30 * 1000), 'just now');
-  assert.equal(ago(5 * MIN), '5 min ago');
-  assert.equal(ago(3 * HOUR), '3 h ago');
-  assert.equal(ago(DAY + HOUR), 'yesterday');
-  assert.equal(ago(3 * DAY), '3 days ago');
-  assert.equal(ago(10 * DAY), Days.dayKey(new Date(NOW - 10 * DAY)));
+test('when says "just now", then minutes ago within the hour, one minute and many', function () {
+  function said(gap) { return Days.when(NOW - gap, NOW); }
+  assert.equal(said(0), 'just now');
+  assert.equal(said(59 * 1000), 'just now');
+  assert.equal(said(-5 * MIN), 'just now', 'a moment a clock puts after now is just now');
+  assert.equal(said(MIN), '1 minute ago');
+  assert.equal(said(5 * MIN + 30 * 1000), '5 minutes ago');
+  assert.equal(said(59 * MIN), '59 minutes ago');
 });
 
-test('when "plain" says the saved time in plain words, naming the day once it is not today', function () {
-  function plain(at) { return Days.when(at, NOW, 'plain'); }
-  assert.equal(plain(NOW - 10 * 1000), 'just now');
-  assert.equal(plain(NOW - MIN), '1 minute ago');
-  assert.equal(plain(NOW - 5 * MIN), '5 minutes ago');
-  assert.equal(plain(local(2026, 12, 20, 9, 5).getTime()), 'at 09:05');
-  assert.equal(plain(local(2026, 12, 12, 21, 20).getTime()), 'on 12 Dec at 21:20');
+test('when says the moment once it is an hour old: today, yesterday or the date, then the time', function () {
+  assert.equal(Days.when(NOW - HOUR, NOW), 'today at 11:00');
+  assert.equal(Days.when(local(2026, 12, 20, 0, 5).getTime(), NOW), 'today at 00:05');
+  assert.equal(Days.when(local(2026, 12, 19, 23, 55).getTime(), NOW), 'yesterday at 23:55');
+  assert.equal(Days.when(local(2026, 12, 12, 21, 20).getTime(), NOW), '12 Dec at 21:20');
+  assert.equal(Days.when(local(2026, 1, 3, 9, 0).getTime(), NOW), '3 Jan at 09:00');
+  assert.equal(Days.when(local(2025, 12, 30, 9, 0).getTime(), NOW), '30 Dec 2025 at 09:00', 'another year names it');
 });
 
-test('when "snapshot" says today or the date, then the time', function () {
-  assert.equal(Days.when(local(2026, 12, 20, 9, 5).getTime(), NOW, 'snapshot'), 'today 09:05');
-  assert.equal(Days.when(local(2026, 12, 5, 18, 30).getTime(), NOW, 'snapshot'), '5 Dec 18:30');
+test('yesterday is the calendar day before, across a month and a year', function () {
+  var newYear = local(2027, 1, 1, 8, 0).getTime();
+  assert.equal(Days.when(local(2026, 12, 31, 22, 0).getTime(), newYear), 'yesterday at 22:00');
+  assert.equal(Days.when(local(2026, 12, 30, 22, 0).getTime(), newYear), '30 Dec 2026 at 22:00');
 });
 
-test('when "day" says Today, Yesterday or the full date', function () {
-  assert.equal(Days.when(local(2026, 12, 20, 1).getTime(), NOW, 'day'), 'Today');
-  assert.equal(Days.when(local(2026, 12, 19, 23).getTime(), NOW, 'day'), 'Yesterday');
-  assert.equal(Days.when(local(2026, 12, 5).getTime(), NOW, 'day'), '5 Dec 2026');
+test('when "moment" says the moment even within the hour, for an entry in a series', function () {
+  assert.equal(Days.when(NOW - 5 * MIN, NOW, 'moment'), 'today at 11:55');
+  assert.equal(Days.when(local(2026, 12, 5, 18, 30).getTime(), NOW, 'moment'), '5 Dec at 18:30');
 });
 
-test('when takes dates as well as milliseconds, and a style it does not know says the date', function () {
-  assert.equal(Days.when(local(2026, 12, 20, 9, 5), new Date(NOW), 'snapshot'), 'today 09:05');
-  assert.equal(Days.when(local(2026, 12, 5, 9, 5), NOW, 'nonsense'), '5 Dec 2026');
+test('when "day" says the day alone: today, yesterday, or the date with a year only when it is not this one', function () {
+  assert.equal(Days.when(local(2026, 12, 20, 1).getTime(), NOW, 'day'), 'today');
+  assert.equal(Days.when(local(2026, 12, 19, 23).getTime(), NOW, 'day'), 'yesterday');
+  assert.equal(Days.when(local(2026, 11, 2).getTime(), NOW, 'day'), '2 Nov');
+  assert.equal(Days.when(local(2025, 1, 1).getTime(), NOW, 'day'), '1 Jan 2025');
+});
+
+test('when takes dates as well as milliseconds, and a style it does not know says it the usual way', function () {
+  assert.equal(Days.when(local(2026, 12, 20, 9, 5), new Date(NOW), 'moment'), 'today at 09:05');
+  assert.equal(Days.when(NOW - 5 * MIN, NOW, 'nonsense'), '5 minutes ago');
+});
+
+test('capitalised starts a line with a capital and leaves the rest as it is', function () {
+  assert.equal(Days.capitalised('today at 09:05'), 'Today at 09:05');
+  assert.equal(Days.capitalised('2 Nov'), '2 Nov');
+  assert.equal(Days.capitalised(''), '');
 });
