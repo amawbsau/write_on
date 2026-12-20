@@ -37,13 +37,14 @@ async function open(theme, place) {
   return { context: context, page: page, errors: errors };
 }
 
-/** Every save from now on fails, then a keystroke asks for one. */
-async function failSaves(page) {
+/** Every save from now on fails, then a keystroke asks for one (a tap by touch, as a finger would). */
+async function failSaves(page, touch) {
   await page.evaluate(function () {
     Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
     IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
   });
-  await page.click('.wo-block[data-type="p"] .wo-editable');
+  if (touch) await page.tap('.wo-block[data-type="p"] .wo-editable');
+  else await page.click('.wo-block[data-type="p"] .wo-editable');
   await page.keyboard.type('!');
   await page.waitForFunction(function () { return document.getElementById('saveNib').getAttribute('data-look') === 'needs'; });
 }
@@ -103,7 +104,9 @@ PLACES.forEach(function (place) {
       var s = await open(THEMES[t], place);
       var label = THEMES[t] + ' at ' + place.viewport.width + ' px';
       try {
-        await s.page.click('.wo-block[data-type="p"] .wo-editable');
+        // A finger taps (a click is a mouse, and the page then takes the touch sizes away).
+        if (place.touch) await s.page.tap('.wo-block[data-type="p"] .wo-editable');
+        else await s.page.click('.wo-block[data-type="p"] .wo-editable');
         await s.page.keyboard.type(' More.');
         await s.page.waitForFunction(function () { return /^Saved/.test(document.getElementById('saveStatus').textContent); });
         var calm = await nibLook(s.page);
@@ -116,7 +119,7 @@ PLACES.forEach(function (place) {
         assert.deepEqual([calm.wave, calm.dots, calm.zigzag], [true, true, false], label + ': the wave and dots, as the logo has them');
         assert.ok(calm.statusBox.w <= 1 && calm.statusBox.h <= 1, label + ': the old dot is gone: ' + JSON.stringify(calm.statusBox));
 
-        await failSaves(s.page);
+        await failSaves(s.page, place.touch);
         var needs = await nibLook(s.page);
         assert.ok(needs.tileOnBar >= 3, label + ': the tile stands out from the bar at 3:1: ' + needs.tileOnBar.toFixed(2));
         assert.ok(needs.nibOnTile >= 3, label + ': the nib on the tile at 3:1: ' + needs.nibOnTile.toFixed(2));
