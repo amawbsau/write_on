@@ -7,6 +7,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
+var OfflineTakes = require('../src/offline-takes.js');
 var Guides = require('../src/style-guides.js');
 
 function draft(blocks) {
@@ -63,12 +64,12 @@ test('a word with no fitting take gets no chip; the hand-written list still give
 });
 
 test('the chips follow the word\'s part of speech in its sentence: the first sense only', function () {
-  assert.deepEqual(Core.suggestEchoTakes('phrase', 'every <<phrase>>'), []);
-  assert.deepEqual(Core.suggestEchoTakes('phrase', 'to <<phrase>>'), ['give voice', 'formulate', 'word']);
-  assert.deepEqual(Core.suggestEchoTakes('Quiet', 'The <<Quiet>>'), ['Calm', 'Muted', 'Still'], 'in the word\'s case');
-  assert.deepEqual(Core.suggestEchoTakes('', ''), []);
+  assert.deepEqual(OfflineTakes.suggestEchoTakes('phrase', 'every <<phrase>>'), []);
+  assert.deepEqual(OfflineTakes.suggestEchoTakes('phrase', 'to <<phrase>>'), ['give voice', 'formulate', 'word']);
+  assert.deepEqual(OfflineTakes.suggestEchoTakes('Quiet', 'The <<Quiet>>'), ['Calm', 'Muted', 'Still'], 'in the word\'s case');
+  assert.deepEqual(OfflineTakes.suggestEchoTakes('', ''), []);
 });
 
 test('?? keeps the whole thesaurus: every sense is still offered there', function () {
-  assert.deepEqual(Core.suggestOfflineAlternatives('phrase', '', '').alternatives, ['musical phrase', 'idiom', 'idiomatic expression']);
+  assert.deepEqual(OfflineTakes.suggestOfflineAlternatives('phrase', '', '').alternatives, ['musical phrase', 'idiom', 'idiomatic expression']);
 });

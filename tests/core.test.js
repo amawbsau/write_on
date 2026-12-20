@@ -8,6 +8,7 @@ var path = require('node:path');
 var execFileSync = require('node:child_process').execFileSync;
 
 var Core = require('../src/core.js');
+var OfflineTakes = require('../src/offline-takes.js');
 var Latex = require('../src/latex.js');
 var Docx = require('../src/docx.js');
 var Guides = require('../src/style-guides.js');
@@ -132,14 +133,14 @@ test('the offline trim engine proposes cuts at each target and applies them as g
   var doc = Core.parseWorkingMarkdown(md);
 
   [10, 20, 30, 50].forEach(function (pct) {
-    var trims = Core.proposeOfflineTrims(doc, pct);
+    var trims = OfflineTakes.proposeOfflineTrims(doc, pct);
     assert.ok(trims.length > 0, 'Expected trim proposals for ' + pct + '%');
   });
 
-  var proposals = Core.proposeOfflineTrims(doc, 20);
+  var proposals = OfflineTakes.proposeOfflineTrims(doc, 20);
   var targetBlock = doc.blocks[1];
   var beforeWords = Core.computeDocumentStats(doc).activeWords;
-  var applied = Core.applyTrimToVariant(targetBlock.variants[0], proposals[0]);
+  var applied = OfflineTakes.applyTrimToVariant(targetBlock.variants[0], proposals[0]);
   assert.equal(applied.applied, true);
   assert.ok(applied.text.includes('{~~'));
   targetBlock.variants[0] = applied.text;
@@ -292,7 +293,7 @@ test('Core markdown joining, clean ghost resolution, and bold-safe Lab trims pre
   assert.equal(Core.resolveInlineClean('A **very **{~~**bold**~~} idea.'), 'A **very** idea.');
 
   // 4. applyTrimToVariant inside bold text wraps ghost in bold and keeps surrounding bold intact
-  var trimmed = Core.applyTrimToVariant('**In order to really test bold trims**', {
+  var trimmed = OfflineTakes.applyTrimToVariant('**In order to really test bold trims**', {
     phrase: 'In order to',
     replacement: 'To'
   });
@@ -521,18 +522,18 @@ test('Craft analyzers: Cadence Map, Ear Script, Echo Radar, Abstraction Thermome
 
 test('Context-aware AI alternatives include surrounding prose, exclude ghosts/overflow, and reject replicas', async function () {
   // 1. Replica detection & filtering against case, quotes, punctuation, markdown, decorators, and stack items
-  assert.equal(Core.isReplicaAlternative('Clutter', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('clutter', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('CLUTTER.', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('"Clutter"', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('**Clutter**', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('Clutter (alt)', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('Take: Clutter', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('Option 2: Clutter', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('Clutter [alt]', ['Clutter']), true);
-  assert.equal(Core.isReplicaAlternative('Noise', ['Clutter', 'Excess']), false);
+  assert.equal(OfflineTakes.isReplicaAlternative('Clutter', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('clutter', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('CLUTTER.', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('"Clutter"', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('**Clutter**', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('Clutter (alt)', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('Take: Clutter', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('Option 2: Clutter', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('Clutter [alt]', ['Clutter']), true);
+  assert.equal(OfflineTakes.isReplicaAlternative('Noise', ['Clutter', 'Excess']), false);
 
-  var filtered = Core.filterDistinctAlternatives(
+  var filtered = OfflineTakes.filterDistinctAlternatives(
     ['Clutter', 'clutter!', '"Clutter"', '**Clutter**', 'Clutter (alt)', 'Take: Clutter', 'Excess', 'Noise', 'noise', 'Distraction'],
     'Clutter',
     ['Excess'],
@@ -541,31 +542,31 @@ test('Context-aware AI alternatives include surrounding prose, exclude ghosts/ov
   assert.deepEqual(filtered, ['Noise', 'Distraction']);
 
   // 2. Offline suggestions for 'Clutter' and 'reader' return distinct synonyms, and unknown rare words return []
-  var clutterOffline = Core.suggestOfflineAlternatives('Clutter', 'Places to Think Without Clutter', '');
+  var clutterOffline = OfflineTakes.suggestOfflineAlternatives('Clutter', 'Places to Think Without Clutter', '');
   assert.equal(clutterOffline.source, 'offline');
   assert.equal(clutterOffline.alternatives.length, 3);
   clutterOffline.alternatives.forEach(function (alt) {
-    assert.equal(Core.isReplicaAlternative(alt, ['Clutter']), false, 'Offline suggestion must never echo target: ' + alt);
+    assert.equal(OfflineTakes.isReplicaAlternative(alt, ['Clutter']), false, 'Offline suggestion must never echo target: ' + alt);
   });
 
-  var readerOffline = Core.suggestOfflineAlternatives('reader', 'Know the reader.', '');
+  var readerOffline = OfflineTakes.suggestOfflineAlternatives('reader', 'Know the reader.', '');
   assert.equal(readerOffline.alternatives.length, 3);
   assert.equal(readerOffline.alternatives.some(function (a) { return a.toLowerCase() === 'reader'; }), false);
 
-  var rareOffline = Core.suggestOfflineAlternatives('Zzyzx', 'Visit Zzyzx today.', '');
+  var rareOffline = OfflineTakes.suggestOfflineAlternatives('Zzyzx', 'Visit Zzyzx today.', '');
   assert.deepEqual(rareOffline.alternatives, [], 'Unknown rare words should return empty instead of fake (alt)/Take: templates');
 
   // 2b. The offline thesaurus (issue #21, U11b): Open English WordNet answers "frequently", the
   // hand-written list still comes first, a word's other takes are pooled in, and the word before
   // it picks the part of speech.
-  var frequently = Core.suggestOfflineAlternatives('Frequently', 'It <<Frequently>> rains.', '');
+  var frequently = OfflineTakes.suggestOfflineAlternatives('Frequently', 'It <<Frequently>> rains.', '');
   assert.deepEqual(frequently.alternatives, ['Often', 'Oftentimes', 'Oft']);
-  assert.deepEqual(Core.suggestOfflineAlternatives('clear', '', '').alternatives, ['crisp', 'plain', 'unmistakable'], 'the hand-written list wins');
+  assert.deepEqual(OfflineTakes.suggestOfflineAlternatives('clear', '', '').alternatives, ['crisp', 'plain', 'unmistakable'], 'the hand-written list wins');
   var tried = ['Frequently', 'Often', 'Oftentimes', 'Oft', 'Ofttimes'];
-  assert.deepEqual(Core.suggestOfflineAlternatives('Frequently', '', '', tried).alternatives, ['Routinely', 'Regularly', 'Time and again'], 'then pooled from the take "Often"');
-  assert.deepEqual(Core.suggestOfflineAlternatives('test', 'Pass the <<test>> first.', '').alternatives, ['trial', 'trial run', 'tryout'], 'a noun after "the"');
-  assert.deepEqual(Core.suggestOfflineAlternatives('test', 'I want to <<test>> it.', '').alternatives, ['prove', 'try', 'try out'], 'a verb after "to"');
-  assert.deepEqual(Core.suggestOfflineAlternatives('buried,', '', '').alternatives, ['interred,', 'entombed,', 'immersed,']);
+  assert.deepEqual(OfflineTakes.suggestOfflineAlternatives('Frequently', '', '', tried).alternatives, ['Routinely', 'Regularly', 'Time and again'], 'then pooled from the take "Often"');
+  assert.deepEqual(OfflineTakes.suggestOfflineAlternatives('test', 'Pass the <<test>> first.', '').alternatives, ['trial', 'trial run', 'tryout'], 'a noun after "the"');
+  assert.deepEqual(OfflineTakes.suggestOfflineAlternatives('test', 'I want to <<test>> it.', '').alternatives, ['prove', 'try', 'try out'], 'a verb after "to"');
+  assert.deepEqual(OfflineTakes.suggestOfflineAlternatives('buried,', '', '').alternatives, ['interred,', 'entombed,', 'immersed,']);
 
   // 3. Privacy-safe rich context builder includes neighboring prose & <<target>>, excluding ghosts & overflow
   var welcomeMd = [
@@ -587,7 +588,7 @@ test('Context-aware AI alternatives include surrounding prose, exclude ghosts/ov
   var h2 = doc.blocks[1];
   var tokens = Core.parseInlineTokens(h2.variants[h2.activeVariant]);
   var altIdx = tokens.findIndex(function (t) { return t.kind === 'alt'; });
-  var builtContext = Core.buildAlternativeContext(doc, {
+  var builtContext = OfflineTakes.buildAlternativeContext(doc, {
     blockId: h2.id,
     mode: 'inline',
     targetText: 'Clutter',
@@ -939,7 +940,7 @@ test('Unit: inline alt round-trips with formatting & chords, bold/italic transit
   assert.equal(Core.joinMarkdownSegments('*very *', '*phrase*'), '*very phrase*');
 
   // 3. Replica filter rejects case/punctuation/template echoes while allowing distinct manual-style choices
-  var distinct = Core.filterDistinctAlternatives(
+  var distinct = OfflineTakes.filterDistinctAlternatives(
     ['Completely', 'completely!', 'completely (alt)', 'Take: completely', 'utterly', 'wholly'],
     'completely',
     ['completely', 'test'],

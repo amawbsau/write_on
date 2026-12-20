@@ -10,6 +10,7 @@
   'use strict';
 
   var Core = sibling('WriteOnCore', './core.js');
+  var OfflineTakes = sibling('WriteOnOfflineTakes', './offline-takes.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
   var Transport = sibling('WriteOnTransport', './transport.js');
 
@@ -507,7 +508,7 @@
     var list = [];
     [cleanTarget].concat(Array.isArray(existingOptions) ? existingOptions : []).forEach(function (val) {
       var c = Core.stripMarkdownFormatting(String(val || '').trim());
-      var key = Core.normalizeAltComparisonKey(c);
+      var key = OfflineTakes.normalizeAltComparisonKey(c);
       if (c && key && !seen[key]) {
         seen[key] = true;
         list.push(c);
@@ -517,7 +518,7 @@
   }
 
   function alternativesPrompt(p) {
-    var lvl = p.level || Core.inferAlternativeLevel(p.targetText, 'inline');
+    var lvl = p.level || OfflineTakes.inferAlternativeLevel(p.targetText, 'inline');
     var cleanTarget = Core.stripMarkdownFormatting(String(p.targetText || '').trim());
     var avoidList = avoidListOf(cleanTarget, p.existingOptions);
     var system =
@@ -548,7 +549,7 @@
   async function requestAiAlternatives(params, transportFn) {
     var p = params || {};
     var offline = function () {
-      return Core.suggestOfflineAlternatives(p.targetText, p.surroundingText, p.steer, p.existingOptions);
+      return OfflineTakes.suggestOfflineAlternatives(p.targetText, p.surroundingText, p.steer, p.existingOptions);
     };
     if (unconfigured(p)) return offline();
 
@@ -556,7 +557,7 @@
     var execRes = await executeProviderCall(p, prompt.system, prompt.user, transportFn);
     if (!execRes) return offline();
 
-    var items = Core.filterDistinctAlternatives(
+    var items = OfflineTakes.filterDistinctAlternatives(
       parseJsonArrayFromLlm(execRes.contentText),
       p.targetText,
       p.existingOptions,
@@ -610,7 +611,7 @@
     var cleanBlocks = Core.resolveCleanBlocks(activeDoc);
 
     if (unconfigured(p)) {
-      return { proposals: Core.proposeOfflineTrims(activeDoc, p.targetPercent), source: 'offline' };
+      return { proposals: OfflineTakes.proposeOfflineTrims(activeDoc, p.targetPercent), source: 'offline' };
     }
 
     var systemPrompt =

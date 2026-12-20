@@ -8,10 +8,11 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 
 var Core = require('../src/core.js');
+var OfflineTakes = require('../src/offline-takes.js');
 var AiProviders = require('../src/ai-providers.js');
 
 test('Offline ?? suggestions and BYOK AI adapters never transmit overflow or ghosted content', async function () {
-  var offline = Core.suggestOfflineAlternatives('clear', 'Keep the prose clear.', '');
+  var offline = OfflineTakes.suggestOfflineAlternatives('clear', 'Keep the prose clear.', '');
   assert.equal(offline.source, 'offline');
   assert.equal(offline.alternatives.length, 3);
 
