@@ -1,15 +1,15 @@
 {
   "electron/main.js": {
-    "overComplexity": 4
+    "overComplexity": 3
   },
   "electron/preload.js": {
     "overComplexity": 0
   },
   "src/app.js": {
-    "lines": 0.763,
-    "branches": 0.606,
-    "overComplexity": 92,
-    "overCrap": 122
+    "lines": 0.913,
+    "branches": 0.798,
+    "overComplexity": 87,
+    "overCrap": 95
   },
   "src/audio.js": {
     "lines": 0.537,
@@ -18,27 +18,27 @@
     "overCrap": 1
   },
   "src/core.js": {
-    "lines": 0.92,
-    "branches": 0.727,
-    "overComplexity": 31,
-    "overCrap": 32
+    "lines": 0.946,
+    "branches": 0.835,
+    "overComplexity": 30,
+    "overCrap": 30
   },
   "src/publishing.js": {
-    "lines": 0.817,
-    "branches": 0.492,
-    "overComplexity": 11,
+    "lines": 0.832,
+    "branches": 0.582,
+    "overComplexity": 9,
     "overCrap": 13
   },
   "src/spellcheck.js": {
-    "lines": 0.962,
-    "branches": 0.773,
+    "lines": 0.984,
+    "branches": 0.808,
     "overComplexity": 3,
     "overCrap": 2
   },
   "src/style-guides.js": {
-    "lines": 0.976,
-    "branches": 0.765,
-    "overComplexity": 7,
-    "overCrap": 3
+    "lines": 0.981,
+    "branches": 0.852,
+    "overComplexity": 2,
+    "overCrap": 1
   }
 }
