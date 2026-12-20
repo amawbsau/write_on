@@ -32742,7 +32742,17 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * X-Write-On and a JSON object body, as the server's CSRF check and body reader ask.
    */
   function client(fetchImpl) {
-    function call(method, route, body) {
+    function settle(res, binary) {
+      if (binary && res.status === 200) {
+        return res.arrayBuffer().then(function (buf) { return { status: 200, json: null, bytes: new Uint8Array(buf) }; });
+      }
+      return res.text().then(function (text) {
+        var out = { status: res.status, json: parseJson(text) };
+        if (binary) out.bytes = null;
+        return out;
+      });
+    }
+    function call(method, route, body, binary) {
       var init = { method: method, credentials: 'same-origin', cache: 'no-store', headers: {} };
       if (method !== 'GET') {
         init.headers = { 'Content-Type': 'application/json', 'X-Write-On': '1' };
@@ -32750,14 +32760,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       }
       return Promise.resolve()
         .then(function () { return fetchImpl(route, init); })
-        .then(function (res) {
-          return res.text().then(function (text) { return { status: res.status, json: parseJson(text) }; });
-        })
-        .catch(function () { return { status: 0, json: null }; });
+        .then(function (res) { return settle(res, binary); })
+        .catch(function () { return binary ? { status: 0, json: null, bytes: null } : { status: 0, json: null }; });
     }
     return {
       get: function (route) { return call('GET', route); },
       post: function (route, body) { return call('POST', route, body); },
+      /** A POST whose 200 answer is bytes (a PDF): { status, json, bytes } with bytes a Uint8Array only for a 200. */
+      postBinary: function (route, body) { return call('POST', route, body, true); },
       put: function (route, body) { return call('PUT', route, body); },
       del: function (route, body) { return call('DELETE', route, body); }
     };
@@ -32791,11 +32801,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /**
-   * A call read once: { ok: true, json } when it answered `want` with a body, else
-   * { ok: false, offline, signedOut, code }: unreachable (0), ended session (401), the server's error code.
+   * A call read once: { ok: true, json } when it answered `want` (a status, or a list of them) with a
+   * body, else { ok: false, offline, signedOut, code }: unreachable (0), ended session (401), the
+   * server's error code.
    */
   function answer(result, want) {
-    if (result.status === want && result.json) return { ok: true, json: result.json };
+    if ([].concat(want).indexOf(result.status) !== -1 && result.json) return { ok: true, json: result.json };
     return {
       ok: false,
       offline: result.status === 0,
@@ -32804,15 +32815,43 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     };
   }
 
+  /** What ends a pass of calls: 'offline' (unreachable), 'signedOut' (401), else null. */
+  function halt(result) {
+    var a = answer(result, -1);
+    if (a.offline) return 'offline';
+    return a.signedOut ? 'signedOut' : null;
+  }
+
+  function wordsFor(messages, result, a) {
+    if (a.signedOut && messages.signedOut) return messages.signedOut;
+    if (a.offline) return messages.offline;
+    if (messages.rateLimited && result.status === 429) return messages.rateLimited;
+    var coded = messages.codes && messages.codes[a.code];
+    if (coded) return coded;
+    return typeof messages.other === 'function' ? messages.other(result.status) : messages.other;
+  }
+
   /**
-   * A module's failure reader, from its own words: signed out (401), offline (0), else `other`.
-   * Gives { ok: false, signedOut, message }.
+   * A module's failure reader, from its own words: { offline, other, signedOut?, rateLimited?, codes? }.
+   * A 401 says `signedOut` when given, unreachable says `offline`, a 429 says `rateLimited` when given,
+   * then the server's error code is looked up in `codes`, else `other` (a text, or a function of the
+   * status). Gives { ok: false, signedOut, message }.
    */
   function failureWith(messages) {
     return function (result) {
       var a = answer(result, -1);
-      if (a.signedOut) return { ok: false, signedOut: true, message: messages.signedOut };
-      return { ok: false, signedOut: false, message: a.offline ? messages.offline : messages.other };
+      return { ok: false, signedOut: a.signedOut, message: wordsFor(messages, result, a) };
+    };
+  }
+
+  /** An answer of 200 whose JSON has `field`, as { ok: true, <field> }; anything else, `fail`'s reading of it. */
+  function expect(field, fail) {
+    return function (result) {
+      var a = answer(result, 200);
+      if (!a.ok || !(field in a.json)) return fail(result);
+      var out = { ok: true };
+      out[field] = a.json[field];
+      return out;
     };
   }
 
@@ -33093,6 +33132,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     detect: detect,
     failure: failure,
     answer: answer,
+    halt: halt,
+    expect: expect,
     failureWith: failureWith,
     register: register,
     signIn: signIn,
@@ -33140,6 +33181,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  */
 (function (root) {
   'use strict';
+
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var STORAGE_KEY = 'writeon_sync_v1';
   var DRAFTS = '/api/drafts';
@@ -33216,11 +33259,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** A call's answer that ends the pass: the server can't be reached, or the session has ended. */
-  function halt(result) {
-    if (result.status === 0) return 'offline';
-    if (result.status === 401) return 'signedOut';
-    return null;
-  }
+  var halt = Account.halt;
 
   /** Run `step` on each item in turn, stopping at the first that resolves to a reason to stop. */
   function each(items, step) {
@@ -33480,6 +33519,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var ROUTE = '/api/shelves';
   // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
   // law a week (#166 ML1, docs/adr/0026).
@@ -33564,11 +33605,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return out;
   }
 
-  function halt(result) {
-    if (result.status === 0) return 'offline';
-    if (result.status === 401) return 'signedOut';
-    return null;
-  }
+  /** A call's answer that ends the pass: 'offline', 'signedOut' or null. */
+  var halt = Account.halt;
 
   function isRecord(json) {
     return Boolean(json) && typeof json === 'object' && 'head' in json;
@@ -33642,6 +33680,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var MAX_DAYS = 36500;
   // Past this many cells the comparison doesn't look for kept lines in the middle (it would be slow).
   var MAX_CELLS = 4000000;
@@ -33655,22 +33695,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     too_many_requests: 'Too many tries. Wait a minute, then try again.'
   };
 
-  function failure(result) {
-    var code = result.json && result.json.error;
-    var message = FAILURES[code];
-    if (result.status === 0) message = 'Can’t reach Write_On’s server. Check the connection and try again.';
-    if (!message) message = 'Something went wrong (' + result.status + '). Try again.';
-    return { ok: false, signedOut: result.status === 401, message: message };
-  }
+  var failure = Account.failureWith({
+    offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
+    codes: FAILURES,
+    other: function (status) { return 'Something went wrong (' + status + '). Try again.'; }
+  });
 
-  /** An answer of `status` 200 whose JSON has `field`, as { ok: true, <field> }; anything else, a failure. */
   function expect(field) {
-    return function (result) {
-      if (result.status !== 200 || !result.json || !(field in result.json)) return failure(result);
-      var out = { ok: true };
-      out[field] = result.json[field];
-      return out;
-    };
+    return Account.expect(field, failure);
   }
 
   function draftQuery(draftId) {
@@ -35601,6 +35633,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
   var Articles = root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
   var Azure = root.WriteOnAzureOpenAI || (typeof require === 'function' ? require('./azure-openai.js') : null);
 
@@ -35643,25 +35676,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var OFFLINE = 'Can’t reach Write_On’s server.'; // no "try again": the app retries (DR12)
 
-  function message(result) {
-    if (result.status === 0) return OFFLINE;
-    var code = result.json && result.json.error;
-    if (result.status === 429) code = 'too_many_requests';
-    return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
-  }
+  var failure = Account.failureWith({
+    offline: OFFLINE,
+    rateLimited: FAILURES.too_many_requests,
+    codes: FAILURES,
+    other: function (status) { return 'Something went wrong (' + status + '). Try again.'; }
+  });
 
-  function failure(result) {
-    return { ok: false, signedOut: result.status === 401, message: message(result) };
-  }
-
-  /** An answer of `status` 200 whose JSON has `field`, as { ok: true, <field> }; anything else, a failure. */
   function expect(field) {
-    return function (result) {
-      if (result.status !== 200 || !result.json || !(field in result.json)) return failure(result);
-      var out = { ok: true };
-      out[field] = result.json[field];
-      return out;
-    };
+    return Account.expect(field, failure);
   }
 
   function storable(provider) {
@@ -35778,7 +35801,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (result.status === 200 && json && typeof json.status === 'number') {
       return { ok: Boolean(json.ok), status: json.status, text: String(json.text || '') };
     }
-    return { ok: false, status: result.status, text: message(result) };
+    return { ok: false, status: result.status, text: failure(result).message };
   }
 
   /**
@@ -36015,6 +36038,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var ROUTE = '/api/writing-log';
   var DEVICE_KEY = 'writeon_device_v1';
   var KEEP_DAYS = 400; // server/lib/writing-logs.js
@@ -36135,9 +36160,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function answer(result, field) {
-    var json = result.json;
-    if (result.status !== 200 || !json || !(field in json)) return { ok: false, status: result.status, signedOut: result.status === 401 };
-    return { ok: true, devices: json.devices || null };
+    var a = Account.answer(result, 200);
+    if (!a.ok || !(field in a.json)) return { ok: false, status: result.status, signedOut: result.status === 401 };
+    return { ok: true, devices: a.json.devices || null };
   }
 
   /** Every device's log: { ok: true, devices: [{ device, log, updatedAt }] }, or { ok: false, status }. */
@@ -36188,6 +36213,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  */
 (function (root) {
   'use strict';
+
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var ROUTE = '/api/pages';
   var SLUG_MAX = 80;
@@ -36288,18 +36315,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     };
   }
 
-  function failure(result) {
-    if (result.status === 401) return { ok: false, signedOut: true, message: SIGNED_OUT };
-    if (result.status === 0) return { ok: false, signedOut: false, message: OFFLINE };
-    var code = result.json && result.json.error;
-    return { ok: false, signedOut: false, message: MESSAGES[code] || FAILED };
-  }
+  var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, codes: MESSAGES, other: FAILED });
 
   /** The answer as { ok: true, …picked } when it carries `key`, else a failure. */
   function answer(key, pick) {
     return function (result) {
-      var ok = (result.status === 200 || result.status === 201) && result.json && key in result.json;
-      return ok ? Object.assign({ ok: true }, pick(result)) : failure(result);
+      var a = Account.answer(result, [200, 201]);
+      return a.ok && key in a.json ? Object.assign({ ok: true }, pick(result)) : failure(result);
     };
   }
 
@@ -36506,6 +36528,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var DATA_URL = /^data:image\/(png|jpe?g);base64,([\s\S]+)$/i;
   var LOCAL = 'wo-img://';
   var MAX_STEM = 60;
@@ -36642,35 +36666,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return ERRORS[error] || FAILURES[status] || 'The PDF could not be made (' + status + '). Try again.';
   }
 
-  function parseJson(text) {
-    try {
-      return JSON.parse(text);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function settle(res) {
-    if (res.status === 200) {
-      return res.arrayBuffer().then(function (buf) { return { ok: true, pdf: new Uint8Array(buf) }; });
-    }
-    return res.text().then(function (text) {
-      return { ok: false, status: res.status, message: pdfFailure(res.status, parseJson(text)) };
-    });
-  }
-
-  /** POST /api/pdf through fetchImpl: { ok, pdf } or { ok: false, status, message }. */
+  /** POST /api/pdf through the account's client over fetchImpl: { ok, pdf } or { ok: false, status, message }. */
   function requestPdf(fetchImpl, body) {
-    var init = {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Write-On': '1' },
-      body: JSON.stringify(body)
-    };
-    return Promise.resolve()
-      .then(function () { return fetchImpl('/api/pdf', init); })
-      .then(settle, function () { return { ok: false, status: 0, message: OFFLINE }; });
+    return Account.client(fetchImpl).postBinary('/api/pdf', body).then(function (r) {
+      if (r.status === 200 && r.bytes) return { ok: true, pdf: r.bytes };
+      if (r.status === 0) return { ok: false, status: 0, message: OFFLINE };
+      return { ok: false, status: r.status, message: pdfFailure(r.status, r.json) };
+    });
   }
 
   /** Whether the server has a compile worker answering (GET /api/pdf), through the account's API client. */

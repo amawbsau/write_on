@@ -10,6 +10,8 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var MAX_DAYS = 36500;
   // Past this many cells the comparison doesn't look for kept lines in the middle (it would be slow).
   var MAX_CELLS = 4000000;
@@ -23,22 +25,14 @@
     too_many_requests: 'Too many tries. Wait a minute, then try again.'
   };
 
-  function failure(result) {
-    var code = result.json && result.json.error;
-    var message = FAILURES[code];
-    if (result.status === 0) message = 'Can’t reach Write_On’s server. Check the connection and try again.';
-    if (!message) message = 'Something went wrong (' + result.status + '). Try again.';
-    return { ok: false, signedOut: result.status === 401, message: message };
-  }
+  var failure = Account.failureWith({
+    offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
+    codes: FAILURES,
+    other: function (status) { return 'Something went wrong (' + status + '). Try again.'; }
+  });
 
-  /** An answer of `status` 200 whose JSON has `field`, as { ok: true, <field> }; anything else, a failure. */
   function expect(field) {
-    return function (result) {
-      if (result.status !== 200 || !result.json || !(field in result.json)) return failure(result);
-      var out = { ok: true };
-      out[field] = result.json[field];
-      return out;
-    };
+    return Account.expect(field, failure);
   }
 
   function draftQuery(draftId) {

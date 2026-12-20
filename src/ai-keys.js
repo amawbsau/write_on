@@ -13,6 +13,7 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
   var Articles = root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
   var Azure = root.WriteOnAzureOpenAI || (typeof require === 'function' ? require('./azure-openai.js') : null);
 
@@ -55,25 +56,15 @@
 
   var OFFLINE = 'Can’t reach Write_On’s server.'; // no "try again": the app retries (DR12)
 
-  function message(result) {
-    if (result.status === 0) return OFFLINE;
-    var code = result.json && result.json.error;
-    if (result.status === 429) code = 'too_many_requests';
-    return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
-  }
+  var failure = Account.failureWith({
+    offline: OFFLINE,
+    rateLimited: FAILURES.too_many_requests,
+    codes: FAILURES,
+    other: function (status) { return 'Something went wrong (' + status + '). Try again.'; }
+  });
 
-  function failure(result) {
-    return { ok: false, signedOut: result.status === 401, message: message(result) };
-  }
-
-  /** An answer of `status` 200 whose JSON has `field`, as { ok: true, <field> }; anything else, a failure. */
   function expect(field) {
-    return function (result) {
-      if (result.status !== 200 || !result.json || !(field in result.json)) return failure(result);
-      var out = { ok: true };
-      out[field] = result.json[field];
-      return out;
-    };
+    return Account.expect(field, failure);
   }
 
   function storable(provider) {
@@ -190,7 +181,7 @@
     if (result.status === 200 && json && typeof json.status === 'number') {
       return { ok: Boolean(json.ok), status: json.status, text: String(json.text || '') };
     }
-    return { ok: false, status: result.status, text: message(result) };
+    return { ok: false, status: result.status, text: failure(result).message };
   }
 
   /**

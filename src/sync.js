@@ -10,6 +10,8 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var STORAGE_KEY = 'writeon_sync_v1';
   var DRAFTS = '/api/drafts';
   var TITLE_LIMIT = 1000;
@@ -85,11 +87,7 @@
   }
 
   /** A call's answer that ends the pass: the server can't be reached, or the session has ended. */
-  function halt(result) {
-    if (result.status === 0) return 'offline';
-    if (result.status === 401) return 'signedOut';
-    return null;
-  }
+  var halt = Account.halt;
 
   /** Run `step` on each item in turn, stopping at the first that resolves to a reason to stop. */
   function each(items, step) {

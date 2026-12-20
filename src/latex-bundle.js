@@ -10,6 +10,8 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var DATA_URL = /^data:image\/(png|jpe?g);base64,([\s\S]+)$/i;
   var LOCAL = 'wo-img://';
   var MAX_STEM = 60;
@@ -146,35 +148,13 @@
     return ERRORS[error] || FAILURES[status] || 'The PDF could not be made (' + status + '). Try again.';
   }
 
-  function parseJson(text) {
-    try {
-      return JSON.parse(text);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function settle(res) {
-    if (res.status === 200) {
-      return res.arrayBuffer().then(function (buf) { return { ok: true, pdf: new Uint8Array(buf) }; });
-    }
-    return res.text().then(function (text) {
-      return { ok: false, status: res.status, message: pdfFailure(res.status, parseJson(text)) };
-    });
-  }
-
-  /** POST /api/pdf through fetchImpl: { ok, pdf } or { ok: false, status, message }. */
+  /** POST /api/pdf through the account's client over fetchImpl: { ok, pdf } or { ok: false, status, message }. */
   function requestPdf(fetchImpl, body) {
-    var init = {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Write-On': '1' },
-      body: JSON.stringify(body)
-    };
-    return Promise.resolve()
-      .then(function () { return fetchImpl('/api/pdf', init); })
-      .then(settle, function () { return { ok: false, status: 0, message: OFFLINE }; });
+    return Account.client(fetchImpl).postBinary('/api/pdf', body).then(function (r) {
+      if (r.status === 200 && r.bytes) return { ok: true, pdf: r.bytes };
+      if (r.status === 0) return { ok: false, status: 0, message: OFFLINE };
+      return { ok: false, status: r.status, message: pdfFailure(r.status, r.json) };
+    });
   }
 
   /** Whether the server has a compile worker answering (GET /api/pdf), through the account's API client. */
