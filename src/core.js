@@ -265,7 +265,7 @@
     out = moveSpacesOutOfMarks(out)
       .replace(/[ \t]{2,}/g, ' ')
       .replace(/\n[ \t]+/g, '\n')
-      .replace(/[ \t]+([,.;:!?])/g, '$1')
+      .replace(/[ \t]+([,.;:!?])(?!\[)/g, '$1') // `![` opens an image, not punctuation
       .replace(/\([ \t]+/g, '(')
       .replace(/[ \t]+\)/g, ')')
       .trim();
