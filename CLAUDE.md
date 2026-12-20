@@ -8,7 +8,7 @@ The quality regime is MUAM's, adapted to plain JavaScript (`docs/adr/0001-adopt-
 
 | Path | Holds |
 |---|---|
-| `src/` | The app. `app.js` is the UI; `core.js`, `style-guides.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`, `toolbar.js`, `drafts.js`, `commands.js`, `find.js`, `alternatives.js`, `settings-view.js` and `line-nav.js` are logic, run and tested in Node; `<place>-ui.js` are UI parts app.js installs with its app context (`keep-writing-ui.js`, `starter-ui.js`, ADR 0037); `audio.js` is Web Audio; `template.html`, `styles/` (one stylesheet per place, joined in `CSS_FILES` order, ADR 0033) and `fonts.css` are the page |
+| `src/` | The app. `app.js` is the UI; `core.js`, `style-guides.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`, `toolbar.js`, `drafts.js`, `commands.js`, `find.js`, `alternatives.js`, `settings-view.js` and `line-nav.js` are logic, run and tested in Node; `<place>-ui.js` are UI parts app.js installs with its app context (`keep-writing-ui.js`, `starter-ui.js`, `account-ui.js`, ADR 0037); `audio.js` is Web Audio; `template.html`, `styles/` (one stylesheet per place, joined in `CSS_FILES` order, ADR 0033) and `fonts.css` are the page |
 | `write_on.html` | **Build output** of `src/` (`npm run build:html`). Committed so it can be opened directly. Never edit it: edit `src/` and rebuild. A hand-edited copy is brought back with `scripts/import-build.js` (ADR 0004) |
 | `server/` | The hosted Write_On (ADR 0006): its own `package.json` and lockfile, plain JavaScript on Node, tests in `server/test/`. It serves the committed `write_on.html`; nothing outside `server/` requires it |
 | `electron/` | `main.js` and `preload.js` wire the page to Electron; `navigation.js` decides where the window may go (ADR 0003) |
