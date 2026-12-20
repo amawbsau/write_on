@@ -6,50 +6,18 @@
 // Settings › Goals & habits says they follow the account. Nothing leaves the app's origin.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-goals-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
+var app = hostedApp();
 
 async function device(width) {
-  var context = await browser.newContext({ viewport: { width: width || 1200, height: 900 } });
+  var context = await app.browser.newContext({ viewport: { width: width || 1200, height: 900 } });
   var page = await context.newPage();
   var seen = { problems: [], elsewhere: [] };
   page.on('pageerror', function (err) { seen.problems.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
+  page.on('request', function (req) { if (!req.url().startsWith(app.origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
   var cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -60,7 +28,7 @@ async function device(width) {
 
 test('a goal set on one device shows on another signed in to the same account', async function () {
   var laptop = await device();
-  await laptop.page.goto(runInvite(env, [], function () {}).url);
+  await laptop.page.goto(runInvite(app.env, [], function () {}).url);
   await laptop.page.waitForSelector('.wo-editable');
   await laptop.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await laptop.page.fill('#accountName', 'Writer');
@@ -84,7 +52,7 @@ test('a goal set on one device shows on another signed in to the same account', 
 
   // Another device, at a phone's width, signed in with a recovery code: no goal until it follows the account.
   var phone = await device(390);
-  await phone.page.goto(origin + '/');
+  await phone.page.goto(app.origin + '/');
   await phone.page.waitForSelector('.wo-editable');
   await phone.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   assert.equal(await phone.page.evaluate(function () { return window.WriteOnApp.getState().settings.dailyGoal; }), 0);

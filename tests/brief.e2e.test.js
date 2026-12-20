@@ -8,21 +8,15 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
-var DOCS_KEY = 'writeon_docs_v1';
+var DOCS_KEY = appDom.KEYS.docs;
 
 function open(storage) {
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   var win = dom.window;
   return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function setField(ctx, id, value) {
@@ -161,7 +155,7 @@ test('a brief and the switch are read back at boot; a draft without a brief, or 
   var bare = {
     id: 'doc-bare', title: 'Bare', updatedAt: 0, blocks: [{ id: 'b3', type: 'p', variants: ['Old'], activeVariant: 0 }], overflow: []
   };
-  var ctx = open({ writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-brief', docs: [withBrief, bad, bare] }) });
+  var ctx = open({ [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-brief', docs: [withBrief, bad, bare] }) });
   openLab(ctx);
   assert.equal(byId(ctx, 'labClearWritingToggle').checked, true);
   assert.match(byId(ctx, 'labBriefSummary').textContent, /For\s*Council/);

@@ -8,13 +8,10 @@
 // (tests/show-words.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var http = require('node:http');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var staticPage = require('./helpers/chromium.js').staticPage;
 
-var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var app = staticPage();
+
 var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
 var OPENER = ['Writing rarely moves in a straight line. You test two openings and keep the stronger. You fade a doubtful line rather than cut it.',
   'Most drafts get better by small turns, a word here and a line there, until the piece says what it meant to say.'];
@@ -22,35 +19,18 @@ var HARBOUR = ['The boats came in late to the harbour, and the tide was already 
   'Nobody waited on the quay. The harbour lights were out, and the gulls had gone to roost.',
   'By morning the harbour was full again, and the boats rode at their moorings as if nothing had happened.'];
 
-var server;
-var browser;
-var baseUrl;
 
-test.before(async function () {
-  server = http.createServer(function (req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(fs.readFileSync(HTML));
-  });
-  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
-  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (server) server.close();
-});
 
 /** The app in theme at viewport on a new draft of texts, the Lab open with Rhythm and Used often on. */
 async function openDraft(theme, viewport, texts, device) {
-  var context = await browser.newContext(Object.assign({ viewport: viewport }, device || {}));
+  var context = await app.browser.newContext(Object.assign({ viewport: viewport }, device || {}));
   await context.addInitScript(function (t) {
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
   }, theme);
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  await page.goto(baseUrl);
+  await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function (list) {
     var App = window.WriteOnApp;

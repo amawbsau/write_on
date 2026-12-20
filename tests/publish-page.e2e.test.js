@@ -27,7 +27,7 @@ function open(server, url) {
   var dom = appDom.openApp({
     url: url || 'http://localhost/',
     // A file has no storage of its own in jsdom: it opens on the starter draft.
-    storage: url ? undefined : { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [doc] }) },
+    storage: url ? undefined : { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [doc] }) },
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;

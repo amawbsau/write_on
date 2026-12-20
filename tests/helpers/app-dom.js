@@ -112,7 +112,73 @@ async function closeApp(dom) {
   dom.window.close();
 }
 
+
+// The stored shapes are the app's contract: each key is written once, here.
+var KEYS = {
+  docs: 'writeon_docs_v1',
+  settings: 'writeon_settings_v1',
+  snapshots: 'writeon_snapshots_v1',
+  log: 'writeon_log_v1',
+  sync: 'writeon_sync_v1',
+  device: 'writeon_device_v1',
+  starters: 'writeon_starters_v1',
+  place: 'writeon_place_v1',
+  proxy: 'writeon_proxy'
+};
+
+/**
+ * Open the app with its browser services stubbed, and hand back the handles a journey uses:
+ * { dom, win, doc, App, Core }.
+ * options.drafts    an array of drafts (the first is current) or { activeDocId, docs }, stored as the drafts
+ * options.settings  an object stored as the settings
+ * options.storage   other localStorage entries (name: string)
+ * options.url, options.firstRunTour, options.beforeParse  as for openApp (beforeParse runs after the stubs)
+ */
+function open(options) {
+  var opts = options || {};
+  var storage = Object.assign({}, opts.storage);
+  if (opts.drafts) {
+    var store = Array.isArray(opts.drafts) ? { activeDocId: opts.drafts[0].id, docs: opts.drafts } : opts.drafts;
+    storage[KEYS.docs] = JSON.stringify(store);
+  }
+  if (opts.settings) storage[KEYS.settings] = JSON.stringify(opts.settings);
+  var dom = openApp({
+    url: opts.url,
+    firstRunTour: opts.firstRunTour,
+    storage: storage,
+    beforeParse: function (win) {
+      stubBrowserServices(win);
+      if (typeof opts.beforeParse === 'function') opts.beforeParse(win);
+    }
+  });
+  var win = dom.window;
+  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+}
+
+/** The element with this id. */
+function byId(ctx, id) {
+  return ctx.doc.getElementById(id);
+}
+
+/** Is it shown: the element exists and neither it nor an ancestor carries .wo-hidden. */
+function shown(ctx, id) {
+  var node = byId(ctx, id);
+  return Boolean(node) && !node.closest('.wo-hidden');
+}
+
+/** Wait for the app's boot and its pending save (the app stays open). */
+async function settle(ctx) {
+  var state = ctx.App && ctx.App.getState ? ctx.App.getState() : null;
+  if (state && state.recoveryReady) await state.recoveryReady;
+  await new Promise(function (resolve) { setTimeout(resolve, SAVE_DEBOUNCE_MS + 60); });
+}
+
 module.exports = {
+  KEYS: KEYS,
+  open: open,
+  byId: byId,
+  shown: shown,
+  settle: settle,
   openApp: openApp,
   closeApp: closeApp,
   stubBrowserServices: stubBrowserServices,

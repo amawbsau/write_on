@@ -9,8 +9,10 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
-var DOCS_KEY = 'writeon_docs_v1';
+var DOCS_KEY = appDom.KEYS.docs;
 var BRIEF = { audience: 'housing-association', oneThing: 'Retrofit the terraces now' };
 var PAD = '```estimate\nHousing associations in Wales: 30 to 40 · NHF list\n× stock surveys a year: 1 to 3 · reports\n' +
   '× share we could win: 5% to 15%\n× fee: £8k to £20k · our fees\n```';
@@ -23,19 +25,11 @@ function draft(meta, extra) {
 }
 
 function open(meta, extra) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, extra)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, extra)] }) };
   var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
   var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
   ctx.App.toggleLabDrawer(true);
   return ctx;
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function settle(ms) {

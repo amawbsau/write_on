@@ -370,7 +370,7 @@ test('Blind A/B and Stash unused are on the paragraph menu of a paragraph with t
 // typed, as the reference's does, without becoming a take until Return. "??" previews nothing.
 function openMidnight(theme) {
   var dom = appDom.openApp({
-    storage: { writeon_settings_v1: JSON.stringify({ theme: theme || 'jason-midnight', viewMode: 'edits' }) },
+    storage: { [appDom.KEYS.settings]: JSON.stringify({ theme: theme || 'jason-midnight', viewMode: 'edits' }) },
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
       Object.defineProperty(win, 'innerWidth', { value: 1548, configurable: true });
@@ -636,7 +636,7 @@ test('on a Mac the keys line draws Return as a line, the ↩ kept as text to rea
 function openArticleDraft(text) {
   var draft = { id: 'd-wh20', title: 'Fruit', updatedAt: 2, blocks: [{ id: 'b-wh20', type: 'p', variants: [text], activeVariant: 0 }], overflow: [], meta: {} };
   var dom = appDom.openApp({
-    storage: { writeon_docs_v1: JSON.stringify({ activeDocId: draft.id, docs: [draft] }) },
+    storage: { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: draft.id, docs: [draft] }) },
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
       Object.defineProperty(win, 'innerWidth', { value: 1400, configurable: true });

@@ -377,7 +377,7 @@ test('the palette\'s "Overflow: new card and margin notes" opens them, in Midnig
 // adds a card on Enter (Shift+Enter a new line); a card's text is edited in place by tapping or
 // clicking into it; each card's Use puts it into the page after the paragraph that last held the
 // caret (the end if none), through the same path as a drag, so the same undo and session stats.
-var STORAGE_DOCS_KEY = 'writeon_docs_v1';
+var STORAGE_DOCS_KEY = appDom.KEYS.docs;
 
 function overflowWith(ctx, texts) {
   var docModel = ctx.App.getDoc();

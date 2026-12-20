@@ -7,8 +7,9 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
-var DOCS_KEY = 'writeon_docs_v1';
+var DOCS_KEY = appDom.KEYS.docs;
 
 var TEXTS = [
   ['h2', 'Report for Jane Smith'],
@@ -25,13 +26,9 @@ function draft(id, texts, meta) {
 }
 
 function open(docs) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function openLab(ctx) {

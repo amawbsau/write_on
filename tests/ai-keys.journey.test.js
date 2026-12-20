@@ -11,30 +11,12 @@
 // The key is a stand-in made per run.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
-var outbound = [];
+var app = hostedApp({ start: { aiFetch: standInProvider } });
 
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
+var outbound = [];
 
 /** The provider, as the server sees it: records each call and answers as Anthropic would. */
 function standInProvider(url, init) {
@@ -43,29 +25,16 @@ function standInProvider(url, init) {
   return Promise.resolve(new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } }));
 }
 
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-ai-keys-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} }, aiFetch: standInProvider });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
-
 test('signed in, a key kept on the server is used through the relay and never comes back to the page', async function () {
   var key = 'test-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-  var context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  var context = await app.browser.newContext({ viewport: { width: 1200, height: 900 } });
   var page = await context.newPage();
   var problems = [];
   var elsewhere = [];
   var leaks = [];
   page.on('pageerror', function (err) { problems.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
+  page.on('request', function (req) { if (!req.url().startsWith(app.origin) && !/^(data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
   page.on('response', function (res) {
     if (!/\/api\//.test(res.url())) return;
     res.text().then(function (text) { if (text.indexOf(key) !== -1) leaks.push(res.url()); }, function () {});
@@ -76,7 +45,7 @@ test('signed in, a key kept on the server is used through the relay and never co
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
   });
 
-  await page.goto(runInvite(env, [], function () {}).url);
+  await page.goto(runInvite(app.env, [], function () {}).url);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await page.fill('#accountName', 'Writer');
@@ -136,14 +105,14 @@ test('signed in, a key kept on the server is used through the relay and never co
   await context.close();
 });
 
-/** A device: a browser context with its own virtual passkey, watching for errors and other origins. */
+/** A device: a app.browser context with its own virtual passkey, watching for errors and other origins. */
 async function device() {
-  var context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  var context = await app.browser.newContext({ viewport: { width: 1200, height: 900 } });
   var page = await context.newPage();
   var seen = { problems: [], elsewhere: [] };
   page.on('pageerror', function (err) { seen.problems.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
+  page.on('request', function (req) { if (!req.url().startsWith(app.origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
   var cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -155,7 +124,7 @@ async function device() {
 test('the AI choice follows the account (W11): Anthropic and its kept key chosen on one device, another uses them through the relay', async function () {
   var key = 'test-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
   var laptop = await device();
-  await laptop.page.goto(runInvite(env, [], function () {}).url);
+  await laptop.page.goto(runInvite(app.env, [], function () {}).url);
   await laptop.page.waitForSelector('.wo-editable');
   await laptop.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await laptop.page.fill('#accountName', 'Second writer');
@@ -178,7 +147,7 @@ test('the AI choice follows the account (W11): Anthropic and its kept key chosen
 
   // Another device, signed in with a recovery code: it starts on Offline and follows the account.
   var phone = await device();
-  await phone.page.goto(origin + '/');
+  await phone.page.goto(app.origin + '/');
   await phone.page.waitForSelector('.wo-editable');
   await phone.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   assert.equal(await phone.page.evaluate(function () { return window.WriteOnApp.getState().settings.provider; }), 'none');

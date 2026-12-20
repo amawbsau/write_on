@@ -112,7 +112,7 @@ test('the arrow keys skip a hidden tab, and wrap from the last shown tab to the 
 test('Goals & habits and Checks each change and store their settings as before', async function () {
   var ctx = open();
   var byId = function (id) { return ctx.doc.getElementById(id); };
-  var stored = function () { return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')); };
+  var stored = function () { return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)); };
   byId('settingsTab-goals').click();
   assert.equal(shown(ctx.doc, byId('settingDailyGoal')), true, 'the daily goal is shown in Goals & habits');
   byId('settingDailyGoal').value = '500';
@@ -156,7 +156,7 @@ test('the size slider has a live sample in the page\'s type', async function () 
   slider.value = '22';
   slider.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   assert.equal(ctx.doc.documentElement.style.getPropertyValue('--wo-editor-size'), '22px');
-  assert.equal(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).fontSize, 22);
+  assert.equal(JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).fontSize, 22);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -206,7 +206,7 @@ function checkedValue(doc, group) {
 }
 
 function stored(win) {
-  return JSON.parse(win.localStorage.getItem('writeon_settings_v1'));
+  return JSON.parse(win.localStorage.getItem(appDom.KEYS.settings));
 }
 
 test('Theme is a group of five swatches named by look; choosing one applies and stores it', async function () {
@@ -261,7 +261,7 @@ test('a stored marker no longer offered draws as its nearest and stays stored un
   for (var old of Object.keys(nearest)) {
     var dom = appDom.openApp({
       beforeParse: appDom.stubBrowserServices,
-      storage: { writeon_settings_v1: JSON.stringify({ theme: 'light', highlight: old }) }
+      storage: { [appDom.KEYS.settings]: JSON.stringify({ theme: 'light', highlight: old }) }
     });
     var ctx = { dom: dom, win: dom.window, doc: dom.window.document };
     ctx.doc.getElementById('settingsBtn').click();
@@ -359,7 +359,7 @@ test('a saved Blog URL keeps working, and the studio and its toast name the blog
   var calls = [];
   var dom = appDom.openApp({
     beforeParse: stubBlog(calls, 'Notes'),
-    storage: { writeon_settings_v1: JSON.stringify({ ghost: { siteUrl: 'https://notes.example.com', adminApiKey: '', proxyUrl: '' } }) }
+    storage: { [appDom.KEYS.settings]: JSON.stringify({ ghost: { siteUrl: 'https://notes.example.com', adminApiKey: '', proxyUrl: '' } }) }
   });
   var doc = dom.window.document;
   dom.window.WriteOnApp.openPublishModal('ghost');

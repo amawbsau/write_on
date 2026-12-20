@@ -9,8 +9,9 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
-var DOCS_KEY = 'writeon_docs_v1';
+var DOCS_KEY = appDom.KEYS.docs;
 
 var PLAN = [
   ['h1', 'Strategy for 2027'],
@@ -31,15 +32,11 @@ function draft(meta, rows) {
 }
 
 function open(meta, rows, storage) {
-  var store = storage || { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, rows)] }) };
+  var store = storage || { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, rows)] }) };
   var dom = appDom.openApp({ storage: store, beforeParse: appDom.stubBrowserServices });
   var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
   ctx.App.toggleLabDrawer(true);
   return ctx;
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function shown(node) {

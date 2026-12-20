@@ -61,7 +61,7 @@ test('signed in, the drafts here go to the server with their meta, and an untouc
   assert.equal('historySnapshots' in sent.body.meta, false, 'this device\'s Time-Lapse stays here');
   assert.equal('sessionStats' in sent.body.meta, false);
   assert.match(ctx.doc.getElementById('accountSyncedAt').textContent, /^ · synced at \d\d:\d\d$/);
-  var book = JSON.parse(ctx.win.localStorage.getItem('writeon_sync_v1'));
+  var book = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.sync));
   assert.deepEqual(Object.keys(book), ['u1']);
   assert.equal(book.u1.map[doc.id].id, 'S1');
 

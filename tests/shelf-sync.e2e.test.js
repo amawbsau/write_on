@@ -13,7 +13,7 @@ var appDom = require('./helpers/app-dom.js');
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
-var SETTINGS_KEY = 'writeon_settings_v1';
+var SETTINGS_KEY = appDom.KEYS.settings;
 var SHELVES = {
   proofShelf: [{ kind: 'result', text: 'Measured 0.4 ACH at n50.', source: 'Test report' }],
   customerWords: ['the back bedroom is always cold'],
@@ -68,7 +68,7 @@ test('signed in, the shelves go to the account with the drafts, and nothing else
   assert.equal(JSON.stringify(server.calls).indexOf('MVHR'), -1, 'and stays on this device');
   assert.equal(settings(ctx).aiSendShelves, false, 'syncing doesn\'t turn on sending the shelves to an AI provider');
   assert.match(ctx.doc.getElementById('accountSyncedAt').textContent, /^ · synced at \d\d:\d\d$/);
-  var book = JSON.parse(ctx.win.localStorage.getItem('writeon_sync_v1'));
+  var book = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.sync));
   assert.equal(book.u1.shelves.head, server.shelves.head);
 
   // Nothing changed: the shelves are read, not sent again.

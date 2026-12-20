@@ -7,12 +7,13 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
-var http = require('node:http');
 var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var chromiumKit = require('./helpers/chromium.js');
+var staticPage = chromiumKit.staticPage;
+var launch = chromiumKit.launch;
 
-var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var app = staticPage();
+
 
 // iPad Pro 12.9" and iPad Air, both ways up, and the Split View and Slide Over widths.
 var IPAD = [
@@ -29,24 +30,7 @@ var IPAD = [
 var SAFE = { top: 24, bottom: 20, left: 0, right: 0 };
 var IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 
-var server;
-var browser;
-var baseUrl;
 
-test.before(async function () {
-  server = http.createServer(function (req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(fs.readFileSync(HTML));
-  });
-  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
-  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (server) server.close();
-});
 
 /**
  * The app at an iPad size. `touch` makes the pointer coarse with no hover; `safe` sets the safe
@@ -54,7 +38,7 @@ test.after(async function () {
  */
 async function openIpad(viewport, opts) {
   var o = opts || {};
-  var context = await browser.newContext({
+  var context = await app.browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     hasTouch: Boolean(o.touch),
     userAgent: o.ipados ? IPAD_UA : undefined
@@ -73,7 +57,7 @@ async function openIpad(viewport, opts) {
   }
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  await page.goto(baseUrl);
+  await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
   await page.evaluate(function () {
@@ -688,7 +672,7 @@ var pwaBuild = require('../scripts/build-ipad-pwa.js');
 var AIR_ACROSS = { width: 1180, height: 820 };
 
 async function withTourBrowser(run) {
-  var b = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  var b = await launch();
   try {
     return await run(b);
   } finally {
@@ -734,7 +718,7 @@ test('on Scriptable, the first launch (no saved state) is a first run and opens 
     var page = await first.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.goto(baseUrl);
+    await page.goto(app.baseUrl);
     await page.waitForSelector('#tourCard:not(.wo-hidden)');
     assert.equal((await tourLook.lookAtStep(page)).count.slice(0, 2), '1 ');
     await page.waitForFunction(function () { return window.__scriptableSaves.length > 0; });
@@ -758,7 +742,7 @@ test('on Scriptable, the first launch (no saved state) is a first run and opens 
     var again = await b.newContext({ viewport: AIR_ACROSS, hasTouch: true });
     await again.addInitScript(scriptableBridge, { docs: saved.docs, activeDocId: saved.activeDocId, settings: saved.settings });
     var next = await again.newPage();
-    await next.goto(baseUrl);
+    await next.goto(app.baseUrl);
     await next.waitForSelector('.wo-editable');
     await next.waitForTimeout(300);
     assert.equal(await next.isVisible('#tourCard'), false, 'drafts from Scriptable: no tour');

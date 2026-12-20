@@ -8,6 +8,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
 
 function open(electron) {
   var dom = appDom.openApp({
@@ -26,10 +27,6 @@ function openDraft(ctx, markdown) {
   ctx.App.getState().docs.unshift(draft);
   ctx.App.switchDraft(draft.id);
   return draft;
-}
-
-function shown(ctx, id) {
-  return !ctx.doc.getElementById(id).classList.contains('wo-hidden');
 }
 
 function settle() {

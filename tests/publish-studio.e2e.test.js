@@ -8,6 +8,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
 var OPEN = [
   ['h1', 'A short piece'],
@@ -21,17 +23,9 @@ function open(texts) {
     id: 'doc-a', title: 'A short piece', updatedAt: 2, overflow: [], meta: {},
     blocks: texts.map(function (t, i) { return { id: 'b' + i, type: t[0], variants: [t[1]], activeVariant: 0 }; })
   };
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [doc] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [doc] }) };
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function before(a, b) {

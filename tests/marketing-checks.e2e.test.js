@@ -7,6 +7,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
 var COPY = [
   'We design Passivhaus homes. Our homes reach 0.3 ACH airtightness. We fit MVHR with 90% heat recovery.',
@@ -22,18 +24,10 @@ function draft(id, title, meta, copy) {
 }
 
 function open(docs) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   var win = dom.window;
   return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function tick(ctx, id, checked) {

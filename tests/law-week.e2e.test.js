@@ -10,11 +10,12 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 var Laws = require('../src/marketing-laws.js');
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
-var SETTINGS_KEY = 'writeon_settings_v1';
+var SETTINGS_KEY = appDom.KEYS.settings;
 
 function dateKey(daysAgo) {
   var d = new Date();
@@ -33,7 +34,7 @@ function draft(meta) {
 }
 
 function open(meta, settings, server) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
   if (settings) storage[SETTINGS_KEY] = JSON.stringify(settings);
   var dom = appDom.openApp({
     url: 'http://localhost/',
@@ -44,10 +45,6 @@ function open(meta, settings, server) {
     }
   });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function shown(node) {

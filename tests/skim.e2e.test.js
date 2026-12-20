@@ -8,6 +8,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
 var ONE_THING = 'A Passivhaus retrofit keeps the house warm for a fraction of the heating bills.';
 
@@ -29,15 +30,11 @@ function draft(id, title, meta) {
 var withBrief = { clearWriting: true, brief: { oneThing: ONE_THING } };
 
 function open(docs, settings) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
   if (settings) storage.writeon_settings_v1 = JSON.stringify(settings);
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   var win = dom.window;
   return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function skimButtons(ctx) {
@@ -57,7 +54,7 @@ function tick(ctx, id, checked) {
 }
 
 function stored(ctx) {
-  return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1') || '{}');
+  return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings) || '{}');
 }
 
 function lines(ctx) {

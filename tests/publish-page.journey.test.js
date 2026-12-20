@@ -13,56 +13,24 @@
 // same origin, under the sandbox, and are set in it.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pages-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
+var app = hostedApp();
 
 async function writer() {
-  var context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  var context = await app.browser.newContext({ viewport: { width: 1200, height: 900 } });
   var page = await context.newPage();
   var seen = { problems: [], elsewhere: [] };
   page.on('pageerror', function (err) { seen.problems.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
+  page.on('request', function (req) { if (!req.url().startsWith(app.origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
   var cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
   });
-  await page.goto(runInvite(env, [], function () {}).url);
+  await page.goto(runInvite(app.env, [], function () {}).url);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await page.fill('#accountName', 'Writer');
@@ -83,7 +51,7 @@ async function writer() {
 
 /** A reader: not signed in, its own colour setting, a phone or a desk. */
 async function reader(scheme, width) {
-  var context = await browser.newContext({ colorScheme: scheme || 'light', viewport: { width: width || 1200, height: 900 } });
+  var context = await app.browser.newContext({ colorScheme: scheme || 'light', viewport: { width: width || 1200, height: 900 } });
   var page = await context.newPage();
   var seen = { problems: [], requests: [] };
   page.on('pageerror', function (err) { seen.problems.push(err.message); });
@@ -108,7 +76,7 @@ test('a writer publishes a draft; a reader sees it in Write_On\'s typography, no
   await w.page.click('#pagePublishBtn');
   await w.page.waitForSelector('#pageAddressRow:not(.wo-hidden)');
   var address = await w.page.textContent('#pageAddressLink');
-  assert.equal(address, origin + '/@walker/on-walking');
+  assert.equal(address, app.origin + '/@walker/on-walking');
   assert.equal(await w.page.getAttribute('#pageAddressLink', 'href'), address);
   assert.deepEqual(w.seen.elsewhere, []);
   assert.deepEqual(w.seen.problems, []);
@@ -176,7 +144,7 @@ test('security: what a writer sends is rebuilt, so the page they publish can\'t 
     return res.json();
   });
   var r = await reader('light');
-  await r.page.goto(origin + made.page.path);
+  await r.page.goto(app.origin + made.page.path);
   await r.page.click('text=Hi');
   await r.page.click('a');
   assert.equal(await r.page.evaluate(function () { return window.ran; }), undefined);
@@ -187,7 +155,7 @@ test('security: what a writer sends is rebuilt, so the page they publish can\'t 
 
 var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-test('a page\'s image loads from the same origin under its sandbox; changed addresses send readers on; hidden says noindex', async function () {
+test('a page\'s image loads from the same app.origin under its sandbox; changed addresses send readers on; hidden says noindex', async function () {
   var w = await writer();
   await w.page.evaluate(function (png) {
     var doc = window.WriteOnApp.getDoc();
@@ -212,7 +180,7 @@ test('a page\'s image loads from the same origin under its sandbox; changed addr
   assert.equal(await img.getAttribute('alt'), 'A dot');
   var src = await img.getAttribute('src');
   assert.match(src, /^\/@\/images\/[0-9a-f]{64}\.png$/);
-  assert.deepEqual(r.seen.requests, [address, origin + src], 'the page and its image, both from here');
+  assert.deepEqual(r.seen.requests, [address, app.origin + src], 'the page and its image, both from here');
   assert.deepEqual(r.seen.problems, []);
   await r.context.close();
 
@@ -229,7 +197,7 @@ test('a page\'s image loads from the same origin under its sandbox; changed addr
 
   var moved = await reader('light');
   var arrived = await moved.page.goto(address);
-  assert.equal(moved.page.url(), origin + '/@dots/a-dot', 'the old address leads to the new');
+  assert.equal(moved.page.url(), app.origin + '/@dots/a-dot', 'the old address leads to the new');
   assert.equal(arrived.request().redirectedFrom().url(), address);
   assert.equal(arrived.headers()['x-robots-tag'], 'noindex');
   assert.equal(await moved.page.getAttribute('meta[name="robots"]', 'content'), 'noindex');
@@ -249,13 +217,13 @@ test('the index of a writer\'s pages: off until turned on; then a reader finds t
   await w.page.click('#pagePublishBtn');
   await w.page.waitForSelector('#pageIndexRow:not(.wo-hidden)');
   var off = await reader('light');
-  assert.equal((await off.page.goto(origin + '/@indexer')).status(), 404, 'off until the writer turns it on');
+  assert.equal((await off.page.goto(app.origin + '/@indexer')).status(), 404, 'off until the writer turns it on');
   await off.context.close();
 
   await w.page.check('#pageIndexCheck');
   await w.page.waitForSelector('#pageIndexLinks:not(.wo-hidden)');
   var address = await w.page.textContent('#pageIndexLink');
-  assert.equal(address, origin + '/@indexer');
+  assert.equal(address, app.origin + '/@indexer');
   assert.deepEqual(w.seen.problems, []);
 
   var r = await reader('light');
@@ -270,7 +238,7 @@ test('the index of a writer\'s pages: off until turned on; then a reader finds t
   assert.deepEqual(r.seen.requests, [address], 'one request: the index fetches nothing');
   assert.deepEqual(r.seen.problems, []);
   await r.page.click('.wo-index-title');
-  await r.page.waitForURL(origin + '/@indexer/on-walking');
+  await r.page.waitForURL(app.origin + '/@indexer/on-walking');
   assert.equal(await r.page.getAttribute('.wo-page-head a', 'href'), '/@indexer', 'the page leads back to the index');
   await r.context.close();
 
@@ -306,7 +274,7 @@ function facesOf(page) {
   });
 }
 
-test('the writer chooses their pages\' typeface; a reader\'s page and index load it from the same origin and are set in it', async function () {
+test('the writer chooses their pages\' typeface; a reader\'s page and index load it from the same app.origin and are set in it', async function () {
   var w = await writer();
   await w.page.click('#publishModalBtn');
   await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
@@ -334,9 +302,9 @@ test('the writer chooses their pages\' typeface; a reader\'s page and index load
   assert.match(faces.body, /^"Alegreya Sans"/, 'no publishing again');
   assert.ok(faces.loaded.indexOf('Alegreya Sans normal 400') !== -1, faces.loaded.join(', '));
   var fetched = r.seen.requests.filter(function (u) { return u !== address; });
-  assert.ok(fetched.length > 0 && fetched.every(function (u) { return u.startsWith(origin + '/@/fonts/alegreya-sans-'); }), fetched.join(', '));
+  assert.ok(fetched.length > 0 && fetched.every(function (u) { return u.startsWith(app.origin + '/@/fonts/alegreya-sans-'); }), fetched.join(', '));
   assert.deepEqual(r.seen.problems, [], 'no policy blocked it');
-  await r.page.goto(origin + '/@typesetter');
+  await r.page.goto(app.origin + '/@typesetter');
   var index = await facesOf(r.page);
   assert.match(index.article, /^"Alegreya Sans"/, 'the index too');
   assert.deepEqual(r.seen.problems, []);

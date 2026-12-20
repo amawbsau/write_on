@@ -8,6 +8,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
 var COPY = [
   'Our homes are tested to 0.3 ACH by an independent tester, with a U-value of 0.1 for the walls.',
@@ -23,15 +24,11 @@ function draft(id, meta, copy) {
 }
 
 function open(docs, settings) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
   if (settings) storage.writeon_settings_v1 = JSON.stringify(settings);
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   var win = dom.window;
   return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function openLab(ctx) {
@@ -51,7 +48,7 @@ function button(card, label) {
 }
 
 function storedSettings(ctx) {
-  return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1'));
+  return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings));
 }
 
 function setField(ctx, id, value) {

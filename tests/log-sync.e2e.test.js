@@ -10,7 +10,7 @@ var appDom = require('./helpers/app-dom.js');
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
-var LOG_KEY = 'writeon_log_v1';
+var LOG_KEY = appDom.KEYS.log;
 var GOAL = { dailyGoal: 500, goalBar: true, goalConfetti: true };
 var PHONE = 'phone-device-0001';
 
@@ -28,7 +28,7 @@ function logOf(words, extra) {
 
 function open(server, opts) {
   var o = opts || {};
-  var storage = { writeon_settings_v1: JSON.stringify(GOAL) };
+  var storage = { [appDom.KEYS.settings]: JSON.stringify(GOAL) };
   if (o.log) storage[LOG_KEY] = JSON.stringify(o.log);
   var dom = appDom.openApp({
     url: o.url || 'http://localhost/',
@@ -85,7 +85,7 @@ test('300 words here and 200 on another device show 500 towards today\'s goal; o
   var sent = puts(server)[0].body;
   assert.equal(sent.log.days[today()].words, 300, 'this device\'s own words, never the sum');
   assert.match(sent.device, /^[a-z0-9]{16}$/);
-  assert.equal(ctx.win.localStorage.getItem('writeon_device_v1'), sent.device, 'its id kept here');
+  assert.equal(ctx.win.localStorage.getItem(appDom.KEYS.device), sent.device, 'its id kept here');
   assert.equal(ctx.App.getWritingLog().days[today()].words, 300, 'this device\'s log stays its own');
   await ctx.App.syncNow();
   assert.equal(puts(server).length, 1, 'unchanged, not sent again');
@@ -133,7 +133,7 @@ test('signed out, or opened as a file, the writing log is never asked for or sen
   await ready(ctx);
   assert.equal(server.calls.filter(function (c) { return /writing-log/.test(c.key); }).length, 0);
   assert.equal(bar(ctx), 300);
-  assert.equal(ctx.win.localStorage.getItem('writeon_device_v1'), null, 'no device id made');
+  assert.equal(ctx.win.localStorage.getItem(appDom.KEYS.device), null, 'no device id made');
   await appDom.closeApp(ctx.dom);
 
   var file = open(null, { url: 'file:///write_on.html' });

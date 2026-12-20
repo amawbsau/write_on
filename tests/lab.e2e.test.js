@@ -418,7 +418,7 @@ test('the Lab credits each phrase list’s source with its version, licence and 
 // settings, edited in Settings, and asked through the phrase lens.
 
 function openDraftWith(md, settings) {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: { writeon_settings_v1: JSON.stringify(settings) } });
+  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: { [appDom.KEYS.settings]: JSON.stringify(settings) } });
   var win = dom.window;
   var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
   var state = ctx.App.getState();
@@ -429,7 +429,7 @@ function openDraftWith(md, settings) {
 }
 
 function storedSettings(ctx) {
-  return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1'));
+  return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings));
 }
 
 function setField(ctx, id, value) {

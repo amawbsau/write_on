@@ -7,6 +7,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
 var TITLE = 'Learn Write_On by doing';
 
@@ -24,15 +26,6 @@ async function booted(ctx) {
 
 function tick() {
   return new Promise(function (r) { setTimeout(r, 5); });
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  var node = byId(ctx, id);
-  return Boolean(node) && !node.closest('.wo-hidden');
 }
 
 function click(ctx, id) {
@@ -113,7 +106,7 @@ test('the palette finds it, opens it at its top, and a second open opens the sam
     assert.ok(ctx.doc.activeElement.closest('.wo-block'), 'the caret on the page');
     assert.match(ctx.doc.activeElement.textContent, /yours to practise on/, 'at its top');
     await tick();
-    var stored = JSON.parse(ctx.win.localStorage.getItem('writeon_docs_v1'));
+    var stored = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.docs));
     assert.ok(stored.docs.some(function (d) { return d.title === TITLE; }), 'saved like any draft');
 
     // Again: the same draft, not a second.

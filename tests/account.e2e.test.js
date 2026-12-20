@@ -10,6 +10,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
 var OWNER = { id: 'u1', name: 'Owner', admin: true };
 var CODES = ['AAAA-BBBB-CCCC', 'DDDD-EEEE-FFFF'];
@@ -61,7 +62,6 @@ function open(server, url, passkeyFailure) {
   return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
-function byId(ctx, id) { return ctx.doc.getElementById(id); }
 function shown(ctx, id) { return !byId(ctx, id).classList.contains('wo-hidden'); }
 function view(ctx) {
   return Array.prototype.filter.call(ctx.doc.querySelectorAll('[data-account-view]'), function (s) { return !s.classList.contains('wo-hidden'); })
@@ -138,7 +138,7 @@ test('an invitation link opens registration, clears the link, and shows the reco
   assert.deepEqual(view(ctx), ['signedIn']);
   assert.equal(byId(ctx, 'accountCodesList').children.length, 0, 'the codes are gone from the page');
   assert.equal(JSON.stringify(ctx.App.getState()).indexOf('AAAA-BBBB'), -1, 'and never in the app\'s state');
-  assert.equal(ctx.win.localStorage.getItem('writeon_docs_v1').indexOf('AAAA-BBBB'), -1);
+  assert.equal(ctx.win.localStorage.getItem(appDom.KEYS.docs).indexOf('AAAA-BBBB'), -1);
   assert.equal(byId(ctx, 'accountUserName').textContent, 'Owner');
   await appDom.closeApp(ctx.dom);
 });

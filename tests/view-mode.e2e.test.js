@@ -16,7 +16,7 @@ test.afterEach(function () {
 });
 
 function open(settings) {
-  var storage = settings ? { writeon_settings_v1: JSON.stringify(settings) } : undefined;
+  var storage = settings ? { [appDom.KEYS.settings]: JSON.stringify(settings) } : undefined;
   var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
   var win = dom.window;
   var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
@@ -32,7 +32,7 @@ function rootModes(ctx) {
 }
 
 function stored(ctx) {
-  return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1') || '{}').viewMode;
+  return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings) || '{}').viewMode;
 }
 
 function command(ctx, id) {

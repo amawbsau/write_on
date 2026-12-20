@@ -189,7 +189,7 @@ test('AI gives feedback only: off by default, a switch in Settings beside the AI
   box.checked = true;
   box.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
   assert.equal(ctx.App.getState().settings.aiFeedbackOnly, true);
-  assert.equal(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).aiFeedbackOnly, true);
+  assert.equal(JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).aiFeedbackOnly, true);
   await close(ctx);
 });
 
