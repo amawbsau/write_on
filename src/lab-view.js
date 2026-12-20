@@ -188,10 +188,10 @@
       remedy: REMEDIES.ghostOne,
       describe: function (f) { return fromGuide(f, quoted(f.matches) + '. ' + f.message); }
     },
-    echo: {
+    repeatedWord: {
       rank: 4,
       remedy: REMEDIES.show,
-      describe: function (f) { return 'The same word twice: ' + quoted(f.matches) + '.'; }
+      describe: function (f) { return 'A repeated word: ' + quoted(f.matches) + '.'; }
     },
     question: {
       rank: 4,
@@ -418,7 +418,8 @@
   }
 
   /**
-   * Every lens's findings in one shape, ready to rank: the Lab's own (analyzeLab), the style
+   * Every lens's findings in one shape, ready to rank: the Lab's own (analyzeLab, those of a kind
+   * with a card here; the rest only mark the page through the Lab guide's lenses), the style
    * guides' (analyzeStyleGuides, less any the Lab already makes at the same words), Echo Radar's,
    * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
@@ -449,7 +450,7 @@
   }
 
   function collect(lenses) {
-    var lab = each(lenses, 'lab', function (f) { return Object.assign({ lens: 'lab' }, f); });
+    var lab = (lenses.lab || []).filter(function (f) { return KINDS[f.kind]; }).map(function (f) { return Object.assign({ lens: 'lab' }, f); });
     var style = each(lenses, 'style', fromStyle).filter(function (s) {
       return !lab.some(function (f) { return sameSpot(f, s); });
     });

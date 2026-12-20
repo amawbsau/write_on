@@ -19,20 +19,20 @@
   /** How long the marks stay, in ms, unless typing, a click or the next Show me clears them first. */
   var LASTS = 6000;
 
-  var KINDS = { opener: true, usedOften: true, nearEcho: true, echo: true };
+  var KINDS = { opener: true, usedOften: true, nearEcho: true, repeatedWord: true };
 
   /** Before a sentence's first word: the text's start, or a sentence's end and space, then any opening quote. */
   var SENTENCE_START = /(?:^|[.!?…]["'”’)\]]*\s+)["'“‘([]*$/;
 
   /**
    * The words a finding asks to mark, once each, whether they open sentences, and whether they are
-   * one word doubled ("the the", the Lab's echo); null for findings about anything else.
+   * one word doubled ("the the", the Lab's repeated word); null for findings about anything else.
    */
   function wordsFor(f) {
     var words = (f.matches || [f.match]).map(function (m) { return String(m || '').trim(); });
     words = words.filter(function (w, i) { return w && words.indexOf(w) === i; });
     if (!KINDS[f.kind] || !words.length) return null;
-    return { words: words, opener: f.kind === 'opener', doubled: f.kind === 'echo' };
+    return { words: words, opener: f.kind === 'opener', doubled: f.kind === 'repeatedWord' };
   }
 
   /** The paragraphs to mark: an echo's first and second, a used-often finding's every one; each once. */
