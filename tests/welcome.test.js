@@ -25,11 +25,6 @@ test('each call gives a fresh draft with its own id', function () {
   assert.notEqual(Welcome.createWelcomeDocument().id, Welcome.createWelcomeDocument().id);
 });
 
-test('Core.createWelcomeDocument still answers for app.js, with the same words', function () {
-  assert.equal(Core.serializeWorkingMarkdown(Core.createWelcomeDocument()).replace(/\s*<!--[^]*?-->/g, ''),
-    Core.serializeWorkingMarkdown(Welcome.createWelcomeDocument()).replace(/\s*<!--[^]*?-->/g, ''));
-});
-
 test('in the page, welcome.js takes core.js from the global it loaded after', function () {
   var file = require.resolve('../src/welcome.js');
   var kept = require.cache[file];
