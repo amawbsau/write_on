@@ -17,6 +17,7 @@
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
   var Articles = sibling('WriteOnArticles', './articles.js');
+  var AiProviders = sibling('WriteOnAiProviders', './ai-providers.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -517,7 +518,7 @@
 
   /** The findings in the AI's reply: the usable ones, in order. */
   function parseAiFindings(replyText, guideIds) {
-    return Core.parseJsonArrayFromLlm(replyText)
+    return AiProviders.parseJsonArrayFromLlm(replyText)
       .map(function (item) { return aiFinding(item, guideIds); })
       .filter(Boolean);
   }
@@ -532,7 +533,7 @@
     }
 
     var prompt = buildAiReviewPrompt(guideIds, Core.resolveCleanBlocks(activeDoc));
-    var execRes = await Core.executeProviderCall(p, prompt.system, prompt.user, transportFn);
+    var execRes = await AiProviders.executeProviderCall(p, prompt.system, prompt.user, transportFn);
     var findings = parseAiFindings(execRes.contentText, guideIds);
 
     var offlineBase = analyzeStyleGuides(activeDoc, guideIds);

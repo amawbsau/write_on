@@ -12,6 +12,7 @@
   var Links = root.WriteOnLinks || require('./links.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var Bytes = root.WriteOnBytes || require('./bytes.js');
+  var Transport = root.WriteOnTransport || require('./transport.js'); // the network: Ghost, LinkedIn
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -361,149 +362,6 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Unified Binary-Capable HTTP Transport
-   * ------------------------------------------------------------------------*/
-
-  function normalizeHeadersMap(rawHeaders) {
-    var map = {};
-    if (!rawHeaders) return map;
-    if (typeof rawHeaders.forEach === 'function') {
-      rawHeaders.forEach(function (val, key) {
-        map[String(key).toLowerCase()] = String(val);
-      });
-      return map;
-    }
-    if (typeof rawHeaders === 'object') {
-      Object.keys(rawHeaders).forEach(function (k) {
-        map[String(k).toLowerCase()] = String(rawHeaders[k]);
-      });
-    }
-    return map;
-  }
-
-  function applyProxyPrefix(url, proxyUrl) {
-    var p = String(proxyUrl || '').trim();
-    if (!p) return url;
-    if (p.indexOf('{url}') !== -1) {
-      return p.split('{url}').join(encodeURIComponent(url));
-    }
-    if (p.indexOf('?url=') !== -1 || p.slice(-1) === '=') {
-      return p + encodeURIComponent(url);
-    }
-    return p.replace(/\/$/, '') + '/' + url;
-  }
-
-  async function executeHttpRequest(url, options, customTransport) {
-    var opts = options || {};
-    var method = (opts.method || 'GET').toUpperCase();
-    var headers = Object.assign({}, opts.headers || {});
-    var hasBodyBytes = opts.bodyBytes && opts.bodyBytes.length > 0;
-
-    if (typeof customTransport === 'function') {
-      var cRes = await customTransport(url, {
-        method: method,
-        headers: headers,
-        body: opts.body,
-        bodyBytes: opts.bodyBytes
-      });
-      return {
-        ok: Boolean(cRes && cRes.ok),
-        status: cRes ? cRes.status : 0,
-        text: cRes && cRes.text != null ? String(cRes.text) : '',
-        headers: normalizeHeadersMap(cRes && cRes.headers)
-      };
-    }
-
-    if (
-      typeof window !== 'undefined' &&
-      window.electronAPI &&
-      typeof window.electronAPI.httpRequest === 'function'
-    ) {
-      var ePayload = {
-        method: method,
-        headers: headers,
-        body: opts.body,
-        bodyBase64: hasBodyBytes ? Bytes.toBase64(opts.bodyBytes) : undefined
-      };
-      var eRes = await window.electronAPI.httpRequest(url, ePayload);
-      return {
-        ok: Boolean(eRes && eRes.ok),
-        status: eRes ? eRes.status : 0,
-        text: eRes && eRes.text != null ? String(eRes.text) : '',
-        headers: normalizeHeadersMap(eRes && eRes.headers)
-      };
-    }
-
-    if (
-      typeof window !== 'undefined' &&
-      window.scriptableAPI &&
-      typeof window.scriptableAPI.httpRequest === 'function'
-    ) {
-      var sPayload = {
-        method: method,
-        headers: headers,
-        body: opts.body,
-        bodyBase64: hasBodyBytes ? Bytes.toBase64(opts.bodyBytes) : undefined
-      };
-      var sRes = await window.scriptableAPI.httpRequest(url, sPayload);
-      return {
-        ok: Boolean(sRes && sRes.ok),
-        status: sRes ? sRes.status : 0,
-        text: sRes && sRes.text != null ? String(sRes.text) : '',
-        headers: normalizeHeadersMap(sRes && sRes.headers)
-      };
-    }
-
-    var targetUrl = opts.proxyUrl ? applyProxyPrefix(url, opts.proxyUrl) : url;
-    var fetchOpts = {
-      method: method,
-      headers: headers
-    };
-    if (hasBodyBytes) fetchOpts.body = opts.bodyBytes;
-    else if (opts.body != null) fetchOpts.body = opts.body;
-
-    try {
-      var fRes = await fetch(targetUrl, fetchOpts);
-      var fText = await fRes.text();
-      return {
-        ok: fRes.ok,
-        status: fRes.status,
-        text: fText,
-        headers: normalizeHeadersMap(fRes.headers)
-      };
-    } catch (err) {
-      var proto = typeof location !== 'undefined' && location.protocol ? location.protocol : '';
-      if (!opts.proxyUrl && (proto === 'http:' || proto === 'https:')) {
-        try {
-          var relayRes = await fetch('/__writeon_proxy?url=' + encodeURIComponent(url), fetchOpts);
-          var relayHeaders = normalizeHeadersMap(relayRes.headers);
-          if (relayHeaders['x-writeon-proxy'] === '1') {
-            var relayText = await relayRes.text();
-            return {
-              ok: relayRes.ok,
-              status: relayRes.status,
-              text: relayText,
-              headers: relayHeaders
-            };
-          }
-        } catch (_) {
-          // Fall through to helpful CORS / origin error below
-        }
-      }
-      var errBase = err && err.message ? err.message : 'Network request blocked';
-      var netMsg =
-        proto === 'file:'
-          ? errBase +
-            ' — Opened as file:// (Origin: null), which Ghost blocks. Open write_on.html via http://localhost:8765 (double-click Start_Write_On_Browser.bat or run "python -m http.server 8765"), use Write_On.exe, or enable Origin: null on your blog (see “Ghost refuses this page? How to allow it” below).'
-          : errBase +
-            ' (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)';
-      var netErr = new Error(netMsg);
-      netErr.isCorsLikely = true;
-      throw netErr;
-    }
-  }
-
-  /* --------------------------------------------------------------------------
    * Ghost Admin API v5 (a self-hosted Ghost blog, at the URL the person enters)
    * ------------------------------------------------------------------------*/
 
@@ -548,7 +406,7 @@
     var base = normalizeGhostSiteUrl(p.siteUrl);
     var token = await createGhostAdminJwt(p.adminApiKey);
     var url = base + '/ghost/api/admin/site/';
-    var res = await executeHttpRequest(
+    var res = await Transport.httpRequest(
       url,
       {
         method: 'GET',
@@ -569,7 +427,7 @@
     } catch (_) {
       parsed = {};
     }
-    var authRes = await executeHttpRequest(
+    var authRes = await Transport.httpRequest(
       base + '/ghost/api/admin/posts/?limit=1',
       {
         method: 'GET',
@@ -784,7 +642,7 @@
     );
 
     var uploadUrl = siteUrl + '/ghost/api/admin/images/upload/';
-    var res = await executeHttpRequest(
+    var res = await Transport.httpRequest(
       uploadUrl,
       {
         method: 'POST',
@@ -877,7 +735,7 @@
       postObj.updated_at = p.updatedAt;
     }
 
-    var res = await executeHttpRequest(
+    var res = await Transport.httpRequest(
       endpoint,
       {
         method: isUpdate ? 'PUT' : 'POST',
@@ -1091,7 +949,7 @@
       'client_secret=' + encodeURIComponent(String(p.clientSecret || '').trim())
     ].join('&');
 
-    var res = await executeHttpRequest(
+    var res = await Transport.httpRequest(
       'https://www.linkedin.com/oauth/v2/accessToken',
       {
         method: 'POST',
@@ -1116,7 +974,7 @@
     var p = params || {};
     var token = String(p.accessToken || '').trim();
     if (!token) throw new Error('LinkedIn Access Token is required.');
-    var res = await executeHttpRequest(
+    var res = await Transport.httpRequest(
       'https://api.linkedin.com/v2/userinfo',
       {
         method: 'GET',
@@ -1140,7 +998,7 @@
   }
 
   async function uploadLinkedinImage(token, authorUrn, imageBinary, proxyUrl, transportFn) {
-    var initRes = await executeHttpRequest(
+    var initRes = await Transport.httpRequest(
       'https://api.linkedin.com/rest/images?action=initializeUpload',
       {
         method: 'POST',
@@ -1170,7 +1028,7 @@
       throw new Error('LinkedIn initializeUpload did not return uploadUrl and image URN.');
     }
 
-    var putRes = await executeHttpRequest(
+    var putRes = await Transport.httpRequest(
       uploadUrl,
       {
         method: 'PUT',
@@ -1255,7 +1113,7 @@
       };
     }
 
-    var res = await executeHttpRequest(
+    var res = await Transport.httpRequest(
       'https://api.linkedin.com/rest/posts',
       {
         method: 'POST',
@@ -1295,7 +1153,6 @@
     renderLatex: renderLatex,
     dataUriToBinary: dataUriToBinary,
     buildMultipartFormData: buildMultipartFormData,
-    executeHttpRequest: executeHttpRequest,
     createGhostAdminJwt: createGhostAdminJwt,
     testGhostConnection: testGhostConnection,
     buildGhostPostHtml: buildGhostPostHtml,
