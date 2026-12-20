@@ -10,7 +10,7 @@
 // brief, clear-writing switch, backed claims, images), sealed with its title and text in the same
 // version; absent, it is {}, so older pages and versions stored before it read back unchanged.
 var tokens = require('./tokens.js');
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
 var encryption = require('./encryption.js');
 var createDraftsDb = require('./drafts-db.js').createDraftsDb;
 
@@ -22,6 +22,9 @@ var META_MAX = 24 * MiB;
 var RETENTION_MAX_DAYS = 36500;
 var RESEAL_BATCH = 500;
 var ID = /^[A-Za-z0-9_-]{1,64}$/;
+var HttpError = http.HttpError;
+// A save's fields: a new draft's, or with `id` and `base` a new version's; nothing else.
+var BODIES = { save: { required: ['text'], optional: ['id', 'base', 'title', 'meta'] } };
 
 function newId() {
   return tokens.randomToken(16);
@@ -37,19 +40,16 @@ function checkId(id) {
   return id;
 }
 
-function isObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function tooLarge(value, max) {
   return Buffer.byteLength(value, 'utf8') > max;
 }
 
-/** The title, text and meta of a save, checked: text up to 8 MiB, meta up to 24 MiB as JSON. */
+/** The title, text and meta of a save, checked: its fields alone, text up to 8 MiB, meta up to 24 MiB as JSON. */
 function contentOf(request) {
+  http.fields(request, BODIES.save, 'bad_draft');
   var title = request.title === undefined ? '' : request.title;
   var meta = request.meta === undefined ? {} : request.meta;
-  if (typeof title !== 'string' || title.length > TITLE_MAX || typeof request.text !== 'string' || !isObject(meta)) {
+  if (typeof title !== 'string' || title.length > TITLE_MAX || typeof request.text !== 'string' || !http.isObject(meta)) {
     throw new HttpError(400, 'bad_draft');
   }
   if (tooLarge(request.text, TEXT_MAX) || tooLarge(JSON.stringify(meta), META_MAX)) throw new HttpError(413, 'too_large');
@@ -192,4 +192,4 @@ function createDrafts(options) {
   };
 }
 
-module.exports = { createDrafts: createDrafts, RETENTION_MAX_DAYS: RETENTION_MAX_DAYS, BODY_MAX: TEXT_MAX + META_MAX + MiB };
+module.exports = { createDrafts: createDrafts, BODIES: BODIES, RETENTION_MAX_DAYS: RETENTION_MAX_DAYS, BODY_MAX: TEXT_MAX + META_MAX + MiB };

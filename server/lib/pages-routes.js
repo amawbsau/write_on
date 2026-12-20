@@ -32,6 +32,8 @@ var pageFonts = require('./page-fonts.js');
 var pagesHost = require('./pages-host.js');
 
 var HttpError = http.HttpError;
+// The one field of each setting's body.
+var BODIES = { handle: { required: ['handle'] }, index: { required: ['on'] }, typeface: { required: ['typeface'] } };
 var HANDLE_LIMIT = 1024;
 var CHANGE_LIMIT = 1024;
 var INDEX_LIMIT = 256;
@@ -269,8 +271,7 @@ function pagesRoutes(options) {
       '/api/pages/handle': {
         PUT: async function (req) {
           var userId = changer(req);
-          var body = await http.readJson(req, HANDLE_LIMIT);
-          if (Object.keys(body).join() !== 'handle') throw new HttpError(400, 'bad_handle');
+          var body = http.fields(await http.readJson(req, HANDLE_LIMIT), BODIES.handle, 'bad_handle');
           var handle = pages.claim(userId, body.handle);
           return { json: on ? { handle: handle, site: pagesHost.siteOf(handle, on, options.origin) } : { handle: handle } };
         }
@@ -289,16 +290,14 @@ function pagesRoutes(options) {
       '/api/pages/index': {
         PUT: async function (req) {
           var userId = changer(req);
-          var body = await http.readJson(req, INDEX_LIMIT);
-          if (Object.keys(body).join() !== 'on') throw new HttpError(400, 'bad_index');
+          var body = http.fields(await http.readJson(req, INDEX_LIMIT), BODIES.index, 'bad_index');
           return { json: { index: pages.setIndex(userId, body.on) } };
         }
       },
       '/api/pages/typeface': {
         PUT: async function (req) {
           var userId = changer(req);
-          var body = await http.readJson(req, TYPEFACE_LIMIT);
-          if (Object.keys(body).join() !== 'typeface') throw new HttpError(400, 'bad_typeface');
+          var body = http.fields(await http.readJson(req, TYPEFACE_LIMIT), BODIES.typeface, 'bad_typeface');
           return { json: { typeface: pages.setTypeface(userId, body.typeface) } };
         }
       }
@@ -310,4 +309,4 @@ function pagesRoutes(options) {
   };
 }
 
-module.exports = { pagesRoutes: pagesRoutes };
+module.exports = { pagesRoutes: pagesRoutes, BODIES: BODIES };

@@ -10,7 +10,8 @@
 // which the server neither can nor should reach. A reply comes back as the provider's status and
 // text, within a time and a size limit. Only the provider, the call and the outcome are logged,
 // never the key, the request's body or the reply.
-var HttpError = require('./http.js').HttpError;
+var httpLib = require('./http.js');
+var HttpError = httpLib.HttpError;
 
 // The Anthropic API version the page sends today (src/core.js).
 var ANTHROPIC_VERSION = '2023-06-01';
@@ -83,14 +84,10 @@ function own(table, name) {
   return typeof name === 'string' && Object.prototype.hasOwnProperty.call(table, name) ? table[name] : null;
 }
 
-function isObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 /** The body to send: an object for generate, none for models. */
 function bodyFor(call, body) {
   var wanted = call === 'generate';
-  if (wanted !== isObject(body) || (!wanted && body !== undefined)) throw new HttpError(400, 'bad_body');
+  if (wanted !== httpLib.isObject(body) || (!wanted && body !== undefined)) throw new HttpError(400, 'bad_body');
   return wanted ? JSON.stringify(body) : undefined;
 }
 

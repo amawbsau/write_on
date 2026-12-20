@@ -97,3 +97,13 @@ test('security: a save without this origin and X-Write-On is refused and changes
     assert.equal((await call(s, 'GET', '/api/shelves', undefined, { cookie: c })).json.head, null);
   } finally { await s.running.close(); }
 });
+
+test('an unknown field beside the base and the shelves is refused as bad_shelves, and nothing is kept', async function () {
+  var s = await h.server();
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var bad = await call(s, 'PUT', '/api/shelves', { base: null, shelves: KEPT, notes: 'never kept' }, { cookie: c });
+    assert.deepEqual([bad.status, bad.json], [400, { error: 'bad_shelves' }]);
+    assert.deepEqual((await call(s, 'GET', '/api/shelves', undefined, { cookie: c })).json.shelves, null);
+  } finally { await s.running.close(); }
+});

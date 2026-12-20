@@ -21,6 +21,11 @@ cd server && npm test                   # its tests alone (the root's npm run ch
 The root's `npm ci` installs the server's dependencies too (`scripts/server-deps.js`), and the
 test runners install them when `server/node_modules` is missing or stale.
 
+A JSON body holds the fields its route's table shows and nothing else: one the route doesn't read
+is refused with that route's own 400 code, never ignored, so a misspelt field fails loudly
+(`lib/http.js`, `fields`; stream #186). Each module exports the field lists it reads (`BODIES`),
+and `tests/server-fields.test.js` runs the page's senders against them.
+
 ## Settings
 
 All from the environment, checked together at start: the server says everything that is wrong
@@ -71,7 +76,7 @@ the fragment, so it never reaches a server log.
 | `POST /api/auth/recover` | `{ code }` | `{ user, codesLeft }` and a session; the code is spent |
 | `POST /api/auth/signout` | | the session ended |
 | `POST /api/auth/passkeys/begin`, `.../finish` | as registration | another passkey for the signed-in user |
-| `POST /api/invitations` | `{ admin }` | `{ url, admin, expiresAt }` (admins only) |
+| `POST /api/invitations` | `{ admin }` | `{ url, admin, expiresAt }` (admins only); 400 `bad_invitation` for any other field |
 
 `options` and `response` are WebAuthn's JSON forms (`PublicKeyCredential.parseCreationOptionsFromJSON`,
 `credential.toJSON()`). A ceremony lasts five minutes and is used once.
@@ -109,7 +114,7 @@ server's own random tokens and go in the query string, which is never logged.
 | `GET /api/drafts/version?id=&version=` | | `{ version: { id, draftId, parent, createdAt, title, text, meta } }` |
 | `DELETE /api/drafts/version?id=&version=` | | `{ deleted: 1 }`; 409 `current_version` for the current one |
 | `GET /api/settings/history` | | `{ retentionDays }`: `null` keeps everything (the default) |
-| `PUT /api/settings/history` | `{ retentionDays }` | `null`, or 1 to 36500 days; older versions go at once and on each save, never a draft's current one |
+| `PUT /api/settings/history` | `{ retentionDays }` | `null`, or 1 to 36500 days; older versions go at once and on each save, never a draft's current one; 400 `bad_retention` otherwise, or for any other field |
 
 `meta` is the draft's own data, as the page keeps it in `doc.meta` (the brief, the clear-writing
 switch, backed claims, images and later paragraph notes and takes): any JSON object, which the
@@ -119,7 +124,8 @@ saved with each one, sealed with it, returned by read, version read and the expo
 conflict changes it no more than the text. The list leaves it out, as it leaves out the text.
 
 A title may be up to 1,000 characters, the text up to 8 MiB and `meta` up to 24 MiB as JSON
-(413 `too_large` beyond either; 400 `bad_draft` when `meta` isn't an object); the whole body up
+(413 `too_large` beyond either; 400 `bad_draft` when `meta` isn't an object, or for any field but `id`,
+`base`, `title`, `text` and `meta`); the whole body up
 to 33 MiB, so both fit at their limits. `meta` is the larger because images live in it, as data
 URLs: 24 MiB holds a draft's worth of screenshots and photos the page has inserted. A save
 without `meta` stores `{}` for that version, so a page that keeps meta sends it with every save.
@@ -148,7 +154,7 @@ person's own record.
 | `PUT /api/shelves` | `{ base, shelves }` | `{ head, updatedAt }`; or 409 `{ error: 'conflict', head }` when `base` isn't the current version (`null` before the first save), and nothing changes |
 
 `shelves` holds only those six lists (400 `bad_shelves` for anything else, pasted notes
-among them); a missing shelf is stored empty, while a missing `problemLog`, `positioning` or `lawWeek` is kept
+among them, and for any field beside `base` and `shelves`); a missing shelf is stored empty, while a missing `problemLog`, `positioning` or `lawWeek` is kept
 as it was (so a save from an older page, which knows only the shelves, never empties them). Each
 list holds at most 100 entries: on a shelf, a line of text or a flat record of `kind`, `text`,
 `source` and `note`; in the problem log, a flat record of `text`, `who`, `heard` (a whole number to
@@ -289,7 +295,7 @@ otherwise), and changes need this origin and `X-Write-On: 1` like every other.
 | Route | Body | Answer |
 |---|---|---|
 | `GET /api/ai-keys` | | `{ keys: [{ provider, savedAt }] }`, by provider; never a key |
-| `PUT /api/ai-keys` | `{ provider, key }` | `{ key: { provider, savedAt } }`: saved, replacing any key for that provider; 400 `bad_provider`, or `bad_key` unless 8 to 1,000 printable characters without spaces |
+| `PUT /api/ai-keys` | `{ provider, key }` | `{ key: { provider, savedAt } }`: saved, replacing any key for that provider; 400 `bad_provider`, or `bad_key` unless 8 to 1,000 printable characters without spaces, or for any other field |
 | `DELETE /api/ai-keys/key?provider=` | | `{ deleted: true }`; 404 when none is saved |
 
 What they do, and why:

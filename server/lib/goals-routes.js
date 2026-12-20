@@ -8,8 +8,9 @@
 //   PUT /api/settings/goals  { goals }   -> { goals, updatedAt }
 var http = require('./http.js');
 
-var HttpError = http.HttpError;
 var BODY_LIMIT = 4096;
+// The body's one field.
+var BODIES = { goals: { required: ['goals'] } };
 
 function goalsRoutes(options) {
   var goals = options.goals;
@@ -22,11 +23,10 @@ function goalsRoutes(options) {
         var userId = http.signedIn(sessions, req).id;
         http.limited(options.limit, userId);
         var body = await http.readJson(req, BODY_LIMIT);
-        if (Object.keys(body).join() !== 'goals') throw new HttpError(400, 'bad_goals');
-        return { json: goals.save(userId, body.goals) };
+        return { json: goals.save(userId, http.fields(body, BODIES.goals, 'bad_goals').goals) };
       }
     }
   };
 }
 
-module.exports = { goalsRoutes: goalsRoutes };
+module.exports = { goalsRoutes: goalsRoutes, BODIES: BODIES };

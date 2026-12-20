@@ -1,7 +1,9 @@
 'use strict';
 
-// What the routes share: an error with an HTTP status, a JSON body reader with a size limit,
-// who the client is (for rate limits), the signed-in person, the rate-limit check and a query parameter.
+// What the routes share: an error with an HTTP status, a JSON body reader with a size limit and its
+// fields, who the client is (for rate limits), the signed-in person, the rate-limit check and a query
+// parameter. A body holds only the fields its route reads: one it doesn't know is refused, never
+// ignored (stream #186, the owner's decision Q2), so a misspelt field is a 400, not a silent no-op.
 
 /** An error the client may see: its status and a short code, never the details. */
 class HttpError extends Error {
@@ -40,6 +42,29 @@ async function readJson(req, limit) {
   return parseObject(Buffer.concat(chunks).toString('utf8'));
 }
 
+/** A plain object: not null, not a list. */
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function has(list, name) {
+  return (list || []).indexOf(name) !== -1;
+}
+
+/** Whether `value` is an object with only `spec.required` and `spec.optional` fields, every required one present. */
+function hasFields(value, spec) {
+  if (!isObject(value)) return false;
+  var names = Object.keys(value);
+  return names.every(function (name) { return has(spec.required, name) || has(spec.optional, name); }) &&
+    (spec.required || []).every(function (name) { return names.indexOf(name) !== -1; });
+}
+
+/** `body` when it holds only the fields `spec` names and every required one; else 400 `code`, the route's own. */
+function fields(body, spec, code) {
+  if (!hasFields(body, spec)) throw new HttpError(400, code);
+  return body;
+}
+
 /** The client's address: the socket's, or behind a trusted proxy the address it forwarded. */
 function clientAddress(req, trustProxy) {
   var forwarded = trustProxy ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() : '';
@@ -65,6 +90,6 @@ function query(req, name) {
 }
 
 module.exports = {
-  HttpError: HttpError, readJson: readJson, clientAddress: clientAddress,
-  signedIn: signedIn, limited: limited, query: query
+  HttpError: HttpError, readJson: readJson, isObject: isObject, hasFields: hasFields, fields: fields,
+  clientAddress: clientAddress, signedIn: signedIn, limited: limited, query: query
 };

@@ -1,6 +1,6 @@
 'use strict';
 
-// Reading JSON bodies with a size limit, errors with an HTTP status, and who the client is.
+// Reading JSON bodies with a size limit and their fields, errors with an HTTP status, and who the client is.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Readable = require('node:stream').Readable;
@@ -85,4 +85,36 @@ test('query reads one parameter of the URL, null when absent', function () {
   assert.equal(http.query({ url: '/api/x?draftId=d1' }, 'missing'), null);
   assert.equal(http.query({ url: '/api/x' }, 'draftId'), null);
   assert.equal(http.query({ url: '/api/x?a=%20b' }, 'a'), ' b');
+});
+
+test('isObject is a plain object: not null, not a list, not a value', function () {
+  assert.equal(http.isObject({}), true);
+  assert.equal(http.isObject({ a: 1 }), true);
+  [null, undefined, [], 'x', 1, true].forEach(function (v) { assert.equal(http.isObject(v), false, String(v)); });
+});
+
+test('hasFields: an object holding only the allowed fields, every required one present', function () {
+  var spec = { required: ['a'], optional: ['b'] };
+  assert.equal(http.hasFields({ a: 1 }, spec), true);
+  assert.equal(http.hasFields({ a: 1, b: 2 }, spec), true);
+  assert.equal(http.hasFields({ b: 2 }, spec), false, 'a required field missing');
+  assert.equal(http.hasFields({ a: 1, c: 3 }, spec), false, 'an unknown field');
+  assert.equal(http.hasFields(null, spec), false);
+  assert.equal(http.hasFields([], spec), false);
+  assert.equal(http.hasFields({}, { optional: ['a'] }), true, 'required defaults to none');
+  assert.equal(http.hasFields({ a: 1 }, { required: ['a'] }), true, 'optional defaults to none');
+  assert.equal(http.hasFields({ a: 1 }, {}), false);
+});
+
+test('fields gives the body back when it fits, or is 400 with the route\'s code', function () {
+  var body = { slug: 's', hideFromSearch: true };
+  assert.equal(http.fields(body, { required: ['slug', 'hideFromSearch'] }, 'bad_page'), body);
+  assert.throws(function () { http.fields({ slug: 's' }, { required: ['slug', 'hideFromSearch'] }, 'bad_page'); }, { status: 400, code: 'bad_page' });
+  assert.throws(function () { http.fields(Object.assign({ extra: 1 }, body), { required: ['slug', 'hideFromSearch'] }, 'bad_page'); }, { status: 400, code: 'bad_page' });
+  assert.throws(function () { http.fields('x', { optional: ['a'] }, 'bad_thing'); }, { status: 400, code: 'bad_thing' });
+});
+
+test('a field named like an object\'s own property is still unknown', function () {
+  assert.equal(http.hasFields(JSON.parse('{"__proto__":1}'), { optional: ['a'] }), false);
+  assert.equal(http.hasFields({ constructor: 1 }, { optional: ['a'] }), false);
 });

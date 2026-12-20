@@ -7,7 +7,7 @@
 // the drafts keys and bound to its owner and device, as the goals are (goals.js). At most 400 days a
 // device and a hundred devices a person; a device not seen for a long time stays counted. Deleted
 // with the person (db.js, ON DELETE CASCADE), in the account export, resealed by rekey.js.
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
 var encryption = require('./encryption.js');
 
 var DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -19,6 +19,7 @@ var MAX_SPRINTS = 100;
 var MAX_SPRINT_MINUTES = 45; // src/writing-log.js
 var MAX_GOAL = require('./goals.js').MAX_GOAL; // one copy in server/lib
 var MAX_DEVICES = 100;
+var HttpError = http.HttpError;
 
 var SQL = {
   read: 'SELECT user_id, device, updated_at, scheme, key_id, body FROM writing_logs WHERE user_id = ? ORDER BY updated_at, device',
@@ -28,24 +29,17 @@ var SQL = {
     'ON CONFLICT (user_id, device) DO UPDATE SET updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body'
 };
 
-function isObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function whole(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
-/** Only these keys, those in `required` present. */
-function shaped(value, allowed, required) {
-  if (!isObject(value)) return false;
-  var keys = Object.keys(value);
-  return keys.every(function (k) { return allowed.indexOf(k) !== -1; }) &&
-    required.every(function (k) { return keys.indexOf(k) !== -1; });
-}
+// The fields of a sprint, a day and a log, as the page keeps them.
+var SPRINT = { required: ['minutes', 'words', 'endedAt'] };
+var DAY_FIELDS = { required: ['words', 'drafts'], optional: ['sprints', 'goal'] };
+var LOG = { required: ['days', 'celebrated'], optional: ['recapShown'] };
 
 function isDrafts(value) {
-  if (!isObject(value)) return false;
+  if (!http.isObject(value)) return false;
   var ids = Object.keys(value);
   return ids.length <= MAX_DRAFTS && ids.every(function (id) {
     return DRAFT_ID.test(id) && whole(value[id], 1, Number.MAX_SAFE_INTEGER);
@@ -53,7 +47,7 @@ function isDrafts(value) {
 }
 
 function isSprint(value) {
-  return shaped(value, ['minutes', 'words', 'endedAt'], ['minutes', 'words', 'endedAt']) &&
+  return http.hasFields(value, SPRINT) &&
     whole(value.minutes, 1, MAX_SPRINT_MINUTES) && whole(value.words, 0, Number.MAX_SAFE_INTEGER) &&
     whole(value.endedAt, 1, Number.MAX_SAFE_INTEGER);
 }
@@ -63,13 +57,13 @@ function isSprints(value) {
 }
 
 function isDay(value) {
-  return shaped(value, ['words', 'drafts', 'sprints', 'goal'], ['words', 'drafts']) &&
+  return http.hasFields(value, DAY_FIELDS) &&
     whole(value.words, 0, Number.MAX_SAFE_INTEGER) && isDrafts(value.drafts) && isSprints(value.sprints) &&
     (value.goal === undefined || whole(value.goal, 0, MAX_GOAL));
 }
 
 function isDays(value) {
-  if (!isObject(value)) return false;
+  if (!http.isObject(value)) return false;
   var keys = Object.keys(value);
   return keys.length <= MAX_DAYS && keys.every(function (key) { return DAY.test(key) && isDay(value[key]); });
 }
@@ -80,7 +74,7 @@ function isDate(value, orEmpty) {
 
 /** A save's log, checked: as the page keeps it ({ days, celebrated, recapShown? }), and nothing else. */
 function logOf(value) {
-  var ok = shaped(value, ['days', 'celebrated', 'recapShown'], ['days', 'celebrated']) && isDays(value.days) &&
+  var ok = http.fields(value, LOG, 'bad_log') && isDays(value.days) &&
     isDate(value.celebrated, true) && (value.recapShown === undefined || isDate(value.recapShown, false));
   if (!ok) throw new HttpError(400, 'bad_log');
   return value;

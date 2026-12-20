@@ -245,3 +245,21 @@ test('security: after a key rotation, old rows stay readable under the old key i
     assert.equal(lost.lines.join('\n').indexOf(oldKey.split(':')[1]), -1);
   } finally { await lost.running.close(); }
 });
+
+test('an unknown field in a save or the history setting is refused with the route\'s code, and changes nothing', async function () {
+  var s = await h.server();
+  try {
+    var c = (await h.twoPeople(s)).ada;
+    var made = await call(s, 'POST', '/api/drafts', { text: 'x', tags: ['never kept'] }, { cookie: c });
+    assert.equal(made.status, 400);
+    assert.deepEqual(made.json, { error: 'bad_draft' });
+    assert.deepEqual((await call(s, 'GET', '/api/drafts', undefined, { cookie: c })).json, { drafts: [] });
+    var d = (await call(s, 'POST', '/api/drafts', { text: 'a' }, { cookie: c })).json.draft;
+    var next = await call(s, 'POST', '/api/drafts', { id: d.id, base: d.head, text: 'ab', titel: 'typo' }, { cookie: c });
+    assert.deepEqual([next.status, next.json], [400, { error: 'bad_draft' }]);
+    assert.equal((await call(s, 'GET', q('/api/drafts/draft', d.id), undefined, { cookie: c })).json.draft.text, 'a');
+    var history = await call(s, 'PUT', '/api/settings/history', { retentionDays: 30, keep: 'all' }, { cookie: c });
+    assert.deepEqual([history.status, history.json], [400, { error: 'bad_retention' }]);
+    assert.deepEqual((await call(s, 'GET', '/api/settings/history', undefined, { cookie: c })).json, { retentionDays: null });
+  } finally { await s.running.close(); }
+});

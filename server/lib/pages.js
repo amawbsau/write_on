@@ -9,7 +9,7 @@
 // one else can take them. A writer may turn on an index of their published pages at /@name (PP3); it is
 // off until they do. Their pages and index are set in the typeface they choose (PP5), the reader's own
 // serif until then. Deleted with the person (db.js, ON DELETE CASCADE).
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
 var pageIndex = require('./page-index.js');
@@ -24,7 +24,12 @@ var TITLE_MAX = 300;
 var HTML_MAX = 1000000;
 // The index reads only the start of each page: enough for its opening line, bounded however long the page.
 var OPENING_READ = 8000;
-var FIELDS = ['draftId', 'title', 'slug', 'html', 'images', 'hideFromSearch'];
+var HttpError = http.HttpError;
+// A publish's fields and a change of a page's settings: these and nothing else.
+var BODIES = {
+  publish: { required: ['draftId', 'title', 'slug', 'html'], optional: ['images', 'hideFromSearch'] },
+  change: { required: ['slug', 'hideFromSearch'] }
+};
 
 // Names that are, or may become, the site's own (an address, a route, a role) or that mislead.
 var RESERVED = ['about', 'account', 'admin', 'administrator', 'api', 'app', 'assets', 'blog', 'contact', 'feed', 'help',
@@ -112,8 +117,8 @@ function isOptionalFlag(value) {
 
 /** A publish's fields, checked: { draftId, title, slug, html, images?, hideFromSearch? }, nothing else. */
 function publishOf(body) {
-  var ok = Object.keys(body).every(function (k) { return FIELDS.indexOf(k) !== -1; }) &&
-    isText(body.draftId, 100) && DRAFT_ID.test(body.draftId) && isSlug(body.slug) &&
+  http.fields(body, BODIES.publish, 'bad_page');
+  var ok = isText(body.draftId, 100) && DRAFT_ID.test(body.draftId) && isSlug(body.slug) &&
     isText(body.title, TITLE_MAX) && typeof body.html === 'string' && isOptionalFlag(body.hideFromSearch);
   if (!ok) throw bad('bad_page');
   if (body.html.length > HTML_MAX) throw new HttpError(413, 'too_large');
@@ -122,8 +127,8 @@ function publishOf(body) {
 
 /** A change to a page's settings, checked: { slug, hideFromSearch }, both, nothing else. */
 function changeOf(body) {
-  var ok = Object.keys(body || {}).sort().join() === 'hideFromSearch,slug' && isSlug(body.slug) && typeof body.hideFromSearch === 'boolean';
-  if (!ok) throw bad('bad_page');
+  http.fields(body, BODIES.change, 'bad_page');
+  if (!isSlug(body.slug) || typeof body.hideFromSearch !== 'boolean') throw bad('bad_page');
   return body;
 }
 
@@ -361,4 +366,4 @@ function createPages(options) {
   };
 }
 
-module.exports = { createPages: createPages, handleOf: handleOf, RESERVED: RESERVED };
+module.exports = { createPages: createPages, handleOf: handleOf, RESERVED: RESERVED, BODIES: BODIES };

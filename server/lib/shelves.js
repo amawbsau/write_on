@@ -9,7 +9,7 @@
 // which changes nothing and says what is current, and the page merges and saves again. Only the
 // current record is kept (no history), and it is deleted with the person (db.js, ON DELETE CASCADE).
 var tokens = require('./tokens.js');
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
 var encryption = require('./encryption.js');
 
 // The three shelves, always in the record (a missing one empty), and the problem log and positioning
@@ -32,6 +32,9 @@ var FIELDS = {
   lawWeek: ['kind', 'law', 'text']
 };
 var COUNTS = { heard: true, you: true };
+var HttpError = http.HttpError;
+// A save's fields: the version it was based on and the lists, nothing else.
+var BODIES = { save: { optional: ['base', 'shelves'] } };
 var COUNT_MAX = 100000;
 var ENTRIES_MAX = 100;
 var TEXT_MAX = 1000;
@@ -42,10 +45,6 @@ var SQL = {
   save: 'INSERT INTO shelves (user_id, head, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?) ' +
     'ON CONFLICT (user_id) DO UPDATE SET head = excluded.head, updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body'
 };
-
-function isObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isText(value) {
   return typeof value === 'string' && value.length <= TEXT_MAX;
@@ -61,23 +60,18 @@ function isValue(field, value) {
 
 /** A list's entry: on a shelf, a line of text; or a flat record of the list's fields, each a line of text (or a count). */
 function isEntry(name, entry) {
-  if (!isObject(entry)) return SHELVES.indexOf(name) !== -1 && isText(entry);
-  return Object.keys(entry).every(function (field) { return FIELDS[name].indexOf(field) !== -1 && isValue(field, entry[field]); });
+  if (!http.isObject(entry)) return SHELVES.indexOf(name) !== -1 && isText(entry);
+  return http.hasFields(entry, { optional: FIELDS[name] }) && Object.keys(entry).every(function (field) { return isValue(field, entry[field]); });
 }
 
 function isShelf(name, list) {
   return list === undefined || (Array.isArray(list) && list.length <= ENTRIES_MAX && list.every(function (e) { return isEntry(name, e); }));
 }
 
-function badShelves() {
-  return new HttpError(400, 'bad_shelves');
-}
-
 /** The lists of a save, checked: nothing else, each a list, a missing shelf empty; 1 MiB at most. */
 function shelvesOf(value) {
-  if (!isObject(value)) throw badShelves();
-  var known = Object.keys(value).every(function (name) { return NAMES.indexOf(name) !== -1; });
-  if (!known || !NAMES.every(function (name) { return isShelf(name, value[name]); })) throw badShelves();
+  http.fields(value, { optional: NAMES }, 'bad_shelves');
+  if (!NAMES.every(function (name) { return isShelf(name, value[name]); })) throw new HttpError(400, 'bad_shelves');
   var out = {};
   SHELVES.forEach(function (name) { out[name] = value[name] || []; });
   KEPT_IF_LEFT_OUT.forEach(function (name) { if (value[name]) out[name] = value[name]; });
@@ -117,7 +111,7 @@ function createShelves(options) {
     },
     /** Saves `shelves` on version `base`: { conflict, head, updatedAt }, the new version or, on a conflict, the current one. */
     save: function (userId, request) {
-      var value = isObject(request) ? request : {};
+      var value = http.fields(request, BODIES.save, 'bad_shelves');
       if (value.base !== null && typeof value.base !== 'string') throw new HttpError(400, 'base_required');
       var shelves = shelvesOf(value.shelves);
       return db.transaction(function () {
@@ -137,4 +131,4 @@ function createShelves(options) {
   };
 }
 
-module.exports = { createShelves: createShelves, NAMES: NAMES };
+module.exports = { createShelves: createShelves, NAMES: NAMES, BODIES: BODIES };

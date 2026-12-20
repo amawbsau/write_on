@@ -8,8 +8,9 @@
 //   PUT /api/writing-log  { device, log }  -> { device, log, updatedAt }   that device's log replaced
 var http = require('./http.js');
 
-var HttpError = http.HttpError;
 var BODY_LIMIT = 1024 * 1024;
+// The body's two fields.
+var BODIES = { log: { required: ['device', 'log'] } };
 
 function writingLogsRoutes(options) {
   var logs = options.writingLogs;
@@ -22,11 +23,11 @@ function writingLogsRoutes(options) {
         var userId = http.signedIn(sessions, req).id;
         http.limited(options.limit, userId);
         var body = await http.readJson(req, BODY_LIMIT);
-        if (Object.keys(body).sort().join() !== 'device,log') throw new HttpError(400, 'bad_log');
+        http.fields(body, BODIES.log, 'bad_log');
         return { json: logs.save(userId, body.device, body.log) };
       }
     }
   };
 }
 
-module.exports = { writingLogsRoutes: writingLogsRoutes };
+module.exports = { writingLogsRoutes: writingLogsRoutes, BODIES: BODIES };
