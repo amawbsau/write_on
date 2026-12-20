@@ -3723,7 +3723,7 @@ del.wo-alt-cut {
   border-radius: 7px;
 }
 
-/* Settings Modal */
+/* Dialogs: the modal shell, the command palette, Settings, Publish Studio and Blind Settle. */
 .wo-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -3825,29 +3825,22 @@ del.wo-alt-cut {
   padding: 8px 16px;
 }
 
-@media (max-width: 600px) {
-  .wo-palette-backdrop {
-    padding-top: 16px;
-  }
-
-  .wo-palette-item {
-    min-height: 44px;
-  }
-}
-
 .wo-modal-head,
 .wo-modal-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 14px 18px;
+}
+
+.wo-modal-head {
+  justify-content: space-between;
   border-bottom: 1px solid var(--wo-border);
 }
 
 .wo-modal-foot {
-  border-bottom: none;
+  justify-content: flex-end;
+  gap: 8px;
   border-top: 1px solid var(--wo-border);
-  justify-content: flex-end;  gap: 8px;
 }
 
 .wo-modal-head h2 {
@@ -3934,7 +3927,7 @@ del.wo-alt-cut {
   line-height: 1.45;
 }
 
-/* The glossary's note (issue #42, CM4) and Skim view's (CM5): --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
+/* The glossary's note and Skim view's: --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
 .wo-setting-note.wo-glossary-note,
 .wo-setting-note.wo-skim-note {
   color: var(--wo-ink);
@@ -3945,7 +3938,7 @@ del.wo-alt-cut {
   color: var(--wo-ink-muted);
 }
 
-/* Settings > AI: a key kept on the account reads as ready (W13). */
+/* Settings > AI: a key kept on the account reads as ready. */
 .wo-ai-stored-line {
   margin: 0;
 }
@@ -3987,7 +3980,7 @@ del.wo-alt-cut {
   color: var(--wo-ink-soft);
 }
 
-/* Settings in sections (slice 8): a section list beside one section at a time. */
+/* Settings in sections: a section list beside one section at a time. */
 .wo-settings-modal {
   width: 760px;
   height: min(660px, 90vh);
@@ -4050,7 +4043,7 @@ del.wo-alt-cut {
   color: var(--wo-ink);
 }
 
-/* Appearance: themes as swatches, alternative markers as examples (slice 8b). */
+/* Appearance: themes as swatches, alternative markers as examples. */
 .wo-setting-row.wo-setting-choices {
   flex-direction: column;
   align-items: stretch;
@@ -4145,12 +4138,6 @@ del.wo-alt-cut {
   gap: 2px;
 }
 
-@media (max-width: 600px) {
-  .wo-choice {
-    min-height: 44px;
-  }
-}
-
 /* On/off settings are switches, each just before its label. */
 .wo-setting-row.wo-setting-switch {
   justify-content: flex-start;
@@ -4191,13 +4178,320 @@ del.wo-alt-cut {
   transform: translateX(14px);
 }
 
+/* Publish Studio */
+.wo-publish-modal {
+  width: 620px;
+}
+
+.wo-pub-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 18px 0;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-pub-tabs .wo-alt-tab {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+.wo-cors-details {
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--wo-bg);
+  font-size: 12.5px;
+}
+
+.wo-cors-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+}
+
+/* Publish › Write_On page: changing an address or the @name, and the list of my pages */
+.wo-page-change {
+  margin-top: 6px;
+}
+
+.wo-page-change .wo-setting-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+/* The typeface of a writer's published pages (docs/adr/0028): one radio per face, each
+   named and previewed in itself (the app embeds every one of them). */
+.wo-typeface {
+  border: 0;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  min-width: 0;
+}
+
+.wo-typeface legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+}
+
+.wo-typeface-choices {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.wo-typeface-choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--wo-border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.wo-typeface-choice:has(input:checked) {
+  border-color: var(--wo-accent);
+}
+
+.wo-typeface-choice input {
+  margin-top: 0.3rem;
+}
+
+.wo-typeface-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.wo-typeface-sample {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.wo-typeface-note {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.wo-page-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.wo-page-list li {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.wo-page-list-title {
+  font-weight: 600;
+}
+
+.wo-page-list a {
+  color: var(--wo-accent);
+  overflow-wrap: anywhere;
+}
+
+.wo-page-list-state {
+  color: var(--wo-ink-muted);
+  font-size: 12px;
+}
+
+/* Folded, the CORS help is one link; open, it is the boxed help */
+.wo-cors-link:not([open]) {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 0;
+}
+
+.wo-cors-link summary {
+  color: var(--wo-accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wo-guide-steps {
+  margin: 8px 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--wo-ink-muted);
+}
+
+.wo-li-inline-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.wo-li-inline-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 12.5px;
+}
+
+.wo-li-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.wo-li-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 8px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.wo-code-box {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--wo-chrome);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-mono);
+  font-size: 11px;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.wo-pub-result {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--wo-accent-wash);
+  border: 1px solid var(--wo-accent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Publish Studio's foot stays in view: what is still open, one line, then Send. The dock spans
+   the panel's padding and covers the fields scrolling under it. */
+.wo-publish-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 0 -18px -16px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-publish-dock .wo-modal-foot {
+  border-top: none;
+}
+
+.wo-publish-dock .wo-pub-result {
+  margin: 10px 18px 0;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* The line keeps the panel's hairline under it, as a rule between it and Send. */
+.wo-publish-dock .wo-publish-preflight {
+  padding: 6px 18px;
+}
+
+.wo-publish-preflight-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wo-publish-preflight-line .wo-btn-ghost {
+  color: var(--wo-ink);
+  text-decoration: underline;
+}
+
+.wo-publish-preflight-more {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* Blind Settle */
+.wo-blind-modal {
+  width: 660px;
+}
+
+.wo-blind-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.wo-blind-card {
+  background: var(--wo-bg);
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 9px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.wo-blind-label {
+  font-family: var(--wo-font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--wo-ink-soft);
+}
+
+.wo-blind-prose {
+  margin: 0;
+  font-family: var(--wo-editor-font);
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--wo-ink);
+}
+
 @media (max-width: 600px) {
+  .wo-palette-backdrop {
+    padding-top: 16px;
+  }
+
+  .wo-palette-item {
+    min-height: 44px;
+  }
+
+  .wo-choice {
+    min-height: 44px;
+  }
+
   .wo-settings-layout {
     flex-direction: column;
   }
 
-  /* The sections are one row that scrolls sideways, as the Drafts chips do (DR12, the owner's mark on
-     finding 12): wrapped, nine took three rows of a 650 px dialog. The selected tab is scrolled into
+  /* The sections are one row that scrolls sideways, as the Drafts chips do:
+     wrapped, nine took three rows of a 650 px dialog. The selected tab is scrolled into
      view on opening and on change (showSelectedSettingsTab in app.js). */
   .wo-settings-nav {
     flex: 0 0 auto;
@@ -5296,301 +5590,6 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   font-family: var(--wo-font-sans);
   font-size: 12.5px;
   color: var(--wo-ink-muted);
-}
-
-/* Publish Studio Modal */
-.wo-publish-modal {
-  width: 620px;
-}
-
-.wo-pub-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 10px 18px 0;
-  border-bottom: 1px solid var(--wo-border);
-}
-
-.wo-pub-tabs .wo-alt-tab {
-  font-size: 13px;
-  padding: 6px 10px;
-}
-
-.wo-cors-details {
-  border: 1px solid var(--wo-border);
-  border-radius: 8px;
-  padding: 8px 12px;
-  background: var(--wo-bg);
-  font-size: 12.5px;
-}
-
-.wo-cors-details summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--wo-ink-muted);
-}
-
-/* Publish › Write_On page (PP2): changing an address or the @name, and the list of my pages */
-.wo-page-change {
-  margin-top: 6px;
-}
-
-.wo-page-change .wo-setting-row input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-}
-
-/* The typeface of a writer's published pages (issue #158, PP5; docs/adr/0028): one radio per face, each
-   named and previewed in itself (the app embeds every one of them). */
-.wo-typeface {
-  border: 0;
-  margin: 0 0 0.75rem;
-  padding: 0;
-  min-width: 0;
-}
-
-.wo-typeface legend {
-  padding: 0;
-  margin-bottom: 0.4rem;
-}
-
-.wo-typeface-choices {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.wo-typeface-choice {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid var(--wo-border);
-  border-radius: 0.5rem;
-  cursor: pointer;
-}
-
-.wo-typeface-choice:has(input:checked) {
-  border-color: var(--wo-accent);
-}
-
-.wo-typeface-choice input {
-  margin-top: 0.3rem;
-}
-
-.wo-typeface-text {
-  display: grid;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.wo-typeface-sample {
-  font-size: 1.15rem;
-  line-height: 1.35;
-}
-
-.wo-typeface-note {
-  font-size: 0.8rem;
-  opacity: 0.75;
-}
-
-.wo-page-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-
-.wo-page-list li {
-  display: grid;
-  gap: 2px;
-  font-size: 13px;
-}
-
-.wo-page-list-title {
-  font-weight: 600;
-}
-
-.wo-page-list a {
-  color: var(--wo-accent);
-  overflow-wrap: anywhere;
-}
-
-.wo-page-list-state {
-  color: var(--wo-ink-muted);
-  font-size: 12px;
-}
-
-/* Folded, the CORS help is one link (DR5b); open, it is the boxed help */
-.wo-cors-link:not([open]) {
-  border-color: transparent;
-  background: transparent;
-  padding-left: 0;
-}
-
-.wo-cors-link summary {
-  color: var(--wo-accent);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.wo-guide-steps {
-  margin: 8px 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--wo-ink-muted);
-}
-
-.wo-li-inline-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 6px;
-}
-
-.wo-li-inline-row input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
-  background: var(--wo-bg);
-  color: var(--wo-ink);
-  font-size: 12.5px;
-}
-
-.wo-li-preview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-
-.wo-li-textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--wo-border-strong);
-  border-radius: 8px;
-  background: var(--wo-bg);
-  color: var(--wo-ink);
-  font-family: var(--wo-font-sans);
-  font-size: 13.5px;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.wo-code-box {
-  margin: 6px 0;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: var(--wo-chrome);
-  color: var(--wo-ink);
-  font-family: var(--wo-font-mono);
-  font-size: 11px;
-  overflow-x: auto;
-  white-space: pre;
-}
-
-.wo-pub-result {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--wo-accent-wash);
-  border: 1px solid var(--wo-accent);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-/* Publish Studio's foot stays in view (DR5): what is still open, one line, then Send. The dock spans
-   the panel's padding and covers the fields scrolling under it. */
-.wo-publish-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  margin: 0 -18px -16px;
-  background: var(--wo-popover-bg, var(--wo-sheet));
-  border-top: 1px solid var(--wo-border);
-}
-
-.wo-publish-dock .wo-modal-foot {
-  border-top: none;
-}
-
-.wo-publish-dock .wo-pub-result {
-  margin: 10px 18px 0;
-  max-height: 30vh;
-  overflow-y: auto;
-}
-
-/* The line keeps the panel's hairline under it, as a rule between it and Send. */
-.wo-publish-dock .wo-publish-preflight {
-  padding: 6px 18px;
-}
-
-.wo-publish-preflight-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.wo-publish-preflight-line .wo-btn-ghost {
-  color: var(--wo-ink);
-  text-decoration: underline;
-}
-
-.wo-publish-preflight-more {
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  max-height: 40vh;
-  overflow-y: auto;
-}
-
-/* Blind Settle Modal */
-.wo-blind-modal {
-  width: 660px;
-}
-
-.wo-blind-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.wo-blind-card {
-  background: var(--wo-bg);
-  border: 1px solid var(--wo-border-strong);
-  border-radius: 9px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  justify-content: space-between;
-}
-
-.wo-blind-label {
-  font-family: var(--wo-font-mono);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--wo-ink-soft);
-}
-
-.wo-blind-prose {
-  margin: 0;
-  font-family: var(--wo-editor-font);
-  font-size: 15.5px;
-  line-height: 1.55;
-  color: var(--wo-ink);
 }
 
 /* iPad & Touch Device Ergonomics: by touch, every control is a 44 x 44 target (slice 14). */
