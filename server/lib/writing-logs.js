@@ -17,7 +17,7 @@ var MAX_DAYS = 400;
 var MAX_DRAFTS = 200;
 var MAX_SPRINTS = 100;
 var MAX_SPRINT_MINUTES = 45; // src/writing-log.js
-var MAX_GOAL = 100000;
+var MAX_GOAL = require('./goals.js').MAX_GOAL; // one copy in server/lib
 var MAX_DEVICES = 100;
 
 var SQL = {
@@ -131,4 +131,4 @@ function createWritingLogs(options) {
   };
 }
 
-module.exports = { createWritingLogs: createWritingLogs, MAX_DAYS: MAX_DAYS };
+module.exports = { createWritingLogs: createWritingLogs, MAX_DAYS: MAX_DAYS, MAX_SPRINT_MINUTES: MAX_SPRINT_MINUTES };
