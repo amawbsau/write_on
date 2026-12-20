@@ -49753,6 +49753,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * File I/O & Exports (Working .md, Clean .md, Word .docx, LaTeX .tex)
    * ------------------------------------------------------------------------*/
 
+  var MD_MIME = 'text/markdown;charset=utf-8';
+  var TEX_MIME = 'application/x-tex;charset=utf-8';
+  var DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
   function triggerBrowserDownload(filename, dataOrBlob, mimeType) {
     var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
     var url = URL.createObjectURL(blob);
@@ -49856,9 +49860,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     }
 
     if (isStandaloneWebApp()) {
-      await shareFileOrDownload(defaultName, content, 'text/markdown;charset=utf-8', false);
+      await shareFileOrDownload(defaultName, content, MD_MIME, false);
     } else {
-      triggerBrowserDownload(defaultName, content, 'text/markdown;charset=utf-8');
+      triggerBrowserDownload(defaultName, content, MD_MIME);
       showToast('Downloaded working file ' + defaultName);
     }
     saveToStorage();
@@ -49993,71 +49997,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
   }
 
-  async function exportCleanMarkdown() {
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return '';
-    var clean = Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc);
-    var filename = safeFilename(doc.title, 'clean.md');
-    state.lastExport = { kind: 'clean-md', filename: filename, data: clean };
-
-    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({
-        format: 'md',
-        defaultName: filename,
-        content: clean
-      });
-      if (res && !res.canceled) showToast('Exported Clean Markdown');
-      return clean;
-    }
-
-    if (isStandaloneWebApp()) {
-      await shareFileOrDownload(filename, clean, 'text/markdown;charset=utf-8', false);
-    } else {
-      triggerBrowserDownload(filename, clean, 'text/markdown;charset=utf-8');
-      showToast('Exported Clean Markdown (' + filename + ')');
-    }
-    return clean;
-  }
-
-  async function exportDocxFile() {
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return null;
-    var bytes = Core.exportDocxBytes(doc);
-    var filename = safeFilename(doc.title, 'docx');
-    state.lastExport = { kind: 'docx', filename: filename, data: bytes };
-
-    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({
-        format: 'docx',
-        defaultName: filename,
-        bytes: Array.from(bytes)
-      });
-      if (res && !res.canceled) showToast('Exported Microsoft Word (.docx)');
-      return bytes;
-    }
-
-    if (isStandaloneWebApp()) {
-      await shareFileOrDownload(
-        filename,
-        bytes,
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        false
-      );
-    } else {
-      triggerBrowserDownload(
-        filename,
-        bytes,
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      );
-      showToast('Exported Microsoft Word (' + filename + ')');
-    }
-    return bytes;
-  }
-
   /**
    * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
    * { tex, texName, zip }, where zip, the .tex and images/, is there only when the draft shows images.
@@ -50070,51 +50009,31 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return made;
   }
 
-  function exportLatexZip(kind, label, doc, made) {
-    return exportTextFile({
-      kind: kind, filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: label + ' with images', data: made.zip
-    });
+  /** The pieces of a LaTeX export: the .tex alone, or the zip with images/ when the draft shows images. */
+  function latexFile(kind, label) {
+    return function (doc) {
+      var made = latexMade(doc, kind);
+      if (!made.zip) return { data: made.tex };
+      var zipLabel = label + ' with images';
+      return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
+    };
   }
 
-  async function exportLatexFile() {
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return '';
-    var made = latexMade(doc, 'article');
-    if (made.zip) return exportLatexZip('tex', 'LaTeX', doc, made);
-    var tex = made.tex;
-    var filename = made.texName;
-    state.lastExport = { kind: 'tex', filename: filename, data: tex };
-
-    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({
-        format: 'tex',
-        defaultName: filename,
-        content: tex
-      });
-      if (res && !res.canceled) showToast('Exported LaTeX (.tex)');
-      return tex;
-    }
-
-    if (isStandaloneWebApp()) {
-      await shareFileOrDownload(filename, tex, 'application/x-tex;charset=utf-8', false);
-    } else {
-      triggerBrowserDownload(filename, tex, 'application/x-tex;charset=utf-8');
-      showToast('Exported LaTeX (' + filename + ')');
-    }
-    return tex;
-  }
-
-  /** Writes text or bytes out as a file: Electron's save dialog, the share sheet in the installed app, or a download. */
+  /**
+   * Writes text or bytes out as a file: the share sheet when asked to share, else Electron's save
+   * dialog, the share sheet in the installed app, or a download. file.saved, when given, is what the
+   * toast names after the save dialog (it has no file name to add).
+   */
   async function exportTextFile(file) {
     state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
-    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+    if (file.share) {
+      await shareFileOrDownload(file.filename, file.data, file.mime, true);
+    } else if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var payload = { format: file.format, defaultName: file.filename };
       if (typeof file.data === 'string') payload.content = file.data;
       else payload.bytes = Array.from(file.data);
       var res = await window.electronAPI.exportFile(payload);
-      if (res && !res.canceled) showToast('Exported ' + file.label);
+      if (res && !res.canceled) showToast('Exported ' + (file.saved || file.label));
     } else if (isStandaloneWebApp()) {
       await shareFileOrDownload(file.filename, file.data, file.mime, false);
     } else {
@@ -50124,18 +50043,72 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return file.data;
   }
 
-  /** LaTeX for the Tufte book or handout class (writing help 14), beside the article. */
-  async function exportTufteLatexFile(kind) {
+  /**
+   * Every file export, keyed by the desktop menu's action id: its kind (recorded as the last
+   * export), file extension, the format Electron's dialog filters by, its type, what the toast calls
+   * it (saved: after the save dialog, when that differs), the File menu item (and Share item) that
+   * runs it, what it hands back with no draft open, and make(doc), the file's pieces ({ data } at
+   * least; LaTeX with images replaces the name, format, type and label with the zip's).
+   */
+  var EXPORTS = {
+    'export-clean-md': {
+      kind: 'clean-md', ext: 'clean.md', format: 'md', mime: MD_MIME, label: 'Clean Markdown', menu: 'menuExportCleanMd', shareMenu: 'menuShareCleanMd', none: '',
+      make: function (doc) { return { data: Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc) }; }
+    },
+    'export-docx': {
+      kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', saved: 'Microsoft Word (.docx)', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
+      make: function (doc) { return { data: Core.exportDocxBytes(doc) }; }
+    },
+    'export-tex': {
+      kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', saved: 'LaTeX (.tex)', menu: 'menuExportLatex', none: '',
+      make: latexFile('article', 'LaTeX')
+    },
+    'export-tufte-book': {
+      kind: 'tex-tufte-book', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX, Tufte book', menu: 'menuExportTufteBook', none: '',
+      make: latexFile('book', 'LaTeX, Tufte book')
+    },
+    'export-tufte-handout': {
+      kind: 'tex-tufte-handout', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX, Tufte handout', menu: 'menuExportTufteHandout', none: '',
+      make: latexFile('handout', 'LaTeX, Tufte handout')
+    },
+    // One HTML page with the notes in its margin (writing help 14).
+    'export-html': {
+      kind: 'html', ext: 'html', format: 'html', mime: 'text/html;charset=utf-8', label: 'HTML', menu: 'menuExportHtml', none: '',
+      make: function (doc) { return { data: Notes.html(doc, Core, Publish.renderHtmlRuns) }; }
+    },
+    // The draft with what is still open in it as CriticMarkup (writing help WH14c): alternatives,
+    // ghosted words, and side, margin and paragraph notes, for review in a tool that reads it.
+    'export-critic-md': {
+      kind: 'critic-md', ext: 'critic.md', format: 'md', mime: MD_MIME, label: 'CriticMarkup', menu: 'menuExportCritic', none: '',
+      make: function (doc) { return { data: Critic.markdown(doc, Core, { paragraphNotes: draftOutline(doc).notes }) }; }
+    }
+  };
+
+  /**
+   * The one road out for a draft (EXPORTS): leave Source view, build the file, record it and write
+   * it (exportTextFile). With share, it goes to the share sheet (kind "share-…") wherever it runs.
+   */
+  async function exportDraft(id, options) {
+    var entry = EXPORTS[id];
+    var share = Boolean(options && options.share);
     closeAllPopoversExcept(null);
+    if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
-    if (!doc) return '';
-    var made = latexMade(doc, kind);
-    if (made.zip) return exportLatexZip('tex-tufte-' + kind, 'LaTeX, Tufte ' + kind, doc, made);
-    return exportTextFile({
-      kind: 'tex-tufte-' + kind, filename: made.texName, format: 'tex', mime: 'application/x-tex;charset=utf-8',
-      label: 'LaTeX, Tufte ' + kind, data: made.tex
-    });
+    if (!doc) return entry.none;
+    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(doc));
+    if (share) file.kind = 'share-' + entry.kind;
+    return exportTextFile(file);
   }
+
+  function exportFor(id, options) {
+    return function () { return exportDraft(id, options); };
+  }
+
+  function exportCleanMarkdown() { return exportDraft('export-clean-md'); }
+  function exportDocxFile() { return exportDraft('export-docx'); }
+  function exportLatexFile() { return exportDraft('export-tex'); }
+  function shareCleanMarkdown() { return exportDraft('export-clean-md', { share: true }); }
+  function shareDocxFile() { return exportDraft('export-docx', { share: true }); }
 
   /*
    * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
@@ -50179,38 +50152,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       kind: 'pdf', filename: LatexBundle.pdfName(made.texName, kind), format: 'pdf', mime: 'application/pdf', label: 'PDF', data: got.pdf
     });
   }
-
-  /** One HTML page with the notes in its margin (writing help 14). */
-  async function exportHtmlFile() {
-    closeAllPopoversExcept(null);
-    var doc = activeDoc();
-    if (!doc) return '';
-    return exportTextFile({
-      kind: 'html', filename: safeFilename(doc.title, 'html'), format: 'html', mime: 'text/html;charset=utf-8',
-      label: 'HTML', data: Notes.html(doc, Core, Publish.renderHtmlRuns)
-    });
-  }
-
-  /**
-   * The draft with what is still open in it as CriticMarkup (writing help WH14c): alternatives,
-   * ghosted words, and side, margin and paragraph notes, for review in a tool that reads it.
-   */
-  async function exportCriticFile() {
-    closeAllPopoversExcept(null);
-    var doc = activeDoc();
-    if (!doc) return '';
-    return exportTextFile({
-      kind: 'critic-md', filename: safeFilename(doc.title, 'critic.md'), format: 'md', mime: 'text/markdown;charset=utf-8',
-      label: 'CriticMarkup', data: Critic.markdown(doc, Core, { paragraphNotes: draftOutline(doc).notes })
-    });
-  }
-
-  var noteExports = {
-    'export-tufte-book': function () { return exportTufteLatexFile('book'); },
-    'export-tufte-handout': function () { return exportTufteLatexFile('handout'); },
-    'export-html': exportHtmlFile,
-    'export-critic-md': exportCriticFile
-  };
 
   /* Side and margin notes (writing help 14) ------------------------------------------------- */
 
@@ -50306,35 +50247,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     else blk.fullwidth = true;
     renderSingleBlock(blk.id);
     saveToStorage();
-  }
-
-  async function shareCleanMarkdown() {
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return '';
-    var clean = Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc);
-    var filename = safeFilename(doc.title, 'clean.md');
-    state.lastExport = { kind: 'share-clean-md', filename: filename, data: clean };
-    await shareFileOrDownload(filename, clean, 'text/markdown;charset=utf-8', true);
-    return clean;
-  }
-
-  async function shareDocxFile() {
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return null;
-    var bytes = Core.exportDocxBytes(doc);
-    var filename = safeFilename(doc.title, 'docx');
-    state.lastExport = { kind: 'share-docx', filename: filename, data: bytes };
-    await shareFileOrDownload(
-      filename,
-      bytes,
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      true
-    );
-    return bytes;
   }
 
   async function copyToClipboard(text, toastMsg) {
@@ -54158,19 +54070,17 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     el('menuSaveMdAs').addEventListener('click', function () {
       saveWorkingMarkdown(true);
     });
-    el('menuExportCleanMd').addEventListener('click', exportAfterCheck(exportCleanMarkdown));
+    Object.keys(EXPORTS).forEach(function (id) {
+      var entry = EXPORTS[id];
+      el(entry.menu).addEventListener('click', exportAfterCheck(exportFor(id)));
+      if (entry.shareMenu && el(entry.shareMenu)) el(entry.shareMenu).addEventListener('click', exportAfterCheck(exportFor(id, { share: true })));
+    });
     el('menuCopyCleanMd').addEventListener('click', exportAfterCheck(function () {
       closeAllPopoversExcept(null);
       var clean = Core.serializeCleanMarkdown(activeDoc());
       state.lastExport = { kind: 'clean-md-copy', filename: 'clipboard', data: clean };
       copyToClipboard(clean, 'Copied Clean Markdown');
     }));
-    el('menuExportDocx').addEventListener('click', exportAfterCheck(exportDocxFile));
-    el('menuExportLatex').addEventListener('click', exportAfterCheck(exportLatexFile));
-    el('menuExportTufteBook').addEventListener('click', exportAfterCheck(noteExports['export-tufte-book']));
-    el('menuExportTufteHandout').addEventListener('click', exportAfterCheck(noteExports['export-tufte-handout']));
-    el('menuExportHtml').addEventListener('click', exportAfterCheck(exportHtmlFile));
-    el('menuExportCritic').addEventListener('click', exportAfterCheck(exportCriticFile));
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
     });
@@ -54194,8 +54104,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         formatDocumentTypography();
       });
     }
-    if (el('menuShareCleanMd')) el('menuShareCleanMd').addEventListener('click', exportAfterCheck(shareCleanMarkdown));
-    if (el('menuShareDocx')) el('menuShareDocx').addEventListener('click', exportAfterCheck(shareDocxFile));
 
     if (el('imageFileInput')) {
       el('imageFileInput').addEventListener('change', function (ev) {
@@ -55083,10 +54991,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         else if (action === 'open-md') openWorkingMarkdown();
         else if (action === 'save-md') saveWorkingMarkdown(false);
         else if (action === 'save-md-as') saveWorkingMarkdown(true);
-        else if (action === 'export-clean-md') exportAfterCheck(exportCleanMarkdown)();
-        else if (action === 'export-docx') exportAfterCheck(exportDocxFile)();
-        else if (action === 'export-tex') exportAfterCheck(exportLatexFile)();
-        else if (noteExports[action]) exportAfterCheck(noteExports[action])();
+        else if (Object.prototype.hasOwnProperty.call(EXPORTS, action)) exportAfterCheck(exportFor(action))();
         else if (action === 'toggle-source') toggleSourceMode();
         else if (action === 'toggle-overflow') toggleOverflowDrawer();
         else if (action === 'toggle-lab') toggleLabDrawer();
