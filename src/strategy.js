@@ -12,6 +12,8 @@
 (function (root) {
   'use strict';
 
+  var Words = root.WriteOnWords || (typeof require === 'function' ? require('./words.js') : null);
+
   var HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
   var LISTS = ['ul', 'ol'];
 
@@ -71,7 +73,7 @@
   }
 
   function wordCount(list) {
-    return list.reduce(function (n, b) { return n + (String(b.text).match(/\S+/g) || []).length; }, 0);
+    return list.reduce(function (n, b) { return n + Words.countWords(Words.plainText(b.text)); }, 0);
   }
 
   /** "Our strategy is to be the leading…": the goal's words, one finding a paragraph. */

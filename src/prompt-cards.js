@@ -15,6 +15,7 @@
 (function (root) {
   'use strict';
 
+  var Words = root.WriteOnWords || (typeof require === 'function' ? require('./words.js') : null);
   var Laws = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
 
   function card(text, source) {
@@ -258,8 +259,7 @@
   var RUNGS = [100, 50, 25, 10];
 
   function countWords(text) {
-    var t = String(text == null ? '' : text).trim();
-    return t ? t.split(/\s+/).length : 0;
+    return Words.countWords(Words.plainText(text == null ? '' : text));
   }
 
   /** A rung: its words against its limit, and a line to say so. */

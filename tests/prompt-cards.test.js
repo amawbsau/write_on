@@ -197,3 +197,10 @@ test('the ladder starts from the piece\'s own length', function () {
   assert.equal(Ideas.ladderNote(640), 'Your piece is 640 words. Say it again in 100, then 50, 25 and 10: what survives is your message.');
   assert.equal(Ideas.ladderNote(1), 'Your piece is 1 word. Say it again in 100, then 50, 25 and 10: what survives is your message.');
 });
+
+test('a rung counts words as the editor does: Markdown marks and stray dashes are not words', function () {
+  assert.equal(Ideas.countWords('Don\u2019t panic \u2014 **now**'), 3);
+  assert.equal(Ideas.countWords('  '), 0);
+  assert.equal(Ideas.countWords(null), 0);
+  assert.equal(Ideas.rung(3, 'Don\u2019t panic \u2014 **now**').over, false);
+});

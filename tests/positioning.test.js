@@ -175,3 +175,11 @@ test('the ladders can be replaced in the list, leaving every other entry as it w
   assert.deepEqual(Positioning.withLadders(null, null), []);
   assert.equal(Positioning.isEmpty(next), false);
 });
+
+test('drift counts words as the editor does: dashes and Markdown marks are not words', function () {
+  var list = Positioning.fromCard(CARD);
+  var thirtyEight = new Array(39).join('word ').trim();
+  var padded = thirtyEight + ' \u2014 \u2014 \u2014 **';
+  assert.deepEqual(Positioning.check(paras([padded]), list), [], '38 words and four marks are under 40');
+  assert.equal(Positioning.check(paras([thirtyEight + ' more words']), list).length, 1, '40 words are asked');
+});
