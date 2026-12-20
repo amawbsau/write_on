@@ -41,14 +41,6 @@ html[data-touch="true"] .wo-gutter-btn {
 
 /* iPad Portrait & Split View Responsive Chrome */
 @media (max-width: 960px) {
-  .wo-topbar {
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .wo-topbar::-webkit-scrollbar {
-    display: none;
-  }
   .wo-drawer {
     position: fixed;
     top: calc(52px + env(safe-area-inset-top, 0px));

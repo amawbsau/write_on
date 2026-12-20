@@ -19,6 +19,56 @@
   z-index: 60;
 }
 
+html[data-theme="gwilym-light"] .wo-topbar,
+html[data-theme="gwilym-dark"] .wo-topbar {
+  background: var(--wo-bg);
+  border-bottom-color: var(--wo-border);
+}
+
+html[data-chrome="minimal"] .wo-topbar {
+  display: none !important;
+}
+
+/* The desktop app. Without the window's frame, the toolbar is where the window is dragged from. */
+html.wo-frameless .wo-topbar {
+  -webkit-app-region: drag;
+}
+
+html.wo-frameless .wo-topbar button,
+html.wo-frameless .wo-topbar input,
+html.wo-frameless .wo-topbar .wo-menu {
+  -webkit-app-region: no-drag;
+}
+
+/* Windows draws its caption buttons over the toolbar's end, which is where the window drags from. */
+html.wo-titlebar-overlay .wo-topbar {
+  -webkit-app-region: drag;
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px);
+}
+
+html.wo-titlebar-overlay .wo-topbar button,
+html.wo-titlebar-overlay .wo-topbar input,
+html.wo-titlebar-overlay .wo-topbar .wo-menu {
+  -webkit-app-region: no-drag;
+}
+
+/* Mica behind the window: the chrome is translucent over it. */
+html.wo-mica .wo-topbar {
+  background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
+}
+
+/* iPad portrait and Split View: the bar scrolls sideways rather than wrapping. */
+@media (max-width: 960px) {
+  .wo-topbar {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .wo-topbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* No overflow clipping here: the Drafts menu opens inside this group and must paint below it.
  * The title input and save status shrink instead (min-width and ellipsis). */
 .wo-topbar-left {
@@ -35,6 +85,18 @@
   gap: 4px;
   flex: 0 0 auto;
   min-width: 0;
+}
+
+/* On a phone the bar is taller and every control a 44 px target. */
+@media (max-width: 640px) {
+  .wo-topbar {
+    overflow: visible;
+    height: calc(58px + env(safe-area-inset-top, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+  }
+  .wo-topbar-left { gap: 5px; flex: 1; }
+  .wo-topbar-right { gap: 5px; }
 }
 
 .wo-topbar-right .wo-btn-sm {
