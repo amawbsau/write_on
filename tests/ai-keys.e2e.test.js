@@ -146,6 +146,21 @@ test('signed in, the row says whether the provider’s key is kept, saves the ty
   await appDom.closeApp(ctx.dom);
 });
 
+test('a session that ended while keeping a key signs the page out the one way and hides the row', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  choose(ctx, 'anthropic');
+  typeKey(ctx, standInKey());
+  server.user = null;
+  await click(ctx, 'aiStoreKeyBtn');
+  assert.equal(server.aiKeys.anthropic, undefined);
+  assert.equal(hidden(ctx, 'aiStoredRow'), true, 'signed out: no server row');
+  assert.equal($(ctx, 'settingsAccountWho').textContent, 'No one is signed in on this device.');
+  assert.equal(ctx.App.getState().syncShown.status, 'signedOut');
+  await appDom.closeApp(ctx.dom);
+});
+
 test('signed in with a kept key, Test Connection and Load Models go through the relay, with no key in the page', async function () {
   var server = fakeServer(WRITER);
   server.aiKeys.anthropic = { key: standInKey(), savedAt: 1 };
