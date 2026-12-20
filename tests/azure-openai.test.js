@@ -76,8 +76,8 @@ test('a URL the page built is read back as the relay\'s request; anything else i
   ].forEach(function (url) { assert.equal(Azure.route(url), null, String(url)); });
 });
 
-// The provider in src/core.js: OpenAI's request and reply, at the writer's resource.
-var Core = require('../src/core.js');
+// The provider in src/ai-providers.js: OpenAI's request and reply, at the writer's resource.
+var AiProviders = require('../src/ai-providers.js');
 
 var CFG = { provider: 'azure', apiKey: 'DUMMY-AZURE-KEY', model: 'writer', azure: GOOD };
 
@@ -90,9 +90,9 @@ function fake(replies) {
   return { sent: sent, transport: transport };
 }
 
-test('core: an Azure call is OpenAI\'s chat request at the deployment, with the key in api-key, never Bearer', function () {
-  var spec = Core.buildProviderHttpCall(CFG, 'SYSTEM', 'USER');
-  var openai = Core.buildProviderHttpCall({ provider: 'openai', apiKey: 'k', model: 'writer' }, 'SYSTEM', 'USER');
+test('the provider adapters: an Azure call is OpenAI\'s chat request at the deployment, with the key in api-key, never Bearer', function () {
+  var spec = AiProviders.buildProviderHttpCall(CFG, 'SYSTEM', 'USER');
+  var openai = AiProviders.buildProviderHttpCall({ provider: 'openai', apiKey: 'k', model: 'writer' }, 'SYSTEM', 'USER');
   assert.equal(spec.url, 'https://my-resource.openai.azure.com/openai/deployments/writer/chat/completions?api-version=2024-10-21');
   assert.deepEqual(spec.options.headers, { 'content-type': 'application/json', 'api-key': 'DUMMY-AZURE-KEY' });
   assert.equal(spec.options.method, 'POST');
@@ -103,31 +103,31 @@ test('core: an Azure call is OpenAI\'s chat request at the deployment, with the 
   assert.equal(spec.cutOff(reply), true);
 });
 
-test('core: with no endpoint or deployment, or one that isn\'t Azure\'s, nothing is sent and Settings is named', async function () {
+test('the provider adapters: with no endpoint or deployment, or one that isn\'t Azure\'s, nothing is sent and Settings is named', async function () {
   var f = fake([]);
-  await assert.rejects(Core.requestAiText(Object.assign({}, CFG, { azure: { endpoint: 'https://evil.example' } }), 'S', 'U', f.transport), /endpoint/);
-  await assert.rejects(Core.requestAiText(Object.assign({}, CFG, { model: '' }), 'S', 'U', f.transport), /deployment/i);
-  await assert.rejects(Core.requestAiText(Object.assign({}, CFG, { azure: undefined }), 'S', 'U', f.transport), /endpoint/);
+  await assert.rejects(AiProviders.requestAiText(Object.assign({}, CFG, { azure: { endpoint: 'https://evil.example' } }), 'S', 'U', f.transport), /endpoint/);
+  await assert.rejects(AiProviders.requestAiText(Object.assign({}, CFG, { model: '' }), 'S', 'U', f.transport), /deployment/i);
+  await assert.rejects(AiProviders.requestAiText(Object.assign({}, CFG, { azure: undefined }), 'S', 'U', f.transport), /endpoint/);
   assert.deepEqual(f.sent, []);
-  assert.equal(await Core.requestAiText(Object.assign({}, CFG, { apiKey: '' }), 'S', 'U', f.transport), '', 'no key, no call');
+  assert.equal(await AiProviders.requestAiText(Object.assign({}, CFG, { apiKey: '' }), 'S', 'U', f.transport), '', 'no key, no call');
 });
 
-test('core: a call through a fake gives back the deployment\'s text; a missing deployment isn\'t swapped for another', async function () {
+test('the provider adapters: a call through a fake gives back the deployment\'s text; a missing deployment isn\'t swapped for another', async function () {
   var f = fake([{ ok: true, status: 200, text: JSON.stringify({ choices: [{ message: { content: 'Plainer.' } }] }) }]);
-  assert.equal(await Core.requestAiText(CFG, 'S', 'U', f.transport), 'Plainer.');
+  assert.equal(await AiProviders.requestAiText(CFG, 'S', 'U', f.transport), 'Plainer.');
   var missing = fake([{ ok: false, status: 404, text: '{"error":{"code":"DeploymentNotFound"}}' }]);
-  await assert.rejects(Core.requestAiText(CFG, 'S', 'U', missing.transport), /404/);
+  await assert.rejects(AiProviders.requestAiText(CFG, 'S', 'U', missing.transport), /404/);
   assert.equal(missing.sent.length, 1, 'no deployments listed, no other deployment tried');
 });
 
-test('core: Load models lists the resource\'s deployments', async function () {
+test('the provider adapters: Load models lists the resource\'s deployments', async function () {
   var f = fake([{ ok: true, status: 200, text: JSON.stringify({ data: [{ id: 'writer', model: 'gpt-4o' }] }) }]);
-  var list = await Core.fetchProviderModels(CFG, f.transport);
+  var list = await AiProviders.fetchProviderModels(CFG, f.transport);
   assert.deepEqual(list, [{ id: 'writer', label: 'writer (gpt-4o)' }]);
   assert.equal(f.sent[0].url, 'https://my-resource.openai.azure.com/openai/deployments?api-version=2024-10-21');
   assert.deepEqual(f.sent[0].options, { method: 'GET', headers: { 'api-key': 'DUMMY-AZURE-KEY' } });
   var refused = fake([{ ok: false, status: 404, text: 'Resource not found' }]);
-  await assert.rejects(Core.fetchProviderModels(CFG, refused.transport), /type your deployment/i);
-  await assert.rejects(Core.fetchProviderModels(Object.assign({}, CFG, { azure: {} }), refused.transport), /endpoint/);
+  await assert.rejects(AiProviders.fetchProviderModels(CFG, refused.transport), /type your deployment/i);
+  await assert.rejects(AiProviders.fetchProviderModels(Object.assign({}, CFG, { azure: {} }), refused.transport), /endpoint/);
   assert.equal(refused.sent.length, 1);
 });

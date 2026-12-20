@@ -62,6 +62,7 @@ src/account.js
 src/ai-choice.js
 src/ai-keys.js
 src/ai-options.js
+src/ai-providers.js
 src/alternatives.js
 src/articles.js
 src/azure-openai.js
@@ -148,6 +149,7 @@ src/thesaurus.js
 src/todays-ink.js
 src/toolbar.js
 src/tour.js
+src/transport.js
 src/tutorial.js
 src/view-mode.js
 src/watch-list.js

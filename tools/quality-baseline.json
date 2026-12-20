@@ -19,15 +19,15 @@
   },
   "src/core.js": {
     "lines": 0.92,
-    "branches": 0.847,
-    "overComplexity": 25,
-    "overCrap": 23
+    "branches": 0.872,
+    "overComplexity": 18,
+    "overCrap": 16
   },
   "src/publishing.js": {
-    "lines": 0.817,
-    "branches": 0.492,
-    "overComplexity": 11,
-    "overCrap": 13
+    "lines": 0.873,
+    "branches": 0.591,
+    "overComplexity": 8,
+    "overCrap": 11
   },
   "src/spellcheck.js": {
     "lines": 0.962,

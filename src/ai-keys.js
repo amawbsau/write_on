@@ -4,7 +4,7 @@
  * slice W6). Signed in there, a person may keep a provider key on Write_On's server, encrypted;
  * the page lists which providers have one (never the key), saves one and deletes one. While a key is
  * kept for the chosen provider, the page's AI calls go through POST /api/ai/relay instead of to the
- * provider: `transport` takes the call the page would have made (src/core.js, buildProviderHttpCall
+ * provider: `transport` takes the call the page would have made (src/ai-providers.js, buildProviderHttpCall
  * and fetchProviderModels) and posts { provider, call, model, body } to the relay, which answers
  * { ok, status, text } as the page's own transport does, so the page's parsing is unchanged.
  * The key never comes to the page. The offline page and the desktop app never use this: their keys

@@ -1137,7 +1137,7 @@ html[data-theme="jason-midnight"] #overflowInput {
 
 /* The Lab lies over the window's right (280 px, fixed) rather than beside the page, as the other
  * themes' does: while it is open the page centres in the room left of it, so no line runs under
- * the panel. The margin notes measure up to the panel too (MarginNotes.room) and go to the page's
+ * the panel. The review ink measures up to the panel too (ReviewInk.room) and goes to the page's
  * foot when the margin beside it is too narrow. */
 @media (min-width: 961px) {
   html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-page-scroll {

@@ -15,11 +15,13 @@ var read = function (rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8')
 var BROWSER_GLOBALS = ['document', 'window', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'XMLHttpRequest', 'location'];
 
 // The logic modules: pure, so they run and are tested in Node. Only app.js (the UI) and audio.js
-// (Web Audio) work with the browser. Exceptions are the network transports, which fall back to
-// window.electronAPI / window.scriptableAPI / fetch when no transport is passed in.
+// (Web Audio) work with the browser. The one exception is the network transport, which falls back to
+// window.electronAPI / window.scriptableAPI / fetch when no transport is passed in (ADR 0040).
 var LOGIC_MODULES = {
-  'src/core.js': ['window', 'fetch'], // executeProviderCall: AI provider transport
-  'src/publishing.js': ['window', 'fetch', 'location'], // Ghost and LinkedIn HTTP transport (and its local relay)
+  'src/transport.js': ['window', 'fetch', 'location'], // AI providers, Ghost and LinkedIn (and its local relay)
+  'src/core.js': [],
+  'src/ai-providers.js': [], // the network is transport.js
+  'src/publishing.js': [], // the network is transport.js
   'src/spellcheck.js': [],
   'src/storage-policy.js': [],
   'src/lab.js': [],
@@ -104,7 +106,7 @@ var LOGIC_MODULES = {
   'src/ai-options.js': [],
   'src/ai-keys.js': [], // the API client is passed in (the hosted app's stored AI keys and relay, ADR 0006)
   'src/ai-choice.js': [], // the API client is passed in (the AI choice kept with the account, ADR 0016)
-  'src/azure-openai.js': [], // Azure OpenAI's URLs and endpoint rule (W15); core.js and ai-keys.js call it
+  'src/azure-openai.js': [], // Azure OpenAI's URLs and endpoint rule (W15); ai-providers.js and ai-keys.js call it
   'src/goals-sync.js': [], // the API client is passed in (Goals & habits kept with the account, ADR 0017)
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
   'src/pages.js': [], // the API client is passed in (publishing a draft as a Write_On page, ADR 0023)
