@@ -13,6 +13,7 @@
 (function (root) {
   'use strict';
 
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var ROUTE = '/api/pages';
@@ -20,7 +21,6 @@
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   // The typefaces a writer's pages may be set in, in the server's order (server/lib/page-fonts.js): the
   // reader's own serif first, the default, then the app's embedded faces that suit reading (src/fonts.css).
@@ -186,7 +186,7 @@
 
   function dateOf(ms) {
     var d = new Date(ms);
-    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    return d.getDate() + ' ' + Days.MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   }
 
   /** A page's address: the server's, when it gives one (a writer's subdomain, issue #175), else its path here. */

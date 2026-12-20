@@ -32307,6 +32307,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 (function (root) {
   'use strict';
 
+  var Days = root.WriteOnDays || require('./days.js');
+
   var KINDS = ['work', 'thinking', 'personal', 'warm-up'];
   var KIND_LABEL = { work: 'work', thinking: 'thinking piece', personal: 'personal', 'warm-up': 'warm-up' };
   var LIMIT = 30;
@@ -32319,7 +32321,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var CUSTOMER_SHARE = 0.35;
   var ASKING = /^(can|could|will|would|is|are|am|do|does|did|how|what|why|when|where|who|which|should|shall|may|might|have|has)\b/i;
   var AI_FIELD_LIMIT = 240;
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTHS = Days.MONTHS;
   var FIELDS = ['title', 'topic', 'why', 'angle', 'first', 'shape', 'tag', 'becomes', 'keptOn', 'answer', 'question', 'draftId'];
 
   function card(source, tagLabel, id, kind, body) {
@@ -32770,11 +32772,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return JSON.stringify(book);
   }
 
-  function isoDate(d) {
-    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
-
   function find(book, id) {
     return book.kept.filter(function (k) { return k.id === id; })[0] || null;
   }
@@ -32782,7 +32779,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** A new book with `starter` first, kept on `today`; the same book if it is kept already. */
   function keep(book, starter, today) {
     if (find(book, starter.id)) return book;
-    var entry = cleanKept(Object.assign({}, starter, { keptOn: isoDate(today) }));
+    var entry = cleanKept(Object.assign({}, starter, { keptOn: Days.dayKey(today) }));
     return { kept: [entry].concat(book.kept).slice(0, LIMIT) };
   }
 
@@ -32836,6 +32833,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   'use strict';
 
   var Bytes = root.WriteOnBytes || require('./bytes.js');
+  var Days = root.WriteOnDays || require('./days.js');
 
   var INVITATION = /^#invite=([A-Za-z0-9_-]{16,200})$/;
 
@@ -33082,12 +33080,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
   }
 
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
   /** "14 Dec 2026", as the save status writes a day (DR3). */
   function day(ms) {
-    var d = new Date(ms);
-    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    return Days.dateLabel(new Date(ms), true);
   }
 
   function invitationDetail(item) {
@@ -36335,6 +36330,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 (function (root) {
   'use strict';
 
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var ROUTE = '/api/pages';
@@ -36342,7 +36338,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   // The typefaces a writer's pages may be set in, in the server's order (server/lib/page-fonts.js): the
   // reader's own serif first, the default, then the app's embedded faces that suit reading (src/fonts.css).
@@ -36508,7 +36503,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function dateOf(ms) {
     var d = new Date(ms);
-    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    return d.getDate() + ' ' + Days.MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   }
 
   /** A page's address: the server's, when it gives one (a writer's subdomain, issue #175), else its path here. */

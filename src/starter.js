@@ -15,6 +15,8 @@
 (function (root) {
   'use strict';
 
+  var Days = root.WriteOnDays || require('./days.js');
+
   var KINDS = ['work', 'thinking', 'personal', 'warm-up'];
   var KIND_LABEL = { work: 'work', thinking: 'thinking piece', personal: 'personal', 'warm-up': 'warm-up' };
   var LIMIT = 30;
@@ -27,7 +29,7 @@
   var CUSTOMER_SHARE = 0.35;
   var ASKING = /^(can|could|will|would|is|are|am|do|does|did|how|what|why|when|where|who|which|should|shall|may|might|have|has)\b/i;
   var AI_FIELD_LIMIT = 240;
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTHS = Days.MONTHS;
   var FIELDS = ['title', 'topic', 'why', 'angle', 'first', 'shape', 'tag', 'becomes', 'keptOn', 'answer', 'question', 'draftId'];
 
   function card(source, tagLabel, id, kind, body) {
@@ -478,11 +480,6 @@
     return JSON.stringify(book);
   }
 
-  function isoDate(d) {
-    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
-
   function find(book, id) {
     return book.kept.filter(function (k) { return k.id === id; })[0] || null;
   }
@@ -490,7 +487,7 @@
   /** A new book with `starter` first, kept on `today`; the same book if it is kept already. */
   function keep(book, starter, today) {
     if (find(book, starter.id)) return book;
-    var entry = cleanKept(Object.assign({}, starter, { keptOn: isoDate(today) }));
+    var entry = cleanKept(Object.assign({}, starter, { keptOn: Days.dayKey(today) }));
     return { kept: [entry].concat(book.kept).slice(0, LIMIT) };
   }
 
