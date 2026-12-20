@@ -1086,3 +1086,8 @@ test('nextId counts up under its prefix, and is "id" without one', function () {
   assert.match(Core.nextId('blk'), /^blk_/);
   assert.notEqual(Core.nextId('blk'), Core.nextId('blk'));
 });
+
+test('stripBlockPrefix reads a missing line as an empty paragraph', function () {
+  assert.equal(Core.stripBlockPrefix(null).text, '');
+  assert.equal(Core.stripBlockPrefix(undefined).text, '');
+});

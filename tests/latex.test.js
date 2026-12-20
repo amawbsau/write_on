@@ -146,8 +146,3 @@ test('side notes are footnotes and ghosts and Overflow never reach the file', fu
   assert.doesNotMatch(out, /secret/);
 });
 
-test('Core.exportLatex still answers for app.js, with the same text', function () {
-  var doc = Core.parseWorkingMarkdown('# T\n\nSome *words* & 100%.');
-  assert.equal(Core.exportLatex(doc), Latex.exportLatex(doc));
-  assert.equal(Core.exportLatex(doc, { images: {} }), Latex.exportLatex(doc, { images: {} }));
-});

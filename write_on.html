@@ -18402,10 +18402,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     createDocument: createDocument,
     shownVariant: shownVariant,
     storedDraft: storedDraft,
-    // Welcome and Word export are src/welcome.js and src/docx.js (stream #187, core-split); app.js still
-    // calls them here, so these forward at call time (both load after core.js, which they require).
-    createWelcomeDocument: function () { return sibling('WriteOnWelcome', './welcome.js').createWelcomeDocument(); },
-    exportDocxBytes: function (doc) { return sibling('WriteOnDocx', './docx.js').exportDocxBytes(doc); },
     parseInlineTokens: parseInlineTokens,
     joinMarkdownSegments: joinMarkdownSegments,
     mergeAdjacentTextTokens: mergeAdjacentTextTokens,
@@ -18427,12 +18423,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,
     buildStoredZip: Bytes.buildStoredZip, // app.js's exports call it here
-    // The LaTeX export is src/latex.js (stream #187, core-split); app.js still calls it here, so it forwards
-    // at call time (latex.js loads after core.js, which it requires).
-    exportLatex: function (doc, opts) { return sibling('WriteOnLatex', './latex.js').exportLatex(doc, opts); },
-    // The Lab is src/lab.js (stream #187, core-split); app.js still calls it here, so it forwards
-    // at call time (lab.js loads after core.js, which it requires).
-    analyzeLab: function (doc, lensIds) { return sibling('WriteOnLab', './lab.js').analyzeLab(doc, lensIds); },
     proposeOfflineTrims: proposeOfflineTrims,
     applyTrimToVariant: applyTrimToVariant,
     unwrapTrivialAltDecorator: unwrapTrivialAltDecorator,
@@ -38419,6 +38409,631 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On's Drafts list (WH17 to WH19, DR2, DR2b, DR9; ADR 0037): the sidebar's shelves (Drafts,
+ * Finished, Recently deleted), folders, tag chips and tag editors, a row's actions and its `…` menu,
+ * and the page's tags line. A UI part: app.js builds the app context and calls install(app) once;
+ * what this part draws and binds lives here, and every rule it follows lives in its gated logic
+ * modules (drafts.js, draft-shelf.js, folders.js, tags.js).
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Drafts = root.WriteOnDrafts;
+  var Shelf = root.WriteOnDraftShelf;
+  var Folders = root.WriteOnFolders;
+  var Tags = root.WriteOnTags;
+
+  /**
+   * The part, wired to the app context. Returns what app.js still calls: the list drawn, the page's
+   * tags line, the new-folder form, the shelf shown, and the small span maker other places use.
+   */
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+
+    var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
+    var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
+
+    /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
+    function renderShelfButtons(counts) {
+      var buttons = el('draftsShelves').querySelectorAll('[data-shelf]');
+      for (var i = 0; i < buttons.length; i += 1) {
+        var shelf = buttons[i].getAttribute('data-shelf');
+        var n = shelf === 'drafts' ? 0 : counts[shelf];
+        buttons[i].textContent = SHELF_NAMES[shelf] + (n ? ' (' + n + ')' : '');
+        if (shelf === state.draftsShelf) buttons[i].setAttribute('aria-current', 'true');
+        else buttons[i].removeAttribute('aria-current');
+      }
+    }
+
+    /** The drafts sidebar (slice 4): one row per draft on the list shown (WH17) that the search keeps, the current one marked. */
+    function renderDraftsList() {
+      var list = el('draftsList');
+      if (!list) return;
+      app.renderLawWeekLine();
+      var counts = Shelf.counts(state.docs);
+      el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
+      renderShelfButtons(counts);
+      if (!state.draftsOpen) return;
+      list.innerHTML = '';
+      var now = Date.now();
+      var shelf = state.draftsShelf;
+      var query = el('draftsSearchInput').value;
+      renderTagChips();
+      var rows = Tags.filter(Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
+        var row = Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
+        row.title = Shelf.title(d.title);
+        row.doc = d;
+        return row;
+      }), query), state.draftTagFilter);
+      var searching = Boolean(query.trim() || state.draftTagFilter.length);
+      if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
+      else renderFolderGroups(list, rows, shelf, searching);
+      if (!rows.length && !list.querySelector('.wo-folder')) {
+        var none = document.createElement('p');
+        none.className = 'wo-drawer-sub';
+        none.textContent = searching ? 'No drafts match.' : SHELF_EMPTY[shelf];
+        list.appendChild(none);
+      }
+    }
+
+    /** Drafts and Finished (WH18): unfiled drafts at the top, then each folder as a group that opens and closes. */
+    function renderFolderGroups(list, rows, shelf, searching) {
+      var folders = Folders.list(state.settings.draftFolders, state.docs);
+      var layout = Folders.group(rows, folders, {
+        closed: state.settings.draftFoldersClosed,
+        showEmpty: shelf === 'drafts',
+        searching: searching
+      });
+      layout.loose.forEach(function (r) { appendDraftRow(list, r, shelf, folders); });
+      layout.groups.forEach(function (g) {
+        var box = document.createElement('section');
+        box.className = 'wo-folder';
+        box.setAttribute('aria-label', 'Folder ' + g.name);
+        box.appendChild(folderHead(g));
+        if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, shelf, folders); });
+        if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
+        list.appendChild(box);
+      });
+    }
+
+    function folderHead(g) {
+      var head = document.createElement('div');
+      head.className = 'wo-folder-head';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-folder-toggle';
+      btn.setAttribute('aria-expanded', g.open ? 'true' : 'false');
+      btn.textContent = (g.open ? '▾ ' : '▸ ') + g.name + ' (' + g.rows.length + ')';
+      btn.addEventListener('click', function () { toggleFolderOpen(g.name); });
+      head.appendChild(btn);
+      head.appendChild(rowAction('×', 'Delete folder ' + g.name, function () { deleteFolder(g.name); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
+      return head;
+    }
+
+    /** The folder a draft is in, chosen on its row (WH18): "No folder" or one of the folders. */
+    function folderPicker(r, folders) {
+      var pick = document.createElement('select');
+      pick.className = 'wo-draft-folder wo-draft-act';
+      pick.setAttribute('aria-label', 'Folder for ' + r.title);
+      pick.title = 'Move to a folder';
+      [''].concat(folders).forEach(function (name) {
+        var opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name || 'No folder';
+        pick.appendChild(opt);
+      });
+      pick.value = Folders.folderOf(r.doc);
+      pick.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      pick.addEventListener('change', function () { moveDraftToFolder(r.id, pick.value); });
+      return pick;
+    }
+
+    function toggleFolderOpen(name) {
+      state.settings.draftFoldersClosed = Folders.toggleClosed(state.settings.draftFoldersClosed, name);
+      app.saveSettings();
+      renderDraftsList();
+    }
+
+    function moveDraftToFolder(docId, folder) {
+      var doc = app.draftById(docId);
+      if (!doc) return;
+      Folders.moveTo(doc, folder);
+      app.saveToStorage();
+      renderDraftsList();
+    }
+
+    function showNewFolderForm(show) {
+      el('newFolderForm').classList.toggle('wo-hidden', !show);
+      el('newFolderBtn').setAttribute('aria-expanded', show ? 'true' : 'false');
+      el('newFolderInput').value = '';
+      if (show) el('newFolderInput').focus();
+    }
+
+    /** "+ Folder": a new, empty folder at the end of the list. */
+    function addFolder(typed) {
+      var out = Folders.add(state.settings.draftFolders, typed);
+      if (!out.name) return '';
+      state.settings.draftFolders = out.folders;
+      app.saveSettings();
+      showNewFolderForm(false);
+      state.draftsShelf = 'drafts';
+      renderDraftsList();
+      return out.name;
+    }
+
+    /** The folder's × (WH18): its drafts move to the top level, none is deleted; Undo puts the folder and its drafts back. */
+    function deleteFolder(name) {
+      var before = state.settings.draftFolders.slice();
+      var out = Folders.remove(before, state.docs, name);
+      state.settings.draftFolders = out.folders;
+      app.saveSettings();
+      app.saveToStorage();
+      renderDraftsList();
+      app.showToast('Folder deleted', {
+        label: 'Undo',
+        run: function () {
+          state.settings.draftFolders = before;
+          out.moved.forEach(function (id) {
+            var doc = app.draftById(id);
+            if (doc) Folders.moveTo(doc, name);
+          });
+          app.saveSettings();
+          app.saveToStorage();
+          renderDraftsList();
+        }
+      });
+    }
+
+    /** A draft's row, and its tag field below it while open (WH19). */
+    function appendDraftRow(parent, r, shelf, folders) {
+      parent.appendChild(draftRow(r, shelf, folders));
+      if (state.tagsRowId === r.id) parent.appendChild(tagEditor(r.doc, true));
+    }
+
+    /** The drafts whose tags the chips count and suggest: every one not in Recently deleted. */
+    function taggableDocs() {
+      return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
+    }
+
+    /** The Drafts list's tag chips (WH19): each filters the list with the search box; Delete tag is in its
+     *  context menu (DR2b). Only the tags of the drafts on the list shown (DR2), so a chosen tag the list
+     *  doesn't use is dropped. */
+    function renderTagChips() {
+      var box = el('draftTagChips');
+      var live = Shelf.on(state.docs, state.draftsShelf);
+      state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
+      var used = Tags.used(live);
+      box.innerHTML = '';
+      box.classList.toggle('wo-hidden', !used.length);
+      used.forEach(function (u) {
+        var item = draftSpan('wo-tag-chip', '');
+        var btn = rowAction(u.name + ' (' + u.count + ')', 'Filter by tag ' + u.name, function () {
+          state.draftTagFilter = Tags.toggle(state.draftTagFilter, u.name);
+          renderDraftsList();
+        }, 'wo-tag-filter');
+        var chosen = Tags.toggle(state.draftTagFilter, u.name).length < state.draftTagFilter.length;
+        btn.setAttribute('aria-pressed', chosen ? 'true' : 'false');
+        item.appendChild(btn);
+        bindChipMenu(item, btn, u.name);
+        box.appendChild(item);
+      });
+    }
+
+    /** A draft's tags with a × each, and a field to add more that suggests the tags already used (WH19). */
+    function tagEditor(doc, onRow) {
+      var title = Shelf.title(doc.title);
+      var box = document.createElement('div');
+      box.className = 'wo-tag-editor' + (onRow ? ' wo-tag-editor-row' : '');
+      box.setAttribute('aria-label', 'Tags for this draft: ' + title);
+      Tags.tagsOf(doc).forEach(function (t) {
+        var item = draftSpan('wo-tag-chip', '#' + t);
+        item.appendChild(rowAction('×', 'Remove tag ' + t + ' from ' + title, function () {
+          Tags.removeFrom(doc, t);
+          tagsChanged();
+        }, 'wo-icon-btn wo-icon-btn-sm wo-tag-act'));
+        box.appendChild(item);
+      });
+      var form = document.createElement('form');
+      form.className = 'wo-tag-form';
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'wo-tag-input';
+      input.maxLength = 120;
+      input.placeholder = 'Add a tag';
+      input.setAttribute('aria-label', 'Add a tag to ' + title);
+      input.setAttribute('list', 'tagSuggestions');
+      input.addEventListener('focus', function () { fillTagSuggestions(doc); });
+      input.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      form.appendChild(input);
+      if (!onRow) input.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        ev.stopPropagation();
+        closePageTags(ev);
+      });
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (!onRow && !input.value.trim()) { closePageTags(); return; }
+        Tags.addTo(doc, input.value, Tags.used(state.docs).map(function (u) { return u.name; }));
+        tagsChanged();
+        var again = (onRow ? el('draftsList') : el('draftTags')).querySelector('.wo-tag-input');
+        if (again) again.focus();
+      });
+      box.appendChild(form);
+      return box;
+    }
+
+    function fillTagSuggestions(doc) {
+      var list = el('tagSuggestions');
+      list.innerHTML = '';
+      Tags.suggest(taggableDocs(), doc).forEach(function (t) {
+        var opt = document.createElement('option');
+        opt.value = t;
+        list.appendChild(opt);
+      });
+    }
+
+    /** After tags change: stored, the Drafts list and the page's tag bar drawn again. */
+    function tagsChanged() {
+      app.saveToStorage();
+      renderDraftsList();
+      renderPageTags();
+    }
+
+    /** The row's tag button: opens its tag field, or closes it. */
+    function toggleRowTags(docId) {
+      state.tagsRowId = state.tagsRowId === docId ? null : docId;
+      renderDraftsList();
+      var field = el('draftsList').querySelector('.wo-tag-editor-row .wo-tag-input');
+      if (field) field.focus();
+    }
+
+    /** The page's tags (DR9): one quiet line, "#council #roads", while the draft has tags; a click or tap
+     *  on it, or the palette, opens the editor in place, which Esc, Enter on an empty field or a press
+     *  outside close back to the line. */
+    function renderPageTags() {
+      var bar = el('draftTags');
+      var doc = app.activeDoc();
+      var tags = doc ? Tags.tagsOf(doc) : [];
+      var editing = Boolean(doc) && state.tagsOnPageId === doc.id;
+      bar.classList.toggle('wo-hidden', !editing && !tags.length);
+      bar.innerHTML = '';
+      if (editing) bar.appendChild(tagEditor(doc, false));
+      else if (tags.length) bar.appendChild(pageTagsLine(tags));
+    }
+
+    function pageTagsLine(tags) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-page-tags-line';
+      btn.appendChild(draftSpan('wo-page-tags-text', tags.map(function (t) { return '#' + t; }).join(' ')));
+      btn.setAttribute('aria-label', 'Tags: ' + tags.join(', ') + '. Edit');
+      btn.addEventListener('click', openPageTags);
+      return btn;
+    }
+
+    /** "Tags for this draft" (the palette), or the line: the page's tag editor, with its field ready. */
+    function openPageTags() {
+      var doc = app.activeDoc();
+      if (!doc) return;
+      state.tagsOnPageId = doc.id;
+      renderPageTags();
+      el('draftTags').querySelector('.wo-tag-input').focus();
+    }
+
+    /** The editor back to the line; the focus to the line when it was in the editor. */
+    function closePageTags(ev) {
+      if (!state.tagsOnPageId) return;
+      if (ev) ev.preventDefault();
+      var bar = el('draftTags');
+      var hadFocus = bar.contains(document.activeElement);
+      state.tagsOnPageId = null;
+      renderPageTags();
+      var line = bar.querySelector('.wo-page-tags-line');
+      if (hadFocus && line) line.focus();
+    }
+
+    /** A press outside the page's open tag editor closes it. */
+    function closePageTagsOutside(ev) {
+      if (state.tagsOnPageId && !el('draftTags').contains(ev.target)) closePageTags();
+    }
+
+    /** A tag chip's Delete tag (WH19; in its context menu since DR2b): the tag comes off every draft, none is deleted; Undo puts it back. */
+    function deleteTag(name) {
+      var had = Tags.removeEverywhere(state.docs, name);
+      tagsChanged();
+      app.showToast('Tag deleted', {
+        label: 'Undo',
+        run: function () {
+          had.forEach(function (h) {
+            var doc = app.draftById(h.id);
+            if (doc) Tags.addTo(doc, h.tag);
+          });
+          tagsChanged();
+        }
+      });
+    }
+
+    function showShelf(shelf) {
+      state.draftsShelf = SHELF_NAMES[shelf] ? shelf : 'drafts';
+      renderDraftsList();
+    }
+
+    function rowAction(text, label, run, className) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = className || 'wo-btn wo-btn-ghost wo-btn-xs wo-draft-act';
+      btn.title = label.split(':')[0];
+      btn.setAttribute('aria-label', label);
+      btn.textContent = text;
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        run();
+      });
+      return btn;
+    }
+
+    /* DR2b: a small menu by a button, for a row's `…` (by touch) and a tag chip's context menu. Its
+     * items are { label, run } or { label, items } for a menu inside it (Folder ▸); `checked` marks
+     * the current choice, `danger` a delete. Esc, Tab and a tap outside close it, and focus goes back
+     * to the button; an action closes it and, unless the action took the focus, does the same. */
+    var popupMenu = null;
+
+    function openPopupMenu(anchor, label, items) {
+      closePopupMenu(false);
+      var box = document.createElement('div');
+      box.className = 'wo-menu wo-context-menu wo-popup-menu';
+      box.setAttribute('role', 'menu');
+      box.setAttribute('aria-label', label);
+      box.addEventListener('keydown', popupMenuKey);
+      document.body.appendChild(box);
+      popupMenu = { box: box, anchor: anchor, label: anchor.getAttribute('aria-label') };
+      if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
+      document.addEventListener('pointerdown', popupMenuOutside, true);
+      fillPopupMenu(items);
+    }
+
+    function fillPopupMenu(items) {
+      var box = popupMenu.box;
+      box.innerHTML = '';
+      items.forEach(function (item) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wo-menu-item' + (item.danger ? ' wo-menu-danger' : '');
+        btn.setAttribute('role', 'checked' in item ? 'menuitemradio' : 'menuitem');
+        if ('checked' in item) btn.setAttribute('aria-checked', item.checked ? 'true' : 'false');
+        btn.textContent = (item.checked ? '✓ ' : '') + item.label;
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (item.items) fillPopupMenu(item.items());
+          else runPopupItem(item.run);
+        });
+        box.appendChild(btn);
+      });
+      placePopupMenu(box, popupMenu.anchor);
+      box.querySelector('.wo-menu-item').focus();
+    }
+
+    function runPopupItem(run) {
+      var label = popupMenu.label;
+      closePopupMenu(false);
+      run();
+      var active = document.activeElement;
+      if (active && active !== document.body && document.contains(active)) return;
+      var again = sidebarButton(label);
+      if (again) again.focus();
+    }
+
+    /** The Drafts sidebar's button with this label, after the list was drawn again. */
+    function sidebarButton(label) {
+      return Array.prototype.filter.call(el('draftsSidebar').querySelectorAll('button'), function (b) {
+        return b.getAttribute('aria-label') === label;
+      })[0];
+    }
+
+    function closePopupMenu(refocus) {
+      var open = popupMenu;
+      if (!open) return;
+      popupMenu = null;
+      document.removeEventListener('pointerdown', popupMenuOutside, true);
+      open.box.remove();
+      if (open.anchor.hasAttribute('aria-expanded')) open.anchor.setAttribute('aria-expanded', 'false');
+      var back = document.contains(open.anchor) ? open.anchor : sidebarButton(open.label);
+      if (refocus && back) back.focus();
+    }
+
+    function popupMenuOutside(ev) {
+      if (!popupMenu.box.contains(ev.target) && !popupMenu.anchor.contains(ev.target)) closePopupMenu(false);
+    }
+
+    function popupMenuKey(ev) {
+      var step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+      if (step) {
+        ev.preventDefault();
+        var items = Array.prototype.slice.call(popupMenu.box.querySelectorAll('.wo-menu-item'));
+        var at = items.indexOf(document.activeElement);
+        items[(at + step + items.length) % items.length].focus();
+        return;
+      }
+      if (ev.key !== 'Escape' && ev.key !== 'Tab') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      closePopupMenu(true);
+    }
+
+    /** Under the button, its right edge at the button's, kept inside the window (above it if there's no room below). */
+    function placePopupMenu(box, anchor) {
+      var r = anchor.getBoundingClientRect();
+      var w = box.offsetWidth;
+      var h = box.offsetHeight;
+      var top = r.bottom + 4 + h > window.innerHeight - 8 ? r.top - 4 - h : r.bottom + 4;
+      box.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+      box.style.top = Math.max(8, top) + 'px';
+    }
+
+    /** A chip's menu (DR2b): Delete tag, by right-click, Shift+F10 or the menu key, and by a long-press
+     *  (iOS Safari fires no contextmenu for one); the tap that ends a long-press doesn't also filter. */
+    function bindChipMenu(item, filter, name) {
+      var press = { timer: 0, x: 0, y: 0, swallow: false };
+      function open() {
+        openPopupMenu(filter, 'Tag ' + name, [{ label: 'Delete tag ' + name, danger: true, run: function () { deleteTag(name); } }]);
+      }
+      function cancel() { clearTimeout(press.timer); }
+      item.addEventListener('contextmenu', function (ev) {
+        ev.preventDefault();
+        cancel();
+        open();
+      });
+      item.addEventListener('pointerdown', function (ev) {
+        cancel();
+        press.swallow = false;
+        if (ev.pointerType !== 'touch') return;
+        press.x = ev.clientX;
+        press.y = ev.clientY;
+        press.timer = setTimeout(function () {
+          press.swallow = true;
+          open();
+        }, 500);
+      });
+      item.addEventListener('pointermove', function (ev) {
+        if (Math.abs(ev.clientX - press.x) + Math.abs(ev.clientY - press.y) > 10) cancel();
+      });
+      item.addEventListener('pointerup', cancel);
+      item.addEventListener('pointercancel', cancel);
+      item.addEventListener('click', function (ev) {
+        if (!press.swallow) return;
+        press.swallow = false;
+        ev.stopPropagation();
+        ev.preventDefault();
+      }, true);
+    }
+
+    /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Mark as finished or Move back, Delete. */
+    function rowMenuItems(r, shelf, folders) {
+      var items = [];
+      if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
+      items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
+      items.push(shelf === 'finished'
+        ? { label: 'Move back', run: function () { app.moveDraftBack(r.id); } }
+        : { label: 'Mark as finished', run: function () { app.markDraftFinished(r.id); } });
+      if (Shelf.canDelete(state.docs, r.id)) items.push({ label: 'Delete', danger: true, run: function () { app.removeDraft(r.id); } });
+      return items;
+    }
+
+    function folderMenuItems(r, folders) {
+      var now = Folders.folderOf(r.doc);
+      return [''].concat(folders).map(function (name) {
+        return { label: name || 'No folder', checked: name === now, run: function () { moveDraftToFolder(r.id, name); } };
+      });
+    }
+
+    /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033). */
+    function rowMoreButton(r, shelf, folders) {
+      var label = 'Actions for ' + r.title;
+      var btn = rowAction('…', label, function () {
+        if (popupMenu && popupMenu.anchor === btn) closePopupMenu(true);
+        else openPopupMenu(btn, label, rowMenuItems(r, shelf, folders));
+      }, 'wo-icon-btn wo-icon-btn-sm wo-draft-more');
+      btn.setAttribute('aria-haspopup', 'menu');
+      btn.setAttribute('aria-expanded', 'false');
+      return btn;
+    }
+
+    /** A row in Recently deleted: when it goes for good, Restore and Delete now (WH17). */
+    function deletedRow(r, now) {
+      var row = document.createElement('div');
+      row.className = 'wo-draft-row';
+      var what = draftSpan('wo-draft-gone', '');
+      what.appendChild(draftSpan('wo-draft-select-title', r.title));
+      what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + Shelf.goneIn(r.doc, now)));
+      row.appendChild(what);
+      row.appendChild(rowAction('Restore', 'Restore ' + r.title, function () { app.restoreDraft(r.id, false); }));
+      row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, function () { app.deleteDraft(r.id); }));
+      return row;
+    }
+
+    function draftSpan(className, text) {
+      var span = document.createElement('span');
+      span.className = className;
+      span.textContent = text;
+      return span;
+    }
+
+    /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
+    function draftRowLine(r) {
+      var line = draftSpan('wo-draft-select-line', '');
+      line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+      if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
+      if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
+      var tags = Tags.tagsOf(r.doc);
+      if (tags.length) line.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
+      return line;
+    }
+
+    /** A row's main button: opens the draft; its title on a line of its own (DR2), then marks, words, tags and its first line. */
+    function draftRowButton(r, current) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-draft-select';
+      if (current) btn.setAttribute('aria-current', 'true');
+      btn.appendChild(draftSpan('wo-draft-select-title', r.title));
+      btn.appendChild(draftRowLine(r));
+      if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
+      btn.addEventListener('click', function () {
+        app.switchDraft(r.id);
+        if (app.narrowWidth()) app.toggleDraftsSidebar(false);
+      });
+      return btn;
+    }
+
+    /** A row's actions (DR2b): with a fine pointer they show on the row's hover and focus, and always on
+     *  the open draft's row; by touch the row's `…` stands for them (src/styles/, ADR 0033). */
+    function draftRowActs(r, shelf, folders) {
+      var acts = document.createElement('div');
+      acts.className = 'wo-draft-acts';
+      if (folders.length) acts.appendChild(folderPicker(r, folders));
+      var tagBtn = rowAction('#', 'Tags for ' + r.title, function () { toggleRowTags(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act');
+      tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
+      acts.appendChild(tagBtn);
+      if (shelf === 'finished') {
+        acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { app.moveDraftBack(r.id); }));
+      } else {
+        acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { app.markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
+      }
+      if (Shelf.canDelete(state.docs, r.id)) {
+        acts.appendChild(rowAction('×', 'Delete draft ' + r.title, function () { app.removeDraft(r.id); }, 'wo-icon-btn wo-icon-btn-sm'));
+      }
+      return acts;
+    }
+
+    function draftRow(r, shelf, folders) {
+      var current = r.id === state.activeDocId;
+      var row = document.createElement('div');
+      row.className = 'wo-draft-row' + (current ? ' is-current' : '');
+      row.appendChild(draftRowButton(r, current));
+      row.appendChild(draftRowActs(r, shelf, folders));
+      row.appendChild(rowMoreButton(r, shelf, folders));
+      return row;
+    }
+
+    return {
+      renderDraftsList: renderDraftsList,
+      renderPageTags: renderPageTags,
+      openPageTags: openPageTags,
+      closePageTagsOutside: closePageTagsOutside,
+      showNewFolderForm: showNewFolderForm,
+      addFolder: addFolder,
+      showShelf: showShelf,
+      draftSpan: draftSpan
+    };
+  }
+
+  root.WriteOnDraftsUi = { install: install };
+})(globalThis);
+
+;
+/*
  * Write_On's hosted-app account and sync places (docs/adr/0006, W4a and W4b; slice 7d of the app split,
  * stream #188): signing in, registering from an invitation, recovery codes, the account's settings, and the
  * sync of drafts, shelves and the writing log that runs while someone is signed in. A UI part
@@ -39838,6 +40453,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Guides = globalThis.WriteOnGuides;
   var Publish = globalThis.WriteOnPublish;
   var Quotes = globalThis.WriteOnQuotes;
+  var Lab = globalThis.WriteOnLab;
+  var Welcome = globalThis.WriteOnWelcome;
+  var Docx = globalThis.WriteOnDocx;
+  var Latex = globalThis.WriteOnLatex;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
@@ -40067,9 +40686,20 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     switchDraft: switchDraft,
     createNewDraft: createNewDraft,
     renderPageBlocks: renderPageBlocks,
-    renderDraftsList: renderDraftsList,
+    renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     syncSoon: function () { return accountUi.syncSoon(); },
+    // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
+    // the layout test, and the law-a-week line the Starter draws above the list.
+    draftById: draftById,
+    deleteDraft: deleteDraft,
+    markDraftFinished: markDraftFinished,
+    moveDraftBack: moveDraftBack,
+    removeDraft: removeDraft,
+    restoreDraft: restoreDraft,
+    narrowWidth: narrowWidth,
+    toggleDraftsSidebar: toggleDraftsSidebar,
+    renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
     startersKey: STORAGE_STARTERS_KEY,
     // What the hosted app's account and sync places still use of app.js: the settings and drafts they
     // touch, and what the hosted app's server places (src/hosted-ui.js) need of it.
@@ -40077,7 +40707,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     showSettingsSection: showSettingsSection,
     syncSettingsModalFields: syncSettingsModalFields,
     writeClipboard: writeClipboard,
-    toggleDraftsSidebar: toggleDraftsSidebar,
     keepADraftShown: keepADraftShown,
     forgetSnapshotArchive: forgetSnapshotArchive,
     purgeDeletedDrafts: purgeDeletedDrafts,
@@ -40461,7 +41090,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
 
     // Not saved yet: the recovery store may still hold the drafts (reconcileWithRecoveryStore).
-    var welcome = Core.createWelcomeDocument();
+    var welcome = Welcome.createWelcomeDocument();
     state.docs = [welcome];
     state.activeDocId = welcome.id;
     bootNeedsFirstSave = true;
@@ -40570,6 +41199,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
+
+  // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
+  var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
+  var draftSpan = draftsUi.draftSpan;
 
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
@@ -41826,7 +42459,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     updateBudgetAndSessionUi(doc, stats);
 
-    state.labReport = Core.analyzeLab(doc);
+    state.labReport = Lab.analyzeLab(doc);
     if (state.outlineOpen) renderOutlinePanel();
     var labCount = labWorthALook().length;
     el('labBadge').textContent = String(labCount);
@@ -41904,590 +42537,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
   }
 
-  var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
-  var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
-
-  /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
-  function renderShelfButtons(counts) {
-    var buttons = el('draftsShelves').querySelectorAll('[data-shelf]');
-    for (var i = 0; i < buttons.length; i += 1) {
-      var shelf = buttons[i].getAttribute('data-shelf');
-      var n = shelf === 'drafts' ? 0 : counts[shelf];
-      buttons[i].textContent = SHELF_NAMES[shelf] + (n ? ' (' + n + ')' : '');
-      if (shelf === state.draftsShelf) buttons[i].setAttribute('aria-current', 'true');
-      else buttons[i].removeAttribute('aria-current');
-    }
-  }
-
-  /** The drafts sidebar (slice 4): one row per draft on the list shown (WH17) that the search keeps, the current one marked. */
-  function renderDraftsList() {
-    var list = el('draftsList');
-    if (!list) return;
-    starterUi.renderLawWeekLine();
-    var counts = Shelf.counts(state.docs);
-    el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
-    renderShelfButtons(counts);
-    if (!state.draftsOpen) return;
-    list.innerHTML = '';
-    var now = Date.now();
-    var shelf = state.draftsShelf;
-    var query = el('draftsSearchInput').value;
-    renderTagChips();
-    var rows = Tags.filter(Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
-      var row = Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
-      row.title = Shelf.title(d.title);
-      row.doc = d;
-      return row;
-    }), query), state.draftTagFilter);
-    var searching = Boolean(query.trim() || state.draftTagFilter.length);
-    if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
-    else renderFolderGroups(list, rows, shelf, searching);
-    if (!rows.length && !list.querySelector('.wo-folder')) {
-      var none = document.createElement('p');
-      none.className = 'wo-drawer-sub';
-      none.textContent = searching ? 'No drafts match.' : SHELF_EMPTY[shelf];
-      list.appendChild(none);
-    }
-  }
-
-  /** Drafts and Finished (WH18): unfiled drafts at the top, then each folder as a group that opens and closes. */
-  function renderFolderGroups(list, rows, shelf, searching) {
-    var folders = Folders.list(state.settings.draftFolders, state.docs);
-    var layout = Folders.group(rows, folders, {
-      closed: state.settings.draftFoldersClosed,
-      showEmpty: shelf === 'drafts',
-      searching: searching
-    });
-    layout.loose.forEach(function (r) { appendDraftRow(list, r, shelf, folders); });
-    layout.groups.forEach(function (g) {
-      var box = document.createElement('section');
-      box.className = 'wo-folder';
-      box.setAttribute('aria-label', 'Folder ' + g.name);
-      box.appendChild(folderHead(g));
-      if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, shelf, folders); });
-      if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
-      list.appendChild(box);
-    });
-  }
-
-  function folderHead(g) {
-    var head = document.createElement('div');
-    head.className = 'wo-folder-head';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wo-folder-toggle';
-    btn.setAttribute('aria-expanded', g.open ? 'true' : 'false');
-    btn.textContent = (g.open ? '▾ ' : '▸ ') + g.name + ' (' + g.rows.length + ')';
-    btn.addEventListener('click', function () { toggleFolderOpen(g.name); });
-    head.appendChild(btn);
-    head.appendChild(rowAction('×', 'Delete folder ' + g.name, function () { deleteFolder(g.name); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
-    return head;
-  }
-
-  /** The folder a draft is in, chosen on its row (WH18): "No folder" or one of the folders. */
-  function folderPicker(r, folders) {
-    var pick = document.createElement('select');
-    pick.className = 'wo-draft-folder wo-draft-act';
-    pick.setAttribute('aria-label', 'Folder for ' + r.title);
-    pick.title = 'Move to a folder';
-    [''].concat(folders).forEach(function (name) {
-      var opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name || 'No folder';
-      pick.appendChild(opt);
-    });
-    pick.value = Folders.folderOf(r.doc);
-    pick.addEventListener('click', function (ev) { ev.stopPropagation(); });
-    pick.addEventListener('change', function () { moveDraftToFolder(r.id, pick.value); });
-    return pick;
-  }
-
-  function toggleFolderOpen(name) {
-    state.settings.draftFoldersClosed = Folders.toggleClosed(state.settings.draftFoldersClosed, name);
-    saveSettings();
-    renderDraftsList();
-  }
-
-  function moveDraftToFolder(docId, folder) {
-    var doc = draftById(docId);
-    if (!doc) return;
-    Folders.moveTo(doc, folder);
-    saveToStorage();
-    renderDraftsList();
-  }
-
-  function showNewFolderForm(show) {
-    el('newFolderForm').classList.toggle('wo-hidden', !show);
-    el('newFolderBtn').setAttribute('aria-expanded', show ? 'true' : 'false');
-    el('newFolderInput').value = '';
-    if (show) el('newFolderInput').focus();
-  }
-
-  /** "+ Folder": a new, empty folder at the end of the list. */
-  function addFolder(typed) {
-    var out = Folders.add(state.settings.draftFolders, typed);
-    if (!out.name) return '';
-    state.settings.draftFolders = out.folders;
-    saveSettings();
-    showNewFolderForm(false);
-    state.draftsShelf = 'drafts';
-    renderDraftsList();
-    return out.name;
-  }
-
-  /** The folder's × (WH18): its drafts move to the top level, none is deleted; Undo puts the folder and its drafts back. */
-  function deleteFolder(name) {
-    var before = state.settings.draftFolders.slice();
-    var out = Folders.remove(before, state.docs, name);
-    state.settings.draftFolders = out.folders;
-    saveSettings();
-    saveToStorage();
-    renderDraftsList();
-    showToast('Folder deleted', {
-      label: 'Undo',
-      run: function () {
-        state.settings.draftFolders = before;
-        out.moved.forEach(function (id) {
-          var doc = draftById(id);
-          if (doc) Folders.moveTo(doc, name);
-        });
-        saveSettings();
-        saveToStorage();
-        renderDraftsList();
-      }
-    });
-  }
-
-  /** A draft's row, and its tag field below it while open (WH19). */
-  function appendDraftRow(parent, r, shelf, folders) {
-    parent.appendChild(draftRow(r, shelf, folders));
-    if (state.tagsRowId === r.id) parent.appendChild(tagEditor(r.doc, true));
-  }
-
-  /** The drafts whose tags the chips count and suggest: every one not in Recently deleted. */
-  function taggableDocs() {
-    return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
-  }
-
-  /** The Drafts list's tag chips (WH19): each filters the list with the search box; Delete tag is in its
-   *  context menu (DR2b). Only the tags of the drafts on the list shown (DR2), so a chosen tag the list
-   *  doesn't use is dropped. */
-  function renderTagChips() {
-    var box = el('draftTagChips');
-    var live = Shelf.on(state.docs, state.draftsShelf);
-    state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
-    var used = Tags.used(live);
-    box.innerHTML = '';
-    box.classList.toggle('wo-hidden', !used.length);
-    used.forEach(function (u) {
-      var item = draftSpan('wo-tag-chip', '');
-      var btn = rowAction(u.name + ' (' + u.count + ')', 'Filter by tag ' + u.name, function () {
-        state.draftTagFilter = Tags.toggle(state.draftTagFilter, u.name);
-        renderDraftsList();
-      }, 'wo-tag-filter');
-      var chosen = Tags.toggle(state.draftTagFilter, u.name).length < state.draftTagFilter.length;
-      btn.setAttribute('aria-pressed', chosen ? 'true' : 'false');
-      item.appendChild(btn);
-      bindChipMenu(item, btn, u.name);
-      box.appendChild(item);
-    });
-  }
-
-  /** A draft's tags with a × each, and a field to add more that suggests the tags already used (WH19). */
-  function tagEditor(doc, onRow) {
-    var title = Shelf.title(doc.title);
-    var box = document.createElement('div');
-    box.className = 'wo-tag-editor' + (onRow ? ' wo-tag-editor-row' : '');
-    box.setAttribute('aria-label', 'Tags for this draft: ' + title);
-    Tags.tagsOf(doc).forEach(function (t) {
-      var item = draftSpan('wo-tag-chip', '#' + t);
-      item.appendChild(rowAction('×', 'Remove tag ' + t + ' from ' + title, function () {
-        Tags.removeFrom(doc, t);
-        tagsChanged();
-      }, 'wo-icon-btn wo-icon-btn-sm wo-tag-act'));
-      box.appendChild(item);
-    });
-    var form = document.createElement('form');
-    form.className = 'wo-tag-form';
-    var input = document.createElement('input');
-    input.type = 'text';
-    input.className = 'wo-tag-input';
-    input.maxLength = 120;
-    input.placeholder = 'Add a tag';
-    input.setAttribute('aria-label', 'Add a tag to ' + title);
-    input.setAttribute('list', 'tagSuggestions');
-    input.addEventListener('focus', function () { fillTagSuggestions(doc); });
-    input.addEventListener('click', function (ev) { ev.stopPropagation(); });
-    form.appendChild(input);
-    if (!onRow) input.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape') return;
-      ev.stopPropagation();
-      closePageTags(ev);
-    });
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      if (!onRow && !input.value.trim()) { closePageTags(); return; }
-      Tags.addTo(doc, input.value, Tags.used(state.docs).map(function (u) { return u.name; }));
-      tagsChanged();
-      var again = (onRow ? el('draftsList') : el('draftTags')).querySelector('.wo-tag-input');
-      if (again) again.focus();
-    });
-    box.appendChild(form);
-    return box;
-  }
-
-  function fillTagSuggestions(doc) {
-    var list = el('tagSuggestions');
-    list.innerHTML = '';
-    Tags.suggest(taggableDocs(), doc).forEach(function (t) {
-      var opt = document.createElement('option');
-      opt.value = t;
-      list.appendChild(opt);
-    });
-  }
-
-  /** After tags change: stored, the Drafts list and the page's tag bar drawn again. */
-  function tagsChanged() {
-    saveToStorage();
-    renderDraftsList();
-    renderPageTags();
-  }
-
-  /** The row's tag button: opens its tag field, or closes it. */
-  function toggleRowTags(docId) {
-    state.tagsRowId = state.tagsRowId === docId ? null : docId;
-    renderDraftsList();
-    var field = el('draftsList').querySelector('.wo-tag-editor-row .wo-tag-input');
-    if (field) field.focus();
-  }
-
-  /** The page's tags (DR9): one quiet line, "#council #roads", while the draft has tags; a click or tap
-   *  on it, or the palette, opens the editor in place, which Esc, Enter on an empty field or a press
-   *  outside close back to the line. */
-  function renderPageTags() {
-    var bar = el('draftTags');
-    var doc = activeDoc();
-    var tags = doc ? Tags.tagsOf(doc) : [];
-    var editing = Boolean(doc) && state.tagsOnPageId === doc.id;
-    bar.classList.toggle('wo-hidden', !editing && !tags.length);
-    bar.innerHTML = '';
-    if (editing) bar.appendChild(tagEditor(doc, false));
-    else if (tags.length) bar.appendChild(pageTagsLine(tags));
-  }
-
-  function pageTagsLine(tags) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wo-page-tags-line';
-    btn.appendChild(draftSpan('wo-page-tags-text', tags.map(function (t) { return '#' + t; }).join(' ')));
-    btn.setAttribute('aria-label', 'Tags: ' + tags.join(', ') + '. Edit');
-    btn.addEventListener('click', openPageTags);
-    return btn;
-  }
-
-  /** "Tags for this draft" (the palette), or the line: the page's tag editor, with its field ready. */
-  function openPageTags() {
-    var doc = activeDoc();
-    if (!doc) return;
-    state.tagsOnPageId = doc.id;
-    renderPageTags();
-    el('draftTags').querySelector('.wo-tag-input').focus();
-  }
-
-  /** The editor back to the line; the focus to the line when it was in the editor. */
-  function closePageTags(ev) {
-    if (!state.tagsOnPageId) return;
-    if (ev) ev.preventDefault();
-    var bar = el('draftTags');
-    var hadFocus = bar.contains(document.activeElement);
-    state.tagsOnPageId = null;
-    renderPageTags();
-    var line = bar.querySelector('.wo-page-tags-line');
-    if (hadFocus && line) line.focus();
-  }
-
-  /** A press outside the page's open tag editor closes it. */
-  function closePageTagsOutside(ev) {
-    if (state.tagsOnPageId && !el('draftTags').contains(ev.target)) closePageTags();
-  }
-
-  /** A tag chip's Delete tag (WH19; in its context menu since DR2b): the tag comes off every draft, none is deleted; Undo puts it back. */
-  function deleteTag(name) {
-    var had = Tags.removeEverywhere(state.docs, name);
-    tagsChanged();
-    showToast('Tag deleted', {
-      label: 'Undo',
-      run: function () {
-        had.forEach(function (h) {
-          var doc = draftById(h.id);
-          if (doc) Tags.addTo(doc, h.tag);
-        });
-        tagsChanged();
-      }
-    });
-  }
-
-  function showShelf(shelf) {
-    state.draftsShelf = SHELF_NAMES[shelf] ? shelf : 'drafts';
-    renderDraftsList();
-  }
-
-  function rowAction(text, label, run, className) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = className || 'wo-btn wo-btn-ghost wo-btn-xs wo-draft-act';
-    btn.title = label.split(':')[0];
-    btn.setAttribute('aria-label', label);
-    btn.textContent = text;
-    btn.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      run();
-    });
-    return btn;
-  }
-
-  /* DR2b: a small menu by a button, for a row's `…` (by touch) and a tag chip's context menu. Its
-   * items are { label, run } or { label, items } for a menu inside it (Folder ▸); `checked` marks
-   * the current choice, `danger` a delete. Esc, Tab and a tap outside close it, and focus goes back
-   * to the button; an action closes it and, unless the action took the focus, does the same. */
-  var popupMenu = null;
-
-  function openPopupMenu(anchor, label, items) {
-    closePopupMenu(false);
-    var box = document.createElement('div');
-    box.className = 'wo-menu wo-context-menu wo-popup-menu';
-    box.setAttribute('role', 'menu');
-    box.setAttribute('aria-label', label);
-    box.addEventListener('keydown', popupMenuKey);
-    document.body.appendChild(box);
-    popupMenu = { box: box, anchor: anchor, label: anchor.getAttribute('aria-label') };
-    if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
-    document.addEventListener('pointerdown', popupMenuOutside, true);
-    fillPopupMenu(items);
-  }
-
-  function fillPopupMenu(items) {
-    var box = popupMenu.box;
-    box.innerHTML = '';
-    items.forEach(function (item) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-menu-item' + (item.danger ? ' wo-menu-danger' : '');
-      btn.setAttribute('role', 'checked' in item ? 'menuitemradio' : 'menuitem');
-      if ('checked' in item) btn.setAttribute('aria-checked', item.checked ? 'true' : 'false');
-      btn.textContent = (item.checked ? '✓ ' : '') + item.label;
-      btn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        if (item.items) fillPopupMenu(item.items());
-        else runPopupItem(item.run);
-      });
-      box.appendChild(btn);
-    });
-    placePopupMenu(box, popupMenu.anchor);
-    box.querySelector('.wo-menu-item').focus();
-  }
-
-  function runPopupItem(run) {
-    var label = popupMenu.label;
-    closePopupMenu(false);
-    run();
-    var active = document.activeElement;
-    if (active && active !== document.body && document.contains(active)) return;
-    var again = sidebarButton(label);
-    if (again) again.focus();
-  }
-
-  /** The Drafts sidebar's button with this label, after the list was drawn again. */
-  function sidebarButton(label) {
-    return Array.prototype.filter.call(el('draftsSidebar').querySelectorAll('button'), function (b) {
-      return b.getAttribute('aria-label') === label;
-    })[0];
-  }
-
-  function closePopupMenu(refocus) {
-    var open = popupMenu;
-    if (!open) return;
-    popupMenu = null;
-    document.removeEventListener('pointerdown', popupMenuOutside, true);
-    open.box.remove();
-    if (open.anchor.hasAttribute('aria-expanded')) open.anchor.setAttribute('aria-expanded', 'false');
-    var back = document.contains(open.anchor) ? open.anchor : sidebarButton(open.label);
-    if (refocus && back) back.focus();
-  }
-
-  function popupMenuOutside(ev) {
-    if (!popupMenu.box.contains(ev.target) && !popupMenu.anchor.contains(ev.target)) closePopupMenu(false);
-  }
-
-  function popupMenuKey(ev) {
-    var step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
-    if (step) {
-      ev.preventDefault();
-      var items = Array.prototype.slice.call(popupMenu.box.querySelectorAll('.wo-menu-item'));
-      var at = items.indexOf(document.activeElement);
-      items[(at + step + items.length) % items.length].focus();
-      return;
-    }
-    if (ev.key !== 'Escape' && ev.key !== 'Tab') return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    closePopupMenu(true);
-  }
-
-  /** Under the button, its right edge at the button's, kept inside the window (above it if there's no room below). */
-  function placePopupMenu(box, anchor) {
-    var r = anchor.getBoundingClientRect();
-    var w = box.offsetWidth;
-    var h = box.offsetHeight;
-    var top = r.bottom + 4 + h > window.innerHeight - 8 ? r.top - 4 - h : r.bottom + 4;
-    box.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
-    box.style.top = Math.max(8, top) + 'px';
-  }
-
-  /** A chip's menu (DR2b): Delete tag, by right-click, Shift+F10 or the menu key, and by a long-press
-   *  (iOS Safari fires no contextmenu for one); the tap that ends a long-press doesn't also filter. */
-  function bindChipMenu(item, filter, name) {
-    var press = { timer: 0, x: 0, y: 0, swallow: false };
-    function open() {
-      openPopupMenu(filter, 'Tag ' + name, [{ label: 'Delete tag ' + name, danger: true, run: function () { deleteTag(name); } }]);
-    }
-    function cancel() { clearTimeout(press.timer); }
-    item.addEventListener('contextmenu', function (ev) {
-      ev.preventDefault();
-      cancel();
-      open();
-    });
-    item.addEventListener('pointerdown', function (ev) {
-      cancel();
-      press.swallow = false;
-      if (ev.pointerType !== 'touch') return;
-      press.x = ev.clientX;
-      press.y = ev.clientY;
-      press.timer = setTimeout(function () {
-        press.swallow = true;
-        open();
-      }, 500);
-    });
-    item.addEventListener('pointermove', function (ev) {
-      if (Math.abs(ev.clientX - press.x) + Math.abs(ev.clientY - press.y) > 10) cancel();
-    });
-    item.addEventListener('pointerup', cancel);
-    item.addEventListener('pointercancel', cancel);
-    item.addEventListener('click', function (ev) {
-      if (!press.swallow) return;
-      press.swallow = false;
-      ev.stopPropagation();
-      ev.preventDefault();
-    }, true);
-  }
-
-  /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Mark as finished or Move back, Delete. */
-  function rowMenuItems(r, shelf, folders) {
-    var items = [];
-    if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
-    items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
-    items.push(shelf === 'finished'
-      ? { label: 'Move back', run: function () { moveDraftBack(r.id); } }
-      : { label: 'Mark as finished', run: function () { markDraftFinished(r.id); } });
-    if (Shelf.canDelete(state.docs, r.id)) items.push({ label: 'Delete', danger: true, run: function () { removeDraft(r.id); } });
-    return items;
-  }
-
-  function folderMenuItems(r, folders) {
-    var now = Folders.folderOf(r.doc);
-    return [''].concat(folders).map(function (name) {
-      return { label: name || 'No folder', checked: name === now, run: function () { moveDraftToFolder(r.id, name); } };
-    });
-  }
-
-  /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033). */
-  function rowMoreButton(r, shelf, folders) {
-    var label = 'Actions for ' + r.title;
-    var btn = rowAction('…', label, function () {
-      if (popupMenu && popupMenu.anchor === btn) closePopupMenu(true);
-      else openPopupMenu(btn, label, rowMenuItems(r, shelf, folders));
-    }, 'wo-icon-btn wo-icon-btn-sm wo-draft-more');
-    btn.setAttribute('aria-haspopup', 'menu');
-    btn.setAttribute('aria-expanded', 'false');
-    return btn;
-  }
-
-  /** A row in Recently deleted: when it goes for good, Restore and Delete now (WH17). */
-  function deletedRow(r, now) {
-    var row = document.createElement('div');
-    row.className = 'wo-draft-row';
-    var what = draftSpan('wo-draft-gone', '');
-    what.appendChild(draftSpan('wo-draft-select-title', r.title));
-    what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + Shelf.goneIn(r.doc, now)));
-    row.appendChild(what);
-    row.appendChild(rowAction('Restore', 'Restore ' + r.title, function () { restoreDraft(r.id, false); }));
-    row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, function () { deleteDraft(r.id); }));
-    return row;
-  }
-
-  function draftSpan(className, text) {
-    var span = document.createElement('span');
-    span.className = className;
-    span.textContent = text;
-    return span;
-  }
-
-  /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
-  function draftRowLine(r) {
-    var line = draftSpan('wo-draft-select-line', '');
-    line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
-    if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
-    if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
-    var tags = Tags.tagsOf(r.doc);
-    if (tags.length) line.appendChild(draftSpan('wo-draft-tags', tags.map(function (t) { return '#' + t; }).join(' ')));
-    return line;
-  }
-
-  /** A row's main button: opens the draft; its title on a line of its own (DR2), then marks, words, tags and its first line. */
-  function draftRowButton(r, current) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wo-draft-select';
-    if (current) btn.setAttribute('aria-current', 'true');
-    btn.appendChild(draftSpan('wo-draft-select-title', r.title));
-    btn.appendChild(draftRowLine(r));
-    if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
-    btn.addEventListener('click', function () {
-      switchDraft(r.id);
-      if (narrowWidth()) toggleDraftsSidebar(false);
-    });
-    return btn;
-  }
-
-  /** A row's actions (DR2b): with a fine pointer they show on the row's hover and focus, and always on
-   *  the open draft's row; by touch the row's `…` stands for them (src/styles/, ADR 0033). */
-  function draftRowActs(r, shelf, folders) {
-    var acts = document.createElement('div');
-    acts.className = 'wo-draft-acts';
-    if (folders.length) acts.appendChild(folderPicker(r, folders));
-    var tagBtn = rowAction('#', 'Tags for ' + r.title, function () { toggleRowTags(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act');
-    tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
-    acts.appendChild(tagBtn);
-    if (shelf === 'finished') {
-      acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { moveDraftBack(r.id); }));
-    } else {
-      acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
-    }
-    if (Shelf.canDelete(state.docs, r.id)) {
-      acts.appendChild(rowAction('×', 'Delete draft ' + r.title, function () { removeDraft(r.id); }, 'wo-icon-btn wo-icon-btn-sm'));
-    }
-    return acts;
-  }
-
-  function draftRow(r, shelf, folders) {
-    var current = r.id === state.activeDocId;
-    var row = document.createElement('div');
-    row.className = 'wo-draft-row' + (current ? ' is-current' : '');
-    row.appendChild(draftRowButton(r, current));
-    row.appendChild(draftRowActs(r, shelf, folders));
-    row.appendChild(rowMoreButton(r, shelf, folders));
-    return row;
-  }
 
   function toggleDraftsSidebar(force) {
     state.draftsOpen = typeof force === 'boolean' ? force : !state.draftsOpen;
@@ -42495,7 +42544,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
     el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
-    renderDraftsList();
+    draftsUi.renderDraftsList();
   }
 
   /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
@@ -42690,7 +42739,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('docTitleInput').value = Shelf.isUntitled(doc.title) ? '' : doc.title;
     document.title = Shelf.windowTitle(doc.title);
     el('finishedNote').classList.toggle('wo-hidden', Shelf.shelfOf(doc) !== 'finished');
-    renderPageTags();
+    draftsUi.renderPageTags();
     var container = el('editorContainer');
     container.innerHTML = '';
     // A snapshot on show is a picture of the past, not a place to type (the draft is not touched).
@@ -42812,7 +42861,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       syncAltTargetDomIdsForBlock(state.altTarget.blockId);
     }
     markCaretBlock(state.activeBlockId);
-    renderDraftsList();
+    draftsUi.renderDraftsList();
     refreshSkimIfShown();
   }
 
@@ -49708,7 +49757,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     renderLabClearWriting();
     renderPlan();
     renderChannels();
-    if (!state.labReport) state.labReport = Core.analyzeLab(activeDoc());
+    if (!state.labReport) state.labReport = Lab.analyzeLab(activeDoc());
     var scoresEl = el('labScores');
     var listEl = el('labFindingsList');
     scoresEl.innerHTML = '';
@@ -51001,7 +51050,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       sentences: reading.sentences,
       average: reading.average,
       ease: reading.sentences ? reading.ease : null,
-      findings: Core.analyzeLab(draft).findings.length
+      findings: Lab.analyzeLab(draft).findings.length
     };
   }
 
@@ -51531,7 +51580,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function latexMade(doc, kind) {
     var found = LatexBundle.collect(doc, Core);
     var opts = { images: found.paths };
-    var made = { tex: kind === 'article' ? Core.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
+    var made = { tex: kind === 'article' ? Latex.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
     if (found.files.length) made.zip = Core.buildStoredZip(LatexBundle.entries(made.texName, made.tex, found.files));
     return made;
   }
@@ -51584,7 +51633,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     },
     'export-docx': {
       kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', saved: 'Microsoft Word (.docx)', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
-      make: function (doc) { return { data: Core.exportDocxBytes(doc) }; }
+      make: function (doc) { return { data: Docx.exportDocxBytes(doc) }; }
     },
     'export-tex': {
       kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', saved: 'LaTeX (.tex)', menu: 'menuExportLatex', none: '',
@@ -51948,7 +51997,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
     account: function () { accountUi.openAccount(); },
-    draftTags: openPageTags,
+    draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
     inlineAlt: function () {
@@ -53519,7 +53568,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('labToggleBtn').setAttribute('aria-pressed', state.labOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.labOpen) {
-      state.labReport = Core.analyzeLab(activeDoc());
+      state.labReport = Lab.analyzeLab(activeDoc());
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
@@ -53809,7 +53858,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     copy.meta.sibling = { group: Channels.linkOf(meta).group, channel: channel };
     state.docs.unshift(copy);
     switchDraft(copy.id);
-    renderDraftsList();
+    draftsUi.renderDraftsList();
     showToast('Linked version made: ' + title);
     return copy;
   }
@@ -55371,18 +55420,18 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       toggleDraftsSidebar();
     });
     el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
-    el('draftsSearchInput').addEventListener('input', renderDraftsList);
+    el('draftsSearchInput').addEventListener('input', draftsUi.renderDraftsList);
     el('draftsShelves').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-shelf]');
-      if (btn) showShelf(btn.getAttribute('data-shelf'));
+      if (btn) draftsUi.showShelf(btn.getAttribute('data-shelf'));
     });
     el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
-    el('newFolderBtn').addEventListener('click', function () { showNewFolderForm(el('newFolderForm').classList.contains('wo-hidden')); });
-    el('newFolderCancelBtn').addEventListener('click', function () { showNewFolderForm(false); });
+    el('newFolderBtn').addEventListener('click', function () { draftsUi.showNewFolderForm(el('newFolderForm').classList.contains('wo-hidden')); });
+    el('newFolderCancelBtn').addEventListener('click', function () { draftsUi.showNewFolderForm(false); });
     el('newFolderForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
-      addFolder(el('newFolderInput').value);
+      draftsUi.addFolder(el('newFolderInput').value);
     });
     el('draftsSidebar').addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
@@ -55546,7 +55595,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       if (!doc) return;
       doc.title = el('docTitleInput').value;
       document.title = Shelf.windowTitle(doc.title);
-      renderDraftsList();
+      draftsUi.renderDraftsList();
       scheduleSave();
     });
 
@@ -56340,7 +56389,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
 
-    document.addEventListener('pointerdown', closePageTagsOutside);
+    document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
 
     // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
     document.addEventListener('pointerdown', function (ev) {

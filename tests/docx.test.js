@@ -176,7 +176,3 @@ test('notes add a footnotes part, its relationship and its content type, and onl
   assert.match(part(noted, '[Content_Types].xml'), /wordprocessingml\.footnotes\+xml/);
 });
 
-test('Core.exportDocxBytes still answers for app.js, with the same bytes', function () {
-  var doc = Core.parseWorkingMarkdown('# Same\n\nBytes **here**.');
-  assert.deepEqual(Buffer.from(Core.exportDocxBytes(doc)), Buffer.from(Docx.exportDocxBytes(doc)));
-});

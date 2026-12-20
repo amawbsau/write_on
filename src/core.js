@@ -1744,10 +1744,6 @@
     createDocument: createDocument,
     shownVariant: shownVariant,
     storedDraft: storedDraft,
-    // Welcome and Word export are src/welcome.js and src/docx.js (stream #187, core-split); app.js still
-    // calls them here, so these forward at call time (both load after core.js, which they require).
-    createWelcomeDocument: function () { return sibling('WriteOnWelcome', './welcome.js').createWelcomeDocument(); },
-    exportDocxBytes: function (doc) { return sibling('WriteOnDocx', './docx.js').exportDocxBytes(doc); },
     parseInlineTokens: parseInlineTokens,
     joinMarkdownSegments: joinMarkdownSegments,
     mergeAdjacentTextTokens: mergeAdjacentTextTokens,
@@ -1769,12 +1765,6 @@
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,
     buildStoredZip: Bytes.buildStoredZip, // app.js's exports call it here
-    // The LaTeX export is src/latex.js (stream #187, core-split); app.js still calls it here, so it forwards
-    // at call time (latex.js loads after core.js, which it requires).
-    exportLatex: function (doc, opts) { return sibling('WriteOnLatex', './latex.js').exportLatex(doc, opts); },
-    // The Lab is src/lab.js (stream #187, core-split); app.js still calls it here, so it forwards
-    // at call time (lab.js loads after core.js, which it requires).
-    analyzeLab: function (doc, lensIds) { return sibling('WriteOnLab', './lab.js').analyzeLab(doc, lensIds); },
     proposeOfflineTrims: proposeOfflineTrims,
     applyTrimToVariant: applyTrimToVariant,
     unwrapTrivialAltDecorator: unwrapTrivialAltDecorator,
