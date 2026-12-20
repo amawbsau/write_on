@@ -40695,6 +40695,18 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (blockId) state.sessionTouchedBlocks[blockId] = true;
   }
 
+  /** The phone layout (640 px and below) and the narrow one (960 px and below): CSS says the same widths. */
+  var PHONE_QUERY = '(max-width: 640px)';
+  var NARROW_QUERY = '(max-width: 960px)';
+
+  /** Does the window match a width query; without matchMedia, by the window's inner width. */
+  function widthMatches(query, maxWidth) {
+    if (typeof window.matchMedia === 'function') return window.matchMedia(query).matches;
+    return window.innerWidth <= maxWidth;
+  }
+  function phoneWidth() { return widthMatches(PHONE_QUERY, 640); }
+  function narrowWidth() { return widthMatches(NARROW_QUERY, 960); }
+
   function isTouchDevice() {
     if (typeof navigator !== 'undefined') {
       if (Number(navigator.maxTouchPoints) > 1) return true;
@@ -40770,7 +40782,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
-    html.setAttribute('data-touch', isTouchDevice() ? 'true' : 'false');
     syncPointerMode();
     renderViewMode(mode);
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
@@ -41627,13 +41638,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     syncFocusCountTitle();
   }
 
-  /** A phone, where Midnight blue's count reads "162 w" (U18). */
-  var FOCUS_PHONE_QUERY = '(max-width: 640px)';
-
   /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
   function midnightPhone() {
-    return shownThemeHas('compactOnPhone') &&
-      typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
+    return shownThemeHas('compactOnPhone') && typeof window.matchMedia === 'function' && phoneWidth();
   }
 
   /**
@@ -41650,8 +41657,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
   function syncFocusCountTitle() {
     var count = el('minCountText');
-    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_PHONE_QUERY).matches;
-    count.title = onPhone ? count.textContent : (count.getAttribute('data-view-title') || '');
+    var phone = typeof window.matchMedia === 'function' && phoneWidth();
+    count.title = phone ? count.textContent : (count.getAttribute('data-view-title') || '');
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -42360,7 +42367,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
     btn.addEventListener('click', function () {
       switchDraft(r.id);
-      if (window.innerWidth <= 960) toggleDraftsSidebar(false);
+      if (narrowWidth()) toggleDraftsSidebar(false);
     });
     return btn;
   }
@@ -42776,7 +42783,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** A phone or a touch screen, where the on-screen keyboard can hide the caret. */
   function typingOnTouch() {
     if (el('mobileBar').getClientRects().length > 0) return true;
-    return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    return touchMode();
   }
 
   /** Where the caret is: the collapsed selection's last box, or the foot line of the element it is in. */
@@ -47147,7 +47154,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** Use (U2): the card goes in as a drop on the caret's paragraph would; on a phone Overflow then closes. */
   function useOverflowCard(cardId) {
     if (!insertOverflowCard(cardId)) return;
-    if (window.innerWidth <= 640) toggleOverflowDrawer(false);
+    if (phoneWidth()) toggleOverflowDrawer(false);
   }
 
   /** The writing box as tall as its note, nothing scrolled inside; empty, its two rows again (U11c). */
@@ -51927,7 +51934,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     // the full count instead (U19).
     el('minCountText').addEventListener('click', onFocusCountTap);
     if (typeof window.matchMedia === 'function') {
-      var countMq = window.matchMedia(FOCUS_PHONE_QUERY);
+      var countMq = window.matchMedia(PHONE_QUERY);
       if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
     }
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
@@ -53390,13 +53397,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function toggleOverflowDrawer(force) {
     state.overflowOpen = typeof force === 'boolean' ? force : !state.overflowOpen;
-    if (state.overflowOpen && window.innerWidth <= 960 && state.labOpen) {
-      state.labOpen = false;
-      el('labDrawer').classList.add('wo-hidden');
-      el('labToggleBtn').classList.remove('is-active');
-      el('labToggleBtn').setAttribute('aria-pressed', 'false');
-    }
-    if (state.overflowOpen) closeOutlineWhenNarrow();
+    if (state.overflowOpen) onlyPanelWhenNarrow('overflow');
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
     if (!state.overflowOpen) setOverflowExtras(false);
     el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
@@ -53425,13 +53426,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function toggleLabDrawer(force) {
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
     if (state.labOpen) viewModeForLab();
-    if (state.labOpen && window.innerWidth <= 960 && state.overflowOpen) {
-      state.overflowOpen = false;
-      el('overflowDrawer').classList.add('wo-hidden');
-      el('overflowToggleBtn').classList.remove('is-active');
-      el('overflowToggleBtn').setAttribute('aria-pressed', 'false');
-    }
-    if (state.labOpen) closeOutlineWhenNarrow();
+    if (state.labOpen) onlyPanelWhenNarrow('lab');
     el('labDrawer').classList.toggle('wo-hidden', !state.labOpen);
     el('labToggleBtn').classList.toggle('is-active', state.labOpen);
     el('labToggleBtn').setAttribute('aria-pressed', state.labOpen ? 'true' : 'false');
@@ -53844,16 +53839,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * decision); this panel sits beside it. Notes live in doc.meta.paragraphNotes, which sync
    * carries like the brief; they never go into the .md file.
    */
-  function closeOutlineWhenNarrow() {
-    if (state.outlineOpen && window.innerWidth <= 960) toggleOutlineDrawer(false);
+  /** Narrow, the side panels (Overflow, the Lab, the outline) share the room: opening one closes the others. */
+  function onlyPanelWhenNarrow(keep) {
+    if (!narrowWidth()) return;
+    if (keep !== 'lab' && state.labOpen) toggleLabDrawer(false);
+    if (keep !== 'overflow' && state.overflowOpen) toggleOverflowDrawer(false);
+    if (keep !== 'outline' && state.outlineOpen) toggleOutlineDrawer(false);
   }
 
   function toggleOutlineDrawer(force) {
     state.outlineOpen = typeof force === 'boolean' ? force : !state.outlineOpen;
-    if (state.outlineOpen && window.innerWidth <= 960) {
-      if (state.labOpen) toggleLabDrawer(false);
-      if (state.overflowOpen) toggleOverflowDrawer(false);
-    }
+    if (state.outlineOpen) onlyPanelWhenNarrow('outline');
     el('outlineDrawer').classList.toggle('wo-hidden', !state.outlineOpen);
     el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
     syncOpenDrawersLayout();
@@ -55185,7 +55181,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * each just before its slot there, and go back to where they were when the window widens.
    * The same elements move, so their ids, listeners and shortcuts stay as they are.
    */
-  var PHONE_BAR_QUERY = '(max-width: 640px)';
   var phoneBarHomes = {};
 
   function placeInPhoneBar(id, onPhone) {
@@ -55200,7 +55195,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function syncPhoneBar() {
-    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_BAR_QUERY).matches;
+    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
     placeInPhoneBar('draftsMenuBtn', onPhone);
     placeInPhoneBar('mobileMoreBtn', onPhone);
   }
@@ -55280,7 +55275,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
     syncPhoneBar();
     if (typeof window.matchMedia === 'function') {
-      var phoneMq = window.matchMedia(PHONE_BAR_QUERY);
+      var phoneMq = window.matchMedia(PHONE_QUERY);
       if (typeof phoneMq.addEventListener === 'function') phoneMq.addEventListener('change', syncPhoneBar);
     }
     el('draftsMenuBtn').addEventListener('click', function (ev) {
