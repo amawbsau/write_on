@@ -1,4 +1,4 @@
-/* Alternative & Ghost Popovers */
+/* The popovers: the shell, the takes popover, and the image, equation and link boxes. */
 .wo-popover {
   position: fixed;
   width: 390px;
@@ -9,6 +9,19 @@
   box-shadow: var(--wo-shadow-lg);
   padding: 10px 12px;
   z-index: 75;
+}
+
+/* The takes popover sits beside its word: a pointer at the word, each take in its sentence, the
+ * keys at the foot. It stays inside the window at 820 px tall: the takes scroll, the foot stays. */
+.wo-alt-popover {
+  width: 430px;
+  max-height: calc(100vh - 16px);
+  display: flex;
+  flex-direction: column;
+}
+
+.wo-alt-popover.wo-hidden {
+  display: none;
 }
 
 .wo-popover-head {
@@ -75,8 +88,13 @@
   min-width: 0;
 }
 
+/* A paragraph's take runs the row's width after its mark; who wrote it and its remove button go on
+ * a line under it: beside it, on a phone, they left three or four words a line. */
 .wo-alt-option-row.is-multiline {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  row-gap: 2px;
 }
 
 .wo-alt-option-row.is-multiline .wo-alt-prov,
@@ -84,14 +102,6 @@
   margin-top: 2px;
 }
 
-/* A paragraph's take runs the row's width after its mark; who wrote it and its remove button go on
- * a line under it (slice U7): beside it, on a phone, they left three or four words a line. */
-.wo-alt-option-row.is-multiline {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  row-gap: 2px;
-}
 
 .wo-alt-option-row.is-multiline .wo-alt-option-textarea {
   grid-column: 2 / 4;
@@ -143,6 +153,12 @@
   border-color: var(--wo-accent);
 }
 
+/* The light theme's add box: one ring, the accent border, not the accent and the outline. */
+.wo-alt-add-form input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .wo-popover-foot {
   display: flex;
   flex-wrap: wrap;
@@ -162,4 +178,361 @@
   border-radius: 6px;
   max-height: 110px;
   overflow-y: auto;
+}
+
+.wo-alt-pointer {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border-left: 1px solid var(--wo-border-strong);
+  border-top: 1px solid var(--wo-border-strong);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.wo-alt-popover[data-side="above"] .wo-alt-pointer {
+  top: auto;
+  bottom: -7px;
+  transform: rotate(225deg);
+}
+
+.wo-alt-sentence {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-sentence .wo-alt-option-input {
+  flex: none;
+  field-sizing: content;
+  min-width: 2ch;
+  width: auto;
+  max-width: 100%;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-weight: 700;
+  color: var(--wo-ink);
+  background: var(--wo-accent-wash);
+}
+
+.wo-alt-foot {
+  align-items: center;
+}
+
+.wo-alt-more {
+  position: relative;
+}
+
+.wo-alt-more-menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+  min-width: 190px;
+}
+
+.wo-alt-more-menu .wo-menu-item {
+  width: 100%;
+}
+
+.wo-alt-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-keys kbd {
+  font-family: var(--wo-font-sans);
+  font-size: 10.5px;
+  padding: 0 4px;
+  margin-right: 2px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 4px;
+}
+
+.wo-alt-scope-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-bottom: 1px solid var(--wo-border);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.wo-alt-tab {
+  border: none;
+  background: transparent;
+  color: var(--wo-ink-soft);
+  font-family: var(--wo-meta-font, var(--wo-font-sans));
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.wo-alt-tab.is-active {
+  color: var(--wo-heading-ink, var(--wo-accent-label));
+  background: var(--wo-accent-wash);
+}
+
+.wo-alt-prov {
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--wo-ink-muted);
+}
+
+.wo-alt-prov.is-bot {
+  color: var(--wo-accent);
+}
+
+.wo-alt-chord-tag {
+  font-size: 9.5px;
+  font-family: var(--wo-font-mono);
+  color: var(--wo-accent);
+  margin-left: 2px;
+  white-space: nowrap;
+  vertical-align: super;
+}
+
+/* Image, equation and link boxes */
+.wo-img-popover-body,
+.wo-math-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+.wo-img-popover-body input[type="text"],
+.wo-math-popover-body textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 13px;
+}
+
+.wo-math-popover-body textarea {
+  font-family: var(--wo-font-mono);
+  resize: vertical;
+}
+
+.wo-math-popover {
+  width: 340px;
+}
+
+.wo-link-popover {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+}
+
+.wo-link-form {
+  padding: 6px 4px 0;
+}
+
+.wo-link-form input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 16px; /* 16 px or more: a phone doesn't zoom in when it takes focus */
+}
+
+.wo-link-status {
+  margin: 4px 0 0;
+  min-height: 1em;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-link-status:empty {
+  display: none;
+}
+
+.wo-math-preview {
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--wo-bg);
+  border: 1px solid var(--wo-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.wo-img-width-row {
+  display: flex;
+  gap: 6px;
+}
+
+/* No heading or pager: × sits at the end of the tabs' row. */
+.wo-alt-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--wo-border);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.wo-alt-tabs-row .wo-alt-scope-tabs {
+  flex: 1;
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+/* A paragraph's take reads as it will print. */
+.wo-alt-read-key {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-take {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-alt-read {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-alt-read-choice {
+  text-decoration: underline dotted var(--wo-accent);
+  text-underline-offset: 3px;
+}
+
+mark.wo-alt-diff {
+  color: inherit;
+  background: var(--wo-accent-wash);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+del.wo-alt-cut {
+  color: var(--wo-ink-soft);
+  text-decoration-color: var(--wo-accent);
+}
+
+.wo-alt-edit-btn {
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--wo-accent-ink, var(--wo-accent));
+  cursor: pointer;
+}
+
+.wo-alt-one-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+
+.wo-alt-one-version p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-para-hint {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--wo-ink-soft);
+}
+
+/* The Sentence tab's offer: nothing to add to or keep until there is a second version. */
+.wo-alt-popover.is-offer .wo-alt-add-form,
+.wo-alt-popover.is-offer .wo-alt-foot,
+.wo-alt-popover.is-offer #altKeys {
+  display: none;
+}
+
+/* More's items in plain words, each with its note; the menu opens in place under the foot's
+ * buttons, inside the popover, so it never covers Add. */
+.wo-alt-foot .wo-alt-more {
+  display: contents;
+}
+
+.wo-alt-foot .wo-alt-more-menu {
+  position: static;
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 2px 0 0;
+  box-shadow: none;
+}
+
+.wo-menu-item.wo-menu-item-noted {
+  display: grid;
+  gap: 2px;
+  white-space: normal;
+  text-align: left;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.wo-menu-note {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--wo-ink-soft);
+}
+
+.wo-alt-popover .wo-alt-options {
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+/* A paragraph's take, read or being edited, runs the row's width; Edit sits
+ * on the line under it, at the end, beside who wrote it. */
+.wo-alt-option-row.is-multiline .wo-alt-take {
+  grid-column: 2 / 4;
+}
+
+.wo-alt-option-row.is-multiline > .wo-alt-read {
+  grid-column: 1 / 4;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-edit-btn {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+}
+
+.wo-alt-option-row.is-editing .wo-alt-edit-btn {
+  visibility: hidden;
+}
+
+.wo-alt-take .wo-alt-option-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
 }

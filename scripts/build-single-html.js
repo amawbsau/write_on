@@ -17,7 +17,7 @@ var CSS_FILES = [
   'tokens.css', 'base.css', 'topbar.css', 'buttons.css', 'menus.css', 'workspace.css',
   'editor.css', 'alternatives.css', 'footer-hints.css', 'source-view.css', 'drawers.css', 'lab.css',
   'selection-toolbar.css', 'popovers.css', 'context-menus.css', 'settings.css', 'toasts.css',
-  'minimal-chrome.css', 'docked-alternatives.css', 'stats.css', 'overflow.css', 'style-guide.css',
+  'minimal-chrome.css', 'stats.css', 'overflow.css', 'style-guide.css',
   'bars.css', 'figures.css', 'publish-studio.css', 'blind-settle.css', 'touch.css',
   'accessibility.css', 'keep-writing.css', 'responsive.css', 'themes/midnight.css',
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
