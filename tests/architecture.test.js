@@ -22,6 +22,7 @@ var LOGIC_MODULES = {
   'src/publishing.js': ['window', 'fetch', 'location'], // Ghost and LinkedIn HTTP transport (and its local relay)
   'src/spellcheck.js': [],
   'src/storage-policy.js': [],
+  'src/lab.js': [],
   'src/style-guides.js': [],
   'src/quotes.js': [],
   'src/words.js': [],
