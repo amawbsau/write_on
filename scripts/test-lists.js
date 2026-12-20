@@ -20,6 +20,7 @@ var UNIT = [
   'tests/settings-view.test.js',
   'tests/lab-view.test.js',
   'tests/lab-trust.test.js',
+  'tests/quotes.test.js',
   'tests/consistency.test.js',
   'tests/articles.test.js',
   'tests/slips.test.js',
