@@ -17,6 +17,8 @@
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var MAX_TERM = 60;
   var MAX_GLOSS = 300;
   var MAX_ENTRIES = 200;
@@ -257,9 +259,7 @@
     return '“' + words + '”';
   }
 
-  function folded(words) {
-    return String(words).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
-  }
+  var folded = Phrase.fold;
 
   function cleaned(text, max) {
     return String(text).replace(/\s+/g, ' ').trim().slice(0, max).trim();

@@ -15,6 +15,7 @@
   'use strict';
 
   // The laws' titles, wording and credit are ML1's, in one place (src/marketing-laws.js).
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
   var Shared = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
   var CREDIT = Shared.CREDIT;
   var FULL_CREDIT = Shared.BOOK;
@@ -82,15 +83,6 @@
     return out;
   }
 
-  function escape(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  /** A word or phrase as a whole-word pattern, whatever its case. */
-  function pattern(word) {
-    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + escape(word) + ')(?![\\p{L}\\p{N}])', 'iu');
-  }
-
   function rivalQuestion(word) {
     return 'Your positioning card lists “' + lower(word) + '” as a rival’s word. Saying it louder won’t take it from them ' +
       '(Exclusivity, after Ries & Trout). Which word is yours?';
@@ -106,7 +98,7 @@
     var out = [];
     (paragraphs || []).forEach(function (p) {
       rivals.forEach(function (word) {
-        var m = pattern(word).exec(p.text);
+        var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
           kind: 'rivalWord', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
