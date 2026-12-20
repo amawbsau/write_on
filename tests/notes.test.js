@@ -8,6 +8,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Notes = require('../src/notes.js');
 var Core = require('../src/core.js');
+var Latex = require('../src/latex.js');
 var Docx = require('../src/docx.js');
 var Publish = require('../src/publishing.js');
 
@@ -191,8 +192,8 @@ test('the Tufte book uses chapters, and a draft without a title or math has neit
 
 test('the article LaTeX keeps its output for a draft without notes and makes notes footnotes', function () {
   var plain = Core.parseWorkingMarkdown('# T\n\nWords {a || >b}.');
-  assert.equal(Core.exportLatex(plain).indexOf('\\footnote'), -1);
-  var tex = Core.exportLatex(Core.parseWorkingMarkdown('# T\n\n[Then]{.newthought} words^[side] and[m]{.marginnote}.'));
+  assert.equal(Latex.exportLatex(plain).indexOf('\\footnote'), -1);
+  var tex = Latex.exportLatex(Core.parseWorkingMarkdown('# T\n\n[Then]{.newthought} words^[side] and[m]{.marginnote}.'));
   assert.match(tex, /\\textsc\{Then\} words\\footnote\{side\} and\\marginpar\{\\footnotesize m\}\./);
 });
 

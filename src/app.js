@@ -54,6 +54,7 @@
   var Lab = globalThis.WriteOnLab;
   var Welcome = globalThis.WriteOnWelcome;
   var Docx = globalThis.WriteOnDocx;
+  var Latex = globalThis.WriteOnLatex;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
@@ -11177,7 +11178,7 @@
   function latexMade(doc, kind) {
     var found = LatexBundle.collect(doc, Core);
     var opts = { images: found.paths };
-    var made = { tex: kind === 'article' ? Core.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
+    var made = { tex: kind === 'article' ? Latex.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
     if (found.files.length) made.zip = Core.buildStoredZip(LatexBundle.entries(made.texName, made.tex, found.files));
     return made;
   }

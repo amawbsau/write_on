@@ -5,6 +5,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
+var Latex = require('../src/latex.js');
 var Docx = require('../src/docx.js');
 
 var FORMATS = [
@@ -95,7 +96,7 @@ test('Word: a link to an unsafe address keeps its words and links nowhere', func
 });
 
 test('LaTeX: a link is \\href, its address escaped', function () {
-  var tex = Core.exportLatex(Core.parseWorkingMarkdown('Read [the 50% harbour](https://example.com/a#b%20c) today.'));
+  var tex = Latex.exportLatex(Core.parseWorkingMarkdown('Read [the 50% harbour](https://example.com/a#b%20c) today.'));
   assert.match(tex, /\\href\{https:\/\/example\.com\/a\\#b\\%20c\}\{the 50\\% harbour\}/);
   assert.match(tex, /\\usepackage\[hidelinks\]\{hyperref\}/);
 });
@@ -324,12 +325,12 @@ test('M2: Word: code in a code style line by line, nested items at their level, 
 });
 
 test('M2: LaTeX: verbatim code, nested lists, \\setcounter for the start, \\sout with ulem', function () {
-  var tex = Core.exportLatex(Core.parseWorkingMarkdown(M2));
+  var tex = Latex.exportLatex(Core.parseWorkingMarkdown(M2));
   assert.match(tex, /\\begin\{verbatim\}\nif \(a \|\| b\) \{ go\(\); \}\n\n {2}x = `y`;\n\\end\{verbatim\}/);
   assert.match(tex, /\\begin\{enumerate\}\n\\setcounter\{enumi\}\{2\}\n {2}\\item cast off\n {2}\\item haul in\n {2}\\begin\{itemize\}\n {4}\\item nets\n {4}\\begin\{itemize\}\n {6}\\item floats\n {4}\\end\{itemize\}\n {2}\\end\{itemize\}\n {2}\\item come home\n\\end\{enumerate\}/);
   assert.match(tex, /Was \\sout\{late\} on time\./);
   assert.match(tex, /\\usepackage\[normalem\]\{ulem\}/);
-  assert.doesNotMatch(Core.exportLatex(Core.parseWorkingMarkdown('Plain.')), /ulem/, 'only when struck words need it');
+  assert.doesNotMatch(Latex.exportLatex(Core.parseWorkingMarkdown('Plain.')), /ulem/, 'only when struck words need it');
 });
 
 test('M2: Tufte LaTeX and the HTML page carry the same', function () {
