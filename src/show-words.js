@@ -6,7 +6,7 @@
  * each occurrence, a bracket in the left margin joining their lines and a short note in Caveat),
  * A where there is not (the soft fill alone). Pure: which findings name words, which paragraphs
  * hold them, where the words are in a paragraph's text, B or A from the room, the note and the
- * bracket's extent. src/app.js measures the page and draws, with src/margin-notes.js's paths.
+ * bracket's extent. src/app.js measures the page and draws, with src/review-ink.js's paths.
  */
 (function (root) {
   'use strict';

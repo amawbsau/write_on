@@ -68,7 +68,7 @@
 
 /* From 641 to 960 px (an iPad held upright) the Lab, Overflow and the Outline sit beside the page,
  * as the Lab does above 960, not over it: the page column narrows by the panel's 280 px and no
- * line runs under it. The margin notes measure up to the panel (MarginNotes.room) and go to the
+ * line runs under it. The review ink measures up to the panel (ReviewInk.room) and goes to the
  * page's foot when the margin is too narrow. Drafts, which opens from the left and closes once a
  * draft is chosen, and a phone's full-screen panels stay as they are. Only one of these panels is
  * open at a time under 961 px (app.js). Midnight's own selector is with its rules in phone.css. */

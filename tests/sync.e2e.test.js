@@ -142,7 +142,7 @@ test('finished and deleted travel with the account: marked on one device, they s
   other.doc.getElementById('draftsMenuBtn').click();
   function shelfOfText(words) {
     var d = other.App.getState().docs.filter(function (x) { return x.blocks.some(function (b) { return b.variants[0] === words; }); })[0];
-    return other.win.WriteOnDraftShelf.shelfOf(d);
+    return other.win.WriteOnDraftLists.listOf(d);
   }
   assert.equal(shelfOfText('Finished piece.'), 'finished');
   assert.equal(shelfOfText('Binned piece.'), 'deleted');
@@ -150,7 +150,7 @@ test('finished and deleted travel with the account: marked on one device, they s
   assert.equal(other.doc.querySelector('#draftsShelves [data-shelf="deleted"]').textContent, 'Recently deleted (1)');
 
   // Moved back on this device, it is a draft again on the server.
-  var back = other.App.getState().docs.filter(function (x) { return other.win.WriteOnDraftShelf.shelfOf(x) === 'finished'; })[0];
+  var back = other.App.getState().docs.filter(function (x) { return other.win.WriteOnDraftLists.listOf(x) === 'finished'; })[0];
   other.App.moveDraftBack(back.id);
   await other.App.syncNow();
   assert.equal('finished' in metaOf('Finished piece.'), false);

@@ -5,13 +5,13 @@
  * giving practice text built to set it off, what to do on this device and how to tell it worked.
  * Its text is made from the context ({ touch, mac, file, canShare }) in the working .md format, so
  * it is a real draft with real takes, ghosts and an Overflow card. Also finding one to open again:
- * by its exact title, on the Drafts shelf only. src/app.js makes, stores and opens it.
+ * by its exact title, on the Drafts list only. src/app.js makes, stores and opens it.
  */
 (function (root) {
   'use strict';
 
   var Commands = root.WriteOnCommands || require('./commands.js');
-  var Shelf = root.WriteOnDraftShelf || require('./draft-shelf.js');
+  var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
 
   var TITLE = 'Learn Write_On by doing';
 
@@ -154,10 +154,10 @@
     return lines.concat(CLOSING).join('\n');
   }
 
-  /** The tutorial draft to open again: titled exactly so, on the Drafts shelf; else null. */
+  /** The tutorial draft to open again: titled exactly so, on the Drafts list; else null. */
   function find(docs) {
     var list = Array.isArray(docs) ? docs : [];
-    return list.filter(function (d) { return d.title === TITLE && Shelf.shelfOf(d) === 'drafts'; })[0] || null;
+    return list.filter(function (d) { return d.title === TITLE && DraftLists.listOf(d) === 'drafts'; })[0] || null;
   }
 
   var WriteOnTutorial = {

@@ -122,7 +122,7 @@
     ['WriteOnBrief', './brief.js'],
     ['WriteOnPieceKinds', './piece-kinds.js'],
     PARAGRAPH_NOTES,
-    ['WriteOnDraftShelf', './draft-shelf.js'],
+    ['WriteOnDraftLists', './draft-lists.js'],
     ['WriteOnFolders', './folders.js'],
     ['WriteOnTags', './tags.js'],
     ['WriteOnExperiments', './experiments.js'],
@@ -130,7 +130,7 @@
     ['WriteOnChannels', './channels.js']
   ];
 
-  /** What a linked version for a channel copies from its draft (ADR 0022): brief, kind, folder, tags. */
+  /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
   var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[5]];
 
   function owner(entry) {
@@ -174,7 +174,7 @@
     return Object.assign(out, fieldsOf(META_FIELDS, o));
   }
 
-  /** The meta a linked version for a channel copies from its draft (ADR 0022). */
+  /** The meta a channel copy copies from its draft (ADR 0022). */
   function copiedToSibling(meta) {
     return fieldsOf(SIBLING_FIELDS, meta);
   }

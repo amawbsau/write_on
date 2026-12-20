@@ -1,4 +1,4 @@
-/* Margin notes, by hand (issue #42, CM7; src/margin-notes.js): the Lab's findings in ink, in
+/* Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings in ink, in
    Review. Caveat is the font already embedded (one weight, so nothing is bolded). Each pen has an
    ink for light paper and one for dark, each readable as small text on its paper. */
 :root {

@@ -2,7 +2,7 @@
  * Write_On prompt cards and idea tools
  * Clear writing and marketing (issue #42, slice CM9): for getting ideas moving. A deck of prompt
  * cards in three groups (Clarity, Marketing, Stuck), with cards after Ogilvy, Sutherland,
- * Bernbach, Hopkins, Sharp and Kahneman, each tagged as the margin notes tag the same ideas;
+ * Bernbach, Hopkins, Sharp and Kahneman, each tagged as the review ink tags the same ideas;
  * frameworks as scaffolds (Problem, Agitate, Solve; AIDA; Before, After, Bridge) to insert as
  * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
  * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
@@ -22,7 +22,7 @@
     return source ? { text: text, source: source } : { text: text };
   }
 
-  /** The groups, in the order offered. Sources use the margin notes' names (src/margin-notes.js). */
+  /** The groups, in the order offered. Sources use the review ink's names (src/review-ink.js). */
   var DECKS = [
     {
       id: 'clarity', label: 'Clarity', cards: [

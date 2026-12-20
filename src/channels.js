@@ -1,6 +1,6 @@
 /*
  * Write_On channels: one idea, many channels (issue #147, slice TS4, option M2)
- * From one draft the author makes linked versions for LinkedIn, an email, a web page and a case
+ * From one draft the author makes channel copies for LinkedIn, an email, a web page and a case
  * study: sibling drafts that share a group, each with its channel. The link is kept in each
  * draft's own record (doc.meta.sibling = { group, channel }, the owner's decision of
  * 15 December 2026); channel '' is the original. A check across the group asks where a figure,

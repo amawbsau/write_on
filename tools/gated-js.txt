@@ -76,7 +76,7 @@ src/consistency.js
 src/critic-markup.js
 src/days.js
 src/docx.js
-src/draft-shelf.js
+src/draft-lists.js
 src/drafts-ui.js
 src/drafts.js
 src/emphasis.js
@@ -103,7 +103,6 @@ src/left-off.js
 src/line-nav.js
 src/links.js
 src/log-sync.js
-src/margin-notes.js
 src/marketing-checks.js
 src/marketing-laws.js
 src/md-formats.js
@@ -127,6 +126,7 @@ src/readability.js
 src/readers-report.js
 src/readers.js
 src/repeats.js
+src/review-ink.js
 src/rhythm.js
 src/settings-view.js
 src/settings.js

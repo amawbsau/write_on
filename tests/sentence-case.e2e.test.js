@@ -126,7 +126,7 @@ test('every label is in sentence case, names things plainly and never says Settl
 test('the review\'s labels read as finding 7 asked', function () {
   var html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'template.html'), 'utf8');
   [
-    '>Restore this version<', '>Back to now<', '>Copy as HTML for Ghost<', '>Built-in only (offline)<', '>Load models<',
+    '>Restore this snapshot<', '>Back to now<', '>Copy as HTML for Ghost<', '>Built-in only (offline)<', '>Load models<',
     '>Exchange code<', '>Connections only<', '>Echoes: a word repeated nearby<', '>Trim preview<', '>Keep phrase<',
     '>Delete paragraph<', '>Open Publish<'
   ].forEach(function (label) { assert.ok(html.indexOf(label) >= 0, label); });

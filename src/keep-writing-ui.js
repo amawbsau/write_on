@@ -13,7 +13,7 @@
   var Sprints = root.WriteOnSprints;
   var Milestones = root.WriteOnMilestones;
   var LeftOff = root.WriteOnLeftOff;
-  var Shelf = root.WriteOnDraftShelf;
+  var DraftLists = root.WriteOnDraftLists;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the entry points drawn
@@ -343,7 +343,7 @@
     /** A draft's title, for a milestone or the recap; '' for a draft no longer here. */
     function draftTitle(docId) {
       for (var i = 0; i < state.docs.length; i += 1) {
-        if (state.docs[i].id === docId) return Shelf.title(state.docs[i].title);
+        if (state.docs[i].id === docId) return DraftLists.title(state.docs[i].title);
       }
       return '';
     }
