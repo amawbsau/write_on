@@ -70,10 +70,6 @@
   padding: 4px 8px;
 }
 
-.wo-outline-note:focus {
-  border-color: var(--wo-accent);
-}
-
 .wo-outline-orphan-list {
   list-style: none;
   margin: 6px 0 0;

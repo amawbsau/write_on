@@ -179,11 +179,6 @@ button {
   font-weight: 600;
 }
 
-.wo-mode-btn:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 1px;
-}
-
 /* The same switch as a row of the More sheet (slice 15f), for the widths and the touch screens
  * where the top bar's is hidden: the row spans the sheet, its three buttons share it. */
 .wo-mobile-mode-switch {

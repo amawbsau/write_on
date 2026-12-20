@@ -29,11 +29,6 @@
   cursor: pointer;
 }
 
-.wo-law-week-line:focus-visible {
-  color: var(--wo-ink);
-  text-decoration: underline;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .wo-law-week-line:hover {
     color: var(--wo-ink);

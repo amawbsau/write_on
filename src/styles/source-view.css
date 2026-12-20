@@ -69,10 +69,6 @@ html[data-theme="jason-midnight"] #overflowInput {
   line-height: 22.5px;
 }
 
-.wo-overflow-form textarea:focus {
-  border-color: var(--wo-accent);
-}
-
 .wo-overflow-form-actions {
   display: flex;
   justify-content: flex-end;

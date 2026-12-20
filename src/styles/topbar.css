@@ -25,10 +25,6 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   border-bottom-color: var(--wo-border);
 }
 
-html[data-chrome="minimal"] .wo-topbar {
-  display: none !important;
-}
-
 /* The desktop app. Without the window's frame, the toolbar is where the window is dragged from. */
 html.wo-frameless .wo-topbar {
   -webkit-app-region: drag;
@@ -148,12 +144,6 @@ html[data-scheme="dark"] .wo-brand {
 html[data-pointer="touch"] .wo-nib { min-width: 44px; min-height: 44px; }
 @media (pointer: coarse) { .wo-nib { min-width: 44px; min-height: 44px; } }
 
-.wo-nib:focus { outline: none; }
-.wo-nib:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 2px;
-}
-
 .wo-nib-zigzag { display: none; }
 
 /* Needing the writer, and only then: the app icon's rounded square, filled in the danger colour,
@@ -271,11 +261,6 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   padding: 0;
   border: 0;
   clip-path: inset(50%);
-}
-
-.wo-save-status:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 3px;
 }
 
 .wo-save-tip {

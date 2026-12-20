@@ -1,0 +1,104 @@
+/* Focus: one ring for every control and the few places that draw their own, in one file. */
+
+/* One focus ring for every control, in the accent, shown when focus comes from the keyboard.
+ * The writing surface has none: the caret shows where you are, and a box around the paragraph
+ * being written distracts (owner, 13 Dec 2026). High contrast keeps a strong ring, below. */
+:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+/* A focused field takes the accent border. */
+.wo-alt-add-form input:focus {
+  border-color: var(--wo-accent);
+}
+
+/* The light theme's add box: one ring, the accent border, not the accent and the outline. */
+.wo-alt-add-form input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.wo-outline-note:focus {
+  border-color: var(--wo-accent);
+}
+
+.wo-overflow-form textarea:focus {
+  border-color: var(--wo-accent);
+}
+
+/* The system accent, where Windows gives one, for focus rings and primary buttons. */
+html.wo-look-windows :focus-visible {
+  outline-color: var(--wo-system-accent, var(--wo-accent));
+}
+
+.wo-editable:focus-visible {
+  outline: none;
+}
+/* A dialog's heading is focused on opening so a screen reader reads it (openAccessibleModal); it is
+ * no control, and a ring made it look like a text field (DR6). Every control keeps its ring. */
+h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+html[data-high-contrast="on"] .wo-btn:focus-visible,
+html[data-high-contrast="on"] .wo-icon-btn:focus-visible,
+html[data-high-contrast="on"] .wo-editable:focus-visible,
+html[data-high-contrast="on"] input:focus-visible,
+html[data-high-contrast="on"] textarea:focus-visible,
+html[data-high-contrast="on"] select:focus-visible {
+  outline: 3px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+/* Controls with a ring of their own. */
+.wo-nib:focus { outline: none; }
+.wo-nib:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-save-status:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 3px;
+}
+
+.wo-mode-btn:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+.wo-choice:has(input:focus-visible) {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-starter-card:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-left-off-btn:focus-visible {
+  outline: 2px solid var(--wo-ink);
+  outline-offset: 2px;
+}
+
+.wo-skim-go:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+.wo-hand-note:focus-visible {
+  outline: 2px solid var(--wo-pen);
+  outline-offset: 2px;
+}
+
+/* Focus goes to the heading on each step; a focused heading draws no outline (as DR6 settles). */
+.wo-tour-title:focus {
+  outline: none;
+}
+
+.wo-law-week-line:focus-visible {
+  color: var(--wo-ink);
+  text-decoration: underline;
+}

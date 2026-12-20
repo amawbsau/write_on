@@ -568,10 +568,6 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   border-bottom-color: var(--wo-border);
 }
 
-html[data-chrome="minimal"] .wo-topbar {
-  display: none !important;
-}
-
 /* The desktop app. Without the window's frame, the toolbar is where the window is dragged from. */
 html.wo-frameless .wo-topbar {
   -webkit-app-region: drag;
@@ -691,12 +687,6 @@ html[data-scheme="dark"] .wo-brand {
 html[data-pointer="touch"] .wo-nib { min-width: 44px; min-height: 44px; }
 @media (pointer: coarse) { .wo-nib { min-width: 44px; min-height: 44px; } }
 
-.wo-nib:focus { outline: none; }
-.wo-nib:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 2px;
-}
-
 .wo-nib-zigzag { display: none; }
 
 /* Needing the writer, and only then: the app icon's rounded square, filled in the danger colour,
@@ -814,11 +804,6 @@ html[data-theme="jason-midnight"] .wo-brand-dot {
   padding: 0;
   border: 0;
   clip-path: inset(50%);
-}
-
-.wo-save-status:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 3px;
 }
 
 .wo-save-tip {
@@ -1056,11 +1041,6 @@ button {
   background: var(--wo-chrome-hover);
   color: var(--wo-ink);
   font-weight: 600;
-}
-
-.wo-mode-btn:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 1px;
 }
 
 /* The same switch as a row of the More sheet (slice 15f), for the widths and the touch screens
@@ -2597,10 +2577,6 @@ html[data-theme="jason-midnight"] #overflowInput {
   line-height: 22.5px;
 }
 
-.wo-overflow-form textarea:focus {
-  border-color: var(--wo-accent);
-}
-
 .wo-overflow-form-actions {
   display: flex;
   justify-content: flex-end;
@@ -3228,16 +3204,6 @@ input[type="checkbox"] {
   font-size: 12.5px;
   padding: 5px 8px;
   min-width: 0;
-}
-
-.wo-alt-add-form input:focus {
-  border-color: var(--wo-accent);
-}
-
-/* The light theme's add box: one ring, the accent border, not the accent and the outline. */
-.wo-alt-add-form input:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 
 .wo-popover-foot {
@@ -4085,11 +4051,6 @@ del.wo-alt-cut {
   box-shadow: inset 0 0 0 1px var(--wo-accent);
 }
 
-.wo-choice:has(input:focus-visible) {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 2px;
-}
-
 .wo-swatch {
   position: relative;
   flex: 0 0 auto;
@@ -4558,6 +4519,10 @@ del.wo-alt-cut {
 /* ==========================================================================
  * Minimal Chrome Mode, Frameless Controls & Word-Count Power Switch
  * ========================================================================*/
+html[data-chrome="minimal"] .wo-topbar {
+  display: none !important;
+}
+
 html[data-chrome="minimal"] .wo-page-footer-actions {
   display: none !important;
 }
@@ -4774,11 +4739,6 @@ html[data-chrome="minimal"] .wo-min-hud {
 html.wo-look-windows body {
   --wo-font-sans: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --wo-meta-font: var(--wo-font-sans);
-}
-
-/* The system accent, where Windows gives one, for focus rings and primary buttons. */
-html.wo-look-windows :focus-visible {
-  outline-color: var(--wo-system-accent, var(--wo-accent));
 }
 
 html.wo-look-windows .wo-btn-accent {
@@ -5621,6 +5581,24 @@ html[data-high-contrast="on"] {
   --wo-border: var(--wo-border-strong);
   --wo-ghost-opacity: 0.78;
 }
+.wo-block.is-ghosted .wo-editable,
+.wo-ghost {
+  color: var(--wo-ink-soft);
+  opacity: var(--wo-ghost-opacity);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-block.is-ghosted:hover .wo-editable, .wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+}
+
+.wo-security-note {
+  padding: 9px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  background: var(--wo-bg);
+}
+
+/* Focus: one ring for every control and the few places that draw their own, in one file. */
+
 /* One focus ring for every control, in the accent, shown when focus comes from the keyboard.
  * The writing surface has none: the caret shows where you are, and a box around the paragraph
  * being written distracts (owner, 13 Dec 2026). High contrast keeps a strong ring, below. */
@@ -5628,6 +5606,31 @@ html[data-high-contrast="on"] {
   outline: 2px solid var(--wo-accent);
   outline-offset: 2px;
 }
+
+/* A focused field takes the accent border. */
+.wo-alt-add-form input:focus {
+  border-color: var(--wo-accent);
+}
+
+/* The light theme's add box: one ring, the accent border, not the accent and the outline. */
+.wo-alt-add-form input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.wo-outline-note:focus {
+  border-color: var(--wo-accent);
+}
+
+.wo-overflow-form textarea:focus {
+  border-color: var(--wo-accent);
+}
+
+/* The system accent, where Windows gives one, for focus rings and primary buttons. */
+html.wo-look-windows :focus-visible {
+  outline-color: var(--wo-system-accent, var(--wo-accent));
+}
+
 .wo-editable:focus-visible {
   outline: none;
 }
@@ -5647,20 +5650,56 @@ html[data-high-contrast="on"] select:focus-visible {
   outline-offset: 2px;
 }
 
-.wo-block.is-ghosted .wo-editable,
-.wo-ghost {
-  color: var(--wo-ink-soft);
-  opacity: var(--wo-ghost-opacity);
-}
-@media (hover: hover) and (pointer: fine) {
-  .wo-block.is-ghosted:hover .wo-editable, .wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+/* Controls with a ring of their own. */
+.wo-nib:focus { outline: none; }
+.wo-nib:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
 }
 
-.wo-security-note {
-  padding: 9px 10px;
-  border: 1px solid var(--wo-border);
-  border-radius: 8px;
-  background: var(--wo-bg);
+.wo-save-status:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 3px;
+}
+
+.wo-mode-btn:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+.wo-choice:has(input:focus-visible) {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-starter-card:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-left-off-btn:focus-visible {
+  outline: 2px solid var(--wo-ink);
+  outline-offset: 2px;
+}
+
+.wo-skim-go:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+.wo-hand-note:focus-visible {
+  outline: 2px solid var(--wo-pen);
+  outline-offset: 2px;
+}
+
+/* Focus goes to the heading on each step; a focused heading draws no outline (as DR6 settles). */
+.wo-tour-title:focus {
+  outline: none;
+}
+
+.wo-law-week-line:focus-visible {
+  color: var(--wo-ink);
+  text-decoration: underline;
 }
 
 /* Keep writing (issue #26): today's words against the goal, a 2 px bar across the top of the page. */
@@ -6050,11 +6089,6 @@ html[data-high-contrast="on"] select:focus-visible {
   background: var(--wo-accent-wash);
 }
 
-.wo-starter-card:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 2px;
-}
-
 .wo-starter-tag {
   font-size: 11.5px;
   font-weight: 600;
@@ -6218,11 +6252,6 @@ html[data-high-contrast="on"] select:focus-visible {
   overflow-wrap: anywhere;
   cursor: pointer;
   pointer-events: auto;
-}
-
-.wo-left-off-btn:focus-visible {
-  outline: 2px solid var(--wo-ink);
-  outline-offset: 2px;
 }
 
 .wo-left-off-note.wo-hidden {
@@ -8173,10 +8202,6 @@ html[data-theme="jason-midnight"] .wo-alt-options {
   padding: 4px 8px;
 }
 
-.wo-outline-note:focus {
-  border-color: var(--wo-accent);
-}
-
 .wo-outline-orphan-list {
   list-style: none;
   margin: 6px 0 0;
@@ -8295,11 +8320,6 @@ html.wo-mode-skim .wo-page-footer-actions {
   .wo-skim-go:hover {
     background: var(--wo-chrome-hover);
   }
-}
-
-.wo-skim-go:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 1px;
 }
 
 .wo-skim-heading .wo-skim-go {
@@ -8507,11 +8527,6 @@ html[data-scheme="dark"] {
   white-space: nowrap;
 }
 
-.wo-hand-note:focus-visible {
-  outline: 2px solid var(--wo-pen);
-  outline-offset: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .wo-hand-note:hover {
     background: color-mix(in srgb, var(--wo-pen) 8%, transparent);
@@ -8657,11 +8672,6 @@ html[data-scheme="dark"] {
   font: italic 12.5px var(--wo-font-sans);
   text-align: left;
   cursor: pointer;
-}
-
-.wo-law-week-line:focus-visible {
-  color: var(--wo-ink);
-  text-decoration: underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -9981,11 +9991,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   font-size: 16px;
   font-weight: 600;
   color: var(--wo-ink);
-}
-
-/* Focus goes to the heading on each step; a focused heading draws no outline (as DR6 settles). */
-.wo-tour-title:focus {
-  outline: none;
 }
 
 .wo-tour-text {

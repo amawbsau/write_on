@@ -149,16 +149,6 @@
   min-width: 0;
 }
 
-.wo-alt-add-form input:focus {
-  border-color: var(--wo-accent);
-}
-
-/* The light theme's add box: one ring, the accent border, not the accent and the outline. */
-.wo-alt-add-form input:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
 .wo-popover-foot {
   display: flex;
   flex-wrap: wrap;
