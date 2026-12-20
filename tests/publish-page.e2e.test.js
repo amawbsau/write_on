@@ -24,17 +24,14 @@ function open(server, url) {
       { id: 'b1', type: 'p', variants: ['Steps^[a side note] and more.'], activeVariant: 0 }
     ]
   };
-  var dom = appDom.openApp({
-    url: url || 'http://localhost/',
+  return appDom.open({
+    url: url,
     // A file has no storage of its own in jsdom: it opens on the starter draft.
-    storage: url ? undefined : { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [doc] }) },
+    drafts: url ? undefined : [doc],
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;
     }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
 function settle(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms || 20); }); }

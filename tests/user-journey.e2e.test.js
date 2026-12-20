@@ -8,11 +8,7 @@ var TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 function createDom(storageSnapshot, urlOverride) {
-  return appDom.openApp({
-    url: urlOverride || 'http://localhost:8765/',
-    storage: storageSnapshot,
-    beforeParse: appDom.stubBrowserServices
-  });
+  return appDom.open({ url: urlOverride || 'http://localhost:8765/', storage: storageSnapshot }).dom;
 }
 
 function createSimulatedUser(dom) {

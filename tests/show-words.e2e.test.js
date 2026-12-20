@@ -26,11 +26,9 @@ function draft(texts) {
 
 /** The app on texts, the text column's left at textLeft px, every word measured as one 30 px rect. */
 function open(texts, textLeft) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(texts)] }) };
-  var dom = appDom.openApp({
-    storage: storage,
+  var ctx = appDom.open({
+    drafts: [draft(texts)],
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (textLeft === undefined) return;
       var real = win.Element.prototype.getBoundingClientRect;
       win.Element.prototype.getBoundingClientRect = function () {
@@ -45,7 +43,7 @@ function open(texts, textLeft) {
       };
     }
   });
-  return { win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  return ctx;
 }
 
 function box(ctx) {

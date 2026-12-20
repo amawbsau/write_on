@@ -21,17 +21,13 @@ var SHELVES = {
 };
 
 function open(server, settings, url) {
-  var storage = {};
-  if (settings) storage[SETTINGS_KEY] = JSON.stringify(settings);
-  var dom = appDom.openApp({
-    url: url || 'http://localhost/',
-    storage: storage,
+  return appDom.open({
+    url: url,
+    settings: settings,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;
     }
   });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
 }
 
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }

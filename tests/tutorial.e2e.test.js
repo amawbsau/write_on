@@ -13,9 +13,7 @@ var byId = appDom.byId;
 var TITLE = 'Learn Write_On by doing';
 
 function open(options) {
-  var dom = appDom.openApp(Object.assign({ beforeParse: appDom.stubBrowserServices }, options || {}));
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open(options);
 }
 
 async function booted(ctx) {

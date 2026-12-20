@@ -132,6 +132,7 @@ var KEYS = {
  * options.drafts    an array of drafts (the first is current) or { activeDocId, docs }, stored as the drafts
  * options.settings  an object stored as the settings
  * options.storage   other localStorage entries (name: string)
+ * options.width     the window's innerWidth
  * options.url, options.firstRunTour, options.beforeParse  as for openApp (beforeParse runs after the stubs)
  */
 function open(options) {
@@ -148,6 +149,7 @@ function open(options) {
     storage: storage,
     beforeParse: function (win) {
       stubBrowserServices(win);
+      if (opts.width) Object.defineProperty(win, 'innerWidth', { value: opts.width, configurable: true });
       if (typeof opts.beforeParse === 'function') opts.beforeParse(win);
     }
   });

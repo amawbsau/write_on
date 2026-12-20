@@ -39,10 +39,9 @@ function hostedRoutes(user, extra) {
 }
 
 function open(server, url, passkeyFailure) {
-  var dom = appDom.openApp({
-    url: url || 'http://localhost/',
+  return appDom.open({
+    url: url,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (!server) return;
       win.fetch = server.fetch;
       win.PublicKeyCredential = {
@@ -58,8 +57,6 @@ function open(server, url, passkeyFailure) {
       });
     }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
 function shown(ctx, id) { return !byId(ctx, id).classList.contains('wo-hidden'); }

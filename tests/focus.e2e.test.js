@@ -16,9 +16,7 @@ test.afterEach(function () {
 });
 
 function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open();
   opened.push(ctx.App);
   var state = ctx.App.getState();
   var draft = ctx.Core.parseWorkingMarkdown('# Harbour\n\nThe boats came home at dusk.\n', { title: 'Harbour' });
@@ -566,16 +564,13 @@ test('Overflow\'s writing box takes its note\'s height as it is typed, and drops
 // stepping the views (the dots do that), and the hint on entering names "Leave ×". jsdom has no
 // media queries, so a phone is a matchMedia stub. Wider screens and the other themes unchanged.
 function openAt(phone) {
-  var dom = appDom.openApp({
+  var ctx = appDom.open({
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       win.matchMedia = function (query) {
         return { matches: phone && query.indexOf('max-width: 640px') !== -1, media: query, addEventListener: function () {}, addListener: function () {} };
       };
     }
   });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
   opened.push(ctx.App);
   var draft = ctx.Core.parseWorkingMarkdown('# Harbour\n\nThe boats came home at dusk.\n', { title: 'Harbour' });
   ctx.App.getState().docs.unshift(draft);

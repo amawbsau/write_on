@@ -25,10 +25,7 @@ function draft(meta, copy) {
 }
 
 function open(meta, settings, copy) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, copy)] }) };
-  if (settings) storage.writeon_settings_v1 = JSON.stringify(settings);
-  var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
-  var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  var ctx = appDom.open({ drafts: [draft(meta, copy)], settings: settings });
   ctx.App.toggleLabDrawer(true);
   return ctx;
 }

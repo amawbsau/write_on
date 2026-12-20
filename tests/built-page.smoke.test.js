@@ -14,9 +14,7 @@ var build = require('../scripts/build-single-html.js');
 var ROOT = path.resolve(__dirname, '..');
 
 function open(storage) {
-  var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ storage: storage });
 }
 
 function shown(node) {

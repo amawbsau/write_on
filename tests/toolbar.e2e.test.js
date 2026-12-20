@@ -8,14 +8,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 function open(beforeParse) {
-  var dom = appDom.openApp({
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      if (beforeParse) beforeParse(win);
-    }
-  });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ beforeParse: beforeParse });
 }
 
 function chooseTool(ctx, itemId) {

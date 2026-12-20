@@ -168,8 +168,7 @@ test('an Echo Radar card has a “+ Take” chip only for a word with a synonym,
 });
 
 test('on the welcome draft the Lab lists no echo for “five” or “Without”, and no chip from another sense (DR11)', function () {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var ctx = { win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  var ctx = appDom.open();
   openLab(ctx);
   assert.equal(byId(ctx, 'craftEchoToggle').checked, true, 'Echo Radar is on by default');
   var cards = Array.prototype.slice.call(byId(ctx, 'echoRadarList').querySelectorAll('.wo-finding-card'));

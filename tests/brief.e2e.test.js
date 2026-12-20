@@ -14,9 +14,7 @@ var byId = appDom.byId;
 var DOCS_KEY = appDom.KEYS.docs;
 
 function open(storage) {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  return appDom.open({ storage: storage });
 }
 
 function setField(ctx, id, value) {

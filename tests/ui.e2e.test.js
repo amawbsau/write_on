@@ -6,11 +6,7 @@ var appDom = require('./helpers/app-dom.js');
 
 
 function createDom(storageSnapshot, urlOverride) {
-  return appDom.openApp({
-    url: urlOverride,
-    storage: storageSnapshot,
-    beforeParse: appDom.stubBrowserServices
-  });
+  return appDom.open({ url: urlOverride, storage: storageSnapshot }).dom;
 }
 
 test('Built standalone write_on.html renders Welcome draft and exercises full UI lifecycle', async function () {
@@ -740,7 +736,7 @@ test('Style Guides Desk, Floating Lab Guide lenses, Walkthrough, Budget, Craft L
 
 test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-tap Edit, and Web Share Sheet export', async function () {
   var sharedPayloads = [];
-  var dom = appDom.openApp({
+  var dom = appDom.open({
     beforeParse: function (win) {
       win.URL.createObjectURL = function () { return 'blob:ipad-test'; };
       win.URL.revokeObjectURL = function () {};
@@ -756,7 +752,7 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
         return { top: 120, bottom: 144, left: 60, right: 160, width: 100, height: 24 };
       };
     }
-  });
+  }).dom;
 
   var win = dom.window;
   var doc = win.document;

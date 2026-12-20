@@ -25,9 +25,7 @@ function draft(meta, extra) {
 }
 
 function open(meta, extra) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, extra)] }) };
-  var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
-  var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  var ctx = appDom.open({ drafts: [draft(meta, extra)] });
   ctx.App.toggleLabDrawer(true);
   return ctx;
 }

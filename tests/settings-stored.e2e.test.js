@@ -10,8 +10,9 @@ var appDom = require('./helpers/app-dom.js');
 var KEY = 'writeon_settings_v1';
 
 function open(storage) {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  return { dom: dom, win: dom.window, doc: dom.window.document, state: dom.window.WriteOnApp.getState() };
+  var ctx = appDom.open({ storage: storage });
+  ctx.state = ctx.App.getState();
+  return ctx;
 }
 
 async function storedAfterBoot(storage) {

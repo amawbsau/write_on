@@ -23,9 +23,7 @@ function open(texts) {
     id: 'doc-a', title: 'A short piece', updatedAt: 2, overflow: [], meta: {},
     blocks: texts.map(function (t, i) { return { id: 'b' + i, type: t[0], variants: [t[1]], activeVariant: 0 }; })
   };
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [doc] }) };
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  return appDom.open({ drafts: [doc] });
 }
 
 function before(a, b) {
@@ -133,14 +131,7 @@ test('Publish Studio\'s words are in sentence case and its draft option comes fi
 });
 
 function openAt(url, stub) {
-  var dom = appDom.openApp({
-    url: url,
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      if (stub) stub(win);
-    }
-  });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  return appDom.open({ url: url, beforeParse: stub });
 }
 
 var CORS_LINK = 'Ghost refuses this page? How to allow it';

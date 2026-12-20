@@ -34,17 +34,13 @@ function draft(meta) {
 }
 
 function open(meta, settings, server) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
-  if (settings) storage[SETTINGS_KEY] = JSON.stringify(settings);
-  var dom = appDom.openApp({
-    url: 'http://localhost/',
-    storage: storage,
+  return appDom.open({
+    drafts: [draft(meta)],
+    settings: settings,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;
     }
   });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
 }
 
 function shown(node) {

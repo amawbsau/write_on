@@ -9,9 +9,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 async function open(blocks) {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open();
   await ctx.App.getState().recoveryReady;
   var draft = ctx.App.getDoc();
   draft.blocks = blocks.map(function (b) { return ctx.Core.createBlock(b[0], [b[1]]); });

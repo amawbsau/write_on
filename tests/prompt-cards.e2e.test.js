@@ -167,8 +167,7 @@ test('with no heading in the draft, the workshop says to add one first', async f
     id: 'doc-a', title: 'Untitled', updatedAt: 2, overflow: [], meta: ON,
     blocks: [{ id: 'p0', type: 'p', variants: ['Just a paragraph.'], activeVariant: 0 }]
   }] }) };
-  var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
-  var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  var ctx = appDom.open({ storage: storage });
   try {
     openIdeas(ctx);
     tab(ctx, 'headlines');

@@ -13,10 +13,7 @@ var appDom = require('./helpers/app-dom.js');
 var DAY = 24 * 60 * 60 * 1000;
 
 function open(options) {
-  var opts = Object.assign({ beforeParse: appDom.stubBrowserServices }, options || {});
-  var dom = appDom.openApp(opts);
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  return appDom.open(options);
 }
 
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }

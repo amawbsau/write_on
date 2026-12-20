@@ -7,9 +7,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 function openPhoneApp() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open();
 }
 
 function chooseFromMore(ctx, itemId) {
@@ -69,9 +67,8 @@ test('A click outside the More panel closes it', async function () {
 
 function openPhoneWidthApp() {
   var listeners = [];
-  var dom = appDom.openApp({
+  var ctx = appDom.open({
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       win.phoneWidth = true;
       win.matchMedia = function (query) {
         return {
@@ -81,11 +78,8 @@ function openPhoneWidthApp() {
       };
     }
   });
-  var win = dom.window;
-  return {
-    dom: dom, win: win, doc: win.document, App: win.WriteOnApp,
-    resize: function (phone) { win.phoneWidth = phone; listeners.forEach(function (fn) { fn(); }); }
-  };
+  ctx.resize = function (phone) { ctx.win.phoneWidth = phone; listeners.forEach(function (fn) { fn(); }); };
+  return ctx;
 }
 
 function caretIn(ctx, text, offset) {

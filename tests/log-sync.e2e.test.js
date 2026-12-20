@@ -28,18 +28,17 @@ function logOf(words, extra) {
 
 function open(server, opts) {
   var o = opts || {};
-  var storage = { [appDom.KEYS.settings]: JSON.stringify(GOAL) };
+  var storage = {};
   if (o.log) storage[LOG_KEY] = JSON.stringify(o.log);
-  var dom = appDom.openApp({
-    url: o.url || 'http://localhost/',
-    storage: /^file:/.test(o.url || '') ? undefined : storage, // a file: page has no storage to seed in jsdom
+  var seeded = !/^file:/.test(o.url || ''); // a file: page has no storage to seed in jsdom
+  return appDom.open({
+    url: o.url,
+    settings: seeded ? GOAL : undefined,
+    storage: seeded ? storage : undefined,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;
     }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
 }
 
 function settle(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms || 20); }); }

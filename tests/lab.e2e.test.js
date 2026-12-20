@@ -25,9 +25,7 @@ var DRAFT = [
 ].join('\n');
 
 function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open();
   var state = ctx.App.getState();
   state.docs.unshift(ctx.Core.parseWorkingMarkdown(DRAFT, { title: 'Harbour' }));
   ctx.App.switchDraft(state.docs[0].id);
@@ -190,9 +188,7 @@ var WEAK = [
 ].join('\n');
 
 function openDraft(md) {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open();
   var state = ctx.App.getState();
   state.docs.unshift(ctx.Core.parseWorkingMarkdown(md, { title: 'Notes' }));
   ctx.App.switchDraft(state.docs[0].id);
@@ -418,9 +414,7 @@ test('the Lab credits each phrase list’s source with its version, licence and 
 // settings, edited in Settings, and asked through the phrase lens.
 
 function openDraftWith(md, settings) {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: { [appDom.KEYS.settings]: JSON.stringify(settings) } });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open({ settings: settings });
   var state = ctx.App.getState();
   state.docs.unshift(ctx.Core.parseWorkingMarkdown(md, { title: 'Notes' }));
   ctx.App.switchDraft(state.docs[0].id);

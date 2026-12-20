@@ -22,16 +22,12 @@ function settle() {
 
 /** The app, with `random` for Math.random so that deals are known; the starter on with `on`. */
 async function open(on, random) {
-  var storage = on ? { [appDom.KEYS.settings]: JSON.stringify({ starter: true }) } : {};
-  var dom = appDom.openApp({
-    storage: storage,
+  var ctx = appDom.open({
+    settings: on ? { starter: true } : undefined,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       win.Math.random = random || function () { return 0.1; };
     }
   });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
   await ctx.App.getState().recoveryReady;
   return ctx;
 }
@@ -474,15 +470,12 @@ test('cards put away while AI is asked stay away when it answers', async functio
 
 /** The app with the starter on and `words` kept as customer words, on a blank draft and nothing else. */
 async function withCustomerWords(words) {
-  var dom = appDom.openApp({
-    storage: { [appDom.KEYS.settings]: JSON.stringify({ starter: true, customerWords: words }) },
+  var ctx = appDom.open({
+    settings: { starter: true, customerWords: words },
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       win.Math.random = function () { return 0.1; };
     }
   });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
   await ctx.App.getState().recoveryReady;
   ctx.App.getState().docs.length = 0;
   await blankDraft(ctx);

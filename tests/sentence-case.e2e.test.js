@@ -89,8 +89,8 @@ function settle() {
 }
 
 async function everyLabel() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, width: 1400 });
-  var win = dom.window;
+  var ctx = appDom.open();
+  var win = ctx.win;
   var doc = win.document;
   var App = win.WriteOnApp;
   var seen = labels(doc);
@@ -115,7 +115,7 @@ async function everyLabel() {
   });
   var Commands = win.WriteOnCommands;
   Commands.COMMANDS.forEach(function (c) { seen.push(c.label); });
-  await appDom.closeApp(dom);
+  await appDom.closeApp(ctx.dom);
   return seen;
 }
 
