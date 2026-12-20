@@ -8,6 +8,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
 var Guides = require('../src/style-guides.js');
+var Quotes = require('../src/quotes.js');
 
 function draft(paragraphs) {
   return Core.createDocument({
@@ -22,15 +23,15 @@ function kinds(findings, field) {
 
 test('quoted spans are found: curly and straight double quotes, and curly single quotes, never apostrophes', function () {
   var text = 'He said “clearly not” and "really so", then ‘just this’ — it’s Sam’s.';
-  var spans = Guides.quotedRanges(text).map(function (r) { return text.slice(r[0], r[1]); });
+  var spans = Quotes.quotedRanges(text).map(function (r) { return text.slice(r[0], r[1]); });
   assert.deepEqual(spans, ['“clearly not”', '"really so"', '‘just this’']);
-  assert.deepEqual(Guides.quotedRanges('It’s the writers’ room.'), [], 'apostrophes are not quotes');
-  assert.deepEqual(Guides.quotedRanges('An open “quote that never closes'), [], 'an unclosed quote marks nothing');
+  assert.deepEqual(Quotes.quotedRanges('It’s the writers’ room.'), [], 'apostrophes are not quotes');
+  assert.deepEqual(Quotes.quotedRanges('An open “quote that never closes'), [], 'an unclosed quote marks nothing');
 });
 
 test('matches outside quotes keep their place; those inside are left out', function () {
   var text = 'Clearly, she said “clearly” and clearly meant it.';
-  var found = Guides.unquotedMatches(/\bclearly\b/gi, text);
+  var found = Quotes.unquotedMatches(/\bclearly\b/gi, text);
   assert.deepEqual(found.map(function (m) { return [m.text, m.index]; }), [['Clearly', 0], ['clearly', 32]]);
 });
 
@@ -45,9 +46,9 @@ test('the Lab does not flag words inside a quotation', function () {
 
 test('style guides and the Lab guide lenses do not flag words inside a quotation', function () {
   var doc = draft(['Orwell wrote “utilize” and “very tired” as examples; we utilize it anyway, honestly.']);
-  var style = Core.analyzeStyleGuides(doc, ['orwell', 'hemingway']);
+  var style = Guides.analyzeStyleGuides(doc, ['orwell', 'hemingway']);
   assert.deepEqual(style.findings.map(function (f) { return f.phrase; }), ['utilize']);
-  var lenses = Core.analyzeLabGuideLenses(draft(['She wrote “basically” twice, and basically meant it.']), ['filler']);
+  var lenses = Guides.analyzeLabGuideLenses(draft(['She wrote “basically” twice, and basically meant it.']), ['filler']);
   assert.deepEqual(lenses.findings.map(function (f) { return f.phrase; }), ['basically']);
 });
 
@@ -59,7 +60,7 @@ test('every style-guide finding says its kind, so the Lab chooses one remedy for
     long,
     'The API, SDK and KPI audit ran.'
   ]);
-  var report = Core.analyzeStyleGuides(doc, ['orwell', 'economist', 'tufte', 'plain', 'hemingway']);
+  var report = Guides.analyzeStyleGuides(doc, ['orwell', 'economist', 'tufte', 'plain', 'hemingway']);
   var byPhrase = {};
   report.findings.forEach(function (f) { byPhrase[f.guideId + ':' + f.phrase] = f.kind; });
   assert.equal(byPhrase['economist:leverage'], 'swap', 'a rule with a better word offers it');
@@ -74,7 +75,7 @@ test('every style-guide finding says its kind, so the Lab chooses one remedy for
 
 test('the style scorecard is plain counts, not percentages', function () {
   var doc = draft(['We leverage the synergy. The report was written by staff and was seen by all. Due to the fact that it rained, we left.']);
-  var sc = Core.analyzeStyleGuides(doc, ['orwell', 'economist', 'strunk']).scorecard;
+  var sc = Guides.analyzeStyleGuides(doc, ['orwell', 'economist', 'strunk']).scorecard;
   assert.equal(sc.flags, 5);
   assert.equal(sc.passive, 2);
   assert.equal(sc.wordsToCut, 4);
@@ -88,7 +89,7 @@ test('the Abstraction Thermometer counts words, and a capital that starts a sent
     'Strategy matters. Alignment drives value. Framework enables capability. Quality follows. Process wins out.',
     'Strategy matters to Maria in Leeds, who keeps 3 cards and a pencil on her desk.'
   ]);
-  var rows = Core.analyzeAbstraction(doc);
+  var rows = Guides.analyzeAbstraction(doc);
   assert.deepEqual(rows.map(function (r) { return [r.concreteWords, r.abstractWords]; }), [[0, 7], [6, 1]]);
   assert.equal(rows[0].isAbstractHeavy, true);
   assert.equal(rows[1].isAbstractHeavy, false);
@@ -98,23 +99,23 @@ test('the Abstraction Thermometer counts words, and a capital that starts a sent
 });
 
 test('a quotation counts as one concrete detail', function () {
-  var rows = Core.analyzeAbstraction(draft(['The strategy, she said, was “keep the lights on for the night shift”, and it held.']));
+  var rows = Guides.analyzeAbstraction(draft(['The strategy, she said, was “keep the lights on for the night shift”, and it held.']));
   assert.equal(rows[0].concreteWords, 1);
 });
 
 test('Echo Radar does not count a word inside a quotation', function () {
   var doc = draft(['She called it “basically fine”, and we basically agreed to ship the harbour plan.']);
-  assert.deepEqual(Core.analyzeEchoRadar(doc, 60).map(function (e) { return e.stem; }), []);
-  assert.equal(Guides.withoutQuotes('a “b c” d'), 'a       d', 'a quotation becomes spaces, the text keeps its length');
+  assert.deepEqual(Guides.analyzeEchoRadar(doc, 60).map(function (e) { return e.stem; }), []);
+  assert.equal(Quotes.withoutQuotes('a “b c” d'), 'a       d', 'a quotation becomes spaces, the text keeps its length');
 });
 
 test('a mark goes on the first use outside a quotation; a sentence that opens with a quote is not quoted', function () {
   var text = 'She called it “basically fine”, and we basically agreed.';
-  assert.equal(Core.unquotedIndexOf(text, 'basically'), text.lastIndexOf('basically'));
-  assert.equal(Core.unquotedIndexOf(text, 'BASICALLY'), text.lastIndexOf('basically'), 'whatever the case');
-  assert.equal(Core.unquotedIndexOf('“Hello,” she said.', '“Hello,” she said.'), 0);
-  assert.equal(Core.unquotedIndexOf('Only “quoted” here.', 'quoted'), -1);
-  assert.equal(Core.unquotedIndexOf('A (b) c.', '(b)'), 2, 'a phrase is matched as written, not as a pattern');
+  assert.equal(Quotes.unquotedIndexOf(text, 'basically'), text.lastIndexOf('basically'));
+  assert.equal(Quotes.unquotedIndexOf(text, 'BASICALLY'), text.lastIndexOf('basically'), 'whatever the case');
+  assert.equal(Quotes.unquotedIndexOf('“Hello,” she said.', '“Hello,” she said.'), 0);
+  assert.equal(Quotes.unquotedIndexOf('Only “quoted” here.', 'quoted'), -1);
+  assert.equal(Quotes.unquotedIndexOf('A (b) c.', '(b)'), 2, 'a phrase is matched as written, not as a pattern');
 });
 
 // DR7 (issue #21; Writing help, #22): the adverb check leaves out adverbs the writer can't act on
@@ -141,7 +142,7 @@ test('an adverb inside a sentence is still flagged, whatever its case', function
 // so a word dimmed inside an inline ghost ({~~…~~}) is not the writer's prose and isn't flagged.
 test('the offline style review does not flag a word inside an inline ghost', async function () {
   var doc = draft(['We use the tools. {~~We utilize the synergy.~~}', 'They utilize the tools.']);
-  var res = await Core.requestAiStyleReview({ blocks: doc.blocks, guideIds: ['orwell'], provider: 'none' });
+  var res = await Guides.requestAiStyleReview({ blocks: doc.blocks, guideIds: ['orwell'], provider: 'none' });
   assert.equal(res.source, 'offline');
   var utilize = res.findings.filter(function (f) { return /utili[sz]e/i.test(f.phrase); });
   assert.deepEqual(utilize.map(function (f) { return f.blockId; }), [doc.blocks[1].id], 'only the live sentence is flagged');

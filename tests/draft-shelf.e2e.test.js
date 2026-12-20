@@ -169,7 +169,7 @@ test('publishing to Ghost offers "Mark as finished?" and never does it by itself
   seedHarbour(ctx);
   var harbour = ctx.App.getState().docs.filter(function (d) { return d.title === 'Harbour'; })[0];
   ctx.App.switchDraft(harbour.id);
-  ctx.Core.publishToGhost = function () {
+  ctx.win.WriteOnPublish.publishToGhost = function () {
     return Promise.resolve({ status: 'published', url: 'https://blog.example/harbour', editorUrl: 'https://blog.example/ghost' });
   };
   ctx.doc.getElementById('sendGhostBtn').click();

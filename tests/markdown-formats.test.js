@@ -100,7 +100,7 @@ test('LaTeX: a link is \\href, its address escaped', function () {
 });
 
 test('HTML for the blog: a link is an anchor; an unsafe one is its words alone', function () {
-  var html = Core.buildGhostPostHtml(Core.parseWorkingMarkdown('# T\n\nRead [the harbour](https://example.com/?a=1&b="2") and [me](javascript:x).'), {});
+  var html = Publish.buildGhostPostHtml(Core.parseWorkingMarkdown('# T\n\nRead [the harbour](https://example.com/?a=1&b="2") and [me](javascript:x).'), {});
   assert.match(html, /<a href="https:\/\/example\.com\/\?a=1&amp;b=&quot;2&quot;">the harbour<\/a>/);
   assert.match(html, /and me\./);
   assert.doesNotMatch(html, /javascript/);
@@ -345,7 +345,7 @@ test('M2: Tufte LaTeX and the HTML page carry the same', function () {
 });
 
 test('M2: the blog\'s HTML (Ghost) carries code, nested lists with their start, and strikethrough', function () {
-  var html = Core.buildGhostPostHtml(Core.parseWorkingMarkdown(M2 + '\n\n```\n<b>&</b>\n```'), {});
+  var html = Publish.buildGhostPostHtml(Core.parseWorkingMarkdown(M2 + '\n\n```\n<b>&</b>\n```'), {});
   assert.match(html, /<pre><code class="language-js">if \(a \|\| b\) \{ go\(\); \}\n\n {2}x = `y`;<\/code><\/pre>/);
   assert.match(html, /<pre><code>&lt;b&gt;&amp;&lt;\/b&gt;<\/code><\/pre>/);
   assert.match(html, /<ol start="3"><li>cast off<\/li><li>haul in<ul><li>nets<ul><li>floats<\/li><\/ul><\/li><\/ul><\/li><li>come home<\/li><\/ol>/);

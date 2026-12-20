@@ -8,6 +8,8 @@ var path = require('node:path');
 var execFileSync = require('node:child_process').execFileSync;
 
 var Core = require('../src/core.js');
+var Guides = require('../src/style-guides.js');
+var Publish = require('../src/publishing.js');
 
 test('Working .md round-trip preserves inline alts, paragraph alts, ghosts, and overflow', function () {
   var md = [
@@ -522,30 +524,30 @@ test('Core markdown joining, clean ghost resolution, and bold-safe Lab trims pre
 });
 
 test('Phonetic a/an sync, case adaptation, linked chords, and overflow-notes round-trip', function () {
-  assert.equal(Core.needsIndefiniteAn('apple'), true);
-  assert.equal(Core.needsIndefiniteAn('honest answer'), true);
-  assert.equal(Core.needsIndefiniteAn('MBA candidate'), true);
-  assert.equal(Core.needsIndefiniteAn('8-week sprint'), true);
-  assert.equal(Core.needsIndefiniteAn('user'), false);
-  assert.equal(Core.needsIndefiniteAn('university'), false);
-  assert.equal(Core.needsIndefiniteAn('European draft'), false);
-  assert.equal(Core.needsIndefiniteAn('10-week sprint'), false);
+  assert.equal(Guides.needsIndefiniteAn('apple'), true);
+  assert.equal(Guides.needsIndefiniteAn('honest answer'), true);
+  assert.equal(Guides.needsIndefiniteAn('MBA candidate'), true);
+  assert.equal(Guides.needsIndefiniteAn('8-week sprint'), true);
+  assert.equal(Guides.needsIndefiniteAn('user'), false);
+  assert.equal(Guides.needsIndefiniteAn('university'), false);
+  assert.equal(Guides.needsIndefiniteAn('European draft'), false);
+  assert.equal(Guides.needsIndefiniteAn('10-week sprint'), false);
 
   var parsedArt = Core.parseInlineTokens('Write a {unique || >honest} draft.');
   var artAltIdx = parsedArt.findIndex(function (t) { return t.kind === 'alt'; });
   parsedArt[artAltIdx].active = 1;
-  var syncedArt = Core.syncArticlesInTokens(parsedArt, artAltIdx);
+  var syncedArt = Guides.syncArticlesInTokens(parsedArt, artAltIdx);
   assert.equal(syncedArt.changed, true);
   assert.equal(syncedArt.tokens[0].value, 'Write an ');
 
   parsedArt[artAltIdx].active = 0;
-  var revertedArt = Core.syncArticlesInTokens(parsedArt, artAltIdx);
+  var revertedArt = Guides.syncArticlesInTokens(parsedArt, artAltIdx);
   assert.equal(revertedArt.tokens[0].value, 'Write a ');
 
   // Case adaptation keeps mid-sentence lowercase and capitalizes at sentence start
   var capToks = Core.parseInlineTokens('{Clear || >vivid} prose helps. I like {clear || >vivid} prose.');
-  assert.equal(Core.adaptOptionCaseForContext(capToks, 0, 'vivid'), 'Vivid');
-  assert.equal(Core.adaptOptionCaseForContext(capToks, 2, 'vivid'), 'vivid');
+  assert.equal(Guides.adaptOptionCaseForContext(capToks, 0, 'vivid'), 'Vivid');
+  assert.equal(Guides.adaptOptionCaseForContext(capToks, 2, 'vivid'), 'vivid');
 
   // Linked chords {#group:...} round-trip cleanly
   var chordMd = 'Start {#1:clean || >sharp} and end {#1:quiet || >calm}.';
@@ -578,7 +580,7 @@ function showTake(text, active) {
   var tokens = Core.parseInlineTokens(text);
   var at = tokens.findIndex(function (t) { return t.kind === 'alt'; });
   tokens[at].active = active;
-  return Core.serializeInlineTokens(Core.syncArticlesInTokens(tokens, at).tokens);
+  return Core.serializeInlineTokens(Guides.syncArticlesInTokens(tokens, at).tokens);
 }
 
 test('a or an follows the take shown: an orange, a pear, and back to an orange', function () {
@@ -603,13 +605,13 @@ test('Plan A stays; no article, or a word between, changes nothing', function ()
   assert.equal(showTake('I ate an {orange || }.', 1), 'I ate an {orange || >}.', 'a blank take leaves the article');
 });
 
-test('the Lab’s article check and Core.needsIndefiniteAn use the same rule as the takes', function () {
-  assert.equal(Core.needsIndefiniteAn('URL'), false);
-  assert.equal(Core.needsIndefiniteAn('X-ray'), true);
-  assert.equal(Core.needsIndefiniteAn('**hour**'), true);
-  assert.equal(Core.needsIndefiniteAn(''), false);
-  assert.equal(Core.getArticleReplacement('A', 'URL'), 'A');
-  assert.equal(Core.getArticleReplacement('a', 'heir'), 'an');
+test('the Lab’s article check and Guides.needsIndefiniteAn use the same rule as the takes', function () {
+  assert.equal(Guides.needsIndefiniteAn('URL'), false);
+  assert.equal(Guides.needsIndefiniteAn('X-ray'), true);
+  assert.equal(Guides.needsIndefiniteAn('**hour**'), true);
+  assert.equal(Guides.needsIndefiniteAn(''), false);
+  assert.equal(Guides.getArticleReplacement('A', 'URL'), 'A');
+  assert.equal(Guides.getArticleReplacement('a', 'heir'), 'an');
 });
 
 test('All 7 Style Guides, Lab Guide 6 lenses, and privacy-safe AI Style Review', async function () {
@@ -628,10 +630,10 @@ test('All 7 Style Guides, Lab Guide 6 lenses, and privacy-safe AI Style Review',
     overflow: [{ id: 'ovx', text: 'SECRET_OVERFLOW_TOKEN', createdAt: 1 }]
   });
 
-  var allGuides = Core.STYLE_GUIDES.map(function (g) { return g.id; });
+  var allGuides = Guides.STYLE_GUIDES.map(function (g) { return g.id; });
   assert.deepEqual(allGuides, ['orwell', 'economist', 'strunk', 'zinsser', 'tufte', 'plain', 'hemingway']);
 
-  var report = Core.analyzeStyleGuides(mdDoc, allGuides);
+  var report = Guides.analyzeStyleGuides(mdDoc, allGuides);
   var foundGuides = {};
   report.findings.forEach(function (f) {
     foundGuides[f.guideId] = true;
@@ -643,8 +645,8 @@ test('All 7 Style Guides, Lab Guide 6 lenses, and privacy-safe AI Style Review',
   assert.ok(report.scorecard.wordsToCut > 0);
 
   // Lab Guide 6 lenses
-  var allLenses = Core.LAB_GUIDE_LENSES.map(function (l) { return l.id; });
-  var lensReport = Core.analyzeLabGuideLenses(mdDoc, allLenses);
+  var allLenses = Guides.LAB_GUIDE_LENSES.map(function (l) { return l.id; });
+  var lensReport = Guides.analyzeLabGuideLenses(mdDoc, allLenses);
   assert.ok(lensReport.countsByLens.grammar >= 2, 'Expected repeated-word and a/an grammar flags');
   assert.ok(lensReport.countsByLens.weak >= 1, 'Expected weak passive/expletive flag');
   assert.ok(lensReport.countsByLens.long >= 1, 'Expected long sentence flag');
@@ -654,7 +656,7 @@ test('All 7 Style Guides, Lab Guide 6 lenses, and privacy-safe AI Style Review',
 
   // Privacy invariant on AI style review
   var sentPayload = '';
-  var aiRes = await Core.requestAiStyleReview(
+  var aiRes = await Guides.requestAiStyleReview(
     {
       provider: 'openai',
       apiKey: 'sk-test-style-privacy',
@@ -713,26 +715,26 @@ test('Craft analyzers: Cadence Map, Ear Script, Echo Radar, Abstraction Thermome
     ]
   });
 
-  var cad = Core.analyzeCadence(craftDoc);
+  var cad = Guides.analyzeCadence(craftDoc);
   assert.equal(cad.monotonousBlocks >= 1, true, '3 consecutive ~10w sentences should trigger cadence monotony');
 
-  var cues = Core.buildEarScript(craftDoc);
+  var cues = Guides.buildEarScript(craftDoc);
   assert.ok(cues.some(function (c) { return c.text.includes('draft'); }));
   assert.ok(!cues.some(function (c) { return c.text.includes('ghosted prose'); }), 'Ear script skips ghosts');
 
-  var echoes = Core.analyzeEchoRadar(craftDoc, 60);
+  var echoes = Guides.analyzeEchoRadar(craftDoc, 60);
   assert.ok(echoes.some(function (e) { return e.stem === 'single'; }), 'Echo radar catches unintentional nearby repeat');
 
-  var abs = Core.analyzeAbstraction(craftDoc);
+  var abs = Guides.analyzeAbstraction(craftDoc);
   var concreteRow = abs.find(function (a) { return a.blockId === craftDoc.blocks[1].id; });
   var abstractRow = abs.find(function (a) { return a.blockId === craftDoc.blocks[2].id; });
   assert.ok(concreteRow.concreteWords > abstractRow.concreteWords);
   assert.ok(concreteRow.abstractWords < abstractRow.abstractWords);
   assert.equal(abstractRow.isAbstractHeavy, true);
 
-  var cuts = Core.proposeBudgetTrims(craftDoc, 30);
+  var cuts = Guides.proposeBudgetTrims(craftDoc, 30);
   assert.ok(cuts.length > 0, 'Budget trimmer proposes cuts when activeWords exceed target');
-  var underCap = Core.proposeBudgetTrims(craftDoc, 5000);
+  var underCap = Guides.proposeBudgetTrims(craftDoc, 5000);
   assert.deepEqual(underCap, [], 'Budget trimmer returns empty when already under budget');
 });
 
@@ -890,7 +892,7 @@ test('Context-aware AI alternatives include surrounding prose, exclude ghosts/ov
 test('Smart Typography, offline KaTeX math, inline images round-trip, DOCX & TeX exports', function () {
   // 1. Smart typography converts prose while preserving code, math, and URLs
   var rawProse = 'She said "Write -- now---please..." It\'s fine (c) (r) (tm) a -> b +- c. Keep `var x = "a--b";` and $x -- y$ and https://gwilym.blog/a--b.';
-  var typographic = Core.applySmartTypography(rawProse);
+  var typographic = Publish.applySmartTypography(rawProse);
   assert.ok(typographic.includes('\u201cWrite \u2013 now\u2014please\u2026\u201d'));
   assert.ok(typographic.includes('It\u2019s'));
   assert.ok(typographic.includes('\u00a9 \u00ae \u2122 a \u2192 b \u00b1 c.'));
@@ -899,10 +901,10 @@ test('Smart Typography, offline KaTeX math, inline images round-trip, DOCX & TeX
   assert.ok(typographic.includes('https://gwilym.blog/a--b'), 'URLs must be untouched');
 
   // 2. Offline KaTeX math renders MathML + currency $100 stays plain text
-  var katexInline = Core.renderLatex('E = mc^2', false);
+  var katexInline = Publish.renderLatex('E = mc^2', false);
   assert.ok(katexInline.includes('<span class="katex">') && katexInline.includes('<math'));
   assert.ok(katexInline.includes('<annotation encoding="application/x-tex">E = mc^2</annotation>'));
-  var katexDisp = Core.renderLatex('\\frac{1}{2}', true);
+  var katexDisp = Publish.renderLatex('\\frac{1}{2}', true);
   assert.ok(katexDisp.includes('<math') && katexDisp.includes('display="block"'));
 
   var runs = Core.parseInlineRuns('Costs $100 or $200, yet $a^2 + b^2 = c^2$ is math.');
@@ -956,7 +958,7 @@ test('Smart Typography, offline KaTeX math, inline images round-trip, DOCX & TeX
 });
 
 test('Ghost Admin API publishing, JWT signing, HTML cards & LinkedIn API + OAuth helpers obey privacy', async function () {
-  var jwt = await Core.createGhostAdminJwt(
+  var jwt = await Publish.createGhostAdminJwt(
     '65abcdef0123456789abcdef:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff',
     1700000000
   );
@@ -986,7 +988,7 @@ test('Ghost Admin API publishing, JWT signing, HTML cards & LinkedIn API + OAuth
   });
 
   var ghostCalls = [];
-  var ghostRes = await Core.publishToGhost(
+  var ghostRes = await Publish.publishToGhost(
     {
       doc: doc,
       siteUrl: 'https://gwilym.blog',
@@ -1036,17 +1038,17 @@ test('Ghost Admin API publishing, JWT signing, HTML cards & LinkedIn API + OAuth
   assert.equal(ghostRes.id, 'ghost_id_1');
 
   // LinkedIn formatting, Little Text escaping, clipboard stripping & direct publish
-  var liDraft = Core.formatDraftForLinkedin(doc);
+  var liDraft = Publish.formatDraftForLinkedin(doc);
   assert.equal(liDraft.firstImageRef, 'wo-img://img_1');
   assert.ok(liDraft.text.includes('• First item with E = mc^2'));
   assert.ok(!liDraft.text.includes('SECRET_GHOST') && !liDraft.text.includes('SECRET_OVERFLOW'));
 
-  var escaped = Core.escapeLinkedinCommentary('Hello @[Alice](urn:li:person:alice_1) (test) {v2}!');
+  var escaped = Publish.escapeLinkedinCommentary('Hello @[Alice](urn:li:person:alice_1) (test) {v2}!');
   assert.equal(escaped, 'Hello @[Alice](urn:li:person:alice_1) \\(test\\) \\{v2\\}!');
-  assert.equal(Core.stripLinkedinMentionsForClipboard('Hello @[Alice](urn:li:person:alice_1)!'), 'Hello @Alice!');
+  assert.equal(Publish.stripLinkedinMentionsForClipboard('Hello @[Alice](urn:li:person:alice_1)!'), 'Hello @Alice!');
 
   var liCalls = [];
-  var liRes = await Core.publishToLinkedin(
+  var liRes = await Publish.publishToLinkedin(
     {
       doc: doc,
       accessToken: 'li-tok-123',
@@ -1088,7 +1090,6 @@ test('testGhostConnection validates API key on /posts/ and executeHttpRequest re
   var fs = require('fs');
   var path = require('path');
   var vm = require('vm');
-  var Publish = require('../src/publishing.js');
 
   // 1. Rejects when /site/ is 200 but authenticated /posts/?limit=1 fails (Ghost v6 behavior)
   await assert.rejects(
@@ -1264,7 +1265,6 @@ test('model aliases: every provider keeps an exact model id, and knows its short
 
 // Slice L2: the publishing text names the person's own blog, never the owner's.
 test('a blog is named by its host, or "your blog" while no URL is entered', function () {
-  var Publish = require('../src/publishing.js');
   assert.equal(Publish.ghostBlogName('https://example.com/'), 'example.com');
   assert.equal(Publish.ghostBlogName('  blog.example.org/ghost  '), 'blog.example.org');
   assert.equal(Publish.ghostBlogName('http://localhost:2368'), 'localhost:2368');
@@ -1274,7 +1274,6 @@ test('a blog is named by its host, or "your blog" while no URL is entered', func
 });
 
 test('with no Ghost URL, testing and publishing ask for one and send nothing', async function () {
-  var Publish = require('../src/publishing.js');
   var sent = [];
   async function transport(url) {
     sent.push(url);
@@ -1284,14 +1283,13 @@ test('with no Ghost URL, testing and publishing ask for one and send nothing', a
   await assert.rejects(Publish.testGhostConnection({ siteUrl: '', adminApiKey: key }, transport), /blog's Ghost URL/);
   await assert.rejects(Publish.testGhostConnection({ adminApiKey: key }, transport), /blog's Ghost URL/);
   await assert.rejects(
-    Core.publishToGhost({ doc: Core.createDocument({ title: 'T' }), siteUrl: '  ', adminApiKey: key }, transport),
+    Publish.publishToGhost({ doc: Core.createDocument({ title: 'T' }), siteUrl: '  ', adminApiKey: key }, transport),
     /blog's Ghost URL/
   );
   assert.deepEqual(sent, []);
 });
 
 test('the CORS help names no one\'s blog', function () {
-  var Publish = require('../src/publishing.js');
   var snippet = Publish.getGhostCorsConfigSnippet('null');
   assert.doesNotMatch(snippet, /gwilym/i);
   assert.match(snippet, /your blog/);
@@ -1433,7 +1431,6 @@ test('through the hosted app’s relay, a thinking-first Claude reply is read th
 });
 
 test('the Ghost help goes where it applies: the CORS help on file:// only, the proxy URL wherever the page fetches Ghost itself (DR5b)', function () {
-  var Publish = require('../src/publishing.js');
   var places = Publish.ghostHelpPlaces;
   assert.deepEqual(places({ protocol: 'file:' }), { corsHelp: true, proxyUrl: true });
   assert.deepEqual(places({ protocol: 'http:' }), { corsHelp: false, proxyUrl: true });
@@ -1446,7 +1443,7 @@ test('the Ghost help goes where it applies: the CORS help on file:// only, the p
 
 test('the offline style review ignores ghosted words, as the online path does', async function () {
   var doc = Core.createDocument({ blocks: [Core.createBlock('p', ['She left. {~~The report was written by the team, basically utilize it.~~} Done.'])] });
-  var res = await Core.requestAiStyleReview({ provider: 'none', blocks: doc.blocks, guideIds: ['orwell', 'economist', 'strunk'] });
+  var res = await Guides.requestAiStyleReview({ provider: 'none', blocks: doc.blocks, guideIds: ['orwell', 'economist', 'strunk'] });
   var flagged = JSON.stringify(res.findings);
   assert.deepEqual(res.findings, [], flagged);
 });

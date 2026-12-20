@@ -6,7 +6,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Repeats = require('../src/repeats.js');
-var Guides = require('../src/style-guides.js');
+var Quotes = require('../src/quotes.js');
 
 function paras(texts) {
   return texts.map(function (t, i) { return { id: 'p' + (i + 1), text: t }; });
@@ -85,7 +85,7 @@ test('a phrase never starts or ends with a stop word, nor runs across sentences'
 });
 
 test('quoted words are not counted', function () {
-  var r = Repeats.find(paras(['“Garden, garden, garden,” she said.', 'The garden.']), { unquote: Guides.withoutQuotes });
+  var r = Repeats.find(paras(['“Garden, garden, garden,” she said.', 'The garden.']), { unquote: Quotes.withoutQuotes });
   assert.deepEqual(found(r), []);
 });
 
@@ -93,7 +93,7 @@ test('words either side of a quotation are not joined into a phrase', function (
   var r = Repeats.find(paras([
     'Big “quiet” dogs. Big “calm” dogs.',
     'Big “sleepy” dogs.'
-  ]), { unquote: Guides.withoutQuotes });
+  ]), { unquote: Quotes.withoutQuotes });
   assert.ok(!found(r).some(function (f) { return /big dogs/i.test(f); }), found(r).join(', '));
 });
 

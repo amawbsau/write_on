@@ -48,8 +48,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Quoted words (src/quotes.js): no check flags words inside a quotation. Re-exported below,
-   * for the app, until it calls WriteOnQuotes itself.
+   * Quoted words (src/quotes.js): no check flags words inside a quotation.
    * ------------------------------------------------------------------------*/
 
   var quotedRanges = Quotes.quotedRanges;
@@ -1065,10 +1064,6 @@
     buildEarScript: buildEarScript,
     analyzeEchoRadar: analyzeEchoRadar,
     analyzeAbstraction: analyzeAbstraction,
-    quotedRanges: quotedRanges,
-    unquotedMatches: unquotedMatches,
-    withoutQuotes: withoutQuotes,
-    unquotedIndexOf: Quotes.unquotedIndexOf,
     proposeBudgetTrims: proposeBudgetTrims
   };
 
