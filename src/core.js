@@ -18,6 +18,7 @@
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
+  var Bytes = sibling('WriteOnBytes', './bytes.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -989,129 +990,8 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Zero-Dependency ZIP (STORE) + Genuine OOXML Microsoft Word (.docx)
+   * Genuine OOXML Microsoft Word (.docx), zipped by bytes.js's stored zip
    * ------------------------------------------------------------------------*/
-
-  var CRC_TABLE = (function () {
-    var table = new Uint32Array(256);
-    for (var n = 0; n < 256; n += 1) {
-      var c = n;
-      for (var k = 0; k < 8; k += 1) {
-        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      }
-      table[n] = c >>> 0;
-    }
-    return table;
-  })();
-
-  function crc32(bytes) {
-    var crc = 0xffffffff;
-    for (var i = 0; i < bytes.length; i += 1) {
-      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
-    }
-    return (crc ^ 0xffffffff) >>> 0;
-  }
-
-  function utf8Bytes(str) {
-    if (typeof TextEncoder !== 'undefined') {
-      return new TextEncoder().encode(str);
-    }
-    var utf8 = unescape(encodeURIComponent(String(str == null ? '' : str)));
-    var bytes = new Uint8Array(utf8.length);
-    for (var i = 0; i < utf8.length; i += 1) {
-      bytes[i] = utf8.charCodeAt(i);
-    }
-    return bytes;
-  }
-
-  function buildStoredZip(files) {
-    var entries = files.map(function (f) {
-      var nameBytes = utf8Bytes(f.name);
-      var dataBytes = typeof f.data === 'string' ? utf8Bytes(f.data) : f.data;
-      return {
-        nameBytes: nameBytes,
-        dataBytes: dataBytes,
-        crc: crc32(dataBytes),
-        offset: 0
-      };
-    });
-
-    var localTotal = 0;
-    var cdTotal = 0;
-    for (var i = 0; i < entries.length; i += 1) {
-      entries[i].offset = localTotal;
-      localTotal += 30 + entries[i].nameBytes.length + entries[i].dataBytes.length;
-      cdTotal += 46 + entries[i].nameBytes.length;
-    }
-
-    var totalSize = localTotal + cdTotal + 22;
-    var out = new Uint8Array(totalSize);
-    var view = new DataView(out.buffer);
-    var pos = 0;
-
-    // DOS date/time (2026-12-09 12:00:00)
-    var dosTime = 0x6000;
-    var dosDate = 0x5d89;
-
-    // Write Local File Headers + Payloads
-    for (var j = 0; j < entries.length; j += 1) {
-      var e = entries[j];
-      view.setUint32(pos, 0x04034b50, true);
-      view.setUint16(pos + 4, 20, true);
-      view.setUint16(pos + 6, 0x0800, true); // UTF-8 flag
-      view.setUint16(pos + 8, 0, true); // STORE method
-      view.setUint16(pos + 10, dosTime, true);
-      view.setUint16(pos + 12, dosDate, true);
-      view.setUint32(pos + 14, e.crc, true);
-      view.setUint32(pos + 18, e.dataBytes.length, true);
-      view.setUint32(pos + 22, e.dataBytes.length, true);
-      view.setUint16(pos + 26, e.nameBytes.length, true);
-      view.setUint16(pos + 28, 0, true);
-      pos += 30;
-      out.set(e.nameBytes, pos);
-      pos += e.nameBytes.length;
-      out.set(e.dataBytes, pos);
-      pos += e.dataBytes.length;
-    }
-
-    // Write Central Directory Headers
-    var cdStart = pos;
-    for (var k = 0; k < entries.length; k += 1) {
-      var c = entries[k];
-      view.setUint32(pos, 0x02014b50, true);
-      view.setUint16(pos + 4, 20, true);
-      view.setUint16(pos + 6, 20, true);
-      view.setUint16(pos + 8, 0x0800, true);
-      view.setUint16(pos + 10, 0, true);
-      view.setUint16(pos + 12, dosTime, true);
-      view.setUint16(pos + 14, dosDate, true);
-      view.setUint32(pos + 16, c.crc, true);
-      view.setUint32(pos + 20, c.dataBytes.length, true);
-      view.setUint32(pos + 24, c.dataBytes.length, true);
-      view.setUint16(pos + 28, c.nameBytes.length, true);
-      view.setUint16(pos + 30, 0, true);
-      view.setUint16(pos + 32, 0, true);
-      view.setUint16(pos + 34, 0, true);
-      view.setUint16(pos + 36, 0, true);
-      view.setUint32(pos + 38, 0, true);
-      view.setUint32(pos + 42, c.offset, true);
-      pos += 46;
-      out.set(c.nameBytes, pos);
-      pos += c.nameBytes.length;
-    }
-
-    // End of Central Directory Record
-    view.setUint32(pos, 0x06054b50, true);
-    view.setUint16(pos + 4, 0, true);
-    view.setUint16(pos + 6, 0, true);
-    view.setUint16(pos + 8, entries.length, true);
-    view.setUint16(pos + 10, entries.length, true);
-    view.setUint32(pos + 12, cdTotal, true);
-    view.setUint32(pos + 16, cdStart, true);
-    view.setUint16(pos + 20, 0, true);
-
-    return out;
-  }
 
   function escapeXml(str) {
     return String(str == null ? '' : str)
@@ -1148,17 +1028,6 @@
     return { width: 640, height: 420 };
   }
 
-  function decodeBase64BytesInline(b64) {
-    var clean = String(b64 || '').replace(/\s+/g, '');
-    if (typeof Buffer !== 'undefined' && typeof atob !== 'function') {
-      return new Uint8Array(Buffer.from(clean, 'base64'));
-    }
-    var bin = atob(clean);
-    var out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-
   function buildDocxDrawingXml(docPrId, rId, altText, cxEmu, cyEmu, picName) {
     return (
       '<w:r><w:drawing>' +
@@ -1175,6 +1044,15 @@
       '</pic:pic></a:graphicData></a:graphic>' +
       '</wp:inline></w:drawing></w:r>'
     );
+  }
+
+  var DOCX_IMAGE = /^image\/(png|jpeg|jpg)$/;
+
+  /** A PNG or JPEG data URL's extension (jpeg for either JPEG) and bytes; null for any other image. */
+  function docxImage(dataUri) {
+    var image = Bytes.parseDataUrl(dataUri);
+    var m = image && DOCX_IMAGE.exec(image.mimeType);
+    return m ? { ext: m[1] === 'jpg' ? 'jpeg' : m[1], bytes: image.bytes } : null;
   }
 
   function renderDocxRuns(text, mediaCollector, docImagesMap) {
@@ -1194,10 +1072,10 @@
               filename = docImagesMap[idKey].filename || '';
             }
           }
-          var m = String(dataUri).match(/^data:image\/(png|jpeg|jpg);base64,([\s\S]+)$/i);
-          if (m) {
-            var rawExt = m[1].toLowerCase() === 'jpg' ? 'jpeg' : m[1].toLowerCase();
-            var bytes = decodeBase64BytesInline(m[2]);
+          var image = docxImage(dataUri);
+          if (image) {
+            var rawExt = image.ext;
+            var bytes = image.bytes;
             var dims = readImagePixelSize('image/' + rawExt, bytes);
             var idx = mediaCollector.items.length + 1;
             var rId = 'rId' + (2 + idx);
@@ -1464,7 +1342,7 @@
     });
     if (footnotes.length) zipEntries.push({ name: Notes.DOCX_PART.path, data: Notes.docxFootnotesXml(footnotes) });
 
-    return buildStoredZip(zipEntries);
+    return Bytes.buildStoredZip(zipEntries);
   }
 
   /* --------------------------------------------------------------------------
@@ -3362,8 +3240,7 @@
     countWords: countWords,
     splitSentences: splitSentences,
     computeDocumentStats: computeDocumentStats,
-    crc32: crc32,
-    buildStoredZip: buildStoredZip,
+    buildStoredZip: Bytes.buildStoredZip, // app.js's exports call it here
     exportDocxBytes: exportDocxBytes,
     exportLatex: exportLatex,
     escapeLatex: escapeLatex,

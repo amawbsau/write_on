@@ -1086,6 +1086,31 @@ test('Ghost Admin API publishing, JWT signing, HTML cards & LinkedIn API + OAuth
   assert.equal(liRes.postUrn, 'urn:li:share:555');
 });
 
+// What Ghost checks: HS256 over header.payload with the key's secret (hex), kid the key's id.
+var GHOST_KEY_ID = '65abcdef0123456789abcdef';
+var GHOST_SECRET = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
+var GHOST_JWT_INPUT = Buffer.from('{"alg":"HS256","typ":"JWT","kid":"' + GHOST_KEY_ID + '"}').toString('base64url') + '.' +
+  Buffer.from('{"iat":1700000000,"exp":1700000300,"aud":"/admin/"}').toString('base64url');
+var GHOST_JWT = GHOST_JWT_INPUT + '.' +
+  require('node:crypto').createHmac('sha256', Buffer.from(GHOST_SECRET, 'hex')).update(GHOST_JWT_INPUT).digest('base64url');
+
+test('Ghost\'s admin token is signed HS256 with the key\'s secret', async function () {
+  assert.equal(await Publish.createGhostAdminJwt(GHOST_KEY_ID + ':' + GHOST_SECRET, 1700000000), GHOST_JWT);
+});
+
+test('Ghost\'s admin token is signed the same on a page with no crypto.subtle (the iPad build served over the LAN)', async function () {
+  var vm = require('node:vm');
+  var src = path.resolve(__dirname, '..', 'src');
+  var ctx = { TextEncoder: TextEncoder, atob: atob, btoa: btoa, Uint8Array: Uint8Array, Uint32Array: Uint32Array, DataView: DataView, Promise: Promise, JSON: JSON, Math: Math, Date: Date, String: String, Error: Error, parseInt: parseInt, Object: Object, Array: Array };
+  ctx.globalThis = ctx;
+  ctx.WriteOnCore = Core;
+  ['bytes.js', 'links.js', 'md-formats.js', 'publishing.js'].forEach(function (file) {
+    vm.runInNewContext(fs.readFileSync(path.join(src, file), 'utf8'), ctx, { filename: path.join(src, file) });
+  });
+  assert.equal(ctx.crypto, undefined);
+  assert.equal(await ctx.WriteOnPublish.createGhostAdminJwt(GHOST_KEY_ID + ':' + GHOST_SECRET, 1700000000), GHOST_JWT);
+});
+
 test('testGhostConnection validates API key on /posts/ and executeHttpRequest relays through /__writeon_proxy', async function () {
   var fs = require('fs');
   var path = require('path');
@@ -1124,8 +1149,9 @@ test('testGhostConnection validates API key on /posts/ and executeHttpRequest re
       Object: Object
     };
     ctx.globalThis = ctx;
-    // The page loads core.js, links.js and md-formats.js before publishing.js (scripts/build-single-html.js).
+    // The page loads bytes.js, core.js, links.js and md-formats.js before publishing.js (scripts/build-single-html.js).
     ctx.WriteOnCore = Core;
+    ctx.WriteOnBytes = require('../src/bytes.js');
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'links.js'), 'utf8'), ctx);
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'md-formats.js'), 'utf8'), ctx);
     vm.runInNewContext(pubSrc, ctx);
