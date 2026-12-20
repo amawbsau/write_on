@@ -12,7 +12,6 @@
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
-  var Bytes = sibling('WriteOnBytes', './bytes.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -981,8 +980,7 @@
     cleanMarkdownOf: cleanMarkdownOf,
     countWords: countWords,
     splitSentences: splitSentences,
-    computeDocumentStats: computeDocumentStats,
-    buildStoredZip: Bytes.buildStoredZip // app.js's exports call it here
+    computeDocumentStats: computeDocumentStats
   };
 
   root.WriteOnCore = WriteOnCore;
