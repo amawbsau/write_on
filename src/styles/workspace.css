@@ -88,7 +88,7 @@
   background-color: color-mix(in srgb, var(--wo-accent) 22%, transparent);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-find-input {
     flex-basis: 90px;
   }

@@ -174,7 +174,7 @@ html[data-chrome="minimal"] .wo-min-hud {
 }
 
 /* Phone: the dock and the way out are 44 px touch targets. */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-min-chip {
     min-width: 44px;
     min-height: 44px;

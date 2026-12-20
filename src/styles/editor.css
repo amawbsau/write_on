@@ -276,7 +276,7 @@ html .wo-editable .wo-ghost::spelling-error {
   margin-left: 0.09em;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-block[data-type="quote"] .wo-editable {
     padding: 0 0.75em;
   }

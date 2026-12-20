@@ -743,7 +743,7 @@
   color: var(--wo-ink);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-palette-backdrop {
     padding-top: calc(16px + env(safe-area-inset-top, 0px));
   }

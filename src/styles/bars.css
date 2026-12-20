@@ -257,7 +257,7 @@
 }
 
 /* On a phone the rail is narrower and its bars shorter, so the text keeps most of its room. */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-cadence-rail {
     width: 44px;
     margin-right: 6px;
