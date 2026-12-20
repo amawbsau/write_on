@@ -22,19 +22,6 @@
     return root[name] || require(file);
   }
 
-  /*
-   * style-guides.js and publishing.js require this module, so the page loads them after it. Until
-   * the app calls them directly (stream #187, core-facade), the forwards at the end look them up
-   * when first called, not at load.
-   */
-  function guides() {
-    return sibling('WriteOnGuides', './style-guides.js');
-  }
-
-  function publish() {
-    return sibling('WriteOnPublish', './publishing.js');
-  }
-
   var ID_SEQ = 0;
   function nextId(prefix) {
     ID_SEQ += 1;
@@ -3593,95 +3580,7 @@
     requestAiText: requestAiText,
     requestAiReply: requestAiReply,
     executeProviderCall: executeProviderCall,
-    parseJsonArrayFromLlm: parseJsonArrayFromLlm,
-    unquotedIndexOf: Quotes.unquotedIndexOf,
-    // Forwards the app still calls; it will call WriteOnGuides and WriteOnPublish directly (stream #187).
-    get LAB_GUIDE_LENSES() { return guides().LAB_GUIDE_LENSES; },
-    get STYLE_GUIDES() { return guides().STYLE_GUIDES; },
-    needsIndefiniteAn: function (phrase) {
-      return guides().needsIndefiniteAn(phrase);
-    },
-    getArticleReplacement: function (orig, target) {
-      return guides().getArticleReplacement(orig, target);
-    },
-    syncArticlesInTokens: function (tokens, changedIdx) {
-      return guides().syncArticlesInTokens(tokens, changedIdx);
-    },
-    adaptOptionCaseForContext: function (tokens, altIdx, opt) {
-      return guides().adaptOptionCaseForContext(tokens, altIdx, opt);
-    },
-    analyzeLabGuideLenses: function (doc, enabledIds) {
-      return guides().analyzeLabGuideLenses(doc, enabledIds);
-    },
-    analyzeStyleGuides: function (doc, activeIds) {
-      return guides().analyzeStyleGuides(doc, activeIds);
-    },
-    requestAiStyleReview: function (params, transportFn) {
-      return guides().requestAiStyleReview(params, transportFn);
-    },
-    analyzeCadence: function (doc) {
-      return guides().analyzeCadence(doc);
-    },
-    buildEarScript: function (doc) {
-      return guides().buildEarScript(doc);
-    },
-    analyzeEchoRadar: function (doc, winWords) {
-      return guides().analyzeEchoRadar(doc, winWords);
-    },
-    analyzeAbstraction: function (doc) {
-      return guides().analyzeAbstraction(doc);
-    },
-    proposeBudgetTrims: function (doc, targetWords) {
-      return guides().proposeBudgetTrims(doc, targetWords);
-    },
-    applySmartTypography: function (text) {
-      return publish().applySmartTypography(text);
-    },
-    renderLatex: function (tex, displayMode) {
-      return publish().renderLatex(tex, displayMode);
-    },
-    dataUriToBinary: function (uri) {
-      return publish().dataUriToBinary(uri);
-    },
-    createGhostAdminJwt: function (adminApiKey, nowSec) {
-      return publish().createGhostAdminJwt(adminApiKey, nowSec);
-    },
-    testGhostConnection: function (params, transportFn) {
-      return publish().testGhostConnection(params, transportFn);
-    },
-    buildGhostPostHtml: function (doc, opts) {
-      return publish().buildGhostPostHtml(doc, opts);
-    },
-    publishToGhost: function (params, transportFn) {
-      return publish().publishToGhost(params, transportFn);
-    },
-    getGhostCorsConfigSnippet: function (origin) {
-      return publish().getGhostCorsConfigSnippet(origin);
-    },
-    ghostBlogName: function (siteUrl) {
-      return publish().ghostBlogName(siteUrl);
-    },
-    escapeLinkedinCommentary: function (text) {
-      return publish().escapeLinkedinCommentary(text);
-    },
-    stripLinkedinMentionsForClipboard: function (text) {
-      return publish().stripLinkedinMentionsForClipboard(text);
-    },
-    formatDraftForLinkedin: function (doc) {
-      return publish().formatDraftForLinkedin(doc);
-    },
-    buildLinkedinOAuthUrl: function (opts) {
-      return publish().buildLinkedinOAuthUrl(opts);
-    },
-    exchangeLinkedinAuthCode: function (params, transportFn) {
-      return publish().exchangeLinkedinAuthCode(params, transportFn);
-    },
-    fetchLinkedinMemberProfile: function (params, transportFn) {
-      return publish().fetchLinkedinMemberProfile(params, transportFn);
-    },
-    publishToLinkedin: function (params, transportFn) {
-      return publish().publishToLinkedin(params, transportFn);
-    }
+    parseJsonArrayFromLlm: parseJsonArrayFromLlm
   };
 
   root.WriteOnCore = WriteOnCore;

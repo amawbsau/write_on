@@ -141,11 +141,11 @@ test('figures lists every figure in a text, sourced or not, for the feature-or-b
 // Writing help item 11 (issue #22, WH11): things to verify. Numbers, dates, names, quotations and
 // absolutes, each listed once with the paragraphs it is in, ticked as checked in the draft's
 // backed claims (the same record the claim cards' ticks keep).
-var Guides = require('../src/style-guides.js');
+var Quotes = require('../src/quotes.js');
 var Spell = require('../src/spellcheck.js');
 
 function verify(texts) {
-  return Claims.toVerify(paras(texts), { unquote: Guides.withoutQuotes, quotedRanges: Guides.quotedRanges, isWord: Spell.isKnownWord });
+  return Claims.toVerify(paras(texts), { unquote: Quotes.withoutQuotes, quotedRanges: Quotes.quotedRanges, isWord: Spell.isKnownWord });
 }
 
 function listed(texts) {

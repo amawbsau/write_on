@@ -49,6 +49,8 @@
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
+  var Publish = globalThis.WriteOnPublish;
+  var Quotes = globalThis.WriteOnQuotes;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
@@ -2180,7 +2182,7 @@
         'title',
         (r.display ? '$$' + r.text + '$$' : '$' + r.text + '$') + ' — Click to edit equation'
       );
-      mSpan.innerHTML = Core.renderLatex ? Core.renderLatex(r.text, Boolean(r.display)) : r.text;
+      mSpan.innerHTML = Publish.renderLatex ? Publish.renderLatex(r.text, Boolean(r.display)) : r.text;
       parent.appendChild(mSpan);
     } else if (r.image) {
       var rawSrc = String(r.src || '').trim();
@@ -2312,8 +2314,8 @@
 
         var label = document.createElement('span');
         label.className = 'wo-alt-label';
-        var displayOpt = Core.adaptOptionCaseForContext
-          ? Core.adaptOptionCaseForContext(tokens, i, tok.options[tok.active] || '')
+        var displayOpt = Guides.adaptOptionCaseForContext
+          ? Guides.adaptOptionCaseForContext(tokens, i, tok.options[tok.active] || '')
           : tok.options[tok.active] || '';
         appendFormattedRuns(label, displayOpt);
 
@@ -2452,7 +2454,7 @@
     for (var i = 0; i < textNodes.length; i += 1) {
       var tn = textNodes[i];
       var val = tn.nodeValue || '';
-      var idx = outsideQuotes ? Core.unquotedIndexOf(val, phrase) : val.indexOf(phrase);
+      var idx = outsideQuotes ? Quotes.unquotedIndexOf(val, phrase) : val.indexOf(phrase);
       if (idx === -1 && !outsideQuotes) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
       if (idx !== -1 && tn.parentNode) {
         var before = val.slice(0, idx);
@@ -2910,15 +2912,15 @@
     el('minLabCount').textContent = String(labCount);
     el('labToggleBtn').title = labButtonTitle(labCount);
 
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
-      state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
+    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
+      state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
       updateLabGuideLensBadges();
     } else {
       state.labLensReport = null;
     }
 
-    if (state.craftAbstract && Core.analyzeAbstraction) {
-      state.abstractReport = Core.analyzeAbstraction(doc);
+    if (state.craftAbstract && Guides.analyzeAbstraction) {
+      state.abstractReport = Guides.analyzeAbstraction(doc);
     } else {
       state.abstractReport = [];
     }
@@ -3755,10 +3757,10 @@
     if (!live) return;
     var doc = pageDraft(live);
 
-    if (state.craftAbstract && Core.analyzeAbstraction) state.abstractReport = Core.analyzeAbstraction(doc);
+    if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
     else state.abstractReport = [];
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
-      state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
+    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
+      state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
     } else {
       state.labLensReport = null;
     }
@@ -3905,9 +3907,9 @@
       return;
     }
 
-    if (state.craftAbstract && Core.analyzeAbstraction) state.abstractReport = Core.analyzeAbstraction(doc);
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Core.analyzeLabGuideLenses) {
-      state.labLensReport = Core.analyzeLabGuideLenses(doc, state.activeLabLenses);
+    if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
+    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
+      state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
     }
     refreshStyleReport(doc);
 
@@ -5155,7 +5157,7 @@
       box.innerHTML = '<span class="wo-setting-status">Type LaTeX to preview…</span>';
       return;
     }
-    box.innerHTML = Core.renderLatex ? Core.renderLatex(tex, Boolean(chk && chk.checked)) : tex;
+    box.innerHTML = Publish.renderLatex ? Publish.renderLatex(tex, Boolean(chk && chk.checked)) : tex;
   }
 
   function openMathPopover(blockId, mathSpan) {
@@ -5262,13 +5264,13 @@
 
   function formatDocumentTypography() {
     var doc = activeDoc();
-    if (!doc || !Core.applySmartTypography) return 0;
+    if (!doc || !Publish.applySmartTypography) return 0;
     pushUndoSnapshot();
     var changedCount = 0;
     doc.blocks.forEach(function (blk) {
       if (blk.type === 'hr') return;
       blk.variants = blk.variants.map(function (v) {
-        var nextV = Core.applySmartTypography(v);
+        var nextV = Publish.applySmartTypography(v);
         if (nextV !== v) changedCount += 1;
         return nextV;
       });
@@ -6438,7 +6440,7 @@
             }
           });
           if (touchedOther) {
-            if (Core.syncArticlesInTokens) otherToks = Core.syncArticlesInTokens(otherToks).tokens;
+            if (Guides.syncArticlesInTokens) otherToks = Guides.syncArticlesInTokens(otherToks).tokens;
             otherBlk.variants[otherBlk.activeVariant] = Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(otherToks));
             renderSingleBlock(otherBlk.id);
           }
@@ -6446,8 +6448,8 @@
       }
     }
 
-    if (Core.syncArticlesInTokens) {
-      tokens = Core.syncArticlesInTokens(tokens).tokens;
+    if (Guides.syncArticlesInTokens) {
+      tokens = Guides.syncArticlesInTokens(tokens).tokens;
     }
 
     blk.variants[blk.activeVariant] = Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens));
@@ -7605,8 +7607,8 @@
           }
         }
         cloned[tIdx] = { kind: 'alt', options: [cand], active: 0 };
-        if (Core.syncArticlesInTokens) {
-          cloned = Core.syncArticlesInTokens(cloned, tIdx).tokens;
+        if (Guides.syncArticlesInTokens) {
+          cloned = Guides.syncArticlesInTokens(cloned, tIdx).tokens;
         }
         cloned[tIdx] = { kind: 'text', value: '\uE000' + cand + '\uE001' };
       }
@@ -8415,7 +8417,7 @@
         replacementTokens.push({ kind: 'alt', options: [matched, rep], active: 1 });
         if (after) replacementTokens.push({ kind: 'text', value: after });
         tokens.splice.apply(tokens, [i, 1].concat(replacementTokens));
-        if (Core.syncArticlesInTokens) tokens = Core.syncArticlesInTokens(tokens).tokens;
+        if (Guides.syncArticlesInTokens) tokens = Guides.syncArticlesInTokens(tokens).tokens;
         return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
       }
     }
@@ -8466,13 +8468,13 @@
    */
   function refreshStyleReport(doc) {
     var ids = state.activeStyleGuides || [];
-    if (!doc || !ids.length || !Core.analyzeStyleGuides) {
+    if (!doc || !ids.length || !Guides.analyzeStyleGuides) {
       state.styleReport = null;
       return null;
     }
     var key = LabView.draftKey(doc, ids);
     if (!state.styleReport || state.styleReport.draftKey !== key) {
-      state.styleReport = Core.analyzeStyleGuides(doc, ids);
+      state.styleReport = Guides.analyzeStyleGuides(doc, ids);
       state.styleReport.draftKey = key;
     }
     return state.styleReport;
@@ -8547,7 +8549,7 @@
 
   async function runAiStyleReview() {
     var doc = activeDoc();
-    if (!doc || !Core.requestAiStyleReview) return null;
+    if (!doc || !Guides.requestAiStyleReview) return null;
     var btn = el('aiStyleReviewBtn');
     var prev = btn ? btn.textContent : '';
     if (btn) {
@@ -8555,7 +8557,7 @@
       btn.textContent = 'Reviewing…';
     }
     try {
-      var res = FeedbackOnly.styleReview(await Core.requestAiStyleReview({
+      var res = FeedbackOnly.styleReview(await Guides.requestAiStyleReview({
         provider: state.settings.provider,
         apiKey: aiKeyParam(),
         model: state.settings.model,
@@ -8593,8 +8595,8 @@
     if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
     if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
 
-    if (!state.craftEcho || !Core.analyzeEchoRadar) return;
-    var echoes = Core.analyzeEchoRadar(activeDoc(), 60);
+    if (!state.craftEcho || !Guides.analyzeEchoRadar) return;
+    var echoes = Guides.analyzeEchoRadar(activeDoc(), 60);
     state.echoReport = echoes;
 
     if (echoes.length === 0) {
@@ -8644,12 +8646,12 @@
    * unghosted paragraphs as plain text, quotations left out of the words it counts.
    */
   function consistencyClashes(doc) {
-    return Consistency.clashes(plainParagraphs(doc), Guides.withoutQuotes);
+    return Consistency.clashes(plainParagraphs(doc), Quotes.withoutQuotes);
   }
 
   /** The likely slips (src/slips.js, writing help item 2b), asked of the same plain paragraphs. */
   function likelySlips(doc) {
-    return Slips.slips(plainParagraphs(doc), Guides.withoutQuotes);
+    return Slips.slips(plainParagraphs(doc), Quotes.withoutQuotes);
   }
 
   /**
@@ -8658,7 +8660,7 @@
    */
   function listedPhrases(doc) {
     var opts = WatchList.options(state.settings, phraseListIds());
-    opts.unquote = Guides.withoutQuotes;
+    opts.unquote = Quotes.withoutQuotes;
     return PhraseLists.find(plainParagraphs(doc), opts);
   }
 
@@ -8667,7 +8669,7 @@
    * less those the author ticked as backed in this draft.
    */
   function claimsFound(doc) {
-    return Claims.find(plainParagraphs(doc), { unquote: Guides.withoutQuotes, backed: doc.meta.backedClaims });
+    return Claims.find(plainParagraphs(doc), { unquote: Quotes.withoutQuotes, backed: doc.meta.backedClaims });
   }
 
   function isHeading(b) {
@@ -8679,7 +8681,7 @@
    * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
    */
   function benefitsFound(doc) {
-    return Marketing.benefits(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+    return Marketing.benefits(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
   }
 
   /**
@@ -8688,7 +8690,7 @@
    */
   function usedOftenFound(doc) {
     return Repeats.find(bodyParagraphs(doc), {
-      unquote: Guides.withoutQuotes, skip: WatchList.stored(state.settings.phraseNeverCheck)
+      unquote: Quotes.withoutQuotes, skip: WatchList.stored(state.settings.phraseNeverCheck)
     }).items;
   }
 
@@ -8916,13 +8918,13 @@
   function jargonFound(doc) {
     var brief = Brief.forChecks(doc.meta);
     return Jargon.find(bodyParagraphs(doc), {
-      audience: brief.audience, glossary: state.settings.jargonGlossary, unquote: Guides.withoutQuotes
+      audience: brief.audience, glossary: state.settings.jargonGlossary, unquote: Quotes.withoutQuotes
     });
   }
 
   /** The figures with nothing to compare them with (src/marketing-checks.js, CM4), headings left out. */
   function comparisonsFound(doc) {
-    return Marketing.comparisons(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+    return Marketing.comparisons(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
   }
 
   /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
@@ -8942,7 +8944,7 @@
 
   /** The vague words (src/marketing-checks.js, CM6), headings left out. */
   function vagueFound(doc) {
-    return Marketing.vague(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+    return Marketing.vague(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
   }
 
   /**
@@ -8953,7 +8955,7 @@
   function addSourcesLenses(lenses, doc, headings) {
     var skip = state.settings.phraseNeverCheck;
     lenses.buzzwords = craftLensReport('buzzwords ' + headings + ' ' + JSON.stringify(skip), doc, function () {
-      return Marketing.buzzwords(bodyParagraphs(doc), { unquote: Guides.withoutQuotes, skip: WatchList.stored(skip) });
+      return Marketing.buzzwords(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes, skip: WatchList.stored(skip) });
     });
     lenses.stick = craftLensReport('stick ' + headings, doc, function () { return Marketing.stick(bodyParagraphs(doc)); });
     lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
@@ -9008,7 +9010,7 @@
   function rhythmReport(doc) {
     if (!state.craftCadence || !doc) return null;
     return craftLensReport('rhythm ' + headingKey(doc), doc, function () {
-      return Rhythm.measure(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+      return Rhythm.measure(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
     });
   }
 
@@ -9052,8 +9054,8 @@
       slips: craftLensReport('slips', doc, function () { return likelySlips(doc); }),
       phrases: craftLensReport('phrases ' + WatchList.optionsKey(state.settings), doc, function () { return listedPhrases(doc); })
     };
-    if (state.craftAbstract && Core.analyzeAbstraction) {
-      lenses.abstract = craftLensReport('abstract', doc, function () { return Core.analyzeAbstraction(doc); });
+    if (state.craftAbstract && Guides.analyzeAbstraction) {
+      lenses.abstract = craftLensReport('abstract', doc, function () { return Guides.analyzeAbstraction(doc); });
     }
     var rhythm = rhythmReport(doc);
     if (rhythm) lenses.rhythm = rhythm.openers;
@@ -9262,7 +9264,7 @@
   function thingsToVerify(doc) {
     var items = craftLensReport('verify ' + headingKey(doc), doc, function () {
       return Claims.toVerify(bodyParagraphs(doc), {
-        unquote: Guides.withoutQuotes, quotedRanges: Guides.quotedRanges, isWord: Spell.isKnownWord
+        unquote: Quotes.withoutQuotes, quotedRanges: Quotes.quotedRanges, isWord: Spell.isKnownWord
       });
     });
     return Claims.verifyList(items, doc.meta.backedClaims);
@@ -9788,7 +9790,7 @@
   function renderYouWeMeter(on) {
     el('labMarketing').classList.toggle('wo-hidden', !on);
     if (!on) return;
-    var counts = Marketing.youAndWe(plainParagraphs(activeDoc()), { unquote: Guides.withoutQuotes });
+    var counts = Marketing.youAndWe(plainParagraphs(activeDoc()), { unquote: Quotes.withoutQuotes });
     var reading = Marketing.meter(counts);
     var meter = el('labYouWe');
     var percent = Math.round(reading.youShare * 100);
@@ -10996,11 +10998,11 @@
 
   function updateLabGuideLensBadges() {
     var doc = activeDoc();
-    if (!doc || !Core.analyzeLabGuideLenses) return;
-    var allIds = (Core.LAB_GUIDE_LENSES || []).map(function (l) {
+    if (!doc || !Guides.analyzeLabGuideLenses) return;
+    var allIds = (Guides.LAB_GUIDE_LENSES || []).map(function (l) {
       return l.id;
     });
-    var allCounts = Core.analyzeLabGuideLenses(doc, allIds);
+    var allCounts = Guides.analyzeLabGuideLenses(doc, allIds);
     allIds.forEach(function (id) {
       var badge = el('lensBadge-' + id);
       if (badge) badge.textContent = String((allCounts.countsByLens && allCounts.countsByLens[id]) || 0);
@@ -11043,9 +11045,9 @@
     if (enable && idx === -1) state.activeLabLenses.push(lensId);
     else if (!enable && idx !== -1) state.activeLabLenses.splice(idx, 1);
 
-    if (Core.analyzeLabGuideLenses) {
+    if (Guides.analyzeLabGuideLenses) {
       state.labLensReport = state.activeLabLenses.length
-        ? Core.analyzeLabGuideLenses(activeDoc(), state.activeLabLenses)
+        ? Guides.analyzeLabGuideLenses(activeDoc(), state.activeLabLenses)
         : null;
     }
     updateLabGuideLensBadges();
@@ -11173,13 +11175,13 @@
 
   function runBudgetTrim() {
     var doc = activeDoc();
-    if (!doc || !Core.proposeBudgetTrims) return [];
+    if (!doc || !Guides.proposeBudgetTrims) return [];
     var meta = doc.meta;
     if (!meta.targetWords || meta.targetWords <= 0) {
       showToast('Set a positive Target budget word count first');
       return [];
     }
-    var cuts = Core.proposeBudgetTrims(doc, meta.targetWords);
+    var cuts = Guides.proposeBudgetTrims(doc, meta.targetWords);
     if (!cuts.length) {
       showToast('Draft is already within ' + meta.targetWords + '-word budget');
       return [];
@@ -11617,7 +11619,7 @@
     ringNumbers(list);
     var tally = document.createElement('p');
     tally.className = 'wo-hand-tally';
-    var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Guides.withoutQuotes });
+    var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
     MarginNotes.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
     box.appendChild(tally);
     drawHandInk(box, list, notes);
@@ -11898,8 +11900,8 @@
 
   function startEarPass(speed, fromBlockId) {
     var doc = activeDoc();
-    if (!doc || !Core.buildEarScript) return false;
-    var cues = Core.buildEarScript(doc);
+    if (!doc || !Guides.buildEarScript) return false;
+    var cues = Guides.buildEarScript(doc);
     var startIndex = fromBlockId ? ReadAloud.startAt(cues, doc.blocks.map(function (b) { return b.id; }), fromBlockId) : 0;
     if (!cues.length || startIndex === -1) {
       showToast(cues.length ? 'Nothing to read aloud from here' : 'Nothing active to read aloud');
@@ -12008,7 +12010,7 @@
   /** The sentences stumbled on in this draft while listening, while each is still as it was heard. */
   function stumblesFound(doc) {
     var paragraphs = {};
-    Core.buildEarScript(doc).forEach(function (cue) {
+    Guides.buildEarScript(doc).forEach(function (cue) {
       paragraphs[cue.blockId] = (paragraphs[cue.blockId] ? paragraphs[cue.blockId] + ' ' : '') + cue.text;
     });
     return ReadAloud.stillThere(state.keptStumbles[doc.id], Object.keys(paragraphs).map(function (id) {
@@ -12486,7 +12488,7 @@
   function preflightItems(doc) {
     if (!doc) return [];
     var clean = plainParagraphs(doc);
-    return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Guides.withoutQuotes) });
+    return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes) });
   }
 
   /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
@@ -12801,7 +12803,7 @@
     if (!doc) return '';
     return exportTextFile({
       kind: 'html', filename: safeFilename(doc.title, 'html'), format: 'html', mime: 'text/html;charset=utf-8',
-      label: 'HTML', data: Notes.html(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns)
+      label: 'HTML', data: Notes.html(doc, Core, Publish.renderHtmlRuns)
     });
   }
 
@@ -15751,7 +15753,7 @@
   async function publishPage() {
     var doc = activeDoc();
     if (!doc || !(await claimHandleFirst())) return;
-    var article = Notes.article(doc, Core, globalThis.WriteOnPublish.renderHtmlRuns, { keepImageRefs: true });
+    var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
     var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: el('pageHideCheck').checked }));
     if (!res.ok) return pagesFailed(res);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
@@ -15845,7 +15847,7 @@
 
   /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
   function blogName() {
-    return Core.ghostBlogName(el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value : '');
+    return Publish.ghostBlogName(el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value : '');
   }
 
   /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
@@ -15878,7 +15880,7 @@
 
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
   function ghostHelpPlaces() {
-    return globalThis.WriteOnPublish.ghostHelpPlaces({
+    return Publish.ghostHelpPlaces({
       protocol: location.protocol,
       electron: Boolean(window.electronAPI),
       scriptable: Boolean(window.scriptableAPI),
@@ -15915,9 +15917,9 @@
       el('ghostUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
       if (el('ghostUpdateExistingCheck')) el('ghostUpdateExistingCheck').checked = hasExisting;
     }
-    if (el('ghostCorsSnippetCode') && Core.getGhostCorsConfigSnippet) {
+    if (el('ghostCorsSnippetCode') && Publish.getGhostCorsConfigSnippet) {
       var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
-      el('ghostCorsSnippetCode').textContent = Core.getGhostCorsConfigSnippet(origin);
+      el('ghostCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
     }
     showGhostHelp();
     if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
@@ -15931,7 +15933,7 @@
     if (el('liVisibilitySelect')) el('liVisibilitySelect').value = liCfg.visibility || 'PUBLIC';
     if (el('linkedinGuideDetails')) el('linkedinGuideDetails').open = !liCfg.accessToken;
 
-    var liDraft = Core.formatDraftForLinkedin ? Core.formatDraftForLinkedin(doc) : { text: '', firstImageRef: '' };
+    var liDraft = Publish.formatDraftForLinkedin ? Publish.formatDraftForLinkedin(doc) : { text: '', firstImageRef: '' };
     if (el('liCommentaryTextarea')) el('liCommentaryTextarea').value = liDraft.text || '';
     populatePublishImageSelect(el('liImageSelect'), doc, liDraft.firstImageRef || '');
     updateLinkedinCharCounter();
@@ -15961,7 +15963,7 @@
     var slug = o.slug !== undefined ? o.slug : (el('ghostSlugInput') ? el('ghostSlugInput').value.trim() : '');
     var excerpt = o.excerpt !== undefined ? o.excerpt : (el('ghostExcerptInput') ? el('ghostExcerptInput').value.trim() : '');
 
-    var res = await Core.publishToGhost(
+    var res = await Publish.publishToGhost(
       {
         doc: doc,
         siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
@@ -16001,7 +16003,7 @@
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
     var o = overrides || {};
-    var res = await Core.publishToLinkedin(
+    var res = await Publish.publishToLinkedin(
       {
         doc: doc,
         accessToken: o.accessToken || state.settings.linkedin.accessToken,
@@ -16023,8 +16025,8 @@
   }
 
   async function copyAndOpenLinkedinComposer() {
-    var raw = el('liCommentaryTextarea') ? el('liCommentaryTextarea').value : Core.formatDraftForLinkedin(activeDoc()).text;
-    var clip = Core.stripLinkedinMentionsForClipboard ? Core.stripLinkedinMentionsForClipboard(raw) : raw;
+    var raw = el('liCommentaryTextarea') ? el('liCommentaryTextarea').value : Publish.formatDraftForLinkedin(activeDoc()).text;
+    var clip = Publish.stripLinkedinMentionsForClipboard ? Publish.stripLinkedinMentionsForClipboard(raw) : raw;
     await writeClipboard(clip);
     openExternalUrl('https://www.linkedin.com/feed/?shareActive=true');
     showToast('Copied clean LinkedIn post — paste into LinkedIn composer');
@@ -16035,7 +16037,7 @@
     readPublishFieldsToSettings();
     var clientId = state.settings.linkedin.clientId;
     var clientSecret = state.settings.linkedin.clientSecret;
-    var authUrl = Core.buildLinkedinOAuthUrl({ clientId: clientId });
+    var authUrl = Publish.buildLinkedinOAuthUrl({ clientId: clientId });
     var st = el('liConnStatus');
 
     if (window.electronAPI && typeof window.electronAPI.startLinkedinOAuth === 'function') {
@@ -16046,7 +16048,7 @@
         throw new Error('Authorized code received — enter the client secret and click Exchange code.');
       }
       if (st) st.textContent = 'Exchanging code for access token…';
-      var tok = await Core.exchangeLinkedinAuthCode({
+      var tok = await Publish.exchangeLinkedinAuthCode({
         code: callbackRes.code,
         redirectUri: callbackRes.redirectUri,
         clientId: clientId,
@@ -16054,7 +16056,7 @@
       });
       state.settings.linkedin.accessToken = tok.accessToken;
       if (el('liAccessTokenInput')) el('liAccessTokenInput').value = tok.accessToken;
-      var prof = await Core.fetchLinkedinMemberProfile({ accessToken: tok.accessToken });
+      var prof = await Publish.fetchLinkedinMemberProfile({ accessToken: tok.accessToken });
       state.settings.linkedin.authorUrn = prof.authorUrn;
       if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
       saveSettings();
@@ -16284,7 +16286,7 @@
         var st = el('ghostConnStatus');
         st.textContent = 'Connecting…';
         try {
-          var res = await Core.testGhostConnection(state.settings.ghost);
+          var res = await Publish.testGhostConnection(state.settings.ghost);
           st.textContent = 'Connected to ' + (res.siteTitle || res.url);
         } catch (err) {
           st.textContent = err && err.message ? err.message : 'Ghost test failed';
@@ -16299,7 +16301,7 @@
     }
     if (el('copyGhostHtmlBtn')) {
       el('copyGhostHtmlBtn').addEventListener('click', function () {
-        var html = Core.buildGhostPostHtml(activeDoc(), {
+        var html = Publish.buildGhostPostHtml(activeDoc(), {
           title: el('ghostTitleInput') ? el('ghostTitleInput').value.trim() : activeDoc().title
         });
         copyToClipboard(html, 'Copied clean Ghost HTML');
@@ -16359,7 +16361,7 @@
         }
         try {
           if (st) st.textContent = 'Exchanging code…';
-          var tok = await Core.exchangeLinkedinAuthCode({
+          var tok = await Publish.exchangeLinkedinAuthCode({
             code: code,
             clientId: state.settings.linkedin.clientId,
             clientSecret: state.settings.linkedin.clientSecret,
@@ -16367,7 +16369,7 @@
           });
           state.settings.linkedin.accessToken = tok.accessToken;
           if (el('liAccessTokenInput')) el('liAccessTokenInput').value = tok.accessToken;
-          var prof = await Core.fetchLinkedinMemberProfile({ accessToken: tok.accessToken, proxyUrl: state.settings.ghost.proxyUrl });
+          var prof = await Publish.fetchLinkedinMemberProfile({ accessToken: tok.accessToken, proxyUrl: state.settings.ghost.proxyUrl });
           state.settings.linkedin.authorUrn = prof.authorUrn;
           if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
           saveSettings();
@@ -16383,7 +16385,7 @@
         var st = el('liConnStatus');
         try {
           if (st) st.textContent = 'Verifying token…';
-          var prof = await Core.fetchLinkedinMemberProfile({
+          var prof = await Publish.fetchLinkedinMemberProfile({
             accessToken: state.settings.linkedin.accessToken,
             proxyUrl: state.settings.ghost.proxyUrl
           });
@@ -16416,7 +16418,7 @@
     }
     if (el('liRefreshFromDraftBtn')) {
       el('liRefreshFromDraftBtn').addEventListener('click', function () {
-        var d = Core.formatDraftForLinkedin(activeDoc());
+        var d = Publish.formatDraftForLinkedin(activeDoc());
         if (el('liCommentaryTextarea')) el('liCommentaryTextarea').value = d.text || '';
         updateLinkedinCharCounter();
       });

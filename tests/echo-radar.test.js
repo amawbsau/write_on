@@ -7,6 +7,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
+var Guides = require('../src/style-guides.js');
 
 function draft(blocks) {
   return Core.createDocument({
@@ -18,11 +19,11 @@ function draft(blocks) {
 }
 
 function echoed(blocks) {
-  return Core.analyzeEchoRadar(draft(blocks), 60).map(function (e) { return e.stem; });
+  return Guides.analyzeEchoRadar(draft(blocks), 60).map(function (e) { return e.stem; });
 }
 
 function echoOf(blocks, stem) {
-  return Core.analyzeEchoRadar(draft(blocks), 60).filter(function (e) { return e.stem === stem; })[0];
+  return Guides.analyzeEchoRadar(draft(blocks), 60).filter(function (e) { return e.stem === stem; })[0];
 }
 
 test('"twenty-five or thirty-five" is no echo: hyphenated words and number words are left out', function () {
