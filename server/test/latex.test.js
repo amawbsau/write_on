@@ -18,6 +18,12 @@ test('a job is { tex } as text or { zip } as base64; anything else is bad_tex or
   });
 });
 
+test('a job holds only `tex` or `zip`: a body with anything else is bad_tex', function () {
+  [{ tex: 'x', name: 'draft.tex' }, { zip: 'UEs=', images: [] }].forEach(function (body) {
+    assert.throws(function () { latex.checkJob(body); }, function (err) { return err.status === 400 && err.code === 'bad_tex'; });
+  });
+});
+
 function file(name, data) {
   return { name: name, data: Buffer.from(data || 'x') };
 }

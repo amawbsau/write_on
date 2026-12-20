@@ -79,7 +79,9 @@ the fragment, so it never reaches a server log.
 | `POST /api/invitations` | `{ admin }` | `{ url, admin, expiresAt }` (admins only); 400 `bad_invitation` for any other field |
 
 `options` and `response` are WebAuthn's JSON forms (`PublicKeyCredential.parseCreationOptionsFromJSON`,
-`credential.toJSON()`). A ceremony lasts five minutes and is used once.
+`credential.toJSON()`). A ceremony lasts five minutes and is used once. A registration, finish or
+recovery body with any field but the ones above is 400 `bad_auth`, and starts no session, spends no
+code and uses no invitation.
 
 The rules, each held by a test named `security: ...`:
 
@@ -257,7 +259,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
 | `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]`; `pages` (PP4) is `{ handle, oldHandles, index, pages: [{ draftId, handle, slug, path, oldSlugs, title, state, hideFromSearch, publishedAt, updatedAt, html, images: [{ path, type, data }] }] }`, the latest changed first: `handle` is `null` before an @name is claimed, `html` is `null` for a page that's gone, and each image's `data` is a data URI of its bytes |
-| `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name; 409 `last_admin` for the only admin |
+| `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name, or with any other field; 409 `last_admin` for the only admin |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
 
@@ -363,7 +365,7 @@ every change, with this origin and `X-Write-On: 1`.
   as before.
 - **A provider's refusal is not the relay's**: a wrong key, an unknown model or a provider's rate
   limit comes back as `200 { ok: false, status, text }`, so the page reads it as it reads a reply it
-  fetched itself. The relay's own answers are errors as elsewhere: 400 `bad_provider`, `bad_call`,
+  fetched itself. The relay's own answers are errors as elsewhere: 400 `bad_relay` (a field but the six above), `bad_provider`, `bad_call`,
   `bad_model` or `bad_body`; 409 `no_key` (no key saved for that provider); 413 `too_large` (a
   body over 2 MiB); 429 with `Retry-After`; 502 `provider_unreachable` or `reply_too_large` (a reply
   over 2 MiB); 504 `provider_timeout` (no whole reply within a minute).
@@ -390,7 +392,7 @@ a Unix socket; in the deploy the worker runs in a container of its own (`deploy/
 | `POST /api/pdf` | `{ tex }`: the `.tex` the page exported, as a string; or `{ zip }`: the page's LaTeX export as a zip (the `.tex` and an `images/` folder), in base64 | `200 application/pdf`, `Content-Disposition: attachment; filename="draft.pdf"`, `Cache-Control: no-store` |
 
 - **Signed in only**, and like every change with this origin and `X-Write-On: 1`.
-- **Errors**: 400 `bad_tex` (no `tex`, or only spaces); 400 `{ error: 'bad_zip', reason }` (the zip
+- **Errors**: 400 `bad_tex` (no `tex`, or only spaces, or a field but `tex` and `zip`); 400 `{ error: 'bad_zip', reason }` (the zip
   breaks a rule below; `reason` says which, and is left out only when `zip` isn't base64); 401
   `not_signed_in`; 413 `too_large` (a body over 33 MiB, or a source or zip over 24 MiB); **422 `{ error: 'latex_failed', lines: [{ line, message }] }`**: LaTeX's own
   error messages, at most ten of 200 characters, each with its line in the `.tex` (or `null` when

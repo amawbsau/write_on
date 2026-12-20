@@ -4,7 +4,9 @@
 // carry, the walls pdfTeX runs inside (its arguments and an environment built from nothing),
 // the error lines the author gets back, and the queue that keeps one compile at a time.
 // latex-run.js runs pdfTeX with these; pdf-worker.js serves it.
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
+
+var HttpError = http.HttpError;
 
 var MAX_LINES = 10;
 var MAX_MESSAGE = 200;
@@ -19,6 +21,10 @@ var BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 var TEX_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}\.tex$/;
 var IMAGE_NAME = /^images\/([A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(png|jpe?g))$/i;
 
+// A job's fields (src/latex-bundle.js pdfBody sends one of them); a body with any other is bad_tex
+// (stream #186, owner decision Q2).
+var BODIES = { job: { optional: ['tex', 'zip'] } };
+
 function badZip(reason) {
   return Object.assign(new HttpError(400, 'bad_zip'), { reason: reason });
 }
@@ -28,6 +34,7 @@ function badZip(reason) {
  * zip in base64 (the .tex and its images). The zip is read by the worker, inside its walls.
  */
 function checkJob(body) {
+  http.fields(body, BODIES.job, 'bad_tex');
   if (body.zip === undefined) {
     if (typeof body.tex !== 'string' || body.tex.trim() === '') throw new HttpError(400, 'bad_tex');
     return { type: 'tex', data: Buffer.from(body.tex, 'utf8') };
@@ -134,6 +141,7 @@ function createQueue(options) {
 }
 
 module.exports = {
+  BODIES: BODIES,
   checkJob: checkJob,
   jobFromFiles: jobFromFiles,
   texArgs: texArgs,

@@ -25,6 +25,10 @@ var AZURE_ENDPOINT = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.(?:openai|cognitiveser
 // An Azure deployment's name (it goes in the path) and an API version (it is the whole query).
 var DEPLOYMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 var API_VERSION = /^\d{4}-\d{2}-\d{2}(?:-preview)?$/;
+// A request's fields (src/ai-keys.js relayRequest sends these). All optional, so a missing one keeps
+// its own code (bad_provider, bad_call, bad_model, bad_body…); any other field is 400 bad_relay
+// (stream #186, owner decision Q2).
+var BODIES = { relay: { optional: ['provider', 'call', 'model', 'endpoint', 'apiVersion', 'body'] } };
 
 function fixed(host) {
   return function () { return 'https://' + host; };
@@ -99,6 +103,7 @@ function modelFor(provider, call, model) {
 
 /** What a request asks for, checked: the provider, the call, the URL and the body. */
 function callFor(request) {
+  httpLib.fields(request, BODIES.relay, 'bad_relay');
   var provider = own(PROVIDERS, request.provider);
   if (!provider) throw new HttpError(400, 'bad_provider');
   if (CALLS.indexOf(request.call) === -1) throw new HttpError(400, 'bad_call');
@@ -177,4 +182,4 @@ function createSender(options) {
   };
 }
 
-module.exports = { createRelay: createRelay, createSender: createSender, PROVIDERS: PROVIDERS, AZURE_ENDPOINT: AZURE_ENDPOINT, API_VERSION: API_VERSION, TIMEOUT_MS: TIMEOUT_MS, REPLY_LIMIT: REPLY_LIMIT };
+module.exports = { BODIES: BODIES, createRelay: createRelay, createSender: createSender, PROVIDERS: PROVIDERS, AZURE_ENDPOINT: AZURE_ENDPOINT, API_VERSION: API_VERSION, TIMEOUT_MS: TIMEOUT_MS, REPLY_LIMIT: REPLY_LIMIT };

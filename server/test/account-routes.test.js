@@ -209,6 +209,16 @@ test('deleting the account needs its name typed, and takes every draft, version,
   } finally { await s.running.close(); }
 });
 
+test('deleting the account takes only `confirm`: anything else is 400 confirm_required, and the account stays', async function () {
+  var s = await h.server();
+  try {
+    var bo = (await h.twoPeople(s)).bo;
+    var res = await call(s, 'DELETE', '/api/account', { confirm: 'Writer', everything: true }, { cookie: bo });
+    assert.deepEqual([res.status, res.json], [400, { error: 'confirm_required' }]);
+    assert.equal((await call(s, 'GET', '/api/me', undefined, { cookie: bo })).status, 200);
+  } finally { await s.running.close(); }
+});
+
 test('the last admin can\'t delete their account; once there is another admin, they can', async function () {
   var s = await h.server();
   try {

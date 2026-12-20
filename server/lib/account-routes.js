@@ -13,11 +13,15 @@
 //   GET    /api/account/export             -> every draft and version, one JSON download
 //   GET    /api/invitations                (admin) -> { invitations }   never a token
 //   DELETE /api/invitations/invitation?id= (admin) -> { revoked: true }; 409 invitation_used
+//
+// Deleting the account reads only `confirm`: a body with anything else is 400 confirm_required, the
+// route's own (stream #186, owner decision Q2).
 var http = require('./http.js');
 var publicUser = require('./auth-routes.js').publicUser;
 
 var HttpError = http.HttpError;
 var BODY_LIMIT = 1024;
+var BODIES = { deleteAccount: { optional: ['confirm'] } };
 
 function exportName(now) {
   return 'write_on-export-' + new Date(now).toISOString().slice(0, 10) + '.json';
@@ -60,7 +64,8 @@ function accountRoutes(options) {
       },
       DELETE: async function (req) {
         var user = signedIn(req);
-        var done = account.deleteAccount(user, await http.readJson(req, BODY_LIMIT));
+        var request = http.fields(await http.readJson(req, BODY_LIMIT), BODIES.deleteAccount, 'confirm_required');
+        var done = account.deleteAccount(user, request);
         return { json: done, cookie: sessions.end(req) };
       }
     },
@@ -89,4 +94,4 @@ function accountRoutes(options) {
   };
 }
 
-module.exports = { accountRoutes: accountRoutes };
+module.exports = { accountRoutes: accountRoutes, BODIES: BODIES };

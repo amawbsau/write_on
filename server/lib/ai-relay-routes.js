@@ -7,7 +7,7 @@
 //
 //   POST /api/ai/relay  { provider, call: 'generate' | 'models', model?, body? }
 //     -> { ok, status, text }
-//     400 bad_provider | bad_call | bad_model | bad_body, 409 no_key, 413 too_large,
+//     400 bad_relay (a field but these) | bad_provider | bad_call | bad_model | bad_body | bad_endpoint | bad_version, 409 no_key, 413 too_large,
 //     429 too_many_requests, 502 provider_unreachable | reply_too_large, 504 provider_timeout
 var http = require('./http.js');
 

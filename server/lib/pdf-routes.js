@@ -10,7 +10,7 @@
 //   POST /api/pdf  { tex } | { zip }  -> 200 application/pdf, attachment "draft.pdf"
 //     `zip` is the page's LaTeX export as a zip (the .tex and images/), in base64; the worker
 //     reads it inside its walls (zip.js).
-//     400 bad_tex | bad_zip { reason? }, 401 not_signed_in, 413 too_large, 422 latex_failed { lines: [{ line, message }] }
+//     400 bad_tex (also a field but these two) | bad_zip { reason? }, 401 not_signed_in, 413 too_large, 422 latex_failed { lines: [{ line, message }] }
 //     | pdf_too_large, 429 too_many_requests, 503 busy (Retry-After) | pdf_unavailable, 504 compile_timeout
 var http = require('node:http');
 var httpLib = require('./http.js');
