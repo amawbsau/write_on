@@ -15080,12 +15080,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
-  // A word: letters (Latin, accented included), digits and apostrophes, straight or curly,
-  // joined by hyphens or underscores.
-  var WORD = /[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g;
-  // Where one sentence ends and the next starts: . ! or ? then space, before a capital, a digit,
-  // a quote or a bracket.
-  var SENTENCE_BREAK = /(?<=[.!?])\s+(?=[A-Z0-9"'\u201C\u2018(])/g;
+  // A word: letters, numbers and marks in any script, and apostrophes, straight or curly, joined
+  // by hyphens or underscores (owner decision Q4, ADR 0034). A script written without spaces is
+  // one word to each run between punctuation.
+  var WORD = /[\p{L}\p{N}\p{M}'\u2019]+(?:[-_][\p{L}\p{N}\p{M}'\u2019]+)*/gu;
+  // Where one sentence ends and the next starts: . ! or ? then space, before a capital or a digit
+  // in any script, a quote or a bracket.
+  var SENTENCE_BREAK = /(?<=[.!?])\s+(?=[\p{Lu}\p{Lt}\p{Nd}"'\u201C\u2018(])/gu;
   var WORDS_READ_PER_MINUTE = 225;
 
   function text(value) {
