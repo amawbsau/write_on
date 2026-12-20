@@ -70,11 +70,11 @@ test('the line sits just above the active tab\'s Send, and follows the tab', asy
   try {
     byId(ctx, 'publishModalBtn').click();
     var line = byId(ctx, 'publishPreflight');
-    var ghostFoot = byId(ctx, 'pubPanelGhost').querySelector('.wo-modal-foot');
-    assert.ok(byId(ctx, 'pubPanelGhost').contains(line));
+    var ghostFoot = byId(ctx, 'pubPanelBlog').querySelector('.wo-modal-foot');
+    assert.ok(byId(ctx, 'pubPanelBlog').contains(line));
     assert.equal(line.parentElement, ghostFoot.parentElement, 'in the foot that stays in view');
     assert.ok(before(line, ghostFoot));
-    assert.ok(ghostFoot.contains(byId(ctx, 'sendGhostBtn')));
+    assert.ok(ghostFoot.contains(byId(ctx, 'sendBlogBtn')));
 
     byId(ctx, 'pubTabLinkedin').click();
     var liFoot = byId(ctx, 'pubPanelLinkedin').querySelector('.wo-modal-foot');
@@ -82,8 +82,8 @@ test('the line sits just above the active tab\'s Send, and follows the tab', asy
     assert.ok(before(line, liFoot));
     assert.equal(shown(ctx, 'publishPreflight'), true);
 
-    byId(ctx, 'pubTabGhost').click();
-    assert.ok(byId(ctx, 'pubPanelGhost').contains(line));
+    byId(ctx, 'pubTabBlog').click();
+    assert.ok(byId(ctx, 'pubPanelBlog').contains(line));
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -93,9 +93,9 @@ test('the tabs and the post\'s details come first; the connection and the CORS h
   var ctx = open(OPEN);
   try {
     byId(ctx, 'publishModalBtn').click();
-    assert.ok(before(byId(ctx, 'pubTabGhost'), byId(ctx, 'ghostTitleInput')));
-    assert.ok(before(byId(ctx, 'ghostFeatureImageSelect'), byId(ctx, 'ghostSiteUrlInput')), 'details before the connection');
-    assert.ok(before(byId(ctx, 'ghostApiKeyInput'), byId(ctx, 'ghostCorsDetails')));
+    assert.ok(before(byId(ctx, 'pubTabBlog'), byId(ctx, 'blogTitleInput')));
+    assert.ok(before(byId(ctx, 'blogFeatureImageSelect'), byId(ctx, 'blogSiteUrlInput')), 'details before the connection');
+    assert.ok(before(byId(ctx, 'blogApiKeyInput'), byId(ctx, 'blogCorsDetails')));
     assert.ok(before(byId(ctx, 'publishPreviews'), byId(ctx, 'publishPreflight')), 'the line is no longer at the top');
   } finally {
     await appDom.closeApp(ctx.dom);
@@ -108,20 +108,20 @@ test('Publish Studio\'s words are in sentence case and its draft option comes fi
     byId(ctx, 'publishModalBtn').click();
     assert.equal(byId(ctx, 'publishHeading').nextElementSibling.textContent,
       'Sends the text as it will print, with its images. Ghosted words and Overflow stay here.');
-    assert.equal(labelOf(ctx, 'ghostTitleInput'), 'Post title');
-    assert.equal(labelOf(ctx, 'ghostStatusSelect'), 'Publish as');
-    assert.equal(labelOf(ctx, 'ghostTagsInput'), 'Tags');
-    assert.equal(labelOf(ctx, 'ghostSlugInput'), 'Web address (slug)');
-    assert.equal(labelOf(ctx, 'ghostExcerptInput'), 'Excerpt');
-    assert.equal(labelOf(ctx, 'ghostApiKeyInput'), 'Admin API key');
-    assert.equal(labelOf(ctx, 'ghostFeatureImageSelect'), 'Feature image');
-    assert.equal(byId(ctx, 'testGhostBtn').textContent, 'Test connection');
+    assert.equal(labelOf(ctx, 'blogTitleInput'), 'Post title');
+    assert.equal(labelOf(ctx, 'blogStatusSelect'), 'Publish as');
+    assert.equal(labelOf(ctx, 'blogTagsInput'), 'Tags');
+    assert.equal(labelOf(ctx, 'blogSlugInput'), 'Web address (slug)');
+    assert.equal(labelOf(ctx, 'blogExcerptInput'), 'Excerpt');
+    assert.equal(labelOf(ctx, 'blogApiKeyInput'), 'Admin API key');
+    assert.equal(labelOf(ctx, 'blogFeatureImageSelect'), 'Feature image');
+    assert.equal(byId(ctx, 'testBlogBtn').textContent, 'Test connection');
     assert.equal(byId(ctx, 'pubTabLinkedin').textContent, 'LinkedIn post');
-    var options = Array.prototype.map.call(ctx.doc.querySelectorAll('#ghostStatusSelect option'), function (o) {
+    var options = Array.prototype.map.call(ctx.doc.querySelectorAll('#blogStatusSelect option'), function (o) {
       return [o.value, o.textContent];
     });
     assert.deepEqual(options, [['draft', 'Draft on your blog'], ['published', 'Publish now']]);
-    assert.equal(byId(ctx, 'ghostStatusSelect').value, 'draft');
+    assert.equal(byId(ctx, 'blogStatusSelect').value, 'draft');
     var model = byId(ctx, 'settingModel').placeholder;
     assert.equal(model, 'Or type a model’s exact id');
     assert.doesNotMatch(model, /claude|gpt|gemini|\d/i, 'names no model id');
@@ -139,16 +139,16 @@ var CORS_LINK = 'Ghost refuses this page? How to allow it';
 test('opened as a file, the CORS help waits behind a link; the proxy URL sits with the connection (DR5b)', async function () {
   var ctx = openAt('file:///C:/Users/someone/Downloads/write_on.html');
   try {
-    ctx.App.openPublishModal('ghost');
-    var help = byId(ctx, 'ghostCorsDetails');
-    assert.equal(shown(ctx, 'ghostCorsDetails'), true);
+    ctx.App.openPublishModal('blog');
+    var help = byId(ctx, 'blogCorsDetails');
+    assert.equal(shown(ctx, 'blogCorsDetails'), true);
     assert.equal(help.open, false, 'folded until asked');
     assert.equal(help.querySelector('summary').textContent, CORS_LINK);
-    assert.ok(byId(ctx, 'pubPanelGhost').contains(help));
-    assert.match(byId(ctx, 'ghostCorsSnippetCode').textContent, /header Origin null/);
-    assert.equal(shown(ctx, 'ghostProxyUrlRow'), true);
-    assert.equal(help.contains(byId(ctx, 'ghostProxyUrlInput')), false, 'the proxy URL is a setting, not help');
-    assert.equal(labelOf(ctx, 'ghostProxyUrlInput'), 'CORS proxy URL (optional)');
+    assert.ok(byId(ctx, 'pubPanelBlog').contains(help));
+    assert.match(byId(ctx, 'blogCorsSnippetCode').textContent, /header Origin null/);
+    assert.equal(shown(ctx, 'blogProxyUrlRow'), true);
+    assert.equal(help.contains(byId(ctx, 'blogProxyUrlInput')), false, 'the proxy URL is a setting, not help');
+    assert.equal(labelOf(ctx, 'blogProxyUrlInput'), 'CORS proxy URL (optional)');
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -157,9 +157,9 @@ test('opened as a file, the CORS help waits behind a link; the proxy URL sits wi
 test('served over http(s), the CORS help is hidden and the proxy URL still reachable (DR5b)', async function () {
   var ctx = openAt('http://localhost:8765/write_on.html');
   try {
-    ctx.App.openPublishModal('ghost');
-    assert.equal(shown(ctx, 'ghostCorsDetails'), false);
-    assert.equal(shown(ctx, 'ghostProxyUrlRow'), true);
+    ctx.App.openPublishModal('blog');
+    assert.equal(shown(ctx, 'blogCorsDetails'), false);
+    assert.equal(shown(ctx, 'blogProxyUrlRow'), true);
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -173,9 +173,9 @@ test('in the desktop app and the iPad Scriptable build, where the proxy URL does
   for (var i = 0; i < stubs.length; i++) {
     var ctx = openAt('file:///Applications/Write_On/write_on.html', stubs[i]);
     try {
-      ctx.App.openPublishModal('ghost');
-      assert.equal(shown(ctx, 'ghostCorsDetails'), false);
-      assert.equal(shown(ctx, 'ghostProxyUrlRow'), false);
+      ctx.App.openPublishModal('blog');
+      assert.equal(shown(ctx, 'blogCorsDetails'), false);
+      assert.equal(shown(ctx, 'blogProxyUrlRow'), false);
     } finally {
       await appDom.closeApp(ctx.dom);
     }
@@ -194,9 +194,9 @@ test('on the hosted app (connect-src \'self\'), neither the CORS help nor the pr
   var ctx = openAt('https://write.example/', function (win) { win.fetch = hostedFetch; });
   try {
     await new Promise(function (res) { setTimeout(res, 50); });
-    ctx.App.openPublishModal('ghost');
-    assert.equal(shown(ctx, 'ghostCorsDetails'), false);
-    assert.equal(shown(ctx, 'ghostProxyUrlRow'), false);
+    ctx.App.openPublishModal('blog');
+    assert.equal(shown(ctx, 'blogCorsDetails'), false);
+    assert.equal(shown(ctx, 'blogProxyUrlRow'), false);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

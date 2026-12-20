@@ -91,13 +91,13 @@ test('the chips show only the tags of the drafts on the list shown', async funct
   assert.deepEqual(chipNames(ctx), ['food (1)', 'sea (1)']);
   $(ctx, '[aria-label="Mark as finished: Harbour"]').click();
   assert.deepEqual(chipNames(ctx), ['food (1)'], 'Drafts: no chip for a tag only Finished uses');
-  $(ctx, '#draftsShelves [data-shelf="finished"]').click();
+  $(ctx, '#draftsLists [data-list="finished"]').click();
   assert.deepEqual(chipNames(ctx), ['sea (1)'], 'Finished shows Finished\'s tags');
   $(ctx, '#draftTagChips [aria-label="Filter by tag sea"]').click();
   assert.deepEqual(titles(ctx), ['Harbour']);
-  $(ctx, '#draftsShelves [data-shelf="drafts"]').click();
+  $(ctx, '#draftsLists [data-list="drafts"]').click();
   assert.equal(titles(ctx).length, 2, 'a chip the list doesn\'t show doesn\'t filter it');
-  $(ctx, '#draftsShelves [data-shelf="finished"]').click();
+  $(ctx, '#draftsLists [data-list="finished"]').click();
   assert.equal($(ctx, '#draftTagChips [aria-label="Filter by tag sea"]').getAttribute('aria-pressed'), 'false');
   await appDom.closeApp(ctx.dom);
 });
@@ -119,17 +119,17 @@ test('a chip tap filters and never deletes', async function () {
 test('Drafts, Finished and Recently deleted are one switch under the search; the backup stays at the foot', async function () {
   var ctx = appDom.open();
   seed(ctx);
-  var shelves = $(ctx, '#draftsShelves');
+  var shelves = $(ctx, '#draftsLists');
   assert.equal($(ctx, '#draftsSearchInput').nextElementSibling, shelves, 'the switch sits right under the search');
   assert.equal(shelves.getAttribute('aria-label'), 'Draft lists');
   assert.ok(shelves.classList.contains('wo-segmented'), 'drawn as one segmented switch');
-  var order = Array.prototype.map.call(shelves.querySelectorAll('[data-shelf]'), function (b) { return b.getAttribute('data-shelf'); });
+  var order = Array.prototype.map.call(shelves.querySelectorAll('[data-list]'), function (b) { return b.getAttribute('data-list'); });
   assert.deepEqual(order, ['drafts', 'finished', 'deleted']);
   var sidebar = $(ctx, '#draftsSidebar');
   assert.equal(sidebar.lastElementChild, $(ctx, '#backupDraftsBtn'), 'Back up all drafts at the foot');
   assert.equal($(ctx, '#draftsList').nextElementSibling, $(ctx, '#backupDraftsBtn'), 'the list takes the height above it');
-  shelves.querySelector('[data-shelf="deleted"]').click();
-  assert.equal(shelves.querySelector('[data-shelf="deleted"]').getAttribute('aria-current'), 'true');
+  shelves.querySelector('[data-list="deleted"]').click();
+  assert.equal(shelves.querySelector('[data-list="deleted"]').getAttribute('aria-current'), 'true');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -137,7 +137,7 @@ test('a row\'s actions sit in one wrapper, with an `…` button for touch beside
   var ctx = appDom.open();
   seed(ctx);
   ctx.App.getState().settings.draftFolders = ['Poems'];
-  $(ctx, '#draftsShelves [data-shelf="drafts"]').click();
+  $(ctx, '#draftsLists [data-list="drafts"]').click();
   var row = rowFor(ctx, 'Harbour');
   var acts = row.querySelector('.wo-draft-acts');
   assert.deepEqual(Array.prototype.map.call(acts.children, function (c) { return c.getAttribute('aria-label'); }),
@@ -153,7 +153,7 @@ test('every row action through `…`: folder, tags, finished, move back, delete 
   var ctx = appDom.open();
   var d = seed(ctx);
   ctx.App.getState().settings.draftFolders = ['Poems'];
-  $(ctx, '#draftsShelves [data-shelf="drafts"]').click();
+  $(ctx, '#draftsLists [data-list="drafts"]').click();
   more(ctx, 'Harbour').click();
   assert.equal(more(ctx, 'Harbour').getAttribute('aria-expanded'), 'true');
   assert.equal(menu(ctx).getAttribute('role'), 'menu');
@@ -185,13 +185,13 @@ test('every row action through `…`: folder, tags, finished, move back, delete 
   more(ctx, 'Harbour').click();
   menuItem(ctx, 'Mark as finished').click();
   assert.equal(d.harbour.meta.finished, true);
-  $(ctx, '#draftsShelves [data-shelf="finished"]').click();
+  $(ctx, '#draftsLists [data-list="finished"]').click();
   more(ctx, 'Harbour').click();
   assert.deepEqual(menuLabels(ctx), ['Folder ▸', 'Tags…', 'Move back', 'Delete'], 'Finished: Move back in place of Mark as finished');
   menuItem(ctx, 'Move back').click();
   assert.ok(!d.harbour.meta.finished, 'moved back to Drafts');
 
-  $(ctx, '#draftsShelves [data-shelf="drafts"]').click();
+  $(ctx, '#draftsLists [data-list="drafts"]').click();
   more(ctx, 'Recipes').click();
   menuItem(ctx, 'Delete').click();
   assert.ok(d.recipes.meta.deletedAt, 'Delete moves it to Recently deleted');

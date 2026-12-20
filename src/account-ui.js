@@ -225,7 +225,7 @@
         if (row.canRevoke) {
           var revoke = document.createElement('button');
           revoke.type = 'button';
-          revoke.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+          revoke.className = 'wo-btn wo-btn-plain wo-btn-xs';
           revoke.textContent = 'Revoke';
           revoke.setAttribute('data-revoke', row.id);
           revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
@@ -295,7 +295,7 @@
         if (row.canRemove) {
           var remove = document.createElement('button');
           remove.type = 'button';
-          remove.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+          remove.className = 'wo-btn wo-btn-plain wo-btn-xs';
           remove.textContent = 'Remove';
           remove.setAttribute('data-remove-passkey', row.id);
           remove.setAttribute('aria-label', 'Remove: ' + row.label + ', ' + row.detail);

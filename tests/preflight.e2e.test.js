@@ -150,7 +150,7 @@ test('Publish Studio lists the open items above Send; Publish anyway puts the li
     assert.equal(byId(ctx, 'publishPreflightHeading').textContent, 'Before you publish');
     assert.equal(byId(ctx, 'publishPreflightSummary').textContent, '4 things still open');
     assert.deepEqual(lines(ctx, 'publishPreflightList'), LISTED);
-    assert.equal(byId(ctx, 'sendGhostBtn').disabled, false, 'sending is still there');
+    assert.equal(byId(ctx, 'sendBlogBtn').disabled, false, 'sending is still there');
 
     byId(ctx, 'publishPreflightGoBtn').click();
     assert.equal(shown(ctx, 'publishPreflight'), false);

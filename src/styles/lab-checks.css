@@ -271,7 +271,7 @@
   color: var(--wo-ink);
 }
 
-.wo-preflight-item .wo-btn-ghost {
+.wo-preflight-item .wo-btn-plain {
   flex: 0 0 auto;
   color: var(--wo-ink);
 }

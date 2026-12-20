@@ -2070,7 +2070,7 @@
       var item = document.createElement('li');
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
       btn.textContent = h.label;
       btn.title = 'Show paragraph ' + h.number;
       btn.addEventListener('click', function () {
@@ -5435,7 +5435,7 @@
     if (el('altTabWord')) el('altTabWord').classList.toggle('is-active', activeTab === 'word');
     if (el('altTabSentence')) el('altTabSentence').classList.toggle('is-active', activeTab === 'sentence');
     if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
-    showOneVersion(target, ctx, options);
+    showOneTake(target, ctx, options);
     if (state.altSentenceOffer) return;
     var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
@@ -5579,13 +5579,13 @@
    * One take so far (slice U11a, 1A): a paragraph with one take, or the Sentence tab opened on a
    * word, shows the text once and offers "Write another take"; nothing is added until then.
    */
-  function showOneVersion(target, ctx, options) {
+  function showOneTake(target, ctx, options) {
     var offer = Boolean(state.altSentenceOffer);
     var single = offer || (target.mode === 'block' && options.length < 2);
     var pop = el('altPopover');
-    pop.classList.toggle('is-one-version', single);
+    pop.classList.toggle('is-one-take', single);
     pop.classList.toggle('is-offer', offer);
-    el('altOneVersion').classList.toggle('wo-hidden', !single);
+    el('altOneTake').classList.toggle('wo-hidden', !single);
     el('altReadKey').classList.toggle('wo-hidden', target.mode !== 'block' || single);
     el('altParaHint').classList.add('wo-hidden');
     if (!offer) return;
@@ -6824,7 +6824,7 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     // Quiet words in the card's size, no box; by touch a 44 px target that isn't drawn (U11c).
-    btn.className = 'wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs';
+    btn.className = 'wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs';
     btn.textContent = label;
     btn.addEventListener('click', onClick);
     return btn;
@@ -7385,7 +7385,7 @@
    * size with no box, and by touch a 44 px target that isn't drawn.
    */
   function cardButton(label, onClick) {
-    return labButton(label, 'wo-btn-ghost wo-btn-quiet', onClick);
+    return labButton(label, 'wo-btn-plain wo-btn-quiet', onClick);
   }
 
   /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
@@ -7523,7 +7523,7 @@
     holder.innerHTML = '';
     list.forEach(function (words) {
       var item = document.createElement('li');
-      var btn = labButton('✓ ' + words, 'wo-btn-ghost wo-backed-claim', function () {
+      var btn = labButton('✓ ' + words, 'wo-btn-plain wo-backed-claim', function () {
         setBackedClaims(activeDoc(), Claims.withoutBacked(activeDoc().meta.backedClaims, words));
       });
       btn.title = 'Untick: ask about this claim again';
@@ -7647,7 +7647,7 @@
     li.className = 'wo-shelf-item';
     var span = document.createElement('span');
     span.textContent = text;
-    var add = ideaButton('Add as a take', 'wo-btn-ghost wo-btn-xs', function () {
+    var add = ideaButton('Add as a take', 'wo-btn-plain wo-btn-xs', function () {
       addTake(text);
       aiTakes.takes = aiTakes.takes.filter(function (t) { return t !== text; });
       renderWorkshop();
@@ -8079,7 +8079,7 @@
     el('labClearWritingToggle').addEventListener('change', function () {
       onChecksSwitched(el('labClearWritingToggle').checked);
     });
-    ['ghostTitleInput', 'ghostExcerptInput'].forEach(function (id) {
+    ['blogTitleInput', 'blogExcerptInput'].forEach(function (id) {
       el(id).addEventListener('input', renderChannelPreviews);
     });
     wireIdeas();
@@ -8239,7 +8239,7 @@
     ideaCell(tr, PromptCards.ratingLabel(r.specific), r.specific);
     var use = ideaCell(tr, r.showing ? 'Showing' : '');
     if (!r.showing) {
-      var btn = ideaButton('Use', 'wo-btn-ghost wo-btn-xs', function () { useTake(i); });
+      var btn = ideaButton('Use', 'wo-btn-plain wo-btn-xs', function () { useTake(i); });
       btn.setAttribute('aria-label', 'Use take ' + (i + 1) + ' as the heading');
       use.appendChild(btn);
     }
@@ -8321,7 +8321,7 @@
       texts[i] = ta.value;
       update();
     });
-    var keep = ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () {
+    var keep = ideaButton('Keep in Overflow', 'wo-btn-plain wo-btn-xs', function () {
       if (ta.value.trim()) keepInOverflow(ta.value.trim(), 'Kept the ' + limit + '-word version in Overflow');
     });
     update();
@@ -8374,7 +8374,7 @@
       text: function (e) { return e.text; },
       line: function (e) { return e.note; },
       more: function (e) {
-        return ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
+        return ideaButton('Keep in Overflow', 'wo-btn-plain wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
       }
     },
     // The problem log (issue #147, TS3, P1; src/problem-log.js): shown ranked, how often × how painful × fit.
@@ -8393,7 +8393,7 @@
       line: ProblemLog.line,
       order: function (list) { return ProblemLog.ranked(list); },
       more: function (e, index) {
-        var btn = ideaButton('Heard again', 'wo-btn-ghost wo-btn-xs', function () {
+        var btn = ideaButton('Heard again', 'wo-btn-plain wo-btn-xs', function () {
           setShelf('problems', ProblemLog.heardAgain(state.settings.problemLog, index));
         });
         btn.setAttribute('aria-label', 'Heard “' + e.text + '” again');
@@ -8445,12 +8445,12 @@
     if (shelf.line(entry)) li.appendChild(handText('p', 'wo-shelf-line', shelf.line(entry)));
     var acts = document.createElement('div');
     acts.className = 'wo-shelf-actions';
-    var edit = ideaButton('Edit', 'wo-btn-ghost wo-btn-xs', function () {
+    var edit = ideaButton('Edit', 'wo-btn-plain wo-btn-xs', function () {
       shelfForm(name, index);
       el(shelf.first).focus();
     });
     edit.setAttribute('aria-label', 'Edit “' + shelf.text(entry) + '”');
-    var del = ideaButton('Delete', 'wo-btn-ghost wo-btn-xs', function () {
+    var del = ideaButton('Delete', 'wo-btn-plain wo-btn-xs', function () {
       shelfForm(name, -1);
       setShelf(name, Shelves.withoutEntry(state.settings[shelf.setting], index));
     });
@@ -8663,7 +8663,7 @@
   }
 
   function rungButton(label, aria, onClick) {
-    var btn = ideaButton(label, 'wo-btn-ghost wo-btn-xs', onClick);
+    var btn = ideaButton(label, 'wo-btn-plain wo-btn-xs', onClick);
     btn.setAttribute('aria-label', aria);
     return btn;
   }
@@ -9034,7 +9034,7 @@
     });
     var clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+    clearBtn.className = 'wo-btn wo-btn-plain wo-btn-xs';
     clearBtn.textContent = 'Clear';
     clearBtn.addEventListener('click', function () {
       state.trimProposals = [];
@@ -9080,7 +9080,7 @@
 
       var dis = document.createElement('button');
       dis.type = 'button';
-      dis.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      dis.className = 'wo-btn wo-btn-plain wo-btn-xs';
       dis.textContent = 'Dismiss';
       dis.addEventListener('click', function () {
         state.trimProposals = state.trimProposals.filter(function (x) {
@@ -9782,7 +9782,7 @@
     box.innerHTML = '';
     box.className = 'wo-hand-ink wo-pen-' + state.settings.reviewPen;
     if (!wanted || state.handInkHidden) {
-      if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-ghost wo-hand-show', showHandInk));
+      if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-plain wo-hand-show', showHandInk));
       box.classList.toggle('wo-hidden', !wanted);
       return;
     }
@@ -10675,7 +10675,7 @@
       text.textContent = Preflight.describe(item, ids);
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
       btn.textContent = 'Show me';
       btn.addEventListener('click', function () {
         closeAccessibleModal(modalId);
@@ -10723,8 +10723,8 @@
     list.innerHTML = '';
     if (!on) return;
     var result = ChannelPreview.previews({
-      title: el('ghostTitleInput').value.trim() || doc.title,
-      excerpt: el('ghostExcerptInput').value,
+      title: el('blogTitleInput').value.trim() || doc.title,
+      excerpt: el('blogExcerptInput').value,
       linkedin: el('liCommentaryTextarea').value,
       opening: ChannelPreview.opening(bodyParagraphs(doc)),
       brief: Brief.forChecks(doc.meta)
@@ -12860,7 +12860,7 @@
       item.appendChild(field.wrap);
     });
     item.appendChild(questionList([]));
-    var remove = labButton('Remove', 'wo-btn-ghost wo-plan-remove', function () {
+    var remove = labButton('Remove', 'wo-btn-plain wo-plan-remove', function () {
       setPlanCards(Experiments.remove(plan.cards, card.id));
       renderPlan();
     });
@@ -12928,7 +12928,7 @@
     said.className = 'wo-plan-missed';
     said.textContent = Readers.missedText(row);
     li.appendChild(said);
-    var ask = labButton('Read as them', 'wo-btn-ghost wo-plan-read-as', function () { askAiReaderAs(row); });
+    var ask = labButton('Read as them', 'wo-btn-plain wo-plan-read-as', function () { askAiReaderAs(row); });
     ask.title = 'Ask your AI provider (Settings, AI) to read this draft as ' + Readers.personaLabel(row) + '. Sent only now.';
     li.appendChild(document.createTextNode(' '));
     li.appendChild(ask);
@@ -12957,7 +12957,7 @@
     range.textContent = 'Pad ' + n + (text ? ' = ' + text : ': no parts yet');
     li.appendChild(range);
     li.appendChild(questionList(Estimates.questions(pad.estimate)));
-    li.appendChild(labButton('Show me', 'wo-btn-ghost', function () {
+    li.appendChild(labButton('Show me', 'wo-btn-plain', function () {
       focusBlock(pad.blockId);
       focusAndPulseBlock(pad.blockId);
     }));
@@ -13090,7 +13090,7 @@
     name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + DraftLists.title(d.title);
     li.appendChild(name);
     li.appendChild(document.createTextNode(' '));
-    li.appendChild(labButton('Open', 'wo-btn-ghost', function () { switchDraft(d.id); }));
+    li.appendChild(labButton('Open', 'wo-btn-plain', function () { switchDraft(d.id); }));
     return li;
   }
 
@@ -13102,7 +13102,7 @@
     li.appendChild(said);
     f.places.forEach(function (pl) {
       li.appendChild(document.createTextNode(' '));
-      var btn = labButton(Channels.channelOf(pl.channel).label, 'wo-btn-ghost wo-channels-place', function () { showSiblingPlace(pl); });
+      var btn = labButton(Channels.channelOf(pl.channel).label, 'wo-btn-plain wo-channels-place', function () { showSiblingPlace(pl); });
       btn.title = 'Show “' + pl.words + '”';
       li.appendChild(btn);
     });
@@ -13601,10 +13601,10 @@
   }
 
   // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
-  var PUBLISH_TABS = { ghost: ['pubTabGhost', 'pubPanelGhost'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
+  var PUBLISH_TABS = { blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
 
   function switchPublishTab(tab) {
-    var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'ghost';
+    var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'blog';
     Object.keys(PUBLISH_TABS).forEach(function (each) {
       var ids = PUBLISH_TABS[each];
       if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
@@ -13910,26 +13910,26 @@
 
   /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
   function blogName() {
-    return Publish.ghostBlogName(el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value : '');
+    return Publish.ghostBlogName(el('blogSiteUrlInput') ? el('blogSiteUrlInput').value : '');
   }
 
   /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
   function refreshBlogLabels() {
     var name = blogName();
-    var tab = el('pubTabGhost');
+    var tab = el('pubTabBlog');
     if (tab) tab.textContent = (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)';
-    var send = el('sendGhostBtn');
+    var send = el('sendBlogBtn');
     if (send && !send.disabled) send.textContent = 'Send to ' + name;
-    var draft = el('ghostStatusSelect') ? el('ghostStatusSelect').querySelector('option[value="draft"]') : null;
+    var draft = el('blogStatusSelect') ? el('blogStatusSelect').querySelector('option[value="draft"]') : null;
     if (draft) draft.textContent = 'Draft on ' + name;
   }
 
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
-      siteUrl: el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value.trim() : '',
-      adminApiKey: el('ghostApiKeyInput') ? el('ghostApiKeyInput').value.trim() : '',
-      proxyUrl: el('ghostProxyUrlInput') ? el('ghostProxyUrlInput').value.trim() : '',
-      defaultStatus: el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'
+      siteUrl: el('blogSiteUrlInput') ? el('blogSiteUrlInput').value.trim() : '',
+      adminApiKey: el('blogApiKeyInput') ? el('blogApiKeyInput').value.trim() : '',
+      proxyUrl: el('blogProxyUrlInput') ? el('blogProxyUrlInput').value.trim() : '',
+      defaultStatus: el('blogStatusSelect') ? el('blogStatusSelect').value : 'draft'
     });
     state.settings.linkedin = Object.assign({}, state.settings.linkedin, {
       clientId: el('liClientIdInput') ? el('liClientIdInput').value.trim() : '',
@@ -13943,7 +13943,7 @@
 
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
   function blogHelpPlaces() {
-    return Publish.ghostHelpPlaces({
+    return Publish.blogHelpPlaces({
       protocol: location.protocol,
       electron: Boolean(window.electronAPI),
       scriptable: Boolean(window.scriptableAPI),
@@ -13953,9 +13953,9 @@
 
   function showBlogHelp() {
     var places = blogHelpPlaces();
-    el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
-    el('ghostCorsDetails').open = false;
-    el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+    el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
+    el('blogCorsDetails').open = false;
+    el('blogProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
   }
 
   function openPublishModal(defaultTab) {
@@ -13965,28 +13965,28 @@
 
     var gCfg = state.settings.ghost || {};
     var gp = doc.meta.ghostPost || {};
-    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').value = gCfg.siteUrl || '';
+    if (el('blogSiteUrlInput')) el('blogSiteUrlInput').value = gCfg.siteUrl || '';
     refreshBlogLabels();
-    if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = gCfg.adminApiKey || '';
-    if (el('ghostProxyUrlInput')) el('ghostProxyUrlInput').value = gCfg.proxyUrl || '';
-    if (el('ghostTitleInput')) el('ghostTitleInput').value = doc.title || 'Untitled';
-    if (el('ghostStatusSelect')) el('ghostStatusSelect').value = gp.status || gCfg.defaultStatus || 'draft';
-    if (el('ghostTagsInput')) el('ghostTagsInput').value = gp.tagsCsv || '';
-    if (el('ghostSlugInput')) el('ghostSlugInput').value = gp.slug || '';
-    if (el('ghostExcerptInput')) el('ghostExcerptInput').value = gp.excerpt || '';
-    populatePublishImageSelect(el('ghostFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
-    if (el('ghostUpdateExistingRow')) {
+    if (el('blogApiKeyInput')) el('blogApiKeyInput').value = gCfg.adminApiKey || '';
+    if (el('blogProxyUrlInput')) el('blogProxyUrlInput').value = gCfg.proxyUrl || '';
+    if (el('blogTitleInput')) el('blogTitleInput').value = doc.title || 'Untitled';
+    if (el('blogStatusSelect')) el('blogStatusSelect').value = gp.status || gCfg.defaultStatus || 'draft';
+    if (el('blogTagsInput')) el('blogTagsInput').value = gp.tagsCsv || '';
+    if (el('blogSlugInput')) el('blogSlugInput').value = gp.slug || '';
+    if (el('blogExcerptInput')) el('blogExcerptInput').value = gp.excerpt || '';
+    populatePublishImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
+    if (el('blogUpdateExistingRow')) {
       var hasExisting = Boolean(gp && gp.id);
-      el('ghostUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
-      if (el('ghostUpdateExistingCheck')) el('ghostUpdateExistingCheck').checked = hasExisting;
+      el('blogUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
+      if (el('blogUpdateExistingCheck')) el('blogUpdateExistingCheck').checked = hasExisting;
     }
-    if (el('ghostCorsSnippetCode') && Publish.getGhostCorsConfigSnippet) {
+    if (el('blogCorsSnippetCode') && Publish.getGhostCorsConfigSnippet) {
       var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
-      el('ghostCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
+      el('blogCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
     }
     showBlogHelp();
-    if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
-    if (el('ghostPublishResult')) el('ghostPublishResult').classList.add('wo-hidden');
+    if (el('blogConnStatus')) el('blogConnStatus').textContent = '';
+    if (el('blogPublishResult')) el('blogPublishResult').classList.add('wo-hidden');
 
     var liCfg = state.settings.linkedin || {};
     if (el('liClientIdInput')) el('liClientIdInput').value = liCfg.clientId || '';
@@ -14006,7 +14006,7 @@
 
     renderPublishPreflight(doc);
     openPagePanel();
-    switchPublishTab(defaultTab === 'page' && !Pages.available(account) ? 'ghost' : defaultTab);
+    switchPublishTab(defaultTab === 'page' && !Pages.available(account) ? 'blog' : defaultTab);
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
 
@@ -14015,32 +14015,32 @@
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
     var o = overrides || {};
-    if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('ghostSiteUrlInput')) el('ghostSiteUrlInput').focus();
+    if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('blogSiteUrlInput')) el('blogSiteUrlInput').focus();
     var gp = doc.meta.ghostPost || {};
     var useExisting =
       o.updateExisting !== undefined
         ? Boolean(o.updateExisting)
-        : Boolean(gp.id && gp.updatedAt && el('ghostUpdateExistingCheck') && el('ghostUpdateExistingCheck').checked);
+        : Boolean(gp.id && gp.updatedAt && el('blogUpdateExistingCheck') && el('blogUpdateExistingCheck').checked);
 
-    var tagsCsv = o.tagsCsv !== undefined ? o.tagsCsv : (el('ghostTagsInput') ? el('ghostTagsInput').value.trim() : '');
-    var slug = o.slug !== undefined ? o.slug : (el('ghostSlugInput') ? el('ghostSlugInput').value.trim() : '');
-    var excerpt = o.excerpt !== undefined ? o.excerpt : (el('ghostExcerptInput') ? el('ghostExcerptInput').value.trim() : '');
+    var tagsCsv = o.tagsCsv !== undefined ? o.tagsCsv : (el('blogTagsInput') ? el('blogTagsInput').value.trim() : '');
+    var slug = o.slug !== undefined ? o.slug : (el('blogSlugInput') ? el('blogSlugInput').value.trim() : '');
+    var excerpt = o.excerpt !== undefined ? o.excerpt : (el('blogExcerptInput') ? el('blogExcerptInput').value.trim() : '');
 
-    var res = await Publish.publishToGhost(
+    var res = await Publish.publishToBlog(
       {
         doc: doc,
         siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
         adminApiKey: o.adminApiKey || state.settings.ghost.adminApiKey,
         proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl,
-        title: o.title || (el('ghostTitleInput') ? el('ghostTitleInput').value.trim() : doc.title),
-        status: o.status || (el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'),
+        title: o.title || (el('blogTitleInput') ? el('blogTitleInput').value.trim() : doc.title),
+        status: o.status || (el('blogStatusSelect') ? el('blogStatusSelect').value : 'draft'),
         tagsCsv: tagsCsv,
         slug: slug,
         excerpt: excerpt,
         featureImageRef:
           o.featureImageRef !== undefined
             ? o.featureImageRef
-            : (el('ghostFeatureImageSelect') ? el('ghostFeatureImageSelect').value : doc.meta.featureImageRef),
+            : (el('blogFeatureImageSelect') ? el('blogFeatureImageSelect').value : doc.meta.featureImageRef),
         existingPostId: useExisting ? gp.id : '',
         updatedAt: useExisting ? gp.updatedAt : ''
       },
@@ -14329,57 +14329,57 @@
         closeAccessibleModal('publishModal');
       });
     }
-    if (el('pubTabGhost')) {
-      el('pubTabGhost').addEventListener('click', function () { switchPublishTab('ghost'); });
+    if (el('pubTabBlog')) {
+      el('pubTabBlog').addEventListener('click', function () { switchPublishTab('blog'); });
     }
     if (el('pubTabLinkedin')) {
       el('pubTabLinkedin').addEventListener('click', function () { switchPublishTab('linkedin'); });
     }
     wirePagePanel();
-    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').addEventListener('input', refreshBlogLabels);
-    ['ghostSiteUrlInput', 'ghostApiKeyInput', 'ghostProxyUrlInput', 'ghostStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
+    if (el('blogSiteUrlInput')) el('blogSiteUrlInput').addEventListener('input', refreshBlogLabels);
+    ['blogSiteUrlInput', 'blogApiKeyInput', 'blogProxyUrlInput', 'blogStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
       var node = el(id);
       if (node) {
         node.addEventListener('change', readPublishFieldsToSettings);
       }
     });
-    if (el('testGhostBtn')) {
-      el('testGhostBtn').addEventListener('click', async function () {
+    if (el('testBlogBtn')) {
+      el('testBlogBtn').addEventListener('click', async function () {
         readPublishFieldsToSettings();
-        var st = el('ghostConnStatus');
+        var st = el('blogConnStatus');
         st.textContent = 'Connecting…';
         try {
-          var res = await Publish.testGhostConnection(state.settings.ghost);
+          var res = await Publish.testBlogConnection(state.settings.ghost);
           st.textContent = 'Connected to ' + (res.siteTitle || res.url);
         } catch (err) {
           st.textContent = err && err.message ? err.message : 'Ghost test failed';
         }
       });
     }
-    if (el('copyGhostCorsBtn')) {
-      el('copyGhostCorsBtn').addEventListener('click', function () {
-        var code = el('ghostCorsSnippetCode') ? el('ghostCorsSnippetCode').textContent : '';
+    if (el('copyBlogCorsBtn')) {
+      el('copyBlogCorsBtn').addEventListener('click', function () {
+        var code = el('blogCorsSnippetCode') ? el('blogCorsSnippetCode').textContent : '';
         copyToClipboard(code, 'Copied Nginx CORS config');
       });
     }
-    if (el('copyGhostHtmlBtn')) {
-      el('copyGhostHtmlBtn').addEventListener('click', function () {
+    if (el('copyBlogHtmlBtn')) {
+      el('copyBlogHtmlBtn').addEventListener('click', function () {
         var html = Publish.buildGhostPostHtml(activeDoc(), {
-          title: el('ghostTitleInput') ? el('ghostTitleInput').value.trim() : activeDoc().title
+          title: el('blogTitleInput') ? el('blogTitleInput').value.trim() : activeDoc().title
         });
         copyToClipboard(html, 'Copied clean Ghost HTML');
       });
     }
-    if (el('sendGhostBtn')) {
-      el('sendGhostBtn').addEventListener('click', async function () {
-        var btn = el('sendGhostBtn');
+    if (el('sendBlogBtn')) {
+      el('sendBlogBtn').addEventListener('click', async function () {
+        var btn = el('sendBlogBtn');
         var name = blogName();
         btn.disabled = true;
         btn.textContent = 'Sending…';
         try {
           var postedId = state.activeDocId;
           var res = await publishCurrentDraftToBlog();
-          var resBox = el('ghostPublishResult');
+          var resBox = el('blogPublishResult');
           renderPublishResultLink(
             resBox,
             res.status === 'published' ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
@@ -14391,7 +14391,7 @@
           showToast(res.status === 'published' ? 'Published to ' + name : 'Saved Ghost draft');
           if (res.status === 'published') offerFinished(postedId);
         } catch (err) {
-          var errBox = el('ghostPublishResult');
+          var errBox = el('blogPublishResult');
           if (errBox) {
             errBox.textContent = err && err.message ? err.message : 'Ghost publish failed';
             errBox.classList.remove('wo-hidden');
@@ -14606,7 +14606,7 @@
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
-    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
+    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('blog'); });
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
       closeAllPopoversExcept('statsPopover');
@@ -14628,9 +14628,9 @@
     });
     el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
     el('draftsSearchInput').addEventListener('input', draftsUi.renderDraftsList);
-    el('draftsShelves').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-shelf]');
-      if (btn) draftsUi.showList(btn.getAttribute('data-shelf'));
+    el('draftsLists').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-list]');
+      if (btn) draftsUi.showList(btn.getAttribute('data-list'));
     });
     el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
@@ -14784,7 +14784,7 @@
     }
     if (el('publishModalBtn')) {
       el('publishModalBtn').addEventListener('click', function () {
-        openPublishModal('ghost');
+        openPublishModal('blog');
       });
     }
     el('saveStatus').addEventListener('keydown', function (ev) {
@@ -14933,7 +14933,7 @@
     if (el('forgetCredentialsBtn')) el('forgetCredentialsBtn').addEventListener('click', function () {
       Object.assign(state.settings, Settings.withoutCredentials(state.settings));
       if (el('settingApiKey')) el('settingApiKey').value = '';
-      if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = '';
+      if (el('blogApiKeyInput')) el('blogApiKeyInput').value = '';
       if (el('liClientSecretInput')) el('liClientSecretInput').value = '';
       if (el('liAccessTokenInput')) el('liAccessTokenInput').value = '';
       saveSettings();
@@ -15747,7 +15747,7 @@
         else if (action === 'toggle-lab') toggleLabDrawer();
         else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
         else if (action === 'toggle-spine') toggleSpineView();
-        else if (action === 'publish-modal') openPublishModal('ghost');
+        else if (action === 'publish-modal') openPublishModal('blog');
         else if (action === 'format-bold') toggleFormatOnSelection('**');
         else if (action === 'format-italic') toggleFormatOnSelection('*');
       });

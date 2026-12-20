@@ -111,7 +111,7 @@ test('a draft deleted here goes to Recently deleted on the server too; Delete no
   ctx.doc.querySelector('[aria-label="Delete draft Untitled draft"]').click();
   await ctx.App.syncNow();
   assert.equal(typeof server.drafts.S1.meta.deletedAt, 'number', 'the deleted-at date travels');
-  ctx.doc.querySelector('#draftsShelves [data-shelf="deleted"]').click();
+  ctx.doc.querySelector('#draftsLists [data-list="deleted"]').click();
   ctx.doc.querySelector('[aria-label="Delete now Untitled draft"]').click();
   await ctx.App.syncNow();
   assert.deepEqual(server.texts(), []);
@@ -146,8 +146,8 @@ test('finished and deleted travel with the account: marked on one device, they s
   }
   assert.equal(shelfOfText('Finished piece.'), 'finished');
   assert.equal(shelfOfText('Binned piece.'), 'deleted');
-  assert.equal(other.doc.querySelector('#draftsShelves [data-shelf="finished"]').textContent, 'Finished (1)');
-  assert.equal(other.doc.querySelector('#draftsShelves [data-shelf="deleted"]').textContent, 'Recently deleted (1)');
+  assert.equal(other.doc.querySelector('#draftsLists [data-list="finished"]').textContent, 'Finished (1)');
+  assert.equal(other.doc.querySelector('#draftsLists [data-list="deleted"]').textContent, 'Recently deleted (1)');
 
   // Moved back on this device, it is a draft again on the server.
   var back = other.App.getState().docs.filter(function (x) { return other.win.WriteOnDraftLists.listOf(x) === 'finished'; })[0];

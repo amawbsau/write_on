@@ -31,29 +31,29 @@ button {
   padding: 4px 8px;
 }
 
-.wo-btn-ghost {
+.wo-btn-plain {
   background: transparent;
   color: var(--wo-ink-muted);
 }
 
-.wo-btn-ghost.is-active {
+.wo-btn-plain.is-active {
   background: var(--wo-chrome-hover);
   color: var(--wo-ink);
 }
 @media (hover: hover) and (pointer: fine) {
-  .wo-btn-ghost:hover {
+  .wo-btn-plain:hover {
     background: var(--wo-chrome-hover);
     color: var(--wo-ink);
   }
 }
 
-.wo-btn-ghost.is-active {
+.wo-btn-plain.is-active {
   box-shadow: inset 0 -2px 0 var(--wo-accent);
 }
 
 /* A Lab card's quiet buttons (Ignore, Never check) in full ink: the muted ink is under 4.5:1 in
    Midnight (writing help item 6). */
-.wo-finding-card .wo-btn-ghost {
+.wo-finding-card .wo-btn-plain {
   color: var(--wo-ink);
 }
 

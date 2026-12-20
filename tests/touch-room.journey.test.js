@@ -160,8 +160,8 @@ test('by touch the controls are drawn small and keep 44 x 44 targets that never 
       });
       await page.tap('#draftsMenuBtn');
       await page.waitForSelector('#draftsSidebar:not(.wo-hidden) .wo-tag-filter');
-      checkTargets(await page.evaluate(TARGETS, ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-shelf', '.wo-tag-filter']), where + ', Drafts',
-        ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-shelf', '.wo-tag-filter']);
+      checkTargets(await page.evaluate(TARGETS, ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-list-tab', '.wo-tag-filter']), where + ', Drafts',
+        ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-list-tab', '.wo-tag-filter']);
       await page.tap('#closeDraftsBtn');
 
       // Write mode (Midnight blue's own on a phone) hides the gutter, badge and all.

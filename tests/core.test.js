@@ -770,7 +770,7 @@ test('Ghost Admin API publishing, JWT signing, HTML cards & LinkedIn API + OAuth
   });
 
   var ghostCalls = [];
-  var ghostRes = await Publish.publishToGhost(
+  var ghostRes = await Publish.publishToBlog(
     {
       doc: doc,
       siteUrl: 'https://gwilym.blog',
@@ -893,10 +893,10 @@ test('Ghost\'s admin token is signed the same on a page with no crypto.subtle (t
   assert.equal(await ctx.WriteOnPublish.createGhostAdminJwt(GHOST_KEY_ID + ':' + GHOST_SECRET, 1700000000), GHOST_JWT);
 });
 
-test('testGhostConnection validates the API key on /posts/, not just /site/', async function () {
+test('testBlogConnection validates the API key on /posts/, not just /site/', async function () {
   // 1. Rejects when /site/ is 200 but authenticated /posts/?limit=1 fails (Ghost v6 behavior)
   await assert.rejects(
-    Publish.testGhostConnection(
+    Publish.testBlogConnection(
       { siteUrl: 'https://gwilym.blog', adminApiKey: 'bad:0011223344556677' },
       async function (url) {
         if (url.includes('/ghost/api/admin/site/')) {
@@ -1003,10 +1003,10 @@ test('with no Ghost URL, testing and publishing ask for one and send nothing', a
     return { ok: true, status: 200, text: '{}' };
   }
   var key = 'key1:00112233445566778899aabbccddeeff';
-  await assert.rejects(Publish.testGhostConnection({ siteUrl: '', adminApiKey: key }, transport), /blog's Ghost URL/);
-  await assert.rejects(Publish.testGhostConnection({ adminApiKey: key }, transport), /blog's Ghost URL/);
+  await assert.rejects(Publish.testBlogConnection({ siteUrl: '', adminApiKey: key }, transport), /blog's Ghost URL/);
+  await assert.rejects(Publish.testBlogConnection({ adminApiKey: key }, transport), /blog's Ghost URL/);
   await assert.rejects(
-    Publish.publishToGhost({ doc: Core.createDocument({ title: 'T' }), siteUrl: '  ', adminApiKey: key }, transport),
+    Publish.publishToBlog({ doc: Core.createDocument({ title: 'T' }), siteUrl: '  ', adminApiKey: key }, transport),
     /blog's Ghost URL/
   );
   assert.deepEqual(sent, []);
@@ -1029,7 +1029,7 @@ test('an empty title line (a new draft, WH17) round-trips through the working .m
 });
 
 test('the Ghost help goes where it applies: the CORS help on file:// only, the proxy URL wherever the page fetches Ghost itself (DR5b)', function () {
-  var places = Publish.ghostHelpPlaces;
+  var places = Publish.blogHelpPlaces;
   assert.deepEqual(places({ protocol: 'file:' }), { corsHelp: true, proxyUrl: true });
   assert.deepEqual(places({ protocol: 'http:' }), { corsHelp: false, proxyUrl: true });
   assert.deepEqual(places({ protocol: 'https:' }), { corsHelp: false, proxyUrl: true });

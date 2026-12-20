@@ -27,9 +27,9 @@
 
     /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
     function renderListButtons(counts) {
-      var buttons = el('draftsShelves').querySelectorAll('[data-shelf]');
+      var buttons = el('draftsLists').querySelectorAll('[data-list]');
       for (var i = 0; i < buttons.length; i += 1) {
-        var listName = buttons[i].getAttribute('data-shelf');
+        var listName = buttons[i].getAttribute('data-list');
         var n = listName === 'drafts' ? 0 : counts[listName];
         buttons[i].textContent = LIST_NAMES[listName] + (n ? ' (' + n + ')' : '');
         if (listName === state.draftsList) buttons[i].setAttribute('aria-current', 'true');
@@ -353,7 +353,7 @@
     function rowAction(text, label, run, className) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = className || 'wo-btn wo-btn-ghost wo-btn-xs wo-draft-act';
+      btn.className = className || 'wo-btn wo-btn-plain wo-btn-xs wo-draft-act';
       btn.title = label.split(':')[0];
       btn.setAttribute('aria-label', label);
       btn.textContent = text;

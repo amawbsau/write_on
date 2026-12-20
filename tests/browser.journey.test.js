@@ -1671,9 +1671,9 @@ test('on a phone, the channel previews in Publish Studio fit and read well in al
       await clickById(page, 'labToggleBtn');
       await page.check('#labClearWritingToggle');
       await clickById(page, 'labToggleBtn');
-      await page.evaluate(function () { window.WriteOnApp.openPublishModal('ghost'); });
+      await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
       await page.waitForSelector('#publishPreviews:not(.wo-hidden)');
-      await page.fill('#ghostTitleInput', 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills');
+      await page.fill('#blogTitleInput', 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills');
       await page.click('#publishPreviewsHeading');
       await page.waitForSelector('#publishPreviewsList [data-channel="email"] [data-part="subject"] .wo-preview-text');
       var look = await page.evaluate(function () {
@@ -1797,13 +1797,13 @@ test('the text size sample follows the slider', async function () {
 function publishGeometry(page) {
   return page.evaluate(function () {
     function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }
-    var key = document.getElementById('ghostApiKeyInput');
+    var key = document.getElementById('blogApiKeyInput');
     var cs = getComputedStyle(key);
     var ctx = document.createElement('canvas').getContext('2d');
     ctx.font = cs.fontSize + ' ' + cs.fontFamily;
     var room = key.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    var foot = Array.prototype.map.call(document.querySelectorAll('#pubPanelGhost .wo-modal-foot button'), box);
-    var rows = Array.prototype.map.call(document.querySelectorAll('#pubPanelGhost .wo-setting-row'), function (row) {
+    var foot = Array.prototype.map.call(document.querySelectorAll('#pubPanelBlog .wo-modal-foot button'), box);
+    var rows = Array.prototype.map.call(document.querySelectorAll('#pubPanelBlog .wo-setting-row'), function (row) {
       var label = row.querySelector('label');
       var field = row.querySelector('input[type="text"], input[type="password"], select');
       return label && field ? { label: box(label), field: box(field), id: field.id } : null;
@@ -1858,12 +1858,12 @@ function publishGeometry(page) {
           await page.waitForSelector('.wo-editable');
           await waitForBoot(page);
           await addParagraph(page, 'We could of gone on the day. The date is TK.');
-          await page.evaluate(function () { window.WriteOnApp.openPublishModal('ghost'); });
+          await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
           var g = await page.evaluate(function () {
             function box(id) { var r = document.getElementById(id).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }
-            var send = box('sendGhostBtn');
+            var send = box('sendBlogBtn');
             var hit = document.elementFromPoint((send.left + send.right) / 2, (send.top + send.bottom) / 2);
-            return { send: send, line: box('publishPreflightSummary'), review: box('publishPreflightReviewBtn'), sendOnTop: hit && hit.id === 'sendGhostBtn', h: innerHeight, w: innerWidth };
+            return { send: send, line: box('publishPreflightSummary'), review: box('publishPreflightReviewBtn'), sendOnTop: hit && hit.id === 'sendBlogBtn', h: innerHeight, w: innerWidth };
           });
           assert.ok(g.send.top >= 0 && g.send.bottom <= g.h && g.send.left >= 0 && g.send.right <= g.w, 'Send is in view: ' + JSON.stringify(g.send));
           assert.ok(g.sendOnTop, 'nothing covers Send');
@@ -1874,14 +1874,14 @@ function publishGeometry(page) {
           await page.tap('#publishPreflightReviewBtn');
           assert.equal(await visible(page, 'publishPreflightMore'), true, 'Review unfolds the list');
           var after = await page.evaluate(function () {
-            var r = document.getElementById('sendGhostBtn').getBoundingClientRect();
+            var r = document.getElementById('sendBlogBtn').getBoundingClientRect();
             return { top: r.top, bottom: r.bottom, h: innerHeight };
           });
           assert.ok(after.top >= 0 && after.bottom <= after.h, 'Send stays in view with the list open');
           await page.locator('#publishPreflightList button', { hasText: 'Show me' }).first().tap();
           assert.equal(await visible(page, 'publishModal'), false, 'Show me closes Publish Studio and goes to the paragraph');
 
-          await page.evaluate(function () { window.WriteOnApp.openPublishModal('ghost'); });
+          await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
           await page.tap('#pubTabLinkedin');
           var li = await page.evaluate(function () {
             var send = document.getElementById('liPublishDirectBtn').getBoundingClientRect();
@@ -3917,7 +3917,7 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
           return { color: cs.color, background: cs.backgroundColor, border: cs.borderTopColor, ratio: (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) };
         }
         var outline = document.querySelectorAll('#labFindingsList .wo-btn-outline, #labDrawer .wo-btn-outline, #imagePopover .wo-btn-outline');
-        var ghost = document.querySelectorAll('#labFindingsList .wo-btn-ghost');
+        var ghost = document.querySelectorAll('#labFindingsList .wo-btn-plain');
         var accent = document.querySelectorAll('.wo-drawer .wo-btn-accent, .wo-popover .wo-btn-accent');
         var focused = document.activeElement;
         return {

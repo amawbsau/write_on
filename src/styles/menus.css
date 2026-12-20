@@ -195,7 +195,7 @@
   flex-shrink: 0;
 }
 
-.wo-drafts-shelf {
+.wo-drafts-list-tab {
   flex: 1 1 auto;
   min-width: 0;
   text-align: center;
@@ -208,14 +208,14 @@
   cursor: pointer;
 }
 
-.wo-drafts-shelf[aria-current="true"] {
+.wo-drafts-list-tab[aria-current="true"] {
   background: var(--wo-accent-wash);
   color: var(--wo-ink);
   font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .wo-drafts-shelf:hover {
+  .wo-drafts-list-tab:hover {
     color: var(--wo-ink);
   }
 }

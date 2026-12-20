@@ -19,7 +19,7 @@ async function boot(page) {
 }
 
 function shelfText(page, shelf) {
-  return page.textContent('#draftsShelves [data-shelf="' + shelf + '"]');
+  return page.textContent('#draftsLists [data-list="' + shelf + '"]');
 }
 
 test('Finished and Recently deleted survive a reload; a new draft shows its muted placeholder title', async function () {
@@ -55,9 +55,9 @@ test('Finished and Recently deleted survive a reload; a new draft shows its mute
   await page.click('#draftsMenuBtn');
   assert.equal(await shelfText(page, 'finished'), 'Finished (1)', 'after a reload');
   assert.equal(await shelfText(page, 'deleted'), 'Recently deleted (1)');
-  await page.click('#draftsShelves [data-shelf="deleted"]');
+  await page.click('#draftsLists [data-list="deleted"]');
   assert.match(await page.textContent('#draftsList'), /Gone for good in 30 days/);
-  await page.click('#draftsShelves [data-shelf="finished"]');
+  await page.click('#draftsLists [data-list="finished"]');
   assert.match(await page.textContent('#draftsList'), /Harbour lights/);
   assert.deepEqual(errors, []);
   await context.close();
@@ -71,7 +71,7 @@ test('on a phone, the list entries and a row\'s buttons fit the sidebar, each a 
   await page.click('#draftsMenuBtn');
   var sizes = await page.evaluate(function () {
     var side = document.getElementById('draftsSidebar').getBoundingClientRect();
-    var nodes = Array.prototype.filter.call(document.querySelectorAll('#draftsShelves [data-shelf], #draftsList .wo-draft-row button'), function (n) {
+    var nodes = Array.prototype.filter.call(document.querySelectorAll('#draftsLists [data-list], #draftsList .wo-draft-row button'), function (n) {
       return n.getClientRects().length > 0;
     });
     return { right: side.right, items: nodes.map(function (n) {
@@ -101,7 +101,7 @@ test('in Recently deleted, a row\'s title and when it goes take the row\'s width
   await page.keyboard.type('Testing the shelf');
   await page.click('#newDraftBtn');
   await page.click('[aria-label="Delete draft Testing the shelf"]');
-  await page.click('#draftsShelves [data-shelf="deleted"]');
+  await page.click('#draftsLists [data-list="deleted"]');
   var box = await page.evaluate(function () {
     function rect(sel) { var r = document.querySelector('#draftsList ' + sel).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
     var meta = document.querySelector('#draftsList .wo-draft-gone .wo-draft-select-meta');

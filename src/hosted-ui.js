@@ -77,7 +77,7 @@
         var li = document.createElement('li');
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
         btn.textContent = row.label;
         btn.setAttribute('data-version', row.id);
         if (row.id === chosen) btn.setAttribute('aria-current', 'true');

@@ -64,7 +64,7 @@ test('no visible text calls a take an alternative, or names a brand or a second 
     input.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
     seen += '\n' + visibleText(ctx.doc);
   });
-  ctx.App.openPublishModal('ghost');
+  ctx.App.openPublishModal('blog');
   await settle();
   seen += '\n' + visibleText(ctx.doc);
   ctx.doc.getElementById('settingsBtn').click();

@@ -369,7 +369,7 @@ test('E2E Workflow 1: Simulated user exercises inline & paragraph alternatives w
 
   // Switch to Paragraph tab & compare Blind A/B then settle with Ctrl+Enter
   user.click('#altTabParagraph');
-  assert.ok(user.isVisible('#altOneVersion'), 'one version so far: the tab adds no copy (slice U11a)');
+  assert.ok(user.isVisible('#altOneTake'), 'one version so far: the tab adds no copy (slice U11a)');
   assert.equal(App.getDoc().blocks[1].variants.length, 1);
   user.typeIntoInput('#altNewInput', 'A distinct second paragraph take for comparison.');
   user.submitForm('#altAddForm');
