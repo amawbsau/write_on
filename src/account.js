@@ -11,6 +11,8 @@
 (function (root) {
   'use strict';
 
+  var Bytes = root.WriteOnBytes || require('./bytes.js');
+
   var INVITATION = /^#invite=([A-Za-z0-9_-]{16,200})$/;
 
   var FAILURES = {
@@ -362,20 +364,14 @@
   }
 
   // WebAuthn's JSON forms. Browsers with PublicKeyCredential.parse*FromJSON and toJSON use them;
-  // for those without, the same conversion by hand (ADR 0006: no library in the page).
+  // for those without, base64url from src/bytes.js (ADR 0006: no library in the page).
 
   function toBase64url(buffer) {
-    var view = new Uint8Array(buffer);
-    var text = '';
-    for (var i = 0; i < view.length; i += 1) text += String.fromCharCode(view[i]);
-    return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return Bytes.toBase64Url(buffer);
   }
 
   function fromBase64url(text) {
-    var plain = atob(String(text).replace(/-/g, '+').replace(/_/g, '/'));
-    var view = new Uint8Array(plain.length);
-    for (var i = 0; i < plain.length; i += 1) view[i] = plain.charCodeAt(i);
-    return view.buffer;
+    return Bytes.fromBase64Url(text).buffer;
   }
 
   function descriptors(list) {
@@ -473,8 +469,6 @@
     namesAccount: namesAccount,
     passkeyRows: passkeyRows,
     codesLeftText: codesLeftText,
-    toBase64url: toBase64url,
-    fromBase64url: fromBase64url,
     creationOptions: creationOptions,
     requestOptions: requestOptions,
     credentialJson: credentialJson,

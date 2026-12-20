@@ -67,6 +67,8 @@ function openApp(options) {
       // Every test boots a fresh page, so every one would open the tour of the controls (slice
       // T1); only the tour's own tests ask for it.
       if (!opts.firstRunTour) win.__WRITE_ON_NO_FIRST_RUN_TOUR__ = true;
+      // Every place the app runs has TextEncoder (src/bytes.js); jsdom's window alone doesn't.
+      if (!win.TextEncoder) win.TextEncoder = TextEncoder;
       if (typeof opts.beforeParse === 'function') opts.beforeParse(win);
       seedStorage(win, opts.storage);
     }

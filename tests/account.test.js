@@ -236,14 +236,8 @@ test('the codes as text to copy, and the invitations as rows', function () {
   assert.deepEqual(Account.invitationRows(undefined), []);
 });
 
-// WebAuthn's JSON forms: the browser's own parse/toJSON when it has them, base64url by hand when not.
+// WebAuthn's JSON forms: the browser's own parse/toJSON when it has them, base64url by hand (src/bytes.js) when not.
 function bytes(text) { return new Uint8Array(Array.from(text).map(function (c) { return c.charCodeAt(0); })); }
-
-test('base64url both ways, without padding', function () {
-  assert.equal(Account.toBase64url(bytes('hi?>').buffer), 'aGk_Pg');
-  assert.deepEqual(Array.from(new Uint8Array(Account.fromBase64url('aGk_Pg'))), Array.from(bytes('hi?>')));
-  assert.equal(Account.toBase64url(new Uint8Array([251, 255]).buffer), '-_8');
-});
 
 test('creation and request options use the browser\'s parsers when it has them', function () {
   var PKC = {
