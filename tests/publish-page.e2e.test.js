@@ -169,6 +169,23 @@ test('a taken @name or a server that can\'t be reached says so, publishes nothin
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
+test('a session that ended while publishing signs the page out the one way: the account and the save status say so', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    await openPublish(ctx);
+    $(ctx, 'pubTabPage').click();
+    $(ctx, 'pageHandleInput').value = 'walker';
+    server.user = null;
+    await press(ctx, 'pagePublishBtn');
+    assert.equal($(ctx, 'pagePublishResult').textContent, 'You’ve been signed out. Sign in again to publish.');
+    assert.equal($(ctx, 'settingsAccountWho').textContent, 'No one is signed in on this device.');
+    assert.equal(ctx.App.getState().syncShown.status, 'signedOut');
+    assert.equal(sent(server, 'POST /api/pages').length, 0);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
 test('signed out, opened as a file or without the server, the tab doesn\'t show and nothing is asked', async function () {
   var signedOut = fakeServer(null);
   var ctx = open(signedOut);

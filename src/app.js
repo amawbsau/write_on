@@ -1672,8 +1672,8 @@
       // ignore
     }
     applySettingsToDom();
-    noteAiChoice(); // the hosted app, signed in: the provider and model go to the account (W11)
-    noteGoals(); // the hosted app, signed in: Goals & habits go to the account (W12a)
+    if (aiChoice) aiChoice.changed(); // the hosted app, signed in: the provider and model go to the account (W11)
+    if (goalsSync) goalsSync.changed(); // the hosted app, signed in: Goals & habits go to the account (W12a)
   }
 
   var VALID_THEMES = SettingsView.THEME_IDS;
@@ -15697,10 +15697,8 @@
     renderPageList();
   }
 
-  function pagesFailed(res) {
-    if (res.signedOut) serverSignedOut();
+  function onPagePanel(res) {
     pageResult(res.message);
-    return false;
   }
 
   /** As Publish opens: the tab only where it can publish, then the @name and pages from the server. */
@@ -15713,7 +15711,7 @@
     buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
     renderPagePanel();
     state.pagesReady = Pages.load(account.api).then(function (res) {
-      if (!res.ok) return pagesFailed(res);
+      if (!res.ok) return serverFailed(res, onPagePanel);
       keepPagesLoaded(res);
       return renderPagePanel();
     });
@@ -15731,7 +15729,7 @@
     var res = await Pages.claim(account.api, el('pageHandleInput').value);
     if (!res.ok) {
       el('pageHandleInput').focus();
-      return pagesFailed(res);
+      return serverFailed(res, onPagePanel);
     }
     pagesKept.handle = res.handle;
     pagesKept.site = res.site;
@@ -15743,13 +15741,13 @@
     if (!doc || !(await claimHandleFirst())) return;
     var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
     var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: el('pageHideCheck').checked }));
-    if (!res.ok) return pagesFailed(res);
+    if (!res.ok) return serverFailed(res, onPagePanel);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
 
   async function unpublishPage() {
     var res = await Pages.unpublish(account.api, pageDraftId(activeDoc()));
-    if (!res.ok) return pagesFailed(res);
+    if (!res.ok) return serverFailed(res, onPagePanel);
     keepPage(res.page, 'Unpublished: the page is gone. Publishing again brings it back at the same address.');
   }
 
@@ -15760,7 +15758,7 @@
     var res = await Pages.change(account.api, page.draftId, Object.assign({ slug: page.slug, hideFromSearch: page.hideFromSearch }, wanted));
     if (!res.ok) {
       renderPagePanel();
-      return pagesFailed(res);
+      return serverFailed(res, onPagePanel);
     }
     keepPage(res.page, message);
   }
@@ -15779,10 +15777,10 @@
     var res = await Pages.claim(account.api, el('pageRenameInput').value);
     if (!res.ok) {
       el('pageRenameInput').focus();
-      return pagesFailed(res);
+      return serverFailed(res, onPagePanel);
     }
     var loaded = await Pages.load(account.api);
-    if (!loaded.ok) return pagesFailed(loaded);
+    if (!loaded.ok) return serverFailed(loaded, onPagePanel);
     keepPagesLoaded(loaded);
     el('pageRenameInput').value = '';
     renderPagePanel();
@@ -15794,7 +15792,7 @@
     var res = await Pages.setIndex(account.api, el('pageIndexCheck').checked);
     if (!res.ok) {
       renderPageIndex();
-      return pagesFailed(res);
+      return serverFailed(res, onPagePanel);
     }
     pagesKept.index = res.index;
     renderPageIndex();
@@ -17795,9 +17793,9 @@
     startSync();
   }
 
-  function accountFailed(result) {
+  /** A failure on the account's status line: said once while the page already says it is offline. */
+  function onAccountLine(result) {
     setAccountStatus(Account.statusFor(result, pageKnowsOffline()));
-    return false;
   }
 
   /** The sync line already says the page is offline, or the browser does (DR12: the tab says it once). */
@@ -17809,7 +17807,7 @@
   function signInWithPasskey() {
     setAccountStatus('Waiting for your passkey…');
     return Account.signIn(account.api, accountKeys()).then(function (r) {
-      if (!r.ok) return accountFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       setAccountStatus('');
       becomeSignedIn(r.user);
       showToast('Signed in as ' + r.user.name);
@@ -17820,7 +17818,7 @@
   function registerFromInvitation() {
     setAccountStatus('Waiting for your passkey…');
     return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
-      if (!r.ok) return accountFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       account.invitation = null;
       showRecoveryCodes(r.recoveryCodes);
       setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
@@ -17850,7 +17848,7 @@
 
   function recoverWithCode() {
     return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
-      if (!r.ok) return accountFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       el('accountRecoveryCode').value = '';
       setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
       becomeSignedIn(r.user);
@@ -17870,7 +17868,7 @@
 
   function signOutOfAccount() {
     return Account.signOut(account.api).then(function (r) {
-      if (!r.ok) return accountFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       signedOutHere('Signed out. Your drafts are still here, on this device.');
       return true;
     });
@@ -17899,7 +17897,7 @@
 
   function loadInvitations() {
     return Account.invitations(account.api).then(function (r) {
-      if (!r.ok) return accountFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       renderInvitations(r.invitations);
       return true;
     });
@@ -17907,7 +17905,7 @@
 
   function makeInvitation() {
     return Account.invite(account.api, el('accountInviteAdmin').checked).then(function (r) {
-      if (!r.ok) return accountFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       el('accountInviteLink').value = r.url;
       el('accountInviteLinkRow').classList.remove('wo-hidden');
       setAccountStatus((r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: send the link to the person you’re inviting.');
@@ -17917,7 +17915,7 @@
 
   function revokeInvitation(id) {
     return Account.revoke(account.api, id).then(function (r) {
-      if (!r.ok) return accountFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       setAccountStatus('Revoked: that link no longer works.');
       return loadInvitations();
     });
@@ -17946,16 +17944,6 @@
    * the export, signing out everywhere and deleting the account. Each change that can't be undone
    * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
 
-  function settingsFailed(r) {
-    if (r.signedOut) {
-      signedOutHere(r.message);
-      noteSync({ status: 'signedOut', waiting: false, kept: [] });
-    } else {
-      setAccountStatus(Account.statusFor(r, pageKnowsOffline()));
-    }
-    return false;
-  }
-
   function renderPasskeys(list) {
     var ul = el('accountPasskeys');
     ul.innerHTML = '';
@@ -17983,7 +17971,7 @@
         showSyncStatus(Sync.message({ status: 'offline' })); // one line, the sync's own (DR3)
         return false;
       }
-      if (!r.ok) return settingsFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       renderPasskeys(r.passkeys);
       el('accountCodesLeft').textContent = Account.codesLeftText(r.recoveryCodesLeft);
       return true;
@@ -18001,7 +17989,7 @@
 
   function removeAccountPasskey(id) {
     return Account.removePasskey(account.api, id).then(function (r) {
-      if (!r.ok) return settingsFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       setAccountStatus('Passkey removed: it no longer signs you in.');
       return loadAccountSettings();
     });
@@ -18014,7 +18002,7 @@
     setAccountStatus('Waiting for your passkey…');
     return Account.addPasskey(account.api, accountKeys()).then(function (r) {
       btn.disabled = false;
-      if (!r.ok) return settingsFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       setAccountStatus('Passkey added: it signs you in too.');
       return loadAccountSettings();
     });
@@ -18022,7 +18010,7 @@
 
   function makeNewRecoveryCodes() {
     return Account.newRecoveryCodes(account.api).then(function (r) {
-      if (!r.ok) return settingsFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       showRecoveryCodes(r.recoveryCodes);
       setAccountStatus('Your new recovery codes: the old ones no longer work.');
       showAccountView('codes');
@@ -18033,7 +18021,7 @@
 
   function signOutEverywhere() {
     return Account.signOutEverywhere(account.api).then(function (r) {
-      if (!r.ok) return settingsFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       signedOutHere('Signed out everywhere, on this device too. Your drafts are still here.');
       el('accountSignInBtn').focus();
       return true;
@@ -18042,7 +18030,7 @@
 
   function deleteTheAccount(name) {
     return Account.deleteAccount(account.api, name).then(function (r) {
-      if (!r.ok) return settingsFailed(r);
+      if (!r.ok) return serverFailed(r, onAccountLine);
       signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
       el('accountSignInBtn').focus();
       return true;
@@ -18208,13 +18196,24 @@
     renderSaveStatus();
   }
 
-  /** The server ended the session (a sync, history or AI call answered 401): the drafts stay here, and the status says so. */
+  /**
+   * The server ended the session (any call answered 401): the drafts stay here, and the status says
+   * so. The one way the page is signed out by the server; once signed out, a later 401 changes nothing.
+   */
   function serverSignedOut() {
+    if (!account.user) return;
     account.user = null;
     stopSync();
     renderAccountButton();
     showAccountView('signedOut');
     noteSync({ status: 'signedOut', waiting: false, kept: [] });
+  }
+
+  /** A server call that failed: signed out by the server, the page signs out the one way; `say` shows the failure where the call was asked. */
+  function serverFailed(result, say) {
+    if (result.signedOut) serverSignedOut();
+    say(result);
+    return false;
   }
 
   /** A status that needs the writer, clicked: the account says more (and signs in); a draft kept twice shows the drafts. */
@@ -18367,10 +18366,8 @@
     return promise;
   }
 
-  function historyFailed(result) {
+  function onHistoryLine(result) {
     setHistoryStatus(result.message);
-    if (result.signedOut && account.user) serverSignedOut();
-    return false;
   }
 
   function showHistoryVersion(shown) {
@@ -18408,7 +18405,7 @@
       return Promise.resolve(false);
     }
     return History.versions(account.api, entry.id).then(function (r) {
-      if (!r.ok) return historyFailed(r);
+      if (!r.ok) return serverFailed(r, onHistoryLine);
       serverHistory.versions = r.versions;
       renderServerVersions();
       return true;
@@ -18417,7 +18414,7 @@
 
   function loadRetention() {
     return History.retention(account.api).then(function (r) {
-      if (!r.ok) return historyFailed(r);
+      if (!r.ok) return serverFailed(r, onHistoryLine);
       el('historyRetentionDays').value = r.retentionDays === null ? '' : String(r.retentionDays);
       el('historyRetentionText').textContent = History.retentionText(r.retentionDays);
       return true;
@@ -18467,7 +18464,7 @@
   function chooseServerVersion(versionId) {
     hideHistoryConfirm();
     return historyWork(History.version(account.api, serverHistory.draftId, versionId).then(function (r) {
-      if (!r.ok) return historyFailed(r);
+      if (!r.ok) return serverFailed(r, onHistoryLine);
       serverHistory.version = r.version;
       var row = History.rows(serverHistory.versions, new Date()).filter(function (x) { return x.id === versionId; })[0];
       var current = Boolean(row && row.current);
@@ -18529,7 +18526,7 @@
     if (!v) return;
     askHistory('Delete this version from the server? It can’t be brought back.', 'Delete the version', function () {
       return History.removeVersion(account.api, serverHistory.draftId, v.id).then(function (r) {
-        if (!r.ok) return historyFailed(r);
+        if (!r.ok) return serverFailed(r, onHistoryLine);
         showHistoryVersion(false);
         setHistoryStatus('Version deleted.');
         return loadServerVersions();
@@ -18541,7 +18538,7 @@
     if (!serverHistory.draftId) return;
     askHistory('Delete every version of this draft but the current one from the server? They can’t be brought back.', 'Delete the older versions', function () {
       return History.removeOlder(account.api, serverHistory.draftId).then(function (r) {
-        if (!r.ok) return historyFailed(r);
+        if (!r.ok) return serverFailed(r, onHistoryLine);
         showHistoryVersion(false);
         setHistoryStatus('Deleted ' + r.deleted + (r.deleted === 1 ? ' older version.' : ' older versions.'));
         return loadServerVersions();
@@ -18554,7 +18551,7 @@
     if (!parsed.ok) return setHistoryStatus(parsed.message);
     function save() {
       return History.setRetention(account.api, parsed.days).then(function (r) {
-        if (!r.ok) return historyFailed(r);
+        if (!r.ok) return serverFailed(r, onHistoryLine);
         el('historyRetentionText').textContent = History.retentionText(r.retentionDays);
         setHistoryStatus('Saved.');
         return loadServerVersions();
@@ -18609,11 +18606,7 @@
 
   /** The relay while the server holds the key; otherwise the page's own transport, as before. */
   function aiTransport() {
-    return aiRelayed() ? AiKeys.transport(account.api, aiSignedOut) : undefined;
-  }
-
-  function aiSignedOut() {
-    if (account.user) serverSignedOut();
+    return aiRelayed() ? AiKeys.transport(account.api, serverSignedOut) : undefined;
   }
 
   function aiKeysWork(promise) {
@@ -18657,15 +18650,13 @@
     if (asking) el('aiRemoveConfirmText').textContent = AiKeys.removeQuestion(prov);
   }
 
-  function storedAiKeysFailed(result) {
-    if (result.signedOut) aiSignedOut();
+  function onKeysLine(result) {
     el('aiStoredStatus').textContent = result.message;
-    return false;
   }
 
   function loadStoredAiKeys() {
     return AiKeys.list(account.api).then(function (r) {
-      if (!r.ok) return storedAiKeysFailed(r);
+      if (!r.ok) return serverFailed(r, onKeysLine);
       aiKeys.keys = r.keys;
       aiKeys.replacing = null;
       aiKeys.removing = null;
@@ -18695,10 +18686,83 @@
     aiKeys.keys = [];
     aiKeys.replacing = null;
     aiKeys.removing = null;
-    forgetAiChoice(userId);
+    aiChoice.forget(userId);
     renderStoredAiKeys();
     applySettingsToDom();
-    if (userId) aiKeysWork(loadAiChoice(userId).then(function () { return account.user ? loadStoredAiKeys() : false; }));
+    if (userId) aiKeysWork(aiChoice.load(userId).then(function () { return account.user ? loadStoredAiKeys() : false; }));
+  }
+
+  /* --------------------------------------------------------------------------
+   * The hosted app: a part of the settings that follows the account, the AI choice (ADR 0016) and
+   * Goals & habits (ADR 0017) alike. Built once per part by followAccount from its module (of, same,
+   * atSignIn, read, save) and the name of the field its answers carry. At sign-in the account's copy
+   * is applied here (`apply`), or, when it has none, this device's is sent up; a change made here is
+   * sent a moment later, and each send's promise is left at state[wait] for the journeys. A failure
+   * keeps this device's copy and says why in the part's note (`note` renders it).
+   * ------------------------------------------------------------------------*/
+
+  var ACCOUNT_SEND_MS = 1000;
+
+  function followAccount(part) {
+    var mod = part.module;
+    var f = { userId: null, loaded: false, known: null, timer: null, note: '' };
+
+    /** Is this device following the signed-in account's copy (read from it already)? */
+    function followed() {
+      return Boolean(account && account.user) && f.loaded && f.userId === account.user.id;
+    }
+
+    function failed(result) {
+      return serverFailed(result, function (r) {
+        f.note = r.message;
+        part.note();
+      });
+    }
+
+    f.forget = function (userId) {
+      clearTimeout(f.timer);
+      f.userId = userId;
+      f.loaded = false;
+      f.known = null;
+      f.timer = null;
+      f.note = '';
+    };
+
+    f.load = function (userId) {
+      return mod.read(account.api).then(function (r) {
+        if (f.userId !== userId) return false;
+        if (!r.ok) return failed(r);
+        f.loaded = true;
+        f.known = r[part.field];
+        var step = mod.atSignIn(r[part.field], mod.of(state.settings));
+        if (step.apply) part.apply(step.apply);
+        return step.send ? send() : true;
+      });
+    };
+
+    /** Sends this device's copy to the account, unless the account already holds it. */
+    function send() {
+      f.timer = null;
+      var here = mod.of(state.settings);
+      if (!followed() || !here || mod.same(here, f.known)) return Promise.resolve(false);
+      state[part.wait] = mod.save(account.api, here).then(function (r) {
+        if (!r.ok) return failed(r);
+        f.known = r[part.field];
+        f.note = '';
+        part.note();
+        return true;
+      });
+      return state[part.wait];
+    }
+
+    /** From saveSettings: a change made here while following the account is sent a moment later. */
+    f.changed = function () {
+      if (!followed() || mod.same(mod.of(state.settings), f.known)) return;
+      clearTimeout(f.timer);
+      f.timer = setTimeout(send, ACCOUNT_SEND_MS);
+    };
+
+    return f;
   }
 
   /* --------------------------------------------------------------------------
@@ -18712,22 +18776,7 @@
    * ------------------------------------------------------------------------*/
 
   var AiChoice = globalThis.WriteOnAiChoice;
-  var AI_CHOICE_SEND_MS = 1000;
-  var aiChoice = { userId: null, loaded: false, known: null, timer: null, note: '' };
-
-  /** Is this device following the signed-in account's AI choice (read from it already)? */
-  function aiChoiceFollowed() {
-    return Boolean(account && account.user) && aiChoice.loaded && aiChoice.userId === account.user.id;
-  }
-
-  function forgetAiChoice(userId) {
-    clearTimeout(aiChoice.timer);
-    aiChoice.userId = userId;
-    aiChoice.loaded = false;
-    aiChoice.known = null;
-    aiChoice.timer = null;
-    aiChoice.note = '';
-  }
+  var aiChoice = followAccount({ module: AiChoice, field: 'choice', apply: applyAiChoice, note: renderAiAccountNote, wait: 'aiChoiceSent' });
 
   /** Under the provider: why the choice wasn't kept, or, while this device uses no provider with a kept key, which ones have one. */
   function renderAiAccountNote() {
@@ -18736,13 +18785,6 @@
     var text = signedIn ? aiChoice.note || keysLine : '';
     el('aiAccountNote').textContent = text;
     el('aiAccountNote').classList.toggle('wo-hidden', !text);
-  }
-
-  function aiChoiceFailed(result) {
-    if (result.signedOut) aiSignedOut();
-    aiChoice.note = result.message;
-    renderAiAccountNote();
-    return false;
   }
 
   function applyAiChoice(choice) {
@@ -18756,40 +18798,6 @@
     syncSettingsModalFields();
   }
 
-  function loadAiChoice(userId) {
-    return AiChoice.read(account.api).then(function (r) {
-      if (aiChoice.userId !== userId) return false;
-      if (!r.ok) return aiChoiceFailed(r);
-      aiChoice.loaded = true;
-      aiChoice.known = r.choice;
-      var step = AiChoice.atSignIn(r.choice, AiChoice.of(state.settings));
-      if (step.apply) applyAiChoice(step.apply);
-      return step.send ? sendAiChoice() : true;
-    });
-  }
-
-  /** Sends this device's provider and model to the account, unless the account already holds them. */
-  function sendAiChoice() {
-    aiChoice.timer = null;
-    var choice = AiChoice.of(state.settings);
-    if (!aiChoiceFollowed() || !choice || AiChoice.same(choice, aiChoice.known)) return Promise.resolve(false);
-    state.aiChoiceSent = AiChoice.save(account.api, choice).then(function (r) {
-      if (!r.ok) return aiChoiceFailed(r);
-      aiChoice.known = r.choice;
-      aiChoice.note = '';
-      renderAiAccountNote();
-      return true;
-    });
-    return state.aiChoiceSent;
-  }
-
-  /** From saveSettings: a provider or model changed here while following the account is sent a moment later. */
-  function noteAiChoice() {
-    if (!aiChoice || !aiChoiceFollowed() || AiChoice.same(AiChoice.of(state.settings), aiChoice.known)) return;
-    clearTimeout(aiChoice.timer);
-    aiChoice.timer = setTimeout(sendAiChoice, AI_CHOICE_SEND_MS);
-  }
-
   /* --------------------------------------------------------------------------
    * The hosted app: Goals & habits follow the account (issue #23, W12a; docs/adr/0017; logic in
    * src/goals-sync.js). Signed in, Settings › Goals & habits is kept with the account and every
@@ -18801,13 +18809,7 @@
    * ------------------------------------------------------------------------*/
 
   var GoalsSync = globalThis.WriteOnGoalsSync;
-  var GOALS_SEND_MS = 1000;
-  var goalsSync = { userId: null, loaded: false, known: null, timer: null, note: '' };
-
-  /** Is this device following the signed-in account's goals (read from it already)? */
-  function goalsFollowed() {
-    return Boolean(account && account.user) && goalsSync.loaded && goalsSync.userId === account.user.id;
-  }
+  var goalsSync = followAccount({ module: GoalsSync, field: 'goals', apply: applyGoals, note: renderGoalsAccountNote, wait: 'goalsSent' });
 
   function renderGoalsAccountNote() {
     var text = GoalsSync.note(Boolean(account.hosted && account.user), goalsSync.note);
@@ -18820,19 +18822,11 @@
   function renderGoalsForAccount() {
     var userId = account.user ? account.user.id : null;
     if (userId !== goalsSync.userId) {
-      clearTimeout(goalsSync.timer);
-      goalsSync = { userId: userId, loaded: false, known: null, timer: null, note: '' };
-      if (userId) state.goalsReady = loadGoals(userId);
+      goalsSync.forget(userId);
+      if (userId) state.goalsReady = goalsSync.load(userId);
       forgetOtherLogs();
     }
     renderGoalsAccountNote();
-  }
-
-  function goalsFailed(result) {
-    if (result.signedOut) aiSignedOut();
-    goalsSync.note = result.message;
-    renderGoalsAccountNote();
-    return false;
   }
 
   /** The account's goals put into this device's settings, saved here too so the page still works offline. */
@@ -18844,39 +18838,6 @@
     goalsSync.known = GoalsSync.of(state.settings);
     saveSettings();
     syncSettingsModalFields();
-  }
-
-  function loadGoals(userId) {
-    return GoalsSync.read(account.api).then(function (r) {
-      if (goalsSync.userId !== userId) return false;
-      if (!r.ok) return goalsFailed(r);
-      goalsSync.loaded = true;
-      goalsSync.known = r.goals;
-      var step = GoalsSync.atSignIn(r.goals, GoalsSync.of(state.settings));
-      if (step.apply) applyGoals(step.apply);
-      return step.send ? sendGoals() : true;
-    });
-  }
-
-  /** Sends this device's goals to the account, unless the account already holds them. */
-  function sendGoals() {
-    goalsSync.timer = null;
-    if (!goalsFollowed() || GoalsSync.same(state.settings, goalsSync.known)) return Promise.resolve(false);
-    state.goalsSent = GoalsSync.save(account.api, state.settings).then(function (r) {
-      if (!r.ok) return goalsFailed(r);
-      goalsSync.known = r.goals;
-      goalsSync.note = '';
-      renderGoalsAccountNote();
-      return true;
-    });
-    return state.goalsSent;
-  }
-
-  /** From saveSettings: a goal or habit changed here while following the account is sent a moment later. */
-  function noteGoals() {
-    if (!goalsSync || !goalsFollowed() || GoalsSync.same(state.settings, goalsSync.known)) return;
-    clearTimeout(goalsSync.timer);
-    goalsSync.timer = setTimeout(sendGoals, GOALS_SEND_MS);
   }
 
   /*
@@ -18952,7 +18913,7 @@
   function storeAiKey() {
     var prov = state.settings.provider;
     return aiKeysWork(AiKeys.save(account.api, prov, state.settings.apiKey).then(function (r) {
-      if (!r.ok) return storedAiKeysFailed(r);
+      if (!r.ok) return serverFailed(r, onKeysLine);
       showToast('Key saved to your account');
       return loadStoredAiKeys();
     }));
@@ -18960,7 +18921,7 @@
 
   function deleteStoredAiKey() {
     return aiKeysWork(AiKeys.remove(account.api, state.settings.provider).then(function (r) {
-      if (!r.ok) return storedAiKeysFailed(r);
+      if (!r.ok) return serverFailed(r, onKeysLine);
       showToast('Key removed from your account');
       return loadStoredAiKeys();
     }));
