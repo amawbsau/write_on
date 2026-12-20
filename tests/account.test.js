@@ -474,3 +474,21 @@ test('an unreachable server is marked offline, and the status leaves it to the s
   var refused = { ok: false, message: 'Only an admin can do that.' };
   assert.equal(Account.statusFor(refused, true), 'Only an admin can do that.');
 });
+
+test('answer reads a call once: ok with its json, or why not (offline, signed out, the server\'s code)', function () {
+  assert.deepEqual(Account.answer({ status: 200, json: { a: 1 } }, 200), { ok: true, json: { a: 1 } });
+  assert.deepEqual(Account.answer({ status: 201, json: { b: 2 } }, 201), { ok: true, json: { b: 2 } });
+  assert.deepEqual(Account.answer({ status: 0, json: null }, 200), { ok: false, offline: true, signedOut: false, code: '' });
+  assert.deepEqual(Account.answer({ status: 401, json: { error: 'signed_out' } }, 200), { ok: false, offline: false, signedOut: true, code: 'signed_out' });
+  assert.deepEqual(Account.answer({ status: 429, json: { error: 'too_many_requests' } }, 200), { ok: false, offline: false, signedOut: false, code: 'too_many_requests' });
+  assert.deepEqual(Account.answer({ status: 200, json: null }, 200), { ok: false, offline: false, signedOut: false, code: '' });
+  assert.deepEqual(Account.answer({ status: 500, json: null }, 200), { ok: false, offline: false, signedOut: false, code: '' });
+});
+
+test('failureWith says each module\'s own words: 401 signed out, 0 offline, anything else its other', function () {
+  var failure = Account.failureWith({ offline: 'OFF', signedOut: 'OUT', other: 'ELSE' });
+  assert.deepEqual(failure({ status: 401, json: null }), { ok: false, signedOut: true, message: 'OUT' });
+  assert.deepEqual(failure({ status: 0, json: null }), { ok: false, signedOut: false, message: 'OFF' });
+  assert.deepEqual(failure({ status: 500, json: { error: 'x' } }), { ok: false, signedOut: false, message: 'ELSE' });
+  assert.deepEqual(failure({ status: 200, json: {} }), { ok: false, signedOut: false, message: 'ELSE' });
+});

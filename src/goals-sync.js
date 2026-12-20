@@ -13,6 +13,8 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var FIELDS = ['dailyGoal', 'goalBar', 'goalConfetti', 'chainCalendar', 'chainRestDays', 'chainFreezes', 'chainBy',
     'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
   var ROUTE = '/api/settings/goals';
@@ -22,10 +24,7 @@
   var SIGNED_OUT = 'You’ve been signed out, so your Goals & habits weren’t kept with your account. Sign in again.';
   var FAILED = 'Your Goals & habits couldn’t be kept with your account just now. They’re kept on this device.';
 
-  function failure(result) {
-    if (result.status === 401) return { ok: false, signedOut: true, message: SIGNED_OUT };
-    return { ok: false, signedOut: false, message: result.status === 0 ? OFFLINE : FAILED };
-  }
+  var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, other: FAILED });
 
   function copy(value) {
     return Array.isArray(value) ? value.slice() : value;
