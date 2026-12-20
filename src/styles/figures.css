@@ -1,0 +1,125 @@
+/* Inline Images & Figures */
+.wo-inline-image {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  margin: 6px 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  background: var(--wo-chrome);
+  overflow: hidden;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.wo-inline-image[data-card-width="wide"] {
+  display: flex;
+  width: 100%;
+}
+
+.wo-inline-image[data-card-width="full"] {
+  display: flex;
+  width: 100%;
+}
+
+.wo-inline-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 460px;
+  height: auto;
+  object-fit: contain;
+}
+
+.wo-inline-image-caption {
+  width: 100%;
+  padding: 6px 10px;
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  color: var(--wo-ink-muted);
+  text-align: center;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-inline-image-missing {
+  padding: 12px 14px;
+  font-family: var(--wo-font-sans);
+  font-size: 12.5px;
+  color: var(--wo-ink-muted);
+}
+
+/* Image & Math Popovers */
+.wo-img-popover-body,
+.wo-math-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+.wo-img-popover-body input[type="text"],
+.wo-math-popover-body textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 13px;
+}
+
+.wo-math-popover {
+  width: 340px;
+}
+
+.wo-link-popover {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+}
+
+.wo-link-form {
+  padding: 6px 4px 0;
+}
+
+.wo-link-form input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 16px; /* 16 px or more: a phone doesn't zoom in when it takes focus */
+}
+
+.wo-link-status {
+  margin: 4px 0 0;
+  min-height: 1em;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-link-status:empty {
+  display: none;
+}
+
+.wo-math-popover-body textarea {
+  font-family: var(--wo-font-mono);
+  resize: vertical;
+}
+
+.wo-math-preview {
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--wo-bg);
+  border: 1px solid var(--wo-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.wo-img-width-row {
+  display: flex;
+  gap: 6px;
+}

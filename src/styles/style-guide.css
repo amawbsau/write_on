@@ -1,0 +1,44 @@
+/* Style Guide Chips & Scorecard inside The Lab */
+.wo-guide-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wo-guide-chip {
+  border: 1px solid var(--wo-border-strong);
+  background: var(--wo-sheet);
+  color: var(--wo-ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.wo-guide-chip.is-active {
+  border-color: var(--wo-accent);
+  color: var(--wo-accent-label);
+  background: var(--wo-accent-wash);
+}
+
+.wo-style-scorecard {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.wo-craft-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wo-craft-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--wo-ink);
+  cursor: pointer;
+}

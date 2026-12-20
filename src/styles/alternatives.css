@@ -1,0 +1,272 @@
+/* Inline Alternative Control */
+.wo-alt {
+  display: inline;
+  background: var(--wo-accent-wash);
+  border-bottom: 2px solid var(--wo-accent);
+  border-radius: 3px 3px 0 0;
+  padding: 0 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.wo-alt.wo-alt-nowrap {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.wo-alt.is-open {
+  background: var(--wo-accent-wash-strong);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-alt:hover {
+    background: var(--wo-accent-wash-strong);
+  }
+}
+
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="dotted"] .wo-alt {
+  background: transparent;
+  border-bottom: 1.5px dotted var(--wo-accent-dotted);
+  border-radius: 3px 3px 0 0;
+  padding: 0 2px;
+}
+
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt .wo-alt-badge {
+  color: var(--wo-ink-muted);
+  opacity: 0.85;
+}
+
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="dotted"] .wo-alt.is-open {
+  background: var(--wo-chrome);
+  border-bottom: 1.5px solid var(--wo-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="dotted"] .wo-alt:hover {
+    background: var(--wo-chrome);
+    border-bottom: 1.5px solid var(--wo-accent);
+  }
+}
+
+html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="dotted"] .wo-alt.is-open .wo-alt-badge {
+  color: var(--wo-accent);
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="dotted"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+  .wo-marker-sample[data-hl="dotted"] .wo-alt:hover .wo-alt-badge {
+    color: var(--wo-accent);
+    opacity: 1;
+  }
+}
+
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="superscript"] .wo-alt {
+  background: transparent;
+  border-bottom: 1.5px dashed transparent;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt .wo-alt-badge {
+  color: var(--wo-accent);
+  opacity: 0.92;
+}
+
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="superscript"] .wo-alt.is-open {
+  background: var(--wo-chrome);
+  border-bottom: 1.5px dashed var(--wo-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="superscript"] .wo-alt:hover {
+    background: var(--wo-chrome);
+    border-bottom: 1.5px dashed var(--wo-accent);
+  }
+}
+
+html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo-alt-badge,
+.wo-marker-sample[data-hl="superscript"] .wo-alt.is-open .wo-alt-badge {
+  color: var(--wo-accent);
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)):hover .wo-alt-badge,
+  .wo-marker-sample[data-hl="superscript"] .wo-alt:hover .wo-alt-badge {
+    color: var(--wo-accent);
+    opacity: 1;
+  }
+}
+
+.wo-alt-badge {
+  font-family: var(--wo-font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--wo-accent);
+  margin-left: 3px;
+  white-space: nowrap;
+  user-select: none;
+  vertical-align: super;
+}
+
+/* Variation Dots (shown under/after active phrasing in organic styles) */
+.wo-alt-dots {
+  display: none;
+  white-space: nowrap;
+  margin-left: 3px;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.wo-alt-dot {
+  display: inline-block;
+  vertical-align: middle;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--wo-accent-dotted);
+  opacity: 0.48;
+  transition: opacity 0.12s ease, transform 0.12s ease, background 0.12s ease;
+}
+
+.wo-alt-dot + .wo-alt-dot {
+  margin-left: 2.5px;
+}
+
+.wo-alt-dot.is-active {
+  width: 4.5px;
+  height: 4.5px;
+  background: var(--wo-accent);
+  opacity: 1;
+}
+
+.wo-alt-dot.is-variation {
+  background: var(--wo-heading-ink, var(--wo-accent));
+  box-shadow: 0 0 0 1px var(--wo-accent-wash-strong);
+}
+
+/* Jason Organic Squiggle + Variation Dots (Default highlight style) */
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)),
+.wo-marker-sample[data-hl="squiggle"] .wo-alt {
+  background-color: transparent;
+  background-image: var(--wo-squiggle-svg);
+  background-repeat: repeat-x;
+  background-position: 0 100%;
+  background-size: 22px 6px;
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  padding: 0 1px 4px;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="1"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="1"] {
+  background-size: 20px 6px;
+  background-position: -4px 100%;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="2"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="2"] {
+  background-size: 24px 6px;
+  background-position: -6px 100%;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="3"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="3"] {
+  background-size: 22px 6px;
+  background-position: -11px 100%;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="4"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="4"] {
+  background-size: 26px 6px;
+  background-position: -5px 100%;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *))[data-seed="5"],
+.wo-marker-sample[data-hl="squiggle"] .wo-alt[data-seed="5"] {
+  background-size: 24px 6px;
+  background-position: -10px 100%;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-badge,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt .wo-alt-badge {
+  display: none;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt .wo-alt-dots {
+  display: inline;
+}
+
+html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
+.wo-marker-sample[data-hl="squiggle"] .wo-alt.is-open {
+  background-color: var(--wo-chrome);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)):hover,
+  .wo-marker-sample[data-hl="squiggle"] .wo-alt:hover {
+    background-color: var(--wo-chrome);
+  }
+}
+
+/* Paragraph Left-Margin Vertical Rail & Stacked Dots */
+.wo-para-rail {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 4px;
+}
+
+.wo-para-rail-dots {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wo-para-rail-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--wo-accent-dotted);
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.wo-para-rail-dot.is-active {
+  background: var(--wo-accent);
+  opacity: 1;
+}
+
+.wo-para-rail-bar {
+  width: 2px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--wo-accent-dotted);
+}
+
+/* Inline Ghosted Span (True strikethrough-free 10-16% opacity dimming) */
+.wo-ghost {
+  display: inline;
+  color: var(--wo-ghost-ink);
+  border-bottom: none;
+  text-decoration: none;
+  border-radius: 3px;
+  padding: 0 1px;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-ghost:hover {
+    background: var(--wo-chrome);
+    color: var(--wo-ink-muted);
+  }
+}

@@ -1,0 +1,46 @@
+/* Stats Target Budget & Session Strip */
+.wo-stats-tools {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wo-budget-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.wo-budget-row input {
+  width: 78px;
+  padding: 3px 6px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 5px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 12px;
+}
+
+.wo-budget-status {
+  font-size: 11px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-budget-status.is-over {
+  color: var(--wo-danger);
+}
+
+.wo-session-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wo-session-btns {
+  display: flex;
+  gap: 6px;
+}

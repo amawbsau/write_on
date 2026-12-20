@@ -1,0 +1,231 @@
+/* Buttons & Badges */
+/* Every button's words in the page's colours, never the browser's own: Safari draws a button with
+ * no colour set in its default, white on a dark theme (slice U7). A button takes its parent's ink
+ * unless a rule below gives it one; a .wo-btn the theme's ink, unless its kind gives another. */
+button {
+  color: inherit;
+}
+
+.wo-btn {
+  color: var(--wo-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  font-family: var(--wo-font-sans);
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+}
+
+.wo-btn-sm {
+  font-size: 12.5px;
+  padding: 5px 10px;
+}
+
+.wo-btn-xs {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+.wo-btn-ghost {
+  background: transparent;
+  color: var(--wo-ink-muted);
+}
+
+.wo-btn-ghost.is-active {
+  background: var(--wo-chrome-hover);
+  color: var(--wo-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-btn-ghost:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
+}
+
+.wo-btn-ghost.is-active {
+  box-shadow: inset 0 -2px 0 var(--wo-accent);
+}
+
+/* A Lab card's quiet buttons (Ignore, Never check) in full ink: the muted ink is under 4.5:1 in
+   Midnight (writing help item 6). */
+.wo-finding-card .wo-btn-ghost {
+  color: var(--wo-ink);
+}
+
+.wo-btn-outline {
+  background: var(--wo-sheet);
+  border-color: var(--wo-border-strong);
+  color: var(--wo-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-btn-outline:hover {
+    border-color: var(--wo-ink-muted);
+  }
+}
+
+.wo-btn-accent {
+  background: var(--wo-accent-fill);
+  color: var(--wo-on-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-btn-accent:hover {
+    background: var(--wo-accent-fill-hover);
+  }
+}
+
+.wo-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: var(--wo-ink-muted);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-icon-btn:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
+}
+
+.wo-icon-btn-sm {
+  width: 24px;
+  height: 24px;
+  font-size: 16px;
+}
+
+.wo-icon {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.wo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--wo-accent-wash-strong);
+  color: var(--wo-accent-label);
+}
+
+.wo-badge-muted {
+  background: var(--wo-chrome-hover);
+  color: var(--wo-ink-muted);
+}
+
+.wo-stats-pill {
+  background: transparent;
+  border: 1px solid var(--wo-border);
+  color: var(--wo-ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wo-stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The view modes' switch (slice 16): Write, Edits, Review, the one on filled. */
+.wo-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+}
+
+.wo-mode-btn {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--wo-ink-muted);
+  font-family: var(--wo-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wo-mode-btn[aria-checked="true"] {
+  background: var(--wo-chrome-hover);
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+.wo-mode-btn:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+/* The same switch as a row of the More sheet (slice 15f), for the widths and the touch screens
+ * where the top bar's is hidden: the row spans the sheet, its three buttons share it. */
+.wo-mobile-mode-switch {
+  grid-column: 1 / -1;
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+}
+
+.wo-mobile-mode-switch .wo-mode-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* Under 1280 px the title needs the room: More's row is the switch there (slices 15f and 15g). */
+@media (max-width: 1279px) {
+  .wo-mode-switch { display: none; }
+}
+
+/* The meter in the word pill, filling towards the target word count. */
+.wo-word-meter {
+  display: inline-block;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--wo-border);
+  overflow: hidden;
+}
+.wo-word-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--wo-accent);
+}
+.wo-word-meter.is-over .wo-word-meter-fill {
+  background: var(--wo-danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-stats-pill:hover {
+    border-color: var(--wo-border-strong);
+    color: var(--wo-ink);
+  }
+}
