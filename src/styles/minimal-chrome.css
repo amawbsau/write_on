@@ -1,7 +1,6 @@
 /* ==========================================================================
  * Minimal Chrome Mode, Frameless Controls & Word-Count Power Switch
  * ========================================================================*/
-html[data-chrome="minimal"] .wo-topbar,
 html[data-chrome="minimal"] .wo-page-footer-actions {
   display: none !important;
 }
@@ -213,17 +212,6 @@ html[data-chrome="minimal"] .wo-min-hud {
   }
 }
 
-/* Without the window's frame, the toolbar is where the window is dragged from (slice 11). */
-html.wo-frameless .wo-topbar {
-  -webkit-app-region: drag;
-}
-
-html.wo-frameless .wo-topbar button,
-html.wo-frameless .wo-topbar input,
-html.wo-frameless .wo-topbar .wo-menu {
-  -webkit-app-region: no-drag;
-}
-
 /* The desktop app on Windows (slice 13). The chrome takes the system font (Segoe UI Variable on
  * Windows 11; no font file shipped); the writing keeps its own, which html resolved already. */
 html.wo-look-windows body {
@@ -245,27 +233,11 @@ html.wo-look-windows[style*="--wo-system-accent"] .wo-btn-accent {
   color: #ffffff;
 }
 
-/* Windows draws its caption buttons over the toolbar's end, which is where the window drags from. */
-html.wo-titlebar-overlay .wo-topbar {
-  -webkit-app-region: drag;
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px);
-}
-
-html.wo-titlebar-overlay .wo-topbar button,
-html.wo-titlebar-overlay .wo-topbar input,
-html.wo-titlebar-overlay .wo-topbar .wo-menu {
-  -webkit-app-region: no-drag;
-}
-
 /* Mica behind the window: the page lets it through and the chrome is translucent over it. The
  * writing sheet stays solid. */
 html.wo-mica,
 html.wo-mica body {
   background: transparent;
-}
-
-html.wo-mica .wo-topbar {
-  background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
 }
 
 /* The view modes (slice 16): one class on the root. Hiding never removes anything.

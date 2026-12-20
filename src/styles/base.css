@@ -1,9 +1,3 @@
-html[data-theme="gwilym-light"] .wo-topbar,
-html[data-theme="gwilym-dark"] .wo-topbar {
-  background: var(--wo-bg);
-  border-bottom-color: var(--wo-border);
-}
-
 html[data-theme="gwilym-light"] .wo-page-sheet,
 html[data-theme="gwilym-dark"] .wo-page-sheet {
   background: transparent;

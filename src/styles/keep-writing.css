@@ -607,13 +607,6 @@
 }
 
 @media (max-width: 640px) {
-  .wo-topbar {
-    overflow: visible;
-    height: calc(58px + env(safe-area-inset-top, 0px));
-    padding-left: max(10px, env(safe-area-inset-left, 0px));
-    padding-right: max(10px, env(safe-area-inset-right, 0px));
-  }
-  .wo-topbar-left { gap: 5px; flex: 1; }
   /* The nib stays on a phone (U12), a 44 px target; every control is a 44 x 44 touch target. */
   .wo-nib { min-width: 44px; min-height: 44px; }
   #draftsMenuBtn,
@@ -636,7 +629,6 @@
   .wo-draft-select { min-height: 44px; min-width: 44px; }
   .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
   .wo-save-wrap { flex: 0 1 auto; }
-  .wo-topbar-right { gap: 5px; }
   #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   .wo-page-sheet { padding-left: 52px; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
