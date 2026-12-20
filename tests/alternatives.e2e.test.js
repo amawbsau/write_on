@@ -485,8 +485,8 @@ test('a paragraph with one take shows it once and offers "Write another take", a
   var doc = ctx.doc;
   var blk = ctx.App.getDoc().blocks[1];
   ctx.App.openBlockAltPopover(blk.id);
-  assert.ok(appDom.shown(ctx, 'altOneVersion'));
-  assert.match(doc.getElementById('altOneVersion').textContent, /One take so far[\s\S]*Write another take/, 'a take is called a take');
+  assert.ok(appDom.shown(ctx, 'altOneTake'));
+  assert.match(doc.getElementById('altOneTake').textContent, /One take so far[\s\S]*Write another take/, 'a take is called a take');
   assert.equal(blk.variants.length, 1, 'no copy pushed on opening');
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, 1);
   var read = doc.querySelector('#altOptionsList .wo-alt-read');
@@ -498,7 +498,7 @@ test('a paragraph with one take shows it once and offers "Write another take", a
   doc.getElementById('altAnotherBtn').click();
   assert.equal(blk.variants.length, 2);
   assert.equal(blk.variants[1], blk.variants[0]);
-  assert.ok(!appDom.shown(ctx, 'altOneVersion'));
+  assert.ok(!appDom.shown(ctx, 'altOneTake'));
   var rows = doc.querySelectorAll('#altOptionsList .wo-alt-option-row');
   assert.equal(rows.length, 2);
   var editor = rows[1].querySelector('.wo-alt-option-textarea');
@@ -542,7 +542,7 @@ test('the Sentence tab on a word offers the sentence, made a take only by "Write
   doc.querySelector('.wo-alt').click(); // {older || >earlier || previous}
   doc.getElementById('altTabSentence').click();
   assert.ok(doc.getElementById('altTabSentence').classList.contains('is-active'));
-  assert.ok(appDom.shown(ctx, 'altOneVersion'));
+  assert.ok(appDom.shown(ctx, 'altOneTake'));
   assert.equal(doc.querySelector('#altOptionsList .wo-alt-read').textContent, 'Most writing software treats a draft like code: you overwrite a line, save a copy, and hope the earlier version is buried somewhere in undo history.');
   assert.equal(blocksNow(ctx), before);
   doc.getElementById('altAnotherBtn').click();

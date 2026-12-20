@@ -172,7 +172,7 @@ test('a finished draft keeps its tags', async function () {
   tagRow(ctx, 'Harbour', 'sea');
   $(ctx, '[aria-label="Mark as finished: Harbour"]').click();
   assert.deepEqual(tagsOf(d.harbour), ['sea']);
-  $(ctx, '#draftsShelves [data-shelf="finished"]').click();
+  $(ctx, '#draftsLists [data-list="finished"]').click();
   chip(ctx, 'sea').click();
   assert.deepEqual(titles(ctx), ['Harbour']);
   await appDom.closeApp(ctx.dom);

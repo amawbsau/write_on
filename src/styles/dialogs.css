@@ -690,7 +690,7 @@
   gap: 6px;
 }
 
-.wo-publish-preflight-line .wo-btn-ghost {
+.wo-publish-preflight-line .wo-btn-plain {
   color: var(--wo-ink);
   text-decoration: underline;
 }

@@ -187,7 +187,7 @@ test('Publishing opens Publish Studio, and Library & backup backs up every draft
 
 test('Publish Studio\'s API-key placeholder is short', async function () {
   var ctx = open();
-  assert.ok(ctx.doc.getElementById('ghostApiKeyInput').placeholder.length <= 24);
+  assert.ok(ctx.doc.getElementById('blogApiKeyInput').placeholder.length <= 24);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -311,8 +311,8 @@ function stubBlog(calls, siteTitle) {
 
 test('no visible text in the page names the owner, their blog or anyone else', async function () {
   var ctx = open();
-  ctx.App.openPublishModal('ghost');
-  ctx.doc.getElementById('ghostCorsDetails').open = true;
+  ctx.App.openPublishModal('blog');
+  ctx.doc.getElementById('blogCorsDetails').open = true;
   var text = visibleText(ctx.doc);
   assert.doesNotMatch(text, PEOPLE);
   assert.doesNotMatch(Array.prototype.map.call(ctx.doc.querySelectorAll('#settingFont option'), function (o) { return o.textContent; }).join(' '), SOURCES);
@@ -323,29 +323,29 @@ test('a new person\'s Blog URL is empty and its example neutral; Send asks for a
   var calls = [];
   var dom = appDom.open({ beforeParse: stubBlog(calls, 'Notes') }).dom;
   var doc = dom.window.document;
-  dom.window.WriteOnApp.openPublishModal('ghost');
-  var url = doc.getElementById('ghostSiteUrlInput');
+  dom.window.WriteOnApp.openPublishModal('blog');
+  var url = doc.getElementById('blogSiteUrlInput');
   assert.equal(url.value, '');
   assert.equal(url.placeholder, 'https://your-blog.example');
-  assert.equal(doc.getElementById('pubTabGhost').textContent, 'Your blog (Ghost)');
-  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to your blog');
-  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Draft on your blog');
+  assert.equal(doc.getElementById('pubTabBlog').textContent, 'Your blog (Ghost)');
+  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to your blog');
+  assert.equal(doc.querySelector('#blogStatusSelect option[value="draft"]').textContent, 'Draft on your blog');
   assert.match(doc.getElementById('publishModalBtn').title, /^Publish to your blog or LinkedIn/);
 
-  doc.getElementById('ghostApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
-  doc.getElementById('sendGhostBtn').click();
+  doc.getElementById('blogApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
+  doc.getElementById('sendBlogBtn').click();
   await new Promise(function (r) { setTimeout(r, 20); });
   assert.deepEqual(calls, [], 'nothing sent');
-  var result = doc.getElementById('ghostPublishResult');
+  var result = doc.getElementById('blogPublishResult');
   assert.equal(result.classList.contains('wo-hidden'), false);
   assert.match(result.textContent, /your blog's Ghost URL/);
   assert.equal(doc.activeElement, url, 'the Blog URL field asks for it');
-  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to your blog');
+  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to your blog');
 
-  doc.getElementById('testGhostBtn').click();
+  doc.getElementById('testBlogBtn').click();
   await new Promise(function (r) { setTimeout(r, 20); });
   assert.deepEqual(calls, []);
-  assert.match(doc.getElementById('ghostConnStatus').textContent, /your blog's Ghost URL/);
+  assert.match(doc.getElementById('blogConnStatus').textContent, /your blog's Ghost URL/);
   await appDom.closeApp(dom);
 });
 
@@ -356,27 +356,27 @@ test('a saved Blog URL keeps working, and the studio and its toast name the blog
     settings: { ghost: { siteUrl: 'https://notes.example.com', adminApiKey: '', proxyUrl: '' } }
   }).dom;
   var doc = dom.window.document;
-  dom.window.WriteOnApp.openPublishModal('ghost');
-  assert.equal(doc.getElementById('ghostSiteUrlInput').value, 'https://notes.example.com');
-  assert.equal(doc.getElementById('pubTabGhost').textContent, 'notes.example.com (Ghost)');
-  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to notes.example.com');
-  assert.equal(doc.querySelector('#ghostStatusSelect option[value="draft"]').textContent, 'Draft on notes.example.com');
+  dom.window.WriteOnApp.openPublishModal('blog');
+  assert.equal(doc.getElementById('blogSiteUrlInput').value, 'https://notes.example.com');
+  assert.equal(doc.getElementById('pubTabBlog').textContent, 'notes.example.com (Ghost)');
+  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to notes.example.com');
+  assert.equal(doc.querySelector('#blogStatusSelect option[value="draft"]').textContent, 'Draft on notes.example.com');
 
-  doc.getElementById('ghostApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
-  doc.getElementById('sendGhostBtn').click();
+  doc.getElementById('blogApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
+  doc.getElementById('sendBlogBtn').click();
   await new Promise(function (r) { setTimeout(r, 50); });
   assert.ok(calls.length > 0 && calls.every(function (u) { return u.indexOf('https://notes.example.com/ghost/api/admin/') === 0; }), 'sent to the saved blog');
-  assert.match(doc.getElementById('ghostPublishResult').textContent, /Saved Draft on notes\.example\.com!/);
+  assert.match(doc.getElementById('blogPublishResult').textContent, /Saved Draft on notes\.example\.com!/);
   assert.match(doc.getElementById('toastContainer').textContent, /Saved Ghost draft/);
-  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to notes.example.com');
+  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to notes.example.com');
 
-  var url = doc.getElementById('ghostSiteUrlInput');
+  var url = doc.getElementById('blogSiteUrlInput');
   url.value = 'blog.example.org';
   url.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
-  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to blog.example.org');
-  assert.equal(doc.getElementById('pubTabGhost').textContent, 'blog.example.org (Ghost)');
+  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to blog.example.org');
+  assert.equal(doc.getElementById('pubTabBlog').textContent, 'blog.example.org (Ghost)');
   url.value = '';
   url.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
-  assert.equal(doc.getElementById('sendGhostBtn').textContent, 'Send to your blog');
+  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to your blog');
   await appDom.closeApp(dom);
 });

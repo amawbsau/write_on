@@ -183,7 +183,7 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
     var title = window.WriteOnDraftLists.title(doc.title);
     document.querySelector('[aria-label="Delete draft ' + title + '"]').click();
     // The × puts it in Recently deleted; Delete now there is gone for good (WH17).
-    document.querySelector('#draftsShelves [data-shelf="deleted"]').click();
+    document.querySelector('#draftsLists [data-list="deleted"]').click();
     document.querySelector('[aria-label="Delete now ' + title + '"]').click();
   }, gone.id);
   assert.equal(await syncNow(laptop), 'ok');

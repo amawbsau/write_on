@@ -99,10 +99,10 @@ test('the previews follow the title, excerpt and post as they are edited', async
   var ctx = open(ON);
   try {
     byId(ctx, 'publishModalBtn').click();
-    setField(ctx, 'ghostTitleInput', 'A warm terrace for less');
+    setField(ctx, 'blogTitleInput', 'A warm terrace for less');
     assert.equal(part(ctx, 'search', 'title').text, 'A warm terrace for less');
     assert.equal(part(ctx, 'search', 'title').count, '23 of about 60 characters: shown whole');
-    setField(ctx, 'ghostExcerptInput', 'x '.repeat(170));
+    setField(ctx, 'blogExcerptInput', 'x '.repeat(170));
     assert.equal(part(ctx, 'ghost', 'excerpt').count,
       '339 characters: Ghost takes up to 300, so it won’t save this excerpt');
     assert.equal(part(ctx, 'ghost', 'excerpt').node.getAttribute('data-over'), 'true');

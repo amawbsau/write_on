@@ -243,7 +243,7 @@
     function keptButton(label, aria, onClick) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      b.className = 'wo-btn wo-btn-plain wo-btn-xs';
       b.textContent = label;
       b.setAttribute('aria-label', aria);
       b.addEventListener('click', onClick);

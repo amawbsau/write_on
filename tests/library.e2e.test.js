@@ -68,7 +68,7 @@ test('the top bar reads "Library (n)" and opens the list headed Library', async 
   assert.equal(sidebar.querySelector('.wo-drawer-header h2').textContent, 'Library');
   assert.equal(doc.getElementById('closeDraftsBtn').getAttribute('aria-label'), 'Close Library');
   // The owner's decision of 15 December 2026 (#21): inside the Library, the first tab says Drafts.
-  assert.deepEqual(Array.prototype.map.call(doc.querySelectorAll('.wo-drafts-shelf'), function (b) { return b.textContent.replace(/ \(\d+\)$/, ''); }),
+  assert.deepEqual(Array.prototype.map.call(doc.querySelectorAll('.wo-drafts-list-tab'), function (b) { return b.textContent.replace(/ \(\d+\)$/, ''); }),
     ['Drafts', 'Finished', 'Recently deleted']);
   assert.equal(doc.getElementById('newDraftBtn').textContent.trim().replace(/^\+\s*/, ''), 'New', 'a new piece is still a draft');
   await appDom.closeApp(ctx.dom);
@@ -79,7 +79,7 @@ test('a finished draft moves back to Drafts', async function () {
   var doc = ctx.doc;
   seedFinished(ctx);
   doc.getElementById('draftsMenuBtn').click();
-  doc.querySelector('.wo-drafts-shelf[data-shelf="finished"]').click();
+  doc.querySelector('.wo-drafts-list-tab[data-list="finished"]').click();
   var back = doc.querySelector('[aria-label="Move back to Drafts: Harbour"]');
   assert.ok(back, 'the row\'s action names Drafts');
   assert.equal(doc.getElementById('finishedMoveBackBtn').textContent, 'Move back to Drafts');
@@ -95,7 +95,7 @@ test('no visible text names the place "Drafts"; the pieces stay drafts', async f
   seedFinished(ctx);
   doc.getElementById('draftsMenuBtn').click();
   var seen = visibleText(doc);
-  doc.querySelector('.wo-drafts-shelf[data-shelf="finished"]').click();
+  doc.querySelector('.wo-drafts-list-tab[data-list="finished"]').click();
   seen += '\n' + visibleText(doc);
   ['library', 'drafts', 'draft', 'back up'].forEach(function (q) {
     ctx.App.openPalette ? ctx.App.openPalette() : doc.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));

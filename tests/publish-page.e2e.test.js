@@ -73,7 +73,7 @@ test('signed in on the hosted app: claim an @name, publish, copy the address, pu
     assert.equal(hidden(ctx, 'pubPanelPage'), true, 'Ghost stays the first tab');
     $(ctx, 'pubTabPage').click();
     assert.equal(hidden(ctx, 'pubPanelPage'), false);
-    assert.equal(hidden(ctx, 'pubPanelGhost'), true);
+    assert.equal(hidden(ctx, 'pubPanelBlog'), true);
     assert.equal(hidden(ctx, 'pubPanelLinkedin'), true);
     assert.equal($(ctx, 'pubPanelPage').querySelector('#publishPreflight') !== null || hidden(ctx, 'publishPreflight'), true);
     assert.equal(hidden(ctx, 'pageHandleRow'), false, 'no @name yet: asked for at the first publish');
@@ -194,7 +194,7 @@ test('signed out, opened as a file or without the server, the tab doesn\'t show 
     await openPublish(ctx);
     assert.equal(hidden(ctx, 'pubTabPage'), true);
     assert.equal(hidden(ctx, 'pubPanelPage'), true);
-    assert.equal(hidden(ctx, 'pubPanelGhost'), false, 'Ghost as before');
+    assert.equal(hidden(ctx, 'pubPanelBlog'), false, 'Ghost as before');
     assert.equal(sent(signedOut, 'GET /api/pages').length, 0);
   } finally { await appDom.closeApp(ctx.dom); }
   var file = open(null, 'file:///write_on.html');
@@ -204,7 +204,7 @@ test('signed out, opened as a file or without the server, the tab doesn\'t show 
     assert.equal(hidden(file, 'pubTabPage'), true);
     $(file, 'pubTabLinkedin').click();
     assert.equal(hidden(file, 'pubPanelLinkedin'), false, 'LinkedIn as before');
-    assert.equal(hidden(file, 'pubPanelGhost'), true);
+    assert.equal(hidden(file, 'pubPanelBlog'), true);
   } finally { await appDom.closeApp(file.dom); }
 });
 

@@ -82,7 +82,7 @@ function measure(page) {
         acts: acts.map(function (a) { return { label: a.getAttribute('aria-label'), box: box(a), shown: a.getClientRects().length > 0 }; })
       };
     });
-    var shelves = document.getElementById('draftsShelves');
+    var shelves = document.getElementById('draftsLists');
     var chips = document.getElementById('draftTagChips');
     return {
       bar: box(bar),
@@ -156,7 +156,7 @@ test('titles show whole on a line of their own, at four sizes in light and Midni
       } else {
         assert.deepEqual(shown, ['Folder', 'Tags', 'Mark', 'Delete'], where + ': every row action is still there');
       }
-      await page.evaluate(function () { document.querySelector('#draftsShelves [data-shelf="finished"]').click(); });
+      await page.evaluate(function () { document.querySelector('#draftsLists [data-list="finished"]').click(); });
       checkRows(await measure(page), where + ', Finished', SIZES[s].touch);
       assert.deepEqual(opened.errors, [], where + ': no page errors');
       await opened.context.close();
@@ -213,8 +213,8 @@ test('a row\'s actions are reached by Tab and pressed with Enter', async functio
   var opened = await openIn('light', SIZES[0]);
   var page = opened.page;
   var title = 'Sunday bread';
-  await page.evaluate(function () { document.querySelector('#draftsShelves [data-shelf="finished"]').click(); });
-  await page.evaluate(function () { document.querySelector('#draftsShelves [data-shelf="drafts"]').click(); });
+  await page.evaluate(function () { document.querySelector('#draftsLists [data-list="finished"]').click(); });
+  await page.evaluate(function () { document.querySelector('#draftsLists [data-list="drafts"]').click(); });
   await page.locator('#draftsList .wo-draft-row', { hasText: 'On writing the long middle' }).locator('.wo-draft-select').focus();
   var seen = [];
   for (var i = 0; i < 5; i += 1) {
@@ -229,7 +229,7 @@ test('a row\'s actions are reached by Tab and pressed with Enter', async functio
   ]);
   await page.focus('[aria-label="Mark as finished: On writing the long middle"]');
   await page.keyboard.press('Enter');
-  await page.evaluate(function () { document.querySelector('#draftsShelves [data-shelf="finished"]').click(); });
+  await page.evaluate(function () { document.querySelector('#draftsLists [data-list="finished"]').click(); });
   var finished = await page.$$eval('#draftsList .wo-draft-select-title', function (n) { return n.map(function (x) { return x.textContent; }); });
   assert.ok(finished.indexOf('On writing the long middle') !== -1 && finished.indexOf(title) !== -1, 'Enter marked it finished');
   assert.deepEqual(opened.errors, []);

@@ -917,29 +917,29 @@ button {
   padding: 4px 8px;
 }
 
-.wo-btn-ghost {
+.wo-btn-plain {
   background: transparent;
   color: var(--wo-ink-muted);
 }
 
-.wo-btn-ghost.is-active {
+.wo-btn-plain.is-active {
   background: var(--wo-chrome-hover);
   color: var(--wo-ink);
 }
 @media (hover: hover) and (pointer: fine) {
-  .wo-btn-ghost:hover {
+  .wo-btn-plain:hover {
     background: var(--wo-chrome-hover);
     color: var(--wo-ink);
   }
 }
 
-.wo-btn-ghost.is-active {
+.wo-btn-plain.is-active {
   box-shadow: inset 0 -2px 0 var(--wo-accent);
 }
 
 /* A Lab card's quiet buttons (Ignore, Never check) in full ink: the muted ink is under 4.5:1 in
    Midnight (writing help item 6). */
-.wo-finding-card .wo-btn-ghost {
+.wo-finding-card .wo-btn-plain {
   color: var(--wo-ink);
 }
 
@@ -1308,7 +1308,7 @@ button {
   flex-shrink: 0;
 }
 
-.wo-drafts-shelf {
+.wo-drafts-list-tab {
   flex: 1 1 auto;
   min-width: 0;
   text-align: center;
@@ -1321,14 +1321,14 @@ button {
   cursor: pointer;
 }
 
-.wo-drafts-shelf[aria-current="true"] {
+.wo-drafts-list-tab[aria-current="true"] {
   background: var(--wo-accent-wash);
   color: var(--wo-ink);
   font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .wo-drafts-shelf:hover {
+  .wo-drafts-list-tab:hover {
     color: var(--wo-ink);
   }
 }
@@ -3497,7 +3497,7 @@ del.wo-alt-cut {
   cursor: pointer;
 }
 
-.wo-alt-one-version {
+.wo-alt-one-take {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3505,7 +3505,7 @@ del.wo-alt-cut {
   margin-top: 8px;
 }
 
-.wo-alt-one-version p {
+.wo-alt-one-take p {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
@@ -4382,7 +4382,7 @@ del.wo-alt-cut {
   gap: 6px;
 }
 
-.wo-publish-preflight-line .wo-btn-ghost {
+.wo-publish-preflight-line .wo-btn-plain {
   color: var(--wo-ink);
   text-decoration: underline;
 }
@@ -8029,7 +8029,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   color: var(--wo-ink);
 }
 
-.wo-preflight-item .wo-btn-ghost {
+.wo-preflight-item .wo-btn-plain {
   flex: 0 0 auto;
   color: var(--wo-ink);
 }
@@ -9701,7 +9701,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 }
 /* The sheet's entries in full ink, a little larger than the titles above them. In a sheet narrower
  * than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
-#mobileActions .wo-btn-ghost { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
+#mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
 
 /* Tablet widths (641–1099 px): the places, Tools and Publish don't fit beside the title, so they
  * move into More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More
@@ -9760,7 +9760,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #backupDraftsBtn,
   .wo-draft-row .wo-icon-btn,
   .wo-draft-row .wo-draft-act,
-  .wo-drafts-shelf,
+  .wo-drafts-list-tab,
   .wo-drafts-search,
   #newFolderBtn,
   .wo-new-folder .wo-btn,
@@ -9865,7 +9865,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 :where(html[data-pointer="touch"]) .wo-float-btn,
 :where(html[data-pointer="touch"]) .wo-menu-item,
 :where(html[data-pointer="touch"]) .wo-drafts-search,
-:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab,
 :where(html[data-pointer="touch"]) #newFolderBtn,
 :where(html[data-pointer="touch"]) .wo-new-folder .wo-btn,
 :where(html[data-pointer="touch"]) .wo-folder-head .wo-draft-act,
@@ -9885,7 +9885,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * two targets overlap. */
 :where(html[data-pointer="touch"]) #newDraftBtn,
 :where(html[data-pointer="touch"]) #newFolderBtn,
-:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab,
 :where(html[data-pointer="touch"]) .wo-tag-filter,
 :where(html[data-pointer="touch"]) .wo-stats-pill,
 :where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge,
@@ -9893,12 +9893,12 @@ html[data-pointer="touch"] .wo-gutter-btn {
   position: relative;
   min-height: 0;
 }
-:where(html[data-pointer="touch"]) .wo-drafts-shelf { min-width: 0; }
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab { min-width: 0; }
 :where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge { min-width: 0; }
 
 :where(html[data-pointer="touch"]) #newDraftBtn::after,
 :where(html[data-pointer="touch"]) #newFolderBtn::after,
-:where(html[data-pointer="touch"]) .wo-drafts-shelf::after,
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab::after,
 :where(html[data-pointer="touch"]) .wo-tag-filter::after,
 :where(html[data-pointer="touch"]) .wo-stats-pill::after,
 :where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge::after,
@@ -10045,7 +10045,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   color: var(--wo-ink-soft);
 }
 
-.wo-tour-card .wo-btn-ghost {
+.wo-tour-card .wo-btn-plain {
   color: var(--wo-ink);
 }
 
@@ -10182,7 +10182,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     <!-- Top Chrome -->
     <header class="wo-topbar" role="banner">
       <div class="wo-topbar-left">
-        <button id="draftsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Library: search, switch, start or back up" aria-controls="draftsSidebar" aria-expanded="false">
+        <button id="draftsMenuBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Library: search, switch, start or back up" aria-controls="draftsSidebar" aria-expanded="false">
           <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <span id="draftsCountLabel">Library</span>
         </button>
@@ -10270,10 +10270,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <div class="wo-session-row">
                 <span id="sessionStatsText" class="wo-budget-status">Session: +0 drafted · 0 ghosted · 0 kept</span>
                 <div class="wo-session-btns">
-                  <button id="todaysInkToggleBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Today’s Ink</button>
-                  <button id="openTimelapseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Time-Lapse</button>
-                  <button id="chainCalendarBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal">Chain calendar</button>
-                  <button id="sprintBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal">Sprint</button>
+                  <button id="todaysInkToggleBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Today’s Ink</button>
+                  <button id="openTimelapseBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Time-Lapse</button>
+                  <button id="chainCalendarBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal">Chain calendar</button>
+                  <button id="sprintBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal">Sprint</button>
                 </div>
               </div>
             </div>
@@ -10284,19 +10284,19 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <button id="mobileMoreBtn" class="wo-icon-btn wo-mobile-more-btn" type="button" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false" aria-label="More writing tools">More</button>
 
         <div class="wo-places-group" role="group" aria-label="Places">
-          <button id="labToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Lab: findings worth a look">
+          <button id="labToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Lab: findings worth a look">
             Lab <span id="labBadge" class="wo-badge wo-badge-muted">0</span>
           </button>
-          <button id="overflowToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Overflow: passages set aside">
+          <button id="overflowToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Overflow: passages set aside">
             Overflow <span id="overflowBadge" class="wo-badge">0</span>
           </button>
-          <button id="sourceToggleBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Source: the Markdown underneath">
+          <button id="sourceToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Source: the Markdown underneath">
             Source
           </button>
         </div>
 
         <div class="wo-dropdown-wrap wo-tools-wrap">
-          <button id="toolsMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="toolsMenu" aria-expanded="false">
+          <button id="toolsMenuBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="toolsMenu" aria-expanded="false">
             Tools
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -10337,7 +10337,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         </button>
 
         <div class="wo-dropdown-wrap">
-          <button id="fileMenuBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
+          <button id="fileMenuBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-haspopup="menu" aria-controls="fileMenu" aria-expanded="false">
             File
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -10371,7 +10371,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </div>
         </div>
 
-        <button id="publishModalBtn" class="wo-btn wo-btn-ghost wo-btn-publish wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
+        <button id="publishModalBtn" class="wo-btn wo-btn-plain wo-btn-publish wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
       </div>
     </header>
 
@@ -10395,22 +10395,22 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <div class="wo-mobile-group-label">Read &amp; review</div>
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
       <button id="mobileLabBtn" class="wo-btn wo-btn-outline" type="button">The Lab</button>
-      <button id="mobileStatsBtn" class="wo-btn wo-btn-ghost" type="button">Words &amp; target</button>
-      <button id="mobileSourceBtn" class="wo-btn wo-btn-ghost" type="button">Source</button>
-      <button id="mobileSpineBtn" class="wo-btn wo-btn-ghost" type="button">Outline &amp; reorder</button>
-      <button id="mobileEarBtn" class="wo-btn wo-btn-ghost" type="button">Read aloud</button>
-      <button id="mobileTimelapseBtn" class="wo-btn wo-btn-ghost" type="button">Time-Lapse</button>
+      <button id="mobileStatsBtn" class="wo-btn wo-btn-plain" type="button">Words &amp; target</button>
+      <button id="mobileSourceBtn" class="wo-btn wo-btn-plain" type="button">Source</button>
+      <button id="mobileSpineBtn" class="wo-btn wo-btn-plain" type="button">Outline &amp; reorder</button>
+      <button id="mobileEarBtn" class="wo-btn wo-btn-plain" type="button">Read aloud</button>
+      <button id="mobileTimelapseBtn" class="wo-btn wo-btn-plain" type="button">Time-Lapse</button>
       <div class="wo-mobile-group-label">Insert</div>
-      <button id="mobileImageBtn" class="wo-btn wo-btn-ghost" type="button">Image…</button>
-      <button id="mobileMathBtn" class="wo-btn wo-btn-ghost" type="button">Equation</button>
+      <button id="mobileImageBtn" class="wo-btn wo-btn-plain" type="button">Image…</button>
+      <button id="mobileMathBtn" class="wo-btn wo-btn-plain" type="button">Equation</button>
       <div class="wo-mobile-group-label">File</div>
-      <button id="mobileFileBtn" class="wo-btn wo-btn-ghost" type="button">Open, save &amp; export</button>
-      <button id="mobileSettingsBtn" class="wo-btn wo-btn-ghost" type="button">Settings</button>
-      <button id="mobileAccountBtn" class="wo-btn wo-btn-ghost wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
+      <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
+      <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
+      <button id="mobileAccountBtn" class="wo-btn wo-btn-plain wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
       <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
       <div class="wo-mobile-group-label">Help</div>
-      <button id="mobileTourBtn" class="wo-btn wo-btn-ghost" type="button">Tour of the controls</button>
-      <button id="mobileTutorialBtn" class="wo-btn wo-btn-ghost" type="button">Tutorial draft</button>
+      <button id="mobileTourBtn" class="wo-btn wo-btn-plain" type="button">Tour of the controls</button>
+      <button id="mobileTutorialBtn" class="wo-btn wo-btn-plain" type="button">Tutorial draft</button>
     </nav>
 
     <!-- Focus mode (minimal chrome): a hairline towards the target, one quiet line, a small dock -->
@@ -10460,16 +10460,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <h2>Library</h2>
           <div class="wo-drafts-head-actions">
             <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
-            <button id="newFolderBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false">+ Folder</button>
+            <button id="newFolderBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false">+ Folder</button>
             <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Library" aria-label="Close Library">×</button>
           </div>
         </div>
         <input id="draftsSearchInput" class="wo-drafts-search" type="search" placeholder="Search drafts…" aria-label="Search drafts by title and text" />
         <!-- WH17: the draft lists; DR2: one small switch under the search, so the list takes the height. Folders (WH18) are groups within the list. -->
-        <nav id="draftsShelves" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
-          <button class="wo-drafts-shelf" type="button" data-shelf="drafts" aria-current="true">Drafts</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="finished">Finished</button>
-          <button class="wo-drafts-shelf" type="button" data-shelf="deleted">Recently deleted</button>
+        <nav id="draftsLists" class="wo-drafts-shelves wo-segmented" aria-label="Draft lists">
+          <button class="wo-drafts-list-tab" type="button" data-list="drafts" aria-current="true">Drafts</button>
+          <button class="wo-drafts-list-tab" type="button" data-list="finished">Finished</button>
+          <button class="wo-drafts-list-tab" type="button" data-list="deleted">Recently deleted</button>
         </nav>
         <!-- A law a week (issue #166, ML1; src/law-week.js): one quiet line while the course is on -->
         <button id="lawWeekLine" class="wo-law-week-line wo-hidden" type="button" aria-haspopup="dialog" aria-controls="lawWeekModal"></button>
@@ -10480,7 +10480,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <form id="newFolderForm" class="wo-new-folder wo-hidden">
           <input id="newFolderInput" class="wo-drafts-search" type="text" maxlength="60" placeholder="Folder name" aria-label="New folder's name" />
           <button class="wo-btn wo-btn-accent wo-btn-xs" type="submit">Add</button>
-          <button id="newFolderCancelBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+          <button id="newFolderCancelBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
         <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
@@ -10514,7 +10514,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <!-- "Show me" marks the repeated words (slice U8): an overlay drawn over the page, never in the text -->
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
-          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Move back to Drafts</button></p>
+          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Move back to Drafts</button></p>
           <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
@@ -10555,15 +10555,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             </div>
             <div class="wo-starter-row wo-starter-foot">
               <button id="starterDealBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Deal again</button>
-              <button id="starterKeptBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" aria-expanded="false" aria-controls="starterKeptList">Kept for later (0)</button>
+              <button id="starterKeptBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-expanded="false" aria-controls="starterKeptList">Kept for later (0)</button>
               <span class="wo-starter-note">Each deal mixes the built-in list, your unfinished drafts or a passage you set aside, the time of year and, usually, a question for you.</span>
             </div>
             <ul id="starterKeptList" class="wo-starter-kept wo-hidden" aria-label="Starters kept for later"></ul>
           </section>
 
           <div class="wo-page-footer-actions">
-            <button id="addParagraphBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">+ Add paragraph</button>
-            <button id="starterBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page">Starter</button>
+            <button id="addParagraphBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">+ Add paragraph</button>
+            <button id="starterBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page">Starter</button>
             <span class="wo-hint-inline">
               Select text for <strong>+ Take</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips takes
             </span>
@@ -10603,12 +10603,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <span id="trimWalkPhrase" class="wo-walk-phrase"></span>
           </div>
           <div class="wo-walk-actions">
-            <button id="trimWalkPrevBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
+            <button id="trimWalkPrevBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
             <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep phrase</button>
             <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
-            <button id="trimWalkNextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
+            <button id="trimWalkNextBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
             <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
-            <button id="trimWalkDoneBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Done</button>
+            <button id="trimWalkDoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Done</button>
           </div>
         </div>
 
@@ -10629,7 +10629,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <select id="earVoiceSelect" aria-label="Voice (on this device)" class="wo-mini-select wo-ear-voice"></select>
             <button id="earStumbleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Stumble (Space)</button>
             <span id="earStumbleCount" class="wo-pill-tag">0 stumbles</span>
-            <button id="earStopBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Stop</button>
+            <button id="earStopBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Stop</button>
           </div>
         </div>
 
@@ -10641,7 +10641,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <div class="wo-walk-actions wo-timelapse-controls">
             <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this snapshot</button>
-            <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Back to now</button>
+            <button id="timelapseCloseBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Back to now</button>
             <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
             <button id="timelapseCompareBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-pressed="false" aria-controls="timelapseCompare" title="Compare this snapshot with the draft now, word by word">Compare with now</button>
             <button id="timelapseNameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Start a revision pass: keep a named snapshot of the draft as it is now">Name a snapshot…</button>
@@ -10650,7 +10650,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <label for="timelapseNameInput">Revision pass</label>
             <input id="timelapseNameInput" class="wo-input" type="text" maxlength="80" placeholder="Second pass: cut the middle" autocomplete="off" />
             <button class="wo-btn wo-btn-accent wo-btn-xs" type="submit">Keep snapshot</button>
-            <button id="timelapseNameCancel" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+            <button id="timelapseNameCancel" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
           </form>
           <section id="timelapseCompare" class="wo-timelapse-compare wo-hidden" aria-labelledby="timelapseCompareSummary">
             <h3 id="timelapseCompareSummary" class="wo-timelapse-compare-summary">No change since this snapshot</h3>
@@ -10722,8 +10722,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
           </div>
           <div class="wo-lab-cw-actions">
-            <button id="labBriefBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
-            <button id="labIdeasBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
+            <button id="labBriefBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
+            <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
           <!-- A law a week (issue #166, ML1): the week's one question, while the course is on and the checks are -->
@@ -10791,7 +10791,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <div id="planReaders" class="wo-plan-part" role="group" aria-labelledby="planReadersTitle">
               <div id="planReadersTitle" class="wo-lab-section-title">Who else reads this</div>
               <p id="planReadersNote" class="wo-plan-note"></p>
-              <button id="planReadersBriefBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Name them in the brief…</button>
+              <button id="planReadersBriefBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Name them in the brief…</button>
               <ul id="planReadersMissed" class="wo-plan-questions" aria-label="Readers this draft says nothing to"></ul>
               <p id="planReadersStatus" class="wo-reader-status" aria-live="polite"></p>
             </div>
@@ -10815,7 +10815,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <p id="channelsNote" class="wo-plan-note"></p>
             <ul id="channelsQuestions" class="wo-plan-questions" aria-label="Where the channel copies disagree"></ul>
             <div id="channelsPreview" class="wo-preview-list" aria-label="This draft in its channel"></div>
-            <button id="channelsLeaveBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button">Unlink this draft</button>
+            <button id="channelsLeaveBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button">Unlink this draft</button>
           </div>
         </details>
 
@@ -10847,7 +10847,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <button class="wo-btn wo-btn-outline wo-btn-xs js-trim-btn" data-pct="50" type="button">Half 50%</button>
             </div>
             <div class="wo-card-actions">
-              <button id="startWalkthroughBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Walk through the cuts on the page →</button>
+              <button id="startWalkthroughBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button">Walk through the cuts on the page →</button>
             </div>
             <div id="labTrimResults" class="wo-lab-trim-list"></div>
           </div>
@@ -10953,7 +10953,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </div>
       <p id="altReadKey" class="wo-alt-read-key wo-hidden">Read as it will print. <span class="wo-alt-read-choice">Dotted</span>: a word with its own takes. <mark class="wo-alt-diff">Marked</mark>: differs from the showing take.</p>
       <div id="altOptionsList" class="wo-alt-options"></div>
-      <div id="altOneVersion" class="wo-alt-one-version wo-hidden">
+      <div id="altOneTake" class="wo-alt-one-take wo-hidden">
         <p>One take so far. Write another: it starts as a copy you can change.</p>
         <button id="altAnotherBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Write another take</button>
       </div>
@@ -10967,7 +10967,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing">Keep this take</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
         <span class="wo-alt-more">
-          <button id="altMoreBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
+          <button id="altMoreBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
             <svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <span id="altMoreMenu" class="wo-menu wo-alt-more-menu wo-hidden" role="menu" aria-label="More for these takes">
@@ -10998,7 +10998,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </div>
       <div class="wo-popover-foot">
         <button id="imgSetFeatureBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Set as feature image</button>
-        <button id="imgDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+        <button id="imgDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
       </div>
     </div>
 
@@ -11018,7 +11018,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </div>
       <div class="wo-popover-foot">
         <button id="mathApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
-        <button id="mathDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+        <button id="mathDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
       </div>
     </div>
 
@@ -11035,7 +11035,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <div class="wo-popover-foot">
         <button id="linkApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="submit" form="linkForm">Apply</button>
         <button id="linkOpenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open</button>
-        <button id="linkRemoveBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+        <button id="linkRemoveBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
       </div>
     </div>
 
@@ -11054,7 +11054,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </div>
       <div class="wo-popover-foot">
         <button id="noteApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
-        <button id="noteDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Remove</button>
+        <button id="noteDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
       </div>
     </div>
 
@@ -11068,7 +11068,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <div class="wo-popover-foot">
         <button id="ghostRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore to page</button>
         <button id="ghostToOverflowBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Move to Overflow</button>
-        <button id="ghostDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Delete</button>
+        <button id="ghostDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Delete</button>
       </div>
     </div>
 
@@ -11396,8 +11396,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <div class="wo-ideas-actions">
               <button id="ideasPrevBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Previous</button>
               <button id="ideasNextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Next card</button>
-              <button id="ideasCardOverflowBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Answer it in Overflow</button>
-              <button id="ideasRandomLawBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button" title="Stuck? One of Ries &amp; Trout’s laws, drawn at random">A law at random</button>
+              <button id="ideasCardOverflowBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Answer it in Overflow</button>
+              <button id="ideasRandomLawBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Stuck? One of Ries &amp; Trout’s laws, drawn at random">A law at random</button>
             </div>
           </section>
           <section id="ideasScaffolds" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabScaffolds" data-ideas-panel="scaffolds">
@@ -11441,7 +11441,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <input id="proofSource" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
               <div class="wo-shelf-form-actions">
                 <button id="proofSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add to the shelf</button>
-                <button id="proofCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+                <button id="proofCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
               </div>
             </form>
             <p id="proofEmpty" class="wo-ideas-small">The proof shelf is empty.</p>
@@ -11458,7 +11458,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <input id="wordsText" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
               <div class="wo-shelf-form-actions">
                 <button id="wordsSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep</button>
-                <button id="wordsCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+                <button id="wordsCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
               </div>
             </form>
             <p id="wordsEmpty" class="wo-ideas-small">No words kept yet. A feature’s card offers the ones you keep.</p>
@@ -11473,7 +11473,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <input id="swipeNote" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
               <div class="wo-shelf-form-actions">
                 <button id="swipeSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add to the file</button>
-                <button id="swipeCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+                <button id="swipeCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
               </div>
             </form>
             <p id="swipeEmpty" class="wo-ideas-small">The swipe file is empty.</p>
@@ -11502,7 +11502,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <select id="problemsFit" class="wo-setting-textarea"></select>
               <div class="wo-shelf-form-actions">
                 <button id="problemsSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Log it</button>
-                <button id="problemsCancelBtn" class="wo-btn wo-btn-ghost wo-btn-sm wo-hidden" type="button">Cancel</button>
+                <button id="problemsCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
               </div>
             </form>
             <p id="problemsEmpty" class="wo-ideas-small">No problems logged yet.</p>
@@ -11587,7 +11587,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <p id="historyConfirmText"></p>
             <div class="wo-account-actions">
               <button id="historyConfirmYesBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Delete</button>
-              <button id="historyConfirmNoBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Cancel</button>
+              <button id="historyConfirmNoBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Cancel</button>
             </div>
           </div>
           <div class="wo-history-layout">
@@ -11595,15 +11595,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <section id="historyVersion" class="wo-history-version wo-hidden" aria-labelledby="historyVersionHeading">
               <h3 id="historyVersionHeading"></h3>
               <div class="wo-account-actions">
-                <button id="historyTextBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-pressed="true">Its text</button>
-                <button id="historyCompareBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-pressed="false">Compare with now</button>
+                <button id="historyTextBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="true">Its text</button>
+                <button id="historyCompareBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="false">Compare with now</button>
               </div>
               <pre id="historyPreview" class="wo-history-preview" tabindex="0" aria-label="The version’s text"></pre>
               <div id="historyCompare" class="wo-history-compare wo-hidden" tabindex="0" aria-label="The version compared with the draft now: lines taken out since, then lines put in"></div>
               <div class="wo-account-actions">
                 <button id="historyRestoreBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Restore as a new version</button>
                 <button id="historyCopyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy its text</button>
-                <button id="historyDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete this version</button>
+                <button id="historyDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete this version</button>
               </div>
             </section>
           </div>
@@ -11616,7 +11616,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             </div>
             <div class="wo-account-actions">
               <button id="historyRetentionSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Save</button>
-              <button id="historyDeleteOlderBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete this draft’s older versions</button>
+              <button id="historyDeleteOlderBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete this draft’s older versions</button>
             </div>
           </details>
         </div>
@@ -11663,73 +11663,73 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         </details>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
-          <button id="pubTabGhost" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
+          <button id="pubTabBlog" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
           <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
           <button id="pubTabPage" class="wo-alt-tab wo-hidden" type="button">Write_On page</button>
         </div>
 
-        <div id="pubPanelGhost" class="wo-modal-body">
+        <div id="pubPanelBlog" class="wo-modal-body">
           <!-- DR5: the post's details first, then the connection; Send in the foot that stays in view -->
           <section class="wo-settings-group">
             <h3>Post details</h3>
             <div class="wo-setting-row">
-              <label for="ghostTitleInput">Post title</label>
-              <input id="ghostTitleInput" type="text" placeholder="Post title" />
+              <label for="blogTitleInput">Post title</label>
+              <input id="blogTitleInput" type="text" placeholder="Post title" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostStatusSelect">Publish as</label>
-              <select id="ghostStatusSelect">
+              <label for="blogStatusSelect">Publish as</label>
+              <select id="blogStatusSelect">
                 <option value="draft" selected>Draft on your blog</option>
                 <option value="published">Publish now</option>
               </select>
             </div>
             <div class="wo-setting-row">
-              <label for="ghostTagsInput">Tags</label>
-              <input id="ghostTagsInput" type="text" placeholder="writing, notes (commas between)" />
+              <label for="blogTagsInput">Tags</label>
+              <input id="blogTagsInput" type="text" placeholder="writing, notes (commas between)" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostSlugInput">Web address (slug)</label>
-              <input id="ghostSlugInput" type="text" placeholder="optional-url-slug" />
+              <label for="blogSlugInput">Web address (slug)</label>
+              <input id="blogSlugInput" type="text" placeholder="optional-url-slug" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostExcerptInput">Excerpt</label>
-              <input id="ghostExcerptInput" type="text" placeholder="Short summary…" />
+              <label for="blogExcerptInput">Excerpt</label>
+              <input id="blogExcerptInput" type="text" placeholder="Short summary…" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostFeatureImageSelect">Feature image</label>
-              <select id="ghostFeatureImageSelect">
+              <label for="blogFeatureImageSelect">Feature image</label>
+              <select id="blogFeatureImageSelect">
                 <option value="">None</option>
               </select>
             </div>
-            <div id="ghostUpdateExistingRow" class="wo-setting-row wo-hidden">
-              <label for="ghostUpdateExistingCheck">Update previously pushed Ghost post</label>
-              <input id="ghostUpdateExistingCheck" type="checkbox" checked />
+            <div id="blogUpdateExistingRow" class="wo-setting-row wo-hidden">
+              <label for="blogUpdateExistingCheck">Update previously pushed Ghost post</label>
+              <input id="blogUpdateExistingCheck" type="checkbox" checked />
             </div>
           </section>
 
           <section class="wo-settings-group">
             <h3>Ghost admin connection</h3>
             <div class="wo-setting-row">
-              <label for="ghostSiteUrlInput">Blog URL</label>
-              <input id="ghostSiteUrlInput" type="text" placeholder="https://your-blog.example" />
+              <label for="blogSiteUrlInput">Blog URL</label>
+              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" />
             </div>
             <div class="wo-setting-row">
-              <label for="ghostApiKeyInput">Admin API key</label>
-              <input id="ghostApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
+              <label for="blogApiKeyInput">Admin API key</label>
+              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
             </div>
             <div class="wo-setting-row">
             <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
-            <div id="ghostProxyUrlRow" class="wo-setting-row">
-              <label for="ghostProxyUrlInput">CORS proxy URL (optional)</label>
-              <input id="ghostProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
+            <div id="blogProxyUrlRow" class="wo-setting-row">
+              <label for="blogProxyUrlInput">CORS proxy URL (optional)</label>
+              <input id="blogProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
             </div>
-              <button id="testGhostBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
-              <span id="ghostConnStatus" class="wo-setting-status"></span>
+              <button id="testBlogBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
+              <span id="blogConnStatus" class="wo-setting-status"></span>
             </div>
           </section>
 
           <!-- Only when the page runs from file:// (DR5b, the owner's yes of 14 December) -->
-          <details id="ghostCorsDetails" class="wo-cors-details wo-cors-link wo-hidden">
+          <details id="blogCorsDetails" class="wo-cors-details wo-cors-link wo-hidden">
             <summary>Ghost refuses this page? How to allow it</summary>
             <p class="wo-setting-note">
               <strong>Your Ghost blog may already allow <code>http://localhost</code> out of the box.</strong>
@@ -11737,8 +11737,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
               Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
             </p>
-            <pre id="ghostCorsSnippetCode" class="wo-code-box"></pre>
-            <button id="copyGhostCorsBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy Caddy / Nginx config</button>
+            <pre id="blogCorsSnippetCode" class="wo-code-box"></pre>
+            <button id="copyBlogCorsBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Copy Caddy / Nginx config</button>
           </details>
 
           <div class="wo-publish-dock">
@@ -11747,7 +11747,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <p class="wo-publish-preflight-line">
                 <span id="publishPreflightSummary" class="wo-setting-status"></span>
                 <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
-                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
+                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
               </p>
               <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
                 <h3 id="publishPreflightHeading">Before you publish</h3>
@@ -11755,10 +11755,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
                 <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
               </div>
             </section>
-            <div id="ghostPublishResult" class="wo-pub-result wo-hidden"></div>
+            <div id="blogPublishResult" class="wo-pub-result wo-hidden"></div>
             <div class="wo-modal-foot">
-              <button id="copyGhostHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy as HTML for Ghost</button>
-              <button id="sendGhostBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
+              <button id="copyBlogHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy as HTML for Ghost</button>
+              <button id="sendBlogBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
             </div>
           </div>
         </div>
@@ -11832,7 +11832,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             </div>
             <div class="wo-li-preview-head">
               <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
-              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Reset from draft</button>
+              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Reset from draft</button>
             </div>
             <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
           </section>
@@ -11859,7 +11859,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <p id="pageStatusLine" class="wo-setting-status"></p>
             <div id="pageAddressRow" class="wo-setting-row wo-hidden">
               <a id="pageAddressLink" target="_blank" rel="noopener"></a>
-              <button id="pageCopyBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Copy address</button>
+              <button id="pageCopyBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Copy address</button>
             </div>
             <div class="wo-setting-row">
               <label for="pageHideCheck">Hide from search engines</label>
@@ -12206,7 +12206,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <p class="wo-setting-status wo-ai-stored-line"><span id="aiStoredTick" class="wo-ai-stored-tick wo-hidden" aria-hidden="true">✓</span> <span id="aiStoredStatus" role="status"></span></p>
               <div class="wo-model-select-row">
                 <button id="aiStoreKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Save to your account</button>
-                <button id="aiCancelReplaceBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-hidden" type="button">Cancel</button>
+                <button id="aiCancelReplaceBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button">Cancel</button>
                 <button id="aiReplaceKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Replace key…</button>
                 <button id="aiDeleteStoredKeyBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Remove key from your account</button>
               </div>
@@ -12214,7 +12214,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
                 <p id="aiRemoveConfirmText" class="wo-setting-status"></p>
                 <div class="wo-model-select-row">
                   <button id="aiRemoveYesBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Remove key</button>
-                  <button id="aiRemoveNoBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Cancel</button>
+                  <button id="aiRemoveNoBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
                 </div>
               </div>
             </div>
@@ -12346,7 +12346,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
               <h4>Deleting the account</h4>
               <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
-              <button id="accountDeleteBtn" class="wo-btn wo-btn-ghost wo-btn-sm" type="button">Delete the account…</button>
+              <button id="accountDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete the account…</button>
               <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
                 <p id="accountConfirmText"></p>
                 <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
@@ -12406,8 +12406,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     <p id="tourText" class="wo-tour-text"></p>
     <div class="wo-tour-foot">
       <span id="tourCount" class="wo-tour-count"></span>
-      <button id="tourSkipBtn" class="wo-btn wo-btn-ghost wo-btn-xs wo-tour-skip" type="button">Skip tour</button>
-      <button id="tourBackBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Back</button>
+      <button id="tourSkipBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-tour-skip" type="button">Skip tour</button>
+      <button id="tourBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Back</button>
       <button id="tourNextBtn" class="wo-btn wo-btn-xs wo-tour-next" type="button">Next</button>
       <button id="tourTutorialBtn" class="wo-btn wo-btn-xs wo-tour-next wo-tour-tutorial wo-hidden" type="button">Open the tutorial draft</button>
     </div>
@@ -21307,7 +21307,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return host || 'your blog';
   }
 
-  async function testGhostConnection(params, transportFn) {
+  async function testBlogConnection(params, transportFn) {
     var p = params || {};
     var base = normalizeGhostSiteUrl(p.siteUrl);
     var token = await createGhostAdminJwt(p.adminApiKey);
@@ -21573,7 +21573,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return uploadedUrl;
   }
 
-  async function publishToGhost(params, transportFn) {
+  async function publishToBlog(params, transportFn) {
     var p = params || {};
     var doc = p.doc;
     if (!doc) throw new Error('No document to publish.');
@@ -21679,7 +21679,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * Scriptable build send through their own transport, and the hosted app's connect-src 'self'
    * refuses any other origin, so there it would do nothing.
    */
-  function ghostHelpPlaces(env) {
+  function blogHelpPlaces(env) {
     var e = env || {};
     var pageFetches = !e.electron && !e.scriptable && !e.hosted;
     return { corsHelp: pageFetches && e.protocol === 'file:', proxyUrl: pageFetches };
@@ -22060,12 +22060,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     dataUriToBinary: dataUriToBinary,
     buildMultipartFormData: buildMultipartFormData,
     createGhostAdminJwt: createGhostAdminJwt,
-    testGhostConnection: testGhostConnection,
+    testBlogConnection: testBlogConnection,
     buildGhostPostHtml: buildGhostPostHtml,
     renderHtmlRuns: renderHtmlRunsForGhost,
-    publishToGhost: publishToGhost,
+    publishToBlog: publishToBlog,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
-    ghostHelpPlaces: ghostHelpPlaces,
+    blogHelpPlaces: blogHelpPlaces,
     ghostBlogName: ghostBlogName,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
@@ -38183,7 +38183,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     function keptButton(label, aria, onClick) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      b.className = 'wo-btn wo-btn-plain wo-btn-xs';
       b.textContent = label;
       b.setAttribute('aria-label', aria);
       b.addEventListener('click', onClick);
@@ -38448,9 +38448,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
     function renderListButtons(counts) {
-      var buttons = el('draftsShelves').querySelectorAll('[data-shelf]');
+      var buttons = el('draftsLists').querySelectorAll('[data-list]');
       for (var i = 0; i < buttons.length; i += 1) {
-        var listName = buttons[i].getAttribute('data-shelf');
+        var listName = buttons[i].getAttribute('data-list');
         var n = listName === 'drafts' ? 0 : counts[listName];
         buttons[i].textContent = LIST_NAMES[listName] + (n ? ' (' + n + ')' : '');
         if (listName === state.draftsList) buttons[i].setAttribute('aria-current', 'true');
@@ -38774,7 +38774,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     function rowAction(text, label, run, className) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = className || 'wo-btn wo-btn-ghost wo-btn-xs wo-draft-act';
+      btn.className = className || 'wo-btn wo-btn-plain wo-btn-xs wo-draft-act';
       btn.title = label.split(':')[0];
       btn.setAttribute('aria-label', label);
       btn.textContent = text;
@@ -39271,7 +39271,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         if (row.canRevoke) {
           var revoke = document.createElement('button');
           revoke.type = 'button';
-          revoke.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+          revoke.className = 'wo-btn wo-btn-plain wo-btn-xs';
           revoke.textContent = 'Revoke';
           revoke.setAttribute('data-revoke', row.id);
           revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
@@ -39341,7 +39341,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         if (row.canRemove) {
           var remove = document.createElement('button');
           remove.type = 'button';
-          remove.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+          remove.className = 'wo-btn wo-btn-plain wo-btn-xs';
           remove.textContent = 'Remove';
           remove.setAttribute('data-remove-passkey', row.id);
           remove.setAttribute('aria-label', 'Remove: ' + row.label + ', ' + row.detail);
@@ -39827,7 +39827,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         var li = document.createElement('li');
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+        btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
         btn.textContent = row.label;
         btn.setAttribute('data-version', row.id);
         if (row.id === chosen) btn.setAttribute('aria-current', 'true');
@@ -43027,7 +43027,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var item = document.createElement('li');
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
       btn.textContent = h.label;
       btn.title = 'Show paragraph ' + h.number;
       btn.addEventListener('click', function () {
@@ -46392,7 +46392,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('altTabWord')) el('altTabWord').classList.toggle('is-active', activeTab === 'word');
     if (el('altTabSentence')) el('altTabSentence').classList.toggle('is-active', activeTab === 'sentence');
     if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
-    showOneVersion(target, ctx, options);
+    showOneTake(target, ctx, options);
     if (state.altSentenceOffer) return;
     var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
@@ -46536,13 +46536,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * One take so far (slice U11a, 1A): a paragraph with one take, or the Sentence tab opened on a
    * word, shows the text once and offers "Write another take"; nothing is added until then.
    */
-  function showOneVersion(target, ctx, options) {
+  function showOneTake(target, ctx, options) {
     var offer = Boolean(state.altSentenceOffer);
     var single = offer || (target.mode === 'block' && options.length < 2);
     var pop = el('altPopover');
-    pop.classList.toggle('is-one-version', single);
+    pop.classList.toggle('is-one-take', single);
     pop.classList.toggle('is-offer', offer);
-    el('altOneVersion').classList.toggle('wo-hidden', !single);
+    el('altOneTake').classList.toggle('wo-hidden', !single);
     el('altReadKey').classList.toggle('wo-hidden', target.mode !== 'block' || single);
     el('altParaHint').classList.add('wo-hidden');
     if (!offer) return;
@@ -47781,7 +47781,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var btn = document.createElement('button');
     btn.type = 'button';
     // Quiet words in the card's size, no box; by touch a 44 px target that isn't drawn (U11c).
-    btn.className = 'wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs';
+    btn.className = 'wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs';
     btn.textContent = label;
     btn.addEventListener('click', onClick);
     return btn;
@@ -48342,7 +48342,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * size with no box, and by touch a 44 px target that isn't drawn.
    */
   function cardButton(label, onClick) {
-    return labButton(label, 'wo-btn-ghost wo-btn-quiet', onClick);
+    return labButton(label, 'wo-btn-plain wo-btn-quiet', onClick);
   }
 
   /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
@@ -48480,7 +48480,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     holder.innerHTML = '';
     list.forEach(function (words) {
       var item = document.createElement('li');
-      var btn = labButton('✓ ' + words, 'wo-btn-ghost wo-backed-claim', function () {
+      var btn = labButton('✓ ' + words, 'wo-btn-plain wo-backed-claim', function () {
         setBackedClaims(activeDoc(), Claims.withoutBacked(activeDoc().meta.backedClaims, words));
       });
       btn.title = 'Untick: ask about this claim again';
@@ -48604,7 +48604,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     li.className = 'wo-shelf-item';
     var span = document.createElement('span');
     span.textContent = text;
-    var add = ideaButton('Add as a take', 'wo-btn-ghost wo-btn-xs', function () {
+    var add = ideaButton('Add as a take', 'wo-btn-plain wo-btn-xs', function () {
       addTake(text);
       aiTakes.takes = aiTakes.takes.filter(function (t) { return t !== text; });
       renderWorkshop();
@@ -49036,7 +49036,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('labClearWritingToggle').addEventListener('change', function () {
       onChecksSwitched(el('labClearWritingToggle').checked);
     });
-    ['ghostTitleInput', 'ghostExcerptInput'].forEach(function (id) {
+    ['blogTitleInput', 'blogExcerptInput'].forEach(function (id) {
       el(id).addEventListener('input', renderChannelPreviews);
     });
     wireIdeas();
@@ -49196,7 +49196,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     ideaCell(tr, PromptCards.ratingLabel(r.specific), r.specific);
     var use = ideaCell(tr, r.showing ? 'Showing' : '');
     if (!r.showing) {
-      var btn = ideaButton('Use', 'wo-btn-ghost wo-btn-xs', function () { useTake(i); });
+      var btn = ideaButton('Use', 'wo-btn-plain wo-btn-xs', function () { useTake(i); });
       btn.setAttribute('aria-label', 'Use take ' + (i + 1) + ' as the heading');
       use.appendChild(btn);
     }
@@ -49278,7 +49278,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       texts[i] = ta.value;
       update();
     });
-    var keep = ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () {
+    var keep = ideaButton('Keep in Overflow', 'wo-btn-plain wo-btn-xs', function () {
       if (ta.value.trim()) keepInOverflow(ta.value.trim(), 'Kept the ' + limit + '-word version in Overflow');
     });
     update();
@@ -49331,7 +49331,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       text: function (e) { return e.text; },
       line: function (e) { return e.note; },
       more: function (e) {
-        return ideaButton('Keep in Overflow', 'wo-btn-ghost wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
+        return ideaButton('Keep in Overflow', 'wo-btn-plain wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
       }
     },
     // The problem log (issue #147, TS3, P1; src/problem-log.js): shown ranked, how often × how painful × fit.
@@ -49350,7 +49350,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       line: ProblemLog.line,
       order: function (list) { return ProblemLog.ranked(list); },
       more: function (e, index) {
-        var btn = ideaButton('Heard again', 'wo-btn-ghost wo-btn-xs', function () {
+        var btn = ideaButton('Heard again', 'wo-btn-plain wo-btn-xs', function () {
           setShelf('problems', ProblemLog.heardAgain(state.settings.problemLog, index));
         });
         btn.setAttribute('aria-label', 'Heard “' + e.text + '” again');
@@ -49402,12 +49402,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (shelf.line(entry)) li.appendChild(handText('p', 'wo-shelf-line', shelf.line(entry)));
     var acts = document.createElement('div');
     acts.className = 'wo-shelf-actions';
-    var edit = ideaButton('Edit', 'wo-btn-ghost wo-btn-xs', function () {
+    var edit = ideaButton('Edit', 'wo-btn-plain wo-btn-xs', function () {
       shelfForm(name, index);
       el(shelf.first).focus();
     });
     edit.setAttribute('aria-label', 'Edit “' + shelf.text(entry) + '”');
-    var del = ideaButton('Delete', 'wo-btn-ghost wo-btn-xs', function () {
+    var del = ideaButton('Delete', 'wo-btn-plain wo-btn-xs', function () {
       shelfForm(name, -1);
       setShelf(name, Shelves.withoutEntry(state.settings[shelf.setting], index));
     });
@@ -49620,7 +49620,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function rungButton(label, aria, onClick) {
-    var btn = ideaButton(label, 'wo-btn-ghost wo-btn-xs', onClick);
+    var btn = ideaButton(label, 'wo-btn-plain wo-btn-xs', onClick);
     btn.setAttribute('aria-label', aria);
     return btn;
   }
@@ -49991,7 +49991,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
     var clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+    clearBtn.className = 'wo-btn wo-btn-plain wo-btn-xs';
     clearBtn.textContent = 'Clear';
     clearBtn.addEventListener('click', function () {
       state.trimProposals = [];
@@ -50037,7 +50037,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
       var dis = document.createElement('button');
       dis.type = 'button';
-      dis.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      dis.className = 'wo-btn wo-btn-plain wo-btn-xs';
       dis.textContent = 'Dismiss';
       dis.addEventListener('click', function () {
         state.trimProposals = state.trimProposals.filter(function (x) {
@@ -50739,7 +50739,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     box.innerHTML = '';
     box.className = 'wo-hand-ink wo-pen-' + state.settings.reviewPen;
     if (!wanted || state.handInkHidden) {
-      if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-ghost wo-hand-show', showHandInk));
+      if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-plain wo-hand-show', showHandInk));
       box.classList.toggle('wo-hidden', !wanted);
       return;
     }
@@ -51632,7 +51632,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       text.textContent = Preflight.describe(item, ids);
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'wo-btn wo-btn-ghost wo-btn-xs';
+      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
       btn.textContent = 'Show me';
       btn.addEventListener('click', function () {
         closeAccessibleModal(modalId);
@@ -51680,8 +51680,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     list.innerHTML = '';
     if (!on) return;
     var result = ChannelPreview.previews({
-      title: el('ghostTitleInput').value.trim() || doc.title,
-      excerpt: el('ghostExcerptInput').value,
+      title: el('blogTitleInput').value.trim() || doc.title,
+      excerpt: el('blogExcerptInput').value,
       linkedin: el('liCommentaryTextarea').value,
       opening: ChannelPreview.opening(bodyParagraphs(doc)),
       brief: Brief.forChecks(doc.meta)
@@ -53817,7 +53817,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       item.appendChild(field.wrap);
     });
     item.appendChild(questionList([]));
-    var remove = labButton('Remove', 'wo-btn-ghost wo-plan-remove', function () {
+    var remove = labButton('Remove', 'wo-btn-plain wo-plan-remove', function () {
       setPlanCards(Experiments.remove(plan.cards, card.id));
       renderPlan();
     });
@@ -53885,7 +53885,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     said.className = 'wo-plan-missed';
     said.textContent = Readers.missedText(row);
     li.appendChild(said);
-    var ask = labButton('Read as them', 'wo-btn-ghost wo-plan-read-as', function () { askAiReaderAs(row); });
+    var ask = labButton('Read as them', 'wo-btn-plain wo-plan-read-as', function () { askAiReaderAs(row); });
     ask.title = 'Ask your AI provider (Settings, AI) to read this draft as ' + Readers.personaLabel(row) + '. Sent only now.';
     li.appendChild(document.createTextNode(' '));
     li.appendChild(ask);
@@ -53914,7 +53914,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     range.textContent = 'Pad ' + n + (text ? ' = ' + text : ': no parts yet');
     li.appendChild(range);
     li.appendChild(questionList(Estimates.questions(pad.estimate)));
-    li.appendChild(labButton('Show me', 'wo-btn-ghost', function () {
+    li.appendChild(labButton('Show me', 'wo-btn-plain', function () {
       focusBlock(pad.blockId);
       focusAndPulseBlock(pad.blockId);
     }));
@@ -54047,7 +54047,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + DraftLists.title(d.title);
     li.appendChild(name);
     li.appendChild(document.createTextNode(' '));
-    li.appendChild(labButton('Open', 'wo-btn-ghost', function () { switchDraft(d.id); }));
+    li.appendChild(labButton('Open', 'wo-btn-plain', function () { switchDraft(d.id); }));
     return li;
   }
 
@@ -54059,7 +54059,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     li.appendChild(said);
     f.places.forEach(function (pl) {
       li.appendChild(document.createTextNode(' '));
-      var btn = labButton(Channels.channelOf(pl.channel).label, 'wo-btn-ghost wo-channels-place', function () { showSiblingPlace(pl); });
+      var btn = labButton(Channels.channelOf(pl.channel).label, 'wo-btn-plain wo-channels-place', function () { showSiblingPlace(pl); });
       btn.title = 'Show “' + pl.words + '”';
       li.appendChild(btn);
     });
@@ -54558,10 +54558,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
-  var PUBLISH_TABS = { ghost: ['pubTabGhost', 'pubPanelGhost'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
+  var PUBLISH_TABS = { blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
 
   function switchPublishTab(tab) {
-    var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'ghost';
+    var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'blog';
     Object.keys(PUBLISH_TABS).forEach(function (each) {
       var ids = PUBLISH_TABS[each];
       if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
@@ -54867,26 +54867,26 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
   function blogName() {
-    return Publish.ghostBlogName(el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value : '');
+    return Publish.ghostBlogName(el('blogSiteUrlInput') ? el('blogSiteUrlInput').value : '');
   }
 
   /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
   function refreshBlogLabels() {
     var name = blogName();
-    var tab = el('pubTabGhost');
+    var tab = el('pubTabBlog');
     if (tab) tab.textContent = (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)';
-    var send = el('sendGhostBtn');
+    var send = el('sendBlogBtn');
     if (send && !send.disabled) send.textContent = 'Send to ' + name;
-    var draft = el('ghostStatusSelect') ? el('ghostStatusSelect').querySelector('option[value="draft"]') : null;
+    var draft = el('blogStatusSelect') ? el('blogStatusSelect').querySelector('option[value="draft"]') : null;
     if (draft) draft.textContent = 'Draft on ' + name;
   }
 
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
-      siteUrl: el('ghostSiteUrlInput') ? el('ghostSiteUrlInput').value.trim() : '',
-      adminApiKey: el('ghostApiKeyInput') ? el('ghostApiKeyInput').value.trim() : '',
-      proxyUrl: el('ghostProxyUrlInput') ? el('ghostProxyUrlInput').value.trim() : '',
-      defaultStatus: el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'
+      siteUrl: el('blogSiteUrlInput') ? el('blogSiteUrlInput').value.trim() : '',
+      adminApiKey: el('blogApiKeyInput') ? el('blogApiKeyInput').value.trim() : '',
+      proxyUrl: el('blogProxyUrlInput') ? el('blogProxyUrlInput').value.trim() : '',
+      defaultStatus: el('blogStatusSelect') ? el('blogStatusSelect').value : 'draft'
     });
     state.settings.linkedin = Object.assign({}, state.settings.linkedin, {
       clientId: el('liClientIdInput') ? el('liClientIdInput').value.trim() : '',
@@ -54900,7 +54900,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
   function blogHelpPlaces() {
-    return Publish.ghostHelpPlaces({
+    return Publish.blogHelpPlaces({
       protocol: location.protocol,
       electron: Boolean(window.electronAPI),
       scriptable: Boolean(window.scriptableAPI),
@@ -54910,9 +54910,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function showBlogHelp() {
     var places = blogHelpPlaces();
-    el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
-    el('ghostCorsDetails').open = false;
-    el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+    el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
+    el('blogCorsDetails').open = false;
+    el('blogProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
   }
 
   function openPublishModal(defaultTab) {
@@ -54922,28 +54922,28 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     var gCfg = state.settings.ghost || {};
     var gp = doc.meta.ghostPost || {};
-    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').value = gCfg.siteUrl || '';
+    if (el('blogSiteUrlInput')) el('blogSiteUrlInput').value = gCfg.siteUrl || '';
     refreshBlogLabels();
-    if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = gCfg.adminApiKey || '';
-    if (el('ghostProxyUrlInput')) el('ghostProxyUrlInput').value = gCfg.proxyUrl || '';
-    if (el('ghostTitleInput')) el('ghostTitleInput').value = doc.title || 'Untitled';
-    if (el('ghostStatusSelect')) el('ghostStatusSelect').value = gp.status || gCfg.defaultStatus || 'draft';
-    if (el('ghostTagsInput')) el('ghostTagsInput').value = gp.tagsCsv || '';
-    if (el('ghostSlugInput')) el('ghostSlugInput').value = gp.slug || '';
-    if (el('ghostExcerptInput')) el('ghostExcerptInput').value = gp.excerpt || '';
-    populatePublishImageSelect(el('ghostFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
-    if (el('ghostUpdateExistingRow')) {
+    if (el('blogApiKeyInput')) el('blogApiKeyInput').value = gCfg.adminApiKey || '';
+    if (el('blogProxyUrlInput')) el('blogProxyUrlInput').value = gCfg.proxyUrl || '';
+    if (el('blogTitleInput')) el('blogTitleInput').value = doc.title || 'Untitled';
+    if (el('blogStatusSelect')) el('blogStatusSelect').value = gp.status || gCfg.defaultStatus || 'draft';
+    if (el('blogTagsInput')) el('blogTagsInput').value = gp.tagsCsv || '';
+    if (el('blogSlugInput')) el('blogSlugInput').value = gp.slug || '';
+    if (el('blogExcerptInput')) el('blogExcerptInput').value = gp.excerpt || '';
+    populatePublishImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
+    if (el('blogUpdateExistingRow')) {
       var hasExisting = Boolean(gp && gp.id);
-      el('ghostUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
-      if (el('ghostUpdateExistingCheck')) el('ghostUpdateExistingCheck').checked = hasExisting;
+      el('blogUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
+      if (el('blogUpdateExistingCheck')) el('blogUpdateExistingCheck').checked = hasExisting;
     }
-    if (el('ghostCorsSnippetCode') && Publish.getGhostCorsConfigSnippet) {
+    if (el('blogCorsSnippetCode') && Publish.getGhostCorsConfigSnippet) {
       var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
-      el('ghostCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
+      el('blogCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
     }
     showBlogHelp();
-    if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
-    if (el('ghostPublishResult')) el('ghostPublishResult').classList.add('wo-hidden');
+    if (el('blogConnStatus')) el('blogConnStatus').textContent = '';
+    if (el('blogPublishResult')) el('blogPublishResult').classList.add('wo-hidden');
 
     var liCfg = state.settings.linkedin || {};
     if (el('liClientIdInput')) el('liClientIdInput').value = liCfg.clientId || '';
@@ -54963,7 +54963,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     renderPublishPreflight(doc);
     openPagePanel();
-    switchPublishTab(defaultTab === 'page' && !Pages.available(account) ? 'ghost' : defaultTab);
+    switchPublishTab(defaultTab === 'page' && !Pages.available(account) ? 'blog' : defaultTab);
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
 
@@ -54972,32 +54972,32 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
     var o = overrides || {};
-    if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('ghostSiteUrlInput')) el('ghostSiteUrlInput').focus();
+    if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('blogSiteUrlInput')) el('blogSiteUrlInput').focus();
     var gp = doc.meta.ghostPost || {};
     var useExisting =
       o.updateExisting !== undefined
         ? Boolean(o.updateExisting)
-        : Boolean(gp.id && gp.updatedAt && el('ghostUpdateExistingCheck') && el('ghostUpdateExistingCheck').checked);
+        : Boolean(gp.id && gp.updatedAt && el('blogUpdateExistingCheck') && el('blogUpdateExistingCheck').checked);
 
-    var tagsCsv = o.tagsCsv !== undefined ? o.tagsCsv : (el('ghostTagsInput') ? el('ghostTagsInput').value.trim() : '');
-    var slug = o.slug !== undefined ? o.slug : (el('ghostSlugInput') ? el('ghostSlugInput').value.trim() : '');
-    var excerpt = o.excerpt !== undefined ? o.excerpt : (el('ghostExcerptInput') ? el('ghostExcerptInput').value.trim() : '');
+    var tagsCsv = o.tagsCsv !== undefined ? o.tagsCsv : (el('blogTagsInput') ? el('blogTagsInput').value.trim() : '');
+    var slug = o.slug !== undefined ? o.slug : (el('blogSlugInput') ? el('blogSlugInput').value.trim() : '');
+    var excerpt = o.excerpt !== undefined ? o.excerpt : (el('blogExcerptInput') ? el('blogExcerptInput').value.trim() : '');
 
-    var res = await Publish.publishToGhost(
+    var res = await Publish.publishToBlog(
       {
         doc: doc,
         siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
         adminApiKey: o.adminApiKey || state.settings.ghost.adminApiKey,
         proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl,
-        title: o.title || (el('ghostTitleInput') ? el('ghostTitleInput').value.trim() : doc.title),
-        status: o.status || (el('ghostStatusSelect') ? el('ghostStatusSelect').value : 'draft'),
+        title: o.title || (el('blogTitleInput') ? el('blogTitleInput').value.trim() : doc.title),
+        status: o.status || (el('blogStatusSelect') ? el('blogStatusSelect').value : 'draft'),
         tagsCsv: tagsCsv,
         slug: slug,
         excerpt: excerpt,
         featureImageRef:
           o.featureImageRef !== undefined
             ? o.featureImageRef
-            : (el('ghostFeatureImageSelect') ? el('ghostFeatureImageSelect').value : doc.meta.featureImageRef),
+            : (el('blogFeatureImageSelect') ? el('blogFeatureImageSelect').value : doc.meta.featureImageRef),
         existingPostId: useExisting ? gp.id : '',
         updatedAt: useExisting ? gp.updatedAt : ''
       },
@@ -55286,57 +55286,57 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         closeAccessibleModal('publishModal');
       });
     }
-    if (el('pubTabGhost')) {
-      el('pubTabGhost').addEventListener('click', function () { switchPublishTab('ghost'); });
+    if (el('pubTabBlog')) {
+      el('pubTabBlog').addEventListener('click', function () { switchPublishTab('blog'); });
     }
     if (el('pubTabLinkedin')) {
       el('pubTabLinkedin').addEventListener('click', function () { switchPublishTab('linkedin'); });
     }
     wirePagePanel();
-    if (el('ghostSiteUrlInput')) el('ghostSiteUrlInput').addEventListener('input', refreshBlogLabels);
-    ['ghostSiteUrlInput', 'ghostApiKeyInput', 'ghostProxyUrlInput', 'ghostStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
+    if (el('blogSiteUrlInput')) el('blogSiteUrlInput').addEventListener('input', refreshBlogLabels);
+    ['blogSiteUrlInput', 'blogApiKeyInput', 'blogProxyUrlInput', 'blogStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
       var node = el(id);
       if (node) {
         node.addEventListener('change', readPublishFieldsToSettings);
       }
     });
-    if (el('testGhostBtn')) {
-      el('testGhostBtn').addEventListener('click', async function () {
+    if (el('testBlogBtn')) {
+      el('testBlogBtn').addEventListener('click', async function () {
         readPublishFieldsToSettings();
-        var st = el('ghostConnStatus');
+        var st = el('blogConnStatus');
         st.textContent = 'Connecting…';
         try {
-          var res = await Publish.testGhostConnection(state.settings.ghost);
+          var res = await Publish.testBlogConnection(state.settings.ghost);
           st.textContent = 'Connected to ' + (res.siteTitle || res.url);
         } catch (err) {
           st.textContent = err && err.message ? err.message : 'Ghost test failed';
         }
       });
     }
-    if (el('copyGhostCorsBtn')) {
-      el('copyGhostCorsBtn').addEventListener('click', function () {
-        var code = el('ghostCorsSnippetCode') ? el('ghostCorsSnippetCode').textContent : '';
+    if (el('copyBlogCorsBtn')) {
+      el('copyBlogCorsBtn').addEventListener('click', function () {
+        var code = el('blogCorsSnippetCode') ? el('blogCorsSnippetCode').textContent : '';
         copyToClipboard(code, 'Copied Nginx CORS config');
       });
     }
-    if (el('copyGhostHtmlBtn')) {
-      el('copyGhostHtmlBtn').addEventListener('click', function () {
+    if (el('copyBlogHtmlBtn')) {
+      el('copyBlogHtmlBtn').addEventListener('click', function () {
         var html = Publish.buildGhostPostHtml(activeDoc(), {
-          title: el('ghostTitleInput') ? el('ghostTitleInput').value.trim() : activeDoc().title
+          title: el('blogTitleInput') ? el('blogTitleInput').value.trim() : activeDoc().title
         });
         copyToClipboard(html, 'Copied clean Ghost HTML');
       });
     }
-    if (el('sendGhostBtn')) {
-      el('sendGhostBtn').addEventListener('click', async function () {
-        var btn = el('sendGhostBtn');
+    if (el('sendBlogBtn')) {
+      el('sendBlogBtn').addEventListener('click', async function () {
+        var btn = el('sendBlogBtn');
         var name = blogName();
         btn.disabled = true;
         btn.textContent = 'Sending…';
         try {
           var postedId = state.activeDocId;
           var res = await publishCurrentDraftToBlog();
-          var resBox = el('ghostPublishResult');
+          var resBox = el('blogPublishResult');
           renderPublishResultLink(
             resBox,
             res.status === 'published' ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
@@ -55348,7 +55348,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           showToast(res.status === 'published' ? 'Published to ' + name : 'Saved Ghost draft');
           if (res.status === 'published') offerFinished(postedId);
         } catch (err) {
-          var errBox = el('ghostPublishResult');
+          var errBox = el('blogPublishResult');
           if (errBox) {
             errBox.textContent = err && err.message ? err.message : 'Ghost publish failed';
             errBox.classList.remove('wo-hidden');
@@ -55563,7 +55563,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
-    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('ghost'); });
+    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('blog'); });
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
       closeAllPopoversExcept('statsPopover');
@@ -55585,9 +55585,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
     el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
     el('draftsSearchInput').addEventListener('input', draftsUi.renderDraftsList);
-    el('draftsShelves').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-shelf]');
-      if (btn) draftsUi.showList(btn.getAttribute('data-shelf'));
+    el('draftsLists').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-list]');
+      if (btn) draftsUi.showList(btn.getAttribute('data-list'));
     });
     el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
@@ -55741,7 +55741,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
     if (el('publishModalBtn')) {
       el('publishModalBtn').addEventListener('click', function () {
-        openPublishModal('ghost');
+        openPublishModal('blog');
       });
     }
     el('saveStatus').addEventListener('keydown', function (ev) {
@@ -55890,7 +55890,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('forgetCredentialsBtn')) el('forgetCredentialsBtn').addEventListener('click', function () {
       Object.assign(state.settings, Settings.withoutCredentials(state.settings));
       if (el('settingApiKey')) el('settingApiKey').value = '';
-      if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = '';
+      if (el('blogApiKeyInput')) el('blogApiKeyInput').value = '';
       if (el('liClientSecretInput')) el('liClientSecretInput').value = '';
       if (el('liAccessTokenInput')) el('liAccessTokenInput').value = '';
       saveSettings();
@@ -56704,7 +56704,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         else if (action === 'toggle-lab') toggleLabDrawer();
         else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
         else if (action === 'toggle-spine') toggleSpineView();
-        else if (action === 'publish-modal') openPublishModal('ghost');
+        else if (action === 'publish-modal') openPublishModal('blog');
         else if (action === 'format-bold') toggleFormatOnSelection('**');
         else if (action === 'format-italic') toggleFormatOnSelection('*');
       });

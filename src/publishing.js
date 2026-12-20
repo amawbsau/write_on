@@ -401,7 +401,7 @@
     return host || 'your blog';
   }
 
-  async function testGhostConnection(params, transportFn) {
+  async function testBlogConnection(params, transportFn) {
     var p = params || {};
     var base = normalizeGhostSiteUrl(p.siteUrl);
     var token = await createGhostAdminJwt(p.adminApiKey);
@@ -667,7 +667,7 @@
     return uploadedUrl;
   }
 
-  async function publishToGhost(params, transportFn) {
+  async function publishToBlog(params, transportFn) {
     var p = params || {};
     var doc = p.doc;
     if (!doc) throw new Error('No document to publish.');
@@ -773,7 +773,7 @@
    * Scriptable build send through their own transport, and the hosted app's connect-src 'self'
    * refuses any other origin, so there it would do nothing.
    */
-  function ghostHelpPlaces(env) {
+  function blogHelpPlaces(env) {
     var e = env || {};
     var pageFetches = !e.electron && !e.scriptable && !e.hosted;
     return { corsHelp: pageFetches && e.protocol === 'file:', proxyUrl: pageFetches };
@@ -1154,12 +1154,12 @@
     dataUriToBinary: dataUriToBinary,
     buildMultipartFormData: buildMultipartFormData,
     createGhostAdminJwt: createGhostAdminJwt,
-    testGhostConnection: testGhostConnection,
+    testBlogConnection: testBlogConnection,
     buildGhostPostHtml: buildGhostPostHtml,
     renderHtmlRuns: renderHtmlRunsForGhost,
-    publishToGhost: publishToGhost,
+    publishToBlog: publishToBlog,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
-    ghostHelpPlaces: ghostHelpPlaces,
+    blogHelpPlaces: blogHelpPlaces,
     ghostBlogName: ghostBlogName,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,

@@ -24,7 +24,7 @@ function linesFor(prefixes) {
 }
 
 test('a take is a take, never a version', function () {
-  var start = template.indexOf(' id="altOneVersion"');
+  var start = template.indexOf(' id="altOneTake"');
   var block = template.slice(start, template.indexOf('</div>', start));
   assert.match(block, /One take so far/);
   assert.match(block, />Write another take</);
@@ -49,4 +49,21 @@ test('the linked copies of a draft for other channels are channel copies', funct
 test('the Lab\'s hand-drawn findings are its ink; a margin note is a Tufte note', function () {
   assert.match(template, /id="handInk"[^>]*aria-label="The Lab’s ink, by hand"/);
   assert.doesNotMatch(app, /'[^'\n]*the margin notes \(hidden/);
+});
+
+test('the hooks use the new words: lists, takes, the blog and the plain button', function () {
+  var css = fs.readdirSync(path.join(ROOT, 'src/styles')).map(function (f) {
+    var p = path.join(ROOT, 'src/styles', f);
+    return fs.statSync(p).isFile() ? fs.readFileSync(p, 'utf8') : '';
+  }).join('\n');
+  var ui = fs.readdirSync(path.join(ROOT, 'src')).filter(function (f) { return /-ui\.js$/.test(f); })
+    .map(function (f) { return fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'); }).join('\n');
+  var all = template + '\n' + app + '\n' + ui + '\n' + css;
+  assert.doesNotMatch(all, /data-shelf|wo-drafts-shelf|draftsShelves|OneVersion|one-version/);
+  assert.doesNotMatch(all, /wo-btn-ghost/);
+  // Publish Studio's elements and tab: the platform is the blog; "ghost" is the ghosted text.
+  assert.doesNotMatch(all, /\b(pubTabGhost|pubPanelGhost|testGhostBtn|sendGhostBtn|copyGhost(Cors|Html)Btn)\b/);
+  assert.doesNotMatch(all, /id="ghost(Title|Status|Tags|Slug|Excerpt|FeatureImage|UpdateExisting|SiteUrl|ApiKey|ProxyUrl|Conn|Cors|PublishResult)/);
+  var publishing = fs.readFileSync(path.join(ROOT, 'src/publishing.js'), 'utf8');
+  assert.doesNotMatch(publishing, /\b(publishToGhost|ghostHelpPlaces|testGhostConnection)\b/);
 });

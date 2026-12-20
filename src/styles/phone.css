@@ -88,7 +88,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 }
 /* The sheet's entries in full ink, a little larger than the titles above them. In a sheet narrower
  * than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
-#mobileActions .wo-btn-ghost { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
+#mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
 
 /* Tablet widths (641–1099 px): the places, Tools and Publish don't fit beside the title, so they
  * move into More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More
@@ -147,7 +147,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #backupDraftsBtn,
   .wo-draft-row .wo-icon-btn,
   .wo-draft-row .wo-draft-act,
-  .wo-drafts-shelf,
+  .wo-drafts-list-tab,
   .wo-drafts-search,
   #newFolderBtn,
   .wo-new-folder .wo-btn,
@@ -252,7 +252,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 :where(html[data-pointer="touch"]) .wo-float-btn,
 :where(html[data-pointer="touch"]) .wo-menu-item,
 :where(html[data-pointer="touch"]) .wo-drafts-search,
-:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab,
 :where(html[data-pointer="touch"]) #newFolderBtn,
 :where(html[data-pointer="touch"]) .wo-new-folder .wo-btn,
 :where(html[data-pointer="touch"]) .wo-folder-head .wo-draft-act,
@@ -272,7 +272,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * two targets overlap. */
 :where(html[data-pointer="touch"]) #newDraftBtn,
 :where(html[data-pointer="touch"]) #newFolderBtn,
-:where(html[data-pointer="touch"]) .wo-drafts-shelf,
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab,
 :where(html[data-pointer="touch"]) .wo-tag-filter,
 :where(html[data-pointer="touch"]) .wo-stats-pill,
 :where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge,
@@ -280,12 +280,12 @@ html[data-pointer="touch"] .wo-gutter-btn {
   position: relative;
   min-height: 0;
 }
-:where(html[data-pointer="touch"]) .wo-drafts-shelf { min-width: 0; }
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab { min-width: 0; }
 :where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge { min-width: 0; }
 
 :where(html[data-pointer="touch"]) #newDraftBtn::after,
 :where(html[data-pointer="touch"]) #newFolderBtn::after,
-:where(html[data-pointer="touch"]) .wo-drafts-shelf::after,
+:where(html[data-pointer="touch"]) .wo-drafts-list-tab::after,
 :where(html[data-pointer="touch"]) .wo-tag-filter::after,
 :where(html[data-pointer="touch"]) .wo-stats-pill::after,
 :where(html[data-pointer="touch"]) .wo-gutter-btn.has-badge::after,

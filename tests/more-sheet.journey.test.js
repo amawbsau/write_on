@@ -62,7 +62,7 @@ function lookAtSheet(page) {
       probe.remove();
       return c;
     }
-    var entries = Array.prototype.slice.call(sheet.querySelectorAll('.wo-btn-ghost')).filter(function (b) { return b.offsetParent; });
+    var entries = Array.prototype.slice.call(sheet.querySelectorAll('.wo-btn-plain')).filter(function (b) { return b.offsetParent; });
     var labels = Array.prototype.slice.call(sheet.querySelectorAll('.wo-mobile-group-label'));
     var columns = getComputedStyle(sheet).gridTemplateColumns.split(' ').length;
     return {

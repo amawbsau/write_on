@@ -437,7 +437,7 @@ del.wo-alt-cut {
   cursor: pointer;
 }
 
-.wo-alt-one-version {
+.wo-alt-one-take {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -445,7 +445,7 @@ del.wo-alt-cut {
   margin-top: 8px;
 }
 
-.wo-alt-one-version p {
+.wo-alt-one-take p {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;

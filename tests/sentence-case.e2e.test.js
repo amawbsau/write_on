@@ -102,7 +102,7 @@ async function everyLabel() {
   var editable = doc.querySelector('.wo-block .wo-editable');
   editable.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
   seen = seen.concat(labels(doc));
-  App.openPublishModal('ghost');
+  App.openPublishModal('blog');
   await settle();
   seen = seen.concat(labels(doc));
   App.openPublishModal('linkedin');
