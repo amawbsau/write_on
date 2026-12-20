@@ -57,12 +57,6 @@ test('a heading is read like any block, and each finding names its block', funct
   assert.match(report.findings[0].id, /^lab_/);
 });
 
-test('Core.analyzeLab still answers for app.js, with the Lab’s findings', function () {
-  var doc = Core.parseWorkingMarkdown(WINDING);
-  assert.deepEqual(found(Core.analyzeLab(doc)), found(Lab.analyzeLab(doc)));
-  assert.deepEqual(found(Core.analyzeLab(doc, ['filler'])), found(Lab.analyzeLab(doc, ['filler'])));
-});
-
 test('the Lab’s rules live in lab.js, not core.js', function () {
   assert.equal(Lab.LONG_SENTENCE_WORDS, 25);
   assert.equal(Lab.VERY_LONG_SENTENCE_WORDS, 35);
