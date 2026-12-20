@@ -8,17 +8,6 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
-}
-
-function shown(doc, id) {
-  var node = doc.getElementById(id);
-  return Boolean(node) && !node.classList.contains('wo-hidden') && !node.closest('.wo-hidden');
-}
-
 function press(ctx, target, k, mods) {
   var m = mods || {};
   var ev = new ctx.win.KeyboardEvent('keydown', {
@@ -51,28 +40,28 @@ function selected(doc) {
 }
 
 test('Ctrl+K opens the palette over the page with its input focused, and Esc closes it', async function () {
-  var ctx = open();
-  assert.equal(shown(ctx.doc, 'commandPalette'), false);
+  var ctx = appDom.open();
+  assert.equal(appDom.shown(ctx, 'commandPalette'), false);
   ctx.doc.getElementById('settingsBtn').focus();
   var ev = press(ctx, ctx.doc.activeElement, 'k', { ctrl: true });
   assert.equal(ev.defaultPrevented, true, 'the browser does not take Ctrl+K');
-  assert.equal(shown(ctx.doc, 'commandPalette'), true, 'the palette opens');
+  assert.equal(appDom.shown(ctx, 'commandPalette'), true, 'the palette opens');
   assert.equal(ctx.doc.activeElement.id, 'paletteInput', 'the input has the focus');
   assert.deepEqual(groups(ctx.doc), ['Actions', 'Library', 'Settings', 'Publish'], 'every group, in order');
 
   press(ctx, ctx.doc.activeElement, 'Escape');
-  assert.equal(shown(ctx.doc, 'commandPalette'), false, 'Esc closes it');
+  assert.equal(appDom.shown(ctx, 'commandPalette'), false, 'Esc closes it');
   assert.equal(ctx.doc.activeElement.id, 'settingsBtn', 'the focus goes back where it was');
 
   press(ctx, ctx.doc.activeElement, 'K', { meta: true });
-  assert.equal(shown(ctx.doc, 'commandPalette'), true, 'Cmd+K opens it too');
+  assert.equal(appDom.shown(ctx, 'commandPalette'), true, 'Cmd+K opens it too');
   press(ctx, ctx.doc.activeElement, 'k', { ctrl: true });
-  assert.equal(shown(ctx.doc, 'commandPalette'), false, 'and the same keys close it');
+  assert.equal(appDom.shown(ctx, 'commandPalette'), false, 'and the same keys close it');
   await appDom.closeApp(ctx.dom);
 });
 
 test('typing narrows the results, each shows its shortcut, and Enter runs the chosen one', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   press(ctx, null, 'k', { ctrl: true });
   type(ctx, 'save as');
   assert.deepEqual(groups(ctx.doc), ['Actions']);
@@ -85,7 +74,7 @@ test('typing narrows the results, each shows its shortcut, and Enter runs the ch
   type(ctx, 'export markdown');
   assert.equal(optionLabel(selected(ctx.doc)), 'Export Markdown (.md)');
   press(ctx, ctx.doc.getElementById('paletteInput'), 'Enter');
-  assert.equal(shown(ctx.doc, 'commandPalette'), false, 'running a command closes the palette');
+  assert.equal(appDom.shown(ctx, 'commandPalette'), false, 'running a command closes the palette');
   // The Welcome draft has takes still open, so the check before export lists them first (writing help 9).
   ctx.doc.getElementById('preflightGoBtn').click();
   await new Promise(function (r) { setTimeout(r, 20); });
@@ -94,7 +83,7 @@ test('typing narrows the results, each shows its shortcut, and Enter runs the ch
 });
 
 test('the arrow keys move through every result, across groups, and wrap', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   press(ctx, null, 'k', { ctrl: true });
   var input = ctx.doc.getElementById('paletteInput');
   var all = options(ctx.doc);
@@ -110,7 +99,7 @@ test('the arrow keys move through every result, across groups, and wrap', async 
 });
 
 test('The Library lists every draft; choosing one opens it', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var state = ctx.App.getState();
   var current = state.activeDocId;
   state.docs.push(ctx.Core.parseWorkingMarkdown('# Harbour\n\nThe boats came in late.', { title: 'Harbour' }));
@@ -120,7 +109,7 @@ test('The Library lists every draft; choosing one opens it', async function () {
   assert.deepEqual(groups(ctx.doc), ['Library']);
   options(ctx.doc)[0].click();
   assert.equal(ctx.App.getDoc().title, 'Harbour', 'clicking a draft opens it');
-  assert.equal(shown(ctx.doc, 'commandPalette'), false);
+  assert.equal(appDom.shown(ctx, 'commandPalette'), false);
 
   press(ctx, null, 'k', { ctrl: true });
   type(ctx, 'new draft');
@@ -130,7 +119,7 @@ test('The Library lists every draft; choosing one opens it', async function () {
 });
 
 test('Settings switches a setting, and Publish opens the studio on the right tab', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var before = ctx.App.getState().settings.spellcheck !== false;
   press(ctx, null, 'k', { ctrl: true });
   type(ctx, 'spellcheck');
@@ -142,24 +131,24 @@ test('Settings switches a setting, and Publish opens the studio on the right tab
   type(ctx, 'linkedin');
   assert.deepEqual(groups(ctx.doc), ['Publish']);
   press(ctx, ctx.doc.getElementById('paletteInput'), 'Enter');
-  assert.equal(shown(ctx.doc, 'publishModal'), true, 'Publish Studio opens');
+  assert.equal(appDom.shown(ctx, 'publishModal'), true, 'Publish Studio opens');
   assert.equal(ctx.doc.getElementById('pubTabLinkedin').classList.contains('is-active'), true, 'on LinkedIn');
   await appDom.closeApp(ctx.dom);
 });
 
 test('a query that matches nothing says so', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   press(ctx, null, 'k', { ctrl: true });
   type(ctx, 'zzqqxx');
   assert.equal(options(ctx.doc).length, 0);
   assert.match(ctx.doc.getElementById('paletteList').textContent, /No matching commands/);
   press(ctx, ctx.doc.getElementById('paletteInput'), 'Enter');
-  assert.equal(shown(ctx.doc, 'commandPalette'), true, 'Enter with nothing chosen does nothing');
+  assert.equal(appDom.shown(ctx, 'commandPalette'), true, 'Enter with nothing chosen does nothing');
   await appDom.closeApp(ctx.dom);
 });
 
 test('the toolbar shortcuts run from the registry, as the palette does', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var ev = press(ctx, null, 'L', { ctrl: true, shift: true });
   assert.equal(ev.defaultPrevented, true);
   assert.equal(ctx.App.getState().labOpen, true, 'Ctrl+Shift+L opens the Lab');
@@ -171,7 +160,7 @@ test('the toolbar shortcuts run from the registry, as the palette does', async f
 });
 
 test('the palette finds the tour of the controls by "tour" and by its other words', function () {
-  var ctx = open();
+  var ctx = appDom.open();
   press(ctx, ctx.doc.body, 'k', { ctrl: true });
   ['tour', 'tutorial', 'walkthrough', 'learn'].forEach(function (word) {
     type(ctx, word);

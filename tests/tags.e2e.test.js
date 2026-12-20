@@ -10,12 +10,6 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
-}
-
 function seed(ctx) {
   var state = ctx.App.getState();
   var current = state.activeDocId;
@@ -67,7 +61,7 @@ function toastButton(ctx, text) {
 }
 
 test('with no tags the list has no chips and the page no tag bar', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   assert.equal($(ctx, '#draftTagChips').classList.contains('wo-hidden'), true);
   assert.equal($(ctx, '#draftTags').classList.contains('wo-hidden'), true);
@@ -76,7 +70,7 @@ test('with no tags the list has no chips and the page no tag bar', async functio
 });
 
 test('a row takes tags (several at once), shows them, and suggests the tags already used', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   tagRow(ctx, 'Harbour', '#sea, Poetry');
   assert.deepEqual(tagsOf(d.harbour), ['sea', 'Poetry'], 'stored in the draft\'s meta');
@@ -96,7 +90,7 @@ test('a row takes tags (several at once), shows them, and suggests the tags alre
 });
 
 test('chips filter the list with the search box; two chips mean drafts with both', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   tagRow(ctx, 'Harbour', 'sea, poetry');
   tagRow(ctx, 'Recipes', 'poetry');
@@ -119,7 +113,7 @@ test('chips filter the list with the search box; two chips mean drafts with both
 });
 
 test('a chip opens the folder holding a match', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   ctx.App.getState().settings.draftFoldersClosed = ['Poems'];
   d.harbour.meta.folder = 'Poems';
@@ -131,7 +125,7 @@ test('a chip opens the folder holding a match', async function () {
 });
 
 test('deleting a tag (from its chip\'s context menu, DR2b) takes it off every draft, deletes none, and Undo puts it back', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   var count = ctx.App.getState().docs.length;
   tagRow(ctx, 'Harbour', 'sea, poetry');
@@ -153,7 +147,7 @@ test('deleting a tag (from its chip\'s context menu, DR2b) takes it off every dr
 });
 
 test('the draft itself takes tags: the palette opens its tag bar, which stays while it has tags', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'drafts.tags'; })[0];
   ctx.App.runCommand(cmd);
@@ -173,7 +167,7 @@ test('the draft itself takes tags: the palette opens its tag bar, which stays wh
 });
 
 test('a finished draft keeps its tags', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   tagRow(ctx, 'Harbour', 'sea');
   $(ctx, '[aria-label="Mark as finished: Harbour"]').click();
@@ -185,7 +179,7 @@ test('a finished draft keeps its tags', async function () {
 });
 
 test('a .md export starts with its tags as front matter, and opening it reads them back', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   tagRow(ctx, 'Harbour', 'sea, short story');
   ctx.App.switchDraft(d.harbour.id);
@@ -205,7 +199,7 @@ test('a .md export starts with its tags as front matter, and opening it reads th
 });
 
 test('"Back up all drafts" carries each draft\'s tags as front matter', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   tagRow(ctx, 'Harbour', 'sea');
   $(ctx, '#backupDraftsBtn').click();
@@ -216,7 +210,7 @@ test('"Back up all drafts" carries each draft\'s tags as front matter', async fu
 });
 
 test('tags survive a trip through Source', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   tagRow(ctx, 'Harbour', 'sea');
   ctx.App.switchDraft(d.harbour.id);
@@ -243,7 +237,7 @@ function tagCurrent(ctx) {
 }
 
 test('DR9: a tagged draft shows its tags as one quiet line, a button that opens the editor', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   var doc = tagCurrent(ctx);
   var line = pageLine(ctx);
@@ -266,7 +260,7 @@ test('DR9: a tagged draft shows its tags as one quiet line, a button that opens 
 });
 
 test('DR9: Enter on an empty field, or a press outside, closes the editor; Enter with a tag adds it', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   var doc = tagCurrent(ctx);
   var title = ctx.win.WriteOnDraftShelf.title(doc.title);
@@ -286,7 +280,7 @@ test('DR9: Enter on an empty field, or a press outside, closes the editor; Enter
 });
 
 test('DR9: the palette\'s "Tags for this draft" opens the editor on a tagged draft too; a draft with no tags shows no line', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   tagCurrent(ctx);
   var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'drafts.tags'; })[0];

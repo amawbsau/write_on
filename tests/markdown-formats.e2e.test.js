@@ -11,14 +11,12 @@ var DRAFT = '# Harbour\n\nThe boats came in late and the gulls waited.\n\nNets d
 
 function open() {
   var opened = [];
-  var dom = appDom.openApp({
+  var ctx = appDom.open({
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       win.open = function (url, name, features) { opened.push({ url: url, name: name, features: features }); return null; };
     }
   });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore, opened: opened };
+  ctx.opened = opened;
   return ctx;
 }
 
@@ -109,11 +107,6 @@ function working(ctx) {
   return ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc());
 }
 
-function shown(ctx, id) {
-  var node = ctx.doc.getElementById(id);
-  return Boolean(node) && !node.classList.contains('wo-hidden');
-}
-
 function markers(ctx) {
   return Array.prototype.map.call(ctx.doc.querySelectorAll('.wo-block'), function (b) {
     var m = b.querySelector('.wo-list-marker');
@@ -194,7 +187,7 @@ test('the selection toolbar makes the paragraphs a bulleted or numbered list and
   var ctx = open();
   openDraft(ctx);
   place(ctx, 'gulls', true);
-  assert.equal(shown(ctx, 'selectionToolbar'), true);
+  assert.equal(appDom.shown(ctx, 'selectionToolbar'), true);
   ctx.doc.getElementById('selBulletBtn').click();
   assert.equal(types(ctx)[1], 'ul');
   place(ctx, 'gulls', true);
@@ -518,12 +511,12 @@ test('Link on a selection: the toolbar asks for the address and links the words'
   var btn = ctx.doc.getElementById('selLinkBtn');
   assert.equal(btn.getAttribute('aria-label'), 'Link');
   btn.click();
-  assert.equal(shown(ctx, 'linkPopover'), true, 'the link box opens');
+  assert.equal(appDom.shown(ctx, 'linkPopover'), true, 'the link box opens');
   assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('linkUrlInput'), 'ready for the address');
   assert.equal(ctx.doc.getElementById('linkRemoveBtn').classList.contains('wo-hidden'), true, 'nothing to remove yet');
   ctx.doc.getElementById('linkUrlInput').value = 'example.com/gulls';
   ctx.doc.getElementById('linkForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
-  assert.equal(shown(ctx, 'linkPopover'), false);
+  assert.equal(appDom.shown(ctx, 'linkPopover'), false);
   assert.equal(variants(ctx)[1], 'The boats came in late and the [gulls](https://example.com/gulls) waited.');
   var a = editableWith(ctx, 'gulls').querySelector('a.wo-link');
   assert.equal(a.textContent, 'gulls');
@@ -543,13 +536,13 @@ test('Link refuses what is not an address, and Escape or × closes it changing n
   ctx.doc.getElementById('selLinkBtn').click();
   ctx.doc.getElementById('linkUrlInput').value = 'not an address';
   ctx.doc.getElementById('linkApplyBtn').click();
-  assert.equal(shown(ctx, 'linkPopover'), true, 'still open');
+  assert.equal(appDom.shown(ctx, 'linkPopover'), true, 'still open');
   assert.match(ctx.doc.getElementById('linkStatus').textContent, /web address/);
   ctx.doc.getElementById('linkUrlInput').value = 'javascript:alert(1)';
   ctx.doc.getElementById('linkApplyBtn').click();
-  assert.equal(shown(ctx, 'linkPopover'), true);
+  assert.equal(appDom.shown(ctx, 'linkPopover'), true);
   ctx.doc.getElementById('linkUrlInput').dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  assert.equal(shown(ctx, 'linkPopover'), false);
+  assert.equal(appDom.shown(ctx, 'linkPopover'), false);
   assert.equal(variants(ctx)[1], 'The boats came in late and the gulls waited.');
   await appDom.closeApp(ctx.dom);
 });
@@ -559,7 +552,7 @@ test('Link (Ctrl+Shift+K) with no selection takes the word at the caret, or puts
   openDraft(ctx, 'The boats came in late.\n\nNets dried.');
   place(ctx, 'boats');
   press(ctx, { key: 'K', ctrlKey: true, shiftKey: true });
-  assert.equal(shown(ctx, 'linkPopover'), true, 'Ctrl+Shift+K opens the link box (Ctrl+K is the palette)');
+  assert.equal(appDom.shown(ctx, 'linkPopover'), true, 'Ctrl+Shift+K opens the link box (Ctrl+K is the palette)');
   ctx.doc.getElementById('linkUrlInput').value = 'https://boats.example';
   ctx.doc.getElementById('linkApplyBtn').click();
   assert.equal(variants(ctx)[0], 'The [boats](https://boats.example) came in late.');
@@ -587,7 +580,7 @@ test('clicking a link shows its address to open, change or remove; Ctrl+click op
   };
   var click = link('the wall').dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.equal(click, false, 'the editor does not follow the link on a plain click');
-  assert.equal(shown(ctx, 'linkPopover'), true);
+  assert.equal(appDom.shown(ctx, 'linkPopover'), true);
   assert.equal(ctx.doc.getElementById('linkUrlInput').value, 'https://example.com/wall');
   assert.equal(ctx.doc.getElementById('linkRemoveBtn').classList.contains('wo-hidden'), false);
 
@@ -603,11 +596,11 @@ test('clicking a link shows its address to open, change or remove; Ctrl+click op
   link('the harbour').dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true }));
   ctx.doc.getElementById('linkRemoveBtn').click();
   assert.equal(variants(ctx)[0], 'See the harbour and [the wall](https://example.com/sea-wall).', 'Remove keeps the words');
-  assert.equal(shown(ctx, 'linkPopover'), false);
+  assert.equal(appDom.shown(ctx, 'linkPopover'), false);
 
   link('the wall').dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
   assert.equal(ctx.opened[ctx.opened.length - 1].url, 'https://example.com/sea-wall', 'Ctrl+click opens it at once');
-  assert.equal(shown(ctx, 'linkPopover'), false);
+  assert.equal(appDom.shown(ctx, 'linkPopover'), false);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -643,7 +636,7 @@ test('the right-click menu has Link beside the other formats', async function ()
   var btn = ctx.doc.getElementById('ctxLinkBtn');
   assert.equal(btn.previousElementSibling.id, 'ctxQuoteBtn');
   btn.click();
-  assert.equal(shown(ctx, 'contextMenu'), false);
+  assert.equal(appDom.shown(ctx, 'contextMenu'), false);
   ctx.doc.getElementById('linkUrlInput').value = 'https://example.com/g';
   ctx.doc.getElementById('linkApplyBtn').click();
   assert.equal(variants(ctx)[1], 'The boats came in late and the [gulls](https://example.com/g) waited.');
@@ -681,8 +674,8 @@ test('by touch, a long-press on a selection shows the selection toolbar, not the
   var ev = new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
   ed.dispatchEvent(ev);
   assert.equal(ev.defaultPrevented, true, 'the browser\'s own menu stays shut too');
-  assert.equal(shown(ctx, 'contextMenu'), false, 'no full menu over the words');
-  assert.equal(shown(ctx, 'selectionToolbar'), true, 'the toolbar instead');
+  assert.equal(appDom.shown(ctx, 'contextMenu'), false, 'no full menu over the words');
+  assert.equal(appDom.shown(ctx, 'selectionToolbar'), true, 'the toolbar instead');
   var bar = ctx.doc.getElementById('selectionToolbar');
   assert.equal(bar.classList.contains('is-touch'), true, 'laid out for touch');
   ['selH1Btn', 'selH2Btn', 'selH3Btn'].forEach(function (id, i) {
@@ -696,7 +689,7 @@ test('by touch, a long-press on a selection shows the selection toolbar, not the
 
   place(ctx, 'gulls', true);
   ctx.doc.getElementById('selMoreBtn').click();
-  assert.equal(shown(ctx, 'contextMenu'), true, '••• opens the full menu: nothing is out of reach');
+  assert.equal(appDom.shown(ctx, 'contextMenu'), true, '••• opens the full menu: nothing is out of reach');
   assert.equal(ctx.doc.getElementById('contextMenu').classList.contains('is-touch'), true, 'its key hints are hidden by touch');
   await appDom.closeApp(ctx.dom);
 });
@@ -709,7 +702,7 @@ test('with a mouse, right-click opens the full menu as before, and the toolbar i
   var ed = place(ctx, 'gulls', true);
   assert.equal(ctx.doc.getElementById('selectionToolbar').classList.contains('is-touch'), false);
   ed.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-  assert.equal(shown(ctx, 'contextMenu'), true);
+  assert.equal(appDom.shown(ctx, 'contextMenu'), true);
   assert.equal(ctx.doc.getElementById('contextMenu').classList.contains('is-touch'), false);
   await appDom.closeApp(ctx.dom);
 });
@@ -780,7 +773,7 @@ test('M2: in a code block, Markdown and typography stay as typed and no format a
   typeInto(ctx, code, 'x = "a" -- *b* https://example.com ');
   assert.equal(variants(ctx)[1], 'x = "a" -- *b* https://example.com ', 'no curly quotes, dashes or links in code');
   place(ctx, 'example', true);
-  assert.equal(shown(ctx, 'selectionToolbar'), false, 'no format toolbar inside code');
+  assert.equal(appDom.shown(ctx, 'selectionToolbar'), false, 'no format toolbar inside code');
   caretAt(ctx, editables(ctx)[1], 0);
   press(ctx, { key: 'Backspace' });
   assert.deepEqual(types(ctx), ['p', 'p']);

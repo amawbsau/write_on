@@ -8,17 +8,6 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
-}
-
-function shown(doc, id) {
-  var node = doc.getElementById(id);
-  return Boolean(node) && !node.closest('.wo-hidden');
-}
-
 /** Two more drafts: one with an alternative and a ghost, one plain; the first stays current. */
 function seedDrafts(ctx) {
   var state = ctx.App.getState();
@@ -67,29 +56,29 @@ function unzip(bytes) {
 }
 
 test('the drafts toggle opens a sidebar with search and + New, in place of the old menu', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   assert.equal(ctx.doc.getElementById('draftsMenu'), null, 'the old drafts menu is gone');
   var toggle = ctx.doc.getElementById('draftsMenuBtn');
   assert.equal(toggle.getAttribute('aria-controls'), 'draftsSidebar');
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), false);
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false);
   toggle.click();
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), true, 'the sidebar opens');
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), true, 'the sidebar opens');
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-  assert.equal(shown(ctx.doc, 'draftsSearchInput'), true, 'it has a search box');
-  assert.equal(shown(ctx.doc, 'newDraftBtn'), true, 'and + New');
+  assert.equal(appDom.shown(ctx, 'draftsSearchInput'), true, 'it has a search box');
+  assert.equal(appDom.shown(ctx, 'newDraftBtn'), true, 'and + New');
   assert.match(ctx.doc.getElementById('newDraftBtn').textContent, /\+ New/);
 
   ctx.doc.getElementById('editorContainer').click();
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), true, 'a click on the page leaves it open');
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), true, 'a click on the page leaves it open');
 
   toggle.click();
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), false, 'the toggle closes it');
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false, 'the toggle closes it');
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
   await appDom.closeApp(ctx.dom);
 });
 
 test('each draft shows its title, first line, words, when edited and its marks; the current one is highlighted', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seedDrafts(ctx);
   ctx.doc.getElementById('draftsMenuBtn').click();
   assert.equal(rows(ctx.doc).length, 3);
@@ -113,7 +102,7 @@ test('each draft shows its title, first line, words, when edited and its marks; 
 });
 
 test('search narrows the list by title and by text, and a row opens its draft', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seedDrafts(ctx);
   ctx.doc.getElementById('draftsMenuBtn').click();
   type(ctx, 'draftsSearchInput', 'recipes');
@@ -132,7 +121,7 @@ test('search narrows the list by title and by text, and a row opens its draft', 
 });
 
 test('+ New starts a draft, and Escape in the sidebar closes it and returns to the toggle', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   ctx.doc.getElementById('draftsMenuBtn').click();
   ctx.doc.getElementById('newDraftBtn').click();
   assert.equal(ctx.App.getState().docs.length, 2);
@@ -140,27 +129,27 @@ test('+ New starts a draft, and Escape in the sidebar closes it and returns to t
 
   ctx.doc.getElementById('draftsSearchInput').focus();
   ctx.doc.getElementById('draftsSearchInput').dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), false);
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false);
   assert.equal(ctx.doc.activeElement.id, 'draftsMenuBtn');
 
   ctx.doc.getElementById('draftsMenuBtn').click();
   ctx.doc.getElementById('closeDraftsBtn').click();
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), false, 'the close button closes it');
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false, 'the close button closes it');
   await appDom.closeApp(ctx.dom);
 });
 
 test('in minimal chrome, Drafts in the HUD opens the sidebar too', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   ctx.App.toggleMinimalChrome(true);
   ctx.doc.getElementById('minDraftsBtn').click();
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), true);
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), true);
   ctx.doc.getElementById('minDraftsBtn').click();
-  assert.equal(shown(ctx.doc, 'draftsSidebar'), false);
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false);
   await appDom.closeApp(ctx.dom);
 });
 
 test('"Back up all drafts" writes one working .md per draft into a .zip, and stores nothing new', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seedDrafts(ctx);
   var content = function () {
     return JSON.stringify(ctx.App.getState().docs.map(function (d) { return [d.id, d.title, d.blocks, d.overflow]; }));

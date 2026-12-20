@@ -25,14 +25,12 @@ var DRAFT = [
 ].join('\n');
 
 function open(platform) {
-  var dom = appDom.openApp({
+  var ctx = appDom.open({
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (platform) Object.defineProperty(win.navigator, 'platform', { value: platform, configurable: true });
     }
   });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore, Commands: win.WriteOnCommands };
+  ctx.Commands = ctx.win.WriteOnCommands;
   return ctx;
 }
 
@@ -104,11 +102,6 @@ function blockOf(ctx, text) {
   return ctx.App.getDoc().blocks.filter(function (b) {
     return b.variants.some(function (v) { return v.indexOf(text) !== -1; });
   })[0];
-}
-
-function shown(doc, id) {
-  var node = doc.getElementById(id);
-  return Boolean(node) && !node.classList.contains('wo-hidden') && !node.closest('.wo-hidden');
 }
 
 function escape(ctx) {
@@ -249,7 +242,7 @@ test('the palette lists Undo, Redo, Ghost, Sweep and Add a take, and runs them',
   input.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   assert.equal(ctx.doc.querySelector('#paletteList [aria-selected="true"] kbd').textContent, 'Ctrl+Z');
   press(ctx, { key: 'Enter' });
-  assert.equal(shown(ctx.doc, 'commandPalette'), false);
+  assert.equal(appDom.shown(ctx, 'commandPalette'), false);
   assert.equal(blockOf(ctx, 'Take one').variants.length, 2, 'Undo from the palette undoes the settle');
   await appDom.closeApp(ctx.dom);
 });
@@ -367,10 +360,10 @@ test('Quote toggles quote and paragraph by Ctrl+\', the selection toolbar and th
 
   var nets = place(ctx, 'Nets');
   nets.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-  assert.equal(shown(ctx.doc, 'contextMenu'), true);
+  assert.equal(appDom.shown(ctx, 'contextMenu'), true);
   ctx.doc.getElementById('ctxQuoteBtn').click();
   assert.equal(blockOf(ctx, 'Nets').type, 'quote', 'the right-click menu\'s Quote');
-  assert.equal(shown(ctx.doc, 'contextMenu'), false, 'and the menu closes');
+  assert.equal(appDom.shown(ctx, 'contextMenu'), false, 'and the menu closes');
 
   ctx.doc.getElementById('docTitleInput').focus();
   ev = press(ctx, { key: "'", ctrlKey: true });

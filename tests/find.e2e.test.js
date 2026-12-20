@@ -37,11 +37,6 @@ function open() {
   return ctx;
 }
 
-function shown(doc, id) {
-  var node = doc.getElementById(id);
-  return Boolean(node) && !node.classList.contains('wo-hidden') && !node.closest('.wo-hidden');
-}
-
 function press(ctx, target, k, mods) {
   var m = mods || {};
   var ev = new ctx.win.KeyboardEvent('keydown', {
@@ -80,11 +75,11 @@ function working(ctx) {
 
 test('Ctrl+F opens the bar at the top of the page, counts the matches that show, and Esc closes it', async function () {
   var ctx = open();
-  assert.equal(shown(ctx.doc, 'findBar'), false);
+  assert.equal(appDom.shown(ctx, 'findBar'), false);
   var ev = press(ctx, null, 'f', { ctrl: true });
   assert.equal(ev.defaultPrevented, true, 'the browser does not take Ctrl+F');
-  assert.equal(shown(ctx.doc, 'findBar'), true, 'the bar opens');
-  assert.equal(shown(ctx.doc, 'findReplaceRow'), false, 'without the replace row');
+  assert.equal(appDom.shown(ctx, 'findBar'), true, 'the bar opens');
+  assert.equal(appDom.shown(ctx, 'findReplaceRow'), false, 'without the replace row');
   assert.equal(ctx.doc.activeElement.id, 'findInput', 'the query has the focus');
   ['findCase', 'findWord', 'findAlts', 'findGhosts'].forEach(function (id) {
     assert.equal(ctx.doc.getElementById(id).checked, false, id + ' is off by default');
@@ -95,7 +90,7 @@ test('Ctrl+F opens the bar at the top of the page, counts the matches that show,
   assert.equal(current(ctx), blockIds(ctx)[0], 'the first match is marked');
 
   press(ctx, ctx.doc.activeElement, 'Escape');
-  assert.equal(shown(ctx.doc, 'findBar'), false, 'Esc closes it');
+  assert.equal(appDom.shown(ctx, 'findBar'), false, 'Esc closes it');
   assert.equal(current(ctx), null, 'and clears the mark');
   await appDom.closeApp(ctx.dom);
 });
@@ -150,7 +145,7 @@ test('Ctrl+H shows the replace row; Replace changes one match, Replace all the r
   var before = working(ctx);
   var ev = press(ctx, null, 'h', { ctrl: true });
   assert.equal(ev.defaultPrevented, true);
-  assert.equal(shown(ctx.doc, 'findReplaceRow'), true, 'the replace row shows');
+  assert.equal(appDom.shown(ctx, 'findReplaceRow'), true, 'the replace row shows');
   type(ctx, 'findInput', 'harbour');
   type(ctx, 'replaceInput', 'port');
 
@@ -202,14 +197,14 @@ test('find starts from the selected words, and the Tools menu and the palette op
   assert.equal(ctx.doc.getElementById('findInput').value, 'Harbour', 'the selection becomes the query');
   assert.equal(count(ctx), '3 of 3', 'starting at the selected words');
   tick(ctx, 'findCloseBtn');
-  assert.equal(shown(ctx.doc, 'findBar'), false);
+  assert.equal(appDom.shown(ctx, 'findBar'), false);
 
   tick(ctx, 'menuReplace');
-  assert.equal(shown(ctx.doc, 'findReplaceRow'), true, 'Tools › Replace…');
+  assert.equal(appDom.shown(ctx, 'findReplaceRow'), true, 'Tools › Replace…');
   tick(ctx, 'findCloseBtn');
   tick(ctx, 'menuFind');
-  assert.equal(shown(ctx.doc, 'findBar'), true, 'Tools › Find…');
-  assert.equal(shown(ctx.doc, 'findReplaceRow'), false);
+  assert.equal(appDom.shown(ctx, 'findBar'), true, 'Tools › Find…');
+  assert.equal(appDom.shown(ctx, 'findReplaceRow'), false);
   var Commands = ctx.win.WriteOnCommands;
   assert.deepEqual(Commands.search(Commands.COMMANDS, 'replace')[0].items.map(function (c) { return c.id; })[0], 'edit.replace');
   await appDom.closeApp(ctx.dom);

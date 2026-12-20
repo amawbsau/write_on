@@ -10,12 +10,6 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
-}
-
 function seed(ctx) {
   var state = ctx.App.getState();
   var current = state.activeDocId;
@@ -75,7 +69,7 @@ function toastButton(ctx, text) {
 }
 
 test('with no folders the list is as it was, and no row offers a folder', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   assert.equal(ctx.doc.querySelectorAll('.wo-folder').length, 0);
   assert.equal(ctx.doc.querySelectorAll('.wo-draft-folder').length, 0);
@@ -84,7 +78,7 @@ test('with no folders the list is as it was, and no row offers a folder', async 
 });
 
 test('"+ Folder" adds an empty folder below the unfiled drafts; a row puts a draft in it', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   addFolder(ctx, '  Poems ');
   assert.equal($(ctx, '#newFolderForm').classList.contains('wo-hidden'), true, 'the field closes');
@@ -105,7 +99,7 @@ test('"+ Folder" adds an empty folder below the unfiled drafts; a row puts a dra
 });
 
 test('a folder closes and opens, remembered; the search opens one with a match', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   addFolder(ctx, 'Poems');
   addFolder(ctx, 'Kitchen');
@@ -128,7 +122,7 @@ test('a folder closes and opens, remembered; the search opens one with a match',
 });
 
 test('deleting a folder moves its drafts to the top level, deletes none, and Undo puts it back', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   var count = ctx.App.getState().docs.length;
   addFolder(ctx, 'Poems');
@@ -147,7 +141,7 @@ test('deleting a folder moves its drafts to the top level, deletes none, and Und
 });
 
 test('a finished draft keeps its folder: Finished shows it grouped, Move back puts it back in the folder', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   addFolder(ctx, 'Poems');
   addFolder(ctx, 'Empty');
@@ -163,7 +157,7 @@ test('a finished draft keeps its folder: Finished shows it grouped, Move back pu
 });
 
 test('a draft from another device in a folder this one doesn\'t know shows that folder', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   d.recipes.meta.folder = 'Kitchen';
   $(ctx, '#draftsSearchInput').dispatchEvent(new ctx.win.Event('input'));
@@ -172,7 +166,7 @@ test('a draft from another device in a folder this one doesn\'t know shows that 
 });
 
 test('"Back up all drafts" puts each draft in its folder inside the zip', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   addFolder(ctx, 'Poems');
   pick(ctx, 'Harbour', 'Poems');
@@ -186,7 +180,7 @@ test('"Back up all drafts" puts each draft in its folder inside the zip', async 
 });
 
 test('the folder survives a trip through Source', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   addFolder(ctx, 'Poems');
   pick(ctx, 'Harbour', 'Poems');

@@ -7,58 +7,14 @@
 // with a recovery code. Nothing is asked of any other origin, and nothing goes wrong in the console.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var kit = require('./helpers/chromium.js');
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-account-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
+var app = kit.hostedApp();
 
 /** A browser of its own (its own passkeys and cookies), watched for errors and other origins. */
-async function person() {
-  var context = await browser.newContext();
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: origin });
-  var page = await context.newPage();
-  var seen = { problems: [], elsewhere: [] };
-  page.on('pageerror', function (err) { seen.problems.push(err.message); });
-  page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
-  var cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
-  });
-  return { context: context, page: page, seen: seen };
+function person() {
+  return kit.watched(app.browser, app.origin, { passkeys: true });
 }
 
 async function openAt(p, url) {
@@ -91,7 +47,7 @@ async function openAccountFromSettings(page) {
 
 test('the owner joins from the invitation link, keeps the codes, signs out and in, and invites a writer who joins', async function () {
   var owner = await person();
-  var link = runInvite(env, ['--admin'], function () {}).url;
+  var link = runInvite(app.env, ['--admin'], function () {}).url;
   var codes = await join(owner, link, 'Owner');
   assert.equal(codes.length, 10);
   assert.equal(await owner.page.textContent('#settingsAccountWho'), 'Signed in as Owner.');
@@ -112,14 +68,14 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
 
   // A reload keeps the session: Settings' Account says who is signed in.
   await owner.page.keyboard.press('Escape');
-  await openAt(owner, origin + '/');
+  await openAt(owner, app.origin + '/');
   assert.equal(await owner.page.textContent('#settingsAccountWho'), 'Signed in as Owner.');
   await openAccountFromSettings(owner.page);
   await owner.page.waitForSelector('#accountAdmin:not(.wo-hidden)');
   await owner.page.click('#accountInviteBtn');
   await owner.page.waitForSelector('#accountInviteLinkRow:not(.wo-hidden)');
   var writerLink = await owner.page.inputValue('#accountInviteLink');
-  assert.ok(writerLink.startsWith(origin + '/#invite='), writerLink);
+  assert.ok(writerLink.startsWith(app.origin + '/#invite='), writerLink);
   await owner.page.click('#accountInviteBtn');
   await owner.page.waitForFunction(function () { return document.querySelectorAll('#accountInvitations [data-revoke]').length === 2; });
   var spare = await owner.page.inputValue('#accountInviteLink');

@@ -28,10 +28,7 @@ function draft(id, title, meta) {
 }
 
 function open(docs, activeId) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: activeId || docs[0].id, docs: docs }) };
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ drafts: { activeDocId: activeId || docs[0].id, docs: docs } });
 }
 
 function tick(ctx, id, checked) {

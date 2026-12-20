@@ -7,55 +7,16 @@
 // draft does. These pages are first runs, so the browser is not passed through withoutTour().
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
+var kit = require('./helpers/chromium.js');
 var lookAtStep = require('./helpers/tour-look.js').lookAtStep;
-var start = require('../server/main.js').start;
 var runInvite = require('../server/invite.js').run;
 
 var TUTORIAL = 'Learn Write_On by doing';
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-tour-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
+var app = kit.hostedApp({ tour: true });
 
 async function device(options) {
-  var context = await browser.newContext(options);
-  var page = await context.newPage();
-  var problems = [];
-  page.on('pageerror', function (err) { problems.push(err.message); });
-  var cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
-  });
-  return { context: context, page: page, problems: problems };
+  var d = await kit.watched(app.browser, app.origin, { passkeys: true, context: options });
+  return { context: d.context, page: d.page, problems: d.seen.problems };
 }
 
 function syncNow(d) {
@@ -69,7 +30,7 @@ function titles(d) {
 test('hosted: a first visit is a first run; a second device signed in gets the tour, drafts arrive under it, and the tutorial draft syncs', async function () {
   // The first visit, signed out (an invitation link): the tour opens, and names the account.
   var laptop = await device();
-  await laptop.page.goto(runInvite(env, ['--admin'], function () {}).url);
+  await laptop.page.goto(runInvite(app.env, ['--admin'], function () {}).url);
   await laptop.page.waitForSelector('#tourCard:not(.wo-hidden)');
   assert.equal((await lookAtStep(laptop.page)).count, '1 of 8');
   for (var i = 0; i < 6; i += 1) await laptop.page.click('#tourNextBtn');
@@ -99,7 +60,7 @@ test('hosted: a first visit is a first run; a second device signed in gets the t
       window.__tourOpenWhenDraftsArrived = !document.getElementById('tourCard').classList.contains('wo-hidden');
     }, 5);
   });
-  await tablet.page.goto(origin + '/');
+  await tablet.page.goto(app.origin + '/');
   await tablet.page.waitForSelector('#tourCard:not(.wo-hidden)');
   await tablet.page.click('#tourNextBtn');
   var before = await lookAtStep(tablet.page);

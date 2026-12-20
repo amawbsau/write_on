@@ -19,16 +19,11 @@ function standInKey() {
 }
 
 function open(server, url, settings) {
-  var dom = appDom.openApp({
-    url: url || 'http://localhost/',
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      if (settings) win.localStorage.setItem(appDom.KEYS.settings, JSON.stringify(settings));
-      if (server) win.fetch = server.fetch;
-    }
+  return appDom.open({
+    url: url,
+    settings: settings,
+    beforeParse: function (win) { if (server) win.fetch = server.fetch; }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
 function settle(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms || 20); }); }

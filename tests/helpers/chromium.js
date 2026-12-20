@@ -68,12 +68,14 @@ function staticPage(options) {
 /**
  * The hosted app (server/main.js) on a free port, in a Chromium. Returns { browser, origin, env,
  * running }, filled in before the tests run. options.env adds to the server's environment;
- * options.start passes its own options to start().
+ * options.start passes its own options to start(); options.perTest starts a server of its own
+ * for every test (for journeys that would hit the sign-in rate limit on one); options.tour
+ * leaves the first-run tour on (the tour's own journeys).
  */
 function hostedApp(options) {
   var opts = options || {};
   var app = { browser: null, origin: '', env: null, running: null };
-  test.before(async function () {
+  async function startServer() {
     var port = await freePort();
     app.origin = 'http://localhost:' + port;
     app.env = Object.assign({
@@ -83,19 +85,36 @@ function hostedApp(options) {
     }, opts.env || {});
     var quiet = { info: function () {}, error: function () {} };
     app.running = await require('../../server/main.js').start(app.env, Object.assign({ log: quiet }, opts.start || {}));
-    app.browser = withoutTour(await launch());
-  });
+  }
+  async function stopServer() {
+    if (app.running) await app.running.close();
+    app.running = null;
+  }
+  async function openBrowser() {
+    app.browser = opts.tour ? await launch() : withoutTour(await launch());
+  }
+  if (opts.perTest) {
+    test.before(openBrowser);
+    test.beforeEach(startServer);
+    test.afterEach(stopServer);
+  } else {
+    test.before(async function () {
+      await startServer();
+      await openBrowser();
+    });
+  }
   test.after(async function () {
     if (app.browser) await app.browser.close();
-    if (app.running) await app.running.close();
+    if (!opts.perTest) await stopServer();
   });
   return app;
 }
 
 /**
  * A browser context of its own, watched: page errors and console errors are collected in
- * seen.problems, requests to any other origin in seen.elsewhere. With options.passkeys it has a
- * virtual authenticator (Chromium's WebAuthn). Returns { context, page, seen }.
+ * seen.problems, requests to any other origin in seen.elsewhere. options.context is passed to
+ * newContext(). With options.passkeys it has a virtual authenticator (Chromium's WebAuthn).
+ * Returns { context, page, seen }, and with passkeys also { cdp, authenticator } (its id).
  */
 async function watched(browser, origin, options) {
   var opts = options || {};
@@ -108,14 +127,16 @@ async function watched(browser, origin, options) {
   page.on('request', function (req) {
     if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url());
   });
+  var person = { context: context, page: page, seen: seen };
   if (opts.passkeys) {
-    var cdp = await context.newCDPSession(page);
-    await cdp.send('WebAuthn.enable');
-    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    person.cdp = await context.newCDPSession(page);
+    await person.cdp.send('WebAuthn.enable');
+    var added = await person.cdp.send('WebAuthn.addVirtualAuthenticator', {
       options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
     });
+    person.authenticator = added.authenticatorId;
   }
-  return { context: context, page: page, seen: seen };
+  return person;
 }
 
 module.exports = { staticPage: staticPage, hostedApp: hostedApp, watched: watched, freePort: freePort, launch: launch, HTML: HTML };

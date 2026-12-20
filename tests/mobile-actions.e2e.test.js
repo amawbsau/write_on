@@ -12,24 +12,19 @@ function openPhoneApp() {
   return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
-function shown(doc, id) {
-  var node = doc.getElementById(id);
-  return Boolean(node) && !node.classList.contains('wo-hidden');
-}
-
 function chooseFromMore(ctx, itemId) {
   ctx.doc.getElementById('mobileMoreBtn').click();
-  assert.ok(shown(ctx.doc, 'mobileActions'), 'More opens its panel');
+  assert.ok(appDom.shown(ctx, 'mobileActions'), 'More opens its panel');
   assert.equal(ctx.doc.getElementById('mobileMoreBtn').getAttribute('aria-expanded'), 'true');
   ctx.doc.getElementById(itemId).click();
-  assert.ok(!shown(ctx.doc, 'mobileActions'), 'choosing an item closes the panel');
+  assert.ok(!appDom.shown(ctx, 'mobileActions'), 'choosing an item closes the panel');
   assert.equal(ctx.doc.getElementById('mobileMoreBtn').getAttribute('aria-expanded'), 'false');
 }
 
 test('More > File & Export opens the file menu and leaves it open', async function () {
   var ctx = openPhoneApp();
   chooseFromMore(ctx, 'mobileFileBtn');
-  assert.ok(shown(ctx.doc, 'fileMenu'), 'file menu stays open');
+  assert.ok(appDom.shown(ctx, 'fileMenu'), 'file menu stays open');
   assert.equal(ctx.doc.getElementById('fileMenuBtn').getAttribute('aria-expanded'), 'true');
   await appDom.closeApp(ctx.dom);
 });
@@ -42,31 +37,31 @@ test('More > Insert Equation inserts an equation and leaves its editor open', as
   var before = JSON.stringify(doc.blocks);
   chooseFromMore(ctx, 'mobileMathBtn');
   assert.notEqual(JSON.stringify(ctx.App.getDoc().blocks), before, 'an equation was inserted');
-  assert.ok(shown(ctx.doc, 'mathPopover'), 'equation editor stays open');
+  assert.ok(appDom.shown(ctx, 'mathPopover'), 'equation editor stays open');
   await appDom.closeApp(ctx.dom);
 });
 
 test('More > Overflow, The Lab, Settings and Publish each open their place', async function () {
   var ctx = openPhoneApp();
   chooseFromMore(ctx, 'mobileOverflowBtn');
-  assert.ok(shown(ctx.doc, 'overflowDrawer'));
+  assert.ok(appDom.shown(ctx, 'overflowDrawer'));
   chooseFromMore(ctx, 'mobileLabBtn');
-  assert.ok(shown(ctx.doc, 'labDrawer'));
+  assert.ok(appDom.shown(ctx, 'labDrawer'));
   chooseFromMore(ctx, 'mobileSettingsBtn');
-  assert.ok(shown(ctx.doc, 'settingsModal'));
+  assert.ok(appDom.shown(ctx, 'settingsModal'));
   ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert.ok(!shown(ctx.doc, 'settingsModal'), 'Escape closes Settings');
+  assert.ok(!appDom.shown(ctx, 'settingsModal'), 'Escape closes Settings');
   chooseFromMore(ctx, 'mobilePublishBtn');
-  assert.ok(shown(ctx.doc, 'publishModal'));
+  assert.ok(appDom.shown(ctx, 'publishModal'));
   await appDom.closeApp(ctx.dom);
 });
 
 test('A click outside the More panel closes it', async function () {
   var ctx = openPhoneApp();
   ctx.doc.getElementById('mobileMoreBtn').click();
-  assert.ok(shown(ctx.doc, 'mobileActions'));
+  assert.ok(appDom.shown(ctx, 'mobileActions'));
   ctx.doc.getElementById('editorContainer').click();
-  assert.ok(!shown(ctx.doc, 'mobileActions'));
+  assert.ok(!appDom.shown(ctx, 'mobileActions'));
   await appDom.closeApp(ctx.dom);
 });
 
@@ -134,18 +129,18 @@ test('On a phone, Drafts and More move to the bottom bar, and back when the wind
 test('The bottom bar opens and closes Overflow and the Lab', async function () {
   var ctx = openPhoneWidthApp();
   ctx.doc.getElementById('mobileBarOverflowBtn').click();
-  assert.ok(shown(ctx.doc, 'overflowDrawer'));
+  assert.ok(appDom.shown(ctx, 'overflowDrawer'));
   ctx.doc.getElementById('mobileBarLabBtn').click();
-  assert.ok(shown(ctx.doc, 'labDrawer'));
+  assert.ok(appDom.shown(ctx, 'labDrawer'));
   ctx.doc.getElementById('mobileBarLabBtn').click();
-  assert.ok(!shown(ctx.doc, 'labDrawer'), 'a second tap closes the Lab');
+  assert.ok(!appDom.shown(ctx, 'labDrawer'), 'a second tap closes the Lab');
   await appDom.closeApp(ctx.dom);
 });
 
 test('More > Words & target opens the statistics and the target', async function () {
   var ctx = openPhoneWidthApp();
   chooseFromMore(ctx, 'mobileStatsBtn');
-  assert.ok(shown(ctx.doc, 'statsPopover'));
+  assert.ok(appDom.shown(ctx, 'statsPopover'));
   await appDom.closeApp(ctx.dom);
 });
 
@@ -155,7 +150,7 @@ test('Format selects the word at the caret and shows the selection toolbar; Bold
   caretIn(ctx, 'Walking clears', 10);
   ctx.doc.getElementById('mobileFormatBtn').click();
   assert.equal(ctx.win.getSelection().toString(), 'clears');
-  assert.ok(shown(ctx.doc, 'selectionToolbar'), 'the selection toolbar is shown');
+  assert.ok(appDom.shown(ctx, 'selectionToolbar'), 'the selection toolbar is shown');
   ctx.doc.getElementById('selBoldBtn').click();
   assert.ok(JSON.stringify(ctx.App.getDoc().blocks).indexOf('**clears**') !== -1, 'the word is bold');
   await appDom.closeApp(ctx.dom);
@@ -167,7 +162,7 @@ test('Format with the caret between words takes the whole paragraph', async func
   caretIn(ctx, 'Short. Then', 6);
   ctx.doc.getElementById('mobileFormatBtn').click();
   assert.equal(ctx.win.getSelection().toString(), 'Short. Then more');
-  assert.ok(shown(ctx.doc, 'selectionToolbar'));
+  assert.ok(appDom.shown(ctx, 'selectionToolbar'));
   await appDom.closeApp(ctx.dom);
 });
 
@@ -176,7 +171,7 @@ test('Format with no paragraph to format says where to put the caret', async fun
   ctx.win.getSelection().removeAllRanges();
   ctx.App.getState().activeBlockId = null;
   ctx.doc.getElementById('mobileFormatBtn').click();
-  assert.ok(!shown(ctx.doc, 'selectionToolbar'));
+  assert.ok(!appDom.shown(ctx, 'selectionToolbar'));
   assert.match(ctx.doc.getElementById('toastContainer').textContent, /Put the caret in a paragraph/);
   await appDom.closeApp(ctx.dom);
 });
