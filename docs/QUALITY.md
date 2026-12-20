@@ -61,6 +61,8 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 - the logic modules (`core.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`, `toolbar.js`, `drafts.js`, `draft-shelf.js`, `folders.js`, `tags.js`,
   `commands.js`, `find.js`, `alternatives.js`, `settings-view.js`, `consistency.js`, `slips.js`, `phrase-lists.js`, `watch-list.js`, `brief.js`, `claims.js`, `experiments.js`, `estimates.js`, `readers.js`, `marketing-checks.js`, `jargon.js`, `channel-preview.js`, `channels.js`, `prompt-cards.js`, `piece-kinds.js`, `strategy.js`, `shelves.js`, `problem-log.js`, `positioning.js`, `positioning-laws.js`, `ladder.js`, `skim.js`, `margin-notes.js`, `show-words.js`, `rhythm.js`, `readability.js`, `repeats.js`, `read-aloud.js`, `preflight.js`, `notes.js`, `lab-view.js`, `focus-view.js`, `line-nav.js`, `thesaurus.js`, `thesaurus-data.js`, `md-formats.js`, `view-mode.js`, `writing-log.js`, `writing-chain.js`, `account.js`, `sync.js`, `shelf-sync.js`, `history.js`, `snapshots.js`, `outline.js`, `feedback-only.js`, `readers-report.js`, `ai-keys.js`, `latex-bundle.js`, `tour.js`, `style-guides.js`, `electron/navigation.js`) use no browser globals, except the network
   transports listed with their reason, and every module is classed as logic, UI or wiring;
+- each UI part (`src/<place>-ui.js`, [ADR 0037](adr/0037-a-ui-part-per-place.md)) is classed as UI,
+  registers `WriteOn…Ui = { install }`, loads before `app.js` and is installed by it with `appContext`;
 - every `src/*.js` is in the build, and `app.js` loads last;
 - the committed `write_on.html` is a fresh build of `src/`, and loads nothing from the network;
 - the server stands alone (`server/test/architecture.test.js`): it requires only Node's built-ins, its own
@@ -98,5 +100,6 @@ coherent part of `app.js`) per pull request, with no change in behaviour:
 3. `src/publishing.js` (the transports behind an adapter, as the architecture test anticipates).
 4. `src/core.js`, by area: parser and serializer, stats, the Lab and trims, exporters, AI adapters.
 5. `src/app.js`, by place: storage and settings, the editor, alternatives, the Lab, Overflow,
-   menus and modals, publishing. Each part that becomes its own module joins the gated list.
+   menus and modals, publishing. Each part that becomes its own module joins the gated list:
+   a place a writer sees becomes a UI part, `src/<place>-ui.js` (ADR 0037).
 6. `electron/main.js`: the IPC handlers into small modules with their own tests.
