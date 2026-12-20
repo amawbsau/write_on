@@ -10,30 +10,15 @@
 (function (root) {
   'use strict';
 
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var Days = root.WriteOnDays || require('./days.js');
+  var MONTHS = Days.MONTHS;
   var DRAFT_WORDS = 1000;
   var CHAINS = [7, 30, 100];
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function keyOf(date) {
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-  }
-
-  function dateOf(key) {
-    var p = key.split('-').map(Number);
-    return new Date(p[0], p[1] - 1, p[2], 12);
-  }
-
-  function addDays(date, n) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
-  }
-
-  function monday(date) {
-    return addDays(date, -((date.getDay() + 6) % 7));
-  }
+  var keyOf = Days.dayKey;
+  var dateOf = Days.dateOf;
+  var addDays = Days.addDays;
+  var monday = Days.monday;
 
   function plural(n, unit) {
     return grouped(n) + ' ' + unit + (n === 1 ? '' : 's');

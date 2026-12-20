@@ -7,9 +7,7 @@
 (function (root) {
   'use strict';
 
-  var MINUTE = 60 * 1000;
-  var HOUR = 60 * MINUTE;
-  var DAY = 24 * HOUR;
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
 
   /** A line of Markdown as plain words: no heading, quote or list marks, emphasis, code or link targets. */
   function plainLine(line) {
@@ -31,26 +29,10 @@
     return '';
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function isoDay(ms) {
-    var d = new Date(ms);
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
-
   /** When a draft was last edited, as a person would say it; a week or more back, its date. */
   function editedAgo(time, now) {
     var at = Number(time);
-    if (!(at > 0)) return '';
-    var gap = now - at;
-    if (gap < MINUTE) return 'just now';
-    if (gap < HOUR) return Math.floor(gap / MINUTE) + ' min ago';
-    if (gap < DAY) return Math.floor(gap / HOUR) + ' h ago';
-    if (gap < 2 * DAY) return 'yesterday';
-    if (gap < 7 * DAY) return Math.floor(gap / DAY) + ' days ago';
-    return isoDay(at);
+    return at > 0 ? Days.when(at, now, 'ago') : '';
   }
 
   /**
@@ -121,7 +103,7 @@
 
   /** The backup's file name, for the day it was made. */
   function backupName(now) {
-    return 'write-on-drafts-' + isoDay(now) + '.zip';
+    return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
   /** The paragraph notes, which no module owns: kept whole while the draft has some. */

@@ -21491,6 +21491,141 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On days
+ * A day is one concept: the author's local calendar day. Its key (YYYY-MM-DD), day arithmetic that
+ * a clock change never moves, the month names the app words dates with, and the four ways the app
+ * says "when" today (a draft's edit, the save line, a snapshot, a history version). The wordings
+ * are kept as they were; unifying them is a design slice of its own (stream #187, days). The month
+ * tables stay ours, not the platform's: ICU words September "Sept" and would move pinned strings.
+ * Pure: the moment and "now" come as arguments.
+ */
+(function (root) {
+  'use strict';
+
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTHS_SHORT = MONTHS.map(function (name) { return name.slice(0, 3); });
+  var MINUTE = 60000;
+  var HOUR = 60 * MINUTE;
+  var DAY = 24 * HOUR;
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  /** The local date of a moment, as YYYY-MM-DD. */
+  function dayKey(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  /** The date of a day's key, at noon so that a clock change never moves it to another day. */
+  function dateOf(key) {
+    var p = key.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2], 12);
+  }
+
+  /** The date `n` calendar days from a date, at noon. */
+  function addDays(date, n) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
+  }
+
+  /** The Monday of the week a date is in. */
+  function monday(date) {
+    return addDays(date, -((date.getDay() + 6) % 7));
+  }
+
+  /** The local time of a moment, as HH:MM. */
+  function clock(date) {
+    return pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function sameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+
+  /** "5 Dec", or "5 Dec 2026" with the year. */
+  function dateLabel(date, withYear) {
+    var label = date.getDate() + ' ' + MONTHS_SHORT[date.getMonth()];
+    return withYear ? label + ' ' + date.getFullYear() : label;
+  }
+
+  function momentOf(value) {
+    return value instanceof Date ? value : new Date(value);
+  }
+
+  /** A draft's last edit: "just now", "5 min ago", "3 h ago", "yesterday", "3 days ago", then its date. */
+  function agoShort(at, now) {
+    var gap = now - at;
+    if (gap < MINUTE) return 'just now';
+    if (gap < HOUR) return Math.floor(gap / MINUTE) + ' min ago';
+    if (gap < DAY) return Math.floor(gap / HOUR) + ' h ago';
+    if (gap < 2 * DAY) return 'yesterday';
+    if (gap < 7 * DAY) return Math.floor(gap / DAY) + ' days ago';
+    return dayKey(new Date(at));
+  }
+
+  /** The save line: "just now", "5 minutes ago", "at 21:20", "on 12 Dec at 21:20". */
+  function plain(at, now) {
+    var gap = now - at;
+    if (gap < MINUTE) return 'just now';
+    if (gap < HOUR) {
+      var mins = Math.floor(gap / MINUTE);
+      return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
+    }
+    var when = new Date(at);
+    if (sameDay(when, new Date(now))) return 'at ' + clock(when);
+    return 'on ' + dateLabel(when) + ' at ' + clock(when);
+  }
+
+  /** A snapshot: "today 09:05" or "5 Dec 18:30". */
+  function snapshot(at, now) {
+    var when = new Date(at);
+    return (sameDay(when, new Date(now)) ? 'today' : dateLabel(when)) + ' ' + clock(when);
+  }
+
+  /** A history version's day: "Today", "Yesterday", or "5 Dec 2026". */
+  function day(at, now) {
+    var when = new Date(at);
+    var today = new Date(now);
+    if (sameDay(when, today)) return 'Today';
+    if (sameDay(when, new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))) return 'Yesterday';
+    return dateLabel(when, true);
+  }
+
+  var STYLES = { ago: agoShort, plain: plain, snapshot: snapshot, day: day };
+
+  /**
+   * A moment in words, as the style says it: 'ago' (a draft's edit), 'plain' (the save line),
+   * 'snapshot', 'day' (a history version's day); any other style says the full date. `at` and `now`
+   * are milliseconds or Dates.
+   */
+  function when(at, now, style) {
+    var moment = momentOf(at).getTime();
+    var present = momentOf(now).getTime();
+    var say = STYLES[style];
+    return say ? say(moment, present) : dateLabel(new Date(moment), true);
+  }
+
+  var WriteOnDays = {
+    MONTHS: MONTHS,
+    MONTHS_SHORT: MONTHS_SHORT,
+    dayKey: dayKey,
+    dateOf: dateOf,
+    addDays: addDays,
+    monday: monday,
+    clock: clock,
+    sameDay: sameDay,
+    dateLabel: dateLabel,
+    when: when
+  };
+
+  root.WriteOnDays = WriteOnDays;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDays;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Toolbar
  * Pure decisions behind the toolbar (docs/reviews/2026-12-11-ui-slices.md, slice 3): what the
  * word pill says and how full its meter is towards the target, and whether the File menu offers
@@ -21500,6 +21635,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  */
 (function (root) {
   'use strict';
+
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
 
   /** A whole number of at least zero, or 0 for anything else. */
   function wholeCount(value) {
@@ -21601,10 +21738,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return { tone: 'needs', text: text, title: title || '', act: act || null, detail: detail };
   }
 
-  function clock(at) {
-    return ('0' + at.getHours()).slice(-2) + ':' + ('0' + at.getMinutes()).slice(-2);
-  }
-
   /** What the sync asks of the writer, or null: signed out, a draft kept twice, offline with changes waiting. */
   function syncNeeds(sync) {
     if (!sync) return null;
@@ -21619,20 +21752,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return null;
   }
 
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var MINUTE = 60000;
-
   /** When, in plain time (slice U10): "just now", "5 minutes ago" up to an hour, "at 21:20", "on 12 Dec at 21:20". */
   function plainTime(at, now) {
-    var gap = now - at;
-    if (gap < MINUTE) return 'just now';
-    if (gap < 60 * MINUTE) {
-      var mins = Math.floor(gap / MINUTE);
-      return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
-    }
-    var when = new Date(at);
-    if (when.toDateString() === new Date(now).toDateString()) return 'at ' + clock(when);
-    return 'on ' + when.getDate() + ' ' + MONTHS[when.getMonth()] + ' at ' + clock(when);
+    return Days.when(at, now, 'plain');
   }
 
   /** Saved here, but the sync hasn't caught up: its last pass failed (it tries again), or the save came after it. */
@@ -21736,9 +21858,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
-  var MINUTE = 60 * 1000;
-  var HOUR = 60 * MINUTE;
-  var DAY = 24 * HOUR;
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
 
   /** A line of Markdown as plain words: no heading, quote or list marks, emphasis, code or link targets. */
   function plainLine(line) {
@@ -21760,26 +21880,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return '';
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function isoDay(ms) {
-    var d = new Date(ms);
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
-
   /** When a draft was last edited, as a person would say it; a week or more back, its date. */
   function editedAgo(time, now) {
     var at = Number(time);
-    if (!(at > 0)) return '';
-    var gap = now - at;
-    if (gap < MINUTE) return 'just now';
-    if (gap < HOUR) return Math.floor(gap / MINUTE) + ' min ago';
-    if (gap < DAY) return Math.floor(gap / HOUR) + ' h ago';
-    if (gap < 2 * DAY) return 'yesterday';
-    if (gap < 7 * DAY) return Math.floor(gap / DAY) + ' days ago';
-    return isoDay(at);
+    return at > 0 ? Days.when(at, now, 'ago') : '';
   }
 
   /**
@@ -21850,7 +21954,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** The backup's file name, for the day it was made. */
   function backupName(now) {
-    return 'write-on-drafts-' + isoDay(now) + '.zip';
+    return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
   /** The paragraph notes, which no module owns: kept whole while the draft has some. */
@@ -26658,20 +26762,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var Laws = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
 
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
+
   var WEEKS = Laws.LAWS.length;
   var NOTE_MAX = 280;
   var DAY_MS = 24 * 60 * 60 * 1000;
   var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
   var NOTES_TITLE = 'My notes on the ' + WEEKS + ' laws';
 
-  function two(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  /** A day as the list keeps it: the local date, YYYY-MM-DD. */
-  function dateKey(date) {
-    return date.getFullYear() + '-' + two(date.getMonth() + 1) + '-' + two(date.getDate());
-  }
+  var dateKey = Days.dayKey;
 
   function isRecord(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -31132,20 +31231,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   // A word, as the word count has it (src/words.js).
   var Words = root.WriteOnWords || require('./words.js');
+  var Days = root.WriteOnDays || require('./days.js');
+  var dayKey = Days.dayKey;
   var DAY = /^\d{4}-\d{2}-\d{2}$/;
   var MAX_GOAL = 100000;
   var CONFETTI_MS = 2400;
   var CONFETTI_TONES = 4;
   var MAX_SPRINT_MINUTES = 45;
-
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  /** The local date of a moment, as YYYY-MM-DD. */
-  function dayKey(date) {
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-  }
 
   /** How many times each word appears in a text, case aside. */
   function tally(text) {
@@ -31421,7 +31513,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var Days = root.WriteOnDays || require('./days.js');
+  var MONTHS = Days.MONTHS;
   var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // The grid's columns, from Monday; `day` is the weekday as Date has it (Sunday 0).
   var WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map(function (day) {
@@ -31432,28 +31525,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var MAX_FREEZES = 2;
   var DEFAULT_WEEK_DAYS = 5;
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function keyOf(date) {
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-  }
-
-  /** The date of a day's key, at noon so that a clock change never moves it to another day. */
-  function dateOf(key) {
-    var p = key.split('-').map(Number);
-    return new Date(p[0], p[1] - 1, p[2], 12);
-  }
-
-  function addDays(date, n) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
-  }
-
-  /** The Monday of the week a date is in. */
-  function monday(date) {
-    return addDays(date, -((date.getDay() + 6) % 7));
-  }
+  var keyOf = Days.dayKey;
+  var dateOf = Days.dateOf;
+  var addDays = Days.addDays;
+  var monday = Days.monday;
 
   function clamp(value, min, max, fallback) {
     var n = Math.round(Number(value));
@@ -31771,30 +31846,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var Days = root.WriteOnDays || require('./days.js');
+  var MONTHS = Days.MONTHS;
   var DRAFT_WORDS = 1000;
   var CHAINS = [7, 30, 100];
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function keyOf(date) {
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-  }
-
-  function dateOf(key) {
-    var p = key.split('-').map(Number);
-    return new Date(p[0], p[1] - 1, p[2], 12);
-  }
-
-  function addDays(date, n) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
-  }
-
-  function monday(date) {
-    return addDays(date, -((date.getDay() + 6) % 7));
-  }
+  var keyOf = Days.dayKey;
+  var dateOf = Days.dateOf;
+  var addDays = Days.addDays;
+  var monday = Days.monday;
 
   function plural(n, unit) {
     return grouped(n) + ' ' + unit + (n === 1 ? '' : 's');
@@ -33775,12 +33835,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var MAX_DAYS = 36500;
   // Past this many cells the comparison doesn't look for kept lines in the middle (it would be slow).
   var MAX_CELLS = 4000000;
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var FAILURES = {
     not_signed_in: 'You’ve been signed out, so the server’s history can’t be shown. Sign in again.',
@@ -33833,19 +33893,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return api.put('/api/settings/history', { retentionDays: days }).then(expect('retentionDays'));
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function sameDay(a, b) {
-    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  }
-
   function dayLabel(at, now) {
-    if (sameDay(at, now)) return 'Today';
-    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    if (sameDay(at, yesterday)) return 'Yesterday';
-    return at.getDate() + ' ' + MONTHS[at.getMonth()] + ' ' + at.getFullYear();
+    return Days.when(at, now, 'day');
   }
 
   function grouped(n) {
@@ -33856,7 +33905,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function rows(list, now) {
     return list.map(function (v, i) {
       var at = new Date(v.createdAt);
-      var row = { id: v.id, day: dayLabel(at, now), time: pad(at.getHours()) + ':' + pad(at.getMinutes()), current: i === 0 };
+      var row = { id: v.id, day: dayLabel(at, now), time: Days.clock(at), current: i === 0 };
       var length = grouped(v.chars) + (v.chars === 1 ? ' character' : ' characters');
       row.label = row.day + ', ' + row.time + ' · ' + length + (row.current ? ' (current)' : '');
       return row;
@@ -33974,6 +34023,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   'use strict';
 
   var History = root.WriteOnHistory || (typeof require === 'function' ? require('./history.js') : null);
+  var Days = root.WriteOnDays || require('./days.js');
   var Core = root.WriteOnCore || require('./core.js');
 
   var RECENT = 30;
@@ -33985,7 +34035,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var FULL_AT = 80;
   // localStorage holds about five million characters per origin in the browsers Write_On runs in.
   var LOCAL_LIMIT = 5000000;
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var KEEP_CHOICES = [
     { days: 0, label: 'Keep every snapshot' },
@@ -34138,16 +34187,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return text ? REVISION_LABEL + ': ' + text : REVISION_LABEL;
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
   function when(timestamp, now) {
-    var at = new Date(timestamp);
-    var today = new Date(now);
-    var sameDay = at.toDateString() === today.toDateString();
-    var day = sameDay ? 'today' : at.getDate() + ' ' + MONTHS[at.getMonth()];
-    return day + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes());
+    return Days.when(timestamp, now, 'snapshot');
   }
 
   /** The scrubber's caption for the snapshot at `index` of `count`. */

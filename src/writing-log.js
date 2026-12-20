@@ -13,20 +13,13 @@
 
   // A word, as the word count has it (src/words.js).
   var Words = root.WriteOnWords || require('./words.js');
+  var Days = root.WriteOnDays || require('./days.js');
+  var dayKey = Days.dayKey;
   var DAY = /^\d{4}-\d{2}-\d{2}$/;
   var MAX_GOAL = 100000;
   var CONFETTI_MS = 2400;
   var CONFETTI_TONES = 4;
   var MAX_SPRINT_MINUTES = 45;
-
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  /** The local date of a moment, as YYYY-MM-DD. */
-  function dayKey(date) {
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-  }
 
   /** How many times each word appears in a text, case aside. */
   function tally(text) {

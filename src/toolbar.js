@@ -9,6 +9,8 @@
 (function (root) {
   'use strict';
 
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
+
   /** A whole number of at least zero, or 0 for anything else. */
   function wholeCount(value) {
     var n = Math.floor(Number(value));
@@ -109,10 +111,6 @@
     return { tone: 'needs', text: text, title: title || '', act: act || null, detail: detail };
   }
 
-  function clock(at) {
-    return ('0' + at.getHours()).slice(-2) + ':' + ('0' + at.getMinutes()).slice(-2);
-  }
-
   /** What the sync asks of the writer, or null: signed out, a draft kept twice, offline with changes waiting. */
   function syncNeeds(sync) {
     if (!sync) return null;
@@ -127,20 +125,9 @@
     return null;
   }
 
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var MINUTE = 60000;
-
   /** When, in plain time (slice U10): "just now", "5 minutes ago" up to an hour, "at 21:20", "on 12 Dec at 21:20". */
   function plainTime(at, now) {
-    var gap = now - at;
-    if (gap < MINUTE) return 'just now';
-    if (gap < 60 * MINUTE) {
-      var mins = Math.floor(gap / MINUTE);
-      return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
-    }
-    var when = new Date(at);
-    if (when.toDateString() === new Date(now).toDateString()) return 'at ' + clock(when);
-    return 'on ' + when.getDate() + ' ' + MONTHS[when.getMonth()] + ' at ' + clock(when);
+    return Days.when(at, now, 'plain');
   }
 
   /** Saved here, but the sync hasn't caught up: its last pass failed (it tries again), or the save came after it. */

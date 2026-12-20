@@ -10,12 +10,12 @@
 (function (root) {
   'use strict';
 
+  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var MAX_DAYS = 36500;
   // Past this many cells the comparison doesn't look for kept lines in the middle (it would be slow).
   var MAX_CELLS = 4000000;
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var FAILURES = {
     not_signed_in: 'You’ve been signed out, so the server’s history can’t be shown. Sign in again.',
@@ -68,19 +68,8 @@
     return api.put('/api/settings/history', { retentionDays: days }).then(expect('retentionDays'));
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
-  }
-
-  function sameDay(a, b) {
-    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  }
-
   function dayLabel(at, now) {
-    if (sameDay(at, now)) return 'Today';
-    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    if (sameDay(at, yesterday)) return 'Yesterday';
-    return at.getDate() + ' ' + MONTHS[at.getMonth()] + ' ' + at.getFullYear();
+    return Days.when(at, now, 'day');
   }
 
   function grouped(n) {
@@ -91,7 +80,7 @@
   function rows(list, now) {
     return list.map(function (v, i) {
       var at = new Date(v.createdAt);
-      var row = { id: v.id, day: dayLabel(at, now), time: pad(at.getHours()) + ':' + pad(at.getMinutes()), current: i === 0 };
+      var row = { id: v.id, day: dayLabel(at, now), time: Days.clock(at), current: i === 0 };
       var length = grouped(v.chars) + (v.chars === 1 ? ' character' : ' characters');
       row.label = row.day + ', ' + row.time + ' · ' + length + (row.current ? ' (current)' : '');
       return row;
