@@ -285,6 +285,10 @@ test('without a storage estimate, nothing is said', async function () {
   await close(ctx);
 });
 
+function pageText(ctx) {
+  return ctx.doc.getElementById('editorContainer').textContent;
+}
+
 function storedBlocksOf(ctx, docId) {
   var saved = JSON.parse(ctx.win.localStorage.getItem('writeon_docs_v1'));
   return JSON.stringify(saved.docs.filter(function (d) { return d.id === docId; })[0].blocks);
@@ -295,7 +299,8 @@ test('Time-Lapse: a save while a snapshot is shown stores the live draft, never 
   ctx.App.getDoc().blocks[1].variants[0] = 'The boats came in at dawn.';
   ctx.App.openTimelapse();
   ctx.App.previewTimelapseAt(0);
-  assert.match(JSON.stringify(ctx.App.getDoc().blocks), /late/, 'the snapshot is on the page');
+  assert.match(pageText(ctx), /came in late/, 'the snapshot is on the page');
+  assert.match(JSON.stringify(ctx.App.getDoc().blocks), /at dawn/, 'the draft itself is untouched');
   ctx.App.startRevisionPass('during'); // saves while previewing
   await settle();
   assert.match(storedBlocksOf(ctx, ctx.harbour.id), /at dawn/);
@@ -317,5 +322,39 @@ test('Time-Lapse: switching drafts with the bar open keeps each draft\'s own liv
   assert.equal(ctx.App.getDoc().id, other.id);
   assert.match(JSON.stringify(ctx.App.getDoc().blocks), /Something else/, 'the second draft does not take the first one\'s text');
   assert.match(JSON.stringify(ctx.harbour.blocks), /at dawn/, 'the first draft is back to its live text');
+  await close(ctx);
+});
+
+test('Time-Lapse: a snapshot is shown without touching the draft, read-only, and closing shows the draft again', async function () {
+  var ctx = await openHarbour({}, function (blocks) { return [snapshot('h1', 'Start of day', Date.now() - 1000, blocks)]; });
+  var draft = ctx.App.getDoc();
+  draft.blocks[1].variants[0] = 'The boats came in at dawn.';
+  var live = draft.blocks;
+  var before = JSON.stringify(live);
+  ctx.App.openTimelapse();
+  ctx.App.previewTimelapseAt(0);
+  assert.equal(ctx.App.getDoc().blocks, live, 'the draft keeps its own blocks');
+  assert.equal(JSON.stringify(live), before);
+  assert.equal(ctx.App.getState().timelapse.index, 0);
+  assert.match(pageText(ctx), /came in late/, 'the page shows the snapshot');
+  assert.ok(ctx.doc.getElementById('editorContainer').hasAttribute('inert'), 'a snapshot on show can\'t be typed into');
+  ctx.App.closeTimelapse();
+  assert.equal(ctx.App.getState().timelapse, null);
+  assert.match(pageText(ctx), /at dawn/, 'closing shows the draft');
+  assert.ok(!ctx.doc.getElementById('editorContainer').hasAttribute('inert'));
+  await close(ctx);
+});
+
+test('Time-Lapse: restoring a snapshot makes it the draft, as a copy of it', async function () {
+  var ctx = await openHarbour({}, function (blocks) { return [snapshot('h1', 'Start of day', Date.now() - 1000, blocks)]; });
+  ctx.App.getDoc().blocks[1].variants[0] = 'The boats came in at dawn.';
+  ctx.App.openTimelapse();
+  ctx.App.previewTimelapseAt(0);
+  ctx.App.restoreTimelapseState();
+  await settle();
+  assert.match(JSON.stringify(ctx.App.getDoc().blocks), /came in late/);
+  assert.match(storedBlocksOf(ctx, ctx.harbour.id), /came in late/);
+  ctx.App.getDoc().blocks[1].variants[0] = 'Changed after.';
+  assert.match(ctx.App.getDoc().meta.historySnapshots[0].blocksJson, /came in late/, 'the snapshot itself is untouched');
   await close(ctx);
 });

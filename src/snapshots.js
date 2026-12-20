@@ -57,6 +57,20 @@
     return joinRuns(History.diff(a.join('\n'), b.join('\n')));
   }
 
+  /**
+   * A snapshot's blocks, read afresh from its blocksJson, or null when they can't be read (not JSON,
+   * or not a list). The one reader of a stored snapshot: Time-Lapse shows these, Today's Ink compares.
+   */
+  function blocksOf(snapshot) {
+    var blocks = null;
+    try {
+      blocks = JSON.parse(snapshot.blocksJson);
+    } catch (_) {
+      return null;
+    }
+    return Array.isArray(blocks) ? blocks : null;
+  }
+
   /** The text a block shows: its active take. */
   function shownText(block) {
     var variants = block.variants || [];
@@ -261,6 +275,7 @@
     KEEP_CHOICES: KEEP_CHOICES,
     LOCAL_LIMIT: LOCAL_LIMIT,
     wordDiff: wordDiff,
+    blocksOf: blocksOf,
     shownText: shownText,
     compareBlocks: compareBlocks,
     summary: summary,
