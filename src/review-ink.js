@@ -1,5 +1,5 @@
 /*
- * Write_On margin notes, by hand
+ * Write_On review ink: the Lab's findings by hand
  * A Review setting (issue #42, slice CM7): Tidy, the default, keeps the Lab's findings as cards;
  * By hand draws them on the page as handwritten questions in the margin, in Caveat, with circles,
  * wavy underlines, crossings-out, brackets and arrows to the words, in a pen colour the author
@@ -12,7 +12,7 @@
 
   var STYLES = ['tidy', 'hand'];
 
-  /** The pens, in the order offered: the stored id and the name. Their inks are in src/styles/margin-notes.css. */
+  /** The pens, in the order offered: the stored id and the name. Their inks are in src/styles/review-ink.css. */
   var PENS = [
     { id: 'red', name: 'Red pen' },
     { id: 'blue', name: 'Blue pen' },
@@ -309,7 +309,7 @@
   var WOBBLE = 1.2;
 
   /**
-   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A), and Show me's (U18): a gently
+   * A paragraph's bracket in the review ink (CM7b, 3C and 4A), and Show me's (U18): a gently
    * wavy rule down its height, leaning a touch, with no hooks, never right of x (8 px left of the
    * gutter's contents).
    */
@@ -337,7 +337,7 @@
       ' M' + head(0.45) + ' L' + pt(to.x, to.y) + ' M' + head(-0.45) + ' L' + pt(to.x, to.y);
   }
 
-  var WriteOnMarginNotes = {
+  var WriteOnReviewInk = {
     STYLES: STYLES,
     PENS: PENS,
     MARGIN_ROOM: MARGIN_ROOM,
@@ -362,8 +362,8 @@
     arrow: arrow
   };
 
-  root.WriteOnMarginNotes = WriteOnMarginNotes;
+  root.WriteOnReviewInk = WriteOnReviewInk;
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnMarginNotes;
+    module.exports = WriteOnReviewInk;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

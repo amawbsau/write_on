@@ -2745,7 +2745,7 @@ input[type="checkbox"] {
 
 /* From 641 to 960 px (an iPad held upright) the Lab, Overflow and the Outline sit beside the page,
  * as the Lab does above 960, not over it: the page column narrows by the panel's 280 px and no
- * line runs under it. The margin notes measure up to the panel (MarginNotes.room) and go to the
+ * line runs under it. The review ink measures up to the panel (ReviewInk.room) and goes to the
  * page's foot when the margin is too narrow. Drafts, which opens from the left and closes once a
  * draft is chosen, and a phone's full-screen panels stay as they are. Only one of these panels is
  * open at a time under 961 px (app.js). Midnight's own selector is with its rules in phone.css. */
@@ -7442,7 +7442,7 @@ html[data-theme="jason-midnight"] #overflowInput {
 
 /* The Lab lies over the window's right (280 px, fixed) rather than beside the page, as the other
  * themes' does: while it is open the page centres in the room left of it, so no line runs under
- * the panel. The margin notes measure up to the panel too (MarginNotes.room) and go to the page's
+ * the panel. The review ink measures up to the panel too (ReviewInk.room) and goes to the page's
  * foot when the margin beside it is too narrow. */
 @media (min-width: 961px) {
   html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-page-scroll {
@@ -8701,7 +8701,7 @@ html.wo-mode-skim .wo-page-footer-actions {
   color: var(--wo-ink);
 }
 
-/* Margin notes, by hand (issue #42, CM7; src/margin-notes.js): the Lab's findings in ink, in
+/* Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings in ink, in
    Review. Caveat is the font already embedded (one weight, so nothing is bolded). Each pen has an
    ink for light paper and one for dark, each readable as small text on its paper. */
 :root {
@@ -10519,8 +10519,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
 
-          <!-- Margin notes, by hand (issue #42, CM7): the Lab's findings as ink on the page, in Review -->
-          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="Margin notes, by hand"></section>
+          <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
+          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
 
           <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
           <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
@@ -10640,7 +10640,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </div>
           <div class="wo-walk-actions wo-timelapse-controls">
             <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
-            <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this version</button>
+            <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this snapshot</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Back to now</button>
             <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
             <button id="timelapseCompareBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-pressed="false" aria-controls="timelapseCompare" title="Compare this snapshot with the draft now, word by word">Compare with now</button>
@@ -10804,16 +10804,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </div>
         </details>
 
-        <!-- One idea, many channels (issue #147, TS4): linked versions for other channels, and where they disagree. Only while the draft has the checks on. -->
+        <!-- One idea, many channels (issue #147, TS4): channel copies for other channels, and where they disagree. Only while the draft has the checks on. -->
         <details id="labChannels" class="wo-lab-fold wo-hidden">
           <summary>Channels <span id="labChannelsCount" class="wo-badge wo-badge-muted wo-hidden"></span></summary>
           <div class="wo-lab-section wo-plan">
-            <p class="wo-verify-intro">One idea, many channels: linked versions of this draft for LinkedIn, an email, a web page and a case study. The Lab asks questions; your words stay as they are.</p>
+            <p class="wo-verify-intro">One idea, many channels: channel copies of this draft for LinkedIn, an email, a web page and a case study. The Lab asks questions; your words stay as they are.</p>
             <label class="wo-plan-field" for="channelsThisSelect"><span>This draft</span><select id="channelsThisSelect" class="wo-setting-textarea"></select></label>
-            <ul id="channelsSiblings" class="wo-plan-questions wo-channels-siblings" aria-label="This draft’s other versions"></ul>
-            <div id="channelsMake" class="wo-channels-make" role="group" aria-label="Make a linked version for"></div>
+            <ul id="channelsSiblings" class="wo-plan-questions wo-channels-siblings" aria-label="This draft’s channel copies"></ul>
+            <div id="channelsMake" class="wo-channels-make" role="group" aria-label="Make a channel copy for"></div>
             <p id="channelsNote" class="wo-plan-note"></p>
-            <ul id="channelsQuestions" class="wo-plan-questions" aria-label="Where the versions disagree"></ul>
+            <ul id="channelsQuestions" class="wo-plan-questions" aria-label="Where the channel copies disagree"></ul>
             <div id="channelsPreview" class="wo-preview-list" aria-label="This draft in its channel"></div>
             <button id="channelsLeaveBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button">Unlink this draft</button>
           </div>
@@ -10954,8 +10954,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <p id="altReadKey" class="wo-alt-read-key wo-hidden">Read as it will print. <span class="wo-alt-read-choice">Dotted</span>: a word with its own takes. <mark class="wo-alt-diff">Marked</mark>: differs from the showing take.</p>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <div id="altOneVersion" class="wo-alt-one-version wo-hidden">
-        <p>One version so far. Write another: it starts as a copy you can change.</p>
-        <button id="altAnotherBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Write another version</button>
+        <p>One take so far. Write another: it starts as a copy you can change.</p>
+        <button id="altAnotherBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Write another take</button>
       </div>
       <p id="altParaHint" class="wo-alt-para-hint wo-hidden">Return adds a take · Shift+Return for a new line</p>
       <form id="altAddForm" class="wo-alt-add-form">
@@ -22614,7 +22614,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     ['WriteOnBrief', './brief.js'],
     ['WriteOnPieceKinds', './piece-kinds.js'],
     PARAGRAPH_NOTES,
-    ['WriteOnDraftShelf', './draft-shelf.js'],
+    ['WriteOnDraftLists', './draft-lists.js'],
     ['WriteOnFolders', './folders.js'],
     ['WriteOnTags', './tags.js'],
     ['WriteOnExperiments', './experiments.js'],
@@ -22622,7 +22622,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     ['WriteOnChannels', './channels.js']
   ];
 
-  /** What a linked version for a channel copies from its draft (ADR 0022): brief, kind, folder, tags. */
+  /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
   var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[5]];
 
   function owner(entry) {
@@ -22666,7 +22666,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return Object.assign(out, fieldsOf(META_FIELDS, o));
   }
 
-  /** The meta a linked version for a channel copies from its draft (ADR 0022). */
+  /** The meta a channel copy copies from its draft (ADR 0022). */
   function copiedToSibling(meta) {
     return fieldsOf(SIBLING_FIELDS, meta);
   }
@@ -22692,16 +22692,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
- * Write_On Draft shelf
+ * Write_On draft lists
  * Leaving the Drafts list (writing help WH17, owner decisions of 14 December 2026). A draft is on
- * one of three shelves: Drafts, Finished or Recently deleted. Two fields in the draft's meta say
+ * one of three lists: Drafts, Finished or Recently deleted. Two fields in the draft's meta say
  * which, and travel with it (stored with the drafts, and synced with the account as meta):
  *   meta.finished:  true once marked as finished (absent otherwise)
  *   meta.deletedAt: when it was deleted, in ms since 1970 (absent otherwise); after 30 days it
  *                   is purged for good, with its snapshots and the account's copy
  * Deleted wins over finished, so a finished draft deleted and restored is finished again. Also the
  * placeholder title: an untitled draft stores an empty title and is called "Untitled draft".
- * Pure: src/app.js draws the shelves and does the storing.
+ * Pure: src/app.js draws the lists and does the storing.
  */
 (function (root) {
   'use strict';
@@ -22722,14 +22722,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /** 'drafts', 'finished' or 'deleted'. */
-  function shelfOf(doc) {
+  function listOf(doc) {
     if (deletedAt(doc)) return 'deleted';
     return metaOf(doc).finished === true ? 'finished' : 'drafts';
   }
 
-  /** The drafts on one shelf, in their order. */
-  function on(docs, shelf) {
-    return docs.filter(function (d) { return shelfOf(d) === shelf; });
+  /** The drafts on one list, in their order. */
+  function on(docs, name) {
+    return docs.filter(function (d) { return listOf(d) === name; });
   }
 
   /** Every draft not deleted (Drafts and Finished). */
@@ -22739,7 +22739,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function counts(docs) {
     var out = { drafts: 0, finished: 0, deleted: 0 };
-    docs.forEach(function (d) { out[shelfOf(d)] += 1; });
+    docs.forEach(function (d) { out[listOf(d)] += 1; });
     return out;
   }
 
@@ -22843,10 +22843,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return true;
   }
 
-  var WriteOnDraftShelf = {
+  var WriteOnDraftLists = {
     KEEP_DAYS: KEEP_DAYS,
     UNTITLED: UNTITLED,
-    shelfOf: shelfOf,
+    listOf: listOf,
     on: on,
     live: live,
     counts: counts,
@@ -22867,9 +22867,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     untitle: untitle
   };
 
-  root.WriteOnDraftShelf = WriteOnDraftShelf;
+  root.WriteOnDraftLists = WriteOnDraftLists;
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnDraftShelf;
+    module.exports = WriteOnDraftLists;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -22882,7 +22882,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * draft: stored with it, synced as meta, kept through a Source round trip. The list of folders and
  * their order, so a folder can be empty, is a setting (`draftFolders`), with the ones closed in the
  * Drafts list (`draftFoldersClosed`). Folders are separate from Finished and Recently deleted
- * (src/draft-shelf.js): a finished or deleted draft keeps its folder.
+ * (src/draft-lists.js): a finished or deleted draft keeps its folder.
  * Pure: src/app.js draws the groups and does the storing.
  */
 (function (root) {
@@ -23025,7 +23025,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * any number of tags: `doc.meta.tags`, a list of short names, compared without regard to case. They
  * travel with the draft (stored with it, synced as meta, kept through a Source round trip) and are
  * separate from its folder (src/folders.js) and from Finished and Recently deleted
- * (src/draft-shelf.js). The tags offered are the ones drafts already use; chips filter the Drafts
+ * (src/draft-lists.js). The tags offered are the ones drafts already use; chips filter the Drafts
  * list, a draft showing when it has every chosen tag. A `.md` export carries them as front matter,
  * `tags: [a, b]`, and an import reads them back.
  * Pure: src/app.js draws the chips and does the storing.
@@ -26885,7 +26885,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * Write_On prompt cards and idea tools
  * Clear writing and marketing (issue #42, slice CM9): for getting ideas moving. A deck of prompt
  * cards in three groups (Clarity, Marketing, Stuck), with cards after Ogilvy, Sutherland,
- * Bernbach, Hopkins, Sharp and Kahneman, each tagged as the margin notes tag the same ideas;
+ * Bernbach, Hopkins, Sharp and Kahneman, each tagged as the review ink tags the same ideas;
  * frameworks as scaffolds (Problem, Agitate, Solve; AIDA; Before, After, Bridge) to insert as
  * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
  * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
@@ -26905,7 +26905,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return source ? { text: text, source: source } : { text: text };
   }
 
-  /** The groups, in the order offered. Sources use the margin notes' names (src/margin-notes.js). */
+  /** The groups, in the order offered. Sources use the review ink's names (src/review-ink.js). */
   var DECKS = [
     {
       id: 'clarity', label: 'Clarity', cards: [
@@ -28384,7 +28384,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * Write_On reader's ladder
  * Marketing laws (issue #166, slice ML2, option L7): a picture of the buyer's mind, one ladder per
  * field you compete in, with your name and your rivals' on its rungs, top first, which you move up
- * and down; drawn by hand like the margin notes (src/margin-notes.js), two wobbly rails and a rung
+ * and down; drawn by hand like the review ink (src/review-ink.js), two wobbly rails and a rung
  * between each name. A ladder is { field, rivals (top first, yours left out), you (your rung, 0 the
  * top) }, kept on the positioning card (src/positioning.js, which tidies it). Its questions are
  * src/positioning-laws.js's. Pure: src/app.js draws it and keeps what the author changes.
@@ -28797,7 +28797,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
- * Write_On margin notes, by hand
+ * Write_On review ink: the Lab's findings by hand
  * A Review setting (issue #42, slice CM7): Tidy, the default, keeps the Lab's findings as cards;
  * By hand draws them on the page as handwritten questions in the margin, in Caveat, with circles,
  * wavy underlines, crossings-out, brackets and arrows to the words, in a pen colour the author
@@ -28810,7 +28810,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   var STYLES = ['tidy', 'hand'];
 
-  /** The pens, in the order offered: the stored id and the name. Their inks are in src/styles/margin-notes.css. */
+  /** The pens, in the order offered: the stored id and the name. Their inks are in src/styles/review-ink.css. */
   var PENS = [
     { id: 'red', name: 'Red pen' },
     { id: 'blue', name: 'Blue pen' },
@@ -29107,7 +29107,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var WOBBLE = 1.2;
 
   /**
-   * A paragraph's bracket in the margin notes (CM7b, 3C and 4A), and Show me's (U18): a gently
+   * A paragraph's bracket in the review ink (CM7b, 3C and 4A), and Show me's (U18): a gently
    * wavy rule down its height, leaning a touch, with no hooks, never right of x (8 px left of the
    * gutter's contents).
    */
@@ -29135,7 +29135,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       ' M' + head(0.45) + ' L' + pt(to.x, to.y) + ' M' + head(-0.45) + ' L' + pt(to.x, to.y);
   }
 
-  var WriteOnMarginNotes = {
+  var WriteOnReviewInk = {
     STYLES: STYLES,
     PENS: PENS,
     MARGIN_ROOM: MARGIN_ROOM,
@@ -29160,9 +29160,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     arrow: arrow
   };
 
-  root.WriteOnMarginNotes = WriteOnMarginNotes;
+  root.WriteOnReviewInk = WriteOnReviewInk;
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnMarginNotes;
+    module.exports = WriteOnReviewInk;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -29175,7 +29175,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * each occurrence, a bracket in the left margin joining their lines and a short note in Caveat),
  * A where there is not (the soft fill alone). Pure: which findings name words, which paragraphs
  * hold them, where the words are in a paragraph's text, B or A from the room, the note and the
- * bracket's extent. src/app.js measures the page and draws, with src/margin-notes.js's paths.
+ * bracket's extent. src/app.js measures the page and draws, with src/review-ink.js's paths.
  */
 (function (root) {
   'use strict';
@@ -35240,7 +35240,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 ;
 /*
  * Write_On channels: one idea, many channels (issue #147, slice TS4, option M2)
- * From one draft the author makes linked versions for LinkedIn, an email, a web page and a case
+ * From one draft the author makes channel copies for LinkedIn, an email, a web page and a case
  * study: sibling drafts that share a group, each with its channel. The link is kept in each
  * draft's own record (doc.meta.sibling = { group, channel }, the owner's decision of
  * 15 December 2026); channel '' is the original. A check across the group asks where a figure,
@@ -36999,13 +36999,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * giving practice text built to set it off, what to do on this device and how to tell it worked.
  * Its text is made from the context ({ touch, mac, file, canShare }) in the working .md format, so
  * it is a real draft with real takes, ghosts and an Overflow card. Also finding one to open again:
- * by its exact title, on the Drafts shelf only. src/app.js makes, stores and opens it.
+ * by its exact title, on the Drafts list only. src/app.js makes, stores and opens it.
  */
 (function (root) {
   'use strict';
 
   var Commands = root.WriteOnCommands || require('./commands.js');
-  var Shelf = root.WriteOnDraftShelf || require('./draft-shelf.js');
+  var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
 
   var TITLE = 'Learn Write_On by doing';
 
@@ -37148,10 +37148,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return lines.concat(CLOSING).join('\n');
   }
 
-  /** The tutorial draft to open again: titled exactly so, on the Drafts shelf; else null. */
+  /** The tutorial draft to open again: titled exactly so, on the Drafts list; else null. */
   function find(docs) {
     var list = Array.isArray(docs) ? docs : [];
-    return list.filter(function (d) { return d.title === TITLE && Shelf.shelfOf(d) === 'drafts'; })[0] || null;
+    return list.filter(function (d) { return d.title === TITLE && DraftLists.listOf(d) === 'drafts'; })[0] || null;
   }
 
   var WriteOnTutorial = {
@@ -37359,7 +37359,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Sprints = root.WriteOnSprints;
   var Milestones = root.WriteOnMilestones;
   var LeftOff = root.WriteOnLeftOff;
-  var Shelf = root.WriteOnDraftShelf;
+  var DraftLists = root.WriteOnDraftLists;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the entry points drawn
@@ -37689,7 +37689,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     /** A draft's title, for a milestone or the recap; '' for a draft no longer here. */
     function draftTitle(docId) {
       for (var i = 0; i < state.docs.length; i += 1) {
-        if (state.docs[i].id === docId) return Shelf.title(state.docs[i].title);
+        if (state.docs[i].id === docId) return DraftLists.title(state.docs[i].title);
       }
       return '';
     }
@@ -38409,40 +38409,40 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
- * Write_On's Drafts list (WH17 to WH19, DR2, DR2b, DR9; ADR 0037): the sidebar's shelves (Drafts,
+ * Write_On's Drafts list (WH17 to WH19, DR2, DR2b, DR9; ADR 0037): the sidebar's lists (Drafts,
  * Finished, Recently deleted), folders, tag chips and tag editors, a row's actions and its `…` menu,
  * and the page's tags line. A UI part: app.js builds the app context and calls install(app) once;
  * what this part draws and binds lives here, and every rule it follows lives in its gated logic
- * modules (drafts.js, draft-shelf.js, folders.js, tags.js).
+ * modules (drafts.js, draft-lists.js, folders.js, tags.js).
  */
 (function (root) {
   'use strict';
 
   var Core = root.WriteOnCore;
   var Drafts = root.WriteOnDrafts;
-  var Shelf = root.WriteOnDraftShelf;
+  var DraftLists = root.WriteOnDraftLists;
   var Folders = root.WriteOnFolders;
   var Tags = root.WriteOnTags;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the list drawn, the page's
-   * tags line, the new-folder form, the shelf shown, and the small span maker other places use.
+   * tags line, the new-folder form, the list shown, and the small span maker other places use.
    */
   function install(app) {
     var state = app.state;
     var el = app.el;
 
-    var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
-    var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
+    var LIST_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
+    var LIST_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
 
     /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
-    function renderShelfButtons(counts) {
+    function renderListButtons(counts) {
       var buttons = el('draftsShelves').querySelectorAll('[data-shelf]');
       for (var i = 0; i < buttons.length; i += 1) {
-        var shelf = buttons[i].getAttribute('data-shelf');
-        var n = shelf === 'drafts' ? 0 : counts[shelf];
-        buttons[i].textContent = SHELF_NAMES[shelf] + (n ? ' (' + n + ')' : '');
-        if (shelf === state.draftsShelf) buttons[i].setAttribute('aria-current', 'true');
+        var listName = buttons[i].getAttribute('data-shelf');
+        var n = listName === 'drafts' ? 0 : counts[listName];
+        buttons[i].textContent = LIST_NAMES[listName] + (n ? ' (' + n + ')' : '');
+        if (listName === state.draftsList) buttons[i].setAttribute('aria-current', 'true');
         else buttons[i].removeAttribute('aria-current');
       }
     }
@@ -38452,47 +38452,47 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var list = el('draftsList');
       if (!list) return;
       app.renderLawWeekLine();
-      var counts = Shelf.counts(state.docs);
+      var counts = DraftLists.counts(state.docs);
       el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
-      renderShelfButtons(counts);
+      renderListButtons(counts);
       if (!state.draftsOpen) return;
       list.innerHTML = '';
       var now = Date.now();
-      var shelf = state.draftsShelf;
+      var listName = state.draftsList;
       var query = el('draftsSearchInput').value;
       renderTagChips();
-      var rows = Tags.filter(Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
+      var rows = Tags.filter(Drafts.filter(DraftLists.on(state.docs, listName).map(function (d) {
         var row = Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
-        row.title = Shelf.title(d.title);
+        row.title = DraftLists.title(d.title);
         row.doc = d;
         return row;
       }), query), state.draftTagFilter);
       var searching = Boolean(query.trim() || state.draftTagFilter.length);
-      if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
-      else renderFolderGroups(list, rows, shelf, searching);
+      if (listName === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
+      else renderFolderGroups(list, rows, listName, searching);
       if (!rows.length && !list.querySelector('.wo-folder')) {
         var none = document.createElement('p');
         none.className = 'wo-drawer-sub';
-        none.textContent = searching ? 'No drafts match.' : SHELF_EMPTY[shelf];
+        none.textContent = searching ? 'No drafts match.' : LIST_EMPTY[listName];
         list.appendChild(none);
       }
     }
 
     /** Drafts and Finished (WH18): unfiled drafts at the top, then each folder as a group that opens and closes. */
-    function renderFolderGroups(list, rows, shelf, searching) {
+    function renderFolderGroups(list, rows, listName, searching) {
       var folders = Folders.list(state.settings.draftFolders, state.docs);
       var layout = Folders.group(rows, folders, {
         closed: state.settings.draftFoldersClosed,
-        showEmpty: shelf === 'drafts',
+        showEmpty: listName === 'drafts',
         searching: searching
       });
-      layout.loose.forEach(function (r) { appendDraftRow(list, r, shelf, folders); });
+      layout.loose.forEach(function (r) { appendDraftRow(list, r, listName, folders); });
       layout.groups.forEach(function (g) {
         var box = document.createElement('section');
         box.className = 'wo-folder';
         box.setAttribute('aria-label', 'Folder ' + g.name);
         box.appendChild(folderHead(g));
-        if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, shelf, folders); });
+        if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, listName, folders); });
         if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
         list.appendChild(box);
       });
@@ -38558,7 +38558,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       state.settings.draftFolders = out.folders;
       app.saveSettings();
       showNewFolderForm(false);
-      state.draftsShelf = 'drafts';
+      state.draftsList = 'drafts';
       renderDraftsList();
       return out.name;
     }
@@ -38587,14 +38587,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
 
     /** A draft's row, and its tag field below it while open (WH19). */
-    function appendDraftRow(parent, r, shelf, folders) {
-      parent.appendChild(draftRow(r, shelf, folders));
+    function appendDraftRow(parent, r, listName, folders) {
+      parent.appendChild(draftRow(r, listName, folders));
       if (state.tagsRowId === r.id) parent.appendChild(tagEditor(r.doc, true));
     }
 
     /** The drafts whose tags the chips count and suggest: every one not in Recently deleted. */
     function taggableDocs() {
-      return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
+      return state.docs.filter(function (d) { return DraftLists.listOf(d) !== 'deleted'; });
     }
 
     /** The Drafts list's tag chips (WH19): each filters the list with the search box; Delete tag is in its
@@ -38602,7 +38602,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
      *  doesn't use is dropped. */
     function renderTagChips() {
       var box = el('draftTagChips');
-      var live = Shelf.on(state.docs, state.draftsShelf);
+      var live = DraftLists.on(state.docs, state.draftsList);
       state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
       var used = Tags.used(live);
       box.innerHTML = '';
@@ -38623,7 +38623,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** A draft's tags with a × each, and a field to add more that suggests the tags already used (WH19). */
     function tagEditor(doc, onRow) {
-      var title = Shelf.title(doc.title);
+      var title = DraftLists.title(doc.title);
       var box = document.createElement('div');
       box.className = 'wo-tag-editor' + (onRow ? ' wo-tag-editor-row' : '');
       box.setAttribute('aria-label', 'Tags for this draft: ' + title);
@@ -38755,8 +38755,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       });
     }
 
-    function showShelf(shelf) {
-      state.draftsShelf = SHELF_NAMES[shelf] ? shelf : 'drafts';
+    function showList(listName) {
+      state.draftsList = LIST_NAMES[listName] ? listName : 'drafts';
       renderDraftsList();
     }
 
@@ -38910,14 +38910,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
 
     /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Mark as finished or Move back, Delete. */
-    function rowMenuItems(r, shelf, folders) {
+    function rowMenuItems(r, listName, folders) {
       var items = [];
       if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
       items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
-      items.push(shelf === 'finished'
+      items.push(listName === 'finished'
         ? { label: 'Move back', run: function () { app.moveDraftBack(r.id); } }
         : { label: 'Mark as finished', run: function () { app.markDraftFinished(r.id); } });
-      if (Shelf.canDelete(state.docs, r.id)) items.push({ label: 'Delete', danger: true, run: function () { app.removeDraft(r.id); } });
+      if (DraftLists.canDelete(state.docs, r.id)) items.push({ label: 'Delete', danger: true, run: function () { app.removeDraft(r.id); } });
       return items;
     }
 
@@ -38929,11 +38929,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
 
     /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033). */
-    function rowMoreButton(r, shelf, folders) {
+    function rowMoreButton(r, listName, folders) {
       var label = 'Actions for ' + r.title;
       var btn = rowAction('…', label, function () {
         if (popupMenu && popupMenu.anchor === btn) closePopupMenu(true);
-        else openPopupMenu(btn, label, rowMenuItems(r, shelf, folders));
+        else openPopupMenu(btn, label, rowMenuItems(r, listName, folders));
       }, 'wo-icon-btn wo-icon-btn-sm wo-draft-more');
       btn.setAttribute('aria-haspopup', 'menu');
       btn.setAttribute('aria-expanded', 'false');
@@ -38946,7 +38946,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       row.className = 'wo-draft-row';
       var what = draftSpan('wo-draft-gone', '');
       what.appendChild(draftSpan('wo-draft-select-title', r.title));
-      what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + Shelf.goneIn(r.doc, now)));
+      what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + DraftLists.goneIn(r.doc, now)));
       row.appendChild(what);
       row.appendChild(rowAction('Restore', 'Restore ' + r.title, function () { app.restoreDraft(r.id, false); }));
       row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, function () { app.deleteDraft(r.id); }));
@@ -38989,31 +38989,31 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** A row's actions (DR2b): with a fine pointer they show on the row's hover and focus, and always on
      *  the open draft's row; by touch the row's `…` stands for them (src/styles/, ADR 0033). */
-    function draftRowActs(r, shelf, folders) {
+    function draftRowActs(r, listName, folders) {
       var acts = document.createElement('div');
       acts.className = 'wo-draft-acts';
       if (folders.length) acts.appendChild(folderPicker(r, folders));
       var tagBtn = rowAction('#', 'Tags for ' + r.title, function () { toggleRowTags(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act');
       tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
       acts.appendChild(tagBtn);
-      if (shelf === 'finished') {
+      if (listName === 'finished') {
         acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { app.moveDraftBack(r.id); }));
       } else {
         acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { app.markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
       }
-      if (Shelf.canDelete(state.docs, r.id)) {
+      if (DraftLists.canDelete(state.docs, r.id)) {
         acts.appendChild(rowAction('×', 'Delete draft ' + r.title, function () { app.removeDraft(r.id); }, 'wo-icon-btn wo-icon-btn-sm'));
       }
       return acts;
     }
 
-    function draftRow(r, shelf, folders) {
+    function draftRow(r, listName, folders) {
       var current = r.id === state.activeDocId;
       var row = document.createElement('div');
       row.className = 'wo-draft-row' + (current ? ' is-current' : '');
       row.appendChild(draftRowButton(r, current));
-      row.appendChild(draftRowActs(r, shelf, folders));
-      row.appendChild(rowMoreButton(r, shelf, folders));
+      row.appendChild(draftRowActs(r, listName, folders));
+      row.appendChild(rowMoreButton(r, listName, folders));
       return row;
     }
 
@@ -39024,7 +39024,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       closePageTagsOutside: closePageTagsOutside,
       showNewFolderForm: showNewFolderForm,
       addFolder: addFolder,
-      showShelf: showShelf,
+      showList: showList,
       draftSpan: draftSpan
     };
   }
@@ -40417,7 +40417,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Formats = globalThis.WriteOnFormats;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
-  var Shelf = globalThis.WriteOnDraftShelf;
+  var DraftLists = globalThis.WriteOnDraftLists;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
@@ -40461,7 +40461,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
   var Skim = globalThis.WriteOnSkim;
-  var MarginNotes = globalThis.WriteOnMarginNotes;
+  var ReviewInk = globalThis.WriteOnReviewInk;
   var ShowWords = globalThis.WriteOnShowWords;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
@@ -40505,7 +40505,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     otherLogs: [],
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
-    // Margin notes by hand (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
+    // Review ink (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
     handCard: null,
     handInkHidden: false,
     sprintResult: '',
@@ -40555,7 +40555,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     mathTarget: null,
     sourceMode: false,
     draftsOpen: false,
-    draftsShelf: 'drafts', // the list the Drafts sidebar shows (WH17): drafts, finished or deleted
+    draftsList: 'drafts', // the list the Drafts sidebar shows (WH17): drafts, finished or deleted
     draftTagFilter: [], // the tag chips chosen in the Drafts list (WH19); not stored
     tagsRowId: null, // the Drafts row whose tag field is open (WH19)
     tagsOnPageId: null, // the draft whose tag bar the palette opened, though it has no tags yet (WH19)
@@ -41021,8 +41021,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
-    state.settings.reviewNotes = MarginNotes.style(state.settings.reviewNotes);
-    state.settings.reviewPen = MarginNotes.pen(state.settings.reviewPen);
+    state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
+    state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -41573,7 +41573,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function safeFilename(title, ext) {
-    var clean = Shelf.title(title)
+    var clean = DraftLists.title(title)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
@@ -41601,7 +41601,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       makeCodeEditable(editable, block);
       return editable;
     }
-    if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? Shelf.UNTITLED : 'Title…');
+    if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? DraftLists.UNTITLED : 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
     renderBlockText(editable, block);
@@ -42736,9 +42736,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
     refreshStyleReport(doc);
 
-    el('docTitleInput').value = Shelf.isUntitled(doc.title) ? '' : doc.title;
-    document.title = Shelf.windowTitle(doc.title);
-    el('finishedNote').classList.toggle('wo-hidden', Shelf.shelfOf(doc) !== 'finished');
+    el('docTitleInput').value = DraftLists.isUntitled(doc.title) ? '' : doc.title;
+    document.title = DraftLists.windowTitle(doc.title);
+    el('finishedNote').classList.toggle('wo-hidden', DraftLists.listOf(doc) !== 'finished');
     draftsUi.renderPageTags();
     var container = el('editorContainer');
     container.innerHTML = '';
@@ -43394,7 +43394,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
-        document.title = Shelf.windowTitle(cleanTitle);
+        document.title = DraftLists.windowTitle(cleanTitle);
       }
 
       refreshStatsAndLabIndicators();
@@ -45690,7 +45690,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var doc = activeDoc();
     var blk = findBlock(doc, blockId);
     if (!blk) return;
-    // Opening the tab never adds a take (slice U11a): with one version it offers "Write another version".
+    // Opening the tab never adds a take (slice U11a): with one take it offers "Write another take".
     if (normalizeWholeBlockInlineAlts(blk)) {
       renderSingleBlock(blockId);
       scheduleSave();
@@ -45936,8 +45936,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /**
-   * One version so far (slice U11a, 1A): a paragraph with one take, or the Sentence tab opened on a
-   * word, shows the text once and offers "Write another version"; nothing is added until then.
+   * One take so far (slice U11a, 1A): a paragraph with one take, or the Sentence tab opened on a
+   * word, shows the text once and offers "Write another take"; nothing is added until then.
    */
   function showOneVersion(target, ctx, options) {
     var offer = Boolean(state.altSentenceOffer);
@@ -46029,7 +46029,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     positionAltPopover();
   }
 
-  /** "Write another version": a copy of the paragraph to change, or the sentence made a take. */
+  /** "Write another take": a copy of the paragraph to change, or the sentence made a take. */
   function writeAnotherVersion() {
     var target = state.altTarget;
     if (!target) return;
@@ -46512,7 +46512,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         return;
       }
       // Opening the tab never changes the draft (slice U11a): a word's sentence is offered as one
-      // version, made a take only by "Write another version".
+      // version, made a take only by "Write another take".
       if (!el('altTabSentence').classList.contains('is-active')) state.altSentenceOffer = true;
       renderAltPopoverContent();
     }
@@ -47682,7 +47682,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
    * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
    * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
-   * the bracket the margin notes' wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
+   * the bracket the review ink's wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
    * A where it hasn't (the fill alone). An overlay: the text and what is stored are untouched. The
    * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
    * ------------------------------------------------------------------------*/
@@ -47847,9 +47847,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       count += p.found.length;
       rects.forEach(function (r) { svgRect(svg, r, 'wo-shown-fill'); });
       if (layout === 'A') return;
-      rects.forEach(function (r, i) { svgPath(svg, MarginNotes.circle(r, i + 1), 'wo-shown-circle'); });
+      rects.forEach(function (r, i) { svgPath(svg, ReviewInk.circle(r, i + 1), 'wo-shown-circle'); });
       var span = ShowWords.span(rects, Math.min(p.gutter, p.left) - 8);
-      svgPath(svg, MarginNotes.rule(span, span.left, p.seed), 'wo-shown-bracket');
+      svgPath(svg, ReviewInk.rule(span, span.left, p.seed), 'wo-shown-bracket');
       p.span = span;
     });
     if (layout !== 'B') return true;
@@ -49381,7 +49381,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * notes' hand and pen, each tagged with its law, credited to Ries & Trout. Questions only. */
 
   function inPen(node) {
-    MarginNotes.PENS.forEach(function (p) { node.classList.remove('wo-pen-' + p.id); });
+    ReviewInk.PENS.forEach(function (p) { node.classList.remove('wo-pen-' + p.id); });
     node.classList.add('wo-pen-' + state.settings.reviewPen);
   }
 
@@ -50493,7 +50493,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /* --------------------------------------------------------------------------
-   * Margin notes, by hand (issue #42, CM7; src/margin-notes.js): the Lab's findings as ink on
+   * Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings as ink on
    * the page in Review, for a draft with its checks on, once Settings chooses By hand
    * ------------------------------------------------------------------------*/
 
@@ -50501,7 +50501,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** Whether the ink would show for the open draft, Esc aside. */
   function handInkWanted(doc) {
-    return MarginNotes.shows({
+    return ReviewInk.shows({
       review: ViewMode.shows(currentViewMode(), 'lab'), style: state.settings.reviewNotes,
       checksOn: Boolean(doc && Brief.checksOn(doc.meta)), hidden: false
     });
@@ -50530,7 +50530,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     Array.prototype.forEach.call(list.querySelectorAll('.wo-hand-n'), function (span, i) {
       var figures = span.firstChild;
       var size = parseFloat(window.getComputedStyle(figures).fontSize) || 0;
-      var oval = MarginNotes.oval({ width: figures.getBoundingClientRect().width, height: size * MarginNotes.FIGURE_HEIGHT }, i + 1);
+      var oval = ReviewInk.oval({ width: figures.getBoundingClientRect().width, height: size * ReviewInk.FIGURE_HEIGHT }, i + 1);
       var svg = span.lastChild;
       svg.setAttribute('width', String(oval.width));
       svg.setAttribute('height', String(oval.height));
@@ -50575,12 +50575,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     box.innerHTML = '';
     box.className = 'wo-hand-ink wo-pen-' + state.settings.reviewPen;
     if (!wanted || state.handInkHidden) {
-      if (wanted) box.appendChild(labButton('Show the margin notes (hidden with Esc)', 'wo-btn-ghost wo-hand-show', showHandInk));
+      if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-ghost wo-hand-show', showHandInk));
       box.classList.toggle('wo-hidden', !wanted);
       return;
     }
     var findings = labWorthALook();
-    var notes = MarginNotes.notes(findings);
+    var notes = ReviewInk.notes(findings);
     if (!notes.some(function (n) { return n.key === state.handCard; })) state.handCard = null;
     var list = document.createElement('ol');
     list.className = 'wo-hand-notes';
@@ -50590,7 +50590,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var tally = document.createElement('p');
     tally.className = 'wo-hand-tally';
     var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-    MarginNotes.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
+    ReviewInk.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
     box.appendChild(tally);
     drawHandInk(box, list, notes);
   }
@@ -50642,7 +50642,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** Where a phrase sits in a paragraph, a rect a line, relative to origin; none when it isn't there as typed. */
   function phraseRects(editable, phrase, origin) {
     var nodes = textNodesOf(editable);
-    var at = MarginNotes.locate(nodes.map(function (t) { return t.nodeValue; }), phrase);
+    var at = ReviewInk.locate(nodes.map(function (t) { return t.nodeValue; }), phrase);
     var range = document.createRange();
     if (!at || !range.getClientRects) return [];
     range.setStart(nodes[at.start.node], at.start.offset);
@@ -50675,9 +50675,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (!rects.length) {
       var block = relRect(editable.getBoundingClientRect(), origin);
       var x = gutterLeft(editable, origin) - 8;
-      return { paths: [MarginNotes.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
+      return { paths: [ReviewInk.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
     }
-    var draw = MarginNotes[note.mark];
+    var draw = ReviewInk[note.mark];
     return {
       paths: rects.map(function (r, i) { return draw(r, note.n + i); }),
       to: { x: rects[0].right + 4, y: rects[0].top + (rects[0].bottom - rects[0].top) / 2 }
@@ -50712,7 +50712,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var panels = Array.prototype.map.call(document.querySelectorAll('.wo-drawer:not(.wo-hidden)'), function (d) {
       return d.getBoundingClientRect();
     });
-    return MarginNotes.room(page.right, document.documentElement.clientWidth, panels);
+    return ReviewInk.room(page.right, document.documentElement.clientWidth, panels);
   }
 
   /**
@@ -50725,7 +50725,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var origin = box.getBoundingClientRect();
     var page = el('pageView').getBoundingClientRect();
     var room = inkRoom(page);
-    var inMargin = MarginNotes.placement(room) === 'margin';
+    var inMargin = ReviewInk.placement(room) === 'margin';
     box.classList.toggle('is-margin', inMargin);
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'wo-hand-svg');
@@ -50746,12 +50746,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var gutter = el('editorContainer').getBoundingClientRect().right - origin.left + 8;
     box.style.setProperty('--wo-hand-left', left + 'px');
     box.style.setProperty('--wo-hand-width', Math.min(260, room - 48) + 'px');
-    var tops = MarginNotes.stack(placed.map(function (p) {
+    var tops = ReviewInk.stack(placed.map(function (p) {
       return { top: p.to.y - 14, height: p.item.offsetHeight };
     }), authorNotesInMargin(origin, page.right), 10);
     placed.forEach(function (p, i) {
       p.item.style.top = tops[i] + 'px';
-      svgPath(svg, MarginNotes.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
+      svgPath(svg, ReviewInk.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
     });
   }
 
@@ -51198,7 +51198,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])]
     });
     newDoc.title = '';
-    state.draftsShelf = 'drafts';
+    state.draftsList = 'drafts';
     newDoc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
@@ -51239,10 +51239,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** The × (WH17): to Recently deleted at once, with "Draft deleted · Undo"; the last draft not deleted stays. */
   function removeDraft(docId) {
     var doc = draftById(docId);
-    if (!doc || !Shelf.canDelete(state.docs, docId)) return;
+    if (!doc || !DraftLists.canDelete(state.docs, docId)) return;
     var wasShown = state.activeDocId === docId;
-    Shelf.markDeleted(doc, Date.now());
-    if (wasShown) showDraftInstead(Shelf.fallback(state.docs, docId));
+    DraftLists.markDeleted(doc, Date.now());
+    if (wasShown) showDraftInstead(DraftLists.fallback(state.docs, docId));
     afterShelfChange();
     showToast('Draft deleted', { label: 'Undo', run: function () { restoreDraft(docId, wasShown); } });
   }
@@ -51251,7 +51251,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function restoreDraft(docId, show) {
     var doc = draftById(docId);
     if (!doc) return;
-    Shelf.restore(doc);
+    DraftLists.restore(doc);
     if (show) showDraftInstead(docId);
     afterShelfChange();
   }
@@ -51259,21 +51259,21 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function markDraftFinished(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    Shelf.markFinished(doc);
+    DraftLists.markFinished(doc);
     afterShelfChange();
   }
 
   function moveDraftBack(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    Shelf.moveBack(doc);
+    DraftLists.moveBack(doc);
     afterShelfChange();
   }
 
   /** After a successful post: offer to mark the draft finished, never doing it by itself (WH17). */
   function offerFinished(docId) {
     var doc = draftById(docId);
-    if (!doc || Shelf.shelfOf(doc) !== 'drafts') return;
+    if (!doc || DraftLists.listOf(doc) !== 'drafts') return;
     showToast('Mark as finished?', { label: 'Mark as finished', run: function () { markDraftFinished(docId); } });
   }
 
@@ -51286,17 +51286,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** Always a draft to show: one not deleted, made afresh if every draft was deleted elsewhere. */
   function keepADraftShown() {
-    if (!Shelf.live(state.docs).length) {
+    if (!DraftLists.live(state.docs).length) {
       var fresh = Core.createDocument({ blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])] });
       fresh.title = '';
       state.docs.unshift(fresh);
     }
-    state.activeDocId = Shelf.fallback(state.docs, state.activeDocId);
+    state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
   }
 
   /** Drafts deleted 30 days ago or more go for good. True if any went. */
   function purgeDeletedDrafts() {
-    var out = Shelf.purge(state.docs, Date.now());
+    var out = DraftLists.purge(state.docs, Date.now());
     if (!out.gone.length) return false;
     out.gone.forEach(forgetDraftForGood);
     state.docs = out.docs;
@@ -51306,7 +51306,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** At boot: the old "Untitled Draft" titles become placeholders, expired drafts go, and a draft not deleted is shown. */
   function tidyShelves() {
-    state.docs.forEach(Shelf.untitle);
+    state.docs.forEach(DraftLists.untitle);
     purgeDeletedDrafts();
     keepADraftShown();
   }
@@ -51315,7 +51315,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function deleteDraft(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    if (Shelf.shelfOf(doc) !== 'deleted' && !Shelf.canDelete(state.docs, docId)) return;
+    if (DraftLists.listOf(doc) !== 'deleted' && !DraftLists.canDelete(state.docs, docId)) return;
     forgetDraftForGood(docId);
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
@@ -52212,8 +52212,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function renderPalette() {
     var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted });
-    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(Shelf.live(state.docs).map(function (d) {
-      return { id: d.id, title: Shelf.title(d.title) };
+    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
+      return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
@@ -53544,7 +53544,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /*
-   * Overflow's stash box and margin notes (slice 15f). Midnight blue's Overflow shows only the
+   * Overflow's stash box and scratch notes (slice 15f). Midnight blue's Overflow shows only the
    * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
    * until Overflow closes. Other themes always show them; the command takes you there.
    */
@@ -53819,7 +53819,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /*
-   * One idea, many channels (issue #147, slice TS4, src/channels.js): linked versions of a draft
+   * One idea, many channels (issue #147, slice TS4, src/channels.js): channel copies of a draft
    * for LinkedIn, an email, a web page and a case study. Each is a draft of its own; the link is a
    * group and a channel in each one's own record (doc.meta.sibling, the owner's decision of
    * 15 December 2026). Shown only while the draft has the checks on, for a marketing piece, a
@@ -53830,7 +53830,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** The draft's group, deleted drafts left out; [] while it has no link. */
   function draftSiblings(doc) {
     var link = Channels.linkOf(doc.meta);
-    return link ? Channels.members(Shelf.live(state.docs), link.group) : [];
+    return link ? Channels.members(DraftLists.live(state.docs), link.group) : [];
   }
 
   function channelOfDraft(doc) {
@@ -53859,7 +53859,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.docs.unshift(copy);
     switchDraft(copy.id);
     draftsUi.renderDraftsList();
-    showToast('Linked version made: ' + title);
+    showToast('Channel copy made: ' + title);
     return copy;
   }
 
@@ -53867,7 +53867,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     delete activeMeta().sibling;
     scheduleSave();
     renderChannels();
-    showToast('This draft is no longer linked to its other versions');
+    showToast('This draft is no longer linked to its channel copies');
   }
 
   /** Open a sibling (or stay) and show the words a question is about. */
@@ -53880,7 +53880,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var li = document.createElement('li');
     li.setAttribute('data-doc-id', d.id);
     var name = document.createElement('span');
-    name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + Shelf.title(d.title);
+    name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + DraftLists.title(d.title);
     li.appendChild(name);
     li.appendChild(document.createTextNode(' '));
     li.appendChild(labButton('Open', 'wo-btn-ghost', function () { switchDraft(d.id); }));
@@ -53937,8 +53937,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('labChannelsCount').textContent = String(found.length);
     el('labChannelsCount').classList.toggle('wo-hidden', !found.length);
     el('channelsNote').textContent = others.length
-      ? 'Where these versions disagree on a figure, a claim or the call to action:' + (found.length ? '' : ' nowhere, so far.')
-      : 'Make a linked version for another channel, and the Lab asks where they disagree.';
+      ? 'Where these channel copies disagree on a figure, a claim or the call to action:' + (found.length ? '' : ' nowhere, so far.')
+      : 'Make a channel copy for another channel, and the Lab asks where they disagree.';
   }
 
   /** The Channels section, only while the draft has the checks on and its kind offers channels. */
@@ -54735,7 +54735,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
-  function ghostHelpPlaces() {
+  function blogHelpPlaces() {
     return Publish.ghostHelpPlaces({
       protocol: location.protocol,
       electron: Boolean(window.electronAPI),
@@ -54744,8 +54744,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
   }
 
-  function showGhostHelp() {
-    var places = ghostHelpPlaces();
+  function showBlogHelp() {
+    var places = blogHelpPlaces();
     el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
     el('ghostCorsDetails').open = false;
     el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
@@ -54777,7 +54777,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
       el('ghostCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
     }
-    showGhostHelp();
+    showBlogHelp();
     if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
     if (el('ghostPublishResult')) el('ghostPublishResult').classList.add('wo-hidden');
 
@@ -54803,7 +54803,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
 
-  async function publishCurrentDraftToGhost(overrides, transportFn) {
+  async function publishCurrentDraftToBlog(overrides, transportFn) {
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -55171,7 +55171,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         btn.textContent = 'Sending…';
         try {
           var postedId = state.activeDocId;
-          var res = await publishCurrentDraftToGhost();
+          var res = await publishCurrentDraftToBlog();
           var resBox = el('ghostPublishResult');
           renderPublishResultLink(
             resBox,
@@ -55423,7 +55423,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('draftsSearchInput').addEventListener('input', draftsUi.renderDraftsList);
     el('draftsShelves').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-shelf]');
-      if (btn) draftsUi.showShelf(btn.getAttribute('data-shelf'));
+      if (btn) draftsUi.showList(btn.getAttribute('data-shelf'));
     });
     el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
@@ -55594,7 +55594,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var doc = activeDoc();
       if (!doc) return;
       doc.title = el('docTitleInput').value;
-      document.title = Shelf.windowTitle(doc.title);
+      document.title = DraftLists.windowTitle(doc.title);
       draftsUi.renderDraftsList();
       scheduleSave();
     });
@@ -55762,10 +55762,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       setSkimView(Boolean(e.target.checked));
     });
     el('settingReviewNotes').addEventListener('change', function (e) {
-      setReviewNotes(MarginNotes.style(e.target.value), state.settings.reviewPen);
+      setReviewNotes(ReviewInk.style(e.target.value), state.settings.reviewPen);
     });
     el('settingReviewPen').addEventListener('change', function (e) {
-      setReviewNotes(state.settings.reviewNotes, MarginNotes.pen(e.target.value));
+      setReviewNotes(state.settings.reviewNotes, ReviewInk.pen(e.target.value));
     });
     el('settingSnapshotKeep').addEventListener('change', function (e) {
       state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
@@ -56776,7 +56776,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return {
       touch: touchMode(),
       mac: Commands.isMac(navigator.platform),
-      file: ghostHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
+      file: blogHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
       canShare: Toolbar.canShare(navigator)
     };
   }
@@ -56790,7 +56790,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /**
-   * Open the tutorial draft: the one on the Drafts shelf by its title, else a new one at its top.
+   * Open the tutorial draft: the one on the Drafts list by its title, else a new one at its top.
    * Its takes and ghosts must be seen, so Write turns to Edits, and says so.
    */
   function openTutorialDraft() {
@@ -56798,7 +56798,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var found = Tutorial.find(state.docs);
     if (state.sourceMode) toggleSourceMode();
     var doc = found || makeTutorialDraft();
-    state.draftsShelf = 'drafts';
+    state.draftsList = 'drafts';
     state.activeDocId = doc.id;
     state.trimProposals = [];
     if (!found) state.activeBlockId = doc.blocks[1].id;
@@ -57024,7 +57024,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     openPublishModal: openPublishModal,
     formatDocumentTypography: formatDocumentTypography,
-    publishCurrentDraftToGhost: publishCurrentDraftToGhost,
+    publishCurrentDraftToBlog: publishCurrentDraftToBlog,
     publishCurrentDraftToLinkedin: publishCurrentDraftToLinkedin,
     copyAndOpenLinkedinComposer: copyAndOpenLinkedinComposer,
     syncFaviconForColorScheme: syncFaviconForColorScheme

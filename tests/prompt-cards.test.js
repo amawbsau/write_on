@@ -28,7 +28,7 @@ test('the Marketing cards name Ogilvy, Sutherland, Bernbach, Hopkins, Sharp and 
 });
 
 test('the tags match the margin notes\' names for the same ideas', function () {
-  var Notes = require('../src/margin-notes.js');
+  var Notes = require('../src/review-ink.js');
   var all = [];
   Ideas.DECKS.forEach(function (d) { all = all.concat(d.cards); });
   var tags = all.map(function (c) { return c.source; }).filter(Boolean);
@@ -42,7 +42,7 @@ test('the Plans cards: a pre-mortem after Klein, a red team, and Rumelt’s ques
   assert.match(plans[0].text, /^It’s a year from now and this plan has failed\. Write three reasons why\./);
   var sources = plans.map(function (c) { return c.source; });
   ['Klein, pre-mortem', 'Red team', 'Rumelt'].forEach(function (name) { assert.ok(sources.indexOf(name) !== -1, name); });
-  var Notes = require('../src/margin-notes.js');
+  var Notes = require('../src/review-ink.js');
   assert.ok(sources.indexOf(Notes.source({ kind: 'badStrategy' })) !== -1, 'the margin notes credit Rumelt too');
 });
 

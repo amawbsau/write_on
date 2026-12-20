@@ -3,7 +3,7 @@
 // Leaving the Drafts list (writing help WH17), in real Chromium with real storage: a draft marked
 // finished and one deleted stay on their lists after a reload, a new draft's untitled title line
 // shows its muted placeholder, and the sidebar's list entries fit a phone's width. The rules and the
-// Undo are checked in jsdom (tests/draft-shelf.e2e.test.js).
+// Undo are checked in jsdom (tests/draft-lists.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;

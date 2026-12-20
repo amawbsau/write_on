@@ -453,7 +453,7 @@ test('other themes add a take on Return as before, with no preview while typing'
 
 // Slice U11a (issue #21, the owner's iPad feedback of 13 December 2026, 1A): opening a tab never
 // changes the draft; a paragraph's takes read as they will print, Edit opens the raw text; with
-// one version the tab offers "Write another version".
+// one take the tab offers "Write another take".
 
 function blocksNow(ctx) {
   return JSON.stringify(ctx.App.getDoc().blocks);
@@ -480,12 +480,13 @@ test('opening the Word, Sentence and Paragraph tabs leaves the draft as it was',
   assert.equal(doc.querySelectorAll('.wo-para-count, .wo-gutter-btn.has-alts').length >= 1, true);
 });
 
-test('a paragraph with one version shows it once and offers "Write another version", an editable copy', function () {
+test('a paragraph with one take shows it once and offers "Write another take", an editable copy', function () {
   var ctx = open(1400);
   var doc = ctx.doc;
   var blk = ctx.App.getDoc().blocks[1];
   ctx.App.openBlockAltPopover(blk.id);
   assert.ok(appDom.shown(ctx, 'altOneVersion'));
+  assert.match(doc.getElementById('altOneVersion').textContent, /One take so far[\s\S]*Write another take/, 'a take is called a take');
   assert.equal(blk.variants.length, 1, 'no copy pushed on opening');
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, 1);
   var read = doc.querySelector('#altOptionsList .wo-alt-read');
@@ -534,7 +535,7 @@ test('each paragraph take reads as it will print, its differences marked; Edit o
   assert.ok(!rows[0].querySelector('.wo-alt-option-textarea').classList.contains('wo-hidden'));
 });
 
-test('the Sentence tab on a word offers the sentence, made a take only by "Write another version"', function () {
+test('the Sentence tab on a word offers the sentence, made a take only by "Write another take"', function () {
   var ctx = open(1400);
   var doc = ctx.doc;
   var before = blocksNow(ctx);

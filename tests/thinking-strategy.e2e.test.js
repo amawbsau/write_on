@@ -123,7 +123,7 @@ test('a strategy draft’s Lab asks the bad-strategy questions, credits Rumelt, 
     assert.ok(byId(ctx, 'labLensLegend').querySelector('[data-lens="badStrategy"]'), 'in the legend');
     assert.deepEqual(cards(ctx, 'benefits'), [], 'a strategy has no “so what?”');
     assert.doesNotMatch(cardTexts(ctx, 'end').join(' '), /call to action/);
-    var Notes = ctx.win.WriteOnMarginNotes;
+    var Notes = ctx.win.WriteOnReviewInk;
     assert.equal(Notes.source({ kind: 'badStrategy' }), 'Rumelt');
   } finally {
     await appDom.closeApp(ctx.dom);

@@ -5,7 +5,7 @@
 // in Recently deleted for 30 days (Restore, Delete now) and is then gone for good; Mark as finished
 // moves a draft to Finished, where it opens and moves back; publishing offers "Mark as finished?";
 // the last draft can't be deleted; and a new draft's title is an empty line with "Untitled draft"
-// as its placeholder. Reloads in Chromium: tests/draft-shelf.journey.test.js.
+// as its placeholder. Reloads in Chromium: tests/draft-lists.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');

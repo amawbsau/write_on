@@ -6,7 +6,7 @@
  * draft: stored with it, synced as meta, kept through a Source round trip. The list of folders and
  * their order, so a folder can be empty, is a setting (`draftFolders`), with the ones closed in the
  * Drafts list (`draftFoldersClosed`). Folders are separate from Finished and Recently deleted
- * (src/draft-shelf.js): a finished or deleted draft keeps its folder.
+ * (src/draft-lists.js): a finished or deleted draft keeps its folder.
  * Pure: src/app.js draws the groups and does the storing.
  */
 (function (root) {

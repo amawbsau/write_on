@@ -1180,7 +1180,7 @@ test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typ
   doc.getElementById('liAddContactBtn').click();
   assert.ok(doc.getElementById('liCommentaryTextarea').value.includes('@[Alice](urn:li:person:alice_1)'));
 
-  var fakeGhostRes = await App.publishCurrentDraftToGhost(
+  var fakeGhostRes = await App.publishCurrentDraftToBlog(
     { siteUrl: 'https://gwilym.blog', adminApiKey: 'kid:0011223344556677', title: 'Publishing Note', status: 'draft' },
     async function (url) {
       if (url.includes('/images/upload/')) {

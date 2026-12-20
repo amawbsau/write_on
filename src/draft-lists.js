@@ -1,14 +1,14 @@
 /*
- * Write_On Draft shelf
+ * Write_On draft lists
  * Leaving the Drafts list (writing help WH17, owner decisions of 14 December 2026). A draft is on
- * one of three shelves: Drafts, Finished or Recently deleted. Two fields in the draft's meta say
+ * one of three lists: Drafts, Finished or Recently deleted. Two fields in the draft's meta say
  * which, and travel with it (stored with the drafts, and synced with the account as meta):
  *   meta.finished:  true once marked as finished (absent otherwise)
  *   meta.deletedAt: when it was deleted, in ms since 1970 (absent otherwise); after 30 days it
  *                   is purged for good, with its snapshots and the account's copy
  * Deleted wins over finished, so a finished draft deleted and restored is finished again. Also the
  * placeholder title: an untitled draft stores an empty title and is called "Untitled draft".
- * Pure: src/app.js draws the shelves and does the storing.
+ * Pure: src/app.js draws the lists and does the storing.
  */
 (function (root) {
   'use strict';
@@ -29,14 +29,14 @@
   }
 
   /** 'drafts', 'finished' or 'deleted'. */
-  function shelfOf(doc) {
+  function listOf(doc) {
     if (deletedAt(doc)) return 'deleted';
     return metaOf(doc).finished === true ? 'finished' : 'drafts';
   }
 
-  /** The drafts on one shelf, in their order. */
-  function on(docs, shelf) {
-    return docs.filter(function (d) { return shelfOf(d) === shelf; });
+  /** The drafts on one list, in their order. */
+  function on(docs, name) {
+    return docs.filter(function (d) { return listOf(d) === name; });
   }
 
   /** Every draft not deleted (Drafts and Finished). */
@@ -46,7 +46,7 @@
 
   function counts(docs) {
     var out = { drafts: 0, finished: 0, deleted: 0 };
-    docs.forEach(function (d) { out[shelfOf(d)] += 1; });
+    docs.forEach(function (d) { out[listOf(d)] += 1; });
     return out;
   }
 
@@ -150,10 +150,10 @@
     return true;
   }
 
-  var WriteOnDraftShelf = {
+  var WriteOnDraftLists = {
     KEEP_DAYS: KEEP_DAYS,
     UNTITLED: UNTITLED,
-    shelfOf: shelfOf,
+    listOf: listOf,
     on: on,
     live: live,
     counts: counts,
@@ -174,8 +174,8 @@
     untitle: untitle
   };
 
-  root.WriteOnDraftShelf = WriteOnDraftShelf;
+  root.WriteOnDraftLists = WriteOnDraftLists;
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnDraftShelf;
+    module.exports = WriteOnDraftLists;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
