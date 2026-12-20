@@ -39,7 +39,7 @@
   display: inline;
   margin: 0 0.15em;
   padding: 0 0.3em;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: var(--wo-accent-wash);
   color: var(--wo-ink);
   font-size: 0.78em;

@@ -12,7 +12,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   font-family: var(--wo-font-sans);
   font-weight: 600;
   cursor: pointer;
@@ -89,7 +89,7 @@ button {
   border: none;
   background: transparent;
   color: var(--wo-ink-muted);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
   font-size: 18px;
   line-height: 1;
@@ -191,7 +191,7 @@ button {
 
 .wo-mobile-mode-switch .wo-mode-btn {
   flex: 1 1 0;
-  min-height: 44px;
+  min-height: var(--wo-touch);
   font-size: 13px;
 }
 

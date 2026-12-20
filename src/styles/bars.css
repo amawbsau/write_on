@@ -11,7 +11,7 @@
   border-radius: 10px;
   box-shadow: var(--wo-shadow-lg);
   padding: 14px 16px;
-  z-index: 65;
+  z-index: var(--wo-z-guide);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -46,7 +46,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   border: 1px solid var(--wo-border);
   font-size: 12px;
   cursor: pointer;
@@ -74,7 +74,7 @@
   font-size: 11.5px;
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   cursor: pointer;
 }
 
@@ -104,7 +104,7 @@
   border-radius: 10px;
   box-shadow: var(--wo-shadow-lg);
   padding: 9px 14px;
-  z-index: 66;
+  z-index: var(--wo-z-walkthrough);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -257,7 +257,7 @@
 }
 
 /* On a phone the rail is narrower and its bars shorter, so the text keeps most of its room. */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .wo-cadence-rail {
     width: 44px;
     margin-right: 6px;
@@ -339,7 +339,7 @@ html[data-spine="on"] .wo-spine-controls {
   font-size: 10px;
   line-height: 1;
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   cursor: pointer;
 }
 
@@ -536,7 +536,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
 /* Multi-Block Selection (Cross-bullet / Cross-paragraph in Edge & Desktop Browsers) */
 .wo-block.is-multi-selected {
   background: var(--wo-accent-wash);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 .wo-block.is-multi-selected .wo-editable::selection {
@@ -548,7 +548,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   display: inline-flex;
   align-items: baseline;
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   cursor: pointer;
   transition: background 0.12s ease;
 }

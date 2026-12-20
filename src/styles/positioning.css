@@ -194,7 +194,7 @@
   gap: 4px;
   padding: 10px 12px;
   border: 1px solid var(--wo-border);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
 }
 
 .wo-shelf-found {

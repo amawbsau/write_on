@@ -175,7 +175,7 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
 html[data-theme="jason-midnight"] .wo-menu {
   background: var(--wo-popover-bg);
   border-color: #212235;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 html[data-theme="jason-midnight"] .wo-menu-item {
@@ -183,7 +183,7 @@ html[data-theme="jason-midnight"] .wo-menu-item {
   padding: 0 10px;
   font-size: 13px;
   color: var(--wo-ink);
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 html[data-theme="jason-midnight"] .wo-menu-item kbd {
@@ -220,7 +220,7 @@ html[data-theme="jason-midnight"] .wo-toast {
     border-radius: 0;
     box-shadow: none;
     padding: 24px 22px;
-    z-index: 55;
+    z-index: var(--wo-z-drawer-over);
   }
 
   html[data-theme="jason-midnight"] .wo-drawer {
@@ -393,7 +393,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
   height: 25px;
   padding: 0;
   border: 1px dashed var(--wo-ink-muted);
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   opacity: 1;
   font-size: 0;
   text-transform: uppercase;
@@ -550,10 +550,8 @@ html[data-theme="jason-midnight"] #overflowList .wo-card:focus-within .wo-card-a
   }
 }
 
-@media (pointer: coarse) {
-  html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
-    opacity: 1;
-  }
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowList .wo-card-actions {
+  opacity: 1;
 }
 
 /* --------------------------------------------------------------------------
@@ -638,16 +636,14 @@ html[data-theme="jason-midnight"] #overflowDrawer .wo-mid-hint {
 }
 
 /* By touch, a 44 px target round the small word, without moving the hint. */
-@media (pointer: coarse) {
-  .wo-mid-hint-btn {
-    position: relative;
-  }
+:where(html[data-pointer="touch"]) .wo-mid-hint-btn {
+  position: relative;
+}
 
-  .wo-mid-hint-btn::after {
-    content: '';
-    position: absolute;
-    inset: -15px -6px;
-  }
+:where(html[data-pointer="touch"]) .wo-mid-hint-btn::after {
+  content: '';
+  position: absolute;
+  inset: -15px -6px;
 }
 
 html[data-theme="jason-midnight"] #altKeys {
@@ -656,7 +652,7 @@ html[data-theme="jason-midnight"] #altKeys {
 
 /* Focus mode: the count line and the icons over the sidebars; the sidebars' × below the icons. */
 html[data-theme="jason-midnight"] .wo-min-hud {
-  z-index: 56;
+  z-index: var(--wo-z-hud-over-drawer);
 }
 
 html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close,
@@ -926,7 +922,7 @@ html[data-theme="jason-midnight"] .wo-lab-guide {
   gap: 0;
   background: var(--wo-popover-bg);
   border: 1px solid #212235;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   box-shadow: none;
   font-family: var(--wo-mid-face);
   color: var(--wo-ink);
@@ -945,7 +941,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
   height: 32.5px;
   padding: 0 10px 0 9px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
   font-size: 14px;
@@ -1011,7 +1007,7 @@ html[data-theme="jason-midnight"] .wo-guide-trim-btn {
   height: 45px;
   padding: 0;
   border: 1px solid #212235;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
   font-size: 13px;
@@ -1098,11 +1094,9 @@ html[data-theme="jason-midnight"] .wo-alt-options {
 }
 
 /* By touch each take's row is 44 px tall, so its radio's 44 px target (DR9) meets the next one's without overlapping. */
-@media (pointer: coarse) {
-  html[data-theme="jason-midnight"] .wo-alt-option-row,
-  html[data-theme="jason-midnight"] .wo-alt-option-row.is-active { height: 44px; }
-  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline { height: auto; min-height: 44px; }
-}
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row,
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row.is-active { height: var(--wo-touch); }
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row.is-multiline { height: auto; min-height: var(--wo-touch); }
 
 /* A paragraph's take typed in the takes list previews in a copy laid over the paragraph, which
  * waits underneath, unchanged (slice 15f). */
@@ -1353,8 +1347,8 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
   transform: translateY(-50%);
 }
 
-@media (pointer: coarse) and (max-width: 640px) {
-  html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
     right: 72px;
   }
 }
@@ -1376,8 +1370,8 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
   }
 
   html[data-theme="jason-midnight"] #minCountText {
@@ -1440,12 +1434,12 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
     width: 280px;
     max-width: none;
     box-shadow: none;
-    z-index: 46;
+    z-index: var(--wo-z-drawer);
   }
 }
 
-@media (pointer: coarse) and (max-width: 640px) {
-  html[data-theme="jason-midnight"] #overflowInput {
+@media (max-width: 640px) {
+  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowInput {
     font-size: 16px;
   }
 }

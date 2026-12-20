@@ -2,7 +2,7 @@
 .wo-block-menu {
   position: fixed;
   width: 265px;
-  z-index: 75;
+  z-index: var(--wo-z-popover);
 }
 
 .wo-block-types-row {
@@ -43,7 +43,7 @@
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
-  z-index: 95;
+  z-index: var(--wo-z-callout);
 }
 
 .wo-menu-item:disabled {

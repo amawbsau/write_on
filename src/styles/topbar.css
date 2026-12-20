@@ -9,14 +9,14 @@
   background: var(--wo-chrome);
   border-bottom: 1px solid var(--wo-border);
   flex-shrink: 0;
-  z-index: 30;
+  z-index: var(--wo-z-bar);
 }
 
 /* The top bar is its own layer (a flex item with a z-index), under the Lab and Overflow beside the
    page: while one of its menus is open it rises above them, so File's items aren't behind the Lab
    (found in slice T2, where the tutorial's publishing lesson follows its Lab lesson). */
 .wo-topbar:has(.wo-menu:not(.wo-hidden)) {
-  z-index: 60;
+  z-index: var(--wo-z-menu);
 }
 
 html[data-theme="gwilym-light"] .wo-topbar,
@@ -133,7 +133,7 @@ html[data-scheme="dark"] .wo-brand {
   margin: 0;
   padding: 0 3px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -141,8 +141,7 @@ html[data-scheme="dark"] .wo-brand {
   -webkit-tap-highlight-color: transparent;
 }
 
-html[data-pointer="touch"] .wo-nib { min-width: 44px; min-height: 44px; }
-@media (pointer: coarse) { .wo-nib { min-width: 44px; min-height: 44px; } }
+html[data-pointer="touch"] .wo-nib { min-width: var(--wo-touch); min-height: var(--wo-touch); }
 
 .wo-nib-zigzag { display: none; }
 
@@ -199,7 +198,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   font-weight: 600;
   font-size: 13.5px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   /* The title takes the room the toolbar leaves, so a full title shows when it fits. */
   width: auto;
   flex: 1 1 240px;
@@ -270,7 +269,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   font: 500 12px/1.45 var(--wo-font-sans);
   color: var(--wo-ink);
   white-space: normal;
-  z-index: 60;
+  z-index: var(--wo-z-menu);
   display: none;
   pointer-events: none;
 }

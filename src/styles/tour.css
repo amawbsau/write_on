@@ -3,16 +3,16 @@
    the control under the ring. */
 .wo-tour-ring {
   position: fixed;
-  z-index: 10002;
+  z-index: var(--wo-z-tour);
   border: 2px solid var(--wo-accent);
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   pointer-events: none;
   box-sizing: border-box;
 }
 
 .wo-tour-card {
   position: fixed;
-  z-index: 10003;
+  z-index: var(--wo-z-tour-card);
   left: 8px;
   top: 8px;
   box-sizing: border-box;
@@ -64,8 +64,8 @@
 
 /* By touch, every button a 44 px target. */
 .wo-tour-card.is-touch .wo-btn {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--wo-touch);
+  min-width: var(--wo-touch);
 }
 
 /* Next (Done) in the accent's readable ink, outlined: the accent fill is under 4.5:1 with its text in some themes. */

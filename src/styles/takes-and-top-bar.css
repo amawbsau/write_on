@@ -37,11 +37,11 @@ kbd {
   position: fixed;
   top: 8px;
   left: 8px;
-  z-index: 10000;
-  min-height: 44px;
+  z-index: var(--wo-z-top);
+  min-height: var(--wo-touch);
   padding: 8px 14px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);

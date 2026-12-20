@@ -49,6 +49,37 @@
   --wo-editor-font: var(--wo-font-serif);
   --wo-editor-size: 19px;
   --wo-editor-lh: 1.72;
+
+  /* Layers, lowest first: what sits over what. A new overlay takes the layer it belongs to, not a
+     number of its own. (Numbers inside one component, like a card over its own rail, stay local.) */
+  --wo-z-find-bar: 20;
+  --wo-z-bar: 30;           /* the top bar */
+  --wo-z-hud: 45;           /* focus mode's corners */
+  --wo-z-drawer: 46;        /* Library, Overflow, Lab and Outline beside the page */
+  --wo-z-phone-bar: 50;
+  --wo-z-drawer-over: 55;   /* a drawer floating over the page (960 px and narrower; Midnight's side panels) */
+  --wo-z-hud-over-drawer: 56;
+  --wo-z-menu: 60;          /* the top bar's menus, and the top bar while one is open */
+  --wo-z-guide: 65;         /* the Lab guide's bar */
+  --wo-z-walkthrough: 66;
+  --wo-z-popover: 75;       /* popovers and the block menu */
+  --wo-z-float: 80;         /* the selection toolbar, the phone's More menu */
+  --wo-z-nudge: 90;
+  --wo-z-callout: 95;       /* the right-click menu, the weekly recap */
+  --wo-z-dialog: 100;
+  --wo-z-toast: 120;
+  --wo-z-top: 10000;        /* over everything: the goal and sprint bars, the skip link */
+  --wo-z-confetti: 10001;
+  --wo-z-tour: 10002;       /* the tour's ring */
+  --wo-z-tour-card: 10003;
+
+  /* The least a finger can hit (WCAG 2.5.5, Apple's 44 pt). */
+  --wo-touch: 44px;
+
+  /* Corners: a chip or a small control; a button or a field; a card, a popover or a dialog. */
+  --wo-radius-sm: 4px;
+  --wo-radius: 6px;
+  --wo-radius-lg: 8px;
 }
 
 html[data-theme="dark"] {
