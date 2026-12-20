@@ -5,6 +5,7 @@
 # Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
 electron/navigation.js
 electron/window-options.js
+electron/ipc-guard.js
 server/backup.js
 server/invite.js
 server/lib/account-routes.js

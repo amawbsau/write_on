@@ -104,7 +104,8 @@ var LOGIC_MODULES = {
   'src/full-screen.js': [],
   'src/latex-bundle.js': [], // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
   'electron/navigation.js': [],
-  'electron/window-options.js': []
+  'electron/window-options.js': [],
+  'electron/ipc-guard.js': []
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */

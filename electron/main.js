@@ -7,6 +7,10 @@ var http = require('http');
 var electron = require('electron');
 var navigation = require('./navigation.js');
 var windowOptions = require('./window-options.js');
+var ipcGuard = require('./ipc-guard.js');
+
+// The paths the open and save dialogs returned this session: the only ones saveFile writes to without asking.
+var approvedPaths = ipcGuard.createApprovedPaths();
 
 var app = electron.app;
 var BrowserWindow = electron.BrowserWindow;
@@ -273,12 +277,13 @@ function registerIpcHandlers() {
     }
     var filePath = result.filePaths[0];
     var content = fs.readFileSync(filePath, 'utf8');
+    approvedPaths.approve(filePath);
     return { canceled: false, filePath: filePath, content: content };
   });
 
   ipcMain.handle('writeon:saveFile', async function (_ev, payload) {
     var p = payload || {};
-    var targetPath = p.filePath;
+    var targetPath = approvedPaths.allows(p.filePath) ? p.filePath : null;
     if (!targetPath) {
       var res = await dialog.showSaveDialog(mainWindow, {
         title: 'Save Working Markdown File',
@@ -289,6 +294,7 @@ function registerIpcHandlers() {
         return { canceled: true };
       }
       targetPath = res.filePath;
+      approvedPaths.approve(targetPath);
     }
     fs.writeFileSync(targetPath, String(p.content || ''), 'utf8');
     return { canceled: false, filePath: targetPath, saved: true };
@@ -327,7 +333,9 @@ function registerIpcHandlers() {
   ipcMain.handle('writeon:aiRequest', async function (_ev, payload) {
     var url = payload && payload.url;
     var options = (payload && payload.options) || {};
-    var res = await fetch(url, options);
+    var allowed = ipcGuard.checkFetchUrl(url);
+    if (!allowed.ok) return { ok: false, status: 0, text: allowed.reason };
+    var res = await fetch(url, ipcGuard.guardedOptions(options));
     var text = await res.text();
     return { ok: res.ok, status: res.status, text: text };
   });
@@ -339,7 +347,9 @@ function registerIpcHandlers() {
       options.body = Buffer.from(options.bodyBase64, 'base64');
       delete options.bodyBase64;
     }
-    var res = await fetch(url, options);
+    var allowed = ipcGuard.checkFetchUrl(url);
+    if (!allowed.ok) return { ok: false, status: 0, text: allowed.reason, headers: {} };
+    var res = await fetch(url, ipcGuard.guardedOptions(options));
     var text = await res.text();
     var headersObj = {};
     if (res.headers && typeof res.headers.forEach === 'function') {
