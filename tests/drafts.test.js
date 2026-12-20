@@ -172,7 +172,7 @@ test('a round trip leaves out what was empty, and what it is given alone', funct
   assert.deepEqual(Drafts.keptThroughSource(null, { overflowNotes: 'x' }), { overflowNotes: 'x', images: {} });
 });
 
-test('a linked version for a channel takes the brief, kind, folder and tags, and nothing else (ADR 0022)', function () {
+test('a channel copy takes the brief, kind, folder and tags, and nothing else (ADR 0022)', function () {
   assert.deepEqual(Drafts.copiedToSibling(EVERY_META), {
     brief: require('../src/brief.js').normalize({ oneThing: 'Warm rooms' }),
     clearWriting: true,

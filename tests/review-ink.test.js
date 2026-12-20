@@ -7,7 +7,7 @@
 // paragraph's text nodes, how the notes stack in the margin, and the hand-drawn paths.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var Notes = require('../src/margin-notes.js');
+var Notes = require('../src/review-ink.js');
 
 function finding(kind, extra) {
   return Object.assign({ lens: 'lab', kind: kind, blockId: 'b1', key: kind + '-b1', matches: ['best'], description: 'A description.' }, extra || {});

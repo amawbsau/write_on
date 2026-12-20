@@ -1,7 +1,7 @@
 'use strict';
 
 // One idea, many channels (issue #147, slice TS4, option M2), in jsdom: the Lab's Channels
-// section makes linked versions of a draft for LinkedIn, an email, a web page and a case study,
+// section makes channel copies of a draft for LinkedIn, an email, a web page and a case study,
 // each a draft of its own sharing a group in its own record (doc.meta.sibling). A check across
 // the group asks where a figure, a claim or the call to action disagrees, and each version shows
 // its channel's previews (CM8). Nothing shows while the draft has the checks off.
@@ -65,14 +65,14 @@ test('with the checks off, the Channels section is hidden; a strategy is offered
   }
 });
 
-test('a linked version is made for a channel: a copy with its brief, folder and tags, opened at once', async function () {
+test('a channel copy is made for a channel: a copy with its brief, folder and tags, opened at once', async function () {
   var meta = Object.assign({ folder: 'Clients', tags: ['retrofit'] }, ON);
   var ctx = open([draft('doc-a', 'Retrofit that pays', WEB, meta)]);
   try {
     assert.equal(byId(ctx, 'channelsThisSelect').value, '');
     assert.deepEqual(texts(byId(ctx, 'channelsMake').querySelectorAll('button')),
       ['+ LinkedIn post', '+ Email', '+ Web page', '+ Case study']);
-    assert.match(byId(ctx, 'channelsNote').textContent, /Make a linked version/);
+    assert.match(byId(ctx, 'channelsNote').textContent, /Make a channel copy/);
     assert.equal(shown(ctx, 'channelsLeaveBtn'), false, 'nothing to unlink yet');
     buttonNamed(ctx, 'channelsMake', '+ LinkedIn post').click();
     var made = ctx.App.getDoc();

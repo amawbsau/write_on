@@ -180,7 +180,7 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
   await laptop.page.evaluate(function (id) {
     document.getElementById('draftsMenuBtn').click();
     var doc = window.WriteOnApp.getState().docs.filter(function (x) { return x.id === id; })[0];
-    var title = window.WriteOnDraftShelf.title(doc.title);
+    var title = window.WriteOnDraftLists.title(doc.title);
     document.querySelector('[aria-label="Delete draft ' + title + '"]').click();
     // The × puts it in Recently deleted; Delete now there is gone for good (WH17).
     document.querySelector('#draftsShelves [data-shelf="deleted"]').click();

@@ -370,8 +370,8 @@
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
 
-          <!-- Margin notes, by hand (issue #42, CM7): the Lab's findings as ink on the page, in Review -->
-          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="Margin notes, by hand"></section>
+          <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
+          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
 
           <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
           <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
@@ -491,7 +491,7 @@
           </div>
           <div class="wo-walk-actions wo-timelapse-controls">
             <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
-            <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this version</button>
+            <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this snapshot</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-ghost wo-btn-xs" type="button">Back to now</button>
             <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
             <button id="timelapseCompareBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-pressed="false" aria-controls="timelapseCompare" title="Compare this snapshot with the draft now, word by word">Compare with now</button>
@@ -655,16 +655,16 @@
           </div>
         </details>
 
-        <!-- One idea, many channels (issue #147, TS4): linked versions for other channels, and where they disagree. Only while the draft has the checks on. -->
+        <!-- One idea, many channels (issue #147, TS4): channel copies for other channels, and where they disagree. Only while the draft has the checks on. -->
         <details id="labChannels" class="wo-lab-fold wo-hidden">
           <summary>Channels <span id="labChannelsCount" class="wo-badge wo-badge-muted wo-hidden"></span></summary>
           <div class="wo-lab-section wo-plan">
-            <p class="wo-verify-intro">One idea, many channels: linked versions of this draft for LinkedIn, an email, a web page and a case study. The Lab asks questions; your words stay as they are.</p>
+            <p class="wo-verify-intro">One idea, many channels: channel copies of this draft for LinkedIn, an email, a web page and a case study. The Lab asks questions; your words stay as they are.</p>
             <label class="wo-plan-field" for="channelsThisSelect"><span>This draft</span><select id="channelsThisSelect" class="wo-setting-textarea"></select></label>
-            <ul id="channelsSiblings" class="wo-plan-questions wo-channels-siblings" aria-label="This draft’s other versions"></ul>
-            <div id="channelsMake" class="wo-channels-make" role="group" aria-label="Make a linked version for"></div>
+            <ul id="channelsSiblings" class="wo-plan-questions wo-channels-siblings" aria-label="This draft’s channel copies"></ul>
+            <div id="channelsMake" class="wo-channels-make" role="group" aria-label="Make a channel copy for"></div>
             <p id="channelsNote" class="wo-plan-note"></p>
-            <ul id="channelsQuestions" class="wo-plan-questions" aria-label="Where the versions disagree"></ul>
+            <ul id="channelsQuestions" class="wo-plan-questions" aria-label="Where the channel copies disagree"></ul>
             <div id="channelsPreview" class="wo-preview-list" aria-label="This draft in its channel"></div>
             <button id="channelsLeaveBtn" class="wo-btn wo-btn-ghost wo-btn-quiet wo-btn-xs wo-hidden" type="button">Unlink this draft</button>
           </div>
@@ -805,8 +805,8 @@
       <p id="altReadKey" class="wo-alt-read-key wo-hidden">Read as it will print. <span class="wo-alt-read-choice">Dotted</span>: a word with its own takes. <mark class="wo-alt-diff">Marked</mark>: differs from the showing take.</p>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <div id="altOneVersion" class="wo-alt-one-version wo-hidden">
-        <p>One version so far. Write another: it starts as a copy you can change.</p>
-        <button id="altAnotherBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Write another version</button>
+        <p>One take so far. Write another: it starts as a copy you can change.</p>
+        <button id="altAnotherBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Write another take</button>
       </div>
       <p id="altParaHint" class="wo-alt-para-hint wo-hidden">Return adds a take · Shift+Return for a new line</p>
       <form id="altAddForm" class="wo-alt-add-form">

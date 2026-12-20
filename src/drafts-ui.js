@@ -1,38 +1,38 @@
 /*
- * Write_On's Drafts list (WH17 to WH19, DR2, DR2b, DR9; ADR 0037): the sidebar's shelves (Drafts,
+ * Write_On's Drafts list (WH17 to WH19, DR2, DR2b, DR9; ADR 0037): the sidebar's lists (Drafts,
  * Finished, Recently deleted), folders, tag chips and tag editors, a row's actions and its `…` menu,
  * and the page's tags line. A UI part: app.js builds the app context and calls install(app) once;
  * what this part draws and binds lives here, and every rule it follows lives in its gated logic
- * modules (drafts.js, draft-shelf.js, folders.js, tags.js).
+ * modules (drafts.js, draft-lists.js, folders.js, tags.js).
  */
 (function (root) {
   'use strict';
 
   var Core = root.WriteOnCore;
   var Drafts = root.WriteOnDrafts;
-  var Shelf = root.WriteOnDraftShelf;
+  var DraftLists = root.WriteOnDraftLists;
   var Folders = root.WriteOnFolders;
   var Tags = root.WriteOnTags;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the list drawn, the page's
-   * tags line, the new-folder form, the shelf shown, and the small span maker other places use.
+   * tags line, the new-folder form, the list shown, and the small span maker other places use.
    */
   function install(app) {
     var state = app.state;
     var el = app.el;
 
-    var SHELF_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
-    var SHELF_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
+    var LIST_NAMES = { drafts: 'Drafts', finished: 'Finished', deleted: 'Recently deleted' };
+    var LIST_EMPTY = { drafts: 'No drafts match.', finished: 'Nothing finished yet.', deleted: 'Nothing deleted in the last 30 days.' };
 
     /** The sidebar's list entries (WH17): Drafts, Finished and Recently deleted, with counts, the one shown marked. */
-    function renderShelfButtons(counts) {
+    function renderListButtons(counts) {
       var buttons = el('draftsShelves').querySelectorAll('[data-shelf]');
       for (var i = 0; i < buttons.length; i += 1) {
-        var shelf = buttons[i].getAttribute('data-shelf');
-        var n = shelf === 'drafts' ? 0 : counts[shelf];
-        buttons[i].textContent = SHELF_NAMES[shelf] + (n ? ' (' + n + ')' : '');
-        if (shelf === state.draftsShelf) buttons[i].setAttribute('aria-current', 'true');
+        var listName = buttons[i].getAttribute('data-shelf');
+        var n = listName === 'drafts' ? 0 : counts[listName];
+        buttons[i].textContent = LIST_NAMES[listName] + (n ? ' (' + n + ')' : '');
+        if (listName === state.draftsList) buttons[i].setAttribute('aria-current', 'true');
         else buttons[i].removeAttribute('aria-current');
       }
     }
@@ -42,47 +42,47 @@
       var list = el('draftsList');
       if (!list) return;
       app.renderLawWeekLine();
-      var counts = Shelf.counts(state.docs);
+      var counts = DraftLists.counts(state.docs);
       el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
-      renderShelfButtons(counts);
+      renderListButtons(counts);
       if (!state.draftsOpen) return;
       list.innerHTML = '';
       var now = Date.now();
-      var shelf = state.draftsShelf;
+      var listName = state.draftsList;
       var query = el('draftsSearchInput').value;
       renderTagChips();
-      var rows = Tags.filter(Drafts.filter(Shelf.on(state.docs, shelf).map(function (d) {
+      var rows = Tags.filter(Drafts.filter(DraftLists.on(state.docs, listName).map(function (d) {
         var row = Drafts.summarize(d, Core.computeDocumentStats(d), Core.serializeCleanMarkdown(d), now);
-        row.title = Shelf.title(d.title);
+        row.title = DraftLists.title(d.title);
         row.doc = d;
         return row;
       }), query), state.draftTagFilter);
       var searching = Boolean(query.trim() || state.draftTagFilter.length);
-      if (shelf === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
-      else renderFolderGroups(list, rows, shelf, searching);
+      if (listName === 'deleted') rows.forEach(function (r) { list.appendChild(deletedRow(r, now)); });
+      else renderFolderGroups(list, rows, listName, searching);
       if (!rows.length && !list.querySelector('.wo-folder')) {
         var none = document.createElement('p');
         none.className = 'wo-drawer-sub';
-        none.textContent = searching ? 'No drafts match.' : SHELF_EMPTY[shelf];
+        none.textContent = searching ? 'No drafts match.' : LIST_EMPTY[listName];
         list.appendChild(none);
       }
     }
 
     /** Drafts and Finished (WH18): unfiled drafts at the top, then each folder as a group that opens and closes. */
-    function renderFolderGroups(list, rows, shelf, searching) {
+    function renderFolderGroups(list, rows, listName, searching) {
       var folders = Folders.list(state.settings.draftFolders, state.docs);
       var layout = Folders.group(rows, folders, {
         closed: state.settings.draftFoldersClosed,
-        showEmpty: shelf === 'drafts',
+        showEmpty: listName === 'drafts',
         searching: searching
       });
-      layout.loose.forEach(function (r) { appendDraftRow(list, r, shelf, folders); });
+      layout.loose.forEach(function (r) { appendDraftRow(list, r, listName, folders); });
       layout.groups.forEach(function (g) {
         var box = document.createElement('section');
         box.className = 'wo-folder';
         box.setAttribute('aria-label', 'Folder ' + g.name);
         box.appendChild(folderHead(g));
-        if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, shelf, folders); });
+        if (g.open) g.rows.forEach(function (r) { appendDraftRow(box, r, listName, folders); });
         if (g.open && !g.rows.length) box.appendChild(draftSpan('wo-drawer-sub wo-folder-empty', 'No drafts in this folder.'));
         list.appendChild(box);
       });
@@ -148,7 +148,7 @@
       state.settings.draftFolders = out.folders;
       app.saveSettings();
       showNewFolderForm(false);
-      state.draftsShelf = 'drafts';
+      state.draftsList = 'drafts';
       renderDraftsList();
       return out.name;
     }
@@ -177,14 +177,14 @@
     }
 
     /** A draft's row, and its tag field below it while open (WH19). */
-    function appendDraftRow(parent, r, shelf, folders) {
-      parent.appendChild(draftRow(r, shelf, folders));
+    function appendDraftRow(parent, r, listName, folders) {
+      parent.appendChild(draftRow(r, listName, folders));
       if (state.tagsRowId === r.id) parent.appendChild(tagEditor(r.doc, true));
     }
 
     /** The drafts whose tags the chips count and suggest: every one not in Recently deleted. */
     function taggableDocs() {
-      return state.docs.filter(function (d) { return Shelf.shelfOf(d) !== 'deleted'; });
+      return state.docs.filter(function (d) { return DraftLists.listOf(d) !== 'deleted'; });
     }
 
     /** The Drafts list's tag chips (WH19): each filters the list with the search box; Delete tag is in its
@@ -192,7 +192,7 @@
      *  doesn't use is dropped. */
     function renderTagChips() {
       var box = el('draftTagChips');
-      var live = Shelf.on(state.docs, state.draftsShelf);
+      var live = DraftLists.on(state.docs, state.draftsList);
       state.draftTagFilter = Tags.keepUsed(state.draftTagFilter, live);
       var used = Tags.used(live);
       box.innerHTML = '';
@@ -213,7 +213,7 @@
 
     /** A draft's tags with a × each, and a field to add more that suggests the tags already used (WH19). */
     function tagEditor(doc, onRow) {
-      var title = Shelf.title(doc.title);
+      var title = DraftLists.title(doc.title);
       var box = document.createElement('div');
       box.className = 'wo-tag-editor' + (onRow ? ' wo-tag-editor-row' : '');
       box.setAttribute('aria-label', 'Tags for this draft: ' + title);
@@ -345,8 +345,8 @@
       });
     }
 
-    function showShelf(shelf) {
-      state.draftsShelf = SHELF_NAMES[shelf] ? shelf : 'drafts';
+    function showList(listName) {
+      state.draftsList = LIST_NAMES[listName] ? listName : 'drafts';
       renderDraftsList();
     }
 
@@ -500,14 +500,14 @@
     }
 
     /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Mark as finished or Move back, Delete. */
-    function rowMenuItems(r, shelf, folders) {
+    function rowMenuItems(r, listName, folders) {
       var items = [];
       if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
       items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
-      items.push(shelf === 'finished'
+      items.push(listName === 'finished'
         ? { label: 'Move back', run: function () { app.moveDraftBack(r.id); } }
         : { label: 'Mark as finished', run: function () { app.markDraftFinished(r.id); } });
-      if (Shelf.canDelete(state.docs, r.id)) items.push({ label: 'Delete', danger: true, run: function () { app.removeDraft(r.id); } });
+      if (DraftLists.canDelete(state.docs, r.id)) items.push({ label: 'Delete', danger: true, run: function () { app.removeDraft(r.id); } });
       return items;
     }
 
@@ -519,11 +519,11 @@
     }
 
     /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033). */
-    function rowMoreButton(r, shelf, folders) {
+    function rowMoreButton(r, listName, folders) {
       var label = 'Actions for ' + r.title;
       var btn = rowAction('…', label, function () {
         if (popupMenu && popupMenu.anchor === btn) closePopupMenu(true);
-        else openPopupMenu(btn, label, rowMenuItems(r, shelf, folders));
+        else openPopupMenu(btn, label, rowMenuItems(r, listName, folders));
       }, 'wo-icon-btn wo-icon-btn-sm wo-draft-more');
       btn.setAttribute('aria-haspopup', 'menu');
       btn.setAttribute('aria-expanded', 'false');
@@ -536,7 +536,7 @@
       row.className = 'wo-draft-row';
       var what = draftSpan('wo-draft-gone', '');
       what.appendChild(draftSpan('wo-draft-select-title', r.title));
-      what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + Shelf.goneIn(r.doc, now)));
+      what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + DraftLists.goneIn(r.doc, now)));
       row.appendChild(what);
       row.appendChild(rowAction('Restore', 'Restore ' + r.title, function () { app.restoreDraft(r.id, false); }));
       row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, function () { app.deleteDraft(r.id); }));
@@ -579,31 +579,31 @@
 
     /** A row's actions (DR2b): with a fine pointer they show on the row's hover and focus, and always on
      *  the open draft's row; by touch the row's `…` stands for them (src/styles/, ADR 0033). */
-    function draftRowActs(r, shelf, folders) {
+    function draftRowActs(r, listName, folders) {
       var acts = document.createElement('div');
       acts.className = 'wo-draft-acts';
       if (folders.length) acts.appendChild(folderPicker(r, folders));
       var tagBtn = rowAction('#', 'Tags for ' + r.title, function () { toggleRowTags(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act');
       tagBtn.setAttribute('aria-expanded', state.tagsRowId === r.id ? 'true' : 'false');
       acts.appendChild(tagBtn);
-      if (shelf === 'finished') {
+      if (listName === 'finished') {
         acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { app.moveDraftBack(r.id); }));
       } else {
         acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { app.markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
       }
-      if (Shelf.canDelete(state.docs, r.id)) {
+      if (DraftLists.canDelete(state.docs, r.id)) {
         acts.appendChild(rowAction('×', 'Delete draft ' + r.title, function () { app.removeDraft(r.id); }, 'wo-icon-btn wo-icon-btn-sm'));
       }
       return acts;
     }
 
-    function draftRow(r, shelf, folders) {
+    function draftRow(r, listName, folders) {
       var current = r.id === state.activeDocId;
       var row = document.createElement('div');
       row.className = 'wo-draft-row' + (current ? ' is-current' : '');
       row.appendChild(draftRowButton(r, current));
-      row.appendChild(draftRowActs(r, shelf, folders));
-      row.appendChild(rowMoreButton(r, shelf, folders));
+      row.appendChild(draftRowActs(r, listName, folders));
+      row.appendChild(rowMoreButton(r, listName, folders));
       return row;
     }
 
@@ -614,7 +614,7 @@
       closePageTagsOutside: closePageTagsOutside,
       showNewFolderForm: showNewFolderForm,
       addFolder: addFolder,
-      showShelf: showShelf,
+      showList: showList,
       draftSpan: draftSpan
     };
   }

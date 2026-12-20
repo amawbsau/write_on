@@ -151,7 +151,7 @@ test('the draft itself takes tags: the palette opens its tag bar, which stays wh
   seed(ctx);
   var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'drafts.tags'; })[0];
   ctx.App.runCommand(cmd);
-  var title = ctx.win.WriteOnDraftShelf.title(ctx.App.getDoc().title);
+  var title = ctx.win.WriteOnDraftLists.title(ctx.App.getDoc().title);
   assert.equal($(ctx, '#draftTags').classList.contains('wo-hidden'), false);
   assert.equal(ctx.doc.activeElement, $(ctx, '#draftTags input'));
   typeTag(ctx, 'Add a tag to ' + title, 'notes');
@@ -263,7 +263,7 @@ test('DR9: Enter on an empty field, or a press outside, closes the editor; Enter
   var ctx = appDom.open();
   seed(ctx);
   var doc = tagCurrent(ctx);
-  var title = ctx.win.WriteOnDraftShelf.title(doc.title);
+  var title = ctx.win.WriteOnDraftLists.title(doc.title);
   pageLine(ctx).click();
   typeTag(ctx, 'Add a tag to ' + title, 'parking');
   assert.deepEqual(tagsOf(doc), ['council', 'roads', 'parking']);

@@ -4,7 +4,7 @@
  * any number of tags: `doc.meta.tags`, a list of short names, compared without regard to case. They
  * travel with the draft (stored with it, synced as meta, kept through a Source round trip) and are
  * separate from its folder (src/folders.js) and from Finished and Recently deleted
- * (src/draft-shelf.js). The tags offered are the ones drafts already use; chips filter the Drafts
+ * (src/draft-lists.js). The tags offered are the ones drafts already use; chips filter the Drafts
  * list, a draft showing when it has every chosen tag. A `.md` export carries them as front matter,
  * `tags: [a, b]`, and an import reads them back.
  * Pure: src/app.js draws the chips and does the storing.

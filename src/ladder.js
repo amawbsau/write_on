@@ -2,7 +2,7 @@
  * Write_On reader's ladder
  * Marketing laws (issue #166, slice ML2, option L7): a picture of the buyer's mind, one ladder per
  * field you compete in, with your name and your rivals' on its rungs, top first, which you move up
- * and down; drawn by hand like the margin notes (src/margin-notes.js), two wobbly rails and a rung
+ * and down; drawn by hand like the review ink (src/review-ink.js), two wobbly rails and a rung
  * between each name. A ladder is { field, rivals (top first, yours left out), you (your rung, 0 the
  * top) }, kept on the positioning card (src/positioning.js, which tidies it). Its questions are
  * src/positioning-laws.js's. Pure: src/app.js draws it and keeps what the author changes.

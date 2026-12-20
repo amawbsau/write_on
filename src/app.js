@@ -15,7 +15,7 @@
   var Formats = globalThis.WriteOnFormats;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
-  var Shelf = globalThis.WriteOnDraftShelf;
+  var DraftLists = globalThis.WriteOnDraftLists;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
@@ -59,7 +59,7 @@
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
   var Skim = globalThis.WriteOnSkim;
-  var MarginNotes = globalThis.WriteOnMarginNotes;
+  var ReviewInk = globalThis.WriteOnReviewInk;
   var ShowWords = globalThis.WriteOnShowWords;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
@@ -103,7 +103,7 @@
     otherLogs: [],
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
-    // Margin notes by hand (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
+    // Review ink (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
     handCard: null,
     handInkHidden: false,
     sprintResult: '',
@@ -153,7 +153,7 @@
     mathTarget: null,
     sourceMode: false,
     draftsOpen: false,
-    draftsShelf: 'drafts', // the list the Drafts sidebar shows (WH17): drafts, finished or deleted
+    draftsList: 'drafts', // the list the Drafts sidebar shows (WH17): drafts, finished or deleted
     draftTagFilter: [], // the tag chips chosen in the Drafts list (WH19); not stored
     tagsRowId: null, // the Drafts row whose tag field is open (WH19)
     tagsOnPageId: null, // the draft whose tag bar the palette opened, though it has no tags yet (WH19)
@@ -619,8 +619,8 @@
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
-    state.settings.reviewNotes = MarginNotes.style(state.settings.reviewNotes);
-    state.settings.reviewPen = MarginNotes.pen(state.settings.reviewPen);
+    state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
+    state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -1171,7 +1171,7 @@
   }
 
   function safeFilename(title, ext) {
-    var clean = Shelf.title(title)
+    var clean = DraftLists.title(title)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
@@ -1199,7 +1199,7 @@
       makeCodeEditable(editable, block);
       return editable;
     }
-    if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? Shelf.UNTITLED : 'Title…');
+    if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? DraftLists.UNTITLED : 'Title…');
     else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
 
     renderBlockText(editable, block);
@@ -2334,9 +2334,9 @@
     }
     refreshStyleReport(doc);
 
-    el('docTitleInput').value = Shelf.isUntitled(doc.title) ? '' : doc.title;
-    document.title = Shelf.windowTitle(doc.title);
-    el('finishedNote').classList.toggle('wo-hidden', Shelf.shelfOf(doc) !== 'finished');
+    el('docTitleInput').value = DraftLists.isUntitled(doc.title) ? '' : doc.title;
+    document.title = DraftLists.windowTitle(doc.title);
+    el('finishedNote').classList.toggle('wo-hidden', DraftLists.listOf(doc) !== 'finished');
     draftsUi.renderPageTags();
     var container = el('editorContainer');
     container.innerHTML = '';
@@ -2992,7 +2992,7 @@
         var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
-        document.title = Shelf.windowTitle(cleanTitle);
+        document.title = DraftLists.windowTitle(cleanTitle);
       }
 
       refreshStatsAndLabIndicators();
@@ -5288,7 +5288,7 @@
     var doc = activeDoc();
     var blk = findBlock(doc, blockId);
     if (!blk) return;
-    // Opening the tab never adds a take (slice U11a): with one version it offers "Write another version".
+    // Opening the tab never adds a take (slice U11a): with one take it offers "Write another take".
     if (normalizeWholeBlockInlineAlts(blk)) {
       renderSingleBlock(blockId);
       scheduleSave();
@@ -5534,8 +5534,8 @@
   }
 
   /**
-   * One version so far (slice U11a, 1A): a paragraph with one take, or the Sentence tab opened on a
-   * word, shows the text once and offers "Write another version"; nothing is added until then.
+   * One take so far (slice U11a, 1A): a paragraph with one take, or the Sentence tab opened on a
+   * word, shows the text once and offers "Write another take"; nothing is added until then.
    */
   function showOneVersion(target, ctx, options) {
     var offer = Boolean(state.altSentenceOffer);
@@ -5627,7 +5627,7 @@
     positionAltPopover();
   }
 
-  /** "Write another version": a copy of the paragraph to change, or the sentence made a take. */
+  /** "Write another take": a copy of the paragraph to change, or the sentence made a take. */
   function writeAnotherVersion() {
     var target = state.altTarget;
     if (!target) return;
@@ -6110,7 +6110,7 @@
         return;
       }
       // Opening the tab never changes the draft (slice U11a): a word's sentence is offered as one
-      // version, made a take only by "Write another version".
+      // version, made a take only by "Write another take".
       if (!el('altTabSentence').classList.contains('is-active')) state.altSentenceOffer = true;
       renderAltPopoverContent();
     }
@@ -7280,7 +7280,7 @@
    * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
    * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
    * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
-   * the bracket the margin notes' wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
+   * the bracket the review ink's wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
    * A where it hasn't (the fill alone). An overlay: the text and what is stored are untouched. The
    * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
    * ------------------------------------------------------------------------*/
@@ -7445,9 +7445,9 @@
       count += p.found.length;
       rects.forEach(function (r) { svgRect(svg, r, 'wo-shown-fill'); });
       if (layout === 'A') return;
-      rects.forEach(function (r, i) { svgPath(svg, MarginNotes.circle(r, i + 1), 'wo-shown-circle'); });
+      rects.forEach(function (r, i) { svgPath(svg, ReviewInk.circle(r, i + 1), 'wo-shown-circle'); });
       var span = ShowWords.span(rects, Math.min(p.gutter, p.left) - 8);
-      svgPath(svg, MarginNotes.rule(span, span.left, p.seed), 'wo-shown-bracket');
+      svgPath(svg, ReviewInk.rule(span, span.left, p.seed), 'wo-shown-bracket');
       p.span = span;
     });
     if (layout !== 'B') return true;
@@ -8979,7 +8979,7 @@
    * notes' hand and pen, each tagged with its law, credited to Ries & Trout. Questions only. */
 
   function inPen(node) {
-    MarginNotes.PENS.forEach(function (p) { node.classList.remove('wo-pen-' + p.id); });
+    ReviewInk.PENS.forEach(function (p) { node.classList.remove('wo-pen-' + p.id); });
     node.classList.add('wo-pen-' + state.settings.reviewPen);
   }
 
@@ -10091,7 +10091,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Margin notes, by hand (issue #42, CM7; src/margin-notes.js): the Lab's findings as ink on
+   * Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings as ink on
    * the page in Review, for a draft with its checks on, once Settings chooses By hand
    * ------------------------------------------------------------------------*/
 
@@ -10099,7 +10099,7 @@
 
   /** Whether the ink would show for the open draft, Esc aside. */
   function handInkWanted(doc) {
-    return MarginNotes.shows({
+    return ReviewInk.shows({
       review: ViewMode.shows(currentViewMode(), 'lab'), style: state.settings.reviewNotes,
       checksOn: Boolean(doc && Brief.checksOn(doc.meta)), hidden: false
     });
@@ -10128,7 +10128,7 @@
     Array.prototype.forEach.call(list.querySelectorAll('.wo-hand-n'), function (span, i) {
       var figures = span.firstChild;
       var size = parseFloat(window.getComputedStyle(figures).fontSize) || 0;
-      var oval = MarginNotes.oval({ width: figures.getBoundingClientRect().width, height: size * MarginNotes.FIGURE_HEIGHT }, i + 1);
+      var oval = ReviewInk.oval({ width: figures.getBoundingClientRect().width, height: size * ReviewInk.FIGURE_HEIGHT }, i + 1);
       var svg = span.lastChild;
       svg.setAttribute('width', String(oval.width));
       svg.setAttribute('height', String(oval.height));
@@ -10173,12 +10173,12 @@
     box.innerHTML = '';
     box.className = 'wo-hand-ink wo-pen-' + state.settings.reviewPen;
     if (!wanted || state.handInkHidden) {
-      if (wanted) box.appendChild(labButton('Show the margin notes (hidden with Esc)', 'wo-btn-ghost wo-hand-show', showHandInk));
+      if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-ghost wo-hand-show', showHandInk));
       box.classList.toggle('wo-hidden', !wanted);
       return;
     }
     var findings = labWorthALook();
-    var notes = MarginNotes.notes(findings);
+    var notes = ReviewInk.notes(findings);
     if (!notes.some(function (n) { return n.key === state.handCard; })) state.handCard = null;
     var list = document.createElement('ol');
     list.className = 'wo-hand-notes';
@@ -10188,7 +10188,7 @@
     var tally = document.createElement('p');
     tally.className = 'wo-hand-tally';
     var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-    MarginNotes.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
+    ReviewInk.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
     box.appendChild(tally);
     drawHandInk(box, list, notes);
   }
@@ -10240,7 +10240,7 @@
   /** Where a phrase sits in a paragraph, a rect a line, relative to origin; none when it isn't there as typed. */
   function phraseRects(editable, phrase, origin) {
     var nodes = textNodesOf(editable);
-    var at = MarginNotes.locate(nodes.map(function (t) { return t.nodeValue; }), phrase);
+    var at = ReviewInk.locate(nodes.map(function (t) { return t.nodeValue; }), phrase);
     var range = document.createRange();
     if (!at || !range.getClientRects) return [];
     range.setStart(nodes[at.start.node], at.start.offset);
@@ -10273,9 +10273,9 @@
     if (!rects.length) {
       var block = relRect(editable.getBoundingClientRect(), origin);
       var x = gutterLeft(editable, origin) - 8;
-      return { paths: [MarginNotes.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
+      return { paths: [ReviewInk.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
     }
-    var draw = MarginNotes[note.mark];
+    var draw = ReviewInk[note.mark];
     return {
       paths: rects.map(function (r, i) { return draw(r, note.n + i); }),
       to: { x: rects[0].right + 4, y: rects[0].top + (rects[0].bottom - rects[0].top) / 2 }
@@ -10310,7 +10310,7 @@
     var panels = Array.prototype.map.call(document.querySelectorAll('.wo-drawer:not(.wo-hidden)'), function (d) {
       return d.getBoundingClientRect();
     });
-    return MarginNotes.room(page.right, document.documentElement.clientWidth, panels);
+    return ReviewInk.room(page.right, document.documentElement.clientWidth, panels);
   }
 
   /**
@@ -10323,7 +10323,7 @@
     var origin = box.getBoundingClientRect();
     var page = el('pageView').getBoundingClientRect();
     var room = inkRoom(page);
-    var inMargin = MarginNotes.placement(room) === 'margin';
+    var inMargin = ReviewInk.placement(room) === 'margin';
     box.classList.toggle('is-margin', inMargin);
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'wo-hand-svg');
@@ -10344,12 +10344,12 @@
     var gutter = el('editorContainer').getBoundingClientRect().right - origin.left + 8;
     box.style.setProperty('--wo-hand-left', left + 'px');
     box.style.setProperty('--wo-hand-width', Math.min(260, room - 48) + 'px');
-    var tops = MarginNotes.stack(placed.map(function (p) {
+    var tops = ReviewInk.stack(placed.map(function (p) {
       return { top: p.to.y - 14, height: p.item.offsetHeight };
     }), authorNotesInMargin(origin, page.right), 10);
     placed.forEach(function (p, i) {
       p.item.style.top = tops[i] + 'px';
-      svgPath(svg, MarginNotes.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
+      svgPath(svg, ReviewInk.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
     });
   }
 
@@ -10796,7 +10796,7 @@
       blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])]
     });
     newDoc.title = '';
-    state.draftsShelf = 'drafts';
+    state.draftsList = 'drafts';
     newDoc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
@@ -10837,10 +10837,10 @@
   /** The × (WH17): to Recently deleted at once, with "Draft deleted · Undo"; the last draft not deleted stays. */
   function removeDraft(docId) {
     var doc = draftById(docId);
-    if (!doc || !Shelf.canDelete(state.docs, docId)) return;
+    if (!doc || !DraftLists.canDelete(state.docs, docId)) return;
     var wasShown = state.activeDocId === docId;
-    Shelf.markDeleted(doc, Date.now());
-    if (wasShown) showDraftInstead(Shelf.fallback(state.docs, docId));
+    DraftLists.markDeleted(doc, Date.now());
+    if (wasShown) showDraftInstead(DraftLists.fallback(state.docs, docId));
     afterShelfChange();
     showToast('Draft deleted', { label: 'Undo', run: function () { restoreDraft(docId, wasShown); } });
   }
@@ -10849,7 +10849,7 @@
   function restoreDraft(docId, show) {
     var doc = draftById(docId);
     if (!doc) return;
-    Shelf.restore(doc);
+    DraftLists.restore(doc);
     if (show) showDraftInstead(docId);
     afterShelfChange();
   }
@@ -10857,21 +10857,21 @@
   function markDraftFinished(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    Shelf.markFinished(doc);
+    DraftLists.markFinished(doc);
     afterShelfChange();
   }
 
   function moveDraftBack(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    Shelf.moveBack(doc);
+    DraftLists.moveBack(doc);
     afterShelfChange();
   }
 
   /** After a successful post: offer to mark the draft finished, never doing it by itself (WH17). */
   function offerFinished(docId) {
     var doc = draftById(docId);
-    if (!doc || Shelf.shelfOf(doc) !== 'drafts') return;
+    if (!doc || DraftLists.listOf(doc) !== 'drafts') return;
     showToast('Mark as finished?', { label: 'Mark as finished', run: function () { markDraftFinished(docId); } });
   }
 
@@ -10884,17 +10884,17 @@
 
   /** Always a draft to show: one not deleted, made afresh if every draft was deleted elsewhere. */
   function keepADraftShown() {
-    if (!Shelf.live(state.docs).length) {
+    if (!DraftLists.live(state.docs).length) {
       var fresh = Core.createDocument({ blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])] });
       fresh.title = '';
       state.docs.unshift(fresh);
     }
-    state.activeDocId = Shelf.fallback(state.docs, state.activeDocId);
+    state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
   }
 
   /** Drafts deleted 30 days ago or more go for good. True if any went. */
   function purgeDeletedDrafts() {
-    var out = Shelf.purge(state.docs, Date.now());
+    var out = DraftLists.purge(state.docs, Date.now());
     if (!out.gone.length) return false;
     out.gone.forEach(forgetDraftForGood);
     state.docs = out.docs;
@@ -10904,7 +10904,7 @@
 
   /** At boot: the old "Untitled Draft" titles become placeholders, expired drafts go, and a draft not deleted is shown. */
   function tidyShelves() {
-    state.docs.forEach(Shelf.untitle);
+    state.docs.forEach(DraftLists.untitle);
     purgeDeletedDrafts();
     keepADraftShown();
   }
@@ -10913,7 +10913,7 @@
   function deleteDraft(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    if (Shelf.shelfOf(doc) !== 'deleted' && !Shelf.canDelete(state.docs, docId)) return;
+    if (DraftLists.listOf(doc) !== 'deleted' && !DraftLists.canDelete(state.docs, docId)) return;
     forgetDraftForGood(docId);
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
@@ -11810,8 +11810,8 @@
 
   function renderPalette() {
     var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted });
-    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(Shelf.live(state.docs).map(function (d) {
-      return { id: d.id, title: Shelf.title(d.title) };
+    var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
+      return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
     var groups = Commands.search(listed, el('paletteInput').value);
     var mac = Commands.isMac(navigator.platform);
@@ -13142,7 +13142,7 @@
   }
 
   /*
-   * Overflow's stash box and margin notes (slice 15f). Midnight blue's Overflow shows only the
+   * Overflow's stash box and scratch notes (slice 15f). Midnight blue's Overflow shows only the
    * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
    * until Overflow closes. Other themes always show them; the command takes you there.
    */
@@ -13417,7 +13417,7 @@
   }
 
   /*
-   * One idea, many channels (issue #147, slice TS4, src/channels.js): linked versions of a draft
+   * One idea, many channels (issue #147, slice TS4, src/channels.js): channel copies of a draft
    * for LinkedIn, an email, a web page and a case study. Each is a draft of its own; the link is a
    * group and a channel in each one's own record (doc.meta.sibling, the owner's decision of
    * 15 December 2026). Shown only while the draft has the checks on, for a marketing piece, a
@@ -13428,7 +13428,7 @@
   /** The draft's group, deleted drafts left out; [] while it has no link. */
   function draftSiblings(doc) {
     var link = Channels.linkOf(doc.meta);
-    return link ? Channels.members(Shelf.live(state.docs), link.group) : [];
+    return link ? Channels.members(DraftLists.live(state.docs), link.group) : [];
   }
 
   function channelOfDraft(doc) {
@@ -13457,7 +13457,7 @@
     state.docs.unshift(copy);
     switchDraft(copy.id);
     draftsUi.renderDraftsList();
-    showToast('Linked version made: ' + title);
+    showToast('Channel copy made: ' + title);
     return copy;
   }
 
@@ -13465,7 +13465,7 @@
     delete activeMeta().sibling;
     scheduleSave();
     renderChannels();
-    showToast('This draft is no longer linked to its other versions');
+    showToast('This draft is no longer linked to its channel copies');
   }
 
   /** Open a sibling (or stay) and show the words a question is about. */
@@ -13478,7 +13478,7 @@
     var li = document.createElement('li');
     li.setAttribute('data-doc-id', d.id);
     var name = document.createElement('span');
-    name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + Shelf.title(d.title);
+    name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + DraftLists.title(d.title);
     li.appendChild(name);
     li.appendChild(document.createTextNode(' '));
     li.appendChild(labButton('Open', 'wo-btn-ghost', function () { switchDraft(d.id); }));
@@ -13535,8 +13535,8 @@
     el('labChannelsCount').textContent = String(found.length);
     el('labChannelsCount').classList.toggle('wo-hidden', !found.length);
     el('channelsNote').textContent = others.length
-      ? 'Where these versions disagree on a figure, a claim or the call to action:' + (found.length ? '' : ' nowhere, so far.')
-      : 'Make a linked version for another channel, and the Lab asks where they disagree.';
+      ? 'Where these channel copies disagree on a figure, a claim or the call to action:' + (found.length ? '' : ' nowhere, so far.')
+      : 'Make a channel copy for another channel, and the Lab asks where they disagree.';
   }
 
   /** The Channels section, only while the draft has the checks on and its kind offers channels. */
@@ -14333,7 +14333,7 @@
   }
 
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
-  function ghostHelpPlaces() {
+  function blogHelpPlaces() {
     return Publish.ghostHelpPlaces({
       protocol: location.protocol,
       electron: Boolean(window.electronAPI),
@@ -14342,8 +14342,8 @@
     });
   }
 
-  function showGhostHelp() {
-    var places = ghostHelpPlaces();
+  function showBlogHelp() {
+    var places = blogHelpPlaces();
     el('ghostCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
     el('ghostCorsDetails').open = false;
     el('ghostProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
@@ -14375,7 +14375,7 @@
       var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
       el('ghostCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
     }
-    showGhostHelp();
+    showBlogHelp();
     if (el('ghostConnStatus')) el('ghostConnStatus').textContent = '';
     if (el('ghostPublishResult')) el('ghostPublishResult').classList.add('wo-hidden');
 
@@ -14401,7 +14401,7 @@
     if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
   }
 
-  async function publishCurrentDraftToGhost(overrides, transportFn) {
+  async function publishCurrentDraftToBlog(overrides, transportFn) {
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -14769,7 +14769,7 @@
         btn.textContent = 'Sending…';
         try {
           var postedId = state.activeDocId;
-          var res = await publishCurrentDraftToGhost();
+          var res = await publishCurrentDraftToBlog();
           var resBox = el('ghostPublishResult');
           renderPublishResultLink(
             resBox,
@@ -15021,7 +15021,7 @@
     el('draftsSearchInput').addEventListener('input', draftsUi.renderDraftsList);
     el('draftsShelves').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-shelf]');
-      if (btn) draftsUi.showShelf(btn.getAttribute('data-shelf'));
+      if (btn) draftsUi.showList(btn.getAttribute('data-shelf'));
     });
     el('finishedMoveBackBtn').addEventListener('click', function () { moveDraftBack(state.activeDocId); });
     el('backupDraftsBtn').addEventListener('click', backupAllDrafts);
@@ -15192,7 +15192,7 @@
       var doc = activeDoc();
       if (!doc) return;
       doc.title = el('docTitleInput').value;
-      document.title = Shelf.windowTitle(doc.title);
+      document.title = DraftLists.windowTitle(doc.title);
       draftsUi.renderDraftsList();
       scheduleSave();
     });
@@ -15360,10 +15360,10 @@
       setSkimView(Boolean(e.target.checked));
     });
     el('settingReviewNotes').addEventListener('change', function (e) {
-      setReviewNotes(MarginNotes.style(e.target.value), state.settings.reviewPen);
+      setReviewNotes(ReviewInk.style(e.target.value), state.settings.reviewPen);
     });
     el('settingReviewPen').addEventListener('change', function (e) {
-      setReviewNotes(state.settings.reviewNotes, MarginNotes.pen(e.target.value));
+      setReviewNotes(state.settings.reviewNotes, ReviewInk.pen(e.target.value));
     });
     el('settingSnapshotKeep').addEventListener('change', function (e) {
       state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
@@ -16374,7 +16374,7 @@
     return {
       touch: touchMode(),
       mac: Commands.isMac(navigator.platform),
-      file: ghostHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
+      file: blogHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
       canShare: Toolbar.canShare(navigator)
     };
   }
@@ -16388,7 +16388,7 @@
   }
 
   /**
-   * Open the tutorial draft: the one on the Drafts shelf by its title, else a new one at its top.
+   * Open the tutorial draft: the one on the Drafts list by its title, else a new one at its top.
    * Its takes and ghosts must be seen, so Write turns to Edits, and says so.
    */
   function openTutorialDraft() {
@@ -16396,7 +16396,7 @@
     var found = Tutorial.find(state.docs);
     if (state.sourceMode) toggleSourceMode();
     var doc = found || makeTutorialDraft();
-    state.draftsShelf = 'drafts';
+    state.draftsList = 'drafts';
     state.activeDocId = doc.id;
     state.trimProposals = [];
     if (!found) state.activeBlockId = doc.blocks[1].id;
@@ -16622,7 +16622,7 @@
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     openPublishModal: openPublishModal,
     formatDocumentTypography: formatDocumentTypography,
-    publishCurrentDraftToGhost: publishCurrentDraftToGhost,
+    publishCurrentDraftToBlog: publishCurrentDraftToBlog,
     publishCurrentDraftToLinkedin: publishCurrentDraftToLinkedin,
     copyAndOpenLinkedinComposer: copyAndOpenLinkedinComposer,
     syncFaviconForColorScheme: syncFaviconForColorScheme
