@@ -144,10 +144,6 @@
   color: var(--wo-accent-ink, var(--wo-accent));
 }
 
-html[data-theme="jason-midnight"] .wo-gutter-btn.has-alts {
-  color: var(--wo-accent-hover);
-}
-
 .wo-list-marker {
   font-family: var(--wo-font-sans);
   font-size: 0.85em;
@@ -278,13 +274,6 @@ html .wo-editable .wo-ghost::spelling-error {
   content: "\201D";
   content: "\201D" / "";
   margin-left: 0.09em;
-}
-
-/* Midnight blue: stronger, so the marks read clearly on the navy and stay quieter than the
- * text (the owner, 16 December 2026). */
-html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::before,
-html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::after {
-  opacity: 0.6;
 }
 
 @media (max-width: 600px) {

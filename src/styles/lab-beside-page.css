@@ -2,16 +2,6 @@
  * Slice U9 (issue #21; the owner's decision of 13 December): the Lab never covers the page.
  * ========================================================================*/
 
-/* Midnight blue's Lab lies over the window's right (280 px, fixed) rather than beside the page, as
- * the other themes' does: while it is open the page centres in the room left of it, so no line
- * runs under the panel. The margin notes measure up to the panel too (MarginNotes.room) and go to
- * the page's foot when the margin beside it is too narrow. */
-@media (min-width: 961px) {
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-page-scroll {
-    padding-right: calc(var(--wo-mid-sidebar) + 28px);
-  }
-}
-
 /* The Source view's header: the syntax hint on the whole width, each piece kept whole, and the
  * button under it, wrapping its words inside itself rather than spilling out of its sides
  * (the owner's iPad, Safari). */
@@ -49,14 +39,6 @@
   }
 }
 
-/* In Midnight blue it sits level with the keyboard icon (its middle 32.25 px down), left of it,
- * unless the desktop app's window controls take the corner. */
-html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
-  position: fixed;
-  top: 32.25px;
-  right: 60px;
-  transform: translateY(-50%);
-}
 
 /* AI-key options (issue #42, CM11): asked for only when the author chooses. The readers sit
  * under the Marketing meter; the AI's takes under the author's own on the Headlines tab. */

@@ -63,12 +63,6 @@
   overflow: hidden;
 }
 
-html[data-theme="jason-midnight"] #overflowInput {
-  font-family: var(--wo-mid-face);
-  font-size: 15px;
-  line-height: 22.5px;
-}
-
 .wo-overflow-form-actions {
   display: flex;
   justify-content: flex-end;
