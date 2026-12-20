@@ -19,10 +19,6 @@ var publicUser = require('./auth-routes.js').publicUser;
 var HttpError = http.HttpError;
 var BODY_LIMIT = 1024;
 
-function param(req, name) {
-  return new URL(req.url, 'http://x').searchParams.get(name);
-}
-
 function exportName(now) {
   return 'write_on-export-' + new Date(now).toISOString().slice(0, 10) + '.json';
 }
@@ -38,9 +34,7 @@ function accountRoutes(options) {
   var clock = options.clock || Date.now;
 
   function signedIn(req) {
-    var user = sessions.user(req);
-    if (!user) throw new HttpError(401, 'not_signed_in');
-    return user;
+    return http.signedIn(sessions, req);
   }
 
   function admin(req) {
@@ -71,7 +65,7 @@ function accountRoutes(options) {
       }
     },
     '/api/account/passkey': {
-      DELETE: function (req) { return { json: account.removePasskey(signedIn(req), param(req, 'id')) }; }
+      DELETE: function (req) { return { json: account.removePasskey(signedIn(req), http.query(req, 'id')) }; }
     },
     '/api/account/recovery-codes': {
       POST: function (req) { return { json: account.newRecoveryCodes(signedIn(req)) }; }
@@ -90,7 +84,7 @@ function accountRoutes(options) {
       }
     },
     '/api/invitations/invitation': {
-      DELETE: function (req) { return { json: account.revokeInvitation(admin(req), param(req, 'id')) }; }
+      DELETE: function (req) { return { json: account.revokeInvitation(admin(req), http.query(req, 'id')) }; }
     }
   };
 }

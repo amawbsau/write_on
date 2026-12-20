@@ -244,16 +244,13 @@ function pagesRoutes(options) {
   }
 
   function who(req) {
-    var user = sessions.user(req);
-    if (!user) throw new HttpError(401, 'not_signed_in');
-    return user.id;
+    return http.signedIn(sessions, req).id;
   }
 
   /** A change by a signed-in person, within their limit. */
   function changer(req) {
     var userId = who(req);
-    var wait = options.limit.take(userId);
-    if (wait) throw new HttpError(429, 'too_many_requests', wait);
+    http.limited(options.limit, userId);
     return userId;
   }
 
@@ -281,12 +278,12 @@ function pagesRoutes(options) {
       '/api/pages/page': {
         PUT: async function (req) {
           var userId = changer(req);
-          var draftId = new URL(req.url, 'http://x').searchParams.get('draftId');
+          var draftId = http.query(req, 'draftId');
           return { json: { page: shown(pages.change(userId, draftId, await http.readJson(req, CHANGE_LIMIT))) } };
         },
         DELETE: function (req) {
           var userId = changer(req);
-          return { json: { page: shown(pages.unpublish(userId, new URL(req.url, 'http://x').searchParams.get('draftId'))) } };
+          return { json: { page: shown(pages.unpublish(userId, http.query(req, 'draftId'))) } };
         }
       },
       '/api/pages/index': {
