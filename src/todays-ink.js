@@ -61,16 +61,15 @@
     return out;
   }
 
-  /** The snapshot's blocks, or null when they can't be read. The last one read is kept. */
+  /** Snapshots' reader, found when first needed: this module loads before snapshots.js in the page. */
+  function snapshots() {
+    return root.WriteOnSnapshots || require('./snapshots.js');
+  }
+
+  /** The snapshot's blocks (Snapshots.blocksOf), or null when they can't be read. The last one read is kept. */
   function blocksOf(snapshot) {
     if (parsed.json !== snapshot.blocksJson) {
-      var blocks = null;
-      try {
-        blocks = JSON.parse(snapshot.blocksJson);
-      } catch (_) {
-        blocks = null;
-      }
-      parsed = { json: snapshot.blocksJson, blocks: Array.isArray(blocks) ? blocks : null };
+      parsed = { json: snapshot.blocksJson, blocks: snapshots().blocksOf(snapshot) };
     }
     return parsed.blocks;
   }

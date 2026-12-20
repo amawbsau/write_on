@@ -1,0 +1,165 @@
+/* Alternative & Ghost Popovers */
+.wo-popover {
+  position: fixed;
+  width: 390px;
+  max-width: 92vw;
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 10px;
+  box-shadow: var(--wo-shadow-lg);
+  padding: 10px 12px;
+  z-index: 75;
+}
+
+.wo-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wo-ink-muted);
+  margin-bottom: 8px;
+}
+
+.wo-alt-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(54vh, 380px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--wo-border-strong) transparent;
+}
+
+.wo-alt-option-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--wo-border);
+  background: var(--wo-bg);
+  cursor: pointer;
+}
+
+.wo-alt-option-row.is-active {
+  border-color: var(--wo-accent);
+  background: var(--wo-accent-wash);
+}
+
+.wo-alt-radio {
+  background: var(--wo-sheet);
+  border: 1.5px solid var(--wo-border-strong);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.wo-alt-option-row.is-active .wo-alt-radio {
+  background: var(--wo-accent);
+  border-color: var(--wo-accent);
+  box-shadow: inset 0 0 0 3px var(--wo-sheet);
+}
+
+.wo-alt-option-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--wo-ink);
+  font-family: var(--wo-editor-font);
+  font-size: 14.5px;
+  min-width: 0;
+}
+
+.wo-alt-option-row.is-multiline {
+  align-items: flex-start;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-prov,
+.wo-alt-option-row.is-multiline .wo-alt-radio {
+  margin-top: 2px;
+}
+
+/* A paragraph's take runs the row's width after its mark; who wrote it and its remove button go on
+ * a line under it (slice U7): beside it, on a phone, they left three or four words a line. */
+.wo-alt-option-row.is-multiline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  row-gap: 2px;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-option-textarea {
+  grid-column: 2 / 4;
+}
+
+.wo-alt-option-row.is-multiline .wo-alt-prov {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+
+.wo-alt-option-row.is-multiline .wo-icon-btn {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.wo-alt-option-textarea {
+  resize: none;
+  overflow: hidden;
+  scrollbar-width: none;
+  min-height: 22px;
+  line-height: 1.45;
+  padding: 1px 0;
+  font-size: 13.5px;
+}
+
+.wo-alt-option-textarea::-webkit-scrollbar {
+  display: none;
+}
+
+.wo-alt-add-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.wo-alt-add-form input {
+  flex: 1;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: 12.5px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+
+.wo-alt-add-form input:focus {
+  border-color: var(--wo-accent);
+}
+
+.wo-popover-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-ghost-preview {
+  margin: 0 0 6px;
+  font-family: var(--wo-editor-font);
+  font-size: 14px;
+  color: var(--wo-ink-muted);
+  background: var(--wo-bg);
+  padding: 8px;
+  border-radius: 6px;
+  max-height: 110px;
+  overflow-y: auto;
+}

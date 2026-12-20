@@ -1,0 +1,305 @@
+/* Settings > Writing: the Lab's phrase lists, the watch list and "never check" (writing help 4b). */
+.wo-setting-subhead {
+  margin-top: 14px;
+}
+
+.wo-phrase-list-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+}
+
+.wo-phrase-list-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.wo-setting-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.wo-setting-stack label {
+  font-size: 13.5px;
+}
+
+.wo-setting-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+}
+
+/* The brief card and the draft's switch for the clear writing and marketing checks (issue #42, CM1). */
+.wo-lab-cw {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.wo-lab-cw-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* The Lab's header in rows (U11c): the switch's row, then Brief… and Ideas… side by side, left-aligned. */
+.wo-lab-cw-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+
+.wo-brief-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.wo-brief-summary dt {
+  color: var(--wo-ink-muted);
+}
+
+.wo-brief-summary dd {
+  margin: 0;
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Claims that need proof (issue #42, CM2): a green claim's one-line note, and the claims ticked as backed. */
+.wo-card-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--wo-ink);
+}
+
+.wo-backed-claims {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+
+.wo-backed-claims-label {
+  color: var(--wo-ink);
+}
+
+.wo-backed-claims-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-backed-claim {
+  overflow-wrap: anywhere;
+}
+
+/* Things to verify (writing help item 11, WH11): a tick, the kind, the words and Show me per line. */
+.wo-verify-intro,
+.wo-verify-summary {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-verify-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-verify-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-verify-item label {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wo-verify-item input {
+  flex: none;
+}
+
+.wo-verify-kind {
+  flex: none;
+  min-width: 5.5em;
+  font-weight: 600;
+}
+
+.wo-verify-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wo-verify-item.is-checked .wo-verify-words {
+  text-decoration: line-through;
+}
+
+/* The Marketing meter (issue #42, CM3): "you" against "we". Small text uses --wo-ink (CM2: muted ink fell short of 4.5:1). */
+.wo-lab-marketing {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--wo-ink);
+}
+
+.wo-lab-marketing-title {
+  font-weight: 600;
+}
+
+.wo-you-we {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wo-you-we-label,
+.wo-you-we-counts {
+  flex: none;
+  white-space: nowrap;
+}
+
+.wo-you-we-bar {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--wo-border-strong);
+}
+
+.wo-you-we-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+}
+
+.wo-you-we-text {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.wo-modal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wo-brief-modal {
+  width: 460px;
+}
+
+.wo-brief-form {
+  gap: 4px;
+}
+
+.wo-brief-switch {
+  font-size: 13.5px;
+  padding-bottom: 6px;
+}
+
+/* The check before export or publish (writing help, item 9): what is still open, each line with Show me. */
+.wo-preflight-modal {
+  width: 460px;
+}
+
+.wo-preflight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wo-preflight-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-item:last-child {
+  border-bottom: none;
+}
+
+.wo-preflight-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-item .wo-btn-ghost {
+  flex: 0 0 auto;
+  color: var(--wo-ink);
+}
+
+.wo-preflight-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-preflight-panel h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.wo-preflight-panel p {
+  margin: 0;
+}
+
+.wo-preflight-panel .wo-preflight-list {
+  align-self: stretch;
+}
+
+/* The count of what is open in full ink: the muted status ink is under 4.5:1 in Midnight. */
+.wo-preflight-modal .wo-setting-status,
+.wo-preflight-panel .wo-setting-status {
+  color: var(--wo-ink);
+}

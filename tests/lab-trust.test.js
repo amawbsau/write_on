@@ -136,3 +136,13 @@ test('an adverb inside a sentence is still flagged, whatever its case', function
   var report = Core.analyzeLab(draft(['The team, QUICKLY tired, moved on.']));
   assert.deepEqual(report.findings.filter(function (f) { return f.kind === 'adverb'; }).map(function (f) { return f.match; }), ['QUICKLY']);
 });
+
+// Stream #187, core-facade: the offline style review resolves a block the way the page shows it,
+// so a word dimmed inside an inline ghost ({~~…~~}) is not the writer's prose and isn't flagged.
+test('the offline style review does not flag a word inside an inline ghost', async function () {
+  var doc = draft(['We use the tools. {~~We utilize the synergy.~~}', 'They utilize the tools.']);
+  var res = await Core.requestAiStyleReview({ blocks: doc.blocks, guideIds: ['orwell'], provider: 'none' });
+  assert.equal(res.source, 'offline');
+  var utilize = res.findings.filter(function (f) { return /utili[sz]e/i.test(f.phrase); });
+  assert.deepEqual(utilize.map(function (f) { return f.blockId; }), [doc.blocks[1].id], 'only the live sentence is flagged');
+});

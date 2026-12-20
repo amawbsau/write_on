@@ -1,0 +1,11 @@
+/* Read aloud's voice picker in the Ear Pass bar (writing help item 7): a long voice name stays
+   short, and on a narrow screen the bar's controls wrap rather than run off it. */
+.wo-ear-voice {
+  min-width: 0;
+  max-width: 12rem;
+}
+
+#earPassBar .wo-walk-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}

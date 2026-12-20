@@ -1,0 +1,663 @@
+/* Keep writing (issue #26): today's words against the goal, a 2 px bar across the top of the page. */
+.wo-setting-row input.wo-input-goal {
+  width: 110px;
+}
+
+.wo-goal-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 10000;
+  pointer-events: none;
+}
+
+.wo-goal-bar-fill {
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+  transition: width 0.4s ease;
+}
+
+/* The goal reached: a short shower over the page, in the theme's colours. Never with reduced motion. */
+.wo-confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 10001;
+}
+
+.wo-confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 7px;
+  height: 11px;
+  border-radius: 1.5px;
+  opacity: 0;
+  animation-name: wo-confetti-fall;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
+  animation-fill-mode: both;
+}
+
+.wo-confetti-tone-0 { background: var(--wo-accent); }
+.wo-confetti-tone-1 { background: var(--wo-ink); }
+.wo-confetti-tone-2 { background: var(--wo-accent-hover); }
+.wo-confetti-tone-3 { background: var(--wo-ink-muted); }
+
+@keyframes wo-confetti-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0turn); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--wo-drift, 0px), 105vh) rotate(var(--wo-spin, 1turn)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wo-confetti {
+    display: none;
+  }
+}
+
+/* The chain calendar (slice K2): a month of days, a full mark for the goal met, a light one for any
+   writing, rest days dashed and freeze days ringed, all in the theme's colours. */
+.wo-setting-fieldset {
+  margin: 4px 0;
+  padding: 6px 0;
+  border: 0;
+}
+
+.wo-setting-fieldset legend {
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.wo-chain-rest-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.wo-chain-rest-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.wo-setting-row select.wo-select-short {
+  width: 110px;
+}
+
+.wo-chain-modal {
+  width: 420px;
+}
+
+.wo-chain-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.wo-chain-month {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wo-chain-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.wo-chain-grid th {
+  padding: 4px 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--wo-ink-muted);
+}
+
+.wo-chain-grid td {
+  padding: 3px 0;
+  text-align: center;
+}
+
+.wo-chain-day,
+.wo-chain-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  max-width: 100%;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  font-size: 13px;
+  color: var(--wo-ink);
+  box-sizing: border-box;
+}
+
+.wo-chain-swatch {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.wo-chain-outside {
+  opacity: 0.4;
+}
+
+.wo-chain-rest {
+  border-style: dashed;
+  border-color: var(--wo-border-strong);
+}
+
+.wo-chain-wrote {
+  background: color-mix(in srgb, var(--wo-accent) 22%, transparent);
+}
+
+.wo-chain-goal {
+  background: var(--wo-accent);
+  color: var(--wo-bg);
+  font-weight: 600;
+}
+
+.wo-chain-frozen {
+  border-style: solid;
+  border-color: var(--wo-accent);
+}
+
+.wo-chain-today {
+  outline: 2px solid var(--wo-ink);
+  outline-offset: 1px;
+}
+
+.wo-chain-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--wo-ink-muted);
+}
+
+/* Milestones (slice K4): a quiet dot at the corner of a day in the chain calendar. */
+.wo-chain-milestone {
+  position: relative;
+}
+
+.wo-chain-milestone::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wo-ink);
+  box-shadow: 0 0 0 1.5px var(--wo-bg);
+}
+
+/* The weekly recap (slice K4): one card at the bottom corner, over the page and under dialogs; it fades
+   in, and with reduced motion the rule below takes the fade away. */
+.wo-recap-card {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 95;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--wo-border);
+  border-radius: 10px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  animation: wo-recap-in 0.4s ease-out;
+}
+
+@keyframes wo-recap-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.wo-recap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wo-recap-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wo-recap-week {
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-recap-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* Sprints (slice K3): a slim bar along the bottom of the page, in the theme's accent, while one runs. */
+.wo-sprint-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  z-index: 10000;
+  pointer-events: none;
+  background: var(--wo-border);
+}
+
+.wo-sprint-bar-fill {
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+  transition: width 1s linear;
+}
+
+.wo-sprint-modal {
+  max-width: 420px;
+}
+
+.wo-sprint-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The keep-going nudge (slice K3): after a pause the page's edges slowly dim; typing lifts it at once.
+   It never covers or takes the text: it only shades the edges, and lets every click through. With
+   reduced motion, the rule below takes every transition away: the shade comes and goes at once. */
+.wo-nudge-edges {
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* over the page, under dialogs (100) */
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.32) 100%);
+  transition: opacity 0.3s ease-out;
+}
+
+.wo-nudge-edges.wo-nudge-dim {
+  opacity: 1;
+  transition: opacity 20s ease-in;
+}
+
+/* The starter (slice K6): three cards dealt on the page under the text, only when asked. The cards
+   are buttons; a question card is dashed; the picked card is outlined in the theme's accent. */
+.wo-starter {
+  margin: 28px 0 8px;
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--wo-border);
+  font-family: var(--wo-font-sans);
+  color: var(--wo-ink);
+}
+
+.wo-starter.wo-hidden {
+  display: none;
+}
+
+.wo-starter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.wo-starter-heading {
+  margin: 0;
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.wo-starter-hint,
+.wo-starter-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--wo-ink);
+}
+
+.wo-starter-head .wo-icon-btn {
+  margin-left: auto;
+}
+
+.wo-starter-cards {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.wo-starter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 150px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 12px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  box-shadow: var(--wo-shadow-sm);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+
+.wo-starter-card.is-question {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.wo-starter-card.is-ask {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wo-starter-card.is-ask:disabled {
+  cursor: progress;
+}
+
+.wo-starter-card[aria-pressed="true"] {
+  border: 2px solid var(--wo-accent);
+  padding: 13px 15px 15px;
+  background: var(--wo-accent-wash);
+}
+
+.wo-starter-card:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-starter-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.wo-starter-topic {
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.wo-starter-why {
+  font-size: 13px;
+}
+
+.wo-starter-detail {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--wo-border);
+  border-radius: 12px;
+  background: var(--wo-chrome);
+}
+
+.wo-starter-question {
+  display: block;
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.wo-starter-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 8px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.wo-starter-answer {
+  margin-bottom: 14px;
+}
+
+.wo-starter-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.wo-starter-label {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.wo-starter-parts p {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
+.wo-starter-lead,
+.wo-starter-first {
+  font-family: var(--wo-editor-font, var(--wo-font-serif));
+}
+
+.wo-starter-first {
+  font-style: italic;
+}
+
+.wo-starter-row {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.wo-starter-kept {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-starter-kept li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--wo-border);
+  font-size: 14px;
+}
+
+.wo-starter-kept-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .wo-starter-cards,
+  .wo-starter-parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wo-starter-card {
+    min-height: 0;
+  }
+}
+
+/* Where you left off (slice K5): the last line written, faint, along the bottom of the window. Since
+   K7 it is a button that takes the writer back to the place, and it fades by itself at the first
+   edit or after a few seconds. It clears the on-screen keyboard (and, on a phone, the bar). */
+.wo-left-off-note {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  z-index: 90;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  box-sizing: border-box;
+  margin: 0;
+  transform: translateX(-50%);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.4s ease-out;
+}
+
+.wo-left-off-note:focus-within {
+  opacity: 0.9;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-left-off-note:hover {
+    opacity: 0.9;
+  }
+}
+
+.wo-left-off-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wo-ink);
+  font-family: var(--wo-editor-font);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.wo-left-off-btn:focus-visible {
+  outline: 2px solid var(--wo-ink);
+  outline-offset: 2px;
+}
+
+.wo-left-off-note.wo-hidden {
+  display: none;
+}
+
+/* Fading out (K7): it stays in place, see-through and not to be tapped, while its opacity goes. */
+.wo-left-off-note.wo-hidden.wo-left-off-fading {
+  opacity: 0;
+  transition: opacity 0.3s ease-in, display 0.3s allow-discrete;
+}
+
+.wo-left-off-fading .wo-left-off-btn {
+  pointer-events: none;
+}
+
+.wo-left-off-label {
+  font-style: normal;
+  font-size: 0.8em;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.wo-left-off-line {
+  font-style: italic;
+}
+
+@starting-style {
+  .wo-left-off-note {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .wo-left-off-note {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .wo-topbar {
+    overflow: visible;
+    height: calc(58px + env(safe-area-inset-top, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+  }
+  .wo-topbar-left { gap: 5px; flex: 1; }
+  /* The nib stays on a phone (U12), a 44 px target; every control is a 44 x 44 touch target. */
+  .wo-nib { min-width: 44px; min-height: 44px; }
+  #draftsMenuBtn,
+  #statsPillBtn,
+  #addParagraphBtn,
+  #newDraftBtn,
+  #closeDraftsBtn,
+  #backupDraftsBtn,
+  .wo-draft-row .wo-icon-btn,
+  .wo-draft-row .wo-draft-act,
+  .wo-drafts-shelf,
+  .wo-drafts-search,
+  #newFolderBtn,
+  .wo-new-folder .wo-btn,
+  .wo-folder-head .wo-draft-act,
+  .wo-folder-toggle,
+  .wo-tag-filter,
+  .wo-tag-act,
+  .wo-tag-input,
+  .wo-draft-select { min-height: 44px; min-width: 44px; }
+  .wo-title-input { flex: 1; width: auto; min-width: 72px; min-height: 44px; padding-inline: 5px; }
+  .wo-save-wrap { flex: 0 1 auto; }
+  .wo-topbar-right { gap: 5px; }
+  #statsPillBtn { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+  .wo-page-sheet { padding-left: 52px; }
+  .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
+  .wo-block-gutter button { min-width: 44px; min-height: 44px; }
+  .wo-places-group,
+  .wo-mode-switch,
+  .wo-tools-wrap,
+  #statsPillBtn,
+  #wordMeter,
+  #wordTargetText,
+  #fileMenuBtn,
+  #chromeToggleBtn,
+  #settingsBtn { display: none !important; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: 44px; min-height: 44px; }
+  .wo-drawer {
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    left: 0;
+    right: 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-left: 0;
+  }
+  .wo-page-footer-actions .wo-hint-inline { display: none; }
+}
