@@ -7,8 +7,7 @@
 (function (root) {
   'use strict';
 
-  var Guides = root.WriteOnGuides || (typeof require === 'function' ? require('./style-guides.js') : null);
-  var Publish = root.WriteOnPublish || (typeof require === 'function' ? require('./publishing.js') : null);
+  var Quotes = sibling('WriteOnQuotes', './quotes.js');
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
@@ -20,6 +19,19 @@
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
     return root[name] || require(file);
+  }
+
+  /*
+   * style-guides.js and publishing.js require this module, so the page loads them after it. Until
+   * the app calls them directly (stream #187, core-facade), the forwards at the end look them up
+   * when first called, not at load.
+   */
+  function guides() {
+    return sibling('WriteOnGuides', './style-guides.js');
+  }
+
+  function publish() {
+    return sibling('WriteOnPublish', './publishing.js');
   }
 
   var ID_SEQ = 0;
@@ -1089,7 +1101,7 @@
   function countWords(text) {
     var plain = stripMarkdownFormatting(text || '').trim();
     if (!plain) return 0;
-    var words = plain.match(/[A-Za-z0-9\u00C0-\u024F']+(?:[-_][A-Za-z0-9\u00C0-\u024F']+)*/g);
+    var words = plain.match(/[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g);
     return words ? words.length : 0;
   }
 
@@ -2012,7 +2024,7 @@
 
       // Filler words & phrases, passive voice and repeated words, never inside a quotation
       for (var f = 0; f < fillerRegexes.length; f += 1) {
-        Guides.unquotedMatches(fillerRegexes[f].re, plain).forEach(function (hit) {
+        Quotes.unquotedMatches(fillerRegexes[f].re, plain).forEach(function (hit) {
           counts.filler += 1;
           findings.push({
             id: nextId('lab'),
@@ -2025,7 +2037,7 @@
         });
       }
 
-      Guides.unquotedMatches(PASSIVE_RE, plain).forEach(function (hit) {
+      Quotes.unquotedMatches(PASSIVE_RE, plain).forEach(function (hit) {
         counts.passive += 1;
         findings.push({
           id: nextId('lab'),
@@ -2037,7 +2049,7 @@
         });
       });
 
-      Guides.unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
+      Quotes.unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
         counts.echo += 1;
         findings.push({
           id: nextId('lab'),
@@ -2050,7 +2062,7 @@
       });
 
       // Heavy -ly adverbs: not filler (counted already), frequency or sentence-opening ones
-      Guides.unquotedMatches(/\b([A-Za-z]{4,}ly)\b/gi, plain).forEach(function (hit) {
+      Quotes.unquotedMatches(/\b([A-Za-z]{4,}ly)\b/gi, plain).forEach(function (hit) {
         if (!adverbToFlag(hit.groups[1], plain, hit.index)) return;
         counts.adverbs += 1;
         findings.push({
@@ -3560,100 +3572,95 @@
     requestAiTrims: requestAiTrims,
     requestAiText: requestAiText,
     requestAiReply: requestAiReply,
-    LAB_GUIDE_LENSES: Guides ? Guides.LAB_GUIDE_LENSES : [],
-    STYLE_GUIDES: Guides ? Guides.STYLE_GUIDES : [],
+    executeProviderCall: executeProviderCall,
+    parseJsonArrayFromLlm: parseJsonArrayFromLlm,
+    unquotedIndexOf: Quotes.unquotedIndexOf,
+    // Forwards the app still calls; it will call WriteOnGuides and WriteOnPublish directly (stream #187).
+    get LAB_GUIDE_LENSES() { return guides().LAB_GUIDE_LENSES; },
+    get STYLE_GUIDES() { return guides().STYLE_GUIDES; },
     needsIndefiniteAn: function (phrase) {
-      return Guides ? Guides.needsIndefiniteAn(phrase) : false;
+      return guides().needsIndefiniteAn(phrase);
     },
     getArticleReplacement: function (orig, target) {
-      return Guides ? Guides.getArticleReplacement(orig, target) : orig;
+      return guides().getArticleReplacement(orig, target);
     },
     syncArticlesInTokens: function (tokens, changedIdx) {
-      return Guides ? Guides.syncArticlesInTokens(tokens, changedIdx) : { tokens: tokens, changed: false };
+      return guides().syncArticlesInTokens(tokens, changedIdx);
     },
     adaptOptionCaseForContext: function (tokens, altIdx, opt) {
-      return Guides ? Guides.adaptOptionCaseForContext(tokens, altIdx, opt) : opt;
+      return guides().adaptOptionCaseForContext(tokens, altIdx, opt);
     },
     analyzeLabGuideLenses: function (doc, enabledIds) {
-      return Guides ? Guides.analyzeLabGuideLenses(doc, enabledIds, WriteOnCore) : { findings: [], countsByLens: {} };
+      return guides().analyzeLabGuideLenses(doc, enabledIds);
     },
     analyzeStyleGuides: function (doc, activeIds) {
-      return Guides ? Guides.analyzeStyleGuides(doc, activeIds, WriteOnCore) : { findings: [], scorecard: {} };
+      return guides().analyzeStyleGuides(doc, activeIds);
     },
     requestAiStyleReview: function (params, transportFn) {
-      return Guides
-        ? Guides.requestAiStyleReview(params, transportFn, {
-            resolveCleanBlocks: resolveCleanBlocks,
-            executeProviderCall: executeProviderCall,
-            parseJsonArrayFromLlm: parseJsonArrayFromLlm
-          })
-        : Promise.resolve({ findings: [], scorecard: {}, source: 'offline' });
+      return guides().requestAiStyleReview(params, transportFn);
     },
     analyzeCadence: function (doc) {
-      return Guides ? Guides.analyzeCadence(doc, WriteOnCore) : { blocks: [], monotonousBlocks: 0 };
+      return guides().analyzeCadence(doc);
     },
     buildEarScript: function (doc) {
-      return Guides ? Guides.buildEarScript(doc, WriteOnCore) : [];
+      return guides().buildEarScript(doc);
     },
     analyzeEchoRadar: function (doc, winWords) {
-      return Guides ? Guides.analyzeEchoRadar(doc, winWords, WriteOnCore) : [];
-    },
-    unquotedIndexOf: function (text, phrase) {
-      return Guides.unquotedIndexOf(text, phrase);
+      return guides().analyzeEchoRadar(doc, winWords);
     },
     analyzeAbstraction: function (doc) {
-      return Guides ? Guides.analyzeAbstraction(doc, WriteOnCore) : [];
+      return guides().analyzeAbstraction(doc);
     },
     proposeBudgetTrims: function (doc, targetWords) {
-      return Guides ? Guides.proposeBudgetTrims(doc, targetWords, WriteOnCore) : [];
+      return guides().proposeBudgetTrims(doc, targetWords);
     },
     applySmartTypography: function (text) {
-      return Publish ? Publish.applySmartTypography(text) : String(text == null ? '' : text);
+      return publish().applySmartTypography(text);
     },
     renderLatex: function (tex, displayMode) {
-      return Publish ? Publish.renderLatex(tex, displayMode) : String(tex == null ? '' : tex);
+      return publish().renderLatex(tex, displayMode);
     },
     dataUriToBinary: function (uri) {
-      return Publish ? Publish.dataUriToBinary(uri) : null;
+      return publish().dataUriToBinary(uri);
     },
     createGhostAdminJwt: function (adminApiKey, nowSec) {
-      return Publish ? Publish.createGhostAdminJwt(adminApiKey, nowSec) : Promise.reject(new Error('Publish module unavailable'));
+      return publish().createGhostAdminJwt(adminApiKey, nowSec);
     },
     testGhostConnection: function (params, transportFn) {
-      return Publish ? Publish.testGhostConnection(params, transportFn) : Promise.reject(new Error('Publish module unavailable'));
+      return publish().testGhostConnection(params, transportFn);
     },
     buildGhostPostHtml: function (doc, opts) {
-      return Publish ? Publish.buildGhostPostHtml(doc, WriteOnCore, opts) : '';
+      return publish().buildGhostPostHtml(doc, opts);
     },
     publishToGhost: function (params, transportFn) {
-      return Publish ? Publish.publishToGhost(params, WriteOnCore, transportFn) : Promise.reject(new Error('Publish module unavailable'));
+      return publish().publishToGhost(params, transportFn);
     },
     getGhostCorsConfigSnippet: function (origin) {
-      return Publish ? Publish.getGhostCorsConfigSnippet(origin) : '';
+      return publish().getGhostCorsConfigSnippet(origin);
     },
     ghostBlogName: function (siteUrl) {
-      return Publish ? Publish.ghostBlogName(siteUrl) : 'your blog';
+      return publish().ghostBlogName(siteUrl);
     },
     escapeLinkedinCommentary: function (text) {
-      return Publish ? Publish.escapeLinkedinCommentary(text) : String(text == null ? '' : text);
+      return publish().escapeLinkedinCommentary(text);
     },
     stripLinkedinMentionsForClipboard: function (text) {
-      return Publish ? Publish.stripLinkedinMentionsForClipboard(text) : String(text == null ? '' : text);
+      return publish().stripLinkedinMentionsForClipboard(text);
     },
     formatDraftForLinkedin: function (doc) {
-      return Publish ? Publish.formatDraftForLinkedin(doc, WriteOnCore) : { text: '', firstImageRef: '' };
+      return publish().formatDraftForLinkedin(doc);
     },
     buildLinkedinOAuthUrl: function (opts) {
-      return Publish ? Publish.buildLinkedinOAuthUrl(opts) : '';
+      return publish().buildLinkedinOAuthUrl(opts);
     },
     exchangeLinkedinAuthCode: function (params, transportFn) {
-      return Publish ? Publish.exchangeLinkedinAuthCode(params, transportFn) : Promise.reject(new Error('Publish module unavailable'));
+      return publish().exchangeLinkedinAuthCode(params, transportFn);
     },
     fetchLinkedinMemberProfile: function (params, transportFn) {
-      return Publish ? Publish.fetchLinkedinMemberProfile(params, transportFn) : Promise.reject(new Error('Publish module unavailable'));
+      return publish().fetchLinkedinMemberProfile(params, transportFn);
     },
     publishToLinkedin: function (params, transportFn) {
-      return Publish ? Publish.publishToLinkedin(params, WriteOnCore, transportFn) : Promise.reject(new Error('Publish module unavailable'));
+      return publish().publishToLinkedin(params, transportFn);
     }
   };
 

@@ -135,7 +135,7 @@
 
   function answer(result, field) {
     var json = result.json;
-    if (result.status !== 200 || !json || !(field in json)) return { ok: false, status: result.status };
+    if (result.status !== 200 || !json || !(field in json)) return { ok: false, status: result.status, signedOut: result.status === 401 };
     return { ok: true, devices: json.devices || null };
   }
 

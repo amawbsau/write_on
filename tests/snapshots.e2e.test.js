@@ -284,3 +284,38 @@ test('without a storage estimate, nothing is said', async function () {
   assert.equal(await ctx.App.checkStorageSpace(), 0);
   await close(ctx);
 });
+
+function storedBlocksOf(ctx, docId) {
+  var saved = JSON.parse(ctx.win.localStorage.getItem('writeon_docs_v1'));
+  return JSON.stringify(saved.docs.filter(function (d) { return d.id === docId; })[0].blocks);
+}
+
+test('Time-Lapse: a save while a snapshot is shown stores the live draft, never the snapshot', async function () {
+  var ctx = await openHarbour({}, function (blocks) { return [snapshot('h1', 'Start of day', Date.now() - 1000, blocks)]; });
+  ctx.App.getDoc().blocks[1].variants[0] = 'The boats came in at dawn.';
+  ctx.App.openTimelapse();
+  ctx.App.previewTimelapseAt(0);
+  assert.match(JSON.stringify(ctx.App.getDoc().blocks), /late/, 'the snapshot is on the page');
+  ctx.App.startRevisionPass('during'); // saves while previewing
+  await settle();
+  assert.match(storedBlocksOf(ctx, ctx.harbour.id), /at dawn/);
+  assert.doesNotMatch(storedBlocksOf(ctx, ctx.harbour.id), /came in late/);
+  await close(ctx);
+});
+
+test('Time-Lapse: switching drafts with the bar open keeps each draft\'s own live text', async function () {
+  var ctx = await openHarbour({}, function (blocks) { return [snapshot('h1', 'Start of day', Date.now() - 1000, blocks)]; });
+  var other = ctx.Core.parseWorkingMarkdown('# Other\n\nSomething else entirely.\n', { title: 'Other' });
+  ctx.App.getState().docs.push(other);
+  ctx.App.getDoc().blocks[1].variants[0] = 'The boats came in at dawn.';
+  ctx.App.openTimelapse();
+  ctx.App.previewTimelapseAt(0);
+  ctx.App.switchDraft(other.id);
+  await settle();
+  assert.match(storedBlocksOf(ctx, ctx.harbour.id), /at dawn/, 'the first draft is saved as written');
+  ctx.App.closeTimelapse();
+  assert.equal(ctx.App.getDoc().id, other.id);
+  assert.match(JSON.stringify(ctx.App.getDoc().blocks), /Something else/, 'the second draft does not take the first one\'s text');
+  assert.match(JSON.stringify(ctx.harbour.blocks), /at dawn/, 'the first draft is back to its live text');
+  await close(ctx);
+});
