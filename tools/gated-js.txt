@@ -86,6 +86,7 @@ src/folders.js
 src/full-screen.js
 src/goals-sync.js
 src/history.js
+src/hosted-ui.js
 src/inline-runs.js
 src/jargon.js
 src/keep-writing-ui.js
