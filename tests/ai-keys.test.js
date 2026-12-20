@@ -9,7 +9,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var AiKeys = require('../src/ai-keys.js');
-var Core = require('../src/core.js');
+var AiProviders = require('../src/ai-providers.js');
 
 /** A stand-in key, never a real one: made per run, so no fixture holds one. */
 function standInKey() {
@@ -129,14 +129,14 @@ test('removing a kept key asks first, naming the provider', function () {
 
 test('a provider call is turned into a relay request: provider, call, model and the body as an object', function () {
   var cfg = { apiKey: AiKeys.STORED, model: 'claude-sonnet-4-6' };
-  var anth = Core.buildProviderHttpCall(Object.assign({ provider: 'anthropic' }, cfg), 'sys', 'user');
+  var anth = AiProviders.buildProviderHttpCall(Object.assign({ provider: 'anthropic' }, cfg), 'sys', 'user');
   var req = AiKeys.relayRequest(anth.url, anth.options);
   assert.deepEqual(req, { provider: 'anthropic', call: 'generate', body: JSON.parse(anth.options.body) });
 
-  var oa = Core.buildProviderHttpCall({ provider: 'openai', apiKey: AiKeys.STORED, model: 'gpt-4o' }, 's', 'u');
+  var oa = AiProviders.buildProviderHttpCall({ provider: 'openai', apiKey: AiKeys.STORED, model: 'gpt-4o' }, 's', 'u');
   assert.deepEqual(AiKeys.relayRequest(oa.url, oa.options), { provider: 'openai', call: 'generate', body: JSON.parse(oa.options.body) });
 
-  var gem = Core.buildProviderHttpCall({ provider: 'gemini', apiKey: AiKeys.STORED, model: 'gemini-2.5-flash' }, 's', 'u');
+  var gem = AiProviders.buildProviderHttpCall({ provider: 'gemini', apiKey: AiKeys.STORED, model: 'gemini-2.5-flash' }, 's', 'u');
   assert.deepEqual(AiKeys.relayRequest(gem.url, gem.options), {
     provider: 'gemini',
     call: 'generate',
@@ -166,7 +166,7 @@ test('anything else is not a relay call: Ollama, another host or path, or a body
 test('the relay transport posts to /api/ai/relay and answers as the page’s own transport does', async function () {
   var api = fakeApi({ 'POST /api/ai/relay': [200, { ok: true, status: 200, text: '{"content":[{"text":"hi"}]}' }] });
   var send = AiKeys.transport(api);
-  var spec = Core.buildProviderHttpCall({ provider: 'anthropic', apiKey: AiKeys.STORED, model: 'x' }, 's', 'u');
+  var spec = AiProviders.buildProviderHttpCall({ provider: 'anthropic', apiKey: AiKeys.STORED, model: 'x' }, 's', 'u');
   var res = await send(spec.url, spec.options);
   assert.deepEqual(res, { ok: true, status: 200, text: '{"content":[{"text":"hi"}]}' });
   assert.deepEqual(api.calls[0].body, { provider: 'anthropic', call: 'generate', body: JSON.parse(spec.options.body) });
@@ -220,7 +220,7 @@ test('through the relay, the page’s AI suggestions work with no key in the pag
   var api = fakeApi({
     'POST /api/ai/relay': [200, { ok: true, status: 200, text: JSON.stringify({ content: [{ text: '["bright","plain","lucid"]' }] }) }]
   });
-  var res = await Core.requestAiAlternatives({
+  var res = await AiProviders.requestAiAlternatives({
     provider: 'anthropic',
     apiKey: AiKeys.STORED,
     model: 'claude-sonnet-4-6',
@@ -236,7 +236,7 @@ test('through the relay, the models are listed with the page’s own parsing', a
   var api = fakeApi({
     'POST /api/ai/relay': [200, { ok: true, status: 200, text: JSON.stringify({ data: [{ id: 'gpt-4o' }, { id: 'whisper-1' }] }) }]
   });
-  var models = await Core.fetchProviderModels({ provider: 'openai', apiKey: AiKeys.STORED }, AiKeys.transport(api));
+  var models = await AiProviders.fetchProviderModels({ provider: 'openai', apiKey: AiKeys.STORED }, AiKeys.transport(api));
   assert.deepEqual(models, [{ id: 'gpt-4o', label: 'gpt-4o' }]);
 });
 
@@ -252,7 +252,7 @@ test('the line that names the providers with a key kept on the account, shown wh
 
 test('azure (W15): a call to the writer\'s resource is a relay request naming the endpoint, version and deployment', function () {
   var azure = { endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2024-10-21' };
-  var spec = Core.buildProviderHttpCall({ provider: 'azure', apiKey: AiKeys.STORED, model: 'writer', azure: azure }, 's', 'u');
+  var spec = AiProviders.buildProviderHttpCall({ provider: 'azure', apiKey: AiKeys.STORED, model: 'writer', azure: azure }, 's', 'u');
   assert.deepEqual(AiKeys.relayRequest(spec.url, spec.options), {
     provider: 'azure', call: 'generate', model: 'writer', endpoint: azure.endpoint, apiVersion: '2024-10-21', body: JSON.parse(spec.options.body)
   });

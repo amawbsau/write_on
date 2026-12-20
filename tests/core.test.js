@@ -13,6 +13,7 @@ var Docx = require('../src/docx.js');
 var Guides = require('../src/style-guides.js');
 var Lab = require('../src/lab.js');
 var Publish = require('../src/publishing.js');
+var AiProviders = require('../src/ai-providers.js');
 
 test('Working .md round-trip preserves inline alts, paragraph alts, ghosts, and overflow', function () {
   var md = [
@@ -248,227 +249,6 @@ test('LaTeX (.tex) exporter formats structure, escapes all special characters, a
   assert.match(tex, /\\end\{document\}/);
   assert.ok(!tex.includes('Ghosted secret text'));
   assert.ok(!tex.includes('Overflow secret text'));
-});
-
-test('Offline ?? suggestions and BYOK AI adapters never transmit overflow or ghosted content', async function () {
-  var offline = Core.suggestOfflineAlternatives('clear', 'Keep the prose clear.', '');
-  assert.equal(offline.source, 'offline');
-  assert.equal(offline.alternatives.length, 3);
-
-  var capturedPayloads = [];
-  async function mockOkTransport(url, opts) {
-    capturedPayloads.push({ url: url, body: opts.body });
-    if (url.indexOf('anthropic') !== -1) {
-      return { ok: true, status: 200, text: JSON.stringify({ content: [{ text: '["crisp", "direct", "plain"]' }] }) };
-    }
-    if (url.indexOf('openai') !== -1) {
-      return { ok: true, status: 200, text: JSON.stringify({ choices: [{ message: { content: '["crisp", "direct", "plain"]' } }] }) };
-    }
-    if (url.indexOf('generativelanguage') !== -1) {
-      return {
-        ok: true,
-        status: 200,
-        text: JSON.stringify({ candidates: [{ content: { parts: [{ text: '["crisp", "direct", "plain"]' }] } }] })
-      };
-    }
-    return { ok: true, status: 200, text: JSON.stringify({ message: { content: '["crisp", "direct", "plain"]' } }) };
-  }
-
-  for (const prov of ['anthropic', 'openai', 'gemini', 'ollama']) {
-    var altRes = await Core.requestAiAlternatives(
-      {
-        provider: prov,
-        apiKey: 'test-key',
-        targetText: 'clear',
-        surroundingText: 'Make it clear.',
-        level: 'word'
-      },
-      mockOkTransport
-    );
-    assert.equal(altRes.source, prov);
-    assert.deepEqual(altRes.alternatives, ['crisp', 'direct', 'plain']);
-  }
-
-  // Test Lab AI Trim privacy invariant
-  var doc = Core.parseWorkingMarkdown([
-    'Visible active sentence to review.',
-    '',
-    ':::ghost',
-    'PRIVATE_GHOST_SECRET',
-    ':::',
-    '',
-    '<!-- overflow -->',
-    '',
-    'PRIVATE_OVERFLOW_SECRET'
-  ].join('\n'));
-
-  capturedPayloads = [];
-  await Core.requestAiTrims(
-    {
-      provider: 'openai',
-      apiKey: 'test-key',
-      blocks: doc.blocks,
-      targetPercent: 20
-    },
-    async function (url, opts) {
-      capturedPayloads.push(opts.body);
-      return {
-        ok: true,
-        status: 200,
-        text: JSON.stringify({
-          choices: [{ message: { content: '[{"blockId":"' + doc.blocks[0].id + '","phrase":"to review","replacement":"","reason":"tighten"}]' } }]
-        })
-      };
-    }
-  );
-
-  assert.equal(capturedPayloads.length, 1);
-  assert.ok(capturedPayloads[0].includes('Visible active sentence'));
-  assert.ok(!capturedPayloads[0].includes('PRIVATE_GHOST_SECRET'));
-  assert.ok(!capturedPayloads[0].includes('PRIVATE_OVERFLOW_SECRET'));
-});
-
-test('Model alias resolution, live /v1/models parsing, and 404 auto-recovery', async function () {
-  assert.equal(Core.normalizeModelAlias('anthropic', 'opus'), 'claude-opus-4-6');
-  assert.equal(Core.normalizeModelAlias('anthropic', 'sonnet'), 'claude-sonnet-4-6');
-  assert.equal(Core.normalizeModelAlias('anthropic', 'haiku'), 'claude-haiku-4-5');
-  assert.equal(Core.normalizeModelAlias('anthropic', ''), 'claude-sonnet-4-6');
-  assert.equal(Core.normalizeModelAlias('anthropic', 'claude-opus-4-20250514'), 'claude-opus-4-20250514');
-  assert.equal(Core.normalizeModelAlias('openai', 'mini'), 'gpt-4o-mini');
-  assert.equal(Core.normalizeModelAlias('gemini', 'pro'), 'gemini-2.5-pro');
-  assert.equal(Core.normalizeModelAlias('ollama', ''), 'llama3.2');
-
-  // Verify fetchProviderModels across all 4 providers
-  var anthList = await Core.fetchProviderModels(
-    { provider: 'anthropic', apiKey: 'sk-ant-test' },
-    async function (url) {
-      assert.equal(url, 'https://api.anthropic.com/v1/models');
-      return {
-        ok: true,
-        status: 200,
-        text: JSON.stringify({
-          data: [
-            { id: 'claude-sonnet-4-6', display_name: 'Claude Sonnet 4.6' },
-            { id: 'claude-opus-4-8', display_name: 'Claude Opus 4.8' }
-          ]
-        })
-      };
-    }
-  );
-  assert.equal(anthList.length, 2);
-  assert.equal(anthList[1].id, 'claude-opus-4-8');
-
-  var oaList = await Core.fetchProviderModels(
-    { provider: 'openai', apiKey: 'sk-oa-test' },
-    async function () {
-      return {
-        ok: true,
-        status: 200,
-        text: JSON.stringify({
-          data: [{ id: 'gpt-4o-mini' }, { id: 'whisper-1' }, { id: 'gpt-4.1' }]
-        })
-      };
-    }
-  );
-  assert.deepEqual(
-    oaList.map(function (m) { return m.id; }),
-    ['gpt-4.1', 'gpt-4o-mini']
-  );
-
-  var gemList = await Core.fetchProviderModels(
-    { provider: 'gemini', apiKey: 'gm-test' },
-    async function () {
-      return {
-        ok: true,
-        status: 200,
-        text: JSON.stringify({
-          models: [
-            { name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', supportedGenerationMethods: ['generateContent'] },
-            { name: 'models/embedding-001', supportedGenerationMethods: ['embedContent'] }
-          ]
-        })
-      };
-    }
-  );
-  assert.equal(gemList.length, 1);
-  assert.equal(gemList[0].id, 'gemini-2.5-flash');
-
-  var olList = await Core.fetchProviderModels(
-    { provider: 'ollama', baseUrl: 'http://localhost:11434' },
-    async function (url) {
-      assert.equal(url, 'http://localhost:11434/api/tags');
-      return { ok: true, status: 200, text: JSON.stringify({ models: [{ name: 'llama3.2:latest' }] }) };
-    }
-  );
-  assert.equal(olList[0].id, 'llama3.2:latest');
-
-  // Verify 404 Auto-Recovery: 'opus' -> claude-opus-4-6 (404) -> GET /v1/models -> claude-opus-4-8 -> 200
-  var trace = [];
-  async function recoveryTransport(url, opts) {
-    trace.push({ url: url, method: (opts && opts.method) || 'GET', body: opts && opts.body });
-    if (url === 'https://api.anthropic.com/v1/models') {
-      return {
-        ok: true,
-        status: 200,
-        text: JSON.stringify({
-          data: [
-            { id: 'claude-sonnet-4-6', display_name: 'Claude Sonnet 4.6' },
-            { id: 'claude-opus-4-8', display_name: 'Claude Opus 4.8' }
-          ]
-        })
-      };
-    }
-    var body = JSON.parse(opts.body);
-    if (body.model === 'claude-opus-4-6') {
-      return {
-        ok: false,
-        status: 404,
-        text: '{"type":"error","error":{"type":"not_found_error","message":"model: claude-opus-4-6"}}'
-      };
-    }
-    if (body.model === 'claude-opus-4-8') {
-      return {
-        ok: true,
-        status: 200,
-        text: JSON.stringify({ content: [{ text: '["lucid", "sharp", "plain"]' }] })
-      };
-    }
-    return { ok: false, status: 400, text: 'Unexpected model ' + body.model };
-  }
-
-  var recovered = await Core.requestAiAlternatives(
-    {
-      provider: 'anthropic',
-      apiKey: 'sk-ant-recover-123456',
-      model: 'opus',
-      targetText: 'clear',
-      surroundingText: 'Make it clear.',
-      level: 'word'
-    },
-    recoveryTransport
-  );
-
-  assert.equal(recovered.source, 'anthropic');
-  assert.equal(recovered.model, 'claude-opus-4-8');
-  assert.deepEqual(recovered.alternatives, ['lucid', 'sharp', 'plain']);
-  assert.equal(trace.length, 3);
-  assert.equal(trace[1].url, 'https://api.anthropic.com/v1/models');
-
-  // Subsequent call uses cached recovered model directly in 1 request
-  trace = [];
-  var cachedCall = await Core.requestAiAlternatives(
-    {
-      provider: 'anthropic',
-      apiKey: 'sk-ant-recover-123456',
-      model: 'opus',
-      targetText: 'clear',
-      surroundingText: 'Make it clear.',
-      level: 'word'
-    },
-    recoveryTransport
-  );
-  assert.equal(cachedCall.model, 'claude-opus-4-8');
-  assert.equal(trace.length, 1);
 });
 
 test('Core markdown joining, clean ghost resolution, and bold-safe Lab trims preserve inline formatting', function () {
@@ -823,7 +603,7 @@ test('Context-aware AI alternatives include surrounding prose, exclude ghosts/ov
 
   // 4. requestAiAlternatives sends context + existing options + distinctness rules and filters LLM replicas
   var capturedBody = '';
-  var filteredAiRes = await Core.requestAiAlternatives(
+  var filteredAiRes = await AiProviders.requestAiAlternatives(
     {
       provider: 'openai',
       apiKey: 'sk-test-replica-guard',
@@ -868,7 +648,7 @@ test('Context-aware AI alternatives include surrounding prose, exclude ghosts/ov
   assert.deepEqual(filteredAiRes.alternatives, ['Noise', 'Static']);
 
   // 5. All-replica AI response returns [] (never falls back to fake "(alt)" or offline echoes)
-  var allReplicaAiRes = await Core.requestAiAlternatives(
+  var allReplicaAiRes = await AiProviders.requestAiAlternatives(
     {
       provider: 'openai',
       apiKey: 'sk-test-replica-guard',
@@ -1105,18 +885,14 @@ test('Ghost\'s admin token is signed the same on a page with no crypto.subtle (t
   var ctx = { TextEncoder: TextEncoder, atob: atob, btoa: btoa, Uint8Array: Uint8Array, Uint32Array: Uint32Array, DataView: DataView, Promise: Promise, JSON: JSON, Math: Math, Date: Date, String: String, Error: Error, parseInt: parseInt, Object: Object, Array: Array };
   ctx.globalThis = ctx;
   ctx.WriteOnCore = Core;
-  ['bytes.js', 'links.js', 'md-formats.js', 'publishing.js'].forEach(function (file) {
+  ['bytes.js', 'transport.js', 'links.js', 'md-formats.js', 'publishing.js'].forEach(function (file) {
     vm.runInNewContext(fs.readFileSync(path.join(src, file), 'utf8'), ctx, { filename: path.join(src, file) });
   });
   assert.equal(ctx.crypto, undefined);
   assert.equal(await ctx.WriteOnPublish.createGhostAdminJwt(GHOST_KEY_ID + ':' + GHOST_SECRET, 1700000000), GHOST_JWT);
 });
 
-test('testGhostConnection validates API key on /posts/ and executeHttpRequest relays through /__writeon_proxy', async function () {
-  var fs = require('fs');
-  var path = require('path');
-  var vm = require('vm');
-
+test('testGhostConnection validates the API key on /posts/, not just /site/', async function () {
   // 1. Rejects when /site/ is 200 but authenticated /posts/?limit=1 fails (Ghost v6 behavior)
   await assert.rejects(
     Publish.testGhostConnection(
@@ -1129,78 +905,6 @@ test('testGhostConnection validates API key on /posts/ and executeHttpRequest re
       }
     ),
     /Ghost Admin API Key rejected \(400\)/
-  );
-
-  // 2. Auto-fallback to /__writeon_proxy?url=... when direct fetch fails with CORS TypeError on http:
-  var pubSrc = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'publishing.js'), 'utf8');
-  function createBrowserVm(mockFetchFn, proto) {
-    var ctx = {
-      globalThis: {},
-      location: { protocol: proto || 'http:', origin: proto === 'file:' ? 'null' : 'http://192.168.1.50:8080' },
-      fetch: mockFetchFn,
-      encodeURIComponent: encodeURIComponent,
-      Uint8Array: Uint8Array,
-      Array: Array,
-      JSON: JSON,
-      Math: Math,
-      String: String,
-      Number: Number,
-      Boolean: Boolean,
-      Error: Error,
-      Object: Object
-    };
-    ctx.globalThis = ctx;
-    // The page loads bytes.js, core.js, links.js and md-formats.js before publishing.js (scripts/build-single-html.js).
-    ctx.WriteOnCore = Core;
-    ctx.WriteOnBytes = require('../src/bytes.js');
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'links.js'), 'utf8'), ctx);
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'md-formats.js'), 'utf8'), ctx);
-    vm.runInNewContext(pubSrc, ctx);
-    return ctx.WriteOnPublish;
-  }
-
-  var PubWithRelay = createBrowserVm(async function (targetUrl) {
-    if (String(targetUrl).startsWith('/__writeon_proxy?url=')) {
-      return {
-        ok: true,
-        status: 200,
-        headers: new Map([['x-writeon-proxy', '1']]),
-        text: async function () { return '{"relayed":true}'; }
-      };
-    }
-    throw new TypeError('Failed to fetch');
-  }, 'http:');
-
-  var relayRes = await PubWithRelay.executeHttpRequest('https://gwilym.blog/ghost/api/admin/site/', { method: 'GET' });
-  assert.equal(relayRes.ok, true);
-  assert.equal(relayRes.text, '{"relayed":true}');
-
-  // 3. Ignores 404 without X-WriteOn-Proxy header (e.g. plain static python http.server) and surfaces CORS error
-  var PubNoRelayHeader = createBrowserVm(async function (targetUrl) {
-    if (String(targetUrl).startsWith('/__writeon_proxy?url=')) {
-      return {
-        ok: false,
-        status: 404,
-        headers: new Map([['content-type', 'text/html']]),
-        text: async function () { return 'Not found'; }
-      };
-    }
-    throw new TypeError('Failed to fetch');
-  }, 'http:');
-
-  await assert.rejects(
-    PubNoRelayHeader.executeHttpRequest('https://gwilym.blog/ghost/api/admin/site/', { method: 'GET' }),
-    /Start_Write_On_Browser\.bat|CORS/
-  );
-
-  // 4. Surfaces explicit file:// Origin: null guidance when opened from disk
-  var PubFileProto = createBrowserVm(async function () {
-    throw new TypeError('Failed to fetch');
-  }, 'file:');
-
-  await assert.rejects(
-    PubFileProto.executeHttpRequest('https://gwilym.blog/ghost/api/admin/site/', { method: 'GET' }),
-    /Opened as file:\/\/ \(Origin: null\)/
   );
 });
 
@@ -1281,15 +985,6 @@ test('Unit: offline spellcheck engine & light/dark adaptive SVG favicons', funct
   assert.equal(darkPng[1], 0x50);
 });
 
-test('model aliases: every provider keeps an exact model id, and knows its short names', function () {
-  assert.equal(Core.normalizeModelAlias('openai', '4o'), 'gpt-4o');
-  assert.equal(Core.normalizeModelAlias('openai', 'GPT4o'), 'gpt-4o');
-  assert.equal(Core.normalizeModelAlias('openai', 'gpt-4.1'), 'gpt-4.1');
-  assert.equal(Core.normalizeModelAlias('gemini', 'gemini-2.0-flash'), 'gemini-2.0-flash');
-  assert.equal(Core.normalizeModelAlias('ollama', 'mistral'), 'mistral');
-  assert.equal(Core.normalizeModelAlias('none', ' raw '), 'raw');
-});
-
 // Slice L2: the publishing text names the person's own blog, never the owner's.
 test('a blog is named by its host, or "your blog" while no URL is entered', function () {
   assert.equal(Publish.ghostBlogName('https://example.com/'), 'example.com');
@@ -1322,32 +1017,6 @@ test('the CORS help names no one\'s blog', function () {
   assert.match(snippet, /your blog/);
 });
 
-test('requestAiText asks the provider with the given prompts and gives back its text; with no key it sends nothing', async function () {
-  var sent = [];
-  async function transport(url, opts) {
-    sent.push({ url: url, body: JSON.parse(opts.body) });
-    return { ok: true, status: 200, text: JSON.stringify({ choices: [{ message: { content: '[{"title":"T"}]' } }] }) };
-  }
-  var text = await Core.requestAiText({ provider: 'openai', apiKey: 'test-key', model: '' }, 'SYSTEM', 'USER', transport);
-  assert.equal(text, '[{"title":"T"}]');
-  assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0].body.messages.map(function (m) { return m.content; }), ['SYSTEM', 'USER']);
-
-  sent = [];
-  assert.equal(await Core.requestAiText({ provider: 'openai', apiKey: '' }, 'S', 'U', transport), '');
-  assert.equal(await Core.requestAiText({ provider: 'none', apiKey: 'k' }, 'S', 'U', transport), '');
-  assert.equal(await Core.requestAiText(null, 'S', 'U', transport), '');
-  assert.equal(await Core.requestAiText({ provider: 'mystery', apiKey: 'k' }, 'S', 'U', transport), '', 'an unknown provider has no call');
-  assert.deepEqual(sent, []);
-});
-
-test('an Anthropic call asks for 512 tokens unless the caller asks for more (the reader’s report)', function () {
-  var cfg = { provider: 'anthropic', apiKey: 'k', model: 'claude-x' };
-  assert.equal(JSON.parse(Core.buildProviderHttpCall(cfg, 's', 'u').options.body).max_tokens, 512);
-  var more = Object.assign({ maxTokens: 1500 }, cfg);
-  assert.equal(JSON.parse(Core.buildProviderHttpCall(more, 's', 'u').options.body).max_tokens, 1500);
-});
-
 test('an empty title line (a new draft, WH17) round-trips through the working .md as an empty heading', function () {
   var doc = Core.createDocument({ blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', ['Hello'])] });
   var md = Core.serializeWorkingMarkdown(doc);
@@ -1356,105 +1025,6 @@ test('an empty title line (a new draft, WH17) round-trips through the working .m
   assert.deepEqual(back.blocks.map(function (b) { return b.type + ':' + b.variants[0]; }), ['h1:', 'p:Hello']);
   var joined = Core.parseWorkingMarkdown('Some words\n#\nMore', {});
   assert.deepEqual(joined.blocks.map(function (b) { return b.type + ':' + b.variants[0]; }), ['p:Some words', 'h1:', 'p:More']);
-});
-
-// WH12b: a recorded Anthropic Messages reply from a current Claude model. With no `thinking` in the
-// request, the model thinks when the task asks for it: a `thinking` block (its text omitted) comes
-// before the text block, and the thinking counts against max_tokens. No key is real.
-var CLAUDE_THINKING_FIRST = {
-  id: 'msg_recorded',
-  type: 'message',
-  role: 'assistant',
-  model: 'claude-opus-5-5',
-  content: [
-    { type: 'thinking', thinking: '', signature: 'recorded-signature' },
-    { type: 'text', text: '{"saying":"Timber outlasts brick.","comments":[]}' }
-  ],
-  stop_reason: 'end_turn',
-  stop_details: null,
-  usage: { input_tokens: 120, output_tokens: 640 }
-};
-
-function recorded(reply) {
-  var sent = [];
-  async function transport(url, opts) {
-    sent.push({ url: url, body: JSON.parse(opts.body) });
-    return { ok: true, status: 200, text: JSON.stringify(reply) };
-  }
-  return { sent: sent, transport: transport };
-}
-
-var CLAUDE = { provider: 'anthropic', apiKey: 'test-key-not-real', model: 'claude-opus-5-5', maxTokens: 8000 };
-
-test('a Claude reply whose first block is thinking is read from its first text block (WH12b)', async function () {
-  var r = recorded(CLAUDE_THINKING_FIRST);
-  assert.equal(await Core.requestAiText(CLAUDE, 'S', 'U', r.transport), '{"saying":"Timber outlasts brick.","comments":[]}');
-  var reply = await Core.requestAiReply(CLAUDE, 'S', 'U', r.transport);
-  assert.deepEqual(reply, { text: '{"saying":"Timber outlasts brick.","comments":[]}', cutOff: false });
-  var spec = Core.buildProviderHttpCall(CLAUDE, 's', 'u');
-  assert.equal(spec.extractText({ content: [{ type: 'redacted_thinking', data: 'x' }, { type: 'text', text: 'B' }, { type: 'text', text: 'C' }] }), 'B');
-  assert.equal(spec.extractText({ content: [{ text: 'untyped, as older recordings are' }] }), 'untyped, as older recordings are');
-  assert.equal(spec.extractText({ content: [{ type: 'thinking', thinking: 'only thought' }] }), '');
-  assert.equal(spec.extractText({ content: 'not a list' }), '');
-  assert.equal(spec.extractText(null), '');
-});
-
-test('?? alternatives read a thinking-first Claude reply too (WH12b)', async function () {
-  var reply = Object.assign({}, CLAUDE_THINKING_FIRST, {
-    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '["lucid","crisp","plain"]' }]
-  });
-  var r = recorded(reply);
-  var res = await Core.requestAiAlternatives({
-    provider: 'anthropic', apiKey: 'test-key-not-real', model: 'claude-opus-5-5',
-    targetText: 'clear', surroundingText: 'A clear day.', existingOptions: ['clear']
-  }, r.transport);
-  assert.deepEqual(res.alternatives, ['lucid', 'crisp', 'plain']);
-});
-
-test('a reply cut off at its token limit says so, for every provider (WH12b)', async function () {
-  var cut = Object.assign({}, CLAUDE_THINKING_FIRST, {
-    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"saying":"Timber out' }],
-    stop_reason: 'max_tokens'
-  });
-  assert.deepEqual(await Core.requestAiReply(CLAUDE, 'S', 'U', recorded(cut).transport), { text: '{"saying":"Timber out', cutOff: true });
-  var others = [
-    [{ provider: 'openai', apiKey: 'k' }, { choices: [{ message: { content: '{"a' }, finish_reason: 'length' }] }],
-    [{ provider: 'gemini', apiKey: 'k', model: 'gemini-x' }, { candidates: [{ content: { parts: [{ text: '{"a' }] }, finishReason: 'MAX_TOKENS' }] }],
-    [{ provider: 'ollama', model: 'llama' }, { message: { content: '{"a' }, done_reason: 'length' }]
-  ];
-  for (var i = 0; i < others.length; i += 1) {
-    var got = await Core.requestAiReply(others[i][0], 'S', 'U', recorded(others[i][1]).transport);
-    assert.deepEqual(got, { text: '{"a', cutOff: true }, others[i][0].provider);
-  }
-  var whole = await Core.requestAiReply({ provider: 'openai', apiKey: 'k' }, 'S', 'U',
-    recorded({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }).transport);
-  assert.deepEqual(whole, { text: 'ok', cutOff: false });
-  assert.deepEqual(await Core.requestAiReply({ provider: 'none' }, 'S', 'U', recorded({}).transport), { text: '', cutOff: false });
-});
-
-test('a Gemini reply skips thought parts and reads its first text part (WH12b)', function () {
-  var spec = Core.buildProviderHttpCall({ provider: 'gemini', apiKey: 'k', model: 'gemini-x' }, 's', 'u');
-  var json = { candidates: [{ content: { parts: [{ thought: true, text: 'thinking aloud' }, { text: 'the answer' }] } }] };
-  assert.equal(spec.extractText(json), 'the answer');
-  assert.equal(spec.extractText({ candidates: [] }), '');
-});
-
-test('through the hosted app’s relay, a thinking-first Claude reply is read the same way (WH12b)', async function () {
-  var AiKeys = require('../src/ai-keys.js');
-  var posted = [];
-  var api = {
-    post: async function (path, body) {
-      posted.push({ path: path, body: body });
-      return { status: 200, json: { ok: true, status: 200, text: JSON.stringify(CLAUDE_THINKING_FIRST) } };
-    }
-  };
-  var params = Object.assign({}, CLAUDE, { apiKey: AiKeys.STORED });
-  var reply = await Core.requestAiReply(params, 'S', 'U', AiKeys.transport(api));
-  assert.deepEqual(reply, { text: '{"saying":"Timber outlasts brick.","comments":[]}', cutOff: false });
-  assert.equal(posted[0].path, '/api/ai/relay');
-  assert.equal(posted[0].body.provider, 'anthropic');
-  assert.equal(posted[0].body.body.max_tokens, 8000);
-  assert.equal(JSON.stringify(posted).indexOf(AiKeys.STORED), -1, 'the stand-in key is never sent');
 });
 
 test('the Ghost help goes where it applies: the CORS help on file:// only, the proxy URL wherever the page fetches Ghost itself (DR5b)', function () {
