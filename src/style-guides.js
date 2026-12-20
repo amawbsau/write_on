@@ -376,6 +376,63 @@
    * The Editorial Desk: 7 Style Guide Lenses (Offline Rules + Metrics)
    * ------------------------------------------------------------------------*/
 
+  /*
+   * Each guide is one table entry: its rules, its own structural check, whether its finds count as
+   * words to cut (countsSavings), and which rules are figures of speech (a rule's figure). A rule
+   * finds a phrase (or any of a list) as whole words (Phrase.wordPattern), or keeps its own re when
+   * it is more than a phrase. analyzeStyleGuides only loops over the table (stream #187, guide-table).
+   */
+
+  /** A finding a guide's own check makes: no better words, so Ghost is its action. */
+  function flag(ruleLabel, kind, phrase, wordsSaved, message) {
+    return { ruleLabel: ruleLabel, kind: kind, phrase: phrase, suggestion: '', action: 'ghost', wordsSaved: wordsSaved, message: message };
+  }
+
+  /** Orwell, rule 5: the first two passives in a block. */
+  function orwellCheck(block, sentences, passives) {
+    return passives.slice(0, 2).map(function (p) {
+      return flag('Rule 5 · Active Over Passive', 'passive', p, 1, 'Passive construction "' + p + '" — prefer active voice where possible.');
+    });
+  }
+
+  /** A check that looks at each sentence on its own: finding(sentence) gives a finding or nothing. */
+  function eachSentence(finding) {
+    return function (block, sentences) {
+      return sentences.map(finding).filter(Boolean);
+    };
+  }
+
+  var economistCheck = eachSentence(function (sent) {
+    var nom = sent.match(/\b[a-z]{5,}(?:tion|ment|ity|ism|ance|ence)s?\b/gi) || [];
+    return nom.length >= 3 && flag('Abstract Cluster', 'sentence', sent, 2,
+      'Dense cluster of ' + nom.length + ' abstract nouns (' + nom.slice(0, 3).join(', ') + ') — replace at least one with an active verb.');
+  });
+
+  var tufteCheck = eachSentence(function (sent) {
+    var ac = sent.match(/\b[A-Z]{3,6}\b/g) || [];
+    return ac.length >= 2 && flag('Acronym Crowd', 'question', ac.join(' / '), 0,
+      'Sentence packs multiple acronyms (' + ac.join(', ') + ') — spell out or simplify for clean scanning.');
+  });
+
+  var plainCheck = eachSentence(function (sent) {
+    var wc = Words.countWords(sent);
+    return wc > 25 && flag('Sentence Length > 25w', 'longSentence', sent, 0,
+      'Plain English prefers <= 25 words per sentence (this one is ' + wc + 'w).');
+  });
+
+  var hemingwayCheck = eachSentence(function (sent) {
+    var commas = (sent.match(/,/g) || []).length;
+    return commas >= 3 && Words.countWords(sent) >= 24 && flag('Clause Chain', 'sentence', sent, 0,
+      'Long clause chain — split cleanly so each beat hits on its own.');
+  });
+
+  /** A guide's rules, each phrase rule given its whole-word pattern. */
+  function rulesOf(rules) {
+    return rules.map(function (r) {
+      return r.re ? r : Object.assign({ re: Phrase.wordPattern(r.phrase, { flags: 'giu' }) }, r);
+    });
+  }
+
   var STYLE_GUIDES = [
     {
       id: 'orwell',
@@ -383,22 +440,24 @@
       shortName: 'Orwell: 6 Rules',
       subtitle: 'Politics & the English Language (1946)',
       colorToken: 'red',
-      rules: [
-        { re: /\bat the end of the day\b/gi, rule: 'Rule 1 · Dying Metaphor', replacement: '', msg: 'Tired metaphor ("at the end of the day") — cut outright or state plainly.' },
-        { re: /\b(?:toe the line|ring the changes|Achilles'? heel|acid test|leave no stone unturned|for all intents and purposes)\b/gi, rule: 'Rule 1 · Dying Metaphor', replacement: '', msg: 'Stale metaphor — replace with a fresh image or drop.' },
-        { re: /\bexhibit a tendency to\b/gi, rule: 'Rule 2 · Verbal False Limb', replacement: 'tend to', msg: 'Verbal false limb — prefer one live verb ("tend to").' },
-        { re: /\brender inoperative\b/gi, rule: 'Rule 2 · Verbal False Limb', replacement: 'break', msg: 'Verbal false limb — use plain short verb ("break" / "stop").' },
-        { re: /\bplay a leading (?:role|part) in\b/gi, rule: 'Rule 2 · Verbal False Limb', replacement: 'lead', msg: 'Pad phrase — use "lead".' },
-        { re: /\bhave the effect of\b/gi, rule: 'Rule 2 · Verbal False Limb', replacement: 'cause', msg: 'Pad phrase — use "cause".' },
-        { re: /\butili[sz]e\b/gi, rule: 'Rule 3 · Pretentious Diction', replacement: 'use', msg: 'Latinate fluff ("utilize") — prefer Anglo-Saxon "use".' },
-        { re: /\bcommence\b/gi, rule: 'Rule 3 · Pretentious Diction', replacement: 'begin', msg: 'Prefer short everyday "begin" or "start".' },
-        { re: /\bterminate\b/gi, rule: 'Rule 3 · Pretentious Diction', replacement: 'end', msg: 'Prefer "end" or "stop".' },
-        { re: /\bameliorate\b/gi, rule: 'Rule 3 · Pretentious Diction', replacement: 'improve', msg: 'Prefer "improve" or "ease".' },
-        { re: /\bendeavou?r\b/gi, rule: 'Rule 3 · Pretentious Diction', replacement: 'try', msg: 'Prefer "try".' },
-        { re: /\bsufficient\b/gi, rule: 'Rule 3 · Pretentious Diction', replacement: 'enough', msg: 'Prefer "enough".' },
-        { re: /\bnot uncommon\b/gi, rule: 'Rule 4 · Not-Un Cure', replacement: 'common', msg: 'Cured double negative: replace "not uncommon" with "common".' },
-        { re: /\bnot unlikely\b/gi, rule: 'Rule 4 · Not-Un Cure', replacement: 'likely', msg: 'Replace "not unlikely" with "likely".' }
-      ]
+      countsSavings: true,
+      check: orwellCheck,
+      rules: rulesOf([
+        { phrase: 'at the end of the day', rule: 'Rule 1 · Dying Metaphor', figure: 'metaphor', replacement: '', msg: 'Tired metaphor ("at the end of the day") — cut outright or state plainly.' },
+        { phrase: ['toe the line', 'ring the changes', 'Achilles\' heel', 'Achilles heel', 'acid test', 'leave no stone unturned', 'for all intents and purposes'], rule: 'Rule 1 · Dying Metaphor', figure: 'metaphor', replacement: '', msg: 'Stale metaphor — replace with a fresh image or drop.' },
+        { phrase: 'exhibit a tendency to', rule: 'Rule 2 · Verbal False Limb', replacement: 'tend to', msg: 'Verbal false limb — prefer one live verb ("tend to").' },
+        { phrase: 'render inoperative', rule: 'Rule 2 · Verbal False Limb', replacement: 'break', msg: 'Verbal false limb — use plain short verb ("break" / "stop").' },
+        { phrase: ['play a leading role in', 'play a leading part in'], rule: 'Rule 2 · Verbal False Limb', replacement: 'lead', msg: 'Pad phrase — use "lead".' },
+        { phrase: 'have the effect of', rule: 'Rule 2 · Verbal False Limb', replacement: 'cause', msg: 'Pad phrase — use "cause".' },
+        { phrase: ['utilise', 'utilize'], rule: 'Rule 3 · Pretentious Diction', replacement: 'use', msg: 'Latinate fluff ("utilize") — prefer Anglo-Saxon "use".' },
+        { phrase: 'commence', rule: 'Rule 3 · Pretentious Diction', replacement: 'begin', msg: 'Prefer short everyday "begin" or "start".' },
+        { phrase: 'terminate', rule: 'Rule 3 · Pretentious Diction', replacement: 'end', msg: 'Prefer "end" or "stop".' },
+        { phrase: 'ameliorate', rule: 'Rule 3 · Pretentious Diction', replacement: 'improve', msg: 'Prefer "improve" or "ease".' },
+        { phrase: ['endeavour', 'endeavor'], rule: 'Rule 3 · Pretentious Diction', replacement: 'try', msg: 'Prefer "try".' },
+        { phrase: 'sufficient', rule: 'Rule 3 · Pretentious Diction', replacement: 'enough', msg: 'Prefer "enough".' },
+        { phrase: 'not uncommon', rule: 'Rule 4 · Not-Un Cure', replacement: 'common', msg: 'Cured double negative: replace "not uncommon" with "common".' },
+        { phrase: 'not unlikely', rule: 'Rule 4 · Not-Un Cure', replacement: 'likely', msg: 'Replace "not unlikely" with "likely".' }
+      ])
     },
     {
       id: 'economist',
@@ -406,17 +465,20 @@
       shortName: 'The Economist',
       subtitle: 'Plain words, precision, zero corporate fog',
       colorToken: 'navy',
-      rules: [
-        { re: /\bgoing forward\b,?\s*/gi, rule: 'Buzzword', replacement: 'next', msg: 'Avoid corporate "going forward" — name a real time or say "next".' },
-        { re: /\bkey stakeholders\b/gi, rule: 'Abstract Jargon', replacement: 'readers', msg: '"Key stakeholders" hides who is involved — name them (e.g. readers, users).' },
-        { re: /\bstakeholders\b/gi, rule: 'Abstract Jargon', replacement: 'people involved', msg: 'Replace bloodless "stakeholders" with concrete actors.' },
-        { re: /\bleverage\b/gi, rule: 'Verbal Fashion', replacement: 'use', msg: '"Leverage" is overused business jargon — say "use".' },
-        { re: /\bimpactful\b/gi, rule: 'Fluffy Adjective', replacement: 'effective', msg: 'Prefer "effective", "forceful", or concrete result.' },
-        { re: /\blow-hanging fruit\b/gi, rule: 'Cliché', replacement: 'easy wins', msg: 'Replace management cliché with "easy wins".' },
-        { re: /\bmove the needle\b/gi, rule: 'Cliché', replacement: 'make a difference', msg: 'Say what actually changes instead of "move the needle".' },
-        { re: /\bsynergy\b/gi, rule: 'Corporate Blur', replacement: 'teamwork', msg: 'Prefer plain "fit", "overlap", or "teamwork".' },
-        { re: /\b(?:significantly|dramatically|tremendously|vastly)\b/gi, rule: 'Vague Intensifier', replacement: '', msg: 'Give the actual comparison or figure instead of a vague intensifier.' }
-      ]
+      countsSavings: false,
+      check: economistCheck,
+      rules: rulesOf([
+        // More than a phrase: the comma after it goes with it.
+        { re: /\bgoing forward\b,?\s*/gi, rule: 'Buzzword', figure: 'buzzword', replacement: 'next', msg: 'Avoid corporate "going forward" — name a real time or say "next".' },
+        { phrase: 'key stakeholders', rule: 'Abstract Jargon', replacement: 'readers', msg: '"Key stakeholders" hides who is involved — name them (e.g. readers, users).' },
+        { phrase: 'stakeholders', rule: 'Abstract Jargon', replacement: 'people involved', msg: 'Replace bloodless "stakeholders" with concrete actors.' },
+        { phrase: 'leverage', rule: 'Verbal Fashion', replacement: 'use', msg: '"Leverage" is overused business jargon — say "use".' },
+        { phrase: 'impactful', rule: 'Fluffy Adjective', replacement: 'effective', msg: 'Prefer "effective", "forceful", or concrete result.' },
+        { phrase: 'low-hanging fruit', rule: 'Cliché', figure: 'cliche', replacement: 'easy wins', msg: 'Replace management cliché with "easy wins".' },
+        { phrase: 'move the needle', rule: 'Cliché', figure: 'cliche', replacement: 'make a difference', msg: 'Say what actually changes instead of "move the needle".' },
+        { phrase: 'synergy', rule: 'Corporate Blur', replacement: 'teamwork', msg: 'Prefer plain "fit", "overlap", or "teamwork".' },
+        { phrase: ['significantly', 'dramatically', 'tremendously', 'vastly'], rule: 'Vague Intensifier', replacement: '', msg: 'Give the actual comparison or figure instead of a vague intensifier.' }
+      ])
     },
     {
       id: 'strunk',
@@ -424,19 +486,20 @@
       shortName: 'Strunk & White',
       subtitle: 'Omit needless words & state positively',
       colorToken: 'sage',
-      rules: [
-        { re: /\bdue to the fact that\b/gi, rule: 'Rule 17 · Omit Needless Words', replacement: 'because', msg: 'Five words doing one word’s work — replace with "because".' },
-        { re: /\bthe question as to whether\b/gi, rule: 'Rule 17 · Omit Needless Words', replacement: 'whether', msg: 'Cut to "whether".' },
-        { re: /\bin spite of the fact that\b/gi, rule: 'Rule 17 · Omit Needless Words', replacement: 'although', msg: 'Tighten to "although" or "though".' },
-        { re: /\bthere is no doubt but that\b/gi, rule: 'Rule 17 · Omit Needless Words', replacement: 'doubtless', msg: 'Tighten to "doubtless" or "no doubt".' },
-        { re: /\bthe reason why is that\b/gi, rule: 'Rule 17 · Omit Needless Words', replacement: 'because', msg: 'Tighten to "because".' },
-        { re: /\bin the event that\b/gi, rule: 'Rule 17 · Omit Needless Words', replacement: 'if', msg: 'Tighten to "if".' },
-        { re: /\bfor the purpose of\b/gi, rule: 'Rule 17 · Omit Needless Words', replacement: 'for', msg: 'Tighten to "for" or "to".' },
-        { re: /\bdid not remember\b/gi, rule: 'Rule 15 · Positive Form', replacement: 'forgot', msg: 'Put statement in positive form: "forgot".' },
-        { re: /\bdid not pay any attention to\b/gi, rule: 'Rule 15 · Positive Form', replacement: 'ignored', msg: 'Put statement in positive form: "ignored".' },
-        { re: /\bnot honest\b/gi, rule: 'Rule 15 · Positive Form', replacement: 'dishonest', msg: 'State what is, not what is not: "dishonest".' },
-        { re: /\bnot important\b/gi, rule: 'Rule 15 · Positive Form', replacement: 'trifling', msg: 'Prefer a positive adjective ("minor" / "trifling").' }
-      ]
+      countsSavings: true,
+      rules: rulesOf([
+        { phrase: 'due to the fact that', rule: 'Rule 17 · Omit Needless Words', replacement: 'because', msg: 'Five words doing one word’s work — replace with "because".' },
+        { phrase: 'the question as to whether', rule: 'Rule 17 · Omit Needless Words', replacement: 'whether', msg: 'Cut to "whether".' },
+        { phrase: 'in spite of the fact that', rule: 'Rule 17 · Omit Needless Words', replacement: 'although', msg: 'Tighten to "although" or "though".' },
+        { phrase: 'there is no doubt but that', rule: 'Rule 17 · Omit Needless Words', replacement: 'doubtless', msg: 'Tighten to "doubtless" or "no doubt".' },
+        { phrase: 'the reason why is that', rule: 'Rule 17 · Omit Needless Words', replacement: 'because', msg: 'Tighten to "because".' },
+        { phrase: 'in the event that', rule: 'Rule 17 · Omit Needless Words', replacement: 'if', msg: 'Tighten to "if".' },
+        { phrase: 'for the purpose of', rule: 'Rule 17 · Omit Needless Words', replacement: 'for', msg: 'Tighten to "for" or "to".' },
+        { phrase: 'did not remember', rule: 'Rule 15 · Positive Form', replacement: 'forgot', msg: 'Put statement in positive form: "forgot".' },
+        { phrase: 'did not pay any attention to', rule: 'Rule 15 · Positive Form', replacement: 'ignored', msg: 'Put statement in positive form: "ignored".' },
+        { phrase: 'not honest', rule: 'Rule 15 · Positive Form', replacement: 'dishonest', msg: 'State what is, not what is not: "dishonest".' },
+        { phrase: 'not important', rule: 'Rule 15 · Positive Form', replacement: 'trifling', msg: 'Prefer a positive adjective ("minor" / "trifling").' }
+      ])
     },
     {
       id: 'zinsser',
@@ -444,18 +507,19 @@
       shortName: 'William Zinsser',
       subtitle: 'On Writing Well — strip clutter & wake dead verbs',
       colorToken: 'ochre',
-      rules: [
-        { re: /\bfuture plans\b/gi, rule: 'Clutter · Redundant Doublet', replacement: 'plans', msg: 'All plans are future — cut to "plans".' },
-        { re: /\bpast history\b/gi, rule: 'Clutter · Redundant Doublet', replacement: 'history', msg: 'Redundant adjective — cut to "history".' },
-        { re: /\bend result\b/gi, rule: 'Clutter · Redundant Doublet', replacement: 'result', msg: 'Cut to "result".' },
-        { re: /\bpersonal opinion\b/gi, rule: 'Clutter · Redundant Doublet', replacement: 'opinion', msg: 'Cut to "opinion".' },
-        { re: /\bcompletely eliminate\b/gi, rule: 'Clutter · Redundant Doublet', replacement: 'cut', msg: 'To eliminate is already complete — try "cut" or "drop".' },
-        { re: /\bmake a decision\b/gi, rule: 'Dead Nominalization', replacement: 'decide', msg: 'Smothered verb — awaken it to "decide".' },
-        { re: /\bcome to a conclusion\b/gi, rule: 'Dead Nominalization', replacement: 'conclude', msg: 'Smothered verb — tighten to "conclude".' },
-        { re: /\bgive consideration to\b/gi, rule: 'Dead Nominalization', replacement: 'consider', msg: 'Smothered verb — tighten to "consider".' },
-        { re: /\breach an agreement\b/gi, rule: 'Dead Nominalization', replacement: 'agree', msg: 'Tighten to "agree".' },
-        { re: /\b(?:It goes without saying that|I would like to emphasize that|Let me begin by saying)\b\s*/gi, rule: 'Throat-Clearing', replacement: '', msg: 'Skip the warm-up throat clearing and start on your point.' }
-      ]
+      countsSavings: true,
+      rules: rulesOf([
+        { phrase: 'future plans', rule: 'Clutter · Redundant Doublet', replacement: 'plans', msg: 'All plans are future — cut to "plans".' },
+        { phrase: 'past history', rule: 'Clutter · Redundant Doublet', replacement: 'history', msg: 'Redundant adjective — cut to "history".' },
+        { phrase: 'end result', rule: 'Clutter · Redundant Doublet', replacement: 'result', msg: 'Cut to "result".' },
+        { phrase: 'personal opinion', rule: 'Clutter · Redundant Doublet', replacement: 'opinion', msg: 'Cut to "opinion".' },
+        { phrase: 'completely eliminate', rule: 'Clutter · Redundant Doublet', replacement: 'cut', msg: 'To eliminate is already complete — try "cut" or "drop".' },
+        { phrase: 'make a decision', rule: 'Dead Nominalization', replacement: 'decide', msg: 'Smothered verb — awaken it to "decide".' },
+        { phrase: 'come to a conclusion', rule: 'Dead Nominalization', replacement: 'conclude', msg: 'Smothered verb — tighten to "conclude".' },
+        { phrase: 'give consideration to', rule: 'Dead Nominalization', replacement: 'consider', msg: 'Smothered verb — tighten to "consider".' },
+        { phrase: 'reach an agreement', rule: 'Dead Nominalization', replacement: 'agree', msg: 'Tighten to "agree".' },
+        { phrase: ['It goes without saying that', 'I would like to emphasize that', 'Let me begin by saying'], rule: 'Throat-Clearing', replacement: '', msg: 'Skip the warm-up throat clearing and start on your point.' }
+      ])
     },
     {
       id: 'tufte',
@@ -463,12 +527,14 @@
       shortName: 'Tufte / Clarity',
       subtitle: 'Show evidence over weasel claims & acronym density',
       colorToken: 'red',
-      rules: [
-        { re: /\b(?:many experts say|studies show|most people agree|research suggests)\b/gi, rule: 'Weasel Evidence', replacement: '', kind: 'question', msg: 'Cite who, when, and how many rather than vague authority.' },
-        { re: /\bvast majority\b/gi, rule: 'Weasel Quantifier', replacement: 'most', msg: 'Either give the percentage/share or say plain "most".' },
-        { re: /\bexponentially\b/gi, rule: 'Loose Quantity', replacement: 'rapidly', msg: 'Reserve "exponentially" for true power curves; try "rapidly".' },
-        { re: /\bcountless times\b/gi, rule: 'Loose Quantity', replacement: 'often', msg: 'Say "often" or count a concrete case.' }
-      ]
+      countsSavings: false,
+      check: tufteCheck,
+      rules: rulesOf([
+        { phrase: ['many experts say', 'studies show', 'most people agree', 'research suggests'], rule: 'Weasel Evidence', replacement: '', kind: 'question', msg: 'Cite who, when, and how many rather than vague authority.' },
+        { phrase: 'vast majority', rule: 'Weasel Quantifier', replacement: 'most', msg: 'Either give the percentage/share or say plain "most".' },
+        { phrase: 'exponentially', rule: 'Loose Quantity', replacement: 'rapidly', msg: 'Reserve "exponentially" for true power curves; try "rapidly".' },
+        { phrase: 'countless times', rule: 'Loose Quantity', replacement: 'often', msg: 'Say "often" or count a concrete case.' }
+      ])
     },
     {
       id: 'plain',
@@ -476,16 +542,18 @@
       shortName: 'Plain English',
       subtitle: 'Crystal Mark — direct words for everyday readers',
       colorToken: 'navy',
-      rules: [
-        { re: /\bpursuant to\b/gi, rule: 'Bureaucratic', replacement: 'under', msg: 'Replace "pursuant to" with "under".' },
-        { re: /\bprior to\b/gi, rule: 'Bureaucratic', replacement: 'before', msg: 'Replace "prior to" with "before".' },
-        { re: /\bsubsequent to\b/gi, rule: 'Bureaucratic', replacement: 'after', msg: 'Replace "subsequent to" with "after".' },
-        { re: /\bin accordance with\b/gi, rule: 'Bureaucratic', replacement: 'under', msg: 'Replace "in accordance with" with "under" or "by".' },
-        { re: /\bwith a view to\b/gi, rule: 'Bureaucratic', replacement: 'to', msg: 'Replace "with a view to" with "to".' },
-        { re: /\bassist\b/gi, rule: 'Formal', replacement: 'help', msg: 'Say "help".' },
-        { re: /\bpurchase\b/gi, rule: 'Formal', replacement: 'buy', msg: 'Say "buy".' },
-        { re: /\binform\b/gi, rule: 'Formal', replacement: 'tell', msg: 'Say "tell".' }
-      ]
+      countsSavings: false,
+      check: plainCheck,
+      rules: rulesOf([
+        { phrase: 'pursuant to', rule: 'Bureaucratic', replacement: 'under', msg: 'Replace "pursuant to" with "under".' },
+        { phrase: 'prior to', rule: 'Bureaucratic', replacement: 'before', msg: 'Replace "prior to" with "before".' },
+        { phrase: 'subsequent to', rule: 'Bureaucratic', replacement: 'after', msg: 'Replace "subsequent to" with "after".' },
+        { phrase: 'in accordance with', rule: 'Bureaucratic', replacement: 'under', msg: 'Replace "in accordance with" with "under" or "by".' },
+        { phrase: 'with a view to', rule: 'Bureaucratic', replacement: 'to', msg: 'Replace "with a view to" with "to".' },
+        { phrase: 'assist', rule: 'Formal', replacement: 'help', msg: 'Say "help".' },
+        { phrase: 'purchase', rule: 'Formal', replacement: 'buy', msg: 'Say "buy".' },
+        { phrase: 'inform', rule: 'Formal', replacement: 'tell', msg: 'Say "tell".' }
+      ])
     },
     {
       id: 'hemingway',
@@ -493,19 +561,24 @@
       shortName: 'Hemingway',
       subtitle: 'The Iceberg Lens — live verbs & unadorned nouns',
       colorToken: 'sage',
-      rules: [
-        { re: /\bwalked quickly\b/gi, rule: 'Weak Verb + Adverb', replacement: 'strode', msg: 'Replace adverb + weak verb with one physical verb ("strode" / "hurried").' },
-        { re: /\bwalked slowly\b/gi, rule: 'Weak Verb + Adverb', replacement: 'ambled', msg: 'Use one concrete verb ("ambled" / "strolled").' },
-        { re: /\bran quickly\b/gi, rule: 'Weak Verb + Adverb', replacement: 'sprinted', msg: 'Tighten to "sprinted" or "bolted".' },
-        { re: /\bsaid loudly\b/gi, rule: 'Weak Verb + Adverb', replacement: 'shouted', msg: 'Tighten to "shouted" or "called out".' },
-        { re: /\bsaid softly\b/gi, rule: 'Weak Verb + Adverb', replacement: 'whispered', msg: 'Tighten to "whispered" or "murmured".' },
-        { re: /\blooked closely\b/gi, rule: 'Weak Verb + Adverb', replacement: 'peered', msg: 'Tighten to "peered" or "studied".' },
-        { re: /\bvery small\b/gi, rule: 'Stacked Qualifier', replacement: 'tiny', msg: 'Cut "very" for a clean adjective ("tiny").' },
-        { re: /\bvery big\b/gi, rule: 'Stacked Qualifier', replacement: 'huge', msg: 'Cut "very" for a stronger adjective ("huge" / "vast").' },
-        { re: /\bvery tired\b/gi, rule: 'Stacked Qualifier', replacement: 'exhausted', msg: 'Tighten to "exhausted" or "spent".' }
-      ]
+      countsSavings: false,
+      check: hemingwayCheck,
+      rules: rulesOf([
+        { phrase: 'walked quickly', rule: 'Weak Verb + Adverb', replacement: 'strode', msg: 'Replace adverb + weak verb with one physical verb ("strode" / "hurried").' },
+        { phrase: 'walked slowly', rule: 'Weak Verb + Adverb', replacement: 'ambled', msg: 'Use one concrete verb ("ambled" / "strolled").' },
+        { phrase: 'ran quickly', rule: 'Weak Verb + Adverb', replacement: 'sprinted', msg: 'Tighten to "sprinted" or "bolted".' },
+        { phrase: 'said loudly', rule: 'Weak Verb + Adverb', replacement: 'shouted', msg: 'Tighten to "shouted" or "called out".' },
+        { phrase: 'said softly', rule: 'Weak Verb + Adverb', replacement: 'whispered', msg: 'Tighten to "whispered" or "murmured".' },
+        { phrase: 'looked closely', rule: 'Weak Verb + Adverb', replacement: 'peered', msg: 'Tighten to "peered" or "studied".' },
+        { phrase: 'very small', rule: 'Stacked Qualifier', replacement: 'tiny', msg: 'Cut "very" for a clean adjective ("tiny").' },
+        { phrase: 'very big', rule: 'Stacked Qualifier', replacement: 'huge', msg: 'Cut "very" for a stronger adjective ("huge" / "vast").' },
+        { phrase: 'very tired', rule: 'Stacked Qualifier', replacement: 'exhausted', msg: 'Tighten to "exhausted" or "spent".' }
+      ])
     }
   ];
+
+  /** The figures of speech the scorecard counts together. */
+  var FIGURES = { metaphor: true, buzzword: true, cliche: true };
 
   function getStyleGuideById(id) {
     for (var i = 0; i < STYLE_GUIDES.length; i += 1) {
@@ -514,186 +587,86 @@
     return null;
   }
 
+  /** The replacement, its first letter a capital when the words it replaces start with one. */
+  function replacementFor(ruleSpec, matched) {
+    var rep = ruleSpec.replacement || '';
+    return rep && /^[A-Z]/.test(matched) ? rep.charAt(0).toUpperCase() + rep.slice(1) : rep;
+  }
+
+  /** One rule's finds in a block, each added to the scorecard's tally as it is found. */
+  function ruleFindings(guide, ruleSpec, block, tally) {
+    return unquotedMatches(ruleSpec.re, block.plain)
+      .map(function (hit) { return hit.text.trim(); })
+      .filter(Boolean)
+      .map(function (matched) {
+        var rep = replacementFor(ruleSpec, matched);
+        var words = Words.countWords(matched);
+        var saved = Math.max(0, words - Words.countWords(rep));
+        if (guide.countsSavings) tally.wordsToCut += Math.max(saved, rep === '' ? words : 0);
+        if (FIGURES[ruleSpec.figure]) tally.figures += 1;
+        return {
+          ruleLabel: ruleSpec.rule,
+          kind: ruleSpec.kind || (rep ? 'swap' : 'cut'),
+          phrase: matched,
+          suggestion: rep,
+          action: rep ? 'alt' : 'ghost',
+          wordsSaved: Math.max(saved, rep === '' ? words : 1),
+          message: ruleSpec.msg
+        };
+      });
+  }
+
+  /** A guide's finds in a block: its rules', then its own check's. */
+  function guideFindings(guide, block, tally) {
+    var found = [];
+    guide.rules.forEach(function (ruleSpec) {
+      found.push.apply(found, ruleFindings(guide, ruleSpec, block, tally));
+    });
+    if (guide.check) found.push.apply(found, guide.check(block, block.sentences, block.passives));
+    return found.map(function (f) {
+      return Object.assign({ id: nextId('sgf'), guideId: guide.id, guideName: guide.name, colorToken: guide.colorToken, blockId: block.id }, f);
+    });
+  }
+
+  /** The findings less any repeat of a guide's phrase in the same block (whatever its case). */
+  function withoutRepeats(findings) {
+    var seen = {};
+    return findings.filter(function (f) {
+      var k = f.guideId + '::' + f.blockId + '::' + f.phrase.toLowerCase();
+      if (seen[k]) return false;
+      seen[k] = true;
+      return true;
+    });
+  }
+
   function analyzeStyleGuides(doc, activeGuideIds) {
     var guideIds = Array.isArray(activeGuideIds) && activeGuideIds.length ? activeGuideIds : ['orwell', 'economist', 'strunk'];
-    var blocks = getDocActiveBlocks(doc);
+    var guides = guideIds.map(getStyleGuideById).filter(Boolean);
     var findings = [];
-    var passiveCount = 0;
-    var buzzOrMetaphorCount = 0;
-    var needlessWordsSavable = 0;
+    var tally = { passive: 0, wordsToCut: 0, figures: 0 };
 
-    blocks.forEach(function (b) {
-      var plain = b.plain;
-      var sents = Words.splitSentences(plain);
-      var pMatches = unquotedMatches(PASSIVE_VERBS_RE, plain).map(function (hit) { return hit.text; });
-      passiveCount += pMatches.length;
-
-      guideIds.forEach(function (gid) {
-        var guide = getStyleGuideById(gid);
-        if (!guide) return;
-
-        guide.rules.forEach(function (ruleSpec) {
-          unquotedMatches(ruleSpec.re, plain).forEach(function (hit) {
-            var matched = hit.text.trim();
-            if (!matched) return;
-            var rep = ruleSpec.replacement || '';
-            if (rep && /^[A-Z]/.test(matched)) {
-              rep = rep.charAt(0).toUpperCase() + rep.slice(1);
-            }
-            var saved = Math.max(0, Words.countWords(matched) - Words.countWords(rep));
-            if (gid === 'strunk' || gid === 'zinsser' || gid === 'orwell') {
-              needlessWordsSavable += Math.max(saved, rep === '' ? Words.countWords(matched) : 0);
-            }
-            if (ruleSpec.rule.indexOf('Metaphor') !== -1 || ruleSpec.rule.indexOf('Buzzword') !== -1 || ruleSpec.rule.indexOf('Cliché') !== -1) {
-              buzzOrMetaphorCount += 1;
-            }
-            findings.push({
-              id: nextId('sgf'),
-              guideId: guide.id,
-              guideName: guide.name,
-              colorToken: guide.colorToken,
-              ruleLabel: ruleSpec.rule,
-              kind: ruleSpec.kind || (rep ? 'swap' : 'cut'),
-              blockId: b.id,
-              phrase: matched,
-              suggestion: rep,
-              action: rep ? 'alt' : 'ghost',
-              wordsSaved: Math.max(saved, rep === '' ? Words.countWords(matched) : 1),
-              message: ruleSpec.msg
-            });
-          });
-        });
-
-        // Additional structural checks per guide
-        if (gid === 'orwell' && pMatches.length > 0) {
-          pMatches.slice(0, 2).forEach(function (pmStr) {
-            findings.push({
-              id: nextId('sgf'),
-              guideId: guide.id,
-              guideName: guide.name,
-              colorToken: guide.colorToken,
-              ruleLabel: 'Rule 5 · Active Over Passive',
-              kind: 'passive',
-              blockId: b.id,
-              phrase: pmStr,
-              suggestion: '',
-              action: 'ghost',
-              wordsSaved: 1,
-              message: 'Passive construction "' + pmStr + '" — prefer active voice where possible.'
-            });
-          });
-        }
-
-        if (gid === 'economist') {
-          sents.forEach(function (sent) {
-            var nom = sent.match(/\b[a-z]{5,}(?:tion|ment|ity|ism|ance|ence)s?\b/gi) || [];
-            if (nom.length >= 3) {
-              findings.push({
-                id: nextId('sgf'),
-                guideId: guide.id,
-                guideName: guide.name,
-                colorToken: guide.colorToken,
-                ruleLabel: 'Abstract Cluster',
-                kind: 'sentence',
-                blockId: b.id,
-                phrase: sent,
-                suggestion: '',
-                action: 'ghost',
-                wordsSaved: 2,
-                message: 'Dense cluster of ' + nom.length + ' abstract nouns (' + nom.slice(0, 3).join(', ') + ') — replace at least one with an active verb.'
-              });
-            }
-          });
-        }
-
-        if (gid === 'tufte') {
-          sents.forEach(function (sent) {
-            var ac = sent.match(/\b[A-Z]{3,6}\b/g) || [];
-            if (ac.length >= 2) {
-              findings.push({
-                id: nextId('sgf'),
-                guideId: guide.id,
-                guideName: guide.name,
-                colorToken: guide.colorToken,
-                ruleLabel: 'Acronym Crowd',
-                kind: 'question',
-                blockId: b.id,
-                phrase: ac.join(' / '),
-                suggestion: '',
-                action: 'ghost',
-                wordsSaved: 0,
-                message: 'Sentence packs multiple acronyms (' + ac.join(', ') + ') — spell out or simplify for clean scanning.'
-              });
-            }
-          });
-        }
-
-        if (gid === 'plain') {
-          sents.forEach(function (sent) {
-            var wc = Words.countWords(sent);
-            if (wc > 25) {
-              findings.push({
-                id: nextId('sgf'),
-                guideId: guide.id,
-                guideName: guide.name,
-                colorToken: guide.colorToken,
-                ruleLabel: 'Sentence Length > 25w',
-                kind: 'longSentence',
-                blockId: b.id,
-                phrase: sent,
-                suggestion: '',
-                action: 'ghost',
-                wordsSaved: 0,
-                message: 'Plain English prefers <= 25 words per sentence (this one is ' + wc + 'w).'
-              });
-            }
-          });
-        }
-
-        if (gid === 'hemingway') {
-          sents.forEach(function (sent) {
-            var commas = (sent.match(/,/g) || []).length;
-            if (commas >= 3 && Words.countWords(sent) >= 24) {
-              findings.push({
-                id: nextId('sgf'),
-                guideId: guide.id,
-                guideName: guide.name,
-                colorToken: guide.colorToken,
-                ruleLabel: 'Clause Chain',
-                kind: 'sentence',
-                blockId: b.id,
-                phrase: sent,
-                suggestion: '',
-                action: 'ghost',
-                wordsSaved: 0,
-                message: 'Long clause chain — split cleanly so each beat hits on its own.'
-              });
-            }
-          });
-        }
+    getDocActiveBlocks(doc).forEach(function (b) {
+      var block = Object.assign({}, b, {
+        sentences: Words.splitSentences(b.plain),
+        passives: unquotedMatches(PASSIVE_VERBS_RE, b.plain).map(function (hit) { return hit.text; })
+      });
+      tally.passive += block.passives.length;
+      guides.forEach(function (guide) {
+        findings.push.apply(findings, guideFindings(guide, block, tally));
       });
     });
 
-    // Deduplicate identical (guideId + blockId + phrase) hits
-    var seenKeys = {};
-    var uniqueFindings = [];
-    for (var f = 0; f < findings.length; f += 1) {
-      var k = findings[f].guideId + '::' + findings[f].blockId + '::' + findings[f].phrase.toLowerCase();
-      if (seenKeys[k]) continue;
-      seenKeys[k] = true;
-      uniqueFindings.push(findings[f]);
-    }
-
+    var unique = withoutRepeats(findings);
     // Plain counts: the percentages that stood here were formulas, not measures (writing help, item 1).
     return {
       activeGuideIds: guideIds,
-      findings: uniqueFindings,
+      findings: unique,
       scorecard: {
-        flags: uniqueFindings.length,
-        passive: passiveCount,
-        wordsToCut: needlessWordsSavable,
-        buzzOrMetaphorCount: buzzOrMetaphorCount,
-        totalFlags: uniqueFindings.length
+        flags: unique.length,
+        passive: tally.passive,
+        wordsToCut: tally.wordsToCut,
+        buzzOrMetaphorCount: tally.figures,
+        totalFlags: unique.length
       }
     };
   }
