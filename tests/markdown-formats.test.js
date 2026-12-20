@@ -5,6 +5,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
+var Docx = require('../src/docx.js');
 
 var FORMATS = [
   '# Harbour',
@@ -79,7 +80,7 @@ test('a link counts its words, not its address', function () {
 
 test('Word: a link is a hyperlink to its address', function () {
   var doc = Core.parseWorkingMarkdown('Read [the harbour](https://example.com/h?a=1&b=2) today.');
-  var text = Buffer.from(Core.exportDocxBytes(doc)).toString('latin1');
+  var text = Buffer.from(Docx.exportDocxBytes(doc)).toString('latin1');
   assert.match(text, /<w:hyperlink r:id="(rIdLink1)"[^>]*><w:r><w:rPr><w:rStyle w:val="Hyperlink"\/>/);
   assert.match(text, /<w:t xml:space="preserve">the harbour<\/w:t><\/w:r><\/w:hyperlink>/);
   assert.match(text, /<Relationship Id="rIdLink1" Type="http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships\/hyperlink" Target="https:\/\/example\.com\/h\?a=1&amp;b=2" TargetMode="External"\/>/);
@@ -87,7 +88,7 @@ test('Word: a link is a hyperlink to its address', function () {
 
 test('Word: a link to an unsafe address keeps its words and links nowhere', function () {
   var doc = Core.parseWorkingMarkdown('Click [me](javascript:alert%281%29) now.');
-  var text = Buffer.from(Core.exportDocxBytes(doc)).toString('latin1');
+  var text = Buffer.from(Docx.exportDocxBytes(doc)).toString('latin1');
   assert.doesNotMatch(text, /javascript/);
   assert.doesNotMatch(text, /w:hyperlink/);
   assert.match(text, />me</);
@@ -312,7 +313,7 @@ test('M2: the clean .md export: fences, nested lists four spaces a level, tight,
 });
 
 test('M2: Word: code in a code style line by line, nested items at their level, the start kept, strikethrough struck', function () {
-  var text = Buffer.from(Core.exportDocxBytes(Core.parseWorkingMarkdown(M2))).toString('utf8');
+  var text = Buffer.from(Docx.exportDocxBytes(Core.parseWorkingMarkdown(M2))).toString('utf8');
   assert.match(text, /<w:pStyle w:val="Code"\/><\/w:pPr><w:r><w:t xml:space="preserve">if \(a \|\| b\) \{ go\(\); \}<\/w:t><w:br\/><w:t xml:space="preserve"><\/w:t><w:br\/><w:t xml:space="preserve"> {2}x = `y`;<\/w:t><\/w:r>/);
   assert.match(text, /<w:style w:type="paragraph" w:styleId="Code">/);
   assert.match(text, /<w:numPr><w:ilvl w:val="1"\/><w:numId w:val="1"\/><\/w:numPr><\/w:pPr><w:r><w:t xml:space="preserve">nets/);

@@ -74,6 +74,7 @@ src/commands.js
 src/consistency.js
 src/critic-markup.js
 src/days.js
+src/docx.js
 src/draft-shelf.js
 src/drafts.js
 src/emphasis.js
@@ -148,6 +149,7 @@ src/tour.js
 src/tutorial.js
 src/view-mode.js
 src/watch-list.js
+src/welcome.js
 src/words.js
 src/writing-chain.js
 src/writing-log.js

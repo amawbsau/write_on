@@ -6,6 +6,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var zlib = require('node:zlib');
 var Core = require('../src/core.js');
+var Docx = require('../src/docx.js');
 var Publish = require('../src/publishing.js');
 var Notes = require('../src/notes.js');
 var Outline = require('../src/outline.js');
@@ -51,7 +52,7 @@ test('headings 4 to 6 in every export: HTML, Word, LaTeX and the outline', funct
   var doc = Core.parseWorkingMarkdown(SIX.replace('\n\n####### Seven', ''));
   var html = Publish.buildGhostPostHtml(doc, { title: 'Nothing' });
   assert.match(html, /<h4>Four<\/h4>[\s\S]*<h5>Five<\/h5>[\s\S]*<h6>Six<\/h6>/);
-  var xml = docxXml(Core.exportDocxBytes(doc));
+  var xml = docxXml(Docx.exportDocxBytes(doc));
   assert.match(xml, /<w:pStyle w:val="Heading4"\/><\/w:pPr><w:r>[\s\S]*?Four/);
   assert.match(xml, /<w:pStyle w:val="Heading6"\/>/);
   var tex = Core.exportLatex(doc);
@@ -62,7 +63,7 @@ test('headings 4 to 6 in every export: HTML, Word, LaTeX and the outline', funct
   assert.deepEqual(rows.filter(function (r) { return r.kind === 'heading'; }).map(function (h) { return h.level; }), [1, 2, 3, 4, 5, 6]);
   var article = Notes.html(doc, Core, Publish.renderHtmlRuns);
   assert.match(article, /<h4>Four<\/h4>[\s\S]*<h5>Five<\/h5>[\s\S]*<h6>Six<\/h6>/);
-  assert.match(docxXml(Core.exportDocxBytes(doc), 'word/styles.xml'), /w:styleId="Heading4"[\s\S]*w:styleId="Heading5"[\s\S]*w:styleId="Heading6"/);
+  assert.match(docxXml(Docx.exportDocxBytes(doc), 'word/styles.xml'), /w:styleId="Heading4"[\s\S]*w:styleId="Heading5"[\s\S]*w:styleId="Heading6"/);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -103,7 +104,7 @@ test('a break in every export: HTML, Word, LaTeX, LinkedIn and the clean .md', f
   var doc = Core.parseWorkingMarkdown('# T\n\nRoses are red,\\\nviolets *blue*.\n\n> One\\\n> two');
   assert.match(Publish.buildGhostPostHtml(doc, {}), /<p>Roses are red,<br \/>violets <em>blue<\/em>\.<\/p>/);
   assert.match(Publish.buildGhostPostHtml(doc, {}), /One<br \/>two/);
-  assert.match(docxXml(Core.exportDocxBytes(doc)), /Roses are red,<\/w:t><\/w:r><w:r><w:br\/><\/w:r><w:r><w:t[^>]*>violets/);
+  assert.match(docxXml(Docx.exportDocxBytes(doc)), /Roses are red,<\/w:t><\/w:r><w:r><w:br\/><\/w:r><w:r><w:t[^>]*>violets/);
   assert.match(Core.exportLatex(doc), /Roses are red,\\\\\nviolets \\emph\{blue\}\./);
   assert.match(Publish.formatDraftForLinkedin(doc).text, /Roses are red,\nviolets blue\./);
   assert.match(Core.serializeCleanMarkdown(doc), /Roses are red,\\\nviolets \*blue\*\.\n\n> One\\\n> two/);

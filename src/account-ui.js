@@ -10,6 +10,7 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var Welcome = root.WriteOnWelcome;
   var Account = root.WriteOnAccount;
   var Sync = root.WriteOnSync;
   var ShelfSync = root.WriteOnShelfSync;
@@ -492,7 +493,7 @@
     }
 
     function untouchedWelcome(text) {
-      if (sync.welcome === null) sync.welcome = Core.serializeWorkingMarkdown(Core.createWelcomeDocument(), { omitImagePayloads: true });
+      if (sync.welcome === null) sync.welcome = Core.serializeWorkingMarkdown(Welcome.createWelcomeDocument(), { omitImagePayloads: true });
       return text === sync.welcome;
     }
 
