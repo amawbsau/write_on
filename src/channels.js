@@ -52,7 +52,7 @@
   }
 
   /** What the draft stores: the link only when it has one. */
-  function stored(meta) {
+  function metaFields(meta) {
     var link = linkOf(meta);
     return link ? { sibling: link } : {};
   }
@@ -244,7 +244,7 @@
     ORIGINAL: ORIGINAL,
     channelOf: channelOf,
     linkOf: linkOf,
-    stored: stored,
+    metaFields: metaFields,
     groupFor: groupFor,
     offered: offered,
     members: members,

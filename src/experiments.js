@@ -119,7 +119,7 @@
   }
 
   /** What the draft stores: the cards only when there are some. */
-  function stored(meta) {
+  function metaFields(meta) {
     var cards = list(isRecord(meta) ? meta.experiments : null);
     return cards.length ? { experiments: cards } : {};
   }
@@ -138,7 +138,7 @@
     untested: untested,
     untestedLabel: untestedLabel,
     questions: questions,
-    stored: stored
+    metaFields: metaFields
   };
 
   root.WriteOnExperiments = WriteOnExperiments;

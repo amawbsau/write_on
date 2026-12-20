@@ -78,7 +78,7 @@
   }
 
   /** What the draft stores of it: the kind only when it has one. */
-  function stored(meta) {
+  function metaFields(meta) {
     var id = kindOf(meta);
     return id ? { pieceKind: id } : {};
   }
@@ -156,7 +156,7 @@
     KINDS: KINDS.map(function (k) { return { id: k.id, label: k.label }; }),
     FIELDS: ALL_FIELDS,
     kindOf: kindOf,
-    stored: stored,
+    metaFields: metaFields,
     describe: describe,
     showsField: showsField,
     fieldLabel: fieldLabel,

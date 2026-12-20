@@ -105,7 +105,7 @@
    * What the draft stores of this: the brief only when it says something, and the switch only
    * when it is on. A draft without either keeps neither key.
    */
-  function stored(meta) {
+  function metaFields(meta) {
     var m = isRecord(meta) ? meta : {};
     var out = {};
     if (!isEmpty(m.brief)) out.brief = normalize(m.brief);
@@ -145,7 +145,7 @@
     audienceLabel: audienceLabel,
     awarenessLabel: awarenessLabel,
     checksOn: checksOn,
-    stored: stored,
+    metaFields: metaFields,
     forChecks: forChecks,
     summary: summary
   };

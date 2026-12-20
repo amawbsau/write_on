@@ -34,9 +34,9 @@ test('the link is read only when whole; a broken channel is the original', funct
 });
 
 test('what is stored: the link only when there is one', function () {
-  assert.deepEqual(Channels.stored({}), {});
-  assert.deepEqual(Channels.stored(undefined), {});
-  assert.deepEqual(Channels.stored({ sibling: { group: 'g-a', channel: 'email' } }), { sibling: { group: 'g-a', channel: 'email' } });
+  assert.deepEqual(Channels.metaFields({}), {});
+  assert.deepEqual(Channels.metaFields(undefined), {});
+  assert.deepEqual(Channels.metaFields({ sibling: { group: 'g-a', channel: 'email' } }), { sibling: { group: 'g-a', channel: 'email' } });
 });
 
 test('a new sibling joins the draft’s group, or one named after the draft', function () {

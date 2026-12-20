@@ -82,8 +82,8 @@ test('questions a card asks, and never wording for it', function () {
 });
 
 test('what the draft stores: the cards only when there are some', function () {
-  assert.deepEqual(Experiments.stored({}), {});
-  assert.deepEqual(Experiments.stored({ experiments: [{ belief: '' }] }), {});
-  assert.deepEqual(Experiments.stored(null), {});
-  assert.deepEqual(Experiments.stored({ experiments: [CARD] }), { experiments: [CARD] });
+  assert.deepEqual(Experiments.metaFields({}), {});
+  assert.deepEqual(Experiments.metaFields({ experiments: [{ belief: '' }] }), {});
+  assert.deepEqual(Experiments.metaFields(null), {});
+  assert.deepEqual(Experiments.metaFields({ experiments: [CARD] }), { experiments: [CARD] });
 });

@@ -66,7 +66,7 @@
   }
 
   /** What the draft stores: the named rows only when there are some. */
-  function stored(meta) {
+  function metaFields(meta) {
     var list = named(isRecord(meta) ? meta.readers : null);
     return list.length ? { readers: list } : {};
   }
@@ -123,7 +123,7 @@
     rows: rows,
     named: named,
     change: change,
-    stored: stored,
+    metaFields: metaFields,
     unaddressed: unaddressed,
     missedText: missedText,
     personaLabel: personaLabel,

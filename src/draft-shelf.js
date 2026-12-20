@@ -115,8 +115,8 @@
     return first ? first.id : null;
   }
 
-  /** The two fields, for a Source round trip that rebuilds meta. */
-  function stored(meta) {
+  /** The two fields, as the draft keeps them (its metaFields: kept through Source, ADR 0035). */
+  function metaFields(meta) {
     var m = meta || {};
     var out = {};
     if (m.finished === true) out.finished = true;
@@ -167,7 +167,7 @@
     daysLeft: daysLeft,
     goneIn: goneIn,
     fallback: fallback,
-    stored: stored,
+    metaFields: metaFields,
     isUntitled: isUntitled,
     title: title,
     windowTitle: windowTitle,

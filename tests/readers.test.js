@@ -42,10 +42,10 @@ test('a row is changed by its role and field', function () {
 });
 
 test('what the draft stores: the rows that name someone or something, only when there are some', function () {
-  assert.deepEqual(Readers.stored({}), {});
-  assert.deepEqual(Readers.stored(null), {});
-  assert.deepEqual(Readers.stored({ readers: [{ role: 'signs', who: ' ', cares: '' }] }), {});
-  assert.deepEqual(Readers.stored({ readers: [LIST[3], LIST[0]] }), { readers: [LIST[0], LIST[3]] });
+  assert.deepEqual(Readers.metaFields({}), {});
+  assert.deepEqual(Readers.metaFields(null), {});
+  assert.deepEqual(Readers.metaFields({ readers: [{ role: 'signs', who: ' ', cares: '' }] }), {});
+  assert.deepEqual(Readers.metaFields({ readers: [LIST[3], LIST[0]] }), { readers: [LIST[0], LIST[3]] });
 });
 
 test('the check: who the draft says nothing to', function () {

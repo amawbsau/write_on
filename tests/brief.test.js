@@ -62,9 +62,9 @@ test('who the brief is for, by label or the author’s own words', function () {
 });
 
 test('what is stored: the brief when it says something, and the switch only when on', function () {
-  assert.deepEqual(Brief.stored({}), {});
-  assert.deepEqual(Brief.stored({ brief: { audience: 'nope' }, clearWriting: 'yes' }), {});
-  assert.deepEqual(Brief.stored({ brief: { oneThing: ' Warm rooms ' }, clearWriting: true }), {
+  assert.deepEqual(Brief.metaFields({}), {});
+  assert.deepEqual(Brief.metaFields({ brief: { audience: 'nope' }, clearWriting: 'yes' }), {});
+  assert.deepEqual(Brief.metaFields({ brief: { oneThing: ' Warm rooms ' }, clearWriting: true }), {
     brief: { audience: '', audienceOwn: '', awareness: '', problem: '', oneThing: 'Warm rooms', proof: '', callToAction: '', tone: '' },
     clearWriting: true
   });
