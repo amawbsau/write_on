@@ -21,3 +21,7 @@ A draft is stored whole in `writeon_docs_v1` (with the IndexedDB recovery copy, 
 - An older copy of the app on another device ignores the tags and keeps the field when it saves (it sends `meta` as it has it). An older copy opening an exported `.md` with tags shows the front matter as a rule and a paragraph, as it would any file's front matter.
 - Renaming a tag isn't offered yet: delete it and add the new name on each draft. It can come later as one step.
 - Tested by `tests/tags.test.js` (the rules and the front matter round trip), `tests/sync.test.js` (tags travel), `tests/tags.e2e.test.js` (the row and the page, the chips with the search, Undo, Finished, export and import, the backup, Source) and `tests/tags.journey.test.js` (Chromium: across a reload, suggestions, 44 px targets on a phone).
+
+## Amendment, 20 December 2026: Copy Clean Markdown stays body-only
+
+The owner decided (PR #192, design review item 9) that **Copy Clean Markdown carries no front matter**: a copy is for pasting as prose into another editor or an email, not a file. Export, Share and Backup keep the `tags:` block (§6).

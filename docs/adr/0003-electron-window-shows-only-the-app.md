@@ -14,3 +14,13 @@ The preload script gives the page `window.electronAPI`, which can open and save 
 
 - Links that used to open in an Electron window open in the default browser.
 - `tests/architecture.test.js` keeps the handlers and the isolation settings in place; `tests/electron.journey.test.js` checks the behaviour in Electron.
+
+## Amendment, 20 December 2026: what main fetches and writes (design review items 4 and 5; owner decision on PR #192)
+
+A compromised page could ask the main process to fetch any URL (`writeon:aiRequest`, `writeon:httpRequest`) and to write any path (`writeon:saveFile`). `electron/ipc-guard.js` (pure, gated, `tests/ipc-guard.test.js`) now decides:
+
+1. **A request goes only to `https:`**; `http:` only to `localhost`, `127.0.0.1` and `[::1]` (Ollama). Other schemes, URLs with a name or password, and link-local or metadata addresses (169.254.0.0/16, `fe80::`, `metadata.google.internal`) are refused with `{ ok: false, status: 0, text: <reason> }`. Hosts stay free, because Azure resources, Ghost sites and Ollama are the writer's choice.
+2. **`redirect: 'manual'`**: a redirect is handed back to the page as its 3xx reply, never followed to a host nobody checked.
+3. **`saveFile` writes without a dialog only to a path an open or save dialog returned this session, ending in `.md`**; any other `filePath` shows the Save dialog. A path kept in a draft from an earlier session therefore asks once.
+
+Consequence: an Ollama server on another machine over plain `http` is refused (use https or a tunnel to localhost).
