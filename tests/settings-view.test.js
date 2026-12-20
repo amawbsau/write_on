@@ -81,3 +81,69 @@ test('scrollToShow brings a tab into a sideways row, and leaves one already in v
   assert.equal(View.scrollToShow(200, 300, 100, 80), 100 - 24, 'before the left edge: its left edge in, with room');
   assert.equal(View.scrollToShow(200, 300, 10, 80), 0, 'never before the start');
 });
+
+// Stream #189, slice 4 (`themes`): the table says what each theme brings, and the rest of the app
+// reads it from here instead of naming theme ids.
+var IDS = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var PLAIN = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
+var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
+var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
+
+test('each theme says whether it is dark, and the page\'s scheme follows it', function () {
+  assert.deepEqual(View.THEMES.map(function (t) { return t.dark; }), [false, true, true, false, true]);
+  View.THEMES.forEach(function (t) {
+    assert.equal(t.dark, /^Dark, /.test(t.name), t.id + ': its name and its darkness agree');
+  });
+  assert.deepEqual(IDS.map(View.scheme), ['light', 'dark', 'dark', 'light', 'dark']);
+  assert.equal(View.scheme('system'), 'light', 'unresolved, as a theme no one knows');
+  assert.equal(View.scheme('nonsense'), 'light');
+});
+
+test('the stored theme ids are System and the five, in the order offered', function () {
+  assert.deepEqual(View.THEME_IDS, ['system'].concat(IDS));
+});
+
+test('each theme brings its font, size and marker', function () {
+  assert.deepEqual(View.THEMES.map(function (t) { return t.pairs; }), [PLAIN, PLAIN, MIDNIGHT, GWILYM, GWILYM]);
+  assert.deepEqual(View.pairsFor('system'), PLAIN, 'System is Warm or Dark paper, both plain');
+  assert.deepEqual(View.pairsFor(undefined), PLAIN);
+});
+
+test('changing theme brings the new pairing only when it differs from the old one', function () {
+  assert.equal(View.pairsOnChange('light', 'dark'), null, 'warm to dark paper keeps the writer\'s font');
+  assert.equal(View.pairsOnChange('gwilym-light', 'gwilym-dark'), null);
+  assert.equal(View.pairsOnChange('system', 'light'), null);
+  assert.equal(View.pairsOnChange('dark', 'system'), null);
+  assert.deepEqual(View.pairsOnChange('light', 'gwilym-light'), GWILYM);
+  assert.deepEqual(View.pairsOnChange('system', 'gwilym-dark'), GWILYM);
+  assert.deepEqual(View.pairsOnChange('gwilym-dark', 'jason-midnight'), MIDNIGHT);
+  assert.deepEqual(View.pairsOnChange('jason-midnight', 'gwilym-light'), GWILYM);
+  assert.deepEqual(View.pairsOnChange('jason-midnight', 'dark'), PLAIN);
+  assert.deepEqual(View.pairsOnChange('gwilym-light', 'system'), PLAIN);
+  assert.deepEqual(View.pairsOnChange(undefined, 'jason-midnight'), MIDNIGHT);
+  var given = View.pairsOnChange('light', 'gwilym-light');
+  given.font = 'changed';
+  assert.equal(View.pairsFor('gwilym-light').font, 'alegreya', 'what it gives is a copy');
+});
+
+test('each theme names the view it starts in: Midnight blue plain, the others everything', function () {
+  assert.deepEqual(View.THEMES.map(function (t) { return t.firstView; }), ['review', 'review', 'write', 'review', 'review']);
+  assert.equal(View.firstView('jason-midnight'), 'write');
+  assert.equal(View.firstView('gwilym-dark'), 'review');
+  assert.equal(View.firstView('system'), null);
+});
+
+test('the browser\'s colour for each theme is its paper, Warm paper\'s for any other', function () {
+  assert.deepEqual(IDS.map(View.browserColour), ['#faf8f5', '#161513', '#070a1e', '#fffff8', '#161614']);
+  assert.equal(View.browserColour('system'), '#faf8f5');
+  assert.equal(View.browserColour('nonsense'), '#faf8f5');
+});
+
+test('only Midnight blue opens the Lab as a menu, previews a take as typed and shortens on a phone', function () {
+  ['labAsMenu', 'previewWhileTyping', 'compactOnPhone'].forEach(function (flag) {
+    assert.deepEqual(IDS.filter(function (id) { return View.themeHas(id, flag); }), ['jason-midnight'], flag);
+    assert.equal(View.themeHas('system', flag), false);
+    assert.equal(View.themeHas('nonsense', flag), false);
+  });
+  assert.equal(View.themeHas('jason-midnight', 'name'), false, 'only a flag set true counts');
+});

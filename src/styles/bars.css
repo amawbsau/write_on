@@ -403,7 +403,7 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-filler: #6f8a1f;
 }
 
-html:is([data-theme="dark"], [data-theme="gwilym-dark"], [data-theme="jason-midnight"]) {
+html[data-scheme="dark"] {
   --wo-lens-lab: #e26b5b;
   --wo-lens-style: #6fa3dc;
   --wo-lens-echo: #b98ad8;
