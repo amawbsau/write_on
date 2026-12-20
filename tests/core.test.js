@@ -130,7 +130,7 @@ test('Lab diagnostics & offline trim engine spot bloat and apply ghosted cuts', 
   assert.ok(report.counts.veryLongSentences >= 1);
   assert.ok(report.counts.filler >= 3);
   assert.ok(report.counts.passive >= 1);
-  assert.ok(report.counts.echo >= 1);
+  assert.ok(report.counts.repeatedWords >= 1);
 
   [10, 20, 30, 50].forEach(function (pct) {
     var trims = Core.proposeOfflineTrims(doc, pct);
@@ -610,8 +610,11 @@ test('the Lab’s article check and Guides.needsIndefiniteAn use the same rule a
   assert.equal(Guides.needsIndefiniteAn('X-ray'), true);
   assert.equal(Guides.needsIndefiniteAn('**hour**'), true);
   assert.equal(Guides.needsIndefiniteAn(''), false);
-  assert.equal(Guides.getArticleReplacement('A', 'URL'), 'A');
-  assert.equal(Guides.getArticleReplacement('a', 'heir'), 'an');
+  function articleFixes(text) {
+    var doc = Core.createDocument({ title: 't', blocks: [Core.createBlock('p', [text])] });
+    return Core.analyzeLab(doc, ['grammar']).findings.map(function (f) { return f.match + ' → ' + f.replacement; });
+  }
+  assert.deepEqual(articleFixes('A URL, a heir, An user and A B.'), ['a heir → an heir', 'An user → A user']);
 });
 
 test('All 7 Style Guides, Lab Guide 6 lenses, and privacy-safe AI Style Review', async function () {

@@ -2,7 +2,7 @@
  * Write_On Style Guides & Editorial Craft Engine
  * Pure linguistic analyzers over the document model (src/core.js, which the page loads first):
  * - Phonetic a/an sync & sentence-start case adaptation
- * - The Lab Guide (6 inline lenses)
+ * - The Lab Guide's six lenses, views of the one Lab engine (Core.analyzeLab)
  * - 7 Style Guides (Orwell, The Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway)
  * - Optional BYOK AI Style Review (privacy-preserving: excludes ghosts & overflow)
  * - Craft Analyzers: Cadence & Breath Map, Spoken-Ear Script, Semantic Echo Radar,
@@ -15,6 +15,7 @@
   var Quotes = sibling('WriteOnQuotes', './quotes.js');
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
+  var Articles = sibling('WriteOnArticles', './articles.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -43,24 +44,9 @@
    * Phonetic Indefinite Article Engine (a <-> an) & Case Adaptation
    * ------------------------------------------------------------------------*/
 
-  /**
-   * The one a/an rule (src/articles.js, W13), looked up when first used: this file loads before
-   * it in the page.
-   */
-  function articles() {
-    return root.WriteOnArticles || (typeof require === 'function' ? require('./articles.js') : null);
-  }
-
   function needsIndefiniteAn(phrase) {
     var clean = plainText(String(phrase == null ? '' : phrase)).trim();
-    return clean !== '' && articles().articleFor(clean) === 'an';
-  }
-
-  function getArticleReplacement(origArticle, targetPhrase) {
-    var isCap = origArticle && origArticle[0] === 'A';
-    var wantAn = needsIndefiniteAn(targetPhrase);
-    if (wantAn) return isCap ? 'An' : 'an';
-    return isCap ? 'A' : 'a';
+    return clean !== '' && Articles.articleFor(clean) === 'an';
   }
 
   /** The words a token shows: a text's value, an alternative's showing take; a ghost shows none. */
@@ -88,7 +74,7 @@
       var tok = out[i];
       var wanted = typeof targetAltIndex !== 'number' || i === targetAltIndex;
       if (wanted && tok.kind === 'alt' && prev.kind === 'text') {
-        var next = articles().matchArticle(earlier + prev.value, shownTokenText(tok)).slice(earlier.length);
+        var next = Articles.matchArticle(earlier + prev.value, shownTokenText(tok)).slice(earlier.length);
         changed = changed || next !== prev.value;
         prev.value = next;
       }
@@ -127,60 +113,16 @@
   }
 
   /* --------------------------------------------------------------------------
-   * The Lab Guide (6 Inline Lenses matching Jason's video)
+   * The Lab Guide: its lenses are views of the one Lab engine (Core.analyzeLab, stream #187
+   * lab-engine), each marking the page with the kinds it names.
    * ------------------------------------------------------------------------*/
 
-  var LAB_GUIDE_LENSES = [
-    { id: 'grammar', label: 'Check grammar and typos' },
-    { id: 'weak', label: 'Mark the weakest sentences' },
-    { id: 'long', label: 'Mark sentences that run long' },
-    { id: 'convoluted', label: 'Mark convoluted sentences' },
-    { id: 'tone', label: "Mark words that don't fit the tone" },
-    { id: 'filler', label: 'Mark hedges and filler' }
-  ];
+  var LAB_GUIDE_LENSES = Core.LAB_LENSES;
 
-  var PASSIVE_VERBS_RE = /\b(am|is|are|was|were|be|been|being)\s+([a-z]+ed|written|made|built|done|seen|known|given|taken|shown|found|held|kept|left|meant|put|read|run|said|sent|set|spoken|spent|thought|told|understood|won|chosen|driven|eaten|fallen|forgotten|forgiven|frozen|gotten|hidden|ridden|risen|shaken|stolen|sworn|thrown|woken|worn)\b/gi;
-
-  var JARGON_TONE_WORDS = [
-    { word: 'utilization', alt: 'use' },
-    { word: 'operationalize', alt: 'run' },
-    { word: 'synergy', alt: 'fit' },
-    { word: 'synergistic', alt: 'joint' },
-    { word: 'aforementioned', alt: 'earlier' },
-    { word: 'heretofore', alt: 'until now' },
-    { word: 'paradigmatic', alt: 'classic' },
-    { word: 'stakeholders', alt: 'readers' },
-    { word: 'deliverables', alt: 'results' },
-    { word: 'actionable', alt: 'practical' },
-    { word: 'incentivize', alt: 'encourage' },
-    { word: 'facilitate', alt: 'help' },
-    { word: 'ameliorate', alt: 'improve' }
-  ];
-
-  var LAB_FILLER_LIST = [
-    'it is important to note that',
-    'at the end of the day',
-    'for all intents and purposes',
-    'in order to',
-    'needless to say',
-    'as a matter of fact',
-    'to be honest',
-    'in my opinion',
-    'kind of',
-    'sort of',
-    'really',
-    'very',
-    'actually',
-    'basically',
-    'literally',
-    'simply',
-    'quite',
-    'somewhat',
-    'perhaps',
-    'arguably',
-    'essentially',
-    'virtually'
-  ];
+  var LENS_OF_KIND = {};
+  LAB_GUIDE_LENSES.forEach(function (lens) {
+    lens.kinds.forEach(function (kind) { LENS_OF_KIND[kind] = lens.id; });
+  });
 
   function getDocActiveBlocks(doc) {
     if (!doc || !Array.isArray(doc.blocks)) return [];
@@ -195,180 +137,21 @@
     return out;
   }
 
-  function avgWordLenOfDoc(activeBlocks) {
-    var totalChars = 0;
-    var totalWords = 0;
-    for (var i = 0; i < activeBlocks.length; i += 1) {
-      var words = activeBlocks[i].plain.match(/[A-Za-z]{2,}/g) || [];
-      for (var w = 0; w < words.length; w += 1) {
-        totalChars += words[w].length;
-        totalWords += 1;
-      }
-    }
-    return totalWords ? totalChars / totalWords : 5;
-  }
-
+  /**
+   * The Lab guide's marks with the lenses named on: each of the engine's findings as
+   * { id, lensId, blockId, phrase, replacement, severity, message }, and a count for each lens.
+   */
   function analyzeLabGuideLenses(doc, enabledLenses) {
-    var active = {};
-    (enabledLenses || []).forEach(function (id) {
-      active[id] = true;
+    var countsByLens = {};
+    LAB_GUIDE_LENSES.forEach(function (lens) { countsByLens[lens.id] = 0; });
+    var findings = Core.analyzeLab(doc, enabledLenses || []).findings.map(function (f) {
+      var lensId = LENS_OF_KIND[f.kind];
+      countsByLens[lensId] += 1;
+      return {
+        id: f.id, lensId: lensId, blockId: f.blockId, phrase: f.match, replacement: f.replacement || '',
+        severity: f.severity, message: f.message
+      };
     });
-    var blocks = getDocActiveBlocks(doc);
-    var docAvgLen = avgWordLenOfDoc(blocks);
-    var findings = [];
-    var countsByLens = { grammar: 0, weak: 0, long: 0, convoluted: 0, tone: 0, filler: 0 };
-
-    blocks.forEach(function (b) {
-      var plain = b.plain;
-      var sents = Words.splitSentences(plain);
-
-      if (active.grammar) {
-        unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
-          var dm = hit.groups;
-          countsByLens.grammar += 1;
-          findings.push({
-            id: nextId('lg'),
-            lensId: 'grammar',
-            blockId: b.id,
-            phrase: dm[0],
-            replacement: dm[1],
-            severity: 'warn',
-            message: 'Repeated word "' + dm[0] + '".'
-          });
-        });
-        var artRe = /\b(a|an|A|An)\s+([A-Za-z0-9][A-Za-z0-9'-]*)/g;
-        var am;
-        while ((am = artRe.exec(plain)) !== null) {
-          if (am[1] === 'A' && am[2].length === 1) continue;
-          var want = getArticleReplacement(am[1], am[2]);
-          if (want !== am[1]) {
-            countsByLens.grammar += 1;
-            findings.push({
-              id: nextId('lg'),
-              lensId: 'grammar',
-              blockId: b.id,
-              phrase: am[0],
-              replacement: want + ' ' + am[2],
-              severity: 'warn',
-              message: 'Article check: prefer "' + want + ' ' + am[2] + '".'
-            });
-          }
-        }
-        var spPunctRe = /[A-Za-z0-9]\s+([,.;!?])(?=\s|$)/g;
-        var pm;
-        while ((pm = spPunctRe.exec(plain)) !== null) {
-          countsByLens.grammar += 1;
-          findings.push({
-            id: nextId('lg'),
-            lensId: 'grammar',
-            blockId: b.id,
-            phrase: pm[0],
-            replacement: pm[0].charAt(0) + pm[1],
-            severity: 'info',
-            message: 'Stray space before "' + pm[1] + '".'
-          });
-        }
-      }
-
-      if (active.weak) {
-        sents.forEach(function (sent) {
-          PASSIVE_VERBS_RE.lastIndex = 0;
-          var hasPassive = PASSIVE_VERBS_RE.test(sent);
-          var hasExpletive = /^(?:There\s+(?:is|are|was|were)|It\s+(?:is|was)\s+(?:important|clear|obvious|worth|true))\b/i.test(sent);
-          if (hasPassive || hasExpletive) {
-            countsByLens.weak += 1;
-            findings.push({
-              id: nextId('lg'),
-              lensId: 'weak',
-              blockId: b.id,
-              phrase: sent,
-              replacement: '',
-              severity: 'info',
-              message: hasExpletive
-                ? 'Weak expletive opener ("There is / It is") — lead with the real actor.'
-                : 'Weak passive sentence — test rewriting around an active subject.'
-            });
-          }
-        });
-      }
-
-      if (active.long) {
-        sents.forEach(function (sent) {
-          var wc = Words.countWords(sent);
-          if (wc >= 25) {
-            countsByLens.long += 1;
-            findings.push({
-              id: nextId('lg'),
-              lensId: 'long',
-              blockId: b.id,
-              phrase: sent,
-              replacement: '',
-              severity: wc >= 35 ? 'high' : 'warn',
-              message: 'Long sentence (' + wc + ' words) — test splitting into two breaths.'
-            });
-          }
-        });
-      }
-
-      if (active.convoluted) {
-        sents.forEach(function (sent) {
-          var wc = Words.countWords(sent);
-          var breaks = (sent.match(/[,;:]|\([^)]+\)|--|\u2014/g) || []).length;
-          var subord = (sent.match(/\b(?:which|although|whereas|because|however|nevertheless|furthermore|moreover)\b/gi) || []).length;
-          if (wc >= 18 && (breaks >= 3 || (subord >= 2 && docAvgLen >= 4.4))) {
-            countsByLens.convoluted += 1;
-            findings.push({
-              id: nextId('lg'),
-              lensId: 'convoluted',
-              blockId: b.id,
-              phrase: sent,
-              replacement: '',
-              severity: 'warn',
-              message: 'Convoluted clause chain (' + breaks + ' pauses / nested clauses) — untangle the core claim.'
-            });
-          }
-        });
-      }
-
-      if (active.tone) {
-        JARGON_TONE_WORDS.forEach(function (entry) {
-          unquotedMatches(Phrase.wordPattern(entry.word, { flags: 'giu' }), plain).forEach(function (hit) {
-            var tm = hit.groups;
-            if (docAvgLen < 6.0) {
-              countsByLens.tone += 1;
-              findings.push({
-                id: nextId('lg'),
-                lensId: 'tone',
-                blockId: b.id,
-                phrase: tm[0],
-                replacement: entry.alt,
-                severity: 'info',
-                message: 'Over-formal word "' + tm[0] + '" breaks plain voice — try "' + entry.alt + '".'
-              });
-            }
-          });
-        });
-      }
-
-      if (active.filler) {
-        LAB_FILLER_LIST.forEach(function (fp) {
-          unquotedMatches(Phrase.wordPattern(fp, { flags: 'giu' }), plain).forEach(function (hit) {
-            var fm = hit.groups;
-            countsByLens.filler += 1;
-            findings.push({
-              id: nextId('lg'),
-              lensId: 'filler',
-              blockId: b.id,
-              phrase: fm[0],
-              replacement: '',
-              severity: 'info',
-              message: 'Hedge / filler "' + fm[0] + '" — test ghosting it out.'
-            });
-          });
-        });
-      }
-    });
-
     return { findings: findings, countsByLens: countsByLens };
   }
 
@@ -648,7 +431,7 @@
     getDocActiveBlocks(doc).forEach(function (b) {
       var block = Object.assign({}, b, {
         sentences: Words.splitSentences(b.plain),
-        passives: unquotedMatches(PASSIVE_VERBS_RE, b.plain).map(function (hit) { return hit.text; })
+        passives: unquotedMatches(Core.PASSIVE_RE, b.plain).map(function (hit) { return hit.text; })
       });
       tally.passive += block.passives.length;
       guides.forEach(function (guide) {
@@ -1010,7 +793,6 @@
     STYLE_GUIDES: STYLE_GUIDES,
     getStyleGuideById: getStyleGuideById,
     needsIndefiniteAn: needsIndefiniteAn,
-    getArticleReplacement: getArticleReplacement,
     syncArticlesInTokens: syncArticlesInTokens,
     adaptOptionCaseForContext: adaptOptionCaseForContext,
     analyzeLabGuideLenses: analyzeLabGuideLenses,

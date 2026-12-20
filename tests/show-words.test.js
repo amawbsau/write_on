@@ -11,7 +11,7 @@ test('only findings about repeated words name words to mark', function () {
   assert.deepEqual(ShowWords.wordsFor({ kind: 'opener', matches: ['You'] }), { words: ['You'], opener: true, doubled: false });
   assert.deepEqual(ShowWords.wordsFor({ kind: 'usedOften', matches: ['in fact'] }), { words: ['in fact'], opener: false, doubled: false });
   assert.deepEqual(ShowWords.wordsFor({ kind: 'nearEcho', matches: ['tide', ' boats ', 'tide', ''] }), { words: ['tide', 'boats'], opener: false, doubled: false });
-  assert.deepEqual(ShowWords.wordsFor({ kind: 'echo', matches: ['the the'] }), { words: ['the the'], opener: false, doubled: true });
+  assert.deepEqual(ShowWords.wordsFor({ kind: 'repeatedWord', matches: ['the the'] }), { words: ['the the'], opener: false, doubled: true });
   assert.deepEqual(ShowWords.wordsFor({ kind: 'opener', match: 'You' }), { words: ['You'], opener: true, doubled: false }, 'a finding before it is shown');
   assert.equal(ShowWords.wordsFor({ kind: 'claim', matches: ['the best'] }), null);
   assert.equal(ShowWords.wordsFor({ kind: 'opener', matches: ['  '] }), null);
