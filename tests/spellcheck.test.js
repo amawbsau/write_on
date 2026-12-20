@@ -59,3 +59,18 @@ test("a possessive of a known word is known, and of an unknown one is not", func
   assert.equal(Spell.isKnownWord("house's"), true);
   assert.equal(Spell.isKnownWord("qzxv's"), false);
 });
+
+test('matchCase is words.js\u2019s: they differ only where the old copies disagreed', function () {
+  var Words = require('../src/words.js');
+  ['WROD', 'Wrod', 'wrod', 'A.', '123', '\u00C9COLE', 'I\u2019M', ''].forEach(function (w) {
+    assert.equal(Spell.matchCase(w, 'word'), Words.matchCase(w, 'word'), w);
+  });
+  // Where the two copies differed, the one rule is the reader's: letters decide, in any script.
+  assert.equal(Words.matchCase('A.', 'one'), 'One', 'one capital among marks is a capital, not shouting');
+  assert.equal(Words.matchCase('123', 'one'), 'one', 'digits carry no case');
+  assert.equal(Words.matchCase('\u00C9COLE', 'school'), 'SCHOOL', 'all capitals in a Latin-extended script shout');
+  assert.equal(Words.matchCase('\u00C9cole', 'school'), 'School', 'a capital \u00C9 is a capital');
+  assert.equal(Words.matchCase('I\u2019M', 'we are'), 'WE ARE');
+  assert.equal(Words.matchCase('', 'x'), 'x');
+  assert.equal(Words.matchCase('x', ''), '');
+});

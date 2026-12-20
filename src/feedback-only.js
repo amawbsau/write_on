@@ -11,6 +11,8 @@
 (function (root) {
   'use strict';
 
+  var Words = root.WriteOnWords || (typeof require === 'function' ? require('./words.js') : null);
+
   function isOn(settings) {
     return Boolean(settings) && settings.aiFeedbackOnly === true;
   }
@@ -20,7 +22,7 @@
   }
 
   function words(text) {
-    return String(text || '').split(/\s+/).filter(Boolean).length;
+    return Words.countWords(text);
   }
 
   /** The settings `??` asks with: while it is on, no provider, so only the offline rules answer. */

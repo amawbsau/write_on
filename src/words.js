@@ -78,7 +78,10 @@
   /** The replacement in the case of the source: all capitals, a capital first, or as it is. */
   function matchCase(source, replacement) {
     if (!source) return replacement;
-    if (source === source.toUpperCase() && source.length > 1) return replacement.toUpperCase();
+    var letters = source.replace(/[^\p{L}]/gu, '');
+    if (letters.length > 1 && letters === letters.toUpperCase() && letters !== letters.toLowerCase()) {
+      return replacement.toUpperCase();
+    }
     if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
       return replacement.charAt(0).toUpperCase() + replacement.slice(1);
     }

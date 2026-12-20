@@ -106,3 +106,10 @@ test('a reader report never carries wording, whatever the setting: only the quot
   assert.equal(out.saying, 'Timber outlasts brick.');
   assert.deepEqual(JSON.parse(JSON.stringify(FeedbackOnly.report(null))), { saying: '', comments: [], dropped: 0 });
 });
+
+test('words saved by a dropped wording are counted as the editor counts words', function () {
+  var out = FeedbackOnly.styleReview({ source: 'openai', findings: [
+    { id: '1', kind: 'swap', action: 'alt', phrase: 'a \u2014 b', suggestion: 'c', message: 'm', wordsSaved: 0 }
+  ] }, ON);
+  assert.equal(out.findings[0].wordsSaved, 2);
+});

@@ -6,6 +6,8 @@
 (function () {
   'use strict';
 
+  var Words = globalThis.WriteOnWords || require('./words.js');
+
   var COMMON_TYPOS = {
     teh: ['the'],
     hte: ['the'],
@@ -437,18 +439,11 @@
       .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
   }
 
+  /** A suggestion in the case of the word it replaces (one rule, src/words.js). */
   function matchCase(original, suggestion) {
-    var orig = String(original || '');
     var sug = String(suggestion || '');
-    if (!orig || !sug) return sug;
-    var lettersOnly = orig.replace(/[^A-Za-z]/g, '');
-    if (lettersOnly.length >= 2 && lettersOnly === lettersOnly.toUpperCase()) {
-      return sug.toUpperCase();
-    }
-    if (/^[A-Z]/.test(orig) && /^[a-z]/.test(sug)) {
-      return sug.charAt(0).toUpperCase() + sug.slice(1);
-    }
-    return sug;
+    if (!original || !sug) return sug;
+    return Words.matchCase(String(original), sug);
   }
 
   function hasBaseOrStem(low) {

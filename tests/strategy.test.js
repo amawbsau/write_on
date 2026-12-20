@@ -100,3 +100,9 @@ test('a word’s stem: its first five letters, none for short or common words', 
   assert.equal(Strategy.stem('their'), '');
   assert.equal(Strategy.stem('club'), 'club');
 });
+
+test('the forty-word floor counts words as the editor does: dashes and Markdown marks are not words', function () {
+  var thirtyEight = new Array(39).join('word ').trim();
+  assert.deepEqual(Strategy.check([p('a', thirtyEight + ' \u2014 \u2014 \u2014 **')]), []);
+  assert.equal(Strategy.check([p('a', thirtyEight + ' more words')]).length, 1);
+});

@@ -17,6 +17,7 @@
 (function (root) {
   'use strict';
 
+  var Words = root.WriteOnWords || (typeof require === 'function' ? require('./words.js') : null);
   var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
 
   var MAX_TEXT = 400;
@@ -197,7 +198,7 @@
   }
 
   function wordCount(text) {
-    return (text.match(/\S+/g) || []).length;
+    return Words.countWords(Words.plainText(text));
   }
 
   function drift(paragraphs, c) {
