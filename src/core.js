@@ -15,6 +15,7 @@
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
+  var Words = sibling('WriteOnWords', './words.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -1098,24 +1099,12 @@
     return cleanMarkdownOf(resolveCleanBlocks(doc, { keepNotes: true }));
   }
 
+  /** The words in a line of Markdown, as a reader sees them (src/words.js). */
   function countWords(text) {
-    var plain = stripMarkdownFormatting(text || '').trim();
-    if (!plain) return 0;
-    var words = plain.match(/[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g);
-    return words ? words.length : 0;
+    return Words.countWords(stripMarkdownFormatting(text || ''));
   }
 
-  function splitSentences(plainText) {
-    var cleaned = String(plainText || '').trim();
-    if (!cleaned) return [];
-    // Split on terminal punctuation followed by whitespace or end
-    var parts = cleaned.split(/(?<=[.!?])\s+(?=[A-Z0-9"'\u201C\u2018(])|(?<=[.!?])$/);
-    return parts
-      .map(function (s) {
-        return s.trim();
-      })
-      .filter(Boolean);
-  }
+  var splitSentences = Words.splitSentences;
 
   function computeDocumentStats(doc) {
     var cleanBlocks = resolveCleanBlocks(doc);
@@ -1153,7 +1142,7 @@
       }
     }
 
-    var readingTimeMinutes = activeWords === 0 ? 0 : Math.max(1, Math.ceil(activeWords / 225));
+    var readingTimeMinutes = Words.readingMinutes(activeWords);
     var overflowCount = doc && Array.isArray(doc.overflow) ? doc.overflow.length : 0;
 
     return {
@@ -2459,14 +2448,7 @@
     ending: ['close', 'finish', 'sign-off']
   };
 
-  function matchCase(source, replacement) {
-    if (!source) return replacement;
-    if (source === source.toUpperCase() && source.length > 1) return replacement.toUpperCase();
-    if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
-      return replacement.charAt(0).toUpperCase() + replacement.slice(1);
-    }
-    return replacement;
-  }
+  var matchCase = Words.matchCase;
 
   function unwrapTrivialAltDecorator(raw) {
     var s = stripMarkdownFormatting(String(raw || '')).trim();

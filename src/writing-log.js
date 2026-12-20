@@ -11,9 +11,9 @@
 (function (root) {
   'use strict';
 
+  // A word, as the word count has it (src/words.js).
+  var Words = root.WriteOnWords || require('./words.js');
   var DAY = /^\d{4}-\d{2}-\d{2}$/;
-  // A word, as the word count has it (Core.countWords): letters, digits and apostrophes, joined by hyphens.
-  var WORD = /[A-Za-z0-9À-ɏ'\u2019]+(?:[-_][A-Za-z0-9À-ɏ'\u2019]+)*/g;
   var MAX_GOAL = 100000;
   var CONFETTI_MS = 2400;
   var CONFETTI_TONES = 4;
@@ -31,7 +31,7 @@
   /** How many times each word appears in a text, case aside. */
   function tally(text) {
     var counts = {};
-    (String(text).toLowerCase().match(WORD) || []).forEach(function (w) {
+    Words.wordsIn(String(text).toLowerCase()).forEach(function (w) {
       counts[w] = (counts[w] || 0) + 1;
     });
     return counts;
