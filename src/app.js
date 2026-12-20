@@ -60,9 +60,7 @@
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
-  var Milestones = globalThis.WriteOnMilestones;
   var LogSync = globalThis.WriteOnLogSync;
-  var LeftOff = globalThis.WriteOnLeftOff;
   var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
   var Starter = globalThis.WriteOnStarter;
@@ -266,8 +264,11 @@
     // The writing log: this device's, read and written again; and the one shown, with other devices' added.
     log: { load: loadWritingLog, save: saveWritingLog, shown: shownLog },
     noteDraftEdit: noteDraftEdit,
-    draftTitle: draftTitle,
-    setChainOptions: setChainOptions
+    setChainOptions: setChainOptions,
+    // The caret helpers the page's other places use too, and where each draft's place is kept.
+    caretOffsetIn: caretOffsetIn,
+    placeCaretAt: placeCaretAt,
+    placeKey: STORAGE_PLACE_KEY
   };
 
   /* --------------------------------------------------------------------------
@@ -657,7 +658,7 @@
           // the recovery copy stays the only full copy; the next save reports it
         }
         renderPageBlocks();
-        openWhereLeftOff();
+        keepWriting.openWhereLeftOff();
         showToast('Your last words are here.');
         return 'recovery';
       }
@@ -701,130 +702,10 @@
     state.writingLog = next;
     if (state.settings.goalConfetti && WritingLog.dueCelebration(shownLog(next), state.settings.dailyGoal, now)) {
       state.writingLog = WritingLog.celebrate(next, now);
-      showConfetti();
+      keepWriting.showConfetti();
     }
     saveWritingLog();
-    renderGoalBar();
-  }
-
-  /** The 2 px bar across the top of the page: today's words against the goal, shown only with a goal and the bar on. */
-  function renderGoalBar() {
-    var bar = el('goalBar');
-    if (!bar) return;
-    var goal = state.settings.dailyGoal;
-    var shown = goal > 0 && state.settings.goalBar;
-    bar.classList.toggle('wo-hidden', !shown);
-    if (!shown) return;
-    var words = WritingLog.wordsOn(shownLog(), new Date());
-    var shownWords = Math.min(words, goal);
-    bar.setAttribute('aria-valuemax', String(goal));
-    bar.setAttribute('aria-valuenow', String(shownWords));
-    bar.setAttribute('aria-valuetext', words + ' of ' + goal + ' words today');
-    bar.title = 'Today: ' + words + ' of ' + goal + ' words';
-    el('goalBarFill').style.width = (WritingLog.progress(words, goal) * 100) + '%';
-  }
-
-  function prefersReducedMotion() {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  /** A short shower of confetti over the page, in the theme's colours; none when the system asks for less motion. */
-  function showConfetti() {
-    if (prefersReducedMotion()) return;
-    var old = el('goalConfetti');
-    if (old) old.remove();
-    var shower = document.createElement('div');
-    shower.id = 'goalConfetti';
-    shower.className = 'wo-confetti';
-    shower.setAttribute('aria-hidden', 'true');
-    WritingLog.confettiPieces(48, Math.random).forEach(function (p) {
-      var piece = document.createElement('span');
-      piece.className = 'wo-confetti-piece wo-confetti-tone-' + p.tone;
-      piece.style.left = p.left + '%';
-      piece.style.animationDelay = p.delay + 'ms';
-      piece.style.animationDuration = p.duration + 'ms';
-      piece.style.setProperty('--wo-drift', p.drift + 'px');
-      piece.style.setProperty('--wo-spin', p.spin + 'turn');
-      shower.appendChild(piece);
-    });
-    document.body.appendChild(shower);
-    setTimeout(function () { shower.remove(); }, WritingLog.CONFETTI_MS + 200);
-  }
-
-  // The Keep-writing place (src/keep-writing-ui.js): the chain calendar, sprints and the nudge.
-  var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
-
-  // Milestones and the weekly recap (slice K4).
-
-  /** A draft's title, for a milestone or the recap; '' for a draft no longer here. */
-  function draftTitle(docId) {
-    for (var i = 0; i < state.docs.length; i += 1) {
-      if (state.docs[i].id === docId) return Shelf.title(state.docs[i].title);
-    }
-    return '';
-  }
-
-  /** On the first open of a week, one recap card of last week, with the recap on and a week to show. */
-  function maybeShowRecap() {
-    if (!state.settings.weeklyRecap) return;
-    var now = new Date();
-    loadWritingLog(); // another window may have shown it since
-    if (!Milestones.recapDue(shownLog(), now)) return;
-    var recap = Milestones.recap(shownLog(), now);
-    if (!recap) return;
-    state.writingLog = WritingLog.recapShown(state.writingLog, now);
-    saveWritingLog();
-    el('recapWeek').textContent = Milestones.weekTitle(recap);
-    el('recapLines').replaceChildren.apply(el('recapLines'), Milestones.recapLines(recap, draftTitle).map(function (line) {
-      var li = document.createElement('li');
-      li.textContent = line;
-      return li;
-    }));
-    el('recapCard').classList.remove('wo-hidden');
-  }
-
-  function dismissRecap() {
-    var card = el('recapCard');
-    var hadFocus = card.contains(document.activeElement);
-    card.classList.add('wo-hidden');
-    if (hadFocus && el('pageView')) el('pageView').focus();
-  }
-
-  function bindMilestones() {
-    el('settingMilestones').addEventListener('change', function (e) {
-      state.settings.milestones = Boolean(e.target.checked);
-      saveSettings();
-    });
-    el('settingWeeklyRecap').addEventListener('change', function (e) {
-      state.settings.weeklyRecap = Boolean(e.target.checked);
-      saveSettings();
-    });
-    el('recapDismissBtn').addEventListener('click', dismissRecap);
-    el('recapCard').addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      dismissRecap();
-    });
-  }
-
-  // Where you left off (slice K5): the caret goes back to the last edit, with the last line written.
-
-  function loadPlaces() {
-    try {
-      return LeftOff.parse(localStorage.getItem(STORAGE_PLACE_KEY));
-    } catch (_) {
-      return LeftOff.parse(null);
-    }
-  }
-
-  /** Writes the book when it changed (`next` is not `book`). */
-  function keepPlaces(book, next) {
-    if (next === book) return;
-    try {
-      localStorage.setItem(STORAGE_PLACE_KEY, LeftOff.serialize(next));
-    } catch (_) {
-      // the place is a convenience: without storage, drafts open as before
-    }
+    keepWriting.renderGoalBar();
   }
 
   /** The caret's offset into `editable`'s text, or -1 when the selection is elsewhere. */
@@ -835,22 +716,6 @@
     range.selectNodeContents(editable);
     range.setEnd(sel.focusNode, sel.focusOffset);
     return range.toString().length;
-  }
-
-  /** An edit in the page: the draft's place is kept, and the last line put away. */
-  function keepEditPlace(e) {
-    var editable = e.target && e.target.closest ? e.target.closest('#editorContainer .wo-editable') : null;
-    if (!editable) return;
-    fadeLeftOffNoteOnEdit();
-    if (!state.settings.leftOff) return;
-    var blockEl = editable.closest('.wo-block');
-    var book = loadPlaces(); // another window may have written since
-    keepPlaces(book, LeftOff.remember(book, state.activeDocId, blockEl.getAttribute('data-block-id'), caretOffsetIn(editable)));
-  }
-
-  function forgetPlace(docId) {
-    var book = loadPlaces();
-    keepPlaces(book, LeftOff.forget(book, docId));
   }
 
   /** The caret at `offset` characters into `editable`'s text. */
@@ -872,103 +737,9 @@
     sel.addRange(range);
   }
 
-  // The note showing (slice K7): the place it takes the writer back to, the draft's text when it
-  // showed (an edit that changes it puts the note away) and its 8-second timer. Null when hidden.
-  var leftOffShowing = null;
-
-  /** The note goes: at once (Esc, another draft), or `fading` out (an edit, its timer). */
-  function hideLeftOffNote(fading) {
-    if (leftOffShowing) clearTimeout(leftOffShowing.timer);
-    leftOffShowing = null;
-    var note = el('leftOffNote');
-    note.classList.toggle('wo-left-off-fading', fading === true);
-    note.classList.add('wo-hidden');
-  }
-
-  function fadeLeftOffNote() {
-    if (leftOffShowing) hideLeftOffNote(true);
-  }
-
-  /** An input in the page: the note fades once the draft's text has changed since it showed. */
-  function fadeLeftOffNoteOnEdit() {
-    if (leftOffShowing && LeftOff.clearsNote(leftOffShowing.text, pageText())) fadeLeftOffNote();
-  }
-
-  function showLeftOffNote(place) {
-    if (!place.line) return;
-    var quoted = '“' + place.line + '”';
-    el('leftOffLine').textContent = quoted;
-    el('leftOffBtn').setAttribute('aria-label', 'Back to where you left off: ' + quoted);
-    var note = el('leftOffNote');
-    note.classList.remove('wo-hidden', 'wo-left-off-fading');
-    leftOffShowing = { place: place, text: pageText(), timer: setTimeout(fadeLeftOffNote, LeftOff.fadeDelay(state.settings.leftOff)) };
-  }
-
-  /** The caret at the place in the open draft, scrolled into view; false when its block has gone. */
-  function caretToPlace(place) {
-    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + place.blockId + '"] .wo-editable');
-    if (!editable) return false;
-    placeCaretAt(editable, place.offset);
-    if (typeof editable.scrollIntoView === 'function') editable.scrollIntoView({ block: 'center' });
-    return true;
-  }
-
-  /** A tap on the note: back to where the writer left off (the caret may have moved since), and the note goes. */
-  function backToLeftOff() {
-    if (!leftOffShowing) return;
-    caretToPlace(leftOffShowing.place);
-    hideLeftOffNote();
-  }
-
-  function pageBlocks() {
-    return Array.prototype.map.call(el('editorContainer').querySelectorAll('.wo-block'), function (b) {
-      var editable = b.querySelector('.wo-editable');
-      return { id: b.getAttribute('data-block-id'), text: editable ? editable.textContent : '' };
-    });
-  }
-
-  function pageText() {
-    return pageBlocks().map(function (b) {
-      return b.text;
-    }).join('\n');
-  }
-
-  /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. */
-  function openWhereLeftOff() {
-    hideLeftOffNote();
-    if (!state.settings.leftOff) return;
-    var place = LeftOff.placeIn(loadPlaces(), state.activeDocId, pageBlocks());
-    if (place && caretToPlace(place)) showLeftOffNote(place);
-  }
-
-  function bindLeftOff() {
-    document.addEventListener('input', keepEditPlace);
-    // Pressing the note leaves the focus, and a touch keyboard, in the text; the click does the rest.
-    el('leftOffBtn').addEventListener('mousedown', function (e) {
-      e.preventDefault();
-    });
-    el('leftOffBtn').addEventListener('click', backToLeftOff);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') hideLeftOffNote();
-    });
-    el('settingLeftOff').addEventListener('change', function (e) {
-      state.settings.leftOff = Boolean(e.target.checked);
-      forgetLeftOffWhenOff();
-      saveSettings();
-    });
-  }
-
-  /** With where you left off turned off (here or from the account), its note goes and the place kept is forgotten. */
-  function forgetLeftOffWhenOff() {
-    if (state.settings.leftOff) return;
-    hideLeftOffNote();
-    try {
-      localStorage.removeItem(STORAGE_PLACE_KEY);
-    } catch (_) {
-      // nothing kept to forget
-    }
-  }
-
+  // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
+  // sprints and the nudge, milestones and the weekly recap, and where you left off.
+  var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
   // The starter (slice K6): three cards dealt on the page, only when the author asks.
   var starter = { hand: [], picked: null, made: null, asking: null };
@@ -1414,9 +1185,6 @@
   }
 
   function syncHabitSettingsFields() {
-    el('settingMilestones').checked = state.settings.milestones;
-    el('settingWeeklyRecap').checked = state.settings.weeklyRecap;
-    el('settingLeftOff').checked = state.settings.leftOff;
     el('settingStarter').checked = state.settings.starter;
     el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
   }
@@ -1707,7 +1475,7 @@
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
     html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
-    renderGoalBar();
+    keepWriting.renderGoalBar();
     keepWriting.renderEntryPoints();
     renderStarterEntryPoints();
     syncOpenDrawersLayout();
@@ -12003,7 +11771,7 @@
     closeAllPopoversExcept(null);
     renderPageBlocks();
     saveToStorage();
-    openWhereLeftOff();
+    keepWriting.openWhereLeftOff();
   }
 
   function draftById(docId) {
@@ -12066,7 +11834,7 @@
   /** Gone for good: its snapshots, its place and, signed in, the account's copy go with it. */
   function forgetDraftForGood(docId) {
     forgetSyncedDraft(docId);
-    forgetPlace(docId);
+    keepWriting.forgetPlace(docId);
     forgetSnapshotArchive(docId);
   }
 
@@ -15025,15 +14793,12 @@
     if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
-    el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingAiSendShelves').checked = state.settings.aiSendShelves;
     el('settingSkimView').checked = state.settings.skimView;
     el('settingReviewNotes').value = state.settings.reviewNotes;
     el('settingReviewPen').value = state.settings.reviewPen;
-    el('settingGoalBar').checked = state.settings.goalBar;
-    el('settingGoalConfetti').checked = state.settings.goalConfetti;
     keepWriting.syncSettingsFields();
     syncHabitSettingsFields();
     syncPhraseSettingsFields();
@@ -16573,22 +16338,7 @@
       saveSettings();
       applySnapshotLimit();
     });
-    el('settingDailyGoal').addEventListener('change', function (e) {
-      state.settings.dailyGoal = WritingLog.normalizeGoal(e.target.value);
-      e.target.value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
-      saveSettings();
-    });
-    el('settingGoalBar').addEventListener('change', function (e) {
-      state.settings.goalBar = Boolean(e.target.checked);
-      saveSettings();
-    });
-    el('settingGoalConfetti').addEventListener('change', function (e) {
-      state.settings.goalConfetti = Boolean(e.target.checked);
-      saveSettings();
-    });
     keepWriting.bind();
-    bindMilestones();
-    bindLeftOff();
     bindHandInk();
     bindShownWords();
     bindStarter();
@@ -17896,7 +17646,7 @@
     if (applied.touched.length || applied.dropped.length) {
       state.docs = applied.docs;
       applied.dropped.forEach(function (id) {
-        forgetPlace(id);
+        keepWriting.forgetPlace(id);
         forgetSnapshotArchive(id);
       });
       keepADraftShown();
@@ -18495,7 +18245,7 @@
     Object.assign(state.settings, GoalsSync.of(goals));
     normalizeGoalSettings();
     if (!state.settings.nudge) keepWriting.liftNudge();
-    forgetLeftOffWhenOff();
+    keepWriting.forgetLeftOffWhenOff();
     goalsSync.known = GoalsSync.of(state.settings);
     saveSettings();
     syncSettingsModalFields();
@@ -18537,7 +18287,7 @@
     logSync = { sent: null };
     if (!state.otherLogs.length) return;
     state.otherLogs = [];
-    renderGoalBar();
+    keepWriting.renderGoalBar();
   }
 
   function sendWritingLog(device, map) {
@@ -18555,7 +18305,7 @@
     state.otherLogs = LogSync.incoming(devices, device, map).map(function (d) {
       return Object.assign({}, d, { log: WritingLog.parse(JSON.stringify(d.log)) });
     });
-    renderGoalBar();
+    keepWriting.renderGoalBar();
   }
 
   /** After the drafts and shelves: this device's log up, every device's down. The pass's status stays. */
@@ -18851,7 +18601,7 @@
     }
     renderPageBlocks();
     saveToStorage();
-    if (found) openWhereLeftOff();
+    if (found) keepWriting.openWhereLeftOff();
     else focusBlock(doc.blocks[1].id, false);
   }
 
@@ -18895,11 +18645,11 @@
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
     // After midnight the bar starts again: check the day whenever the page comes back.
-    document.addEventListener('visibilitychange', renderGoalBar);
-    window.addEventListener('focus', renderGoalBar);
+    document.addEventListener('visibilitychange', keepWriting.renderGoalBar);
+    window.addEventListener('focus', keepWriting.renderGoalBar);
     // The first open of a week (or the page coming back in a new week) shows the recap.
-    maybeShowRecap();
-    document.addEventListener('visibilitychange', maybeShowRecap);
+    keepWriting.maybeShowRecap();
+    document.addEventListener('visibilitychange', keepWriting.maybeShowRecap);
     labelShortcuts();
     renderShortcutsList();
     syncFaviconForColorScheme();
@@ -18922,7 +18672,7 @@
     bindUi();
     bindTour();
     renderPageBlocks();
-    openWhereLeftOff();
+    keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
