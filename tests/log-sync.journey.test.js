@@ -138,3 +138,22 @@ test('words written on one device count towards today\'s goal on another, added 
   await laptop.context.close();
   await phone.context.close();
 });
+
+test('a sign-out found while syncing the writing log signs the page out, like every other account call', async function () {
+  var d = await device();
+  await d.page.goto(runInvite(env, [], function () {}).url);
+  await d.page.waitForSelector('.wo-editable');
+  await d.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
+  await d.page.fill('#accountName', 'Reader');
+  await d.page.click('#accountRegisterBtn');
+  await d.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
+  await d.page.click('#accountCodesDoneBtn');
+  await write(d.page, 'Words for the log.');
+  await d.page.route('**/api/writing-log', function (route) {
+    route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'not_signed_in' }) });
+  });
+  await d.page.evaluate(function () { return window.WriteOnApp.syncNow(); });
+  await d.page.waitForSelector('[data-account-view="signedOut"]:not(.wo-hidden)', { state: 'attached' });
+  assert.equal(await d.page.evaluate(function () { return window.WriteOnApp.getState().account ? window.WriteOnApp.getState().account.user : null; }), null);
+  await d.context.close();
+});

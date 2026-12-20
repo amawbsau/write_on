@@ -74,7 +74,8 @@ function pdfRoutes(options) {
         httpLib.limited(options.limit, user.id);
         var reply = await compile(checkJob(await httpLib.readJson(req, BODY_LIMIT)));
         if (reply.status === 200) return sendPdf(res, reply.body);
-        var answer = JSON.parse(reply.body.toString('utf8'));
+        var answer;
+        try { answer = JSON.parse(reply.body.toString('utf8')); } catch (err) { throw new HttpError(503, 'pdf_unavailable'); }
         if (answer.error === 'busy') throw new HttpError(503, 'busy', BUSY_RETRY_S);
         return { status: reply.status, json: answer };
       }
