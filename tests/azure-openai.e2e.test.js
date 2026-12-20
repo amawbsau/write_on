@@ -21,17 +21,14 @@ function standInKey() {
 }
 
 function open(server, url, settings) {
-  var dom = appDom.openApp({
-    url: url || 'http://localhost/',
+  return appDom.open({
+    url: url,
+    settings: settings,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      if (settings) win.localStorage.setItem(appDom.KEYS.settings, JSON.stringify(settings));
       // No server: the page served on its own, not the hosted app (its account check finds none).
       win.fetch = server ? server.fetch : function () { return Promise.reject(new Error('offline')); };
     }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }

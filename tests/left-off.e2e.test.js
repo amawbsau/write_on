@@ -18,12 +18,7 @@ function settle() {
 }
 
 async function open(storage) {
-  var dom = appDom.openApp({
-    storage: storage || {},
-    beforeParse: function (win) { appDom.stubBrowserServices(win); }
-  });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open({ storage: storage });
   await ctx.App.getState().recoveryReady;
   return ctx;
 }

@@ -45,7 +45,7 @@ function tick() {
 }
 
 test('Full screen is in Tools with F11, in the palette, and in Settings > Appearance', async function () {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
+  var dom = appDom.open().dom;
   var doc = dom.window.document;
   var item = doc.getElementById('menuFullScreen');
   assert.equal(item.closest('#toolsMenu').id, 'toolsMenu');
@@ -61,7 +61,7 @@ test('Full screen is in Tools with F11, in the palette, and in Settings > Appear
 
 test('in the standalone page, Full screen uses the Fullscreen API, in and out', async function () {
   var calls = [];
-  var dom = appDom.openApp({ beforeParse: function (win) { appDom.stubBrowserServices(win); stubFullscreenApi(win, calls); } });
+  var dom = appDom.open({ beforeParse: function (win) { stubFullscreenApi(win, calls); } }).dom;
   var doc = dom.window.document;
   doc.getElementById('menuFullScreen').click();
   doc.getElementById('settingFullScreenBtn').click();
@@ -73,7 +73,7 @@ test('in the standalone page, Full screen uses the Fullscreen API, in and out', 
 
 test('in the desktop app, Full screen asks the window, and focus mode leaves the window alone', async function () {
   var calls = [];
-  var dom = appDom.openApp({ beforeParse: stubElectron(calls) });
+  var dom = appDom.open({ beforeParse: stubElectron(calls) }).dom;
   var doc = dom.window.document;
   await tick();
   doc.getElementById('menuFullScreen').click();
@@ -87,7 +87,7 @@ test('in the desktop app, Full screen asks the window, and focus mode leaves the
 
 test('one setting hides the window frame and menu bar, and the window controls stay reachable', async function () {
   var calls = [];
-  var dom = appDom.openApp({ beforeParse: stubElectron(calls, { frameless: true }) });
+  var dom = appDom.open({ beforeParse: stubElectron(calls, { frameless: true }) }).dom;
   var doc = dom.window.document;
   await tick();
   var input = doc.getElementById('settingFramelessWindow');
@@ -122,7 +122,7 @@ var WIN11_STATE = { frameless: false, look: { windows: true, titleBarOverlay: tr
 
 test('on Windows the toolbar becomes the title bar: the drag region, the system font, translucent over Mica', async function () {
   var calls = [];
-  var dom = appDom.openApp({ beforeParse: stubElectron(calls, WIN11_STATE) });
+  var dom = appDom.open({ beforeParse: stubElectron(calls, WIN11_STATE) }).dom;
   var html = dom.window.document.documentElement;
   await tick();
   assert.ok(html.classList.contains('wo-look-windows'));
@@ -135,7 +135,7 @@ test('on Windows the toolbar becomes the title bar: the drag region, the system 
 
 test('the caption buttons follow the theme', async function () {
   var calls = [];
-  var dom = appDom.openApp({ beforeParse: stubElectron(calls, WIN11_STATE) });
+  var dom = appDom.open({ beforeParse: stubElectron(calls, WIN11_STATE) }).dom;
   var doc = dom.window.document;
   await tick();
   var colours = calls.filter(function (c) { return c[0] === 'setTitleBarColors'; }).map(function (c) { return JSON.stringify(c[1]); });
@@ -150,7 +150,7 @@ test('the caption buttons follow the theme', async function () {
 
 test('without the overlay (another system, or the frame hidden) the page keeps its own look and asks nothing', async function () {
   var calls = [];
-  var dom = appDom.openApp({ beforeParse: stubElectron(calls, { frameless: true, look: { windows: true, titleBarOverlay: false, mica: false }, accent: null }) });
+  var dom = appDom.open({ beforeParse: stubElectron(calls, { frameless: true, look: { windows: true, titleBarOverlay: false, mica: false }, accent: null }) }).dom;
   var html = dom.window.document.documentElement;
   await tick();
   assert.ok(html.classList.contains('wo-look-windows'), 'still the system font');
@@ -183,7 +183,7 @@ function stubColourScheme(win, scheme) {
 test('in the desktop app, the "System" theme follows the system\'s light and dark', async function () {
   var calls = [];
   var scheme = { dark: false };
-  var dom = appDom.openApp({ beforeParse: function (win) { stubElectron(calls, WIN11_STATE)(win); stubColourScheme(win, scheme); } });
+  var dom = appDom.open({ beforeParse: function (win) { stubElectron(calls, WIN11_STATE)(win); stubColourScheme(win, scheme); } }).dom;
   var doc = dom.window.document;
   var html = doc.documentElement;
   await tick();
@@ -209,7 +209,7 @@ test('in the desktop app, the "System" theme follows the system\'s light and dar
 });
 
 test('the standalone page does not offer "System": the web build is unchanged', async function () {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
+  var dom = appDom.open().dom;
   assert.equal(dom.window.document.querySelector('#settingTheme input[value="system"]'), null);
   assert.equal(dom.window.document.querySelectorAll('#settingTheme input').length, 5);
   await appDom.closeApp(dom);
@@ -219,13 +219,13 @@ test('the desktop app\'s own word on the system\'s dark wins over the page\'s me
   var calls = [];
   var told = null;
   var state = Object.assign({}, WIN11_STATE, { systemDark: true });
-  var dom = appDom.openApp({
+  var dom = appDom.open({
     beforeParse: function (win) {
       stubElectron(calls, state)(win);
       win.electronAPI.onSystemScheme = function (fn) { told = fn; };
     },
-    storage: { [appDom.KEYS.settings]: JSON.stringify({ theme: 'system' }) }
-  });
+    settings: { theme: 'system' }
+  }).dom;
   var html = dom.window.document.documentElement;
   await tick();
   assert.equal(html.getAttribute('data-theme'), 'dark', 'dark from the start');

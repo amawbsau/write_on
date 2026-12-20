@@ -25,11 +25,7 @@ function draft(id, meta) {
 var ON = { clearWriting: true };
 
 function open(docs, settings) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
-  storage.writeon_settings_v1 = JSON.stringify(Object.assign({ viewMode: 'review' }, settings || {}));
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  var win = dom.window;
-  return { win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ drafts: docs, settings: Object.assign({ viewMode: 'review' }, settings || {}) });
 }
 
 function choose(ctx, id, value) {
@@ -142,17 +138,14 @@ test('the ink follows the draft: a finding dealt with leaves the margin', functi
 });
 
 test('with room beside the page, the notes go down the margin with an arrow each; marks are drawn on the words', function () {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft('doc-a', ON)] }) };
-  storage.writeon_settings_v1 = JSON.stringify({ viewMode: 'review', reviewNotes: 'hand' });
-  var dom = appDom.openApp({
-    storage: storage,
+  var ctx = appDom.open({
+    drafts: [draft('doc-a', ON)],
+    settings: { viewMode: 'review', reviewNotes: 'hand' },
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       Object.defineProperty(win.HTMLHtmlElement.prototype, 'clientWidth', { configurable: true, get: function () { return 1600; } });
       win.Range.prototype.getClientRects = function () { return [{ left: 10, top: 10, right: 50, bottom: 30, width: 40 }]; };
     }
   });
-  var ctx = { win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
   var box = byId(ctx, 'handInk');
   assert.ok(box.classList.contains('is-margin'), 'in the margin');
   assert.ok(notes(ctx).every(function (n) { return /px$/.test(n.parentNode.style.top); }), 'each note placed by its words');

@@ -19,12 +19,7 @@ function settle(ms) {
 
 async function open(options) {
   var opts = options || {};
-  var dom = appDom.openApp({
-    storage: opts.storage || {},
-    beforeParse: function (win) { appDom.stubBrowserServices(win); }
-  });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open({ storage: opts.storage });
   await ctx.App.getState().recoveryReady;
   var essay = ctx.Core.parseWorkingMarkdown(ESSAY, { title: 'Houses' });
   ctx.App.getState().docs.unshift(essay);

@@ -20,13 +20,12 @@ function today() {
 async function open(options) {
   var opts = options || {};
   var storage = {};
-  if (opts.settings) storage.writeon_settings_v1 = JSON.stringify(opts.settings);
   if (opts.log) storage[LOG_KEY] = JSON.stringify(opts.log);
-  if (opts.docs) storage.writeon_docs_v1 = JSON.stringify({ activeDocId: opts.docs[0].id, docs: opts.docs });
-  var dom = appDom.openApp({
+  var ctx = appDom.open({
+    drafts: opts.docs,
+    settings: opts.settings,
     storage: storage,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (opts.reducedMotion) {
         win.matchMedia = function (q) {
           return { matches: /prefers-reduced-motion/.test(q), media: q, addEventListener: function () {}, addListener: function () {} };
@@ -34,8 +33,6 @@ async function open(options) {
       }
     }
   });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
   await ctx.App.getState().recoveryReady;
   var draft = ctx.Core.parseWorkingMarkdown(DRAFT, { title: 'Harbour' });
   ctx.App.getState().docs.unshift(draft);

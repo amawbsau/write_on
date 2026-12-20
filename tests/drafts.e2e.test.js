@@ -202,9 +202,7 @@ function editedStorage() {
 }
 
 async function openEdited() {
-  var dom = appDom.openApp({ storage: editedStorage(), beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open({ storage: editedStorage() });
   await ctx.App.getState().recoveryReady;
   return ctx;
 }

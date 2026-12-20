@@ -8,14 +8,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 function open() {
-  var dom = appDom.openApp({
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      Object.defineProperty(win, 'innerWidth', { value: 1180, configurable: true });
-    }
-  });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ width: 1180 });
 }
 
 function openDraft(ctx, markdown) {

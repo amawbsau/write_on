@@ -19,16 +19,13 @@ var PICTURED = '# Pictures\n\nThe tide ![Tide chart](wo-img://a) at dusk.\n';
 
 function open(options) {
   var o = options || {};
-  var dom = appDom.openApp({
+  return appDom.open({
     url: o.url,
+    width: 1400,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      Object.defineProperty(win, 'innerWidth', { value: 1400, configurable: true });
       if (o.fetch) win.fetch = o.fetch;
     }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
 }
 
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }

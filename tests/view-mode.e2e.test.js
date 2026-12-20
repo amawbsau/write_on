@@ -16,10 +16,7 @@ test.afterEach(function () {
 });
 
 function open(settings) {
-  var storage = settings ? { [appDom.KEYS.settings]: JSON.stringify(settings) } : undefined;
-  var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  var ctx = appDom.open({ settings: settings });
   opened.push(ctx.App);
   var draft = ctx.Core.parseWorkingMarkdown(DRAFT, { title: 'Harbour' });
   ctx.App.getState().docs.unshift(draft);

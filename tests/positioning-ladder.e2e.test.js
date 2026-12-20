@@ -15,7 +15,6 @@ var byId = appDom.byId;
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
-var SETTINGS_KEY = appDom.KEYS.settings;
 
 var ROWS = [
   ['h1', 'Warm homes'],
@@ -31,17 +30,13 @@ function draft(meta) {
 }
 
 function open(meta, settings, server) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
-  if (settings) storage[SETTINGS_KEY] = JSON.stringify(settings);
-  var dom = appDom.openApp({
-    url: 'http://localhost/',
-    storage: storage,
+  var ctx = appDom.open({
+    drafts: [draft(meta)],
+    settings: settings,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;
     }
   });
-  var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
   ctx.App.toggleLabDrawer(true);
   return ctx;
 }

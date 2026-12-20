@@ -25,16 +25,15 @@ function draft(meta) {
 }
 
 function open(meta) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
   var fetched = [];
-  var dom = appDom.openApp({
-    storage: storage,
+  var ctx = appDom.open({
+    drafts: [draft(meta)],
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       win.fetch = function (url) { fetched.push(String(url)); return Promise.reject(new Error('offline')); };
     }
   });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp, fetched: fetched };
+  ctx.fetched = fetched;
+  return ctx;
 }
 
 function setField(ctx, id, value) {

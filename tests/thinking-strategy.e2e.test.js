@@ -32,9 +32,7 @@ function draft(meta, rows) {
 }
 
 function open(meta, rows, storage) {
-  var store = storage || { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, rows)] }) };
-  var dom = appDom.openApp({ storage: store, beforeParse: appDom.stubBrowserServices });
-  var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  var ctx = storage ? appDom.open({ storage: storage }) : appDom.open({ drafts: [draft(meta, rows)] });
   ctx.App.toggleLabDrawer(true);
   return ctx;
 }

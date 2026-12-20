@@ -10,19 +10,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 function open(width) {
-  var dom = appDom.openApp({
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      Object.defineProperty(win, 'innerWidth', { value: width || 1400, configurable: true });
-    }
-  });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
-}
-
-function shown(doc, id) {
-  var node = doc.getElementById(id);
-  return Boolean(node) && !node.classList.contains('wo-hidden') && !node.closest('.wo-hidden');
+  return appDom.open({ width: width || 1400 });
 }
 
 function texts(doc, selector) {
@@ -41,7 +29,7 @@ test('a word\'s takes are read in their sentence beside the word, not docked at 
   var doc = ctx.doc;
   doc.querySelector('.wo-alt').click(); // {older || >earlier || previous}
 
-  assert.ok(shown(doc, 'altPopover'));
+  assert.ok(appDom.shown(ctx, 'altPopover'));
   assert.ok(!doc.getElementById('altPopover').classList.contains('is-docked'), 'no longer docks at the left edge');
   assert.ok(doc.querySelector('#altPopover .wo-alt-pointer'), 'a pointer names the word');
   assert.equal(doc.getElementById('altPopoverTitle'), null, 'no heading: the Word tab names the scope (slice U11a)');
@@ -85,10 +73,10 @@ test('Keep, Blind A/B and More: Switch with other choices…, Keep this, set the
   var more = doc.getElementById('altMoreBtn');
   assert.ok(more, 'a More button');
   assert.equal(more.getAttribute('aria-expanded'), 'false');
-  assert.ok(!shown(doc, 'altMoreMenu'));
+  assert.ok(!appDom.shown(ctx, 'altMoreMenu'));
   more.click();
   assert.equal(more.getAttribute('aria-expanded'), 'true');
-  assert.ok(shown(doc, 'altMoreMenu'));
+  assert.ok(appDom.shown(ctx, 'altMoreMenu'));
   var menu = doc.getElementById('altMoreMenu');
   ['altChordBtn', 'altStashUnusedBtn', 'altClearBotBtn'].forEach(function (id) {
     assert.ok(menu.contains(doc.getElementById(id)), id + ' is under More');
@@ -100,13 +88,13 @@ test('Keep, Blind A/B and More: Switch with other choices…, Keep this, set the
   assert.equal(doc.querySelector('#altStashUnusedBtn .wo-menu-note').textContent, 'Keeps “earlier” and moves older and previous to Overflow, in case you want them later.');
   assert.equal(doc.getElementById('altClearBotBtn').textContent, 'Clear suggestions');
   more.click();
-  assert.ok(!shown(doc, 'altMoreMenu'));
+  assert.ok(!appDom.shown(ctx, 'altMoreMenu'));
 
   // Choosing an item closes the menu, and the foot names the keys.
   more.click();
   doc.getElementById('altStashUnusedBtn').click();
-  assert.ok(!shown(doc, 'altMoreMenu'));
-  assert.ok(!shown(doc, 'altPopover'), 'Stash unused settles the alternative');
+  assert.ok(!appDom.shown(ctx, 'altMoreMenu'));
+  assert.ok(!appDom.shown(ctx, 'altPopover'), 'Stash unused settles the alternative');
   doc.querySelector('.wo-alt').click();
   var keys = doc.getElementById('altKeys').textContent;
   assert.match(keys, /↑\s*↓\s*try in place/);
@@ -133,7 +121,7 @@ test('with the popover open, Up and Down try the takes in place and Ctrl+Enter k
   var before = doc.querySelectorAll('.wo-alt').length;
   press(ctx, doc.body, 'Enter', { ctrl: true });
   assert.equal(doc.querySelectorAll('.wo-alt').length, before - 1);
-  assert.ok(!shown(doc, 'altPopover'));
+  assert.ok(!appDom.shown(ctx, 'altPopover'));
   assert.match(ctx.App.getDoc().blocks[1].variants[0], /hope the older version/);
 });
 
@@ -141,7 +129,7 @@ test('a paragraph\'s takes: the Paragraph tab is lit and Keep names the start of
   var ctx = open(1400);
   var doc = ctx.doc;
   doc.querySelector('.wo-gutter-btn.has-alts').click();
-  assert.ok(shown(doc, 'altPopover'));
+  assert.ok(appDom.shown(ctx, 'altPopover'));
   assert.ok(!doc.getElementById('altPopover').classList.contains('is-docked'));
   assert.ok(doc.getElementById('altTabParagraph').classList.contains('is-active'));
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, 2);
@@ -195,7 +183,7 @@ test('AI alternatives for a selection, from the right-click menu, open in the ta
   doc.getElementById('ctxSuggestBtn').click();
   await new Promise(function (r) { setTimeout(r, 10); });
 
-  assert.ok(shown(doc, 'altPopover'), 'the takes list opens');
+  assert.ok(appDom.shown(ctx, 'altPopover'), 'the takes list opens');
   var rows = sources(doc);
   assert.equal(rows[0], 'problem:you', 'the word written is the author\'s');
   assert.ok(rows.length > 1, rows.join(', '));
@@ -300,7 +288,7 @@ test('Ghost from the right-click menu dims a selection, and Revive brings it bac
   assert.ok(ghost, 'the selection is ghosted');
   assert.equal(ghost.textContent.trim(), 'Maybe lose this.');
   rightClick(ctx, ghost);
-  assert.ok(shown(doc, 'ctxRestoreGhostBtn'));
+  assert.ok(appDom.shown(ctx, 'ctxRestoreGhostBtn'));
   doc.getElementById('ctxRestoreGhostBtn').click();
   assert.equal(doc.querySelector('.wo-block .wo-ghost'), null);
   assert.equal(draft.blocks[1].variants[0], 'Keep this. Maybe lose this.');
@@ -317,10 +305,10 @@ test('Blind A/B, Stash unused, Switch with other choices and Clear suggestions a
   var ids = ['ctxBlindAltBtn', 'ctxStashUnusedBtn', 'ctxChordAltBtn', 'ctxClearBotBtn'];
   var editable = doc.querySelectorAll('.wo-block .wo-editable')[1];
   rightClick(ctx, editable);
-  ids.forEach(function (id) { assert.ok(!shown(doc, id), id + ' only on a take'); });
+  ids.forEach(function (id) { assert.ok(!appDom.shown(ctx, id), id + ' only on a take'); });
 
   rightClick(ctx, doc.querySelector('.wo-alt'));
-  ids.forEach(function (id) { assert.ok(shown(doc, id), id + ' on a take'); });
+  ids.forEach(function (id) { assert.ok(appDom.shown(ctx, id), id + ' on a take'); });
   assert.deepEqual(ids.map(function (id) { return doc.getElementById(id).textContent.trim(); }),
     ['Blind A/B…', 'Stash unused takes', 'Switch with other choices…', 'Clear suggestions']);
   doc.getElementById('ctxBlindAltBtn').click();
@@ -349,7 +337,7 @@ test('Blind A/B and Stash unused are on the paragraph menu of a paragraph with t
   ctx.App.switchDraft(draft.id);
   var gutter = function () { return doc.querySelectorAll('.wo-gutter-btn')[1]; };
   gutter().dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
-  assert.ok(shown(doc, 'blockMenu'));
+  assert.ok(appDom.shown(ctx, 'blockMenu'));
   assert.equal(doc.getElementById('blkBlindAltBtn').disabled, false);
   doc.getElementById('blkBlindAltBtn').click();
   assert.ok(!doc.getElementById('blindSettleModal').classList.contains('wo-hidden'), 'Blind A/B opens');
@@ -369,15 +357,7 @@ test('Blind A/B and Stash unused are on the paragraph menu of a paragraph with t
 // Slice 15f: in Midnight blue a take typed in the list's last row shows on the page as it's
 // typed, as the reference's does, without becoming a take until Return. "??" previews nothing.
 function openMidnight(theme) {
-  var dom = appDom.openApp({
-    storage: { [appDom.KEYS.settings]: JSON.stringify({ theme: theme || 'jason-midnight', viewMode: 'edits' }) },
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      Object.defineProperty(win, 'innerWidth', { value: 1548, configurable: true });
-    }
-  });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ settings: { theme: theme || 'jason-midnight', viewMode: 'edits' }, width: 1548 });
 }
 
 function typeTake(ctx, value) {
@@ -505,7 +485,7 @@ test('a paragraph with one version shows it once and offers "Write another versi
   var doc = ctx.doc;
   var blk = ctx.App.getDoc().blocks[1];
   ctx.App.openBlockAltPopover(blk.id);
-  assert.ok(shown(doc, 'altOneVersion'));
+  assert.ok(appDom.shown(ctx, 'altOneVersion'));
   assert.equal(blk.variants.length, 1, 'no copy pushed on opening');
   assert.equal(doc.querySelectorAll('#altOptionsList .wo-alt-option-row').length, 1);
   var read = doc.querySelector('#altOptionsList .wo-alt-read');
@@ -517,13 +497,13 @@ test('a paragraph with one version shows it once and offers "Write another versi
   doc.getElementById('altAnotherBtn').click();
   assert.equal(blk.variants.length, 2);
   assert.equal(blk.variants[1], blk.variants[0]);
-  assert.ok(!shown(doc, 'altOneVersion'));
+  assert.ok(!appDom.shown(ctx, 'altOneVersion'));
   var rows = doc.querySelectorAll('#altOptionsList .wo-alt-option-row');
   assert.equal(rows.length, 2);
   var editor = rows[1].querySelector('.wo-alt-option-textarea');
   assert.ok(!editor.classList.contains('wo-hidden'), 'the copy opens for editing');
   assert.equal(doc.activeElement, editor);
-  assert.ok(shown(doc, 'altParaHint'));
+  assert.ok(appDom.shown(ctx, 'altParaHint'));
   assert.equal(doc.getElementById('altParaHint').textContent, 'Return adds a take · Shift+Return for a new line');
 });
 
@@ -535,7 +515,7 @@ test('each paragraph take reads as it will print, its differences marked; Edit o
   blk.activeVariant = 0;
   ctx.App.switchDraft(ctx.App.getDoc().id);
   ctx.App.openBlockAltPopover(blk.id);
-  assert.ok(shown(doc, 'altReadKey'));
+  assert.ok(appDom.shown(ctx, 'altReadKey'));
   var rows = doc.querySelectorAll('#altOptionsList .wo-alt-option-row');
   assert.equal(rows[0].querySelector('.wo-alt-read').textContent, 'Frequently you hesitate over a single term, and the piece truly needs it.');
   assert.equal(rows[0].querySelector('.wo-alt-read-choice').textContent, 'term');
@@ -561,7 +541,7 @@ test('the Sentence tab on a word offers the sentence, made a take only by "Write
   doc.querySelector('.wo-alt').click(); // {older || >earlier || previous}
   doc.getElementById('altTabSentence').click();
   assert.ok(doc.getElementById('altTabSentence').classList.contains('is-active'));
-  assert.ok(shown(doc, 'altOneVersion'));
+  assert.ok(appDom.shown(ctx, 'altOneVersion'));
   assert.equal(doc.querySelector('#altOptionsList .wo-alt-read').textContent, 'Most writing software treats a draft like code: you overwrite a line, save a copy, and hope the earlier version is buried somewhere in undo history.');
   assert.equal(blocksNow(ctx), before);
   doc.getElementById('altAnotherBtn').click();
@@ -616,12 +596,11 @@ test('a second ?? asks about the take the first one added, so it offers new word
 });
 
 test('on a Mac the keys line draws Return as a line, the ↩ kept as text to read aloud', function () {
-  var dom = appDom.openApp({
+  var dom = appDom.open({
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       Object.defineProperty(win.navigator, 'platform', { value: 'MacIntel', configurable: true });
     }
-  });
+  }).dom;
   var doc = dom.window.document;
   doc.querySelector('.wo-alt').click();
   var keep = Array.prototype.filter.call(doc.querySelectorAll('#altKeys kbd'), function (k) { return k.querySelector('svg'); });
@@ -635,15 +614,7 @@ test('on a Mac the keys line draws Return as a line, the ↩ kept as text to rea
 // with the one rule W13 made (src/articles.js); the change is a normal edit, so it undoes with it.
 function openArticleDraft(text) {
   var draft = { id: 'd-wh20', title: 'Fruit', updatedAt: 2, blocks: [{ id: 'b-wh20', type: 'p', variants: [text], activeVariant: 0 }], overflow: [], meta: {} };
-  var dom = appDom.openApp({
-    storage: { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: draft.id, docs: [draft] }) },
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      Object.defineProperty(win, 'innerWidth', { value: 1400, configurable: true });
-    }
-  });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ drafts: [draft], width: 1400 });
 }
 
 function page(ctx) {

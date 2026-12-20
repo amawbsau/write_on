@@ -10,9 +10,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, width: 1400 });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open();
 }
 
 function visibleText(doc) {

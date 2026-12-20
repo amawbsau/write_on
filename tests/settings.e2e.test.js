@@ -11,9 +11,7 @@ var appDom = require('./helpers/app-dom.js');
 var SECTIONS = ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Publishing', 'Shortcuts', 'Library & backup'];
 
 function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  var ctx = appDom.open();
   ctx.doc.getElementById('settingsBtn').click();
   return ctx;
 }
@@ -259,11 +257,7 @@ test('Marker is a group of three examples named plainly; choosing one applies an
 test('a stored marker no longer offered draws as its nearest and stays stored until another is chosen', async function () {
   var nearest = { sketch: 'squiggle', pencil: 'squiggle', slip: 'dotted', underline: 'dotted' };
   for (var old of Object.keys(nearest)) {
-    var dom = appDom.openApp({
-      beforeParse: appDom.stubBrowserServices,
-      storage: { [appDom.KEYS.settings]: JSON.stringify({ theme: 'light', highlight: old }) }
-    });
-    var ctx = { dom: dom, win: dom.window, doc: dom.window.document };
+    var ctx = appDom.open({ settings: { theme: 'light', highlight: old } });
     ctx.doc.getElementById('settingsBtn').click();
     assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), nearest[old], old + ' draws as ' + nearest[old]);
     assert.equal(checkedValue(ctx.doc, 'settingHighlight'), nearest[old], 'Settings shows the marker drawn');
@@ -327,7 +321,7 @@ test('no visible text in the page names the owner, their blog or anyone else', a
 
 test('a new person\'s Blog URL is empty and its example neutral; Send asks for a URL and sends nothing', async function () {
   var calls = [];
-  var dom = appDom.openApp({ beforeParse: stubBlog(calls, 'Notes') });
+  var dom = appDom.open({ beforeParse: stubBlog(calls, 'Notes') }).dom;
   var doc = dom.window.document;
   dom.window.WriteOnApp.openPublishModal('ghost');
   var url = doc.getElementById('ghostSiteUrlInput');
@@ -357,10 +351,10 @@ test('a new person\'s Blog URL is empty and its example neutral; Send asks for a
 
 test('a saved Blog URL keeps working, and the studio and its toast name the blog by its host', async function () {
   var calls = [];
-  var dom = appDom.openApp({
+  var dom = appDom.open({
     beforeParse: stubBlog(calls, 'Notes'),
-    storage: { [appDom.KEYS.settings]: JSON.stringify({ ghost: { siteUrl: 'https://notes.example.com', adminApiKey: '', proxyUrl: '' } }) }
-  });
+    settings: { ghost: { siteUrl: 'https://notes.example.com', adminApiKey: '', proxyUrl: '' } }
+  }).dom;
   var doc = dom.window.document;
   dom.window.WriteOnApp.openPublishModal('ghost');
   assert.equal(doc.getElementById('ghostSiteUrlInput').value, 'https://notes.example.com');

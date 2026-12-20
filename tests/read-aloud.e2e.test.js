@@ -50,16 +50,13 @@ var VOICES = [
 ];
 
 function open(voices, settings) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(TEXTS)] }) };
-  if (settings) storage.writeon_settings_v1 = JSON.stringify(settings);
-  var dom = appDom.openApp({
+  return appDom.open({
+    drafts: [draft(TEXTS)],
+    settings: settings,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       stubSpeech(win, voices === undefined ? VOICES : voices);
-    },
-    storage: storage
+    }
   });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
 }
 
 function options(select) {

@@ -8,13 +8,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-function wrap(dom) {
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
-}
-
 function open(options) {
-  return wrap(appDom.openApp(Object.assign({ beforeParse: appDom.stubBrowserServices }, options || {})));
+  return appDom.open(options);
 }
 
 async function booted(ctx) {

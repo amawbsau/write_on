@@ -11,15 +11,7 @@ var appDom = require('./helpers/app-dom.js');
 var shown = appDom.shown;
 
 function open(electron) {
-  var dom = appDom.openApp({
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      Object.defineProperty(win, 'innerWidth', { value: 1400, configurable: true });
-      if (electron) electron(win);
-    }
-  });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
+  return appDom.open({ width: 1400, beforeParse: electron });
 }
 
 function openDraft(ctx, markdown) {

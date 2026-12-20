@@ -31,16 +31,13 @@ function stubPasskeys(win, passkey) {
 }
 
 function open(server, url, passkey) {
-  var dom = appDom.openApp({
-    url: url || 'http://localhost/',
+  return appDom.open({
+    url: url,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (server) win.fetch = server.fetch;
       if (passkey) stubPasskeys(win, passkey);
     }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }
