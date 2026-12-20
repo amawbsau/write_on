@@ -8,7 +8,7 @@
 // (encryption.js) under the drafts keys and bound to its owner, as the shelves are (shelves.js).
 // Only these fields, each with a value the page itself would keep; anything else is refused.
 // Deleted with the person (db.js, ON DELETE CASCADE), in the account export, resealed by rekey.js.
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
 var encryption = require('./encryption.js');
 
 var FLAGS = ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
@@ -49,16 +49,10 @@ var SQL = {
     'ON CONFLICT (user_id) DO UPDATE SET updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body'
 };
 
-function isObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 /** A save's goals, checked: only the known fields, each with a value the page would keep. */
 function goalsOf(value) {
-  var ok = isObject(value) && Object.keys(value).every(function (name) {
-    return FIELDS.indexOf(name) !== -1 && CHECKS[name](value[name]);
-  });
-  if (!ok) throw new HttpError(400, 'bad_goals');
+  http.fields(value, { optional: FIELDS }, 'bad_goals');
+  if (!Object.keys(value).every(function (name) { return CHECKS[name](value[name]); })) throw new http.HttpError(400, 'bad_goals');
   var out = {};
   FIELDS.forEach(function (name) { if (name in value) out[name] = value[name]; });
   return out;

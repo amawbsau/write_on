@@ -6,7 +6,7 @@
 // row won't open. A key is never returned to a person: the list names providers and times only,
 // and `key` is for the server's own use (the AI relay, W6r). Keys are deleted with the person
 // (db.js, ON DELETE CASCADE), and the account export leaves them out.
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
 var encryption = require('./encryption.js');
 
 // The providers the page asks a key for (src/template.html; Ollama runs locally, keyless).
@@ -15,6 +15,9 @@ var KEY_MIN = 8;
 var KEY_MAX = 1000;
 // Printable ASCII without spaces: what every provider's keys are made of.
 var KEY_CHARS = /^[\x21-\x7e]+$/;
+var HttpError = http.HttpError;
+// A save's fields; anything else is refused as a bad key, the route's own code.
+var BODIES = { key: { optional: ['provider', 'key'] } };
 
 var SQL = {
   save: 'INSERT INTO ai_keys (user_id, provider, saved_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?) ' +
@@ -47,6 +50,7 @@ function createAiKeys(options) {
   return {
     /** Saves (or replaces) a person's key for a provider: { provider, savedAt }, never the key. */
     save: function (userId, request) {
+      http.fields(request, BODIES.key, 'bad_key');
       if (!isProvider(request.provider)) throw new HttpError(400, 'bad_provider');
       var box = sealed.seal(checkKey(request.key), { user_id: userId, provider: request.provider });
       var now = clock();
@@ -72,4 +76,4 @@ function createAiKeys(options) {
   };
 }
 
-module.exports = { createAiKeys: createAiKeys, PROVIDERS: PROVIDERS };
+module.exports = { createAiKeys: createAiKeys, BODIES: BODIES, PROVIDERS: PROVIDERS };

@@ -17,11 +17,37 @@
 // a save replaces that device's alone (server/README.md, "The writing log").
 // Published pages (PP1): `pages` is { handle, index, typeface, list } (the @name, null until claimed, whether the
 // index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has
-// (server/README.md, "Published pages").
+// (server/README.md, "Published pages"). Every body is read with the server's own field lists (`FIELDS`
+// below, stream #186): one with a field the server doesn't read is refused with the route's code, as there.
 
 var Drafts = require('../../server/lib/drafts.js'); // the rules the fake repeats are the server's own
 var AiChoice = require('../../server/lib/ai-choice.js');
 var AiKeys = require('../../server/lib/ai-keys.js');
+var http = require('../../server/lib/http.js');
+var Goals = require('../../server/lib/goals.js');
+
+// Each route that reads a body's fields: the server's list and the code it refuses others with.
+var FIELDS = {
+  'POST /api/drafts': [Drafts.BODIES.save, 'bad_draft'],
+  'PUT /api/settings/history': [require('../../server/lib/drafts-routes.js').BODIES.history, 'bad_retention'],
+  'PUT /api/shelves': [require('../../server/lib/shelves.js').BODIES.save, 'bad_shelves'],
+  'PUT /api/settings/goals': [require('../../server/lib/goals-routes.js').BODIES.goals, 'bad_goals'],
+  'PUT /api/writing-log': [require('../../server/lib/writing-logs-routes.js').BODIES.log, 'bad_log'],
+  'PUT /api/settings/ai': [AiChoice.BODIES.choice, 'bad_choice'],
+  'PUT /api/ai-keys': [AiKeys.BODIES.key, 'bad_key'],
+  'POST /api/invitations': [require('../../server/lib/auth-routes.js').BODIES.invitation, 'bad_invitation'],
+  'POST /api/pages': [require('../../server/lib/pages.js').BODIES.publish, 'bad_page'],
+  'PUT /api/pages/page': [require('../../server/lib/pages.js').BODIES.change, 'bad_page'],
+  'PUT /api/pages/handle': [require('../../server/lib/pages-routes.js').BODIES.handle, 'bad_handle'],
+  'PUT /api/pages/index': [require('../../server/lib/pages-routes.js').BODIES.index, 'bad_index'],
+  'PUT /api/pages/typeface': [require('../../server/lib/pages-routes.js').BODIES.typeface, 'bad_typeface']
+};
+
+/** The route's code when `body` holds a field its route doesn't read (or lacks one it needs), else null. */
+function refused(key, body) {
+  var rule = FIELDS[key];
+  return rule && !http.hasFields(body, rule[0]) ? rule[1] : null;
+}
 
 function reply(status, json) {
   return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
@@ -117,7 +143,6 @@ function fakeServer(user) {
     },
     'GET /api/settings/ai': function () { return [200, Object.assign({}, s.aiChoice)]; },
     'PUT /api/settings/ai': function (body) {
-      if (Object.keys(body).some(function (f) { return ['provider', 'model', 'endpoint', 'apiVersion'].indexOf(f) === -1; })) return [400, { error: 'bad_choice' }];
       if (AiChoice.PROVIDERS.indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
       if (typeof body.model !== 'string' || body.model.length > 200) return [400, { error: 'bad_model' }];
       s.aiChoice = { provider: body.provider, model: body.model, endpoint: body.endpoint || '', apiVersion: body.apiVersion || '', updatedAt: s.clock };
@@ -125,12 +150,8 @@ function fakeServer(user) {
     },
     'GET /api/settings/goals': function () { return [200, JSON.parse(JSON.stringify(s.goals))]; },
     'PUT /api/settings/goals': function (body) {
-      var known = ['dailyGoal', 'goalBar', 'goalConfetti', 'chainCalendar', 'chainRestDays', 'chainFreezes', 'chainBy',
-        'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
       var goals = body.goals;
-      var bad = Object.keys(body).join() !== 'goals' || !goals || typeof goals !== 'object' ||
-        Object.keys(goals).some(function (f) { return known.indexOf(f) === -1; });
-      if (bad) return [400, { error: 'bad_goals' }];
+      if (!http.hasFields(goals, { optional: Goals.FIELDS })) return [400, { error: 'bad_goals' }];
       s.goals = { goals: JSON.parse(JSON.stringify(goals)), updatedAt: s.clock };
       return [200, JSON.parse(JSON.stringify(s.goals))];
     },
@@ -139,7 +160,7 @@ function fakeServer(user) {
       return [200, JSON.parse(JSON.stringify({ devices: devices.sort(function (a, b) { return a.updatedAt - b.updatedAt; }) }))];
     },
     'PUT /api/writing-log': function (body) {
-      var bad = Object.keys(body).sort().join() !== 'device,log' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.device) ||
+      var bad = !/^[A-Za-z0-9_-]{8,64}$/.test(body.device) ||
         !body.log || typeof body.log.days !== 'object' || typeof body.log.celebrated !== 'string';
       if (bad) return [400, { error: 'bad_log' }];
       s.next += 1;
@@ -164,6 +185,10 @@ function fakeServer(user) {
     'POST /api/ai/relay': function (body) {
       if (!s.aiKeys[body.provider]) return [409, { error: 'no_key' }];
       return [200, typeof s.relayReply === 'function' ? s.relayReply(body) : s.relayReply];
+    },
+    'POST /api/invitations': function (body) {
+      if (!s.user.admin) return [403, { error: 'admin_only' }];
+      return [201, { url: 'https://write-on.example/#invite=FAKE-' + s.next++, admin: body.admin === true, expiresAt: '2026-12-27T00:00:00.000Z' }];
     },
     'GET /api/pages': function () {
       return [200, { handle: s.pages.handle, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice() }];
@@ -255,7 +280,8 @@ function fakeServer(user) {
     if (key === 'GET /api/session') return reply(200, { user: s.user });
     if (key === 'POST /api/auth/signout') { s.user = null; return reply(200, { ok: true }); }
     if (!s.user) return reply(401, { error: 'not_signed_in' });
-    var answer = routes[key] ? routes[key](body, route) : [404, { error: 'not_found' }];
+    var code = refused(key, body);
+    var answer = code ? [400, { error: code }] : routes[key] ? routes[key](body, route) : [404, { error: 'not_found' }];
     return reply(answer[0], answer[1]);
   };
   s.texts = function () {

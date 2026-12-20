@@ -170,3 +170,13 @@ test('the keys survive a restart and still open under the configured AI keys', a
     assert.deepEqual((await call(again, 'GET', '/api/ai-keys', undefined, { cookie: c })).json.keys.map(function (k) { return k.provider; }), ['openai']);
   } finally { await again.running.close(); }
 });
+
+test('an unknown field beside the provider and key is refused as bad_key, and nothing is stored', async function () {
+  var s = await h.server();
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var res = await call(s, 'PUT', '/api/ai-keys', { provider: 'gemini', key: dummy(), label: 'work' }, { cookie: c });
+    assert.deepEqual([res.status, res.json], [400, { error: 'bad_key' }]);
+    assert.deepEqual((await call(s, 'GET', '/api/ai-keys', undefined, { cookie: c })).json, { keys: [] });
+  } finally { await s.running.close(); }
+});

@@ -19,6 +19,8 @@ var http = require('./http.js');
 var BODY_MAX = require('./drafts.js').BODY_MAX;
 
 var SETTINGS_LIMIT = 1024;
+// The history setting's one field.
+var BODIES = { history: { required: ['retentionDays'] } };
 
 function draftsRoutes(options) {
   var drafts = options.drafts;
@@ -63,10 +65,11 @@ function draftsRoutes(options) {
     '/api/settings/history': {
       GET: signedIn(function (userId) { return drafts.retention(userId); }),
       PUT: signedIn(async function (userId, req) {
-        return drafts.setRetention(userId, (await http.readJson(req, SETTINGS_LIMIT)).retentionDays);
+        var body = http.fields(await http.readJson(req, SETTINGS_LIMIT), BODIES.history, 'bad_retention');
+        return drafts.setRetention(userId, body.retentionDays);
       })
     }
   };
 }
 
-module.exports = { draftsRoutes: draftsRoutes };
+module.exports = { draftsRoutes: draftsRoutes, BODIES: BODIES };

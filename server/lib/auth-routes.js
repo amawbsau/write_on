@@ -19,6 +19,8 @@ var http = require('./http.js');
 
 var HttpError = http.HttpError;
 var BODY_LIMIT = 64 * 1024;
+// An invitation's one field; the route had no 400 of its own, so anything else is bad_invitation.
+var BODIES = { invitation: { optional: ['admin'] } };
 
 function publicUser(user) {
   return { id: user.id, name: user.name, admin: user.admin };
@@ -106,11 +108,11 @@ function authRoutes(options) {
       POST: async function (req) {
         var user = signedIn(req);
         if (!user.admin) throw new HttpError(403, 'admin_only');
-        var request = await body(req);
+        var request = http.fields(await body(req), BODIES.invitation, 'bad_invitation');
         return { status: 201, json: accounts.invite({ admin: request.admin === true, createdBy: user.id }) };
       }
     }
   };
 }
 
-module.exports = { authRoutes: authRoutes, publicUser: publicUser };
+module.exports = { authRoutes: authRoutes, publicUser: publicUser, BODIES: BODIES };

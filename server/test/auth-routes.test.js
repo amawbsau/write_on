@@ -305,3 +305,15 @@ test('security: nothing secret reaches the log: no session id, recovery code, in
     secrets.forEach(function (secret) { assert.equal(log.indexOf(secret), -1, 'a secret was logged'); });
   } finally { await s.running.close(); }
 });
+
+test('an invitation\'s body holds only `admin`: anything else is 400 bad_invitation, and none is made', async function () {
+  var s = await server();
+  try {
+    var admin = await registerAdmin(s);
+    var res = await call(s, 'POST', '/api/invitations', { admin: false, days: 30 }, { cookie: admin.cookie });
+    assert.deepEqual([res.status, res.json], [400, { error: 'bad_invitation' }]);
+    var store = new DatabaseSync(s.dbFile, { readOnly: true });
+    assert.equal(store.prepare('SELECT COUNT(*) AS n FROM invitations').get().n, 1, 'only the first admin\'s');
+    store.close();
+  } finally { await s.running.close(); }
+});

@@ -8,13 +8,15 @@
 //
 // Azure OpenAI (W15) adds the writer's resource endpoint and API version, settings like the model
 // (the deployment's name): '' for every other provider, and only in the forms the relay accepts.
-var HttpError = require('./http.js').HttpError;
+var http = require('./http.js');
 var relay = require('./ai-relay.js');
 
 // The providers the hosted page offers: no Ollama there (the owner's decision of 13 December 2026).
 var PROVIDERS = ['none', 'anthropic', 'gemini', 'openai', 'azure'];
 var FIELDS = ['provider', 'model', 'endpoint', 'apiVersion'];
 var MODEL_MAX = 200;
+var HttpError = http.HttpError;
+var BODIES = { choice: { optional: FIELDS } };
 
 var SQL = {
   read: 'SELECT provider, model, endpoint, api_version, updated_at FROM ai_choice WHERE user_id = ?',
@@ -22,10 +24,6 @@ var SQL = {
     'ON CONFLICT (user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, endpoint = excluded.endpoint, ' +
     'api_version = excluded.api_version, updated_at = excluded.updated_at'
 };
-
-function isObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 /** An optional setting: '' when absent, else a string `rule` accepts, else 400 `code`. */
 function optional(value, rule, code) {
@@ -39,9 +37,7 @@ function optional(value, rule, code) {
  * default), and Azure's `endpoint` and `apiVersion` ('' or absent when unused).
  */
 function choiceOf(value) {
-  if (!isObject(value) || !Object.keys(value).every(function (f) { return FIELDS.indexOf(f) !== -1; })) {
-    throw new HttpError(400, 'bad_choice');
-  }
+  http.fields(value, BODIES.choice, 'bad_choice');
   if (PROVIDERS.indexOf(value.provider) === -1) throw new HttpError(400, 'bad_provider');
   if (typeof value.model !== 'string' || value.model.length > MODEL_MAX) throw new HttpError(400, 'bad_model');
   return {
@@ -76,4 +72,4 @@ function createAiChoice(options) {
   };
 }
 
-module.exports = { createAiChoice: createAiChoice, PROVIDERS: PROVIDERS, MODEL_MAX: MODEL_MAX };
+module.exports = { createAiChoice: createAiChoice, BODIES: BODIES, PROVIDERS: PROVIDERS, MODEL_MAX: MODEL_MAX };
