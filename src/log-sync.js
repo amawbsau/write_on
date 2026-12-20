@@ -14,6 +14,8 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var ROUTE = '/api/writing-log';
   var DEVICE_KEY = 'writeon_device_v1';
   var KEEP_DAYS = 400; // server/lib/writing-logs.js
@@ -134,9 +136,9 @@
   }
 
   function answer(result, field) {
-    var json = result.json;
-    if (result.status !== 200 || !json || !(field in json)) return { ok: false, status: result.status, signedOut: result.status === 401 };
-    return { ok: true, devices: json.devices || null };
+    var a = Account.answer(result, 200);
+    if (!a.ok || !(field in a.json)) return { ok: false, status: result.status, signedOut: result.status === 401 };
+    return { ok: true, devices: a.json.devices || null };
   }
 
   /** Every device's log: { ok: true, devices: [{ device, log, updatedAt }] }, or { ok: false, status }. */

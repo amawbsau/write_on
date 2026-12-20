@@ -13,6 +13,8 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var ROUTE = '/api/pages';
   var SLUG_MAX = 80;
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
@@ -112,18 +114,13 @@
     };
   }
 
-  function failure(result) {
-    if (result.status === 401) return { ok: false, signedOut: true, message: SIGNED_OUT };
-    if (result.status === 0) return { ok: false, signedOut: false, message: OFFLINE };
-    var code = result.json && result.json.error;
-    return { ok: false, signedOut: false, message: MESSAGES[code] || FAILED };
-  }
+  var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, codes: MESSAGES, other: FAILED });
 
   /** The answer as { ok: true, …picked } when it carries `key`, else a failure. */
   function answer(key, pick) {
     return function (result) {
-      var ok = (result.status === 200 || result.status === 201) && result.json && key in result.json;
-      return ok ? Object.assign({ ok: true }, pick(result)) : failure(result);
+      var a = Account.answer(result, [200, 201]);
+      return a.ok && key in a.json ? Object.assign({ ok: true }, pick(result)) : failure(result);
     };
   }
 

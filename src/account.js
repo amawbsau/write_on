@@ -60,7 +60,17 @@
    * X-Write-On and a JSON object body, as the server's CSRF check and body reader ask.
    */
   function client(fetchImpl) {
-    function call(method, route, body) {
+    function settle(res, binary) {
+      if (binary && res.status === 200) {
+        return res.arrayBuffer().then(function (buf) { return { status: 200, json: null, bytes: new Uint8Array(buf) }; });
+      }
+      return res.text().then(function (text) {
+        var out = { status: res.status, json: parseJson(text) };
+        if (binary) out.bytes = null;
+        return out;
+      });
+    }
+    function call(method, route, body, binary) {
       var init = { method: method, credentials: 'same-origin', cache: 'no-store', headers: {} };
       if (method !== 'GET') {
         init.headers = { 'Content-Type': 'application/json', 'X-Write-On': '1' };
@@ -68,14 +78,14 @@
       }
       return Promise.resolve()
         .then(function () { return fetchImpl(route, init); })
-        .then(function (res) {
-          return res.text().then(function (text) { return { status: res.status, json: parseJson(text) }; });
-        })
-        .catch(function () { return { status: 0, json: null }; });
+        .then(function (res) { return settle(res, binary); })
+        .catch(function () { return binary ? { status: 0, json: null, bytes: null } : { status: 0, json: null }; });
     }
     return {
       get: function (route) { return call('GET', route); },
       post: function (route, body) { return call('POST', route, body); },
+      /** A POST whose 200 answer is bytes (a PDF): { status, json, bytes } with bytes a Uint8Array only for a 200. */
+      postBinary: function (route, body) { return call('POST', route, body, true); },
       put: function (route, body) { return call('PUT', route, body); },
       del: function (route, body) { return call('DELETE', route, body); }
     };
@@ -109,11 +119,12 @@
   }
 
   /**
-   * A call read once: { ok: true, json } when it answered `want` with a body, else
-   * { ok: false, offline, signedOut, code }: unreachable (0), ended session (401), the server's error code.
+   * A call read once: { ok: true, json } when it answered `want` (a status, or a list of them) with a
+   * body, else { ok: false, offline, signedOut, code }: unreachable (0), ended session (401), the
+   * server's error code.
    */
   function answer(result, want) {
-    if (result.status === want && result.json) return { ok: true, json: result.json };
+    if ([].concat(want).indexOf(result.status) !== -1 && result.json) return { ok: true, json: result.json };
     return {
       ok: false,
       offline: result.status === 0,
@@ -122,15 +133,43 @@
     };
   }
 
+  /** What ends a pass of calls: 'offline' (unreachable), 'signedOut' (401), else null. */
+  function halt(result) {
+    var a = answer(result, -1);
+    if (a.offline) return 'offline';
+    return a.signedOut ? 'signedOut' : null;
+  }
+
+  function wordsFor(messages, result, a) {
+    if (a.signedOut && messages.signedOut) return messages.signedOut;
+    if (a.offline) return messages.offline;
+    if (messages.rateLimited && result.status === 429) return messages.rateLimited;
+    var coded = messages.codes && messages.codes[a.code];
+    if (coded) return coded;
+    return typeof messages.other === 'function' ? messages.other(result.status) : messages.other;
+  }
+
   /**
-   * A module's failure reader, from its own words: signed out (401), offline (0), else `other`.
-   * Gives { ok: false, signedOut, message }.
+   * A module's failure reader, from its own words: { offline, other, signedOut?, rateLimited?, codes? }.
+   * A 401 says `signedOut` when given, unreachable says `offline`, a 429 says `rateLimited` when given,
+   * then the server's error code is looked up in `codes`, else `other` (a text, or a function of the
+   * status). Gives { ok: false, signedOut, message }.
    */
   function failureWith(messages) {
     return function (result) {
       var a = answer(result, -1);
-      if (a.signedOut) return { ok: false, signedOut: true, message: messages.signedOut };
-      return { ok: false, signedOut: false, message: a.offline ? messages.offline : messages.other };
+      return { ok: false, signedOut: a.signedOut, message: wordsFor(messages, result, a) };
+    };
+  }
+
+  /** An answer of 200 whose JSON has `field`, as { ok: true, <field> }; anything else, `fail`'s reading of it. */
+  function expect(field, fail) {
+    return function (result) {
+      var a = answer(result, 200);
+      if (!a.ok || !(field in a.json)) return fail(result);
+      var out = { ok: true };
+      out[field] = a.json[field];
+      return out;
     };
   }
 
@@ -411,6 +450,8 @@
     detect: detect,
     failure: failure,
     answer: answer,
+    halt: halt,
+    expect: expect,
     failureWith: failureWith,
     register: register,
     signIn: signIn,

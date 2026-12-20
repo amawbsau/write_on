@@ -492,3 +492,59 @@ test('failureWith says each module\'s own words: 401 signed out, 0 offline, anyt
   assert.deepEqual(failure({ status: 500, json: { error: 'x' } }), { ok: false, signedOut: false, message: 'ELSE' });
   assert.deepEqual(failure({ status: 200, json: {} }), { ok: false, signedOut: false, message: 'ELSE' });
 });
+
+test('answer takes one status or a list of them', function () {
+  assert.equal(Account.answer({ status: 201, json: { a: 1 } }, [200, 201]).ok, true);
+  assert.equal(Account.answer({ status: 200, json: { a: 1 } }, [200, 201]).ok, true);
+  assert.equal(Account.answer({ status: 202, json: { a: 1 } }, [200, 201]).ok, false);
+});
+
+test('halt names what ends a pass: offline, signed out, or nothing', function () {
+  assert.equal(Account.halt({ status: 0, json: null }), 'offline');
+  assert.equal(Account.halt({ status: 401, json: null }), 'signedOut');
+  assert.equal(Account.halt({ status: 500, json: null }), null);
+  assert.equal(Account.halt({ status: 200, json: {} }), null);
+});
+
+test('failureWith reads codes: the module\'s own table, its rate-limit words, and a generic fallback by status', function () {
+  var failure = Account.failureWith({
+    offline: 'OFF', rateLimited: 'SLOW', codes: { gone: 'GONE', not_signed_in: 'OUT' },
+    other: function (status) { return 'ELSE ' + status; }
+  });
+  assert.deepEqual(failure({ status: 0, json: null }), { ok: false, signedOut: false, message: 'OFF' });
+  assert.deepEqual(failure({ status: 404, json: { error: 'gone' } }), { ok: false, signedOut: false, message: 'GONE' });
+  assert.deepEqual(failure({ status: 401, json: { error: 'not_signed_in' } }), { ok: false, signedOut: true, message: 'OUT' });
+  assert.deepEqual(failure({ status: 401, json: null }), { ok: false, signedOut: true, message: 'ELSE 401' });
+  assert.deepEqual(failure({ status: 429, json: null }), { ok: false, signedOut: false, message: 'SLOW' });
+  assert.deepEqual(failure({ status: 500, json: { error: 'odd' } }), { ok: false, signedOut: false, message: 'ELSE 500' });
+  var fixed = Account.failureWith({ offline: 'OFF', signedOut: 'IN', codes: { gone: 'GONE' }, other: 'ELSE' });
+  assert.deepEqual(fixed({ status: 401, json: { error: 'gone' } }), { ok: false, signedOut: true, message: 'IN' });
+  assert.deepEqual(fixed({ status: 404, json: { error: 'gone' } }), { ok: false, signedOut: false, message: 'GONE' });
+});
+
+test('expect gives { ok, <field> } for an answer of 200 carrying the field, else the module\'s failure', function () {
+  var expect = Account.expect('keys', function (r) { return { ok: false, status: r.status }; });
+  assert.deepEqual(expect({ status: 200, json: { keys: [1], more: 2 } }), { ok: true, keys: [1] });
+  assert.deepEqual(expect({ status: 200, json: { other: 1 } }), { ok: false, status: 200 });
+  assert.deepEqual(expect({ status: 500, json: null }), { ok: false, status: 500 });
+});
+
+test('postBinary reads a 200 as bytes and anything else as JSON, with the same headers; offline is status 0', async function () {
+  var seen = null;
+  function res(status, text) {
+    return { status: status, text: function () { return Promise.resolve(text); }, arrayBuffer: function () { return Promise.resolve(Uint8Array.from(Buffer.from(text)).buffer); } };
+  }
+  var api = Account.client(function (route, init) { seen = { route: route, init: init }; return Promise.resolve(res(200, '%PDF')); });
+  var got = await api.postBinary('/api/pdf', { tex: 'x' });
+  assert.equal(seen.route, '/api/pdf');
+  assert.equal(seen.init.method, 'POST');
+  assert.equal(seen.init.headers['X-Write-On'], '1');
+  assert.equal(seen.init.credentials, 'same-origin');
+  assert.deepEqual(JSON.parse(seen.init.body), { tex: 'x' });
+  assert.equal(got.status, 200);
+  assert.equal(Buffer.from(got.bytes).toString(), '%PDF');
+  var failed = await Account.client(function () { return Promise.resolve(res(422, '{"error":"latex_failed"}')); }).postBinary('/api/pdf', {});
+  assert.deepEqual(failed, { status: 422, json: { error: 'latex_failed' }, bytes: null });
+  var offline = await Account.client(function () { return Promise.reject(new Error('x')); }).postBinary('/api/pdf', {});
+  assert.deepEqual(offline, { status: 0, json: null, bytes: null });
+});

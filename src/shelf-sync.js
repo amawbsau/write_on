@@ -14,6 +14,8 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
   var ROUTE = '/api/shelves';
   // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
   // law a week (#166 ML1, docs/adr/0026).
@@ -98,11 +100,8 @@
     return out;
   }
 
-  function halt(result) {
-    if (result.status === 0) return 'offline';
-    if (result.status === 401) return 'signedOut';
-    return null;
-  }
+  /** A call's answer that ends the pass: 'offline', 'signedOut' or null. */
+  var halt = Account.halt;
 
   function isRecord(json) {
     return Boolean(json) && typeof json === 'object' && 'head' in json;
