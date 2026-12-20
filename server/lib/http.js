@@ -1,7 +1,7 @@
 'use strict';
 
 // What the routes share: an error with an HTTP status, a JSON body reader with a size limit,
-// and who the client is (for rate limits).
+// who the client is (for rate limits), the signed-in person, the rate-limit check and a query parameter.
 
 /** An error the client may see: its status and a short code, never the details. */
 class HttpError extends Error {
@@ -46,4 +46,25 @@ function clientAddress(req, trustProxy) {
   return forwarded || req.socket.remoteAddress || 'unknown';
 }
 
-module.exports = { HttpError: HttpError, readJson: readJson, clientAddress: clientAddress };
+/** The signed-in person (the user row), or 401 not_signed_in. */
+function signedIn(sessions, req) {
+  var user = sessions.user(req);
+  if (!user) throw new HttpError(401, 'not_signed_in');
+  return user;
+}
+
+/** Counts one use against `key` (a person's id, or a client's address); 429 with Retry-After when over. */
+function limited(limiter, key) {
+  var wait = limiter.take(key);
+  if (wait) throw new HttpError(429, 'too_many_requests', wait);
+}
+
+/** One query parameter of the request's URL, null when absent. */
+function query(req, name) {
+  return new URL(req.url, 'http://x').searchParams.get(name);
+}
+
+module.exports = {
+  HttpError: HttpError, readJson: readJson, clientAddress: clientAddress,
+  signedIn: signedIn, limited: limited, query: query
+};

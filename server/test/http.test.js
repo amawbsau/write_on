@@ -59,3 +59,30 @@ test('the client is the socket\'s address, or the proxy\'s last forwarded addres
   assert.equal(http.clientAddress({ headers: {}, socket: { remoteAddress: '10.0.0.1' } }, true), '10.0.0.1');
   assert.equal(http.clientAddress({ headers: {}, socket: {} }, false), 'unknown');
 });
+
+test('signedIn gives the session\'s person, or is 401 not_signed_in', function () {
+  var person = { id: 7 };
+  var seen = null;
+  var sessions = { user: function (req) { seen = req; return req.who; } };
+  var req = { who: person };
+  assert.equal(http.signedIn(sessions, req), person);
+  assert.equal(seen, req);
+  assert.throws(function () { http.signedIn(sessions, { who: null }); }, { status: 401, code: 'not_signed_in' });
+});
+
+test('limited passes while the limiter allows, and is 429 with Retry-After once it does not', function () {
+  var keys = [];
+  var limiter = { take: function (key) { keys.push(key); return key === 'busy' ? 12 : 0; } };
+  assert.doesNotThrow(function () { http.limited(limiter, 'calm'); });
+  assert.throws(function () { http.limited(limiter, 'busy'); }, function (err) {
+    return err.status === 429 && err.code === 'too_many_requests' && err.retryAfter === 12;
+  });
+  assert.deepEqual(keys, ['calm', 'busy']);
+});
+
+test('query reads one parameter of the URL, null when absent', function () {
+  assert.equal(http.query({ url: '/api/x?draftId=d1&other=2' }, 'draftId'), 'd1');
+  assert.equal(http.query({ url: '/api/x?draftId=d1' }, 'missing'), null);
+  assert.equal(http.query({ url: '/api/x' }, 'draftId'), null);
+  assert.equal(http.query({ url: '/api/x?a=%20b' }, 'a'), ' b');
+});

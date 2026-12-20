@@ -7,7 +7,6 @@
 //   PUT /api/shelves  { base, shelves }    -> { head, updatedAt }, or 409 { error: 'conflict', head }
 var http = require('./http.js');
 
-var HttpError = http.HttpError;
 // The shelves' 1 MiB as JSON (shelves.js), and room for the request around them.
 var BODY_LIMIT = 1024 * 1024 + 4096;
 
@@ -15,17 +14,11 @@ function shelvesRoutes(options) {
   var shelves = options.shelves;
   var sessions = options.sessions;
 
-  function who(req) {
-    var user = sessions.user(req);
-    if (!user) throw new HttpError(401, 'not_signed_in');
-    return user.id;
-  }
-
   return {
     '/api/shelves': {
-      GET: function (req) { return { json: shelves.read(who(req)) }; },
+      GET: function (req) { return { json: shelves.read(http.signedIn(sessions, req).id) }; },
       PUT: async function (req) {
-        var userId = who(req);
+        var userId = http.signedIn(sessions, req).id;
         var saved = shelves.save(userId, await http.readJson(req, BODY_LIMIT));
         if (saved.conflict) return { status: 409, json: { error: 'conflict', head: saved.head } };
         return { json: { head: saved.head, updatedAt: saved.updatedAt } };

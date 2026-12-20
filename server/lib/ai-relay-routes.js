@@ -11,7 +11,6 @@
 //     429 too_many_requests, 502 provider_unreachable | reply_too_large, 504 provider_timeout
 var http = require('./http.js');
 
-var HttpError = http.HttpError;
 // A prompt with the draft around it: generous, and far below what a reply may take to make.
 var BODY_LIMIT = 2 * 1024 * 1024;
 
@@ -22,10 +21,8 @@ function aiRelayRoutes(options) {
   return {
     '/api/ai/relay': {
       POST: async function (req) {
-        var user = sessions.user(req);
-        if (!user) throw new HttpError(401, 'not_signed_in');
-        var wait = options.limit.take(user.id);
-        if (wait) throw new HttpError(429, 'too_many_requests', wait);
+        var user = http.signedIn(sessions, req);
+        http.limited(options.limit, user.id);
         return { json: await relay.relay(user.id, await http.readJson(req, BODY_LIMIT)) };
       }
     }

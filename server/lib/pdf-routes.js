@@ -70,10 +70,8 @@ function pdfRoutes(options) {
         return { json: { available: await available() } };
       },
       POST: async function (req, res) {
-        var user = sessions.user(req);
-        if (!user) throw new HttpError(401, 'not_signed_in');
-        var wait = options.limit.take(user.id);
-        if (wait) throw new HttpError(429, 'too_many_requests', wait);
+        var user = httpLib.signedIn(sessions, req);
+        httpLib.limited(options.limit, user.id);
         var reply = await compile(checkJob(await httpLib.readJson(req, BODY_LIMIT)));
         if (reply.status === 200) return sendPdf(res, reply.body);
         var answer = JSON.parse(reply.body.toString('utf8'));

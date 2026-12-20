@@ -15,19 +15,12 @@ function goalsRoutes(options) {
   var goals = options.goals;
   var sessions = options.sessions;
 
-  function who(req) {
-    var user = sessions.user(req);
-    if (!user) throw new HttpError(401, 'not_signed_in');
-    return user.id;
-  }
-
   return {
     '/api/settings/goals': {
-      GET: function (req) { return { json: goals.read(who(req)) }; },
+      GET: function (req) { return { json: goals.read(http.signedIn(sessions, req).id) }; },
       PUT: async function (req) {
-        var userId = who(req);
-        var wait = options.limit.take(userId);
-        if (wait) throw new HttpError(429, 'too_many_requests', wait);
+        var userId = http.signedIn(sessions, req).id;
+        http.limited(options.limit, userId);
         var body = await http.readJson(req, BODY_LIMIT);
         if (Object.keys(body).join() !== 'goals') throw new HttpError(400, 'bad_goals');
         return { json: goals.save(userId, body.goals) };

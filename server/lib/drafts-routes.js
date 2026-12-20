@@ -18,21 +18,14 @@
 var http = require('./http.js');
 var BODY_MAX = require('./drafts.js').BODY_MAX;
 
-var HttpError = http.HttpError;
 var SETTINGS_LIMIT = 1024;
-
-function param(req, name) {
-  return new URL(req.url, 'http://x').searchParams.get(name);
-}
 
 function draftsRoutes(options) {
   var drafts = options.drafts;
   var sessions = options.sessions;
 
   function who(req) {
-    var user = sessions.user(req);
-    if (!user) throw new HttpError(401, 'not_signed_in');
-    return user.id;
+    return http.signedIn(sessions, req).id;
   }
 
   /** A handler for a signed-in person: fn(userId, req), its value sent as JSON. */
@@ -56,16 +49,16 @@ function draftsRoutes(options) {
       POST: save
     },
     '/api/drafts/draft': {
-      GET: signedIn(function (userId, req) { return { draft: drafts.read(userId, param(req, 'id')) }; }),
-      DELETE: signedIn(function (userId, req) { return drafts.remove(userId, param(req, 'id')); })
+      GET: signedIn(function (userId, req) { return { draft: drafts.read(userId, http.query(req, 'id')) }; }),
+      DELETE: signedIn(function (userId, req) { return drafts.remove(userId, http.query(req, 'id')); })
     },
     '/api/drafts/versions': {
-      GET: signedIn(function (userId, req) { return { versions: drafts.versions(userId, param(req, 'id')) }; }),
-      DELETE: signedIn(function (userId, req) { return drafts.clearHistory(userId, param(req, 'id')); })
+      GET: signedIn(function (userId, req) { return { versions: drafts.versions(userId, http.query(req, 'id')) }; }),
+      DELETE: signedIn(function (userId, req) { return drafts.clearHistory(userId, http.query(req, 'id')); })
     },
     '/api/drafts/version': {
-      GET: signedIn(function (userId, req) { return { version: drafts.version(userId, param(req, 'id'), param(req, 'version')) }; }),
-      DELETE: signedIn(function (userId, req) { return drafts.removeVersion(userId, param(req, 'id'), param(req, 'version')); })
+      GET: signedIn(function (userId, req) { return { version: drafts.version(userId, http.query(req, 'id'), http.query(req, 'version')) }; }),
+      DELETE: signedIn(function (userId, req) { return drafts.removeVersion(userId, http.query(req, 'id'), http.query(req, 'version')); })
     },
     '/api/settings/history': {
       GET: signedIn(function (userId) { return drafts.retention(userId); }),
