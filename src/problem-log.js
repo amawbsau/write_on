@@ -12,6 +12,8 @@
 (function (root) {
   'use strict';
 
+  var Shelves = root.WriteOnShelves || (typeof require === 'function' ? require('./shelves.js') : null);
+
   var MAX_ENTRIES = 100;
   var MAX_TEXT = 400;
   var MAX_LINE = 120;
@@ -69,21 +71,12 @@
     };
   }
 
-  function keyOf(text) {
-    return String(text).toLowerCase();
-  }
+  /** A problem is known by its words, whatever their case: the shelves' rule (src/shelves.js). */
+  var keyOf = Shelves.keyOf;
 
   /** The log, tidied: each problem once by its words, whatever their case, a hundred at most. */
   function list(value) {
-    var seen = {};
-    var out = [];
-    (Array.isArray(value) ? value : []).forEach(function (item) {
-      var e = entry(item);
-      if (!e || out.length >= MAX_ENTRIES || seen[keyOf(e.text)]) return;
-      seen[keyOf(e.text)] = true;
-      out.push(e);
-    });
-    return out;
+    return Shelves.keptList(value, entry, keyOf, MAX_ENTRIES);
   }
 
   /** How often × how painful × how well it fits. */
@@ -138,6 +131,7 @@
     MAX_LINE: MAX_LINE,
     PAINS: PAINS.map(function (p) { return { id: p.id, label: p.label }; }),
     FITS: FITS.map(function (f) { return { id: f.id, label: f.label }; }),
+    keyOf: keyOf,
     entry: entry,
     list: list,
     score: score,

@@ -40,12 +40,17 @@
     return e.kind === 'note' && Boolean(Laws.law(e.law)) && Boolean(oneLine(e.text));
   }
 
+  /** An entry is known by its kind and law: one start, one note a law. */
+  function keyOf(e) {
+    return String((e && e.kind) || '') + '\n' + String((e && e.law) || '');
+  }
+
   /** The list as stored: the first start that is a date, the first note on each known law; nothing else. */
   function list(value) {
     var seen = {};
     var out = [];
     (Array.isArray(value) ? value : []).filter(isRecord).forEach(function (e) {
-      var key = e.kind + ':' + (e.kind === 'note' ? e.law : '');
+      var key = e.kind === 'note' ? keyOf(e) : 'start';
       if (seen[key] || !(isStart(e) || isNote(e))) return;
       seen[key] = true;
       out.push(e.kind === 'start' ? { kind: 'start', text: e.text } : { kind: 'note', law: e.law, text: oneLine(e.text) });
@@ -154,6 +159,7 @@
   var WriteOnLawWeek = {
     WEEKS: WEEKS,
     NOTE_MAX: NOTE_MAX,
+    keyOf: keyOf,
     list: list,
     isOn: isOn,
     begin: begin,
