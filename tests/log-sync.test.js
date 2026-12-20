@@ -113,9 +113,9 @@ test('read and save: the routes, the answers and the failures', async function (
   assert.deepEqual(await LogSync.read(api(200, { devices: devices })), { ok: true, devices: devices });
   assert.deepEqual(await LogSync.save(api(200, { device: 'me-12345678', log: log({}), updatedAt: 3 }), 'me-12345678', log({})), { ok: true, devices: null });
   assert.deepEqual(calls, [['GET', '/api/writing-log', undefined], ['PUT', '/api/writing-log', { device: 'me-12345678', log: log({}) }]]);
-  assert.deepEqual(await LogSync.read(api(0, null)), { ok: false, status: 0 });
-  assert.deepEqual(await LogSync.read(api(401, { error: 'not_signed_in' })), { ok: false, status: 401 });
-  assert.deepEqual(await LogSync.read(api(200, {})), { ok: false, status: 200 });
+  assert.deepEqual(await LogSync.read(api(0, null)), { ok: false, status: 0, signedOut: false });
+  assert.deepEqual(await LogSync.read(api(401, { error: 'not_signed_in' })), { ok: false, status: 401, signedOut: true });
+  assert.deepEqual(await LogSync.read(api(200, {})), { ok: false, status: 200, signedOut: false });
 });
 
 test('the daily goal\'s note: this device only, unless signed in on the hosted app', function () {

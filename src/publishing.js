@@ -8,6 +8,7 @@
 (function (root) {
   'use strict';
 
+  var Core = root.WriteOnCore || require('./core.js');
   var Links = root.WriteOnLinks || require('./links.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
 
@@ -800,7 +801,7 @@
     return { html: html, containsMath: containsMath };
   }
 
-  function buildGhostPostHtml(doc, Core, opts) {
+  function buildGhostPostHtml(doc, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
     var imageMetaMap = (doc && doc.meta && doc.meta.images) || {};
@@ -909,7 +910,7 @@
     return chunks.join('\n');
   }
 
-  function collectActiveImageRefs(doc, Core, extraRef) {
+  function collectActiveImageRefs(doc, extraRef) {
     var cleanBlocks = Core.resolveCleanBlocks(doc);
     var seen = {};
     var refs = [];
@@ -968,7 +969,7 @@
     return uploadedUrl;
   }
 
-  async function publishToGhost(params, Core, transportFn) {
+  async function publishToGhost(params, transportFn) {
     var p = params || {};
     var doc = p.doc;
     if (!doc) throw new Error('No document to publish.');
@@ -976,7 +977,7 @@
     var token = await createGhostAdminJwt(p.adminApiKey);
     var imagesStore = (doc.meta && doc.meta.images) || {};
 
-    var imageRefs = collectActiveImageRefs(doc, Core, p.featureImageRef);
+    var imageRefs = collectActiveImageRefs(doc, p.featureImageRef);
     var imageUrlMap = {};
     var uploadedCount = 0;
 
@@ -1005,7 +1006,7 @@
     }
     if (!resolvedTitle) resolvedTitle = 'Untitled Post';
 
-    var html = buildGhostPostHtml(doc, Core, {
+    var html = buildGhostPostHtml(doc, {
       title: resolvedTitle,
       imageUrlMap: imageUrlMap
     });
@@ -1175,7 +1176,7 @@
     return { text: cleanText };
   }
 
-  function formatDraftForLinkedin(doc, Core) {
+  function formatDraftForLinkedin(doc) {
     var cleanBlocks = Core.resolveCleanBlocks(doc);
     var firstImageRef = '';
     var lines = [];
@@ -1348,7 +1349,7 @@
     return imageUrn;
   }
 
-  async function publishToLinkedin(params, Core, transportFn) {
+  async function publishToLinkedin(params, transportFn) {
     var p = params || {};
     var token = String(p.accessToken || '').trim();
     if (!token) throw new Error('Enter or connect a LinkedIn Access Token first.');
@@ -1362,7 +1363,7 @@
     var commentarySource =
       p.commentary != null && String(p.commentary).trim()
         ? String(p.commentary).trim()
-        : (p.doc && Core ? formatDraftForLinkedin(p.doc, Core).text : '');
+        : (p.doc ? formatDraftForLinkedin(p.doc).text : '');
 
     if (!commentarySource) {
       throw new Error('Post text cannot be empty.');

@@ -1,0 +1,309 @@
+/* ==========================================================================
+ * Minimal Chrome Mode, Frameless Controls & Word-Count Power Switch
+ * ========================================================================*/
+html[data-chrome="minimal"] .wo-topbar,
+html[data-chrome="minimal"] .wo-page-footer-actions {
+  display: none !important;
+}
+
+html[data-chrome="minimal"] .wo-page-scroll {
+  padding-top: 62px;
+  padding-bottom: 84px;
+}
+
+html[data-chrome="minimal"] .wo-page-sheet {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding-top: 24px;
+}
+
+html[data-chrome="minimal"] .wo-toasts {
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html[data-chrome="minimal"] .wo-min-hud {
+  display: flex;
+}
+
+.wo-min-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--wo-kb-offset, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  z-index: 45;
+}
+
+/* The hairline at the very top, filling towards the word target. */
+.wo-min-target {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--wo-border);
+}
+
+.wo-min-target-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--wo-accent);
+  transition: width 0.3s ease;
+}
+
+.wo-min-target.is-over .wo-min-target-fill {
+  background: var(--wo-danger);
+}
+
+.wo-min-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* One quiet line: words · session time · words added · saved. */
+.wo-min-line {
+  margin: 0;
+  pointer-events: auto;
+  font-family: var(--wo-meta-font, var(--wo-font-mono));
+  font-size: 11px;
+  color: var(--wo-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wo-min-sep {
+  margin: 0 6px;
+  opacity: 0.6;
+}
+
+/* The small dock: Drafts, Lab, Overflow, palette. */
+.wo-min-dock {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--wo-border);
+  border-radius: 10px;
+  background: var(--wo-chrome);
+  pointer-events: auto;
+}
+
+.wo-min-dock .wo-min-chip {
+  opacity: 0.72;
+}
+
+.wo-min-dock:focus-within .wo-min-chip {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-min-dock:hover .wo-min-chip {
+    opacity: 1;
+  }
+}
+
+.wo-min-dock kbd {
+  font: inherit;
+}
+
+@media (min-width: 961px) {
+  html[data-open-drawers="1"] .wo-min-hud {
+    right: 340px;
+  }
+  html[data-open-drawers="2"] .wo-min-hud {
+    right: 680px;
+  }
+  html[data-open-drawers="1"] .wo-walkthrough-bar {
+    left: calc((100vw - 340px) / 2);
+    max-width: calc(100vw - 364px);
+  }
+  html[data-open-drawers="2"] .wo-walkthrough-bar {
+    left: calc((100vw - 680px) / 2);
+    max-width: calc(100vw - 704px);
+  }
+}
+
+.wo-min-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.wo-frameless-drag {
+  flex: 1;
+  height: 26px;
+  -webkit-app-region: drag;
+  pointer-events: auto;
+}
+
+.wo-min-chip {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--wo-ink-soft);
+  font-family: var(--wo-meta-font, var(--wo-font-mono));
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-min-chip:hover {
+    background: var(--wo-chrome);
+    border-color: var(--wo-border);
+    color: var(--wo-ink);
+  }
+}
+
+.wo-min-chip.is-active {
+  color: var(--wo-accent);
+}
+
+/* Phone: the dock and the way out are 44 px touch targets. */
+@media (max-width: 600px) {
+  .wo-min-chip {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+.wo-win-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--wo-border);
+}
+
+.wo-win-btn {
+  border: none;
+  background: transparent;
+  color: var(--wo-ink-muted);
+  width: 24px;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-win-btn:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-win-close:hover {
+    background: var(--wo-danger);
+    color: #ffffff;
+  }
+}
+
+/* Without the window's frame, the toolbar is where the window is dragged from (slice 11). */
+html.wo-frameless .wo-topbar {
+  -webkit-app-region: drag;
+}
+
+html.wo-frameless .wo-topbar button,
+html.wo-frameless .wo-topbar input,
+html.wo-frameless .wo-topbar .wo-menu {
+  -webkit-app-region: no-drag;
+}
+
+/* The desktop app on Windows (slice 13). The chrome takes the system font (Segoe UI Variable on
+ * Windows 11; no font file shipped); the writing keeps its own, which html resolved already. */
+html.wo-look-windows body {
+  --wo-font-sans: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --wo-meta-font: var(--wo-font-sans);
+}
+
+/* The system accent, where Windows gives one, for focus rings and primary buttons. */
+html.wo-look-windows :focus-visible {
+  outline-color: var(--wo-system-accent, var(--wo-accent));
+}
+
+html.wo-look-windows .wo-btn-accent {
+  background: var(--wo-system-accent, var(--wo-accent-fill));
+}
+
+/* Windows' own accent is a deep colour drawn with white words, whatever the theme. */
+html.wo-look-windows[style*="--wo-system-accent"] .wo-btn-accent {
+  color: #ffffff;
+}
+
+/* Windows draws its caption buttons over the toolbar's end, which is where the window drags from. */
+html.wo-titlebar-overlay .wo-topbar {
+  -webkit-app-region: drag;
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px);
+}
+
+html.wo-titlebar-overlay .wo-topbar button,
+html.wo-titlebar-overlay .wo-topbar input,
+html.wo-titlebar-overlay .wo-topbar .wo-menu {
+  -webkit-app-region: no-drag;
+}
+
+/* Mica behind the window: the page lets it through and the chrome is translucent over it. The
+ * writing sheet stays solid. */
+html.wo-mica,
+html.wo-mica body {
+  background: transparent;
+}
+
+html.wo-mica .wo-topbar {
+  background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
+}
+
+/* The view modes (slice 16): one class on the root. Hiding never removes anything.
+ * Write: the text only, no alternative markers, ghosts, takes, findings or gutter. */
+html.wo-mode-write .wo-alt {
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  text-decoration: none !important;
+}
+
+html.wo-mode-write .wo-alt-dots,
+html.wo-mode-write .wo-alt-badge,
+html.wo-mode-write .wo-block-gutter,
+html.wo-mode-write .wo-spine-controls {
+  display: none !important;
+}
+
+html.wo-mode-write .wo-ghost,
+html.wo-mode-write .wo-ghost-gap,
+html.wo-mode-write .wo-block.is-ghosted {
+  display: none !important;
+}
+
+/* Write and Edits: no check results, the Lab's and the lenses' marks and the craft rails. */
+html:is(.wo-mode-write, .wo-mode-edits) .wo-lens-mark,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-style-mark {
+  border-bottom: 0;
+  background: none;
+}
+
+html:is(.wo-mode-write, .wo-mode-edits) .wo-block.is-lab-warn,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-block.is-lab-high {
+  box-shadow: none;
+  padding-left: 0;
+}
+
+html:is(.wo-mode-write, .wo-mode-edits) .wo-cadence-rail,
+html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
+  display: none !important;
+}

@@ -23,6 +23,7 @@ var LOGIC_MODULES = {
   'src/spellcheck.js': [],
   'src/storage-policy.js': [],
   'src/style-guides.js': [],
+  'src/quotes.js': [],
   'src/toolbar.js': [],
   'src/drafts.js': [],
   'src/draft-shelf.js': [],

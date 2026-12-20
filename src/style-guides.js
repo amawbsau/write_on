@@ -1,6 +1,6 @@
 /*
  * Write_On Style Guides & Editorial Craft Engine
- * Pure, zero-dependency linguistic analyzers:
+ * Pure linguistic analyzers over the document model (src/core.js, which the page loads first):
  * - Phonetic a/an sync & sentence-start case adaptation
  * - The Lab Guide (6 inline lenses)
  * - 7 Style Guides (Orwell, The Economist, Strunk & White, Zinsser, Tufte, Plain English, Hemingway)
@@ -10,6 +10,14 @@
  */
 (function (root) {
   'use strict';
+
+  var Core = sibling('WriteOnCore', './core.js');
+  var Quotes = sibling('WriteOnQuotes', './quotes.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
 
   var ID_SEQ = 0;
   function nextId(prefix) {
@@ -31,7 +39,7 @@
   function countWordsSimple(text) {
     var clean = stripMarkdownSimple(text).trim();
     if (!clean) return 0;
-    var matches = clean.match(/[A-Za-z0-9\u00C0-\u024F']+(?:[-_][A-Za-z0-9\u00C0-\u024F']+)*/g);
+    var matches = clean.match(/[A-Za-z0-9\u00C0-\u024F'\u2019]+(?:[-_][A-Za-z0-9\u00C0-\u024F'\u2019]+)*/g);
     return matches ? matches.length : 0;
   }
 
@@ -47,65 +55,13 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Quoted words: a quotation is the point, not the writer's own wording, so no check flags
-   * words inside one (writing help, item 1). Curly and straight double quotes, and curly single
-   * quotes whose closing mark isn't an apostrophe.
+   * Quoted words (src/quotes.js): no check flags words inside a quotation. Re-exported below,
+   * for the app, until it calls WriteOnQuotes itself.
    * ------------------------------------------------------------------------*/
 
-  var QUOTE_RES = [
-    /\u201C[^\u201C\u201D]*\u201D/g,
-    /"[^"]*"/g,
-    /(^|[^A-Za-z])(\u2018(?:[^\u2018\u2019]|\u2019(?=[A-Za-z]))*\u2019)(?![A-Za-z])/g
-  ];
-
-  /** The [start, end) of every quotation in text, in order. */
-  function quotedRanges(text) {
-    var str = String(text == null ? '' : text);
-    var ranges = [];
-    QUOTE_RES.forEach(function (re) {
-      re.lastIndex = 0;
-      var m;
-      while ((m = re.exec(str)) !== null) {
-        var quote = m[2] || m[0];
-        var start = m.index + m[0].length - quote.length;
-        ranges.push([start, start + quote.length]);
-      }
-    });
-    return ranges.sort(function (a, b) { return a[0] - b[0]; });
-  }
-
-  /** Whether [start, end) lies wholly inside one of the quotations. */
-  function isInside(ranges, start, end) {
-    return ranges.some(function (r) { return start >= r[0] && end <= r[1]; });
-  }
-
-  /** Where phrase first appears in text, whatever its case, outside a quotation; -1 if nowhere. */
-  function unquotedIndexOf(text, phrase) {
-    var re = new RegExp(String(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    var hits = unquotedMatches(re, String(text));
-    return hits.length ? hits[0].index : -1;
-  }
-
-  /** The text with every quotation blanked to spaces, so it keeps its length. */
-  function withoutQuotes(text) {
-    var str = String(text == null ? '' : text);
-    quotedRanges(str).forEach(function (r) {
-      str = str.slice(0, r[0]) + new Array(r[1] - r[0] + 1).join(' ') + str.slice(r[1]);
-    });
-    return str;
-  }
-
-  /** Each match of a global re in text that isn't inside a quotation: { text, index, groups }. */
-  function unquotedMatches(re, text) {
-    var ranges = quotedRanges(text);
-    var out = [];
-    var m;
-    re.lastIndex = 0;
-    while ((m = re.exec(text)) !== null) {
-      if (!isInside(ranges, m.index, m.index + m[0].length)) out.push({ text: m[0], index: m.index, groups: m });
-    }
-    return out;
-  }
+  var quotedRanges = Quotes.quotedRanges;
+  var unquotedMatches = Quotes.unquotedMatches;
+  var withoutQuotes = Quotes.withoutQuotes;
 
   /* --------------------------------------------------------------------------
    * Phonetic Indefinite Article Engine (a <-> an) & Case Adaptation
@@ -250,14 +206,14 @@
     'virtually'
   ];
 
-  function getDocActiveBlocks(doc, Core) {
+  function getDocActiveBlocks(doc) {
     if (!doc || !Array.isArray(doc.blocks)) return [];
     var out = [];
     for (var i = 0; i < doc.blocks.length; i += 1) {
       var b = doc.blocks[i];
       if (!b || b.ghosted || b.type === 'hr') continue;
       var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))] || '';
-      var clean = Core && typeof Core.resolveInlineClean === 'function' ? Core.resolveInlineClean(raw) : stripMarkdownSimple(raw);
+      var clean = Core.resolveInlineClean(raw);
       out.push({ id: b.id, type: b.type, text: clean, plain: stripMarkdownSimple(clean) });
     }
     return out;
@@ -276,12 +232,12 @@
     return totalWords ? totalChars / totalWords : 5;
   }
 
-  function analyzeLabGuideLenses(doc, enabledLenses, Core) {
+  function analyzeLabGuideLenses(doc, enabledLenses) {
     var active = {};
     (enabledLenses || []).forEach(function (id) {
       active[id] = true;
     });
-    var blocks = getDocActiveBlocks(doc, Core);
+    var blocks = getDocActiveBlocks(doc);
     var docAvgLen = avgWordLenOfDoc(blocks);
     var findings = [];
     var countsByLens = { grammar: 0, weak: 0, long: 0, convoluted: 0, tone: 0, filler: 0 };
@@ -583,9 +539,9 @@
     return null;
   }
 
-  function analyzeStyleGuides(doc, activeGuideIds, Core) {
+  function analyzeStyleGuides(doc, activeGuideIds) {
     var guideIds = Array.isArray(activeGuideIds) && activeGuideIds.length ? activeGuideIds : ['orwell', 'economist', 'strunk'];
-    var blocks = getDocActiveBlocks(doc, Core);
+    var blocks = getDocActiveBlocks(doc);
     var findings = [];
     var passiveCount = 0;
     var buzzOrMetaphorCount = 0;
@@ -767,17 +723,14 @@
     };
   }
 
-  async function requestAiStyleReview(params, transportFn, coreHelpers) {
+  async function requestAiStyleReview(params, transportFn) {
     var p = params || {};
     var guideIds = Array.isArray(p.guideIds) && p.guideIds.length ? p.guideIds : ['orwell', 'economist', 'strunk'];
     var activeDoc = { blocks: Array.isArray(p.blocks) ? p.blocks : [], overflow: [] };
-    var cleanBlocks =
-      coreHelpers && typeof coreHelpers.resolveCleanBlocks === 'function'
-        ? coreHelpers.resolveCleanBlocks(activeDoc)
-        : getDocActiveBlocks(activeDoc, null);
+    var cleanBlocks = Core.resolveCleanBlocks(activeDoc);
 
-    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama') || !coreHelpers || typeof coreHelpers.executeProviderCall !== 'function') {
-      return Object.assign(analyzeStyleGuides(activeDoc, guideIds, coreHelpers), { source: 'offline' });
+    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) {
+      return Object.assign(analyzeStyleGuides(activeDoc, guideIds), { source: 'offline' });
     }
 
     var guideNames = guideIds
@@ -802,9 +755,8 @@
       })
       .join('\n\n');
 
-    var execRes = await coreHelpers.executeProviderCall(p, systemPrompt, 'Active prose:\n\n' + numbered, transportFn);
-    var parsedItems =
-      coreHelpers.parseJsonArrayFromLlm ? coreHelpers.parseJsonArrayFromLlm(execRes.contentText) : [];
+    var execRes = await Core.executeProviderCall(p, systemPrompt, 'Active prose:\n\n' + numbered, transportFn);
+    var parsedItems = Core.parseJsonArrayFromLlm(execRes.contentText);
 
     var findings = [];
     for (var i = 0; i < parsedItems.length; i += 1) {
@@ -828,7 +780,7 @@
       });
     }
 
-    var offlineBase = analyzeStyleGuides(activeDoc, guideIds, coreHelpers);
+    var offlineBase = analyzeStyleGuides(activeDoc, guideIds);
     return {
       activeGuideIds: guideIds,
       findings: findings.length > 0 ? findings : offlineBase.findings,
@@ -843,8 +795,8 @@
    * O7 Abstraction Thermometer, O9 Budget Trimmer
    * ------------------------------------------------------------------------*/
 
-  function analyzeCadence(doc, Core) {
-    var blocks = getDocActiveBlocks(doc, Core);
+  function analyzeCadence(doc) {
+    var blocks = getDocActiveBlocks(doc);
     var rows = [];
     var monotonousBlocks = 0;
 
@@ -885,8 +837,8 @@
     return { blocks: rows, monotonousBlocks: monotonousBlocks };
   }
 
-  function buildEarScript(doc, Core) {
-    var blocks = getDocActiveBlocks(doc, Core);
+  function buildEarScript(doc) {
+    var blocks = getDocActiveBlocks(doc);
     var cues = [];
     blocks.forEach(function (b) {
       var sents = splitSentencesSimple(b.plain);
@@ -957,10 +909,6 @@
     return words.slice(0, at).join(' ') + ' <<' + words[at] + '>>';
   }
 
-  /** Echo Radar's chips for a word: Core's first-sense takes, or none without Core. */
-  function echoTakes(Core, word, context) {
-    return Core && typeof Core.suggestEchoTakes === 'function' ? Core.suggestEchoTakes(word, context) : [];
-  }
 
   /**
    * Whether two uses of a word are an echo: within the window, not a deliberate repeat opening two
@@ -972,9 +920,9 @@
     return dist >= 3 && dist <= win && !isIntentionalAnaphora && !prev.heading && !cur.heading;
   }
 
-  function analyzeEchoRadar(doc, windowWords, Core) {
+  function analyzeEchoRadar(doc, windowWords) {
     var win = Math.max(15, Number(windowWords) || 60);
-    var blocks = getDocActiveBlocks(doc, Core);
+    var blocks = getDocActiveBlocks(doc);
     var occurrences = [];
     var globalPos = 0;
 
@@ -1018,7 +966,7 @@
           firstBlockId: prev.blockId,
           secondBlockId: cur.blockId,
           distanceWords: cur.globalPos - prev.globalPos,
-          suggestions: echoTakes(Core, cur.word, cur.context)
+          suggestions: Core.suggestEchoTakes(cur.word, cur.context)
         });
       }
       lastByStem[cur.stem] = cur;
@@ -1062,9 +1010,9 @@
    * quotation) and its abstract ones. Abstract-heavy: three or more abstract words, and fewer than
    * half as many concrete ones.
    */
-  function analyzeAbstraction(doc, Core) {
+  function analyzeAbstraction(doc) {
     var results = [];
-    getDocActiveBlocks(doc, Core).forEach(function (b) {
+    getDocActiveBlocks(doc).forEach(function (b) {
       if (/^h[1-6]$/.test(b.type)) return;
       var plain = b.plain;
       var re = /[A-Za-z0-9']+/g;
@@ -1091,9 +1039,9 @@
     return results;
   }
 
-  function proposeBudgetTrims(doc, targetWords, Core) {
+  function proposeBudgetTrims(doc, targetWords) {
     var cap = Number(targetWords) || 0;
-    if (!cap || cap <= 0 || !Core || typeof Core.computeDocumentStats !== 'function') return [];
+    if (!cap || cap <= 0) return [];
     var stats = Core.computeDocumentStats(doc);
     var over = stats.activeWords - cap;
     if (over <= 0) return [];
@@ -1127,7 +1075,7 @@
     quotedRanges: quotedRanges,
     unquotedMatches: unquotedMatches,
     withoutQuotes: withoutQuotes,
-    unquotedIndexOf: unquotedIndexOf,
+    unquotedIndexOf: Quotes.unquotedIndexOf,
     proposeBudgetTrims: proposeBudgetTrims
   };
 

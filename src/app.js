@@ -213,7 +213,7 @@
     walkthroughIndex: 0,
     walkthroughLabel: '',
     earState: { active: false, playing: false, speed: 1.0, cues: [], currentIndex: 0, stumbles: [], timerId: null },
-    timelapsePreviewBlocks: null,
+    timelapse: null, // the Time-Lapse bar, while open: { docId, shown, index }; the draft's blocks are never touched
     // Compare with an earlier snapshot (writing help item 8, ADR 0009): each draft's archive of
     // older snapshots as read (a promise), one archive write at a time, the storage warnings
     // given this session, the drafts with a Start of session snapshot, and whether Compare is on.
@@ -1809,7 +1809,7 @@
   }
 
   /**
-   * A Time-Lapse snapshot of the draft as it is live (not a snapshot being previewed); one that
+   * A Time-Lapse snapshot of the draft as it is; one that
    * matches the last is skipped unless `keepSame`. Every snapshot is kept (writing help item 8,
    * ADR 0009): past the recent ones, the oldest move to this device's archive.
    */
@@ -1817,7 +1817,7 @@
     var doc = activeDoc();
     if (!doc) return;
     var meta = ensureDocMeta(doc);
-    var live = state.timelapsePreviewBlocks || doc.blocks;
+    var live = doc.blocks;
     var blocksJson = JSON.stringify(live);
     var last = meta.historySnapshots.length ? meta.historySnapshots[meta.historySnapshots.length - 1] : null;
     if (!keepSame && last && last.blocksJson === blocksJson) return;
@@ -1938,7 +1938,7 @@
    */
   function ensureStartOfDay() {
     var doc = activeDoc();
-    if (!doc || state.timelapsePreviewBlocks) return;
+    if (!doc || state.timelapse) return;
     var day = TodaysInk.dayStart(Date.now());
     if (state.startOfDayChecked[doc.id] === day) return;
     state.startOfDayChecked[doc.id] = day;
@@ -3866,9 +3866,16 @@
     return true;
   }
 
+  /** What the page draws: the draft, or, while Time-Lapse shows one of its snapshots, that snapshot. */
+  function pageDraft(doc) {
+    var shown = state.timelapse && state.timelapse.docId === doc.id ? state.timelapse.shown : null;
+    return shown ? Object.assign({}, doc, { blocks: shown }) : doc;
+  }
+
   function renderPageBlocks() {
-    var doc = activeDoc();
-    if (!doc) return;
+    var live = activeDoc();
+    if (!live) return;
+    var doc = pageDraft(live);
 
     if (state.craftAbstract && Core.analyzeAbstraction) state.abstractReport = Core.analyzeAbstraction(doc);
     else state.abstractReport = [];
@@ -3885,6 +3892,8 @@
     renderPageTags();
     var container = el('editorContainer');
     container.innerHTML = '';
+    // A snapshot on show is a picture of the past, not a place to type (the draft is not touched).
+    container.toggleAttribute('inert', doc !== live);
 
     var listNumbers = Formats.numbers(doc.blocks);
     for (var i = 0; i < doc.blocks.length; i += 1) {
@@ -12136,12 +12145,12 @@
     var doc = activeDoc();
     if (!doc) return false;
     recordHistorySnapshot('Current milestone');
-    state.timelapsePreviewBlocks = JSON.parse(JSON.stringify(doc.blocks));
+    state.timelapse = { docId: doc.id, shown: null, index: -1 };
     state.timelapseSnapshots = allSnapshotsOf(doc, []);
     el('timelapseBar').classList.remove('wo-hidden');
     showTimelapseSnapshots(null);
     state.timelapseReady = loadSnapshotArchive(doc.id).then(function (archived) {
-      if (!state.timelapsePreviewBlocks || activeDoc() !== doc) return false;
+      if (!timelapseOn(doc)) return false;
       var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
       state.timelapseSnapshots = allSnapshotsOf(doc, archived);
       showTimelapseSnapshots(shown);
@@ -12162,18 +12171,21 @@
     previewTimelapseAt(index);
   }
 
+  /** Whether the Time-Lapse bar is open on `doc`, the draft on the page. */
+  function timelapseOn(doc) {
+    return Boolean(doc && state.timelapse && state.timelapse.docId === doc.id && activeDoc() === doc);
+  }
+
   function previewTimelapseAt(index) {
     var doc = activeDoc();
-    if (!doc || !state.timelapsePreviewBlocks) return false;
+    if (!timelapseOn(doc)) return false;
     var snaps = state.timelapseSnapshots;
     if (!snaps.length) return false;
     var idx = Math.max(0, Math.min(Number(index) || 0, snaps.length - 1));
     var snap = snaps[idx];
-    try {
-      doc.blocks = JSON.parse(snap.blocksJson);
-    } catch (_) {
-      return false;
-    }
+    var shown = Snapshots.blocksOf(snap);
+    if (!shown) return false;
+    state.timelapse = { docId: doc.id, shown: shown, index: idx };
     el('timelapseRange').value = String(idx);
     el('timelapseLabel').textContent = Snapshots.caption(snap, idx, snaps.length, Date.now());
     renderPageBlocks();
@@ -12206,12 +12218,13 @@
    */
   function renderTimelapseCompare() {
     var doc = activeDoc();
-    var now = state.timelapsePreviewBlocks;
-    var rows = Snapshots.compareBlocks(doc.blocks, now, compareText);
+    var then = state.timelapse.shown;
+    var now = doc.blocks;
+    var rows = Snapshots.compareBlocks(then, now, compareText);
     el('timelapseCompareSummary').textContent = Snapshots.summary(rows);
     var body = el('timelapseCompareTable');
     body.innerHTML = '';
-    Snapshots.thenAndNow(draftMeasures(doc, doc.blocks), draftMeasures(doc, now)).forEach(function (r) {
+    Snapshots.thenAndNow(draftMeasures(doc, then), draftMeasures(doc, now)).forEach(function (r) {
       var tr = document.createElement('tr');
       var th = document.createElement('th');
       th.scope = 'row';
@@ -12244,12 +12257,12 @@
     state.timelapseCompare = Boolean(on);
     el('timelapseCompareBtn').setAttribute('aria-pressed', String(state.timelapseCompare));
     el('timelapseCompare').classList.toggle('wo-hidden', !state.timelapseCompare);
-    if (state.timelapseCompare && state.timelapsePreviewBlocks) renderTimelapseCompare();
+    if (state.timelapseCompare && state.timelapse && state.timelapse.shown) renderTimelapseCompare();
   }
 
   /** A revision pass starts with a named snapshot of the draft as it is now (writing help item 8). */
   function openRevisionPass() {
-    if (!state.timelapsePreviewBlocks && !openTimelapse()) return false;
+    if (!state.timelapse && !openTimelapse()) return false;
     el('timelapseNameForm').classList.remove('wo-hidden');
     el('timelapseNameInput').value = '';
     el('timelapseNameInput').focus();
@@ -12262,7 +12275,7 @@
     recordHistorySnapshot(Snapshots.revisionLabel(name), true);
     el('timelapseNameForm').classList.add('wo-hidden');
     saveToStorage();
-    if (state.timelapsePreviewBlocks) {
+    if (state.timelapse) {
       var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
       state.timelapseSnapshots = allSnapshotsOf(doc, state.timelapseSnapshots);
       showTimelapseSnapshots(shown);
@@ -12271,10 +12284,12 @@
     return true;
   }
 
+  /** The snapshot on show becomes the draft (a fresh copy of it); with none on show, nothing changes. */
   function restoreTimelapseState() {
     var doc = activeDoc();
     if (!doc) return false;
-    state.timelapsePreviewBlocks = null;
+    if (timelapseOn(doc) && state.timelapse.shown) doc.blocks = Snapshots.blocksOf(state.timelapseSnapshots[state.timelapse.index]);
+    state.timelapse = null;
     hideTimelapseBar();
     recordHistorySnapshot('Restored snapshot');
     renderPageBlocks();
@@ -12288,12 +12303,9 @@
     el('timelapseNameForm').classList.add('wo-hidden');
   }
 
+  /** Closing just stops showing the snapshot: the draft was never touched. */
   function closeTimelapse() {
-    var doc = activeDoc();
-    if (doc && state.timelapsePreviewBlocks) {
-      doc.blocks = state.timelapsePreviewBlocks;
-    }
-    state.timelapsePreviewBlocks = null;
+    state.timelapse = null;
     hideTimelapseBar();
     renderPageBlocks();
   }
@@ -12361,6 +12373,7 @@
   }
 
   function switchDraft(docId) {
+    closeTimelapse(); // Time-Lapse is of one draft
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;
     state.trimProposals = [];
@@ -19068,6 +19081,7 @@
     if (!Object.keys(out.days).length || text === logSync.sent) return Promise.resolve();
     return LogSync.save(account.api, device, out).then(function (r) {
       if (r.ok) logSync.sent = text;
+      return r;
     });
   }
 
@@ -19082,9 +19096,10 @@
   function syncWritingLog(user, run) {
     var device = deviceId();
     var map = LogSync.mapOf(Sync.book(syncBooks(), user.id));
-    return sendWritingLog(device, map).then(function () {
-      return LogSync.read(account.api);
+    return sendWritingLog(device, map).then(function (sent) {
+      return sent && sent.signedOut ? sent : LogSync.read(account.api);
     }).then(function (r) {
+      if (r.signedOut && account.user === user) { serverSignedOut(); return run; }
       if (r.ok && account.user === user) takeOtherLogs(r.devices, device, map);
       return run;
     });

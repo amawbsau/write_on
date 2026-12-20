@@ -1,0 +1,72 @@
+/* Revision 04 — usability, accessibility, resilience and mobile improvements */
+:root { --wo-ghost-opacity: 0.58; }
+
+.wo-mobile-more-btn,
+.wo-mobile-actions { display: none; }
+
+.wo-mobile-actions {
+  position: fixed;
+  z-index: 80;
+  top: calc(58px + env(safe-area-inset-top, 0px));
+  right: 10px;
+  width: min(310px, calc(100vw - 20px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 14px;
+  background: var(--wo-sheet);
+  box-shadow: var(--wo-shadow-lg);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wo-mobile-actions:not(.wo-hidden) { display: grid; }
+.wo-mobile-actions .wo-btn { justify-content: flex-start; min-height: 44px; }
+.wo-mobile-actions .is-primary { grid-column: 1 / -1; justify-content: center; }
+
+html[data-high-contrast="on"] {
+  --wo-ink-soft: var(--wo-ink);
+  --wo-border: var(--wo-border-strong);
+  --wo-ghost-opacity: 0.78;
+}
+/* One focus ring for every control, in the accent, shown when focus comes from the keyboard.
+ * The writing surface has none: the caret shows where you are, and a box around the paragraph
+ * being written distracts (owner, 13 Dec 2026). High contrast keeps a strong ring, below. */
+:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+.wo-editable:focus-visible {
+  outline: none;
+}
+/* A dialog's heading is focused on opening so a screen reader reads it (openAccessibleModal); it is
+ * no control, and a ring made it look like a text field (DR6). Every control keeps its ring. */
+h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+html[data-high-contrast="on"] .wo-btn:focus-visible,
+html[data-high-contrast="on"] .wo-icon-btn:focus-visible,
+html[data-high-contrast="on"] .wo-editable:focus-visible,
+html[data-high-contrast="on"] input:focus-visible,
+html[data-high-contrast="on"] textarea:focus-visible,
+html[data-high-contrast="on"] select:focus-visible {
+  outline: 3px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-block.is-ghosted .wo-editable,
+.wo-ghost {
+  color: var(--wo-ink-soft);
+  opacity: var(--wo-ghost-opacity);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-block.is-ghosted:hover .wo-editable, .wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+}
+
+.wo-security-note {
+  padding: 9px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 8px;
+  background: var(--wo-bg);
+}

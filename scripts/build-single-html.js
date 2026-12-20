@@ -9,7 +9,30 @@ var srcDir = path.join(rootDir, 'src');
 var outPath = path.join(rootDir, 'write_on.html');
 
 // The app's scripts, in load order (KaTeX from node_modules comes first).
-var SOURCE_SCRIPTS = ['links.js', 'md-formats.js', 'emphasis.js', 'md-import.js', 'spellcheck.js', 'style-guides.js', 'publishing.js', 'notes.js', 'critic-markup.js', 'thesaurus-data.js', 'thesaurus.js', 'azure-openai.js', 'core.js', 'storage-policy.js', 'toolbar.js', 'drafts.js', 'draft-shelf.js', 'folders.js', 'tags.js', 'commands.js', 'find.js', 'alternatives.js', 'settings-view.js', 'consistency.js', 'articles.js', 'slips.js', 'phrase-lists.js', 'watch-list.js', 'brief.js', 'claims.js', 'marketing-checks.js', 'jargon.js', 'channel-preview.js', 'marketing-laws.js', 'law-week.js', 'prompt-cards.js', 'piece-kinds.js', 'strategy.js', 'shelves.js', 'problem-log.js', 'positioning.js', 'positioning-laws.js', 'ladder.js', 'skim.js', 'margin-notes.js', 'show-words.js', 'rhythm.js', 'readability.js', 'repeats.js', 'read-aloud.js', 'preflight.js', 'lab-view.js', 'focus-view.js', 'line-nav.js', 'view-mode.js', 'writing-log.js', 'writing-chain.js', 'sprints.js', 'milestones.js', 'left-off.js', 'todays-ink.js', 'starter.js', 'account.js', 'sync.js', 'shelf-sync.js', 'history.js', 'snapshots.js', 'outline.js', 'feedback-only.js', 'readers-report.js', 'experiments.js', 'estimates.js', 'readers.js', 'channels.js', 'ai-options.js', 'ai-keys.js', 'ai-choice.js', 'goals-sync.js', 'log-sync.js', 'pages.js', 'storage-words.js', 'latex-bundle.js', 'tour.js', 'tutorial.js', 'full-screen.js', 'audio.js', 'app.js'];
+var SOURCE_SCRIPTS = ['links.js', 'md-formats.js', 'emphasis.js', 'md-import.js', 'spellcheck.js', 'quotes.js', 'notes.js', 'critic-markup.js', 'thesaurus-data.js', 'thesaurus.js', 'azure-openai.js', 'core.js', 'style-guides.js', 'publishing.js', 'storage-policy.js', 'toolbar.js', 'drafts.js', 'draft-shelf.js', 'folders.js', 'tags.js', 'commands.js', 'find.js', 'alternatives.js', 'settings-view.js', 'consistency.js', 'articles.js', 'slips.js', 'phrase-lists.js', 'watch-list.js', 'brief.js', 'claims.js', 'marketing-checks.js', 'jargon.js', 'channel-preview.js', 'marketing-laws.js', 'law-week.js', 'prompt-cards.js', 'piece-kinds.js', 'strategy.js', 'shelves.js', 'problem-log.js', 'positioning.js', 'positioning-laws.js', 'ladder.js', 'skim.js', 'margin-notes.js', 'show-words.js', 'rhythm.js', 'readability.js', 'repeats.js', 'read-aloud.js', 'preflight.js', 'lab-view.js', 'focus-view.js', 'line-nav.js', 'view-mode.js', 'writing-log.js', 'writing-chain.js', 'sprints.js', 'milestones.js', 'left-off.js', 'todays-ink.js', 'starter.js', 'account.js', 'sync.js', 'shelf-sync.js', 'history.js', 'snapshots.js', 'outline.js', 'feedback-only.js', 'readers-report.js', 'experiments.js', 'estimates.js', 'readers.js', 'channels.js', 'ai-options.js', 'ai-keys.js', 'ai-choice.js', 'goals-sync.js', 'log-sync.js', 'pages.js', 'storage-words.js', 'latex-bundle.js', 'tour.js', 'tutorial.js', 'full-screen.js', 'audio.js', 'app.js'];
+
+// The stylesheet, one file per place under src/styles/ (ADR 0033), in cascade order: a later
+// file outranks an earlier one, so the order is part of the look. Joined with one newline each.
+var CSS_FILES = [
+  'tokens.css', 'base.css', 'topbar.css', 'buttons.css', 'menus.css', 'workspace.css',
+  'editor.css', 'alternatives.css', 'footer-hints.css', 'source-view.css', 'lab.css',
+  'selection-toolbar.css', 'popovers.css', 'context-menus.css', 'settings.css', 'toasts.css',
+  'minimal-chrome.css', 'docked-alternatives.css', 'stats.css', 'overflow.css', 'style-guide.css',
+  'bars.css', 'figures.css', 'publish-studio.css', 'blind-settle.css', 'touch.css',
+  'accessibility.css', 'keep-writing.css', 'responsive.css', 'themes/midnight.css',
+  'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
+  'channel-previews.css', 'outline.css', 'readers-report.css', 'skim.css', 'margin-notes.css',
+  'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',
+  'takes-and-top-bar.css', 'phone.css', 'boot.css', 'tour.css', 'plan-checks.css'
+];
+var CSS_JOIN = '\n';
+
+/** The stylesheet as the page carries it (after fonts.css). */
+function stylesCss() {
+  return CSS_FILES.map(function (name) {
+    return fs.readFileSync(path.join(srcDir, 'styles', name), 'utf8');
+  }).join(CSS_JOIN);
+}
 
 function katexScriptPath() {
   return path.join(rootDir, 'node_modules', 'katex', 'dist', 'katex.min.js');
@@ -36,7 +59,7 @@ function buildHtmlString(pwaHeadHtml, options) {
   var template = fs.readFileSync(path.join(srcDir, 'template.html'), 'utf8');
   var fontsPath = path.join(srcDir, 'fonts.css');
   var fontsCss = fs.existsSync(fontsPath) ? fs.readFileSync(fontsPath, 'utf8') + '\n' : '';
-  var css = fontsCss + fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf8');
+  var css = fontsCss + stylesCss();
 
   var katexPath = katexScriptPath();
   var katexJs = fs.existsSync(katexPath)
@@ -83,5 +106,8 @@ module.exports = {
   buildHtmlString: buildHtmlString,
   defaultPwaHead: defaultPwaHead,
   SOURCE_SCRIPTS: SOURCE_SCRIPTS,
+  CSS_FILES: CSS_FILES,
+  CSS_JOIN: CSS_JOIN,
+  stylesCss: stylesCss,
   katexScriptPath: katexScriptPath
 };

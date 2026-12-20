@@ -1,0 +1,35 @@
+/* Overflow Squiggle & Scratchpad */
+.wo-overflow-title {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-style: italic;
+}
+
+.wo-overflow-squiggle {
+  width: 74px;
+  height: 7px;
+  color: var(--wo-accent-dotted);
+  margin-top: 2px;
+}
+
+.wo-overflow-scratch-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-overflow-scratchpad {
+  width: 100%;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 7px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font-family: var(--wo-editor-font);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  resize: vertical;
+}

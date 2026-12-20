@@ -443,7 +443,7 @@ test('U20: a quote\'s typed opening mark is hidden on the page and kept in the t
   assert.equal(ed.textContent, 'Gulls waited on the wall.', 'no typed mark on screen: only the pair the page draws');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the wall.”', 'the typed mark is in the text');
   assert.match(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), /^> “Gulls waited on the wall\.”$/m, 'and in the Markdown');
-  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc(), ctx.Core)), /“Gulls/, 'and in the post');
+  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc())), /“Gulls/, 'and in the post');
 
   typeInto(ctx, ed, textNodeWith(ed, 'Gulls'), 0, 'The ');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“The Gulls waited on the wall.”', 'typing at the start goes after the kept mark');
@@ -512,7 +512,7 @@ test('U22: a quote\'s typed closing mark is hidden on the page and kept in the t
   assert.equal(ed.textContent, 'Gulls waited on the wall.', 'neither typed mark on screen; the full stop after the closing one stays');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the wall”.', 'both typed marks are in the text');
   assert.match(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), /^> “Gulls waited on the wall”\.$/m, 'and in the Markdown');
-  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc(), ctx.Core)), /“Gulls waited on the wall”\./, 'and in the post');
+  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc())), /“Gulls waited on the wall”\./, 'and in the post');
 
   place(ctx, 'wall', true);
   press(ctx, { key: 'b', ctrlKey: true });

@@ -152,3 +152,18 @@ test('storage nearly full is warned about at 80 %, with what to do', function ()
   assert.equal(Snap.fullWarning(0, 'device'), '');
   assert.equal(Snap.LOCAL_LIMIT, 5000000);
 });
+
+test('blocksOf reads a snapshot\'s blocks, and gives null for what it can\'t read', function () {
+  var blocks = [block('a', 'Then.')];
+  assert.deepEqual(Snap.blocksOf({ blocksJson: JSON.stringify(blocks) }), blocks);
+  assert.equal(Snap.blocksOf({ blocksJson: '{not json' }), null);
+  assert.equal(Snap.blocksOf({ blocksJson: '{"a":1}' }), null, 'not a list of blocks');
+  assert.equal(Snap.blocksOf({}), null);
+  assert.equal(Snap.blocksOf(null), null);
+});
+
+test('blocksOf gives a fresh copy each time, so a reader can\'t change the snapshot', function () {
+  var s = { blocksJson: JSON.stringify([block('a', 'Then.')]) };
+  Snap.blocksOf(s)[0].variants[0] = 'Changed.';
+  assert.equal(Snap.blocksOf(s)[0].variants[0], 'Then.');
+});

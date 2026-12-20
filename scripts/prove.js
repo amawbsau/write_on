@@ -89,6 +89,8 @@ function mergeMain(repo, mainRev) {
   var main = git(['rev-parse', mainRev + '^{commit}'], repo);
   if (isAncestor(main, 'HEAD', repo)) return { contained: true, main: main };
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-proof-'));
+  // mkdtemp makes it 0700; run as root, the LaTeX tests compile as nobody, who must read the helpers.
+  fs.chmodSync(dir, 0o755);
   git(['worktree', 'add', '--quiet', '--detach', dir, 'HEAD'], repo);
   var r = spawnSync('git', IDENTITY.concat(['merge', '--no-ff', '--no-edit', '--quiet', main]), { cwd: dir, encoding: 'utf8' });
   if (r.status === 0) return { main: main, dir: dir, tree: treeOf('HEAD', dir) };

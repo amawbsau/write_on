@@ -243,7 +243,7 @@
 
   /**
    * The lenses, in their order: those whose findings join the list worth a look, then the Lab
-   * guide's, which mark the page only. Each has a colour (styles.css, .wo-lens-<id>) and a legend
+   * guide's, which mark the page only. Each has a colour (src/styles/, .wo-lens-<id>) and a legend
    * line. A new lens is one entry here and one colour there.
    */
   var LENSES = [

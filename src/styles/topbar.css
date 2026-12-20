@@ -1,0 +1,275 @@
+/* Top Bar */
+.wo-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+  background: var(--wo-chrome);
+  border-bottom: 1px solid var(--wo-border);
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+/* The top bar is its own layer (a flex item with a z-index), under the Lab and Overflow beside the
+   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab
+   (found in slice T2, where the tutorial's publishing lesson follows its Lab lesson). */
+.wo-topbar:has(.wo-menu:not(.wo-hidden)) {
+  z-index: 60;
+}
+
+/* No overflow clipping here: the Drafts menu opens inside this group and must paint below it.
+ * The title input and save status shrink instead (min-width and ellipsis). */
+.wo-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wo-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.wo-topbar-right .wo-btn-sm {
+  padding: 4px 6.5px;
+  font-size: 11.5px;
+}
+
+.wo-topbar-right .wo-stats-pill {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+/* The app's logo (slice U4): the nib in the ink, the cap band, wave and dots in the accent. */
+.wo-brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--wo-ink);
+  user-select: none;
+  flex-shrink: 0;
+  /* What the nib, its cap and its broken wave are drawn in on the lit tile (U12): white on the
+   * light themes' red, the theme's paper on the dark themes' lighter red; 3:1 or more either way. */
+  --wo-nib-on-tile: #fff;
+}
+
+html[data-theme="dark"] .wo-brand,
+html[data-theme="gwilym-dark"] .wo-brand,
+html[data-theme="jason-midnight"] .wo-brand {
+  --wo-nib-on-tile: var(--wo-bg);
+}
+
+/* Slice U12 (the owner's option D, 14 December 2026): the logo is the save status's button. Calm,
+ * it draws exactly the logo, with nothing of a button about it; a 44 px target by touch. */
+.wo-nib {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-pointer="touch"] .wo-nib { min-width: 44px; min-height: 44px; }
+@media (pointer: coarse) { .wo-nib { min-width: 44px; min-height: 44px; } }
+
+.wo-nib:focus { outline: none; }
+.wo-nib:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.wo-nib-zigzag { display: none; }
+
+/* Needing the writer, and only then: the app icon's rounded square, filled in the danger colour,
+ * the nib and its cap on it in white (or the paper), the wave broken into a zigzag, no dots. The
+ * filled tile carries it even where the accent is the danger red (Gwilym light). No animation. */
+.wo-nib.is-needs {
+  background: var(--wo-danger);
+  border-radius: 22%;
+  color: var(--wo-nib-on-tile);
+}
+
+html .wo-nib.is-needs .wo-brand-cap,
+html .wo-nib.is-needs .wo-nib-zigzag { stroke: currentColor; }
+.wo-nib.is-needs .wo-nib-zigzag { display: inline; }
+.wo-nib.is-needs .wo-brand-wave,
+.wo-nib.is-needs .wo-brand-dot { display: none; }
+
+.wo-brand-mark {
+  display: block;
+  height: 24px;
+  width: auto;
+  aspect-ratio: 320 / 340;
+}
+
+.wo-brand-nib { fill: currentColor; }
+.wo-brand-accent { stroke: var(--wo-accent); }
+.wo-brand-dot { fill: var(--wo-accent); }
+
+/* In the dark themes the logo blends in, as the bar's icons do (owner, 13 December 2026): the
+ * muted ink and a quieter accent, between 3:1 and 5:1 against the bar. The plain colour first,
+ * for a browser without color-mix. */
+html[data-theme="dark"] .wo-brand,
+html[data-theme="gwilym-dark"] .wo-brand {
+  color: var(--wo-ink-muted);
+  color: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-accent,
+html[data-theme="gwilym-dark"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="dark"] .wo-brand-dot,
+html[data-theme="gwilym-dark"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
+}
+
+html[data-theme="jason-midnight"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
+}
+
+.wo-title-input {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  /* The title takes the room the toolbar leaves, so a full title shows when it fits. */
+  width: auto;
+  flex: 1 1 240px;
+  max-width: 560px;
+  min-width: 72px;
+  text-overflow: ellipsis;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-title-input:hover {
+    border-color: var(--wo-border);
+  }
+}
+
+.wo-title-input:focus {
+  background: var(--wo-sheet);
+  border-color: var(--wo-accent);
+}
+
+/* "Untitled draft": quieter than a title, and at 4.5:1 or more on the bar in every theme (DR6). */
+.wo-title-input::placeholder {
+  color: color-mix(in srgb, var(--wo-ink) 68%, transparent);
+  opacity: 1;
+}
+
+/* Slice U1, U12: while all is well (saving, saved, synced) the status's words are not shown, only
+ * read out, and they name the nib; its popout (#saveStatusTip, under the nib on hover, keyboard
+ * focus or a tap) says where the draft is saved and when it last synced. */
+.wo-save-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.wo-save-status {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+
+/* Calm: visually hidden, still in the page so aria-live announces it. */
+.wo-save-status:not(.is-needs) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.wo-save-status:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 3px;
+}
+
+.wo-save-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  min-width: 160px;
+  max-width: min(280px, calc(100vw - 24px));
+  background: var(--wo-popover-bg, var(--wo-sheet));
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 9px;
+  box-shadow: var(--wo-shadow-lg);
+  padding: 8px 11px;
+  font: 500 12px/1.45 var(--wo-font-sans);
+  color: var(--wo-ink);
+  white-space: normal;
+  z-index: 60;
+  display: none;
+  pointer-events: none;
+}
+
+.wo-save-tip > div + div {
+  margin-top: 2px;
+  color: var(--wo-ink-soft);
+}
+
+/* The logo's own line, at the foot, quieter. */
+.wo-save-tip > .wo-save-tip-foot {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--wo-border);
+  font-size: 11px;
+}
+
+.wo-nib:focus-visible ~ .wo-save-tip,
+.wo-brand.is-open .wo-save-tip,
+.wo-topbar-left:has(.wo-save-status:focus) .wo-save-tip {
+  display: block;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-brand:hover .wo-save-tip,
+  .wo-topbar-left:has(.wo-save-wrap:hover .is-needs) .wo-save-tip { display: block; }
+}
+
+.wo-brand.is-shut .wo-save-tip { display: none; }
+
+
+.wo-places-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px;
+  border-left: 1px solid var(--wo-border);
+  border-right: 1px solid var(--wo-border);
+}

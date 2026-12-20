@@ -107,6 +107,7 @@ src/positioning.js
 src/preflight.js
 src/problem-log.js
 src/prompt-cards.js
+src/quotes.js
 src/read-aloud.js
 src/readability.js
 src/readers-report.js

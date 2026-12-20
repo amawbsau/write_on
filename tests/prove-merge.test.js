@@ -65,6 +65,7 @@ test('a head behind main is merged in a detached worktree; the branch stays wher
     assert.equal(sh(m.dir, ['log', '-1', '--format=%an %P']), 'Write_On proof ' + head + ' ' + main, 'a --no-ff merge with a fixed identity');
     assert.equal(sh(dir, ['rev-parse', 'HEAD']), head, 'the branch has not moved');
     assert.equal(sh(dir, ['status', '--porcelain']), '', 'the working tree is untouched');
+    assert.equal(fs.statSync(m.dir).mode & 0o055, 0o055, 'others may read it: run as root, the LaTeX tests compile as nobody there');
   } finally {
     Prove.removeWorktree(dir, m.dir);
   }

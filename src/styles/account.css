@@ -1,0 +1,124 @@
+/* The hosted app's account (src/account.js, docs/adr/0006 W4a), in Settings' Account tab (U11c):
+ * one view at a time, signed in with the account settings under it. */
+.wo-account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wo-account-view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wo-account-view.wo-hidden,
+.wo-account-status:empty {
+  display: none;
+}
+
+.wo-account-view p,
+.wo-account-view h3,
+.wo-account-status {
+  margin: 0;
+}
+
+.wo-account-status {
+  font-size: 0.85rem;
+}
+
+/* What syncing last did (W4b), under who is signed in. */
+.wo-account-sync {
+  font-size: 0.85rem;
+  color: var(--wo-ink-soft);
+}
+
+.wo-account-sync:empty {
+  display: none;
+}
+
+.wo-account-recover summary {
+  cursor: pointer;
+}
+
+.wo-account-recover[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-account-codes {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+  font-family: var(--wo-mono, ui-monospace, monospace);
+  columns: 2;
+  column-gap: 1.5em;
+}
+
+.wo-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.wo-account-actions input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.wo-account-admin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border-strong);
+}
+
+.wo-account-admin.wo-hidden {
+  display: none;
+}
+
+.wo-account-invitations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.wo-account-invitations li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+/* Account settings (W8p): headings for each part, and the confirmation row. */
+.wo-account-view h4 {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+
+.wo-account-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 6px;
+}
+
+.wo-account-confirm p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .wo-account-codes { columns: 1; }
+}

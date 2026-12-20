@@ -1,0 +1,23 @@
+/* The shelves (issue #42, CM10): the proof shelf, customer words and the swipe file, three tabs of
+   the idea tools; and their offer on a claim's or a feature's card in the Lab. Full ink throughout. */
+.wo-shelf-form {
+  display: grid;
+  gap: 4px;
+}
+
+.wo-shelf-form label,
+.wo-positioning-proofs legend,
+#ideasWords > label,
+#ideasProblems > label {
+  font-weight: 600;
+}
+
+.wo-shelf-form textarea,
+.wo-shelf-form input,
+.wo-shelf-form select,
+#wordsNotes,
+#problemsNotes {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}

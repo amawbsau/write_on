@@ -1,0 +1,41 @@
+/* ==========================================================================
+ * Slice DR1 (issue #21, the design review of 14 December): the iPad upright and the phone.
+ * ========================================================================*/
+
+/* From 641 to 960 px (an iPad held upright) the Lab, Overflow and the Outline sit beside the page,
+ * as the Lab does above 960, not over it: the page column narrows by the panel's 280 px and no
+ * line runs under it (the owner's U9 decision, at every width). The margin notes measure up to the
+ * panel (MarginNotes.room) and go to the page's foot when the margin is too narrow. Drafts, which
+ * opens from the left and closes once a draft is chosen, and a phone's full-screen panels stay as
+ * they are. Only one of these panels is open at a time under 961 px (app.js). */
+@media (min-width: 641px) and (max-width: 960px) {
+  .wo-drawer:not(.wo-drafts-sidebar),
+  html[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar),
+  html[data-theme="jason-midnight"] .wo-drawer:not(.wo-drafts-sidebar) {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    width: 280px;
+    max-width: none;
+    box-shadow: none;
+    z-index: 46;
+  }
+}
+
+/* On a phone, a problem's words stay whole beside the title (findings 12; U10: problems keep their
+ * own words): while the status needs the writer the title gives way first, down to a 72 px target,
+ * and a long status wraps between its words rather than being cut. All well, nothing changes. */
+@media (max-width: 640px) {
+  .wo-save-wrap:has(.is-needs) { flex: 0 0 auto; }
+  .wo-save-status.is-needs {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    max-width: min(48vw, 190px);
+    min-height: 44px;
+    line-height: 1.2;
+    white-space: normal;
+    text-overflow: clip;
+  }
+}

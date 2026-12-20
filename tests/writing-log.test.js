@@ -289,3 +289,7 @@ test('the recap\'s mark survives a reload; a broken one is dropped', function ()
   assert.equal(Log.parse('{"days":{},"recapShown":"soon"}').recapShown, undefined);
   assert.equal(Log.parse('{"days":{},"recapShown":7}').recapShown, undefined);
 });
+
+test('a curly apostrophe is part of a word, as in the word count', function () {
+  assert.equal(Log.wordsAdded('', 'I don\u2019t know'), 3);
+});

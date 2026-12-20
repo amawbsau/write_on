@@ -1123,7 +1123,8 @@ test('testGhostConnection validates API key on /posts/ and executeHttpRequest re
       Object: Object
     };
     ctx.globalThis = ctx;
-    // The page loads links.js and md-formats.js before publishing.js (scripts/build-single-html.js).
+    // The page loads core.js, links.js and md-formats.js before publishing.js (scripts/build-single-html.js).
+    ctx.WriteOnCore = Core;
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'links.js'), 'utf8'), ctx);
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'md-formats.js'), 'utf8'), ctx);
     vm.runInNewContext(pubSrc, ctx);
@@ -1441,4 +1442,17 @@ test('the Ghost help goes where it applies: the CORS help on file:// only, the p
   assert.deepEqual(places({ protocol: 'file:', electron: true }), { corsHelp: false, proxyUrl: false });
   assert.deepEqual(places({ protocol: 'file:', scriptable: true }), { corsHelp: false, proxyUrl: false });
   assert.deepEqual(places(), { corsHelp: false, proxyUrl: true });
+});
+
+test('the offline style review ignores ghosted words, as the online path does', async function () {
+  var doc = Core.createDocument({ blocks: [Core.createBlock('p', ['She left. {~~The report was written by the team, basically utilize it.~~} Done.'])] });
+  var res = await Core.requestAiStyleReview({ provider: 'none', blocks: doc.blocks, guideIds: ['orwell', 'economist', 'strunk'] });
+  var flagged = JSON.stringify(res.findings);
+  assert.deepEqual(res.findings, [], flagged);
+});
+
+test('countWords: a curly apostrophe joins a word like a straight one', function () {
+  assert.equal(Core.countWords('I don\u2019t know'), 3);
+  assert.equal(Core.countWords('I don\'t know'), 3);
+  assert.equal(Core.countWords('the writer\u2019s desk'), 3);
 });

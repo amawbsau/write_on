@@ -1,0 +1,375 @@
+/* Block Editor */
+.wo-editor-blocks {
+  font-family: var(--wo-editor-font);
+  font-size: var(--wo-editor-size);
+  line-height: var(--wo-editor-lh, 1.72);
+  color: var(--wo-ink);
+}
+
+.wo-block {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  margin: 0 0 18px;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+}
+
+.wo-block[data-type="h1"] {
+  margin-top: 4px;
+  margin-bottom: 22px;
+}
+
+.wo-block[data-type="h2"] {
+  margin-top: 30px;
+  margin-bottom: 14px;
+}
+
+.wo-block[data-type="h3"] {
+  margin-top: 22px;
+  margin-bottom: 10px;
+}
+
+.wo-block[data-type="h4"],
+.wo-block[data-type="h5"],
+.wo-block[data-type="h6"] {
+  margin-top: 18px;
+  margin-bottom: 6px;
+}
+
+.wo-block[data-type="ul"],
+.wo-block[data-type="ol"] {
+  margin-bottom: 8px;
+}
+
+/* Slice M2: nested list items step in 28 px a level (three levels at most). */
+.wo-block[data-indent="1"] .wo-list-marker {
+  margin-left: 28px;
+}
+
+.wo-block[data-indent="2"] .wo-list-marker {
+  margin-left: 56px;
+}
+
+/* Slice M2: a code block, its text as it is, in monospace on a quiet panel. Struck words keep
+   full ink with a line through them; ghosted words are dimmed without one, so the two differ. */
+.wo-editable.wo-code {
+  font-family: var(--wo-font-mono);
+  font-size: 0.86em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--wo-chrome);
+  border-radius: 6px;
+  padding: 10px 14px;
+  tab-size: 4;
+}
+
+.wo-editable s {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.08em;
+}
+
+.wo-block.is-ghosted .wo-editable {
+  color: var(--wo-ghost-ink);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-block.is-ghosted:hover .wo-editable {
+    color: var(--wo-ink-muted);
+  }
+}
+
+.wo-block.is-lab-warn {
+  box-shadow: -3px 0 0 rgba(200, 109, 31, 0.45);
+  padding-left: 8px;
+}
+
+.wo-block.is-lab-high {
+  box-shadow: -3px 0 0 var(--wo-danger);
+  padding-left: 8px;
+}
+
+.wo-block.is-pulse {
+  background: var(--wo-accent-wash);
+}
+
+.wo-block-gutter {
+  position: absolute;
+  left: -48px;
+  top: 4px;
+  width: 40px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.wo-gutter-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--wo-ink-soft);
+  font-family: var(--wo-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.wo-block:focus-within .wo-gutter-btn,
+.wo-gutter-btn.has-badge {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wo-block:hover .wo-gutter-btn {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-gutter-btn:hover {
+    background: var(--wo-chrome);
+    color: var(--wo-ink);
+  }
+}
+
+/* The takes badge ("1/2"), 11 px on the accent's wash: the accent's ink reads at 4.5:1 or more (DR6). */
+.wo-gutter-btn.has-alts {
+  background: var(--wo-accent-wash);
+  border-color: var(--wo-accent-wash-strong);
+  color: var(--wo-accent-ink, var(--wo-accent));
+}
+
+html[data-theme="jason-midnight"] .wo-gutter-btn.has-alts {
+  color: var(--wo-accent-hover);
+}
+
+.wo-list-marker {
+  font-family: var(--wo-font-sans);
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+  margin-right: 10px;
+  padding-top: 2px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.wo-editable {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+/* Native browser spellcheck & grammar underlines restyled to match editorial themes */
+::spelling-error {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgba(181, 61, 44, 0.58);
+  text-decoration-color: var(--wo-spell-line, rgba(181, 61, 44, 0.58));
+  text-decoration-thickness: 1.5px;
+  background-color: rgba(181, 61, 44, 0.045);
+  background-color: var(--wo-spell-bg, rgba(181, 61, 44, 0.045));
+}
+
+::grammar-error {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: rgba(110, 106, 99, 0.55);
+  text-decoration-color: var(--wo-grammar-line, rgba(110, 106, 99, 0.55));
+  text-decoration-thickness: 1.5px;
+}
+
+html .wo-block.is-ghosted .wo-editable::spelling-error,
+html .wo-editable .wo-ghost::spelling-error {
+  text-decoration: none;
+  background-color: transparent;
+}
+
+.wo-editable:empty::before {
+  content: attr(data-placeholder);
+  color: var(--wo-ink-soft);
+  pointer-events: none;
+}
+
+/* Slice U1: "Write something…" only in the empty paragraph that holds the caret (is-caret, set
+ * from app.js as the caret moves); the page's other empty paragraphs are blank. */
+.wo-block[data-type="p"]:not(.is-caret) .wo-editable:not(:focus):empty::before {
+  content: none;
+}
+
+.wo-block[data-type="h1"] .wo-editable {
+  font-size: 1.75em;
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+}
+
+.wo-block[data-type="h2"] .wo-editable {
+  font-size: 1.32em;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+/* Heading 3 is italic and regular weight, below Heading 2's bold upright, so no smaller heading
+ * looks stronger than the one above it (slice U21, the owner, 15 December 2026). */
+.wo-block[data-type="h3"] .wo-editable {
+  font-size: 1.12em;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.38;
+}
+
+/* Headings 4 to 6 (slice M4) at text size, each a step quieter than the one above, in embedded
+ * faces only (as U21): H4 bold upright, H5 italic and regular, H6 regular in the softer ink. */
+.wo-block[data-type="h4"] .wo-editable {
+  font-weight: 700;
+}
+
+.wo-block[data-type="h5"] .wo-editable {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.wo-block[data-type="h6"] .wo-editable {
+  color: var(--wo-ink-soft);
+  font-weight: 400;
+}
+
+/* Slice U5 (the owner, 13 December 2026): a quote is indented from both sides, italic, in the
+ * page's own ink (never muted, so it can't pass for a ghosted passage), with no side bar (the
+ * margin is for the margin marks). Slice U22 (the owner, 16 December 2026): a faint pair of large
+ * marks in the accent colour, one before the first word and one after the last, inside the column,
+ * level with each other (the opening mark's balls level with the dot of an i) and the same space
+ * from the words. Drawn by CSS, so they are not part of the text, copied or exported, and screen
+ * readers skip them; line-height 0 keeps the lines' height. The quote's colour is left to the
+ * paragraph rules, so a ghosted quote's marks still read as ghosted. */
+.wo-block[data-type="quote"] .wo-editable {
+  padding: 0 1.5em;
+  font-style: italic;
+}
+
+.wo-block[data-type="quote"] .wo-editable::before,
+.wo-block[data-type="quote"] .wo-editable::after {
+  color: var(--wo-accent);
+  opacity: 0.35;
+  font-size: 3.2em;
+  font-style: normal;
+  line-height: 0;
+  vertical-align: -0.3em;
+  pointer-events: none;
+  user-select: none;
+}
+
+.wo-block[data-type="quote"] .wo-editable::before {
+  content: "\201C";
+  content: "\201C" / "";
+  margin-right: 0.09em;
+}
+
+.wo-block[data-type="quote"] .wo-editable::after {
+  content: "\201D";
+  content: "\201D" / "";
+  margin-left: 0.09em;
+}
+
+/* Midnight blue: stronger, so the marks read clearly on the navy and stay quieter than the
+ * text (the owner, 16 December 2026). */
+html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::before,
+html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::after {
+  opacity: 0.6;
+}
+
+@media (max-width: 600px) {
+  .wo-block[data-type="quote"] .wo-editable {
+    padding: 0 0.75em;
+  }
+}
+
+.wo-hr-line {
+  flex: 1;
+  height: 1px;
+  background: var(--wo-border-strong);
+  margin: 14px 0;
+}
+
+.wo-editable code {
+  font-family: var(--wo-font-mono);
+  font-size: 0.85em;
+  background: var(--wo-chrome);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* Links (slice M1): the words keep the ink, so they read in every theme; the accent underline marks them. */
+.wo-editable a.wo-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--wo-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: text;
+}
+
+.wo-btn-icon {
+  display: block;
+  margin: 0 auto;
+}
+
+/* The selection toolbar by touch (slice M1, the owner's phone, 13 December): formats first (B, I,
+   Quote, lists, Link, headings), then + Alt and the rest, then •••. Σ is left off by touch (owner,
+   13 December): typed $…$ still works, and ∑ stays in the full menu ••• opens. Headings show only here. */
+.wo-float-toolbar .wo-touch-only {
+  display: none;
+}
+
+.wo-float-toolbar.is-touch .wo-touch-only {
+  display: inline-block;
+}
+
+.wo-float-toolbar.is-touch #selMathBtn,
+.wo-float-toolbar.is-touch #selStrikeBtn,
+.wo-float-toolbar.is-touch .wo-float-sep {
+  display: none;
+}
+
+.wo-float-toolbar.is-touch #selBoldBtn { order: 1; }
+.wo-float-toolbar.is-touch #selItalicBtn { order: 2; }
+.wo-float-toolbar.is-touch #selQuoteBtn { order: 3; }
+.wo-float-toolbar.is-touch #selBulletBtn { order: 4; }
+.wo-float-toolbar.is-touch #selNumberBtn { order: 5; }
+.wo-float-toolbar.is-touch #selLinkBtn { order: 6; }
+.wo-float-toolbar.is-touch #selH1Btn { order: 7; }
+.wo-float-toolbar.is-touch #selH2Btn { order: 8; }
+.wo-float-toolbar.is-touch #selH3Btn { order: 9; }
+.wo-float-toolbar.is-touch #selAltBtn { order: 10; }
+.wo-float-toolbar.is-touch #selSuggestBtn { order: 11; }
+.wo-float-toolbar.is-touch #selGhostBtn { order: 12; }
+.wo-float-toolbar.is-touch #selOverflowBtn { order: 13; }
+.wo-float-toolbar.is-touch #selMoreBtn { order: 14; }
+
+/* Key hints mean nothing to a finger: the full menu opened by touch leaves them out. */
+.wo-context-menu.is-touch kbd {
+  display: none;
+}
+
+/* Nor File's and Tools' keys, focus mode's Ctrl+K or the hint line under the page, by touch (DR4). */
+html[data-pointer="touch"] :is(#fileMenu, #toolsMenu) kbd,
+html[data-pointer="touch"] #minPaletteKey,
+html[data-pointer="touch"] .wo-page-footer-actions .wo-hint-inline {
+  display: none;
+}
+
+/* Nor the takes' key list, or Midnight blue's "esc closes" ("return adds" stays: an iPad's
+ * keyboard has Return), by touch (DR10, finding 8). */
+html[data-pointer="touch"] #altKeys,
+html[data-pointer="touch"] .wo-mid-hint-keys {
+  display: none;
+}

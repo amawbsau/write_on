@@ -353,7 +353,7 @@ test('M2: the blog\'s HTML (Ghost) carries code, nested lists with their start, 
 });
 
 test('M2: LinkedIn: code keeps its lines, numbered items their numbers, nested items indented; strikethrough is plain words', function () {
-  var post = Publish.formatDraftForLinkedin(Core.parseWorkingMarkdown(M2), Core).text;
+  var post = Publish.formatDraftForLinkedin(Core.parseWorkingMarkdown(M2)).text;
   assert.equal(post, 'Harbour\n\nWas late on time.\n\nif (a || b) { go(); }\n\n  x = `y`;\n\n3. cast off\n4. haul in\n   • nets\n      • floats\n5. come home');
 });
 
