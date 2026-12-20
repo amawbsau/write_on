@@ -22,6 +22,7 @@
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
   var SettingsView = globalThis.WriteOnSettingsView;
+  var Settings = globalThis.WriteOnSettings;
   var LabView = globalThis.WriteOnLabView;
   var Consistency = globalThis.WriteOnConsistency;
   var Slips = globalThis.WriteOnSlips;
@@ -91,94 +92,8 @@
   var state = {
     docs: [],
     activeDocId: null,
-    settings: {
-      theme: 'light',
-      font: 'serif',
-      highlight: 'squiggle',
-      chrome: 'full',
-      frameless: false,
-      fontSize: 19,
-      audio: false,
-      highContrast: false,
-      ghostOpacity: 58,
-      smartTypography: true,
-      spellcheck: true,
-      customDictionary: [],
-      provider: 'none',
-      apiKey: '',
-      model: '',
-      baseUrl: 'http://localhost:11434',
-      // Azure OpenAI (W15): the writer's resource and API version ('' for the default); the model is the deployment.
-      azureEndpoint: '',
-      azureApiVersion: '',
-      ghost: {
-        siteUrl: '',
-        adminApiKey: '',
-        proxyUrl: ''
-      },
-      linkedin: {
-        clientId: '',
-        clientSecret: '',
-        accessToken: '',
-        authorUrn: '',
-        authorName: '',
-        proxyUrl: ''
-      },
-      linkedinContacts: [],
-      // Keep writing (issue #26): all off until the author turns them on.
-      dailyGoal: 0,
-      goalBar: false,
-      goalConfetti: false,
-      // The chain calendar (slice K2): off until turned on; rest days Saturday and Sunday.
-      chainCalendar: false,
-      chainRestDays: [0, 6],
-      chainFreezes: 1,
-      chainBy: 'day',
-      chainWeekDays: 5,
-      // Sprints and the keep-going nudge (slice K3): off until turned on; the nudge after a minute's pause.
-      sprints: false,
-      nudge: false,
-      nudgeAfter: 60,
-      // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
-      milestones: false,
-      weeklyRecap: false,
-      // Where you left off (slice K5): off until turned on.
-      leftOff: false,
-      // The starter (slice K6): off until turned on; even then it deals only when asked.
-      starter: false,
-      // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
-      phraseWatchList: [],
-      phraseNeverCheck: [],
-      phraseListsOff: [],
-      // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
-      jargonGlossary: [],
-      // The shelves (issue #42, CM10; src/shelves.js): proof, the reader's own words, lines admired.
-      proofShelf: [],
-      customerWords: [],
-      swipeFile: [],
-      // The problem log and positioning card (issue #147, TS3; src/problem-log.js, src/positioning.js):
-      // for every draft, kept here and synced with an account like the shelves (ADR 0021).
-      problemLog: [],
-      positioning: [],
-      // A law a week (issue #166, ML1; src/law-week.js, ADR 0026): its start date and notes; empty, it is off.
-      lawWeek: [],
-      // Read aloud (writing help item 7): the on-device voice chosen, by its id; '' for automatic.
-      readAloudVoice: '',
-      // Snapshots (writing help item 8): 0 keeps every one; else days to keep (ADR 0009).
-      snapshotKeepDays: 0,
-      // Folders (WH18, ADR 0013): the author's folders in order, so one can be empty, and those closed in the Drafts list.
-      draftFolders: [],
-      draftFoldersClosed: [],
-      // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
-      aiFeedbackOnly: false,
-      // AI options (issue #42, CM11): the proof shelf and customer words are sent only once turned on.
-      aiSendShelves: false,
-      // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
-      skimView: false,
-      // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
-      reviewNotes: 'tidy',
-      reviewPen: 'red'
-    },
+    // What a setting is and its default (src/settings.js).
+    settings: Settings.defaults(),
     writingLog: WritingLog.empty(),
     // The hosted app, signed in (W12b): the other devices' logs, added to this one's where it's shown.
     otherLogs: [],
@@ -408,15 +323,9 @@
     });
   }
 
+  /** What is stored of the settings: never a credential (src/settings.js). */
   function settingsForPersistence() {
-    var safe = JSON.parse(JSON.stringify(state.settings || {}));
-    safe.apiKey = '';
-    if (safe.ghost) safe.ghost.adminApiKey = '';
-    if (safe.linkedin) {
-      safe.linkedin.clientSecret = '';
-      safe.linkedin.accessToken = '';
-    }
-    return safe;
+    return Settings.forStorage(state.settings);
   }
 
   function syncScriptableState() {
@@ -608,28 +517,8 @@
 
   function mergeLoadedSettings(parsedSettings) {
     if (!parsedSettings || typeof parsedSettings !== 'object') return;
-    var safeLoaded = JSON.parse(JSON.stringify(parsedSettings));
-    safeLoaded.apiKey = '';
-    if (safeLoaded.ghost) safeLoaded.ghost.adminApiKey = '';
-    if (safeLoaded.linkedin) {
-      safeLoaded.linkedin.clientSecret = '';
-      safeLoaded.linkedin.accessToken = '';
-    }
-    parsedSettings = safeLoaded;
-    var nextGhost = Object.assign({}, state.settings.ghost, parsedSettings.ghost || {});
-    var nextLinkedin = Object.assign({}, state.settings.linkedin, parsedSettings.linkedin || {});
-    var nextContacts = Array.isArray(parsedSettings.linkedinContacts)
-      ? parsedSettings.linkedinContacts
-      : state.settings.linkedinContacts;
-    Object.assign(state.settings, parsedSettings);
-    state.settings.ghost = nextGhost;
-    state.settings.linkedin = nextLinkedin;
-    state.settings.linkedinContacts = nextContacts;
-    if (typeof state.settings.smartTypography !== 'boolean') state.settings.smartTypography = true;
-    if (typeof state.settings.spellcheck !== 'boolean') state.settings.spellcheck = true;
-    if (typeof state.settings.highContrast !== 'boolean') state.settings.highContrast = false;
-    if (!Number.isFinite(Number(state.settings.ghostOpacity))) state.settings.ghostOpacity = 58;
-    if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
+    // The stored copy read over the settings (src/settings.js): no credential, kinds put right.
+    Object.assign(state.settings, Settings.stored(parsedSettings, state.settings));
     normalizeGoalSettings();
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
@@ -647,7 +536,6 @@
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
-    state.settings.skimView = state.settings.skimView === true;
     state.settings.reviewNotes = MarginNotes.style(state.settings.reviewNotes);
     state.settings.reviewPen = MarginNotes.pen(state.settings.reviewPen);
   }
@@ -2068,7 +1956,7 @@
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
-    html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || 58) / 100))));
+    html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     renderGoalBar();
     renderChainEntryPoints();
@@ -3599,7 +3487,7 @@
     });
   }
 
-  /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (styles.css). */
+  /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033). */
   function rowMoreButton(r, shelf, folders) {
     var label = 'Actions for ' + r.title;
     var btn = rowAction('…', label, function () {
@@ -3659,7 +3547,7 @@
   }
 
   /** A row's actions (DR2b): with a fine pointer they show on the row's hover and focus, and always on
-   *  the open draft's row; by touch the row's `…` stands for them (styles.css). */
+   *  the open draft's row; by touch the row's `…` stands for them (src/styles/, ADR 0033). */
   function draftRowActs(r, shelf, folders) {
     var acts = document.createElement('div');
     acts.className = 'wo-draft-acts';
@@ -5077,7 +4965,7 @@
     return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
   }
 
-  /** By touch the page shows no key hints (DR4): data-pointer is "touch" or "fine", for styles.css. */
+  /** By touch the page shows no key hints (DR4): data-pointer is "touch" or "fine", for the stylesheets in src/styles/ (ADR 0033). */
   function syncPointerMode() {
     document.documentElement.setAttribute('data-pointer', touchMode() ? 'touch' : 'fine');
   }
@@ -15486,8 +15374,8 @@
     el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
     el('settingAudio').checked = Boolean(state.settings.audio);
     if (el('settingHighContrast')) el('settingHighContrast').checked = Boolean(state.settings.highContrast);
-    if (el('settingGhostOpacity')) el('settingGhostOpacity').value = String(state.settings.ghostOpacity || 58);
-    if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || 58);
+    if (el('settingGhostOpacity')) el('settingGhostOpacity').value = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
+    if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
     el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
@@ -17009,15 +16897,12 @@
       saveSettings();
     });
     if (el('settingGhostOpacity')) el('settingGhostOpacity').addEventListener('input', function (e) {
-      state.settings.ghostOpacity = Number(e.target.value) || 58;
+      state.settings.ghostOpacity = Number(e.target.value) || Settings.DEFAULT_GHOST_OPACITY;
       if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity);
       saveSettings();
     });
     if (el('forgetCredentialsBtn')) el('forgetCredentialsBtn').addEventListener('click', function () {
-      state.settings.apiKey = '';
-      state.settings.ghost.adminApiKey = '';
-      state.settings.linkedin.clientSecret = '';
-      state.settings.linkedin.accessToken = '';
+      Object.assign(state.settings, Settings.withoutCredentials(state.settings));
       if (el('settingApiKey')) el('settingApiKey').value = '';
       if (el('ghostApiKeyInput')) el('ghostApiKeyInput').value = '';
       if (el('liClientSecretInput')) el('liClientSecretInput').value = '';
