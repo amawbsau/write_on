@@ -1453,3 +1453,14 @@ test('countWords: a curly apostrophe joins a word like a straight one', function
   assert.equal(Core.countWords('I don\'t know'), 3);
   assert.equal(Core.countWords('the writer\u2019s desk'), 3);
 });
+
+test('resolveInlineClean: the space before an inline image or link stays', function () {
+  assert.equal(Core.resolveInlineClean('a [b](c)'), 'a [b](c)');
+  assert.equal(Core.resolveInlineClean('A cat ![x](y) sleeps'), 'A cat ![x](y) sleeps');
+  assert.equal(Core.computeDocumentStats(Core.parseWorkingMarkdown('A cat ![x](y) sleeps')).activeWords, 4); // alt text reads as a word, as link text does
+  assert.equal(Core.computeDocumentStats(Core.parseWorkingMarkdown('A cat [x](y) sleeps')).activeWords, 4);
+});
+
+test('resolveInlineClean: a space before closing punctuation is still dropped', function () {
+  assert.equal(Core.resolveInlineClean('Wait ! Really ?'), 'Wait! Really?');
+});
