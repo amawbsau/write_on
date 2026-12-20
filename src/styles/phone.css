@@ -39,8 +39,7 @@ html[data-touch="true"] .wo-gutter-btn {
 
 /* On a phone the writing box keeps 16 px too; on the iPad and wider it is in the cards' size. */
 @media (pointer: coarse) and (max-width: 640px) {
-  .wo-overflow-form textarea,
-  html[data-theme="jason-midnight"] #overflowInput {
+  .wo-overflow-form textarea {
     font-size: 16px;
   }
 }
@@ -131,19 +130,6 @@ html[data-touch="true"] .wo-gutter-btn {
 @media (max-width: 960px) {
   .wo-page-sheet {
     padding: 38px 36px 40px 52px;
-  }
-}
-
-@media (min-width: 641px) and (max-width: 960px) {
-  html[data-theme="jason-midnight"] .wo-drawer:not(.wo-drafts-sidebar) {
-    position: relative;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    width: 280px;
-    max-width: none;
-    box-shadow: none;
-    z-index: 46;
   }
 }
 

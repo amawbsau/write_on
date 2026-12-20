@@ -191,14 +191,6 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
 }
 
-html[data-theme="jason-midnight"] .wo-brand-accent {
-  stroke: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
-}
-
-html[data-theme="jason-midnight"] .wo-brand-dot {
-  fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
-}
-
 .wo-title-input {
   border: 1px solid transparent;
   background: transparent;
