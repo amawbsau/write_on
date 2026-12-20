@@ -2,15 +2,8 @@
  * Slice DR1 (issue #21, the design review of 14 December): the iPad upright and the phone.
  * ========================================================================*/
 
-/* From 641 to 960 px (an iPad held upright) the Lab, Overflow and the Outline sit beside the page,
- * as the Lab does above 960, not over it: the page column narrows by the panel's 280 px and no
- * line runs under it (the owner's U9 decision, at every width). The margin notes measure up to the
- * panel (MarginNotes.room) and go to the page's foot when the margin is too narrow. Drafts, which
- * opens from the left and closes once a draft is chosen, and a phone's full-screen panels stay as
- * they are. Only one of these panels is open at a time under 961 px (app.js). */
+/* Midnight's drawers beside the page from 641 to 960 px, like the others (drawers.css). */
 @media (min-width: 641px) and (max-width: 960px) {
-  .wo-drawer:not(.wo-drafts-sidebar),
-  html[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar),
   html[data-theme="jason-midnight"] .wo-drawer:not(.wo-drafts-sidebar) {
     position: relative;
     top: auto;

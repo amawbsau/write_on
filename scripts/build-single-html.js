@@ -15,7 +15,7 @@ var SOURCE_SCRIPTS = ['links.js', 'md-formats.js', 'emphasis.js', 'md-import.js'
 // file outranks an earlier one, so the order is part of the look. Joined with one newline each.
 var CSS_FILES = [
   'tokens.css', 'base.css', 'topbar.css', 'buttons.css', 'menus.css', 'workspace.css',
-  'editor.css', 'alternatives.css', 'footer-hints.css', 'source-view.css', 'lab.css',
+  'editor.css', 'alternatives.css', 'footer-hints.css', 'source-view.css', 'drawers.css', 'lab.css',
   'selection-toolbar.css', 'popovers.css', 'context-menus.css', 'settings.css', 'toasts.css',
   'minimal-chrome.css', 'docked-alternatives.css', 'stats.css', 'overflow.css', 'style-guide.css',
   'bars.css', 'figures.css', 'publish-studio.css', 'blind-settle.css', 'touch.css',
