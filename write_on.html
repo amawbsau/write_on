@@ -14150,6 +14150,69 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On phrase pattern
+ * "Find this word or phrase in the author's prose" is one rule, not a RegExp built by hand in
+ * every module that needs it: a whole word, whatever its case, bounded by anything that isn't a
+ * letter, number or mark in any script; any run of spaces between its words; either apostrophe.
+ * Also the one way to fold a phrase for comparing two spellings of it. Pure (stream #187,
+ * phrase-pattern, phrase-pattern-2).
+ */
+(function (root) {
+  'use strict';
+
+  function text(value) {
+    return String(value == null ? '' : value);
+  }
+
+  /** The text with every pattern character made literal. */
+  function escapeRegExp(value) {
+    return text(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** A phrase as a pattern source: its words with any run of spaces between, either apostrophe. */
+  function phraseSource(phrase) {
+    return escapeRegExp(phrase).replace(/\s+/g, '\\s+').replace(/['’]/g, '[\'’]');
+  }
+
+  /** Letters, numbers and marks are inside a word; so are the joiners given (each literal). */
+  function wordChars(joiners) {
+    return '\\p{L}\\p{N}\\p{M}' + text(joiners).replace(/[\]\\^-]/g, '\\$&');
+  }
+
+  /**
+   * A word or phrase (or a list of them, as alternatives in the order given) as a whole-word
+   * pattern. The match is the words themselves, also in group 1. Flags default to 'iu'; plural also
+   * accepts a trailing s; joiners are characters that join words, such as '-'.
+   */
+  function wordPattern(phrase, options) {
+    var opts = options || {};
+    var phrases = Array.isArray(phrase) ? phrase : [phrase];
+    var source = phrases.length ? phrases.map(phraseSource).join('|') : '[^\\s\\S]';
+    var inside = wordChars(opts.joiners);
+    return new RegExp('(?<![' + inside + '])((?:' + source + ')' + (opts.plural ? 's?' : '') + ')(?![' + inside + '])',
+      opts.flags || 'iu');
+  }
+
+  /** A phrase as compared: lower case, one straight apostrophe, single spaces, trimmed. */
+  function fold(phrase) {
+    return String(phrase).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
+  }
+
+  var WriteOnPhrasePattern = {
+    escapeRegExp: escapeRegExp,
+    phraseSource: phraseSource,
+    wordPattern: wordPattern,
+    fold: fold
+  };
+
+  root.WriteOnPhrasePattern = WriteOnPhrasePattern;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPhrasePattern;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On quoted words
  * A quotation is the point, not the writer's own wording, so no check flags words inside one
  * (writing help, item 1). Curly and straight double quotes, and curly single quotes whose closing
@@ -14158,6 +14221,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  */
 (function (root) {
   'use strict';
+
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
 
   var QUOTE_RES = [
     /\u201C[^\u201C\u201D]*\u201D/g,
@@ -14204,7 +14269,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   /** Where phrase first appears in text, whatever its case, outside a quotation; -1 if nowhere. */
   function unquotedIndexOf(str, phrase) {
-    var re = new RegExp(String(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    var re = new RegExp(Phrase.escapeRegExp(phrase), 'gi');
     var hits = unquotedMatches(re, String(str));
     return hits.length ? hits[0].index : -1;
   }
@@ -15188,59 +15253,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
- * Write_On phrase pattern
- * "Find this word or phrase in the author's prose" is one rule, not a RegExp built by hand in
- * every module that needs it: a whole word, whatever its case, bounded by anything that isn't a
- * letter or number in any script. Also the one way to fold a phrase for comparing two spellings of
- * it. Pure (stream #187, phrase-pattern).
- */
-(function (root) {
-  'use strict';
-
-  function text(value) {
-    return String(value == null ? '' : value);
-  }
-
-  /** The text with every pattern character made literal. */
-  function escapeRegExp(value) {
-    return text(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  /** A phrase as a pattern source that matches exactly that phrase. */
-  function phraseSource(phrase) {
-    return escapeRegExp(phrase);
-  }
-
-  /**
-   * A word or phrase as a whole-word pattern, its text in group 1. Flags default to 'iu'; plural
-   * also accepts a trailing s.
-   */
-  function wordPattern(phrase, options) {
-    var opts = options || {};
-    var source = phraseSource(phrase) + (opts.plural ? 's?' : '');
-    return new RegExp('(?:^|[^\\p{L}\\p{N}])(' + source + ')(?![\\p{L}\\p{N}])', opts.flags || 'iu');
-  }
-
-  /** A phrase as compared: lower case, one straight apostrophe, single spaces, trimmed. */
-  function fold(phrase) {
-    return String(phrase).toLowerCase().replace(/’/g, '\'').replace(/\s+/g, ' ').trim();
-  }
-
-  var WriteOnPhrasePattern = {
-    escapeRegExp: escapeRegExp,
-    phraseSource: phraseSource,
-    wordPattern: wordPattern,
-    fold: fold
-  };
-
-  root.WriteOnPhrasePattern = WriteOnPhrasePattern;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnPhrasePattern;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
  * live stats, offline Lab & Trim engine, OOXML (.docx) & LaTeX (.tex) exporters,
@@ -15258,6 +15270,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
   var Words = sibling('WriteOnWords', './words.js');
+  var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -17238,8 +17251,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     };
 
     var fillerRegexes = FILLER_PHRASES.map(function (phrase) {
-      var esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-      return { phrase: phrase, re: new RegExp('\\b' + esc + '\\b', 'gi') };
+      return { phrase: phrase, re: Phrase.wordPattern(phrase, { flags: 'giu' }) };
     });
 
     for (var i = 0; i < cleanBlocks.length; i += 1) {
@@ -18847,6 +18859,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var Core = sibling('WriteOnCore', './core.js');
   var Quotes = sibling('WriteOnQuotes', './quotes.js');
+  var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
 
   /** A module the page loads before this one, or, in Node, required. */
@@ -19182,7 +19195,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
       if (active.tone) {
         JARGON_TONE_WORDS.forEach(function (entry) {
-          unquotedMatches(new RegExp('\\b' + entry.word + '\\b', 'gi'), plain).forEach(function (hit) {
+          unquotedMatches(Phrase.wordPattern(entry.word, { flags: 'giu' }), plain).forEach(function (hit) {
             var tm = hit.groups;
             if (docAvgLen < 6.0) {
               countsByLens.tone += 1;
@@ -19202,8 +19215,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
       if (active.filler) {
         LAB_FILLER_LIST.forEach(function (fp) {
-          var esc = fp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-          unquotedMatches(new RegExp('\\b' + esc + '\\b', 'gi'), plain).forEach(function (hit) {
+          unquotedMatches(Phrase.wordPattern(fp, { flags: 'giu' }), plain).forEach(function (hit) {
             var fm = hit.groups;
             countsByLens.filler += 1;
             findings.push({
@@ -24180,6 +24192,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var MIT = 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and ' +
     'associated documentation files (the "Software"), to deal in the Software without restriction, including ' +
     'without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell ' +
@@ -24641,17 +24655,13 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return list ? listEntries(list) : [];
   }
 
-  function pattern(phrase) {
-    return phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, '[\'’]').replace(/ /g, '\\s+');
-  }
-
   /** A list made ready to match: one expression, longest phrases first, and each entry by its phrase. */
   function compile(list) {
     var all = listEntries(list);
     var index = {};
     all.forEach(function (e) { index[e.phrase] = e; });
     var phrases = Object.keys(index).sort(function (a, b) { return b.length - a.length; });
-    return { list: list, index: index, re: new RegExp('\\b(?:' + phrases.map(pattern).join('|') + ')(?![\\w\'’-])', 'gi') };
+    return { list: list, index: index, re: Phrase.wordPattern(phrases, { flags: 'giu', joiners: '-\'’_' }) };
   }
 
   var compiled = {};
@@ -24667,17 +24677,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return quote(words) + ': would ' + plainer.slice(0, 2).map(quote).join(' or ') + ' do?';
   }
 
-  /** Whether the match runs on from a hyphen or an apostrophe before it: non-utilize, rock-hard. */
-  function joinedBefore(text, at) {
-    return at > 0 && /[-'’]/.test(text.charAt(at - 1));
-  }
-
   function matchesIn(c, p, skip, out) {
     var m;
     c.re.lastIndex = 0;
     while ((m = c.re.exec(p.words)) !== null) {
       var e = c.index[normal(m[0])];
-      if (joinedBefore(p.words, m.index) || skip[e.phrase]) {
+      if (skip[e.phrase]) {
         c.re.lastIndex = m.index + 1;
         continue;
       }
@@ -26094,12 +26099,10 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return JSON.stringify(stored(list));
   }
 
-  /** A spelling as a pattern: a term of four characters or fewer matches only as written. */
+  /** A spelling as a pattern: a term of four characters or fewer matches only as written, a longer one also as a plural. */
   function pattern(spelling) {
-    var source = spelling.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s+');
     var exact = spelling.length <= 4;
-    return new RegExp('(?<![\\p{L}\\p{M}_-])(?:' + source + (exact ? '' : 's?') + ')(?![\\p{L}\\p{N}\\p{M}_-])',
-      exact ? 'gu' : 'giu');
+    return Phrase.wordPattern(spelling, { flags: exact ? 'gu' : 'giu', plural: !exact, joiners: '_-' });
   }
 
   function compiled(entry) {
@@ -27945,7 +27948,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
-          kind: 'positioning', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
+          kind: 'positioning', blockId: p.id, index: m.index, words: m[0],
           question: 'Your positioning card says to avoid “' + word.toLowerCase() + '”. What would you say instead, in words you do use?'
         });
       });
@@ -28108,7 +28111,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
         if (!m) return;
         out.push({
-          kind: 'rivalWord', blockId: p.id, index: m.index + m[0].length - m[1].length, words: m[1],
+          kind: 'rivalWord', blockId: p.id, index: m.index, words: m[0],
           question: rivalQuestion(word)
         });
       });
@@ -29012,6 +29015,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   /** The room left of the text column, in px, that B needs for its bracket and note. */
   var ROOM = 120;
 
@@ -29019,9 +29024,6 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var LASTS = 6000;
 
   var KINDS = { opener: true, usedOften: true, nearEcho: true, echo: true };
-
-  /** A part of a word: letters, digits, marks and apostrophes. */
-  var WORDISH = /[\p{L}\p{N}\p{M}'’]/u;
 
   /** Before a sentence's first word: the text's start, or a sentence's end and space, then any opening quote. */
   var SENTENCE_START = /(?:^|[.!?…]["'”’)\]]*\s+)["'“‘([]*$/;
@@ -29043,25 +29045,18 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return ids.filter(function (id, i) { return id && ids.indexOf(id) === i; });
   }
 
-  function escape(s) {
-    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function whole(text, start, end) {
-    return !WORDISH.test(text.charAt(start - 1)) && !WORDISH.test(text.charAt(end));
-  }
-
-  /** Each whole occurrence of words in text, ignoring case and the space between words; an opener's only where it opens a sentence. */
+  /**
+   * Each whole occurrence of words in text (an apostrophe is part of a word), ignoring case, the
+   * space between words and which apostrophe; an opener's only where it opens a sentence.
+   */
   function occurrences(text, words, opener) {
-    var parts = String(words).trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return [];
-    var re = new RegExp(parts.map(escape).join('\\s+'), 'giu');
+    var phrase = String(words).trim();
+    if (!phrase) return [];
+    var re = Phrase.wordPattern(phrase, { flags: 'giu', joiners: '\'’' });
     var out = [];
     var m;
     while ((m = re.exec(text))) {
-      var end = m.index + m[0].length;
-      var placed = !opener || SENTENCE_START.test(text.slice(0, m.index));
-      if (placed && whole(text, m.index, end)) out.push({ start: m.index, end: end });
+      if (!opener || SENTENCE_START.test(text.slice(0, m.index))) out.push({ start: m.index, end: m.index + m[0].length });
     }
     return out;
   }

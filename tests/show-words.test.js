@@ -48,6 +48,16 @@ test('other words are marked wherever they stand whole, ignoring case, phrases a
   assert.deepEqual(ShowWords.occurrences('line', '', false), []);
 });
 
+// phrase-pattern-2 (stream #187): words are found by the one phrase rule.
+test('words with an apostrophe are marked whichever apostrophe the text uses', function () {
+  var text = 'don\'t, and don’t';
+  assert.deepEqual(ShowWords.occurrences(text, 'don\'t', false), [{ start: 0, end: 5 }, { start: 11, end: 16 }]);
+});
+
+test('a doubled word is marked whole though the same letters run on from the word before', function () {
+  assert.deepEqual(ShowWords.occurrences('Bathe the the dog.', 'the the', false), [{ start: 6, end: 13 }]);
+});
+
 test('where an offset falls among a paragraph\'s text nodes', function () {
   var texts = ['You ', 'test', ' two'];
   assert.deepEqual(ShowWords.point(texts, 0), { node: 0, offset: 0 });

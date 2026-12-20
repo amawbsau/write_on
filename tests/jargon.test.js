@@ -122,6 +122,17 @@ test('the author’s glossary adds terms and replaces a starter gloss', function
   assert.deepEqual(arch.map(function (f) { return f.words; }), ['cavity closer'], 'an own term is asked of every audience; a starter term keeps who knows it');
 });
 
+// phrase-pattern-2 (stream #187): terms match by the one phrase rule.
+test('an own term matches whichever apostrophe the draft uses', function () {
+  var glossary = [{ term: 'builder\'s work', gloss: 'Work the main builder does for the trades.' }];
+  assert.deepEqual(words('Some builder’s work remains.', { glossary: glossary }), ['builder’s work']);
+});
+
+test('a term run on from a number is not a whole word', function () {
+  assert.deepEqual(words('Each 2MVHR unit; the 5PHPP file.'), []);
+  assert.deepEqual(words('Two MVHR units.'), ['MVHR']);
+});
+
 test('the glossary is read from lines of “term = gloss”, and back', function () {
   var list = Jargon.glossary('U-value = How fast heat leaks.\n\n  EnerPHit=The retrofit standard. \nblower door\nu-value = again\n= nothing\nψ-value = a = b');
   assert.deepEqual(list, [

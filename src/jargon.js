@@ -318,12 +318,10 @@
     return JSON.stringify(stored(list));
   }
 
-  /** A spelling as a pattern: a term of four characters or fewer matches only as written. */
+  /** A spelling as a pattern: a term of four characters or fewer matches only as written, a longer one also as a plural. */
   function pattern(spelling) {
-    var source = spelling.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s+');
     var exact = spelling.length <= 4;
-    return new RegExp('(?<![\\p{L}\\p{M}_-])(?:' + source + (exact ? '' : 's?') + ')(?![\\p{L}\\p{N}\\p{M}_-])',
-      exact ? 'gu' : 'giu');
+    return Phrase.wordPattern(spelling, { flags: exact ? 'gu' : 'giu', plural: !exact, joiners: '_-' });
   }
 
   function compiled(entry) {

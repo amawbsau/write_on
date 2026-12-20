@@ -51,3 +51,50 @@ test('fold lower-cases, straightens the apostrophe and collapses spaces', functi
   assert.equal(Phrase.fold('  Don’t   STOP  '), 'don\'t stop');
   assert.equal(Phrase.fold(42), '42');
 });
+
+// phrase-pattern-2: the rule widened, a recorded decision (stream #187).
+test('phraseSource matches the phrase across any run of spaces or a line break', function () {
+  var re = new RegExp('^' + Phrase.phraseSource('at the  end') + '$', 'u');
+  assert.ok(re.test('at the end'));
+  assert.ok(re.test('at\nthe   end'));
+  assert.ok(re.test('at the\u00A0end'));
+  assert.equal(re.test('at theend'), false);
+});
+
+test('phraseSource matches either apostrophe, whichever the phrase was written with', function () {
+  ['don\'t', 'don’t'].forEach(function (phrase) {
+    var re = new RegExp('^' + Phrase.phraseSource(phrase) + '$', 'u');
+    assert.ok(re.test('don\'t'), phrase);
+    assert.ok(re.test('don’t'), phrase);
+  });
+});
+
+test('wordPattern\'s match is the words themselves, so a global pattern finds neighbours', function () {
+  var re = Phrase.wordPattern('very', { flags: 'giu' });
+  var text = 'very very good';
+  var found = [];
+  var m;
+  while ((m = re.exec(text)) !== null) found.push([m[0], m.index, m[1]]);
+  assert.deepEqual(found, [['very', 0, 'very'], ['very', 5, 'very']]);
+});
+
+test('wordPattern treats a combining mark as part of the word', function () {
+  assert.equal(Phrase.wordPattern('cafe').exec('cafe\u0301 au lait'), null);
+  assert.equal(Phrase.wordPattern('cafe\u0301').exec('Cafe\u0301 au lait')[0], 'Cafe\u0301');
+});
+
+test('wordPattern takes a list of phrases, each one an alternative in the order given', function () {
+  var re = Phrase.wordPattern(['by virtue of the fact that', 'by virtue of'], { flags: 'giu' });
+  assert.equal(re.exec('By virtue of the fact that we won')[0], 'By virtue of the fact that');
+  assert.equal(Phrase.wordPattern([]).exec('anything'), null, 'no phrases match nothing');
+});
+
+test('wordPattern with joiners treats those characters as joining words, so a phrase next to one is not whole', function () {
+  var re = Phrase.wordPattern('utilize', { flags: 'giu', joiners: '-\'’_' });
+  assert.equal(re.exec('the non-utilize rule'), null);
+  assert.equal(re.exec('utilize-ish'), null);
+  assert.equal(re.exec('utilize_x'), null);
+  assert.equal(re.exec('we utilize it')[0], 'utilize');
+  assert.ok(Phrase.wordPattern('utilize', { flags: 'giu' }).exec('the non-utilize rule'), 'without joiners a hyphen bounds a word');
+  assert.ok(Phrase.wordPattern('a', { joiners: ']\\^' }).exec('[a]') === null, 'joiners are taken literally');
+});

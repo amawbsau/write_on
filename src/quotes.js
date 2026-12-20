@@ -8,6 +8,8 @@
 (function (root) {
   'use strict';
 
+  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
+
   var QUOTE_RES = [
     /\u201C[^\u201C\u201D]*\u201D/g,
     /"[^"]*"/g,
@@ -53,7 +55,7 @@
 
   /** Where phrase first appears in text, whatever its case, outside a quotation; -1 if nowhere. */
   function unquotedIndexOf(str, phrase) {
-    var re = new RegExp(String(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    var re = new RegExp(Phrase.escapeRegExp(phrase), 'gi');
     var hits = unquotedMatches(re, String(str));
     return hits.length ? hits[0].index : -1;
   }

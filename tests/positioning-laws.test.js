@@ -74,6 +74,12 @@ test('a draft that claims a word the card lists as a rival\'s gets a quiet quest
   assert.deepEqual(Laws.check(paras(['Fast.']), null), []);
 });
 
+// phrase-pattern-2 (stream #187): a rival's word matches with either apostrophe.
+test('a rival\'s word is found whichever apostrophe the draft uses', function () {
+  var found = Laws.check(paras(['Simply Britain’s best boiler.']), card({ rivalWords: ['Britain\'s best'] }));
+  assert.deepEqual(found.map(function (f) { return [f.words, f.index]; }), [['Britain’s best', 7]]);
+});
+
 var LOG = [
   { text: 'Mould behind the wardrobes', heard: 4 },
   { text: 'Cold bedrooms and mould', heard: 3 },

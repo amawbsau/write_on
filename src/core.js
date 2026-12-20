@@ -16,6 +16,7 @@
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
   var Words = sibling('WriteOnWords', './words.js');
+  var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -1996,8 +1997,7 @@
     };
 
     var fillerRegexes = FILLER_PHRASES.map(function (phrase) {
-      var esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-      return { phrase: phrase, re: new RegExp('\\b' + esc + '\\b', 'gi') };
+      return { phrase: phrase, re: Phrase.wordPattern(phrase, { flags: 'giu' }) };
     });
 
     for (var i = 0; i < cleanBlocks.length; i += 1) {

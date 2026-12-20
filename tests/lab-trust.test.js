@@ -147,3 +147,17 @@ test('the offline style review does not flag a word inside an inline ghost', asy
   var utilize = res.findings.filter(function (f) { return /utili[sz]e/i.test(f.phrase); });
   assert.deepEqual(utilize.map(function (f) { return f.blockId; }), [doc.blocks[1].id], 'only the live sentence is flagged');
 });
+
+// phrase-pattern-2 (stream #187): a filler or over-formal word is whole only between non-letters
+// of any script, not only of the Latin alphabet.
+test('the Lab does not flag a filler word inside a longer word with a letter outside ASCII', function () {
+  var report = Core.analyzeLab(draft(['The Quiteño baker, señorquite and reallyé were quite late.']));
+  assert.deepEqual(kinds(report.findings).filter(function (k) { return k.indexOf('filler:') === 0; }), ['filler:quite']);
+});
+
+test('the Lab guide lenses do not flag a filler or over-formal word inside a longer word with a letter outside ASCII', function () {
+  var filler = Guides.analyzeLabGuideLenses(draft(['The Quiteño baker was quite late.']), ['filler']);
+  assert.deepEqual(filler.findings.map(function (f) { return f.phrase; }), ['quite']);
+  var tone = Guides.analyzeLabGuideLenses(draft(['We met: synergyé, ñsynergy and synergy.']), ['tone']);
+  assert.deepEqual(tone.findings.map(function (f) { return f.phrase; }), ['synergy']);
+});
