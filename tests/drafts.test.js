@@ -120,3 +120,65 @@ test('the backup file is named for the day it was made', function () {
   assert.equal(Drafts.backupName(NOW), 'write-on-drafts-2026-12-11.zip');
   assert.equal(Drafts.backupName(new Date(2027, 0, 5).getTime()), 'write-on-drafts-2027-01-05.zip');
 });
+
+// One list for the meta a Source round trip keeps (stream #188, slice 4): every field the meta
+// ADRs put on a draft, and the five plain fields app.js used to patch inline.
+var EVERY_META = {
+  finished: true, deletedAt: NOW, // ADR 0012
+  folder: 'Poems', // ADR 0013
+  tags: ['sea'], // ADR 0015
+  pieceKind: 'decision', // ADR 0019
+  brief: { oneThing: 'Warm rooms' }, clearWriting: true, // the brief beside it
+  experiments: [{ id: 'e1', belief: 'People read', test: 'Ask', result: '' }], // ADR 0020
+  readers: [{ role: 'signs', who: 'Ana', cares: 'cost' }], // ADR 0020
+  sibling: { group: 'g-a', channel: 'email' }, // ADR 0022
+  images: { a: { dataUri: 'data:a' } },
+  ghostPost: { id: 'p1' },
+  featureImageRef: 'wo-img://a',
+  wordBudget: 400,
+  paragraphNotes: { b1: 'tighten' }
+};
+
+test('a Source round trip keeps every meta field the ADRs name, and the five plain ones', function () {
+  var fresh = { overflowNotes: '', images: {}, ghostPost: null };
+  var kept = Drafts.keptThroughSource(EVERY_META, fresh);
+  Object.keys(EVERY_META).forEach(function (key) {
+    assert.ok(key in kept, key + ' survives');
+  });
+  assert.deepEqual(kept.tags, ['sea']);
+  assert.deepEqual(kept.sibling, { group: 'g-a', channel: 'email' });
+  assert.equal(kept.deletedAt, NOW);
+  assert.equal(kept.wordBudget, 400);
+  assert.deepEqual(kept.paragraphNotes, { b1: 'tighten' });
+});
+
+test('what the Source text says wins over the old meta, as before', function () {
+  var old = { images: { a: 'old', b: 'old' }, ghostPost: { id: 'old' }, featureImageRef: 'old', wordBudget: 400 };
+  var fresh = { images: { a: 'new' }, ghostPost: { id: 'new' }, featureImageRef: 'new', wordBudget: 0, overflowNotes: 'n' };
+  var kept = Drafts.keptThroughSource(old, fresh);
+  assert.deepEqual(kept.images, { a: 'new', b: 'old' });
+  assert.deepEqual(kept.ghostPost, { id: 'new' });
+  assert.equal(kept.featureImageRef, 'new');
+  assert.equal(kept.wordBudget, 0);
+  assert.equal(kept.overflowNotes, 'n');
+});
+
+test('a round trip leaves out what was empty, and what it is given alone', function () {
+  var fresh = { images: {} };
+  var kept = Drafts.keptThroughSource({ finished: false, folder: ' ', tags: [], wordBudget: null }, fresh);
+  assert.deepEqual(kept, { images: {} });
+  assert.deepEqual(fresh, { images: {} });
+  assert.deepEqual(Drafts.keptThroughSource(undefined, undefined), { images: {} });
+  assert.deepEqual(Drafts.keptThroughSource(null, { overflowNotes: 'x' }), { overflowNotes: 'x', images: {} });
+});
+
+test('a linked version for a channel takes the brief, kind, folder and tags, and nothing else (ADR 0022)', function () {
+  assert.deepEqual(Drafts.copiedToSibling(EVERY_META), {
+    brief: require('../src/brief.js').normalize({ oneThing: 'Warm rooms' }),
+    clearWriting: true,
+    pieceKind: 'decision',
+    folder: 'Poems',
+    tags: ['sea']
+  });
+  assert.deepEqual(Drafts.copiedToSibling(undefined), {});
+});

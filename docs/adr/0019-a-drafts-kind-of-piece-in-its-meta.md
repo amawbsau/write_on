@@ -9,7 +9,7 @@ A draft's brief (`meta.brief`) and its switch for the clear writing and marketin
 ## Decisions
 
 1. **The kind is `meta.pieceKind`**, one of `marketing`, `proposal`, `problem`, `strategy` or `decision` (`src/piece-kinds.js`). Absent means none, which is the default and keeps every field, lens and scaffold exactly as before; choosing "Not set" removes the field. A value this version doesn't know reads as none and is not written back by the brief (an older or newer copy keeps what it has until the author picks again).
-2. **It travels as meta**, like the brief: not in `LOCAL_ONLY` (`src/sync.js`), so the sync sends it and the server keeps it unread; a Source round trip keeps it (`PieceKinds.stored`, beside `Brief.stored`). It is not in the `.md` export, as the brief isn't (#42, 13 December 2026).
+2. **It travels as meta**, like the brief: not in `LOCAL_ONLY` (`src/sync.js`), so the sync sends it and the server keeps it unread; a Source round trip keeps it (`PieceKinds.metaFields`, beside `Brief.metaFields`). It is not in the `.md` export, as the brief isn't (#42, 13 December 2026).
 3. **It is picked in the brief**, at the top of the form, with a line saying what the kind's checks are. Choosing a kind never turns the checks on, and with the checks off nothing of it shows.
 4. **What follows the kind** is a table in `src/piece-kinds.js`, one row a kind:
    - the brief's fields shown and what they are called (a strategy has no call to action or awareness, and its one thing is "The guiding policy, in a sentence"). A hidden field keeps its text, shows again if the kind changes back, and is left out of the Lab's summary, the checks and what the AI options send;

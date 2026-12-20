@@ -21693,7 +21693,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 /*
  * Write_On Drafts
  * Pure decisions behind the drafts sidebar (docs/reviews/2026-12-11-ui-slices.md, slice 4): what
- * each draft's row says, which drafts a search keeps, and the files in "Back up all drafts".
+ * each draft's row says, which drafts a search keeps, and the files in "Back up all drafts"; and
+ * which of a draft's meta survives a trip through Source (stream #188, slice 4).
  */
 (function (root) {
   'use strict';
@@ -21815,6 +21816,79 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return 'write-on-drafts-' + isoDay(now) + '.zip';
   }
 
+  /** The paragraph notes, which no module owns: kept whole while the draft has some. */
+  var PARAGRAPH_NOTES = {
+    metaFields: function (meta) {
+      return meta.paragraphNotes ? { paragraphNotes: meta.paragraphNotes } : {};
+    }
+  };
+
+  /**
+   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022), in the
+   * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
+   * keeps. The modules load after this one in the page, so each is found when first needed.
+   */
+  var META_FIELDS = [
+    ['WriteOnBrief', './brief.js'],
+    ['WriteOnPieceKinds', './piece-kinds.js'],
+    PARAGRAPH_NOTES,
+    ['WriteOnDraftShelf', './draft-shelf.js'],
+    ['WriteOnFolders', './folders.js'],
+    ['WriteOnTags', './tags.js'],
+    ['WriteOnExperiments', './experiments.js'],
+    ['WriteOnReaders', './readers.js'],
+    ['WriteOnChannels', './channels.js']
+  ];
+
+  /** What a linked version for a channel copies from its draft (ADR 0022): brief, kind, folder, tags. */
+  var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[5]];
+
+  function owner(entry) {
+    return Array.isArray(entry) ? root[entry[0]] || require(entry[1]) : entry;
+  }
+
+  /** Every listed owner's metaFields of `meta`, merged in list order. */
+  function fieldsOf(entries, meta) {
+    var m = meta || {};
+    return entries.reduce(function (out, entry) {
+      return Object.assign(out, owner(entry).metaFields(m));
+    }, {});
+  }
+
+  /** `key` from the old meta when the Source text gave none: what Markdown can't say. */
+  function keepUnsaid(out, old, key, said) {
+    if (said(old[key]) && !said(out[key])) out[key] = old[key];
+  }
+
+  function truthy(value) {
+    return Boolean(value);
+  }
+
+  function given(value) {
+    return value != null;
+  }
+
+  /**
+   * The meta of a draft rebuilt from its Source text (`fresh`) with what the old meta keeps through
+   * the trip: its images under the text's own; the Ghost post, feature image and word budget when the
+   * text has none; and every owner's metaFields. Adding a field to a draft's meta means adding its
+   * owner to META_FIELDS, nothing in app.js. Neither meta given is changed.
+   */
+  function keptThroughSource(old, fresh) {
+    var o = old || {};
+    var out = Object.assign({}, fresh);
+    out.images = Object.assign({}, o.images || {}, out.images || {});
+    keepUnsaid(out, o, 'ghostPost', truthy);
+    keepUnsaid(out, o, 'featureImageRef', truthy);
+    keepUnsaid(out, o, 'wordBudget', given);
+    return Object.assign(out, fieldsOf(META_FIELDS, o));
+  }
+
+  /** The meta a linked version for a channel copies from its draft (ADR 0022). */
+  function copiedToSibling(meta) {
+    return fieldsOf(SIBLING_FIELDS, meta);
+  }
+
   var WriteOnDrafts = {
     firstLine: firstLine,
     editedAgo: editedAgo,
@@ -21823,7 +21897,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     summarize: summarize,
     filter: filter,
     backupFiles: backupFiles,
-    backupName: backupName
+    backupName: backupName,
+    keptThroughSource: keptThroughSource,
+    copiedToSibling: copiedToSibling
   };
 
   root.WriteOnDrafts = WriteOnDrafts;
@@ -21950,8 +22026,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return first ? first.id : null;
   }
 
-  /** The two fields, for a Source round trip that rebuilds meta. */
-  function stored(meta) {
+  /** The two fields, as the draft keeps them (its metaFields: kept through Source, ADR 0035). */
+  function metaFields(meta) {
     var m = meta || {};
     var out = {};
     if (m.finished === true) out.finished = true;
@@ -22002,7 +22078,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     daysLeft: daysLeft,
     goneIn: goneIn,
     fallback: fallback,
-    stored: stored,
+    metaFields: metaFields,
     isUntitled: isUntitled,
     title: title,
     windowTitle: windowTitle,
@@ -24888,7 +24964,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
    * What the draft stores of this: the brief only when it says something, and the switch only
    * when it is on. A draft without either keeps neither key.
    */
-  function stored(meta) {
+  function metaFields(meta) {
     var m = isRecord(meta) ? meta : {};
     var out = {};
     if (!isEmpty(m.brief)) out.brief = normalize(m.brief);
@@ -24928,7 +25004,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     audienceLabel: audienceLabel,
     awarenessLabel: awarenessLabel,
     checksOn: checksOn,
-    stored: stored,
+    metaFields: metaFields,
     forChecks: forChecks,
     summary: summary
   };
@@ -27039,7 +27115,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** What the draft stores of it: the kind only when it has one. */
-  function stored(meta) {
+  function metaFields(meta) {
     var id = kindOf(meta);
     return id ? { pieceKind: id } : {};
   }
@@ -27117,7 +27193,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     KINDS: KINDS.map(function (k) { return { id: k.id, label: k.label }; }),
     FIELDS: ALL_FIELDS,
     kindOf: kindOf,
-    stored: stored,
+    metaFields: metaFields,
     describe: describe,
     showsField: showsField,
     fieldLabel: fieldLabel,
@@ -34675,7 +34751,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** What the draft stores: the cards only when there are some. */
-  function stored(meta) {
+  function metaFields(meta) {
     var cards = list(isRecord(meta) ? meta.experiments : null);
     return cards.length ? { experiments: cards } : {};
   }
@@ -34694,7 +34770,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     untested: untested,
     untestedLabel: untestedLabel,
     questions: questions,
-    stored: stored
+    metaFields: metaFields
   };
 
   root.WriteOnExperiments = WriteOnExperiments;
@@ -34930,7 +35006,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** What the draft stores: the named rows only when there are some. */
-  function stored(meta) {
+  function metaFields(meta) {
     var list = named(isRecord(meta) ? meta.readers : null);
     return list.length ? { readers: list } : {};
   }
@@ -34987,7 +35063,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     rows: rows,
     named: named,
     change: change,
-    stored: stored,
+    metaFields: metaFields,
     unaddressed: unaddressed,
     missedText: missedText,
     personaLabel: personaLabel,
@@ -35055,7 +35131,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** What the draft stores: the link only when it has one. */
-  function stored(meta) {
+  function metaFields(meta) {
     var link = linkOf(meta);
     return link ? { sibling: link } : {};
   }
@@ -35247,7 +35323,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     ORIGINAL: ORIGINAL,
     channelOf: channelOf,
     linkOf: linkOf,
-    stored: stored,
+    metaFields: metaFields,
     groupFor: groupFor,
     offered: offered,
     members: members,
@@ -46933,7 +47009,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   /** Keep the brief and the switch in the draft's own record, only what says something. */
   function setDraftBrief(doc, brief, checksOn) {
     var meta = doc.meta;
-    var kept = Brief.stored({ brief: brief, clearWriting: checksOn });
+    var kept = Brief.metaFields({ brief: brief, clearWriting: checksOn });
     delete meta.brief;
     delete meta.clearWriting;
     Object.assign(meta, kept);
@@ -47035,7 +47111,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   function setDraftKind(doc, kind) {
     var meta = doc.meta;
     delete meta.pieceKind;
-    Object.assign(meta, PieceKinds.stored({ pieceKind: kind }));
+    Object.assign(meta, PieceKinds.metaFields({ pieceKind: kind }));
   }
 
   function onBriefEdited() {
@@ -49394,17 +49470,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         id: doc.id,
         filePath: doc.filePath
       });
-      if (doc.meta) {
-        parsed.meta = parsed.meta || {};
-        parsed.meta.images = Object.assign({}, doc.meta.images || {}, parsed.meta.images || {});
-        if (doc.meta.ghostPost && !parsed.meta.ghostPost) parsed.meta.ghostPost = doc.meta.ghostPost;
-        if (doc.meta.featureImageRef && !parsed.meta.featureImageRef) parsed.meta.featureImageRef = doc.meta.featureImageRef;
-        if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
-        Object.assign(parsed.meta, Brief.stored(doc.meta), PieceKinds.stored(doc.meta));
-        if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
-        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta), Tags.metaFields(doc.meta));
-        Object.assign(parsed.meta, Experiments.stored(doc.meta), Readers.stored(doc.meta), Channels.stored(doc.meta));
-      }
+      if (doc.meta) parsed.meta = Drafts.keptThroughSource(doc.meta, parsed.meta);
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
       el('sourceView').classList.add('wo-hidden');
@@ -51934,7 +52000,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   function setPlanCards(cards) {
     plan.cards = cards;
-    setPlanMeta('experiments', Experiments.stored({ experiments: cards }));
+    setPlanMeta('experiments', Experiments.metaFields({ experiments: cards }));
   }
 
   function planField(label, hint, value, onInput) {
@@ -52014,7 +52080,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
       input.addEventListener('input', function () {
         var rows = Readers.change(activeMeta().readers, row.role, pair[0], input.value);
-        setPlanMeta('readers', Readers.stored({ readers: rows }));
+        setPlanMeta('readers', Readers.metaFields({ readers: rows }));
       });
       box.appendChild(input);
     });
@@ -52179,7 +52245,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     if (copy.blocks[0].type === 'h1') copy.blocks[0] = Core.createBlock('h1', [title]);
     copy.title = title;
     copy.createdAt = Date.now();
-    Object.assign(copy.meta, Brief.stored(meta), PieceKinds.stored(meta), Folders.metaFields(meta), Tags.metaFields(meta));
+    Object.assign(copy.meta, Drafts.copiedToSibling(meta));
     copy.meta.sibling = { group: Channels.linkOf(meta).group, channel: channel };
     state.docs.unshift(copy);
     switchDraft(copy.id);

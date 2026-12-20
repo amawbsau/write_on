@@ -19,9 +19,9 @@ test('a draft’s kind is read from its meta, and an unknown or missing one is n
 });
 
 test('only a known kind is stored', function () {
-  assert.deepEqual(Kinds.stored({ pieceKind: 'decision', brief: {} }), { pieceKind: 'decision' });
-  assert.deepEqual(Kinds.stored({ pieceKind: 'poem' }), {});
-  assert.deepEqual(Kinds.stored(undefined), {});
+  assert.deepEqual(Kinds.metaFields({ pieceKind: 'decision', brief: {} }), { pieceKind: 'decision' });
+  assert.deepEqual(Kinds.metaFields({ pieceKind: 'poem' }), {});
+  assert.deepEqual(Kinds.metaFields(undefined), {});
 });
 
 test('each kind describes itself for the picker; none has no note', function () {

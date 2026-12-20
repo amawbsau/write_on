@@ -88,9 +88,9 @@ test('the draft to show instead: the first on Drafts, else the first not deleted
 });
 
 test('what a draft keeps of the two fields through a Source round trip', function () {
-  assert.deepEqual(Shelf.stored({ finished: true, deletedAt: NOW, other: 1 }), { finished: true, deletedAt: NOW });
-  assert.deepEqual(Shelf.stored({ finished: false }), {});
-  assert.deepEqual(Shelf.stored(undefined), {});
+  assert.deepEqual(Shelf.metaFields({ finished: true, deletedAt: NOW, other: 1 }), { finished: true, deletedAt: NOW });
+  assert.deepEqual(Shelf.metaFields({ finished: false }), {});
+  assert.deepEqual(Shelf.metaFields(undefined), {});
 });
 
 test('an untitled draft is called "Untitled draft"; the old literal "Untitled Draft" and the .md’s "Untitled" count as untitled', function () {

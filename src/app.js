@@ -9748,7 +9748,7 @@
   /** Keep the brief and the switch in the draft's own record, only what says something. */
   function setDraftBrief(doc, brief, checksOn) {
     var meta = doc.meta;
-    var kept = Brief.stored({ brief: brief, clearWriting: checksOn });
+    var kept = Brief.metaFields({ brief: brief, clearWriting: checksOn });
     delete meta.brief;
     delete meta.clearWriting;
     Object.assign(meta, kept);
@@ -9850,7 +9850,7 @@
   function setDraftKind(doc, kind) {
     var meta = doc.meta;
     delete meta.pieceKind;
-    Object.assign(meta, PieceKinds.stored({ pieceKind: kind }));
+    Object.assign(meta, PieceKinds.metaFields({ pieceKind: kind }));
   }
 
   function onBriefEdited() {
@@ -12209,17 +12209,7 @@
         id: doc.id,
         filePath: doc.filePath
       });
-      if (doc.meta) {
-        parsed.meta = parsed.meta || {};
-        parsed.meta.images = Object.assign({}, doc.meta.images || {}, parsed.meta.images || {});
-        if (doc.meta.ghostPost && !parsed.meta.ghostPost) parsed.meta.ghostPost = doc.meta.ghostPost;
-        if (doc.meta.featureImageRef && !parsed.meta.featureImageRef) parsed.meta.featureImageRef = doc.meta.featureImageRef;
-        if (doc.meta.wordBudget != null && parsed.meta.wordBudget == null) parsed.meta.wordBudget = doc.meta.wordBudget;
-        Object.assign(parsed.meta, Brief.stored(doc.meta), PieceKinds.stored(doc.meta));
-        if (doc.meta.paragraphNotes) parsed.meta.paragraphNotes = doc.meta.paragraphNotes;
-        Object.assign(parsed.meta, Shelf.stored(doc.meta), Folders.metaFields(doc.meta), Tags.metaFields(doc.meta));
-        Object.assign(parsed.meta, Experiments.stored(doc.meta), Readers.stored(doc.meta), Channels.stored(doc.meta));
-      }
+      if (doc.meta) parsed.meta = Drafts.keptThroughSource(doc.meta, parsed.meta);
       var idx = state.docs.indexOf(doc);
       if (idx !== -1) state.docs[idx] = parsed;
       el('sourceView').classList.add('wo-hidden');
@@ -14749,7 +14739,7 @@
 
   function setPlanCards(cards) {
     plan.cards = cards;
-    setPlanMeta('experiments', Experiments.stored({ experiments: cards }));
+    setPlanMeta('experiments', Experiments.metaFields({ experiments: cards }));
   }
 
   function planField(label, hint, value, onInput) {
@@ -14829,7 +14819,7 @@
       input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
       input.addEventListener('input', function () {
         var rows = Readers.change(activeMeta().readers, row.role, pair[0], input.value);
-        setPlanMeta('readers', Readers.stored({ readers: rows }));
+        setPlanMeta('readers', Readers.metaFields({ readers: rows }));
       });
       box.appendChild(input);
     });
@@ -14994,7 +14984,7 @@
     if (copy.blocks[0].type === 'h1') copy.blocks[0] = Core.createBlock('h1', [title]);
     copy.title = title;
     copy.createdAt = Date.now();
-    Object.assign(copy.meta, Brief.stored(meta), PieceKinds.stored(meta), Folders.metaFields(meta), Tags.metaFields(meta));
+    Object.assign(copy.meta, Drafts.copiedToSibling(meta));
     copy.meta.sibling = { group: Channels.linkOf(meta).group, channel: channel };
     state.docs.unshift(copy);
     switchDraft(copy.id);
