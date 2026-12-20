@@ -108,6 +108,32 @@
     return { ok: false, message: message };
   }
 
+  /**
+   * A call read once: { ok: true, json } when it answered `want` with a body, else
+   * { ok: false, offline, signedOut, code }: unreachable (0), ended session (401), the server's error code.
+   */
+  function answer(result, want) {
+    if (result.status === want && result.json) return { ok: true, json: result.json };
+    return {
+      ok: false,
+      offline: result.status === 0,
+      signedOut: result.status === 401,
+      code: (result.json && result.json.error) || ''
+    };
+  }
+
+  /**
+   * A module's failure reader, from its own words: signed out (401), offline (0), else `other`.
+   * Gives { ok: false, signedOut, message }.
+   */
+  function failureWith(messages) {
+    return function (result) {
+      var a = answer(result, -1);
+      if (a.signedOut) return { ok: false, signedOut: true, message: messages.signedOut };
+      return { ok: false, signedOut: false, message: a.offline ? messages.offline : messages.other };
+    };
+  }
+
   /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }, `offline` when unreachable. */
   function outcome(result, want) {
     if (result.status === want && result.json) return Object.assign({ ok: true }, result.json);
@@ -384,6 +410,8 @@
     client: client,
     detect: detect,
     failure: failure,
+    answer: answer,
+    failureWith: failureWith,
     register: register,
     signIn: signIn,
     recover: recover,

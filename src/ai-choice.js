@@ -12,6 +12,7 @@
 (function (root) {
   'use strict';
 
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
   var Azure = root.WriteOnAzureOpenAI || (typeof require === 'function' ? require('./azure-openai.js') : null);
 
   // The providers the hosted page offers: no Ollama there (the owner's decision of 13 December 2026).
@@ -23,10 +24,7 @@
   var SIGNED_OUT = 'You’ve been signed out, so your AI choice wasn’t kept with your account. Sign in again.';
   var FAILED = 'Your AI choice couldn’t be kept with your account just now. It’s kept on this device.';
 
-  function failure(result) {
-    if (result.status === 401) return { ok: false, signedOut: true, message: SIGNED_OUT };
-    return { ok: false, signedOut: false, message: result.status === 0 ? OFFLINE : FAILED };
-  }
+  var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, other: FAILED });
 
   /**
    * Azure OpenAI's own settings (W15) travel with an Azure choice: the endpoint and API version, each
