@@ -168,11 +168,6 @@ html[data-scheme="dark"] {
   white-space: nowrap;
 }
 
-.wo-hand-note:focus-visible {
-  outline: 2px solid var(--wo-pen);
-  outline-offset: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .wo-hand-note:hover {
     background: color-mix(in srgb, var(--wo-pen) 8%, transparent);

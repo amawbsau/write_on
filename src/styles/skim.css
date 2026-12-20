@@ -57,11 +57,6 @@ html.wo-mode-skim .wo-page-footer-actions {
   }
 }
 
-.wo-skim-go:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 1px;
-}
-
 .wo-skim-heading .wo-skim-go {
   font-weight: 700;
   margin-top: 10px;

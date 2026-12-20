@@ -1,6 +1,10 @@
 /* ==========================================================================
  * Minimal Chrome Mode, Frameless Controls & Word-Count Power Switch
  * ========================================================================*/
+html[data-chrome="minimal"] .wo-topbar {
+  display: none !important;
+}
+
 html[data-chrome="minimal"] .wo-page-footer-actions {
   display: none !important;
 }
@@ -217,11 +221,6 @@ html[data-chrome="minimal"] .wo-min-hud {
 html.wo-look-windows body {
   --wo-font-sans: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --wo-meta-font: var(--wo-font-sans);
-}
-
-/* The system accent, where Windows gives one, for focus rings and primary buttons. */
-html.wo-look-windows :focus-visible {
-  outline-color: var(--wo-system-accent, var(--wo-accent));
 }
 
 html.wo-look-windows .wo-btn-accent {

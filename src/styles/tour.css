@@ -33,11 +33,6 @@
   color: var(--wo-ink);
 }
 
-/* Focus goes to the heading on each step; a focused heading draws no outline (as DR6 settles). */
-.wo-tour-title:focus {
-  outline: none;
-}
-
 .wo-tour-text {
   margin: 0 0 12px;
   font-size: 14px;

@@ -385,11 +385,6 @@
   background: var(--wo-accent-wash);
 }
 
-.wo-starter-card:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 2px;
-}
-
 .wo-starter-tag {
   font-size: 11.5px;
   font-weight: 600;
@@ -553,11 +548,6 @@
   overflow-wrap: anywhere;
   cursor: pointer;
   pointer-events: auto;
-}
-
-.wo-left-off-btn:focus-visible {
-  outline: 2px solid var(--wo-ink);
-  outline-offset: 2px;
 }
 
 .wo-left-off-note.wo-hidden {
