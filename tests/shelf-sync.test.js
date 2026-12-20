@@ -192,3 +192,36 @@ test('offline, signed out, or a server that keeps refusing: the pass says so and
   assert.equal(stuck.status, 'failed', 'two conflicts in a row: it tries again at the next pass');
   assert.equal('shelves' in book, false);
 });
+
+// Each synced list owns its identity (ADR 0014/0021/0026): the merge's key is the list's own key.
+var Shelves = require('../src/shelves.js');
+var ProblemLog = require('../src/problem-log.js');
+var Positioning = require('../src/positioning.js');
+var LawWeek = require('../src/law-week.js');
+
+test('the merge keys each list by the list module\'s own keyOf', function () {
+  assert.equal(ShelfSync.KEYS.proofShelf, Shelves.keyOf);
+  assert.equal(ShelfSync.KEYS.customerWords, Shelves.keyOf);
+  assert.equal(ShelfSync.KEYS.swipeFile, Shelves.keyOf);
+  assert.equal(ShelfSync.KEYS.problemLog, ProblemLog.keyOf);
+  assert.equal(ShelfSync.KEYS.positioning, Positioning.keyOf);
+  assert.equal(ShelfSync.KEYS.lawWeek, LawWeek.keyOf);
+  assert.deepEqual(Object.keys(ShelfSync.KEYS).sort(), ShelfSync.NAMES.slice().sort());
+});
+
+test('each list\'s key is its entry\'s identity: text in any case; kind and text; kind and law', function () {
+  assert.equal(Shelves.keyOf('Warm Room'), 'warm room');
+  assert.equal(Shelves.keyOf({ kind: 'result', text: 'Warm Room' }), 'warm room');
+  assert.equal(Shelves.keyOf({}), '');
+  assert.equal(ProblemLog.keyOf({ text: 'Overheating' }), 'overheating');
+  assert.equal(Positioning.keyOf({ kind: 'avoid', text: 'Eco' }), 'avoid\neco');
+  assert.equal(Positioning.keyOf(null), '\n');
+  assert.equal(LawWeek.keyOf({ kind: 'note', law: 'leadership', text: 'x' }), 'note\nleadership');
+  assert.equal(LawWeek.keyOf({ kind: 'start', text: '2026-01-05' }), 'start\n');
+});
+
+test('keptList makes each entry, keeps the first of each key and stops at the cap', function () {
+  var made = Shelves.keptList(['a', 'A', null, 'b', 'c'], function (x) { return x; }, Shelves.keyOf, 2);
+  assert.deepEqual(made, ['a', 'b']);
+  assert.deepEqual(Shelves.keptList('nope', String, String, 5), []);
+});

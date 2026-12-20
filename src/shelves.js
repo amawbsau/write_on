@@ -40,19 +40,28 @@
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   }
 
-  /** The list's entries made by `make` (null drops one), once each by `key`, a hundred at most. */
-  function keptList(value, make) {
+  /** An entry's identity, for the shelves and the problem log: its text, whatever its case (a word is its own text). */
+  function keyOf(entry) {
+    return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
+  }
+
+  /** The list's entries made by `make` (null drops one), once each by `key`, `max` at most. */
+  function keptList(value, make, key, max) {
     var seen = {};
     var out = [];
     (Array.isArray(value) ? value : []).forEach(function (item) {
       var entry = make(item);
-      if (!entry || out.length >= MAX_ENTRIES) return;
-      var key = (typeof entry === 'string' ? entry : entry.text).toLowerCase();
-      if (seen[key]) return;
-      seen[key] = true;
+      if (!entry || out.length >= max) return;
+      var k = key(entry);
+      if (seen[k]) return;
+      seen[k] = true;
       out.push(entry);
     });
     return out;
+  }
+
+  function kept(value, make) {
+    return keptList(value, make, keyOf, MAX_ENTRIES);
   }
 
   function kindOf(id) {
@@ -80,9 +89,9 @@
     return clip(item, MAX_TEXT) || null;
   }
 
-  function proofShelf(value) { return keptList(value, proofEntry); }
-  function customerWords(value) { return keptList(value, phraseEntry); }
-  function swipeFile(value) { return keptList(value, swipeEntry); }
+  function proofShelf(value) { return kept(value, proofEntry); }
+  function customerWords(value) { return kept(value, phraseEntry); }
+  function swipeFile(value) { return kept(value, swipeEntry); }
 
   /** A copy of the list with `entry` in place of the one at `index`, or at the top for a new one. */
   function withEntry(list, index, entry) {
@@ -179,6 +188,8 @@
     MAX_SOURCE: MAX_SOURCE,
     PROOF_KINDS: PROOF_KINDS,
     kindLabel: kindLabel,
+    keyOf: keyOf,
+    keptList: keptList,
     proofShelf: proofShelf,
     customerWords: customerWords,
     swipeFile: swipeFile,

@@ -26763,12 +26763,17 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return e.kind === 'note' && Boolean(Laws.law(e.law)) && Boolean(oneLine(e.text));
   }
 
+  /** An entry is known by its kind and law: one start, one note a law. */
+  function keyOf(e) {
+    return String((e && e.kind) || '') + '\n' + String((e && e.law) || '');
+  }
+
   /** The list as stored: the first start that is a date, the first note on each known law; nothing else. */
   function list(value) {
     var seen = {};
     var out = [];
     (Array.isArray(value) ? value : []).filter(isRecord).forEach(function (e) {
-      var key = e.kind + ':' + (e.kind === 'note' ? e.law : '');
+      var key = e.kind === 'note' ? keyOf(e) : 'start';
       if (seen[key] || !(isStart(e) || isNote(e))) return;
       seen[key] = true;
       out.push(e.kind === 'start' ? { kind: 'start', text: e.text } : { kind: 'note', law: e.law, text: oneLine(e.text) });
@@ -26877,6 +26882,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var WriteOnLawWeek = {
     WEEKS: WEEKS,
     NOTE_MAX: NOTE_MAX,
+    keyOf: keyOf,
     list: list,
     isOn: isOn,
     begin: begin,
@@ -27614,19 +27620,28 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   }
 
-  /** The list's entries made by `make` (null drops one), once each by `key`, a hundred at most. */
-  function keptList(value, make) {
+  /** An entry's identity, for the shelves and the problem log: its text, whatever its case (a word is its own text). */
+  function keyOf(entry) {
+    return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
+  }
+
+  /** The list's entries made by `make` (null drops one), once each by `key`, `max` at most. */
+  function keptList(value, make, key, max) {
     var seen = {};
     var out = [];
     (Array.isArray(value) ? value : []).forEach(function (item) {
       var entry = make(item);
-      if (!entry || out.length >= MAX_ENTRIES) return;
-      var key = (typeof entry === 'string' ? entry : entry.text).toLowerCase();
-      if (seen[key]) return;
-      seen[key] = true;
+      if (!entry || out.length >= max) return;
+      var k = key(entry);
+      if (seen[k]) return;
+      seen[k] = true;
       out.push(entry);
     });
     return out;
+  }
+
+  function kept(value, make) {
+    return keptList(value, make, keyOf, MAX_ENTRIES);
   }
 
   function kindOf(id) {
@@ -27654,9 +27669,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return clip(item, MAX_TEXT) || null;
   }
 
-  function proofShelf(value) { return keptList(value, proofEntry); }
-  function customerWords(value) { return keptList(value, phraseEntry); }
-  function swipeFile(value) { return keptList(value, swipeEntry); }
+  function proofShelf(value) { return kept(value, proofEntry); }
+  function customerWords(value) { return kept(value, phraseEntry); }
+  function swipeFile(value) { return kept(value, swipeEntry); }
 
   /** A copy of the list with `entry` in place of the one at `index`, or at the top for a new one. */
   function withEntry(list, index, entry) {
@@ -27753,6 +27768,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     MAX_SOURCE: MAX_SOURCE,
     PROOF_KINDS: PROOF_KINDS,
     kindLabel: kindLabel,
+    keyOf: keyOf,
+    keptList: keptList,
     proofShelf: proofShelf,
     customerWords: customerWords,
     swipeFile: swipeFile,
@@ -27783,6 +27800,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
  */
 (function (root) {
   'use strict';
+
+  var Shelves = root.WriteOnShelves || (typeof require === 'function' ? require('./shelves.js') : null);
 
   var MAX_ENTRIES = 100;
   var MAX_TEXT = 400;
@@ -27841,21 +27860,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     };
   }
 
-  function keyOf(text) {
-    return String(text).toLowerCase();
-  }
+  /** A problem is known by its words, whatever their case: the shelves' rule (src/shelves.js). */
+  var keyOf = Shelves.keyOf;
 
   /** The log, tidied: each problem once by its words, whatever their case, a hundred at most. */
   function list(value) {
-    var seen = {};
-    var out = [];
-    (Array.isArray(value) ? value : []).forEach(function (item) {
-      var e = entry(item);
-      if (!e || out.length >= MAX_ENTRIES || seen[keyOf(e.text)]) return;
-      seen[keyOf(e.text)] = true;
-      out.push(e);
-    });
-    return out;
+    return Shelves.keptList(value, entry, keyOf, MAX_ENTRIES);
   }
 
   /** How often × how painful × how well it fits. */
@@ -27910,6 +27920,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     MAX_LINE: MAX_LINE,
     PAINS: PAINS.map(function (p) { return { id: p.id, label: p.label }; }),
     FITS: FITS.map(function (f) { return { id: f.id, label: f.label }; }),
+    keyOf: keyOf,
     entry: entry,
     list: list,
     score: score,
@@ -28007,6 +28018,11 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return item.kind === 'ladder' ? ladderEntry(text, item) : { kind: item.kind, text: text };
   }
 
+  /** An entry is known by its kind and text: a word may be both used and avoided. */
+  function keyOf(entry) {
+    return String((entry && entry.kind) || '') + '\n' + String((entry && entry.text) || '').toLowerCase();
+  }
+
   /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
   function list(value) {
     var seen = {};
@@ -28015,7 +28031,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     (Array.isArray(value) ? value : []).forEach(function (item) {
       var e = entryOf(item);
       if (!e) return;
-      var key = e.kind + '\n' + e.text.toLowerCase();
+      var key = keyOf(e);
       var n = counts[e.kind] || 0;
       if (seen[key] || n >= KINDS[e.kind]) return;
       seen[key] = true;
@@ -28160,6 +28176,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     MAX_PROOFS: MAX_PROOFS,
     MAX_LADDERS: MAX_LADDERS,
     MAX_RIVALS: MAX_RIVALS,
+    keyOf: keyOf,
     list: list,
     withLadders: withLadders,
     card: card,
@@ -33651,6 +33668,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
+
+  var Shelves = sibling('WriteOnShelves', './shelves.js');
+  var ProblemLog = sibling('WriteOnProblemLog', './problem-log.js');
+  var Positioning = sibling('WriteOnPositioning', './positioning.js');
+  var LawWeek = sibling('WriteOnLawWeek', './law-week.js');
+
   var ROUTE = '/api/shelves';
   // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
   // law a week (#166 ML1, docs/adr/0026).
@@ -33666,22 +33692,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return out;
   }
 
-  /** An entry's identity, as the shelves keep each once (src/shelves.js): its text, whatever its case. */
-  function keyOf(entry) {
-    return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
-  }
-
-  /** The positioning card's entry is known by its kind too (src/positioning.js): a word may be both used and avoided. */
-  function kindKeyOf(entry) {
-    return String((entry && entry.kind) || '') + '\n' + keyOf(entry);
-  }
-
-  /** A law a week's entry is known by its kind and law (src/law-week.js): one start, one note a law. */
-  function lawKeyOf(entry) {
-    return String((entry && entry.kind) || '') + '\n' + String((entry && entry.law) || '');
-  }
-
-  var KEYS = { positioning: kindKeyOf, lawWeek: lawKeyOf };
+  // Each list owns what makes two of its entries the same; the merge reads it (docs/adr/0014, 0021, 0026).
+  var KEYS = {
+    proofShelf: Shelves.keyOf,
+    customerWords: Shelves.keyOf,
+    swipeFile: Shelves.keyOf,
+    problemLog: ProblemLog.keyOf,
+    positioning: Positioning.keyOf,
+    lawWeek: LawWeek.keyOf
+  };
 
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
@@ -33707,8 +33726,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /** One shelf merged: the other side's additions first, then this side's list in its order. */
-  function mergeList(baseList, mineList, theirsList, keyFn) {
-    var key = keyFn || keyOf;
+  function mergeList(baseList, mineList, theirsList, key) {
     var base = byKey(baseList, key);
     var mine = byKey(mineList, key);
     var theirs = byKey(theirsList, key);
@@ -33785,6 +33803,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var WriteOnShelfSync = {
     ROUTE: ROUTE,
     NAMES: NAMES,
+    KEYS: KEYS,
     pick: pick,
     merge: merge,
     same: same,

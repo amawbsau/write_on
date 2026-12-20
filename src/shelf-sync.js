@@ -16,6 +16,15 @@
 
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
+
+  var Shelves = sibling('WriteOnShelves', './shelves.js');
+  var ProblemLog = sibling('WriteOnProblemLog', './problem-log.js');
+  var Positioning = sibling('WriteOnPositioning', './positioning.js');
+  var LawWeek = sibling('WriteOnLawWeek', './law-week.js');
+
   var ROUTE = '/api/shelves';
   // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
   // law a week (#166 ML1, docs/adr/0026).
@@ -31,22 +40,15 @@
     return out;
   }
 
-  /** An entry's identity, as the shelves keep each once (src/shelves.js): its text, whatever its case. */
-  function keyOf(entry) {
-    return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
-  }
-
-  /** The positioning card's entry is known by its kind too (src/positioning.js): a word may be both used and avoided. */
-  function kindKeyOf(entry) {
-    return String((entry && entry.kind) || '') + '\n' + keyOf(entry);
-  }
-
-  /** A law a week's entry is known by its kind and law (src/law-week.js): one start, one note a law. */
-  function lawKeyOf(entry) {
-    return String((entry && entry.kind) || '') + '\n' + String((entry && entry.law) || '');
-  }
-
-  var KEYS = { positioning: kindKeyOf, lawWeek: lawKeyOf };
+  // Each list owns what makes two of its entries the same; the merge reads it (docs/adr/0014, 0021, 0026).
+  var KEYS = {
+    proofShelf: Shelves.keyOf,
+    customerWords: Shelves.keyOf,
+    swipeFile: Shelves.keyOf,
+    problemLog: ProblemLog.keyOf,
+    positioning: Positioning.keyOf,
+    lawWeek: LawWeek.keyOf
+  };
 
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
@@ -72,8 +74,7 @@
   }
 
   /** One shelf merged: the other side's additions first, then this side's list in its order. */
-  function mergeList(baseList, mineList, theirsList, keyFn) {
-    var key = keyFn || keyOf;
+  function mergeList(baseList, mineList, theirsList, key) {
     var base = byKey(baseList, key);
     var mine = byKey(mineList, key);
     var theirs = byKey(theirsList, key);
@@ -150,6 +151,7 @@
   var WriteOnShelfSync = {
     ROUTE: ROUTE,
     NAMES: NAMES,
+    KEYS: KEYS,
     pick: pick,
     merge: merge,
     same: same,

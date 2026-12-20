@@ -79,6 +79,11 @@
     return item.kind === 'ladder' ? ladderEntry(text, item) : { kind: item.kind, text: text };
   }
 
+  /** An entry is known by its kind and text: a word may be both used and avoided. */
+  function keyOf(entry) {
+    return String((entry && entry.kind) || '') + '\n' + String((entry && entry.text) || '').toLowerCase();
+  }
+
   /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
   function list(value) {
     var seen = {};
@@ -87,7 +92,7 @@
     (Array.isArray(value) ? value : []).forEach(function (item) {
       var e = entryOf(item);
       if (!e) return;
-      var key = e.kind + '\n' + e.text.toLowerCase();
+      var key = keyOf(e);
       var n = counts[e.kind] || 0;
       if (seen[key] || n >= KINDS[e.kind]) return;
       seen[key] = true;
@@ -232,6 +237,7 @@
     MAX_PROOFS: MAX_PROOFS,
     MAX_LADDERS: MAX_LADDERS,
     MAX_RIVALS: MAX_RIVALS,
+    keyOf: keyOf,
     list: list,
     withLadders: withLadders,
     card: card,
