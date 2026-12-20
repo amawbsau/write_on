@@ -134,6 +134,7 @@ src/starter.js
 src/storage-policy.js
 src/storage-words.js
 src/strategy.js
+src/style-guides.js
 src/sync.js
 src/tags.js
 src/thesaurus-data.js
