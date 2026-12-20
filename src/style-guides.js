@@ -17,6 +17,7 @@
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
   var Words = sibling('WriteOnWords', './words.js');
   var Articles = sibling('WriteOnArticles', './articles.js');
+  var OfflineTakes = sibling('WriteOnOfflineTakes', './offline-takes.js');
   var AiProviders = sibling('WriteOnAiProviders', './ai-providers.js');
 
   /** A module the page loads before this one, or, in Node, required. */
@@ -722,7 +723,7 @@
           firstBlockId: prev.blockId,
           secondBlockId: cur.blockId,
           distanceWords: cur.globalPos - prev.globalPos,
-          suggestions: Core.suggestEchoTakes(cur.word, cur.context)
+          suggestions: OfflineTakes.suggestEchoTakes(cur.word, cur.context)
         });
       }
       lastByStem[cur.stem] = cur;
@@ -802,7 +803,7 @@
     var over = stats.activeWords - cap;
     if (over <= 0) return [];
     var targetPct = Math.max(8, Math.min(75, Math.ceil((over / Math.max(1, stats.activeWords)) * 100) + 4));
-    var allCuts = Core.proposeOfflineTrims(doc, targetPct);
+    var allCuts = OfflineTakes.proposeOfflineTrims(doc, targetPct);
     var chosen = [];
     var acc = 0;
     for (var i = 0; i < allCuts.length; i += 1) {

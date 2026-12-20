@@ -28,6 +28,7 @@ var LOGIC_MODULES = {
   'src/welcome.js': [],
   'src/docx.js': [],
   'src/latex.js': [],
+  'src/offline-takes.js': [],
   'src/style-guides.js': [],
   'src/quotes.js': [],
   'src/words.js': [],

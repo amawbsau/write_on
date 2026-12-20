@@ -936,6 +936,7 @@ test('Suggest ?? on Clutter uses surrounding non-ghost context and rejects repli
   var doc = win.document;
   var App = win.WriteOnApp;
   var Core = win.WriteOnCore;
+  var OfflineTakes = win.WriteOnOfflineTakes;
 
   var welcomeDoc = App.getDoc();
   var headingIdx = welcomeDoc.blocks.findIndex(function (b) {
@@ -954,7 +955,7 @@ test('Suggest ?? on Clutter uses surrounding non-ghost context and rejects repli
   // Verify privacy-safe surrounding context builder from UI document includes neighboring prose but no ghosts/overflow
   var hTokens = Core.parseInlineTokens(headingBlk.variants[headingBlk.activeVariant]);
   var hAltIdx = hTokens.findIndex(function (t) { return t.kind === 'alt'; });
-  var uiCtx = Core.buildAlternativeContext(welcomeDoc, {
+  var uiCtx = OfflineTakes.buildAlternativeContext(welcomeDoc, {
     blockId: headingBlk.id,
     mode: 'inline',
     targetText: 'Clutter',
@@ -1008,7 +1009,7 @@ test('Suggest ?? on Clutter uses surrounding non-ghost context and rejects repli
   var seenKeys = {};
   values.forEach(function (val) {
     assert.ok(!/\(alt\)/i.test(val) && !/^take:/i.test(val), 'Unexpected replica template in UI: ' + val);
-    var k = Core.normalizeAltComparisonKey(val);
+    var k = OfflineTakes.normalizeAltComparisonKey(val);
     assert.ok(!seenKeys[k], 'Duplicate normalized option shown in UI: ' + val);
     seenKeys[k] = true;
   });

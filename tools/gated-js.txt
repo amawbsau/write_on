@@ -110,6 +110,7 @@ src/md-formats.js
 src/md-import.js
 src/milestones.js
 src/notes.js
+src/offline-takes.js
 src/outline.js
 src/pages.js
 src/phrase-lists.js
