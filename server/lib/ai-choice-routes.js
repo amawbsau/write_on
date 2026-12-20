@@ -8,26 +8,18 @@
 //   PUT /api/settings/ai  { provider, model }  -> { provider, model, updatedAt }
 var http = require('./http.js');
 
-var HttpError = http.HttpError;
 var BODY_LIMIT = 1024;
 
 function aiChoiceRoutes(options) {
   var aiChoice = options.aiChoice;
   var sessions = options.sessions;
 
-  function who(req) {
-    var user = sessions.user(req);
-    if (!user) throw new HttpError(401, 'not_signed_in');
-    return user.id;
-  }
-
   return {
     '/api/settings/ai': {
-      GET: function (req) { return { json: aiChoice.read(who(req)) }; },
+      GET: function (req) { return { json: aiChoice.read(http.signedIn(sessions, req).id) }; },
       PUT: async function (req) {
-        var userId = who(req);
-        var wait = options.limit.take(userId);
-        if (wait) throw new HttpError(429, 'too_many_requests', wait);
+        var userId = http.signedIn(sessions, req).id;
+        http.limited(options.limit, userId);
         return { json: aiChoice.save(userId, await http.readJson(req, BODY_LIMIT)) };
       }
     }

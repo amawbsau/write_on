@@ -37,22 +37,27 @@ var createFonts = require('./lib/page-fonts.js').createFonts;
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
-// Per client: ten sign-in or registration attempts a minute; five recovery codes a quarter hour.
-var LIMITS = { signin: { max: 10, windowMs: 60000 }, recover: { max: 5, windowMs: 15 * 60000 } };
-// Saving or deleting stored AI keys: limited like sign-in, ten a minute per client.
-var AI_KEYS_LIMIT = { max: 10, windowMs: 60000 };
-// The AI relay, per person: thirty calls a minute, several times what a writer asks for.
-var AI_RELAY_LIMIT = { max: 30, windowMs: 60000 };
-// The AI provider and model kept with the account, per person: thirty changes a minute.
-var AI_CHOICE_LIMIT = { max: 30, windowMs: 60000 };
-// Goals & habits kept with the account, per person: thirty changes a minute.
-var GOALS_LIMIT = { max: 30, windowMs: 60000 };
-// Each device's writing log kept with the account, per person: thirty saves a minute.
-var WRITING_LOG_LIMIT = { max: 30, windowMs: 60000 };
-// Claiming an @name, publishing and unpublishing pages, per person: thirty a minute.
-var PAGES_LIMIT = { max: 30, windowMs: 60000 };
-// PDF from LaTeX, per person: six compiles a minute; each may take a CPU for thirty seconds.
-var PDF_LIMIT = { max: 6, windowMs: 60000 };
+// Every rate limit, one row each: how many uses in how long a window.
+var LIMITS = {
+  // Per client: ten sign-in or registration attempts a minute.
+  signin: { max: 10, windowMs: 60000 },
+  // Per client: five recovery codes a quarter hour.
+  recover: { max: 5, windowMs: 15 * 60000 },
+  // Saving or deleting stored AI keys: limited like sign-in, ten a minute per client.
+  aiKeys: { max: 10, windowMs: 60000 },
+  // The AI relay, per person: thirty calls a minute, several times what a writer asks for.
+  aiRelay: { max: 30, windowMs: 60000 },
+  // The AI provider and model kept with the account, per person: thirty changes a minute.
+  aiChoice: { max: 30, windowMs: 60000 },
+  // Goals & habits kept with the account, per person: thirty changes a minute.
+  goals: { max: 30, windowMs: 60000 },
+  // Each device's writing log kept with the account, per person: thirty saves a minute.
+  writingLog: { max: 30, windowMs: 60000 },
+  // Claiming an @name, publishing and unpublishing pages, per person: thirty a minute.
+  pages: { max: 30, windowMs: 60000 },
+  // PDF from LaTeX, per person: six compiles a minute; each may take a CPU for thirty seconds.
+  pdf: { max: 6, windowMs: 60000 }
+};
 
 /** Route tables combined; a path in more than one gets the methods of each. */
 function combine(tables) {
@@ -75,7 +80,7 @@ function routesFor(config, store, log, opts, page) {
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
   var pageStore = createPages({ db: store });
-  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, pagesDomain: config.pages, fonts: createFonts(page), limit: createRateLimiter(limits.pages || PAGES_LIMIT) });
+  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, pagesDomain: config.pages, fonts: createFonts(page), limit: createRateLimiter(limits.pages) });
   var routes = combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
@@ -84,13 +89,13 @@ function routesFor(config, store, log, opts, page) {
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
   accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: pageStore, log: log }), sessions: sessions }),
-  aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice || AI_CHOICE_LIMIT) }),
-  goalsRoutes({ goals: goals, sessions: sessions, limit: createRateLimiter(limits.goals || GOALS_LIMIT) }),
-  writingLogsRoutes({ writingLogs: writingLogs, sessions: sessions, limit: createRateLimiter(limits.writingLog || WRITING_LOG_LIMIT) }),
+  aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice) }),
+  goalsRoutes({ goals: goals, sessions: sessions, limit: createRateLimiter(limits.goals) }),
+  writingLogsRoutes({ writingLogs: writingLogs, sessions: sessions, limit: createRateLimiter(limits.writingLog) }),
   aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
-    limit: createRateLimiter(limits.aiKeys || AI_KEYS_LIMIT), trustProxy: config.trustProxy }),
-  aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay || AI_RELAY_LIMIT) }),
-  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf || PDF_LIMIT) }), pages.routes]);
+    limit: createRateLimiter(limits.aiKeys), trustProxy: config.trustProxy }),
+  aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay) }),
+  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf) }), pages.routes]);
   return { routes: routes, prefixes: pages.prefixes, site: pages.site, provider: pages.provider };
 }
 
@@ -165,4 +170,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start: start, LIMITS: LIMITS, AI_KEYS_LIMIT: AI_KEYS_LIMIT, AI_RELAY_LIMIT: AI_RELAY_LIMIT, AI_CHOICE_LIMIT: AI_CHOICE_LIMIT, GOALS_LIMIT: GOALS_LIMIT, WRITING_LOG_LIMIT: WRITING_LOG_LIMIT, PAGES_LIMIT: PAGES_LIMIT, PDF_LIMIT: PDF_LIMIT };
+module.exports = { start: start, LIMITS: LIMITS };

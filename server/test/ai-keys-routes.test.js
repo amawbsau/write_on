@@ -106,8 +106,8 @@ test('security: saving and deleting keys are rate-limited per client like sign-i
 
 test('security: the default limit is ten saves or deletes a minute, as for sign-in', function () {
   var main = require('../main.js');
-  assert.deepEqual(main.AI_KEYS_LIMIT, { max: 10, windowMs: 60000 });
-  assert.deepEqual(main.AI_KEYS_LIMIT, main.LIMITS.signin);
+  assert.deepEqual(main.LIMITS.aiKeys, { max: 10, windowMs: 60000 });
+  assert.deepEqual(main.LIMITS.aiKeys, main.LIMITS.signin);
 });
 
 test('security: a key never appears in the database file, the log or any response, nor in the export', async function () {

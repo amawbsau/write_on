@@ -280,7 +280,9 @@ test('security: sign-in, registration and recovery are rate-limited per client, 
 });
 
 test('security: the default limits are ten sign-in attempts a minute and five recovery codes a quarter hour', function () {
-  assert.deepEqual(require('../main.js').LIMITS, { signin: { max: 10, windowMs: 60000 }, recover: { max: 5, windowMs: 900000 } });
+  var limits = require('../main.js').LIMITS;
+  assert.deepEqual(limits.signin, { max: 10, windowMs: 60000 });
+  assert.deepEqual(limits.recover, { max: 5, windowMs: 900000 });
 });
 
 test('security: nothing secret reaches the log: no session id, recovery code, invitation token, ceremony or challenge', async function () {

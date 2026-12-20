@@ -30,14 +30,11 @@ function authRoutes(options) {
   var limits = options.limits;
 
   function limited(limiter, req) {
-    var wait = limiter.take(http.clientAddress(req, options.trustProxy));
-    if (wait) throw new HttpError(429, 'too_many_requests', wait);
+    http.limited(limiter, http.clientAddress(req, options.trustProxy));
   }
 
   function signedIn(req) {
-    var user = sessions.user(req);
-    if (!user) throw new HttpError(401, 'not_signed_in');
-    return user;
+    return http.signedIn(sessions, req);
   }
 
   function body(req) {

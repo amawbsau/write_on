@@ -166,7 +166,7 @@ test('security: the relay is rate-limited per person, with Retry-After', async f
 });
 
 test('security: the default limit is thirty calls a minute per person', function () {
-  assert.deepEqual(require('../main.js').AI_RELAY_LIMIT, { max: 30, windowMs: 60000 });
+  assert.deepEqual(require('../main.js').LIMITS.aiRelay, { max: 30, windowMs: 60000 });
 });
 
 test('security: no key, prompt or reply appears in the log or the response; only the provider\'s fixed host is reached', async function () {
