@@ -122,7 +122,7 @@ test('a draft deleted 30 days ago is purged when the app opens; one deleted two 
   recent.meta.deletedAt = Date.now() - 2 * DAY;
   var stored = JSON.stringify({ activeDocId: state.docs[0].id, docs: state.docs });
   await appDom.closeApp(seed.dom);
-  var ctx = open({ storage: { writeon_docs_v1: stored } });
+  var ctx = open({ storage: { [appDom.KEYS.docs]: stored } });
   await settle();
   var titles = ctx.App.getState().docs.map(function (d) { return d.title; });
   assert.equal(titles.indexOf('Harbour'), -1, 'gone for good');
@@ -210,7 +210,7 @@ test('an old draft titled "Untitled Draft" opens with an empty title and the pla
   var old = seed.Core.parseWorkingMarkdown('# Untitled Draft\n\nSome words.', { title: 'Untitled Draft' });
   var stored = JSON.stringify({ activeDocId: old.id, docs: [old] });
   await appDom.closeApp(seed.dom);
-  var ctx = open({ storage: { writeon_docs_v1: stored } });
+  var ctx = open({ storage: { [appDom.KEYS.docs]: stored } });
   await settle();
   var doc = ctx.App.getDoc();
   assert.equal(doc.title, '');

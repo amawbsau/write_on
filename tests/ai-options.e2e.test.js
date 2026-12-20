@@ -9,6 +9,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
 var BRIEF = { audience: 'homeowner', awareness: 'problem', problem: 'cold bedrooms', oneThing: 'comfort all year' };
 
@@ -21,17 +23,9 @@ function draft(meta) {
 }
 
 function open(meta) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
   var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function settle(ms) {

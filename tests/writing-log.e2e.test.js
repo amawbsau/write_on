@@ -8,7 +8,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-var LOG_KEY = 'writeon_log_v1';
+var LOG_KEY = appDom.KEYS.log;
 var DRAFT = '# Harbour\n\nThe boats came in late.\n';
 
 function today() {
@@ -65,7 +65,7 @@ function storedLog(ctx) {
 }
 
 function storedSettings(ctx) {
-  return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1'));
+  return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings));
 }
 
 function bar(ctx) {

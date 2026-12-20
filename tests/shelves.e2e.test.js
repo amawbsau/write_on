@@ -8,8 +8,10 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
-var SETTINGS_KEY = 'writeon_settings_v1';
+var SETTINGS_KEY = appDom.KEYS.settings;
 
 var COPY = [
   'We are the best Passivhaus designers in Wales.',
@@ -24,18 +26,10 @@ function draft(meta) {
 }
 
 function open(meta, settings) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
   if (settings) storage[SETTINGS_KEY] = JSON.stringify(settings);
   var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function setField(ctx, id, value) {

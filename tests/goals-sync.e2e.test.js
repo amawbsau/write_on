@@ -24,7 +24,7 @@ function open(server, url, settings) {
     url: url || 'http://localhost/',
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
-      if (settings) win.localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
+      if (settings) win.localStorage.setItem(appDom.KEYS.settings, JSON.stringify(settings));
       if (server) win.fetch = server.fetch;
     }
   });
@@ -82,7 +82,7 @@ test('a fresh device signed in to an account with goals takes them: the goal bar
   assert.equal($(ctx, 'settingSprints').checked, true);
   assert.match($(ctx, 'goalsAccountNote').textContent, /follow your account/);
   assert.equal(hidden(ctx, 'goalsAccountNote'), false);
-  var kept = JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1'));
+  var kept = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings));
   assert.equal(kept.dailyGoal, 600, 'saved here too, so the page works offline');
   await settle(1100);
   assert.equal(puts(server).length, 0, 'the account\'s goals are this device\'s: nothing sent');

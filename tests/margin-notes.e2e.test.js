@@ -8,6 +8,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
 var TEXT = [
   'We have built the best heating system in the north, and many families love it.',
@@ -24,15 +25,11 @@ function draft(id, meta) {
 var ON = { clearWriting: true };
 
 function open(docs, settings) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
   storage.writeon_settings_v1 = JSON.stringify(Object.assign({ viewMode: 'review' }, settings || {}));
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   var win = dom.window;
   return { win: win, doc: win.document, App: win.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function choose(ctx, id, value) {
@@ -42,7 +39,7 @@ function choose(ctx, id, value) {
 }
 
 function stored(ctx) {
-  return JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1') || '{}');
+  return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings) || '{}');
 }
 
 function notes(ctx) {
@@ -145,7 +142,7 @@ test('the ink follows the draft: a finding dealt with leaves the margin', functi
 });
 
 test('with room beside the page, the notes go down the margin with an arrow each; marks are drawn on the words', function () {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft('doc-a', ON)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft('doc-a', ON)] }) };
   storage.writeon_settings_v1 = JSON.stringify({ viewMode: 'review', reviewNotes: 'hand' });
   var dom = appDom.openApp({
     storage: storage,

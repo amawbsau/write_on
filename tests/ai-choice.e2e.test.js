@@ -23,7 +23,7 @@ function open(server, url, settings) {
     url: url || 'http://localhost/',
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
-      if (settings) win.localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
+      if (settings) win.localStorage.setItem(appDom.KEYS.settings, JSON.stringify(settings));
       if (server) win.fetch = server.fetch;
     }
   });
@@ -94,7 +94,7 @@ test('a fresh device signed in to an account choosing Anthropic, with its key ke
   assert.equal($(ctx, 'settingProvider').value, 'anthropic');
   assert.equal(hidden(ctx, 'aiStoredRow'), false);
   assert.match($(ctx, 'aiStoredStatus').textContent, /^Ready: your Anthropic key is kept on your account/);
-  assert.equal(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).provider, 'anthropic', 'kept on this device too');
+  assert.equal(JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).provider, 'anthropic', 'kept on this device too');
   var direct = [];
   var serverFetch = ctx.win.fetch;
   ctx.win.fetch = function (url, init) {

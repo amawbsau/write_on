@@ -25,7 +25,7 @@ function open(server, url, settings) {
     url: url || 'http://localhost/',
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
-      if (settings) win.localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
+      if (settings) win.localStorage.setItem(appDom.KEYS.settings, JSON.stringify(settings));
       if (server) win.fetch = server.fetch;
     }
   });

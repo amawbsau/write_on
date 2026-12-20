@@ -6,35 +6,15 @@
 // jsdom (tests/outline.e2e.test.js) and in Node (tests/outline.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var http = require('node:http');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var staticPage = require('./helpers/chromium.js').staticPage;
 
-var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var app = staticPage();
 
-var server;
-var browser;
-var baseUrl;
 
-test.before(async function () {
-  server = http.createServer(function (req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(fs.readFileSync(HTML));
-  });
-  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
-  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
 
-test.after(async function () {
-  if (browser) await browser.close();
-  if (server) server.close();
-});
 
 async function boot(page) {
-  await page.goto(baseUrl);
+  await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
 }
@@ -47,7 +27,7 @@ function box(page, selector) {
 }
 
 test('the outline sits beside the page, and a note typed in it is there after a reload', async function () {
-  var context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  var context = await app.browser.newContext({ viewport: { width: 1280, height: 860 } });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
@@ -71,7 +51,7 @@ test('the outline sits beside the page, and a note typed in it is there after a 
 });
 
 test('on a phone the outline takes the screen’s width, within it', async function () {
-  var context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  var context = await app.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   var page = await context.newPage();
   await boot(page);
   await page.evaluate(function () { window.WriteOnApp.toggleOutlineDrawer(true); });

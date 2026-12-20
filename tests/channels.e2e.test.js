@@ -8,8 +8,10 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
-var DOCS_KEY = 'writeon_docs_v1';
+var DOCS_KEY = appDom.KEYS.docs;
 var ON = { clearWriting: true, brief: { oneThing: 'Retrofit pays for itself' } };
 
 function draft(id, title, texts, meta) {
@@ -26,14 +28,6 @@ function open(docs) {
   var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
   ctx.App.toggleLabDrawer(true);
   return ctx;
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function texts(nodes) {

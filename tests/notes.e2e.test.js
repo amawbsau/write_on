@@ -9,6 +9,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
 
 function open() {
   var dom = appDom.openApp({
@@ -53,10 +54,6 @@ function select(ctx, editable, words, collapseAfter) {
 
 function command(ctx, id) {
   ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === id; })[0]);
-}
-
-function shown(ctx, id) {
-  return !ctx.doc.getElementById(id).classList.contains('wo-hidden');
 }
 
 function settle() {

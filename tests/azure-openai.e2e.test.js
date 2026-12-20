@@ -25,7 +25,7 @@ function open(server, url, settings) {
     url: url || 'http://localhost/',
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
-      if (settings) win.localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
+      if (settings) win.localStorage.setItem(appDom.KEYS.settings, JSON.stringify(settings));
       // No server: the page served on its own, not the hosted app (its account check finds none).
       win.fetch = server ? server.fetch : function () { return Promise.reject(new Error('offline')); };
     }
@@ -109,7 +109,7 @@ test('without the hosted app, a call goes straight to the writer\'s Azure resour
   assert.equal(asked[0].init.headers['api-key'], key);
   assert.equal(asked[0].init.headers.authorization, undefined);
   assert.match($(ctx, 'testAiStatus').textContent, /Connected via writer/);
-  var kept = JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1'));
+  var kept = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings));
   assert.equal(kept.azureEndpoint, ENDPOINT + '/');
   assert.equal(kept.model, 'writer');
   assert.equal(stored(ctx).indexOf(key), -1, 'the key stays session-only');

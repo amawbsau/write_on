@@ -76,10 +76,10 @@ test('a boot with a stored draft, or with the tests\' flag, opens no tour', asyn
   var first = await booted(open());
   assert.equal(shown(first.doc, 'tourCard'), false, 'the flag the test helpers set');
   await new Promise(function (r) { setTimeout(r, 250); });
-  var stored = first.win.localStorage.getItem('writeon_docs_v1');
+  var stored = first.win.localStorage.getItem(appDom.KEYS.docs);
   assert.ok(stored, 'the Welcome draft was saved');
   await appDom.closeApp(first.dom);
-  var again = await booted(open({ firstRunTour: true, storage: { writeon_docs_v1: stored } }));
+  var again = await booted(open({ firstRunTour: true, storage: { [appDom.KEYS.docs]: stored } }));
   assert.equal(shown(again.doc, 'tourCard'), false, 'not a first run');
   await appDom.closeApp(again.dom);
 });

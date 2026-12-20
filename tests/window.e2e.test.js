@@ -224,7 +224,7 @@ test('the desktop app\'s own word on the system\'s dark wins over the page\'s me
       stubElectron(calls, state)(win);
       win.electronAPI.onSystemScheme = function (fn) { told = fn; };
     },
-    storage: { writeon_settings_v1: JSON.stringify({ theme: 'system' }) }
+    storage: { [appDom.KEYS.settings]: JSON.stringify({ theme: 'system' }) }
   });
   var html = dom.window.document.documentElement;
   await tick();

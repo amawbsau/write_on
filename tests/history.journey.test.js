@@ -8,42 +8,10 @@
 // origin and the console stays clean.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-history-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
+var app = hostedApp();
 
 function syncNow(page) {
   return page.evaluate(function () { return window.WriteOnApp.syncNow().then(function (run) { return run && run.status; }); });
@@ -58,20 +26,20 @@ function serverVersions(page) {
 }
 
 test('signed in, a draft\'s versions on the server are read, compared and restored as a new version', async function () {
-  var context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  var context = await app.browser.newContext({ viewport: { width: 1200, height: 900 } });
   var page = await context.newPage();
   var problems = [];
   var elsewhere = [];
   page.on('pageerror', function (err) { problems.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
+  page.on('request', function (req) { if (!req.url().startsWith(app.origin) && !/^(data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
   var cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
   });
 
-  await page.goto(runInvite(env, [], function () {}).url);
+  await page.goto(runInvite(app.env, [], function () {}).url);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await page.fill('#accountName', 'Writer');

@@ -10,8 +10,10 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
-var STARTERS_KEY = 'writeon_starters_v1';
+var STARTERS_KEY = appDom.KEYS.starters;
 var HARBOUR = '# Harbour\n\nThe boats came in late, and nobody waited on the quay for them that night.\n';
 
 function settle() {
@@ -20,7 +22,7 @@ function settle() {
 
 /** The app, with `random` for Math.random so that deals are known; the starter on with `on`. */
 async function open(on, random) {
-  var storage = on ? { writeon_settings_v1: JSON.stringify({ starter: true }) } : {};
+  var storage = on ? { [appDom.KEYS.settings]: JSON.stringify({ starter: true }) } : {};
   var dom = appDom.openApp({
     storage: storage,
     beforeParse: function (win) {
@@ -48,15 +50,6 @@ async function harbourDraft(ctx) {
   ctx.App.switchDraft(harbour.id);
   await settle();
   return harbour.id;
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  var node = byId(ctx, id);
-  return Boolean(node) && !node.classList.contains('wo-hidden') && !node.closest('.wo-hidden');
 }
 
 function cards(ctx) {
@@ -123,7 +116,7 @@ test('turned on, nothing appears until asked; the Starter button deals three car
   var ctx = await open(false);
   await blankDraft(ctx);
   setSwitch(ctx, true);
-  assert.equal(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).starter, true);
+  assert.equal(JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).starter, true);
   assert.equal(shown(ctx, 'starterBtn'), true);
   assert.equal(byId(ctx, 'menuStarter').classList.contains('wo-hidden'), false);
   assert.equal(shown(ctx, 'starterDeal'), false, 'only when asked');
@@ -482,7 +475,7 @@ test('cards put away while AI is asked stay away when it answers', async functio
 /** The app with the starter on and `words` kept as customer words, on a blank draft and nothing else. */
 async function withCustomerWords(words) {
   var dom = appDom.openApp({
-    storage: { writeon_settings_v1: JSON.stringify({ starter: true, customerWords: words }) },
+    storage: { [appDom.KEYS.settings]: JSON.stringify({ starter: true, customerWords: words }) },
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
       win.Math.random = function () { return 0.1; };

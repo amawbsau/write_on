@@ -5,43 +5,23 @@
 // WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own build isn't installed.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var http = require('node:http');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var staticPage = require('./helpers/chromium.js').staticPage;
 
-var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var app = staticPage();
+
 var PHONE = { width: 390, height: 844 };
 var DESKTOP = { width: 1280, height: 860 };
 
-var server;
-var browser;
-var baseUrl;
 
-test.before(async function () {
-  server = http.createServer(function (req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(fs.readFileSync(HTML));
-  });
-  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
-  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (server) server.close();
-});
 
 /** A fresh browser context (its own storage) with the app open; page errors are collected. */
 async function openApp(viewport) {
-  var context = await browser.newContext({ viewport: viewport || DESKTOP });
+  var context = await app.browser.newContext({ viewport: viewport || DESKTOP });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') errors.push(msg.text()); });
-  await page.goto(baseUrl);
+  await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await waitForBoot(page);
   return { context: context, page: page, errors: errors };
@@ -396,7 +376,7 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
   test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all five themes', async function () {
     var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
     for (var t = 0; t < themes.length; t += 1) {
-      var context = await browser.newContext({ viewport: viewport });
+      var context = await app.browser.newContext({ viewport: viewport });
       var page = await context.newPage();
       var errors = [];
       page.on('pageerror', function (err) { errors.push(err.message); });
@@ -404,7 +384,7 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
         if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
       }, themes[t]);
       try {
-        await page.goto(baseUrl);
+        await page.goto(app.baseUrl);
         await page.waitForSelector('.wo-editable');
         await waitForBoot(page);
         var look = await page.evaluate(function () {
@@ -563,11 +543,11 @@ test('File shows open, save, save as and export, and share items only with a sha
   } finally {
     await s.context.close();
   }
-  var context = await browser.newContext({ viewport: DESKTOP });
+  var context = await app.browser.newContext({ viewport: DESKTOP });
   try {
     await context.addInitScript(function () { navigator.share = async function () {}; });
     var page = await context.newPage();
-    await page.goto(baseUrl);
+    await page.goto(app.baseUrl);
     await page.waitForSelector('.wo-editable');
     var ids = await visibleFileMenu(page);
     assert.deepEqual(ids.slice(-2), ['menuShareCleanMd', 'menuShareDocx']);
@@ -1051,7 +1031,7 @@ test('on a phone, the watch list fits Settings and is kept across a reload', asy
 test('on a phone, the brief card fits the screen in all five themes, and is kept across a reload', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1059,7 +1039,7 @@ test('on a phone, the brief card fits the screen in all five themes, and is kept
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await clickById(page, 'labToggleBtn');
@@ -1125,7 +1105,7 @@ test('on a phone, the brief card fits the screen in all five themes, and is kept
 test('on a phone, the claim cards and the backed list fit and read well in all five themes, and a tick is kept', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1133,7 +1113,7 @@ test('on a phone, the claim cards and the backed list fit and read well in all f
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'Our net zero carbon homes are Passivhaus certified, with an airtightness of 0.3 ACH and no heating bills.');
@@ -1198,7 +1178,7 @@ test('on a phone, the claim cards and the backed list fit and read well in all f
 test('on a phone, the benefit card and the you-vs-we meter fit and read well in all five themes', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1206,7 +1186,7 @@ test('on a phone, the benefit card and the you-vs-we meter fit and read well in 
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'We fit MVHR with 90% heat recovery and triple glazing, U-value 0.8 W/m²K, in our homes.');
@@ -1266,7 +1246,7 @@ test('on a phone, the benefit card and the you-vs-we meter fit and read well in 
 test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm line and opener card read well in all five themes', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1274,7 +1254,7 @@ test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm li
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'I woke early. I made tea. I read the paper. Then the long post came through the door at last, ' +
@@ -1362,7 +1342,7 @@ test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm li
 test('on a phone, a used-often card fits and reads well in all five themes, and Show me goes to the word', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1370,7 +1350,7 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'The garden was quiet. Nobody came to the garden that summer, so I sat in the garden and read.');
@@ -1490,7 +1470,7 @@ test('on a phone, the check before export and publish fits and reads well in all
     assert.ok(seen.lines.some(function (l) { return /“could of”: did you mean “could have”\?$/.test(l); }), theme + ': ' + what + ' lists the slip');
   }
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1498,7 +1478,7 @@ test('on a phone, the check before export and publish fits and reads well in all
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'We could of gone on the day. The date is TK.');
@@ -1528,7 +1508,7 @@ test('on a phone, the check before export and publish fits and reads well in all
 test('on a phone, the readability gauge fits and reads well in all five themes, and goes to a hard paragraph', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1536,7 +1516,7 @@ test('on a phone, the readability gauge fits and reads well in all five themes, 
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'Notwithstanding considerable organisational complexity, the administration’s comprehensive ' +
@@ -1604,7 +1584,7 @@ test('on a phone, the readability gauge fits and reads well in all five themes, 
 test('on a phone, the jargon and comparison cards and the glossary fit and read well in all five themes', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1612,7 +1592,7 @@ test('on a phone, the jargon and comparison cards and the glossary fit and read 
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'Every home has MVHR and was tested to 0.3 ACH by an independent tester.');
@@ -1676,7 +1656,7 @@ test('on a phone, the jargon and comparison cards and the glossary fit and read 
 test('on a phone, the channel previews in Publish Studio fit and read well in all five themes', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1684,7 +1664,7 @@ test('on a phone, the channel previews in Publish Studio fit and read well in al
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await addParagraph(page, 'The terrace was cold, damp and expensive to heat until a Passivhaus retrofit kept it at 20 degrees all winter for a fraction of the old bills.');
@@ -1866,7 +1846,7 @@ function publishGeometry(page) {
   .forEach(function (device) {
     ['light', 'jason-midnight'].forEach(function (theme) {
       test('on ' + device.name + ' in ' + theme + ', Publish Studio opens with Send in view and the open items one line above it', async function () {
-        var context = await browser.newContext({ viewport: device.viewport, hasTouch: true, isMobile: device.isMobile });
+        var context = await app.browser.newContext({ viewport: device.viewport, hasTouch: true, isMobile: device.isMobile });
         var page = await context.newPage();
         var errors = [];
         page.on('pageerror', function (err) { errors.push(err.message); });
@@ -1874,7 +1854,7 @@ function publishGeometry(page) {
           if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
         }, theme);
         try {
-          await page.goto(baseUrl);
+          await page.goto(app.baseUrl);
           await page.waitForSelector('.wo-editable');
           await waitForBoot(page);
           await addParagraph(page, 'We could of gone on the day. The date is TK.');
@@ -2224,12 +2204,12 @@ test('on a phone, the words and target open on screen from More', async function
 // text is edited by tapping it, and Use puts a card into the page where the caret was, with no
 // drag; its actions are 44 px targets, and nothing is wider than the screen.
 test('on a phone, by touch, Overflow takes a typed note, edits a card in place, and Use puts it into the page', async function () {
-  var context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+  var context = await app.browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
   try {
-    await page.goto(baseUrl);
+    await page.goto(app.baseUrl);
     await page.waitForSelector('.wo-editable');
     await waitForBoot(page);
     await addParagraph(page, 'The harbour wall was warm');
@@ -2291,7 +2271,7 @@ test('on a phone, by touch, Overflow takes a typed note, edits a card in place, 
 [{ name: 'a phone, by touch', opts: { viewport: PHONE, hasTouch: true, isMobile: true } },
   { name: 'a desktop', opts: { viewport: DESKTOP } }].forEach(function (where) {
   test('in Midnight blue on ' + where.name + ', Overflow shows "Write a note…" above the cards, and · notes still brings the margin notes', async function () {
-    var context = await browser.newContext(where.opts);
+    var context = await app.browser.newContext(where.opts);
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -2299,7 +2279,7 @@ test('on a phone, by touch, Overflow takes a typed note, edits a card in place, 
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'jason-midnight' }));
     });
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await page.evaluate(function () {
@@ -2714,12 +2694,12 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
 [1100, 1180, 1279].forEach(function (width) {
   test('at ' + width + ' px More fits the top bar in all five themes without crowding the title', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
-      var context = await browser.newContext({ viewport: { width: width, height: 820 } });
+      var context = await app.browser.newContext({ viewport: { width: width, height: 820 } });
       var page = await context.newPage();
       await page.addInitScript(function (theme) {
         localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
       }, THEMES[t]);
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       var bar = await page.evaluate(function () {
         var top = document.querySelector('.wo-topbar');
@@ -2756,7 +2736,7 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
   for (var t = 0; t < themes.length; t += 1) {
     for (var v = 0; v < screens.length; v += 1) {
       var label = themes[t] + ', ' + screens[v].name;
-      var context = await browser.newContext({ viewport: screens[v].viewport });
+      var context = await app.browser.newContext({ viewport: screens[v].viewport });
       var page = await context.newPage();
       var errors = [];
       page.on('pageerror', function (err) { errors.push(err.message); });
@@ -2764,7 +2744,7 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
         if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
       }, themes[t]);
       try {
-        await page.goto(baseUrl);
+        await page.goto(app.baseUrl);
         await page.waitForSelector('.wo-editable');
         await waitForBoot(page);
         await addParagraph(page, 'The margin held^[A side note that runs to a few words.] the notes[A margin note.]{.marginnote} and more words after them.');
@@ -2848,7 +2828,7 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
 test('in all five themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    var context = await app.browser.newContext({ viewport: { width: 1280, height: 900 } });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -2856,7 +2836,7 @@ test('in all five themes, every text in every section of Settings has a contrast
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
@@ -3072,7 +3052,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
 [['desktop', DESKTOP, 20], ['phone', PHONE, 8]].forEach(function (place) {
   test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all five themes', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
-      var context = await browser.newContext({ viewport: place[1] });
+      var context = await app.browser.newContext({ viewport: place[1] });
       var page = await context.newPage();
       var errors = [];
       page.on('pageerror', function (err) { errors.push(err.message); });
@@ -3080,7 +3060,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
         if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
       }, THEMES[t]);
       try {
-        await page.goto(baseUrl);
+        await page.goto(app.baseUrl);
         await page.waitForSelector('.wo-editable');
         await waitForBoot(page);
         var look = await page.evaluate(function () {
@@ -3163,7 +3143,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
 test('on a phone, Skim view and its Settings switch fit and read well in all five themes', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -3171,7 +3151,7 @@ test('on a phone, Skim view and its Settings switch fit and read well in all fiv
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
@@ -3336,7 +3316,7 @@ test('on a phone, the notes sit at the page’s foot, readable in all five theme
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   var pens = ['red', 'blue', 'pencil'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -3344,7 +3324,7 @@ test('on a phone, the notes sit at the page’s foot, readable in all five theme
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await openHandDraft(page, themes[t]);
@@ -3515,7 +3495,7 @@ test('by hand, no bracket touches a bullet, handle or takes counter, and each nu
 test('on a phone, the idea tools fit the screen, read in all five themes, and Esc hands focus back to Ideas…', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -3523,7 +3503,7 @@ test('on a phone, the idea tools fit the screen, read in all five themes, and Es
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await page.evaluate(function () {
@@ -3592,7 +3572,7 @@ test('on a phone, the idea tools fit the screen, read in all five themes, and Es
 test('on a phone, the proof shelf, customer words and swipe file fit, read in all five themes, and are kept across a reload', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
-    var context = await browser.newContext({ viewport: PHONE });
+    var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
@@ -3601,7 +3581,7 @@ test('on a phone, the proof shelf, customer words and swipe file fit, read in al
     }, themes[t]);
     var where = themes[t];
     try {
-      await page.goto(baseUrl);
+      await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await page.evaluate(function () {
@@ -3704,7 +3684,7 @@ var LONG_TAKE = 'In order to actually keep your momentum going, it is important 
 
 /** Open the app in a theme with the one long paragraph, and choose its "Try a shorter take". */
 async function openShorterTake(theme, options, font) {
-  var context = await browser.newContext(options);
+  var context = await app.browser.newContext(options);
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
@@ -3712,7 +3692,7 @@ async function openShorterTake(theme, options, font) {
     var settings = a.font ? { theme: a.theme, font: a.font } : { theme: a.theme };
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
   }, { theme: theme, font: font || null });
-  await page.goto(baseUrl);
+  await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await waitForBoot(page);
   await page.evaluate(function (text) {

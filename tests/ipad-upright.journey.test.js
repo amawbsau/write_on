@@ -6,13 +6,10 @@
 // problem's words stay whole in the top bar; and the bars don't jump as the app starts.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var http = require('node:http');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var staticPage = require('./helpers/chromium.js').staticPage;
 
-var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var app = staticPage();
+
 var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
 var UPRIGHT = [{ width: 820, height: 1180 }, { width: 900, height: 1200 }];
 var PHONE = { width: 390, height: 844 };
@@ -22,28 +19,11 @@ var PANELS = [
   { name: 'the Outline', id: 'outlineDrawer', toggle: 'toggleOutlineDrawer' }
 ];
 
-var server;
-var browser;
-var baseUrl;
 
-test.before(async function () {
-  server = http.createServer(function (req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(fs.readFileSync(HTML));
-  });
-  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
-  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (server) server.close();
-});
 
 /** The app by touch in theme at viewport, page errors collected; options.beforeLoad runs first. */
 async function openIn(theme, viewport, options) {
-  var context = await browser.newContext({ viewport: viewport, hasTouch: true, isMobile: true });
+  var context = await app.browser.newContext({ viewport: viewport, hasTouch: true, isMobile: true });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
@@ -53,7 +33,7 @@ async function openIn(theme, viewport, options) {
     }, theme);
   }
   if (options && options.beforeLoad) await page.addInitScript(options.beforeLoad);
-  await page.goto(baseUrl);
+  await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
   return { context: context, page: page, errors: errors };

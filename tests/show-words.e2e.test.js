@@ -26,7 +26,7 @@ function draft(texts) {
 
 /** The app on texts, the text column's left at textLeft px, every word measured as one 30 px rect. */
 function open(texts, textLeft) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(texts)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(texts)] }) };
   var dom = appDom.openApp({
     storage: storage,
     beforeParse: function (win) {

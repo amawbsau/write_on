@@ -9,7 +9,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-var PLACE_KEY = 'writeon_place_v1';
+var PLACE_KEY = appDom.KEYS.place;
 var HARBOUR = '# Harbour\n\nThe boats came in late.\n\nNobody waited on the quay.\n';
 var LETTERS = '# Letters\n\nDear Ann, the roof is fixed.\n';
 
@@ -30,7 +30,7 @@ async function open(storage) {
 
 /** A fresh app with two drafts, Harbour and Letters; Harbour open. */
 async function openWithDrafts(settings) {
-  var ctx = await open(settings ? { writeon_settings_v1: JSON.stringify(settings) } : {});
+  var ctx = await open(settings ? { [appDom.KEYS.settings]: JSON.stringify(settings) } : {});
   var harbour = ctx.Core.parseWorkingMarkdown(HARBOUR, { title: 'Harbour' });
   var letters = ctx.Core.parseWorkingMarkdown(LETTERS, { title: 'Letters' });
   ctx.App.getState().docs.unshift(harbour, letters);
@@ -109,7 +109,7 @@ test('off by default, in Settings > Writing beside the other keep-writing switch
   var input = ctx.doc.getElementById('settingLeftOff');
   assert.equal(input.checked, false);
   assert.ok(ctx.doc.getElementById('settingsPanel-writing').contains(input), 'the switch is in Writing');
-  assert.equal(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).leftOff, false);
+  assert.equal(JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).leftOff, false);
 
   await typeAtEnd(ctx, 1, ' At dusk.');
   assert.equal(ctx.win.localStorage.getItem(PLACE_KEY), null, 'no place kept while off');
@@ -164,7 +164,7 @@ test('the place is never part of a draft, so it goes into no export and no sync'
   var ctx = await openWithDrafts({ leftOff: true });
   await typeAtEnd(ctx, 1, ' Late again.');
   assert.ok(storedPlaces(ctx).places[ctx.harbour], 'kept under its own key');
-  var docs = ctx.win.localStorage.getItem('writeon_docs_v1');
+  var docs = ctx.win.localStorage.getItem(appDom.KEYS.docs);
   assert.equal(/writeon_place|leftOff/.test(docs), false, 'nothing of it in the stored drafts');
   var sent = ctx.win.WriteOnSync.body(ctx.App.getDoc(), '');
   assert.equal(/place|leftOff/i.test(JSON.stringify(sent.meta)), false, 'nothing of it in what a sync sends');

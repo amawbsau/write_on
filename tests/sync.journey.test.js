@@ -9,50 +9,18 @@
 // clean but for the server's answer to a conflict.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-sync-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
+var app = hostedApp();
 
 async function device() {
-  var context = await browser.newContext();
+  var context = await app.browser.newContext();
   var page = await context.newPage();
   var seen = { problems: [], elsewhere: [] };
   page.on('pageerror', function (err) { seen.problems.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
+  page.on('request', function (req) { if (!req.url().startsWith(app.origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
   var cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -91,7 +59,6 @@ async function typeAtEnd(d, words) {
   await d.page.keyboard.type(words);
   await d.page.waitForTimeout(400);
 }
-
 
 /** Keep the reader's words on the shelf, from the idea tools' Words tab (its button shows only with the draft's checks on). */
 async function keepWords(d, words) {
@@ -137,7 +104,7 @@ async function openAccountFromSettings(page) {
 
 test('one person on two devices: drafts, their brief and the shelves travel, both edits are kept, and a deletion goes', async function () {
   var laptop = await device();
-  await openAt(laptop, runInvite(env, ['--admin'], function () {}).url);
+  await openAt(laptop, runInvite(app.env, ['--admin'], function () {}).url);
   await laptop.page.fill('#accountName', 'Writer');
   await laptop.page.click('#accountRegisterBtn');
   await laptop.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
@@ -155,7 +122,7 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
 
   // On the phone, signed in with a recovery code: the draft and its brief are there.
   var phone = await device();
-  await openAt(phone, origin + '/');
+  await openAt(phone, app.origin + '/');
   await openAccountFromSettings(phone.page);
   await phone.page.click('.wo-account-recover summary');
   await phone.page.fill('#accountRecoveryCode', codes[0]);
@@ -204,7 +171,7 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
   assert.match(await laptop.page.textContent('#toastContainer'), /both kept/);
 
   // A reload keeps it all, from this device's own copy, and the next pass finds nothing to do.
-  await openAt(laptop, origin + '/');
+  await openAt(laptop, app.origin + '/');
   assert.equal(await syncNow(laptop), 'ok');
   assert.equal(find(await drafts(laptop), /again\./).length, 2);
 

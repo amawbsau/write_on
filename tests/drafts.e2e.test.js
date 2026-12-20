@@ -209,7 +209,7 @@ function editedStorage() {
     storedDraft('# Ghosts\n\nGulls followed them.', 'doc_ghosts', 'Ghosts', { editedAt: EDITED, updatedAt: EDITED }),
     storedDraft('# Source\n\nA line in Markdown.', 'doc_source', 'Source', { editedAt: EDITED, updatedAt: EDITED })
   ];
-  return { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc_harbour', docs: docs }) };
+  return { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc_harbour', docs: docs }) };
 }
 
 async function openEdited() {
@@ -225,7 +225,7 @@ function settle() {
 }
 
 function storedDoc(ctx, id) {
-  var payload = JSON.parse(ctx.win.localStorage.getItem('writeon_docs_v1'));
+  var payload = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.docs));
   return payload.docs.filter(function (d) { return d.id === id; })[0];
 }
 

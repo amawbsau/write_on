@@ -9,6 +9,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
 var TEXTS = [
   ['h2', 'Harbour'],
@@ -49,7 +50,7 @@ var VOICES = [
 ];
 
 function open(voices, settings) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(TEXTS)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(TEXTS)] }) };
   if (settings) storage.writeon_settings_v1 = JSON.stringify(settings);
   var dom = appDom.openApp({
     beforeParse: function (win) {
@@ -59,10 +60,6 @@ function open(voices, settings) {
     storage: storage
   });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function options(select) {
@@ -99,7 +96,7 @@ test('Settings offers the on-device voices only, and the voice chosen is kept an
   assert.equal(select.value, '');
   choose(ctx, 'settingReadAloudVoice', 'samantha');
   assert.equal(ctx.App.getState().settings.readAloudVoice, 'samantha');
-  assert.equal(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).readAloudVoice, 'samantha', 'kept as a setting');
+  assert.equal(JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).readAloudVoice, 'samantha', 'kept as a setting');
 
   byId(ctx, 'earPassBtn').click();
   assert.equal(lastSaid(ctx).voice.name, 'Samantha');

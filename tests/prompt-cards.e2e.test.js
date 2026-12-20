@@ -9,6 +9,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
 function draft(meta) {
   var texts = [['h1', 'A warm terrace'], ['p', 'The terrace was cold and damp.'], ['p', 'After the retrofit it was warm.']];
@@ -19,17 +21,9 @@ function draft(meta) {
 }
 
 function open(meta) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
   var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function openIdeas(ctx) {
@@ -171,7 +165,7 @@ test('the headline workshop rates the heading’s takes; a new take is added, an
 });
 
 test('with no heading in the draft, the workshop says to add one first', async function () {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [{
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [{
     id: 'doc-a', title: 'Untitled', updatedAt: 2, overflow: [], meta: ON,
     blocks: [{ id: 'p0', type: 'p', variants: ['Just a paragraph.'], activeVariant: 0 }]
   }] }) };

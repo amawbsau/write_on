@@ -7,42 +7,10 @@
 // served page through page.evaluate, which is what that screen will do.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-journey-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
+var app = hostedApp();
 
 // Runs in the page: what W4's sign-in screen will do. Options and answers cross as JSON.
 function api(route, body) {
@@ -81,20 +49,20 @@ function me(page) {
 }
 
 test('the first admin registers a passkey from an invitation, signs out, and signs in with it', async function () {
-  var invitation = runInvite(env, ['--admin'], function () {}).url.split('#invite=')[1];
-  var context = await browser.newContext();
+  var invitation = runInvite(app.env, ['--admin'], function () {}).url.split('#invite=')[1];
+  var context = await app.browser.newContext();
   var page = await context.newPage();
   var problems = [];
   var elsewhere = [];
   page.on('pageerror', function (err) { problems.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
+  page.on('request', function (req) { if (!req.url().startsWith(app.origin) && !/^(data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
   var cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   var authenticator = await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
   });
-  await page.goto(origin + '/#invite=' + invitation);
+  await page.goto(app.origin + '/#invite=' + invitation);
   await page.waitForSelector('.wo-editable');
 
   var made = await registerInPage(page, invitation);
@@ -105,7 +73,7 @@ test('the first admin registers a passkey from an invitation, signs out, and sig
   assert.equal(stored.length, 1);
   assert.equal(stored[0].isResidentCredential, true);
 
-  var cookies = await context.cookies(origin);
+  var cookies = await context.cookies(app.origin);
   var session = cookies.filter(function (c) { return c.name === '__Host-write_on'; })[0];
   assert.ok(session, 'the session cookie is set');
   assert.equal(session.secure, true);

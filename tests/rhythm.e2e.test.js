@@ -8,6 +8,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
 var TEXTS = [
   ['h2', 'A walk'],
@@ -24,13 +26,9 @@ function draft(id, texts) {
 }
 
 function open(docs) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
   var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
   return { win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function tick(ctx, id, checked) {
@@ -56,10 +54,6 @@ function bars(ctx, blockId) {
 
 function rhythmCards(ctx) {
   return Array.prototype.slice.call(byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="rhythm"]'));
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 test('off by default: no rails, no rhythm cards and no rhythm line', function () {

@@ -6,17 +6,11 @@
 // and the sync are checked in jsdom (tests/positioning-ladder.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var http = require('node:http');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var staticPage = require('./helpers/chromium.js').staticPage;
 
-var HTML = path.resolve(__dirname, '..', 'write_on.html');
+var app = staticPage();
 
-var server;
-var browser;
-var baseUrl;
+
 
 var SETTINGS = {
   positioning: [{ kind: 'who', text: 'self-builders' }, { kind: 'ladder', text: 'Passivhaus consultants, Wales', rungs: 'Hafod Building Physics\nTyddyn Energy', you: 2 }]
@@ -26,23 +20,9 @@ var DOCS = {
   docs: [{ id: 'd', title: 'Warm homes', updatedAt: 2, overflow: [], meta: { clearWriting: true, pieceKind: 'marketing' }, blocks: [{ id: 'b0', type: 'p', variants: ['Warm homes.'], activeVariant: 0 }] }]
 };
 
-test.before(async function () {
-  server = http.createServer(function (req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(fs.readFileSync(HTML));
-  });
-  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
-  baseUrl = 'http://127.0.0.1:' + server.address().port + '/';
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (server) server.close();
-});
 
 async function openLadders(page) {
-  await page.goto(baseUrl);
+  await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { window.WriteOnApp.toggleLabDrawer(true); });
   await page.click('#labIdeasBtn');
@@ -51,7 +31,7 @@ async function openLadders(page) {
 }
 
 async function seeded(options) {
-  var context = await browser.newContext(options);
+  var context = await app.browser.newContext(options);
   await context.addInitScript(function (stored) {
     if (localStorage.getItem('writeon_docs_v1')) return;
     localStorage.setItem('writeon_settings_v1', stored[0]);

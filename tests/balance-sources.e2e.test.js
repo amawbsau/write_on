@@ -9,6 +9,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
 
 var COPY = [
   'When you are thinking about how to make your old house warmer and cheaper to run there are lots of things we can deliver for you. We care.',
@@ -24,16 +25,12 @@ function draft(meta, copy) {
 }
 
 function open(meta, settings, copy) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, copy)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta, copy)] }) };
   if (settings) storage.writeon_settings_v1 = JSON.stringify(settings);
   var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
   var ctx = { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
   ctx.App.toggleLabDrawer(true);
   return ctx;
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
 }
 
 function cards(ctx, lens) {
@@ -88,7 +85,7 @@ test('a buzzword can be never checked again, as a phrase can', async function ()
   var ctx = open(ON);
   try {
     button(cards(ctx, 'buzzwords')[0], /^Never check “deliver”$/).click();
-    assert.deepEqual(JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1')).phraseNeverCheck, ['deliver']);
+    assert.deepEqual(JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).phraseNeverCheck, ['deliver']);
     assert.deepEqual(texts(cards(ctx, 'buzzwords'), '.wo-card-text'), ['“robust”: would “well thought out” or “comprehensive” do?']);
   } finally {
     await appDom.closeApp(ctx.dom);

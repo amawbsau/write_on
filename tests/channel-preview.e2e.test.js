@@ -9,6 +9,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var shown = appDom.shown;
+var byId = appDom.byId;
 
 var LONG_TITLE = 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills';
 var OPENING = 'The terrace was cold, damp and expensive to heat. After a Passivhaus retrofit the family ' +
@@ -23,7 +25,7 @@ function draft(meta) {
 }
 
 function open(meta) {
-  var storage = { writeon_docs_v1: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
+  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
   var fetched = [];
   var dom = appDom.openApp({
     storage: storage,
@@ -33,14 +35,6 @@ function open(meta) {
     }
   });
   return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp, fetched: fetched };
-}
-
-function byId(ctx, id) {
-  return ctx.doc.getElementById(id);
-}
-
-function shown(ctx, id) {
-  return !byId(ctx, id).classList.contains('wo-hidden');
 }
 
 function setField(ctx, id, value) {
