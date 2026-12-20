@@ -15,12 +15,21 @@
 //   POST /api/auth/passkeys/begin     (signed in)               -> { ceremony, options }
 //   POST /api/auth/passkeys/finish    (signed in) { ceremony, response } -> { passkeys }
 //   POST /api/invitations             (admin) { admin }         -> { url, admin, expiresAt }
+//
+// A body with any field but its route's is 400: bad_auth for registration, the ceremonies' finish
+// and recovery, bad_invitation for an invitation (stream #186, owner decision Q2).
 var http = require('./http.js');
 
 var HttpError = http.HttpError;
 var BODY_LIMIT = 64 * 1024;
-// An invitation's one field; the route had no 400 of its own, so anything else is bad_invitation.
-var BODIES = { invitation: { optional: ['admin'] } };
+// Each body's fields. All optional: a missing one keeps the code it had (invitation_invalid,
+// ceremony_expired, recovery_failed); only a field the route doesn't read is refused.
+var BODIES = {
+  invitation: { optional: ['admin'] },
+  registration: { optional: ['invitation', 'name'] },
+  ceremony: { optional: ['ceremony', 'response'] },
+  recovery: { optional: ['code'] }
+};
 
 function publicUser(user) {
   return { id: user.id, name: user.name, admin: user.admin };
@@ -43,6 +52,11 @@ function authRoutes(options) {
     return http.readJson(req, BODY_LIMIT);
   }
 
+  /** The body, holding only the fields `spec` names; else 400 bad_auth. */
+  async function read(req, spec) {
+    return http.fields(await body(req), spec, 'bad_auth');
+  }
+
   /** A result that signs the browser in as `userId`, ending any session it had. */
   function withSession(req, userId, json, status) {
     sessions.end(req);
@@ -62,13 +76,13 @@ function authRoutes(options) {
     '/api/auth/register/begin': {
       POST: async function (req) {
         limited(limits.signin, req);
-        return { json: await accounts.beginRegistration(await body(req)) };
+        return { json: await accounts.beginRegistration(await read(req, BODIES.registration)) };
       }
     },
     '/api/auth/register/finish': {
       POST: async function (req) {
         limited(limits.signin, req);
-        var made = await accounts.finishRegistration(await body(req));
+        var made = await accounts.finishRegistration(await read(req, BODIES.ceremony));
         return withSession(req, made.user.id, { user: publicUser(made.user), recoveryCodes: made.recoveryCodes }, 201);
       }
     },
@@ -81,14 +95,14 @@ function authRoutes(options) {
     '/api/auth/signin/finish': {
       POST: async function (req) {
         limited(limits.signin, req);
-        var user = await accounts.finishSignIn(await body(req));
+        var user = await accounts.finishSignIn(await read(req, BODIES.ceremony));
         return withSession(req, user.id, { user: publicUser(user) });
       }
     },
     '/api/auth/recover': {
       POST: async function (req) {
         limited(limits.recover, req);
-        var recovered = accounts.recover(await body(req));
+        var recovered = accounts.recover(await read(req, BODIES.recovery));
         return withSession(req, recovered.user.id, { user: publicUser(recovered.user), codesLeft: recovered.codesLeft });
       }
     },
@@ -101,7 +115,7 @@ function authRoutes(options) {
     '/api/auth/passkeys/finish': {
       POST: async function (req) {
         var user = signedIn(req);
-        return { json: await accounts.finishAddPasskey(user, await body(req)) };
+        return { json: await accounts.finishAddPasskey(user, await read(req, BODIES.ceremony)) };
       }
     },
     '/api/invitations': {

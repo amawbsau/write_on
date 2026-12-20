@@ -17,6 +17,8 @@ var LogSync = require('../src/log-sync.js');
 var AiChoice = require('../src/ai-choice.js');
 var AiKeys = require('../src/ai-keys.js');
 var Pages = require('../src/pages.js');
+var Azure = require('../src/azure-openai.js');
+var LatexBundle = require('../src/latex-bundle.js');
 var http = require('../server/lib/http.js');
 var serverDrafts = require('../server/lib/drafts.js');
 var draftsRoutes = require('../server/lib/drafts-routes.js');
@@ -28,6 +30,9 @@ var serverKeys = require('../server/lib/ai-keys.js');
 var authRoutes = require('../server/lib/auth-routes.js');
 var serverPages = require('../server/lib/pages.js');
 var pagesRoutes = require('../server/lib/pages-routes.js');
+var accountRoutes = require('../server/lib/account-routes.js');
+var serverRelay = require('../server/lib/ai-relay.js');
+var latex = require('../server/lib/latex.js');
 
 // Every route that reads a body's fields, with the fields the server reads it with.
 var ROUTES = {
@@ -43,8 +48,32 @@ var ROUTES = {
   'PUT /api/pages/page': serverPages.BODIES.change,
   'PUT /api/pages/handle': pagesRoutes.BODIES.handle,
   'PUT /api/pages/index': pagesRoutes.BODIES.index,
-  'PUT /api/pages/typeface': pagesRoutes.BODIES.typeface
+  'PUT /api/pages/typeface': pagesRoutes.BODIES.typeface,
+  'POST /api/auth/register/begin': authRoutes.BODIES.registration,
+  'POST /api/auth/register/finish': authRoutes.BODIES.ceremony,
+  'POST /api/auth/signin/finish': authRoutes.BODIES.ceremony,
+  'POST /api/auth/passkeys/finish': authRoutes.BODIES.ceremony,
+  'POST /api/auth/recover': authRoutes.BODIES.recovery,
+  'DELETE /api/account': accountRoutes.BODIES.deleteAccount,
+  'POST /api/ai/relay': serverRelay.BODIES.relay,
+  'POST /api/pdf': latex.BODIES.job
 };
+
+// The browser's passkeys, as the page is given them: a credential for each ceremony.
+var KEYS = {
+  create: function () { return Promise.resolve({ id: 'cred-new', type: 'public-key', response: { clientDataJSON: 'e30' } }); },
+  get: function () { return Promise.resolve({ id: 'cred-one', type: 'public-key', response: { signature: 'c2ln' } }); }
+};
+
+// One call of each kind the page relays to a provider: generate and models, a model in the path, Azure's resource.
+var AZURE = { endpoint: 'https://ada.openai.azure.com', apiVersion: '2024-10-21' };
+var RELAYED = [
+  ['https://api.anthropic.com/v1/messages', { method: 'POST', body: JSON.stringify({ model: 'claude', messages: [] }) }],
+  ['https://api.openai.com/v1/models', { method: 'GET' }],
+  ['https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent', { method: 'POST', body: '{"contents":[]}' }],
+  [Azure.chatUrl(AZURE, 'gpt'), { method: 'POST', body: '{"messages":[]}' }],
+  [Azure.modelsUrl(AZURE), { method: 'GET' }]
+];
 
 function signedIn() {
   var s = fakeServer({ id: 'u1', name: 'Ada', admin: true });
@@ -59,7 +88,7 @@ function items(docs) {
 }
 
 /** Runs each of the page's senders once, as the page does when signed in on the hosted app. */
-async function everySender(api) {
+async function everySender(api, fetchImpl) {
   var book = Sync.book({}, 'u1');
   var doc = { id: 'd1', title: 'Essay', text: 'One.', meta: { brief: { reader: 'Bo' }, historySnapshots: [1], sessionStats: {} } };
   await Sync.pass(api, book, items([doc]));
@@ -79,11 +108,20 @@ async function everySender(api) {
   await Pages.setTypeface(api, Pages.TYPEFACES[0].id);
   await Pages.publish(api, Pages.body(doc, { html: '<p>One.</p>' }, 'S1', { hideFromSearch: true }));
   await Pages.change(api, 'S1', { slug: 'essay-two', hideFromSearch: false });
+  await Account.register(api, KEYS, 'invitation-token-0001', 'Ada');
+  await Account.signIn(api, KEYS);
+  await Account.recover(api, 'AAAA-BBBB-CCCC-DDDD');
+  await Account.addPasskey(api, KEYS);
+  var relay = AiKeys.transport(api);
+  for (var i = 0; i < RELAYED.length; i += 1) await relay(RELAYED[i][0], RELAYED[i][1]);
+  await LatexBundle.requestPdf(fetchImpl, LatexBundle.pdfBody({ tex: '\\documentclass{article}' }));
+  await LatexBundle.requestPdf(fetchImpl, LatexBundle.pdfBody({ zip: new Uint8Array([80, 75, 3, 4]) }));
+  await Account.deleteAccount(api, 'Ada');
 }
 
 test('every body the page sends fits the fields the server reads it with: nothing extra, nothing it needs missing', async function () {
   var t = signedIn();
-  await everySender(t.api);
+  await everySender(t.api, t.s.fetch);
   var checked = t.s.calls.filter(function (c) { return ROUTES[c.key]; });
   checked.forEach(function (c) {
     assert.ok(http.hasFields(c.body, ROUTES[c.key]), c.key + ' sent ' + JSON.stringify(Object.keys(c.body || {})));
@@ -94,7 +132,7 @@ test('every body the page sends fits the fields the server reads it with: nothin
 
 test('the page\'s drafts send both a new draft and a new version of one', async function () {
   var t = signedIn();
-  await everySender(t.api);
+  await everySender(t.api, t.s.fetch);
   var saves = t.s.calls.filter(function (c) { return c.key === 'POST /api/drafts'; }).map(function (c) { return Object.keys(c.body).sort().join(); });
   assert.deepEqual(saves, ['meta,text,title', 'base,id,meta,text,title']);
 });
@@ -103,4 +141,15 @@ test('the fake server refuses what the server refuses: a body with a field the s
   var t = signedIn();
   var refused = await t.api.put('/api/settings/history', { retentionDays: 30, extra: true });
   assert.deepEqual([refused.status, refused.json], [400, { error: 'bad_retention' }]);
+  var relayed = await t.api.post('/api/ai/relay', { provider: 'openai', call: 'models', host: 'evil.example' });
+  assert.deepEqual([relayed.status, relayed.json], [400, { error: 'bad_relay' }]);
+});
+
+test('signed out, the fake server still reads registration, sign-in and recovery, and refuses their unknown fields', async function () {
+  var s = fakeServer(null);
+  var api = Account.client(s.fetch);
+  var refused = await api.post('/api/auth/recover', { code: 'AAAA-BBBB-CCCC-DDDD', userId: 'u1' });
+  assert.deepEqual([refused.status, refused.json], [400, { error: 'bad_auth' }]);
+  var made = await Account.register(api, KEYS, 'invitation-token-0001', 'Ada');
+  assert.deepEqual([made.ok, made.user.name], [true, 'Ada']);
 });

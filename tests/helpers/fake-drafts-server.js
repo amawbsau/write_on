@@ -19,12 +19,16 @@
 // index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has
 // (server/README.md, "Published pages"). Every body is read with the server's own field lists (`FIELDS`
 // below, stream #186): one with a field the server doesn't read is refused with the route's code, as there.
+// Registration, sign-in and recovery (server/README.md, "Signing in") answer signed out, as there: a
+// finish with the ceremony just begun signs the browser in; `recoveryCode` is the one code that works.
+// PDF (`POST /api/pdf`) answers 503 pdf_unavailable: there is no compile worker here.
 
 var Drafts = require('../../server/lib/drafts.js'); // the rules the fake repeats are the server's own
 var AiChoice = require('../../server/lib/ai-choice.js');
 var AiKeys = require('../../server/lib/ai-keys.js');
 var http = require('../../server/lib/http.js');
 var Goals = require('../../server/lib/goals.js');
+var Auth = require('../../server/lib/auth-routes.js');
 
 // Each route that reads a body's fields: the server's list and the code it refuses others with.
 var FIELDS = {
@@ -35,13 +39,24 @@ var FIELDS = {
   'PUT /api/writing-log': [require('../../server/lib/writing-logs-routes.js').BODIES.log, 'bad_log'],
   'PUT /api/settings/ai': [AiChoice.BODIES.choice, 'bad_choice'],
   'PUT /api/ai-keys': [AiKeys.BODIES.key, 'bad_key'],
-  'POST /api/invitations': [require('../../server/lib/auth-routes.js').BODIES.invitation, 'bad_invitation'],
+  'POST /api/invitations': [Auth.BODIES.invitation, 'bad_invitation'],
+  'POST /api/auth/register/begin': [Auth.BODIES.registration, 'bad_auth'],
+  'POST /api/auth/register/finish': [Auth.BODIES.ceremony, 'bad_auth'],
+  'POST /api/auth/signin/finish': [Auth.BODIES.ceremony, 'bad_auth'],
+  'POST /api/auth/passkeys/finish': [Auth.BODIES.ceremony, 'bad_auth'],
+  'POST /api/auth/recover': [Auth.BODIES.recovery, 'bad_auth'],
+  'DELETE /api/account': [require('../../server/lib/account-routes.js').BODIES.deleteAccount, 'confirm_required'],
+  'POST /api/ai/relay': [require('../../server/lib/ai-relay.js').BODIES.relay, 'bad_relay'],
+  'POST /api/pdf': [require('../../server/lib/latex.js').BODIES.job, 'bad_tex'],
   'POST /api/pages': [require('../../server/lib/pages.js').BODIES.publish, 'bad_page'],
   'PUT /api/pages/page': [require('../../server/lib/pages.js').BODIES.change, 'bad_page'],
   'PUT /api/pages/handle': [require('../../server/lib/pages-routes.js').BODIES.handle, 'bad_handle'],
   'PUT /api/pages/index': [require('../../server/lib/pages-routes.js').BODIES.index, 'bad_index'],
   'PUT /api/pages/typeface': [require('../../server/lib/pages-routes.js').BODIES.typeface, 'bad_typeface']
 };
+
+// The routes that answer signed out, as the server's do.
+var PUBLIC = ['POST /api/auth/register/begin', 'POST /api/auth/register/finish', 'POST /api/auth/signin/begin', 'POST /api/auth/signin/finish', 'POST /api/auth/recover'];
 
 /** The route's code when `body` holds a field its route doesn't read (or lacks one it needs), else null. */
 function refused(key, body) {
@@ -65,6 +80,7 @@ function fakeServer(user) {
   s.passkeys = [{ id: 'cred-one', createdAt: s.clock, usedAt: s.clock }, { id: 'cred-two', createdAt: s.clock, usedAt: null }];
   s.codesLeft = 10;
   s.onlyAdmin = false;
+  s.recoveryCode = 'AAAA-BBBB-CCCC-DDDD';
   s.deleted = false;
   // The account's shelves (server/README.md, "The shelves"): one record, saved on its version.
   s.shelves = { shelves: null, head: null, updatedAt: null };
@@ -90,7 +106,44 @@ function fakeServer(user) {
   function listOf(route) {
     return s.versions[param(route, 'id')];
   }
+  /** Begins a ceremony of `kind`, keeping what its finish needs. */
+  function begin(kind, extra) {
+    s.ceremony = kind + '-' + s.next;
+    s.ceremonyExtra = extra || {};
+    s.next += 1;
+    return [200, { ceremony: s.ceremony, options: { challenge: 'Y2hhbGxlbmdl' } }];
+  }
+  /** Finishes the ceremony just begun, or null when the body names another. */
+  function finish(kind, body) {
+    if (!s.ceremony || s.ceremony.indexOf(kind + '-') !== 0 || body.ceremony !== s.ceremony) return null;
+    s.ceremony = null;
+    return s.ceremonyExtra;
+  }
+  var EXPIRED = [400, { error: 'ceremony_expired' }];
   var routes = {
+    'POST /api/auth/register/begin': function (body) {
+      if (!body.invitation) return [400, { error: 'invitation_invalid' }];
+      if (!String(body.name || '').trim()) return [400, { error: 'name_required' }];
+      return begin('register', { name: body.name });
+    },
+    'POST /api/auth/register/finish': function (body) {
+      var extra = finish('register', body);
+      if (!extra) return EXPIRED;
+      s.user = { id: 'u-' + s.next++, name: extra.name, admin: false };
+      return [201, { user: s.user, recoveryCodes: [s.recoveryCode] }];
+    },
+    'POST /api/auth/signin/begin': function () { return begin('signin'); },
+    'POST /api/auth/signin/finish': function (body) {
+      if (!finish('signin', body)) return EXPIRED;
+      s.user = s.user || { id: 'u1', name: 'Ada', admin: false };
+      return [200, { user: s.user }];
+    },
+    'POST /api/auth/recover': function (body) {
+      if (body.code !== s.recoveryCode) return [401, { error: 'recovery_failed' }];
+      s.user = s.user || { id: 'u1', name: 'Ada', admin: false };
+      return [200, { user: s.user, codesLeft: 9 }];
+    },
+    'POST /api/pdf': function () { return [503, { error: 'pdf_unavailable' }]; },
     'GET /api/drafts': function () {
       return [200, { drafts: Object.keys(s.drafts).map(function (id) { return { id: id, title: s.drafts[id].title, head: s.drafts[id].head }; }) }];
     },
@@ -236,13 +289,12 @@ function fakeServer(user) {
       return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
     },
     'POST /api/auth/passkeys/begin': function () {
-      s.ceremony = 'add-' + s.next;
-      s.next += 1;
-      return [200, { ceremony: s.ceremony, options: { challenge: 'Y2hhbGxlbmdl', user: { id: 'dQ', name: s.user.name } } }];
+      var begun = begin('add');
+      begun[1].options.user = { id: 'dQ', name: s.user.name };
+      return begun;
     },
     'POST /api/auth/passkeys/finish': function (body) {
-      if (!s.ceremony || body.ceremony !== s.ceremony) return [400, { error: 'ceremony_expired' }];
-      s.ceremony = null;
+      if (!finish('add', body)) return EXPIRED;
       s.passkeys.push({ id: 'cred-added-' + s.passkeys.length, createdAt: s.clock, usedAt: null, response: body.response });
       return [200, { passkeys: s.passkeys.length }];
     },
@@ -279,7 +331,7 @@ function fakeServer(user) {
     if (key === 'GET /api/health') return reply(200, { status: 'ok', version: '1' });
     if (key === 'GET /api/session') return reply(200, { user: s.user });
     if (key === 'POST /api/auth/signout') { s.user = null; return reply(200, { ok: true }); }
-    if (!s.user) return reply(401, { error: 'not_signed_in' });
+    if (!s.user && PUBLIC.indexOf(key) === -1) return reply(401, { error: 'not_signed_in' });
     var code = refused(key, body);
     var answer = code ? [400, { error: code }] : routes[key] ? routes[key](body, route) : [404, { error: 'not_found' }];
     return reply(answer[0], answer[1]);

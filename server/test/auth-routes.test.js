@@ -317,3 +317,29 @@ test('an invitation\'s body holds only `admin`: anything else is 400 bad_invitat
     store.close();
   } finally { await s.running.close(); }
 });
+
+test('a sign-in, registration or recovery body holds only its own fields: anything else is 400 bad_auth, no session starts and nothing is spent', async function () {
+  var s = await server();
+  try {
+    var admin = await registerAdmin(s);
+    var code = admin.json.recoveryCodes[0];
+    var token = tokenOf((await call(s, 'POST', '/api/invitations', {}, { cookie: admin.cookie })).json.url);
+    var signinBegun = await call(s, 'POST', '/api/auth/signin/begin');
+    var cases = [
+      ['/api/auth/register/begin', { invitation: token, name: 'Bo', admin: true }],
+      ['/api/auth/register/finish', { ceremony: 'c', response: {}, admin: true }],
+      ['/api/auth/signin/finish', { ceremony: signinBegun.json.ceremony, response: s.device.signIn(signinBegun.json.options), userId: 'u' }],
+      ['/api/auth/recover', { code: code, userId: 'u' }]
+    ];
+    for (var i = 0; i < cases.length; i += 1) {
+      var res = await call(s, 'POST', cases[i][0], cases[i][1]);
+      assert.deepEqual([res.status, res.json, res.setCookie], [400, { error: 'bad_auth' }, ''], cases[i][0]);
+    }
+    var addBegun = await call(s, 'POST', '/api/auth/passkeys/begin', undefined, { cookie: admin.cookie });
+    var add = await call(s, 'POST', '/api/auth/passkeys/finish', { ceremony: addBegun.json.ceremony, response: s.device.register(addBegun.json.options), extra: 1 }, { cookie: admin.cookie });
+    assert.deepEqual([add.status, add.json], [400, { error: 'bad_auth' }]);
+    var recovered = await call(s, 'POST', '/api/auth/recover', { code: code });
+    assert.deepEqual([recovered.status, recovered.json.codesLeft], [200, 9], 'the code was not spent');
+    assert.equal((await register(s, token, 'Bo')).status, 201, 'the invitation was not used');
+  } finally { await s.running.close(); }
+});

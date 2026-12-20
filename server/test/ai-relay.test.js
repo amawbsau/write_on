@@ -127,6 +127,18 @@ test('bad requests are refused before any key is opened or anything is sent', as
   assert.equal(out.sent.length, 0);
 });
 
+test('a relay request holds only its own fields: one naming a host, a path or a header is 400 bad_relay, and nothing is sent', async function () {
+  var opened = 0;
+  var out = recorder();
+  var aiKeys = { key: function () { opened += 1; return dummy(); } };
+  var relay = relayLib.createRelay({ aiKeys: aiKeys, send: out.send, log: logOf() });
+  await rejects(relay.relay('u1', { provider: 'openai', call: 'models', host: 'evil.example' }), 400, 'bad_relay');
+  await rejects(relay.relay('u1', { provider: 'openai', call: 'generate', body: {}, headers: { a: 'b' } }), 400, 'bad_relay');
+  await rejects(relay.relay('u1', { provider: 'ollama', call: 'models', url: 'http://localhost' }), 400, 'bad_relay');
+  assert.equal(opened, 0);
+  assert.equal(out.sent.length, 0);
+});
+
 test('no stored key for the provider is 409 no_key, and nothing is sent', async function () {
   var out = recorder();
   var relay = relayLib.createRelay({ aiKeys: keysOf({ openai: dummy() }), send: out.send, log: logOf() });
@@ -140,15 +152,19 @@ test('security: whatever is asked, a request goes only to its provider\'s fixed 
   var out = recorder();
   var relay = relayLib.createRelay({ aiKeys: keysOf({ anthropic: dummy(), gemini: dummy(), openai: dummy() }), send: out.send, log: logOf() });
   for (var i = 0; i < tricks.length; i += 1) {
-    var request = { provider: 'gemini', call: 'generate', model: tricks[i], body: {}, url: 'https://evil.example/', host: 'evil.example' };
-    await rejects(relay.relay('u1', request), 400, 'bad_model');
+    await rejects(relay.relay('u1', { provider: 'gemini', call: 'generate', model: tricks[i], body: {} }), 400, 'bad_model');
   }
   var asks = [
-    { provider: 'anthropic', call: 'generate', body: {}, url: 'https://evil.example/' },
-    { provider: 'openai', call: 'models', baseUrl: 'http://evil.example' },
-    { provider: 'gemini', call: 'generate', model: 'gemini-x', body: {}, path: '/../../x' }
+    [{ provider: 'anthropic', call: 'generate', body: {} }, { url: 'https://evil.example/' }],
+    [{ provider: 'openai', call: 'models' }, { baseUrl: 'http://evil.example' }],
+    [{ provider: 'gemini', call: 'generate', model: 'gemini-x', body: {} }, { path: '/../../x', host: 'evil.example' }]
   ];
-  for (var j = 0; j < asks.length; j += 1) await relay.relay('u1', asks[j]);
+  for (var j = 0; j < asks.length; j += 1) {
+    await rejects(relay.relay('u1', Object.assign({}, asks[j][0], asks[j][1])), 400, 'bad_relay');
+  }
+  assert.equal(out.sent.length, 0, 'a request naming a host, URL or path is refused whole');
+  for (var k = 0; k < asks.length; k += 1) await relay.relay('u1', asks[k][0]);
+  assert.equal(out.sent.length, asks.length);
   out.sent.forEach(function (s) {
     var url = new URL(s.url);
     assert.equal(url.protocol, 'https:');
@@ -310,7 +326,10 @@ test('security: azure\'s deployment and api-version can\'t change the path or ad
     await rejects(relay.relay('u1', { provider: 'azure', call: 'models', endpoint: AZURE, apiVersion: versions[j] }), 400, 'bad_version');
   }
   assert.equal(out.sent.length, 0);
-  await relay.relay('u1', { provider: 'azure', call: 'generate', endpoint: AZURE, apiVersion: '2024-10-21', model: 'gpt-4o.mini_2', body: {}, url: 'https://evil.example', path: '/x' });
+  var ask = { provider: 'azure', call: 'generate', endpoint: AZURE, apiVersion: '2024-10-21', model: 'gpt-4o.mini_2', body: {} };
+  await rejects(relay.relay('u1', Object.assign({ url: 'https://evil.example', path: '/x' }, ask)), 400, 'bad_relay');
+  assert.equal(out.sent.length, 0);
+  await relay.relay('u1', ask);
   var url = new URL(out.sent[0].url);
   assert.equal(url.origin, AZURE);
   assert.equal(url.pathname, '/openai/deployments/gpt-4o.mini_2/chat/completions');
