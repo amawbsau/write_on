@@ -112,7 +112,7 @@
   width: 100%;
   padding: 10px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 .wo-account-confirm p {

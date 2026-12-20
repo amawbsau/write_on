@@ -1,7 +1,7 @@
 /* Side Drawers: Overflow & The Lab */
 .wo-drawer {
   position: relative;
-  z-index: 46;
+  z-index: var(--wo-z-drawer);
   width: 340px;
   max-width: 90vw;
   background: var(--wo-chrome);
@@ -50,7 +50,7 @@
     top: calc(52px + env(safe-area-inset-top, 0px));
     right: 0;
     bottom: 0;
-    z-index: 55;
+    z-index: var(--wo-z-drawer-over);
     width: 350px;
     max-width: 92vw;
     box-shadow: var(--wo-shadow-lg);
@@ -82,7 +82,7 @@
     width: 280px;
     max-width: none;
     box-shadow: none;
-    z-index: 46;
+    z-index: var(--wo-z-drawer);
   }
 }
 

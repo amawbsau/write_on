@@ -63,7 +63,7 @@
   overflow: auto;
   padding: 8px;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-mono, ui-monospace, monospace);
@@ -94,7 +94,7 @@
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--wo-danger);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
 }
 
 .wo-history-settings summary {

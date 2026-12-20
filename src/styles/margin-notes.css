@@ -118,7 +118,7 @@ html[data-scheme="dark"] {
   min-height: 32px;
   padding: 2px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: none;
   color: inherit;
   font: inherit;
