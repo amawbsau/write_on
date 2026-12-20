@@ -12,6 +12,7 @@
   'use strict';
 
   var Bytes = root.WriteOnBytes || require('./bytes.js');
+  var Days = root.WriteOnDays || require('./days.js');
 
   var INVITATION = /^#invite=([A-Za-z0-9_-]{16,200})$/;
 
@@ -258,12 +259,9 @@
     return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
   }
 
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
   /** "14 Dec 2026", as the save status writes a day (DR3). */
   function day(ms) {
-    var d = new Date(ms);
-    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    return Days.dateLabel(new Date(ms), true);
   }
 
   function invitationDetail(item) {
