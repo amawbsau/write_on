@@ -24,10 +24,7 @@ function draft(id, title, meta, copy) {
 }
 
 function open(docs) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ drafts: { activeDocId: docs[0].id, docs: docs } });
 }
 
 function tick(ctx, id, checked) {

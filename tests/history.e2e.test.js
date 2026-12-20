@@ -15,15 +15,10 @@ var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
 
 function open(server, url) {
-  var dom = appDom.openApp({
-    url: url || 'http://localhost/',
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      if (server) win.fetch = server.fetch;
-    }
+  return appDom.open({
+    url: url,
+    beforeParse: function (win) { if (server) win.fetch = server.fetch; }
   });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }

@@ -30,11 +30,7 @@ function draft(id, title, meta) {
 var withBrief = { clearWriting: true, brief: { oneThing: ONE_THING } };
 
 function open(docs, settings) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: docs[0].id, docs: docs }) };
-  if (settings) storage.writeon_settings_v1 = JSON.stringify(settings);
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
+  return appDom.open({ drafts: { activeDocId: docs[0].id, docs: docs }, settings: settings });
 }
 
 function skimButtons(ctx) {

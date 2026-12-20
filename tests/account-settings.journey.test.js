@@ -12,63 +12,18 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var kit = require('./helpers/chromium.js');
 var runInvite = require('../server/invite.js').run;
-
-var running;
-var browser;
-var origin;
-var env;
-
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
 
 // A server per test: sign-in and registration are limited to ten a minute per client, and the
 // tests together make more than that.
-test.beforeEach(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-account-settings-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-});
+var app = kit.hostedApp({ perTest: true });
 
-test.afterEach(async function () {
-  if (running) await running.close();
-  running = null;
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-});
-
-async function person(viewport) {
-  var context = await browser.newContext({ viewport: viewport || { width: 1280, height: 800 }, acceptDownloads: true });
-  var page = await context.newPage();
-  var seen = { problems: [], elsewhere: [] };
-  page.on('pageerror', function (err) { seen.problems.push(err.message); });
-  page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
-  var cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  var p = { context: context, page: page, seen: seen, cdp: cdp };
-  await newAuthenticator(p);
-  return p;
+function person(viewport) {
+  return kit.watched(app.browser, app.origin, {
+    passkeys: true,
+    context: { viewport: viewport || { width: 1280, height: 800 }, acceptDownloads: true }
+  });
 }
 
 /** A fresh virtual authenticator in place of the one the person had: another device or password manager. */
@@ -124,7 +79,7 @@ async function openAccountFromSettings(page) {
 
 test('the owner and a writer manage their accounts from Settings\' Account tab', async function () {
   var owner = await person({ width: 390, height: 844 });
-  var oldCodes = await join(owner, runInvite(env, ['--admin'], function () {}).url, 'Owner');
+  var oldCodes = await join(owner, runInvite(app.env, ['--admin'], function () {}).url, 'Owner');
   await openSettings(owner.page);
   assert.equal(await owner.page.$$eval('#accountPasskeys li', function (l) { return l.length; }), 1);
   assert.equal(await owner.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 0, 'the only passkey stays');
@@ -187,7 +142,7 @@ test('the owner and a writer manage their accounts from Settings\' Account tab',
   await writer.page.waitForSelector('[data-account-view="signedOut"]:not(.wo-hidden)');
   assert.equal(await writer.page.textContent('#settingsAccountWho'), 'No one is signed in on this device.');
   assert.equal(await writer.page.evaluate(function () { return document.activeElement.id; }), 'accountSignInBtn');
-  await openAt(writer, origin + '/');
+  await openAt(writer, app.origin + '/');
   assert.equal(await writer.page.textContent('#settingsAccountWho'), 'No one is signed in on this device.', 'the session ended on the server');
   await openAccountFromSettings(writer.page);
   await writer.page.click('#accountSignInBtn');
@@ -211,7 +166,7 @@ test('the owner and a writer manage their accounts from Settings\' Account tab',
 
 test('a writer adds a passkey from another authenticator, signs in with it and removes the first', async function () {
   var writer = await person({ width: 390, height: 844 });
-  await join(writer, runInvite(env, [], function () {}).url, 'Second');
+  await join(writer, runInvite(app.env, [], function () {}).url, 'Second');
   await openSettings(writer.page);
   assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 0, 'the only passkey stays');
   var box = await writer.page.$eval('#accountAddPasskeyBtn', function (e) { var r = e.getBoundingClientRect(); return { right: r.right, width: window.innerWidth }; });

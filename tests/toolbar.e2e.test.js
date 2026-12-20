@@ -18,17 +18,12 @@ function open(beforeParse) {
   return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp };
 }
 
-function shown(doc, id) {
-  var node = doc.getElementById(id);
-  return Boolean(node) && !node.closest('.wo-hidden');
-}
-
 function chooseTool(ctx, itemId) {
   ctx.doc.getElementById('toolsMenuBtn').click();
-  assert.ok(shown(ctx.doc, 'toolsMenu'), 'Tools opens its menu');
+  assert.ok(appDom.shown(ctx, 'toolsMenu'), 'Tools opens its menu');
   assert.equal(ctx.doc.getElementById('toolsMenuBtn').getAttribute('aria-expanded'), 'true');
   ctx.doc.getElementById(itemId).click();
-  assert.ok(!shown(ctx.doc, 'toolsMenu'), itemId + ' closes the Tools menu');
+  assert.ok(!appDom.shown(ctx, 'toolsMenu'), itemId + ' closes the Tools menu');
   assert.equal(ctx.doc.getElementById('toolsMenuBtn').getAttribute('aria-expanded'), 'false');
 }
 
@@ -82,7 +77,7 @@ test('each Tools item closes the menu and reaches its tool', async function () {
   var before = JSON.stringify(ctx.App.getDoc().blocks);
   chooseTool(ctx, 'insertMathBtn');
   assert.notEqual(JSON.stringify(ctx.App.getDoc().blocks), before, 'Equation inserts an equation');
-  assert.ok(shown(ctx.doc, 'mathPopover'), 'and leaves its editor open');
+  assert.ok(appDom.shown(ctx, 'mathPopover'), 'and leaves its editor open');
 
   chooseTool(ctx, 'menuFormatTypography');
   chooseTool(ctx, 'earPassBtn');
@@ -94,10 +89,10 @@ test('Tools opens from the keyboard and Escape returns to its button', async fun
   var btn = ctx.doc.getElementById('toolsMenuBtn');
   btn.focus();
   btn.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-  assert.ok(shown(ctx.doc, 'toolsMenu'));
+  assert.ok(appDom.shown(ctx, 'toolsMenu'));
   assert.equal(ctx.doc.activeElement.id, 'spineViewBtn');
   ctx.doc.activeElement.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert.ok(!shown(ctx.doc, 'toolsMenu'));
+  assert.ok(!appDom.shown(ctx, 'toolsMenu'));
   assert.equal(ctx.doc.activeElement.id, 'toolsMenuBtn');
   await appDom.closeApp(ctx.dom);
 });
@@ -131,12 +126,12 @@ test('File offers the share items where the system share sheet exists', async fu
 test('the word pill fills its meter towards the target', async function () {
   var ctx = open();
   var input = ctx.doc.getElementById('targetWordsInput');
-  assert.ok(!shown(ctx.doc, 'wordMeter'), 'no meter without a target');
+  assert.ok(!appDom.shown(ctx, 'wordMeter'), 'no meter without a target');
   assert.match(ctx.doc.getElementById('statsSummaryText').textContent, /^\d+ words?$/);
   input.value = '450';
   input.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   var words = Number(ctx.doc.getElementById('statActiveWords').textContent);
-  assert.ok(shown(ctx.doc, 'wordMeter'), 'the meter shows with a target');
+  assert.ok(appDom.shown(ctx, 'wordMeter'), 'the meter shows with a target');
   assert.equal(ctx.doc.getElementById('wordTargetText').textContent, 'of 450');
   var fill = parseFloat(ctx.doc.getElementById('wordMeterFill').style.width);
   assert.ok(Math.abs(fill - Math.min(100, words / 450 * 100)) < 0.1, 'fill ' + fill + '% for ' + words + ' words');
@@ -191,14 +186,14 @@ test('Time-Lapse opens from the Tools menu and the command palette, and still fr
   var ctx = open();
   assert.ok(itemLabels(ctx.doc.getElementById('toolsMenu')).indexOf('Time-Lapse') !== -1);
   chooseTool(ctx, 'menuTimelapse');
-  assert.ok(shown(ctx.doc, 'timelapseBar'), 'Tools opens Time-Lapse');
+  assert.ok(appDom.shown(ctx, 'timelapseBar'), 'Tools opens Time-Lapse');
   ctx.doc.getElementById('timelapseCloseBtn').click();
-  assert.ok(!shown(ctx.doc, 'timelapseBar'));
+  assert.ok(!appDom.shown(ctx, 'timelapseBar'));
   ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'tools.timelapse'; })[0]);
-  assert.ok(shown(ctx.doc, 'timelapseBar'), 'so does its command');
+  assert.ok(appDom.shown(ctx, 'timelapseBar'), 'so does its command');
   ctx.doc.getElementById('timelapseCloseBtn').click();
   ctx.doc.getElementById('openTimelapseBtn').click();
-  assert.ok(shown(ctx.doc, 'timelapseBar'), 'the word count\'s button stays');
+  assert.ok(appDom.shown(ctx, 'timelapseBar'), 'the word count\'s button stays');
   await appDom.closeApp(ctx.dom);
 });
 

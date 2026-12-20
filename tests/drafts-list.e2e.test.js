@@ -9,12 +9,6 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-function open() {
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices });
-  var win = dom.window;
-  return { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore };
-}
-
 function seed(ctx) {
   var state = ctx.App.getState();
   var current = state.activeDocId;
@@ -76,7 +70,7 @@ function titles(ctx) {
 }
 
 test('a row\'s title has a line to itself; words, edited time, marks and tags share the line under it', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   var button = rowFor(ctx, 'Harbour').querySelector('.wo-draft-select');
   var first = button.firstElementChild;
@@ -92,7 +86,7 @@ test('a row\'s title has a line to itself; words, edited time, marks and tags sh
 });
 
 test('the chips show only the tags of the drafts on the list shown', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   assert.deepEqual(chipNames(ctx), ['food (1)', 'sea (1)']);
   $(ctx, '[aria-label="Mark as finished: Harbour"]').click();
@@ -109,7 +103,7 @@ test('the chips show only the tags of the drafts on the list shown', async funct
 });
 
 test('a chip tap filters and never deletes', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   var count = ctx.App.getState().docs.length;
   $(ctx, '#draftTagChips [aria-label="Filter by tag sea"]').click();
@@ -123,7 +117,7 @@ test('a chip tap filters and never deletes', async function () {
 });
 
 test('Drafts, Finished and Recently deleted are one switch under the search; the backup stays at the foot', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   var shelves = $(ctx, '#draftsShelves');
   assert.equal($(ctx, '#draftsSearchInput').nextElementSibling, shelves, 'the switch sits right under the search');
@@ -140,7 +134,7 @@ test('Drafts, Finished and Recently deleted are one switch under the search; the
 });
 
 test('a row\'s actions sit in one wrapper, with an `…` button for touch beside them', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   ctx.App.getState().settings.draftFolders = ['Poems'];
   $(ctx, '#draftsShelves [data-shelf="drafts"]').click();
@@ -156,7 +150,7 @@ test('a row\'s actions sit in one wrapper, with an `…` button for touch beside
 });
 
 test('every row action through `…`: folder, tags, finished, move back, delete with Undo; Esc closes and focus returns', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   ctx.App.getState().settings.draftFolders = ['Poems'];
   $(ctx, '#draftsShelves [data-shelf="drafts"]').click();
@@ -207,7 +201,7 @@ test('every row action through `…`: folder, tags, finished, move back, delete 
 });
 
 test('with no folders the `…` menu has no Folder item; a tap outside closes it', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   more(ctx, 'Harbour').click();
   assert.deepEqual(menuLabels(ctx), ['Tags…', 'Mark as finished', 'Delete']);
@@ -231,7 +225,7 @@ test('with no folders the `…` menu has no Folder item; a tap outside closes it
 });
 
 test('a chip\'s context menu holds Delete tag, which deletes with Undo; a chip click never deletes', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   var d = seed(ctx);
   var ev = new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
   chipItem(ctx, 'sea').dispatchEvent(ev);
@@ -261,7 +255,7 @@ function wait(ms) {
 }
 
 test('a long-press on a chip opens Delete tag, and the tap it ends with doesn\'t filter', async function () {
-  var ctx = open();
+  var ctx = appDom.open();
   seed(ctx);
   var filter = $(ctx, '#draftTagChips [aria-label="Filter by tag sea"]');
   pointer(ctx, filter, 'pointerdown', 10, 10);

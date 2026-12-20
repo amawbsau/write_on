@@ -32,9 +32,7 @@ function draft(texts) {
 }
 
 function open(texts) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(texts)] }) };
-  var dom = appDom.openApp({ beforeParse: appDom.stubBrowserServices, storage: storage });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  return appDom.open({ drafts: { activeDocId: 'doc-a', docs: [draft(texts)] } });
 }
 
 function lines(ctx, listId) {

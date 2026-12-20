@@ -6,56 +6,13 @@
 // shows the sum on both and nothing is counted twice. Nothing leaves the app's origin.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var os = require('node:os');
-var net = require('node:net');
-var path = require('node:path');
-var chromium = require('playwright').chromium;
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
-var start = require('../server/main.js').start;
+var kit = require('./helpers/chromium.js');
 var runInvite = require('../server/invite.js').run;
 
-var running;
-var browser;
-var origin;
-var env;
+var app = kit.hostedApp();
 
-function freePort() {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.listen(0, '127.0.0.1', function () {
-      var port = probe.address().port;
-      probe.close(function () { resolve(port); });
-    });
-  });
-}
-
-test.before(async function () {
-  var port = await freePort();
-  origin = 'http://localhost:' + port;
-  env = { PORT: String(port), WRITE_ON_ORIGIN: origin, WRITE_ON_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-log-sync-')) };
-  running = await start(env, { log: { info: function () {}, error: function () {} } });
-  browser = withoutTour(await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined }));
-});
-
-test.after(async function () {
-  if (browser) await browser.close();
-  if (running) await running.close();
-});
-
-async function device(width) {
-  var context = await browser.newContext({ viewport: { width: width || 1200, height: 900 } });
-  var page = await context.newPage();
-  var seen = { problems: [], elsewhere: [] };
-  page.on('pageerror', function (err) { seen.problems.push(err.message); });
-  page.on('console', function (msg) { if (msg.type() === 'error') seen.problems.push(msg.text()); });
-  page.on('request', function (req) { if (!req.url().startsWith(origin) && !/^(data|blob|about):/.test(req.url())) seen.elsewhere.push(req.url()); });
-  var cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
-  });
-  return { context: context, page: page, seen: seen };
+function device(width) {
+  return kit.watched(app.browser, app.origin, { passkeys: true, context: { viewport: { width: width || 1200, height: 900 } } });
 }
 
 async function write(page, text) {
@@ -86,7 +43,7 @@ function ownWords(page) {
 
 test('words written on one device count towards today\'s goal on another, added up and never twice', async function () {
   var laptop = await device();
-  await laptop.page.goto(runInvite(env, [], function () {}).url);
+  await laptop.page.goto(runInvite(app.env, [], function () {}).url);
   await laptop.page.waitForSelector('.wo-editable');
   await laptop.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await laptop.page.fill('#accountName', 'Writer');
@@ -107,7 +64,7 @@ test('words written on one device count towards today\'s goal on another, added 
 
   // Another device, at a phone's width, signed in with a recovery code: the laptop's words show in its bar.
   var phone = await device(390);
-  await phone.page.goto(origin + '/');
+  await phone.page.goto(app.origin + '/');
   await phone.page.waitForSelector('.wo-editable');
   await phone.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await phone.page.evaluate(function () { document.getElementById('settingsBtn').click(); });
@@ -141,7 +98,7 @@ test('words written on one device count towards today\'s goal on another, added 
 
 test('a sign-out found while syncing the writing log signs the page out, like every other account call', async function () {
   var d = await device();
-  await d.page.goto(runInvite(env, [], function () {}).url);
+  await d.page.goto(runInvite(app.env, [], function () {}).url);
   await d.page.waitForSelector('.wo-editable');
   await d.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
   await d.page.fill('#accountName', 'Reader');

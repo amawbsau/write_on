@@ -60,16 +60,15 @@ function memoryIndexedDb(win, options) {
 async function open(options) {
   var opts = options || {};
   var idb = null;
-  var dom = appDom.openApp({
-    storage: opts.storage || {},
+  var ctx = appDom.open({
+    storage: opts.storage,
+    settings: opts.settings,
     beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
       if (opts.idb) idb = memoryIndexedDb(win, opts.idb);
       if (opts.estimate) win.navigator.storage = { estimate: function () { return Promise.resolve(opts.estimate); } };
     }
   });
-  var win = dom.window;
-  var ctx = { dom: dom, win: win, doc: win.document, App: win.WriteOnApp, Core: win.WriteOnCore, idb: idb };
+  ctx.idb = idb;
   await ctx.App.getState().recoveryReady;
   await ctx.App.getState().snapshotsReady;
   return ctx;
@@ -256,10 +255,10 @@ test('a time limit in Settings drops older snapshots, from the draft and its arc
 });
 
 test('a time limit kept in Settings applies at boot; a stored value that is not a choice keeps everything', async function () {
-  var ctx = await open({ storage: { writeon_settings_v1: JSON.stringify({ snapshotKeepDays: 7 }) } });
+  var ctx = await open({ settings: { snapshotKeepDays: 7 } });
   assert.equal(ctx.App.getState().settings.snapshotKeepDays, 7);
   await close(ctx);
-  ctx = await open({ storage: { writeon_settings_v1: JSON.stringify({ snapshotKeepDays: 11 }) } });
+  ctx = await open({ settings: { snapshotKeepDays: 11 } });
   assert.equal(ctx.App.getState().settings.snapshotKeepDays, 0);
   assert.equal(await ctx.App.applySnapshotLimit(), false);
   await close(ctx);

@@ -23,9 +23,7 @@ function draft(meta) {
 }
 
 function open(meta) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
-  var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  return appDom.open({ drafts: { activeDocId: 'doc-a', docs: [draft(meta)] } });
 }
 
 function settle(ms) {

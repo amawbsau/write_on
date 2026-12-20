@@ -26,10 +26,7 @@ function draft(meta) {
 }
 
 function open(meta, settings) {
-  var storage = { [appDom.KEYS.docs]: JSON.stringify({ activeDocId: 'doc-a', docs: [draft(meta)] }) };
-  if (settings) storage[SETTINGS_KEY] = JSON.stringify(settings);
-  var dom = appDom.openApp({ storage: storage, beforeParse: appDom.stubBrowserServices });
-  return { dom: dom, win: dom.window, doc: dom.window.document, App: dom.window.WriteOnApp };
+  return appDom.open({ drafts: { activeDocId: 'doc-a', docs: [draft(meta)] }, settings: settings });
 }
 
 function setField(ctx, id, value) {
