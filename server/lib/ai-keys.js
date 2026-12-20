@@ -15,17 +15,13 @@ var KEY_MIN = 8;
 var KEY_MAX = 1000;
 // Printable ASCII without spaces: what every provider's keys are made of.
 var KEY_CHARS = /^[\x21-\x7e]+$/;
-var RESEAL_BATCH = 500;
 
 var SQL = {
   save: 'INSERT INTO ai_keys (user_id, provider, saved_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?) ' +
     'ON CONFLICT (user_id, provider) DO UPDATE SET saved_at = excluded.saved_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body',
   list: 'SELECT provider, saved_at FROM ai_keys WHERE user_id = ? ORDER BY provider',
-  one: 'SELECT scheme, key_id, body FROM ai_keys WHERE user_id = ? AND provider = ?',
-  remove: 'DELETE FROM ai_keys WHERE user_id = ? AND provider = ?',
-  notUnder: 'SELECT user_id, provider, scheme, key_id, body FROM ai_keys WHERE key_id != ? ORDER BY rowid LIMIT ?',
-  countNotUnder: 'SELECT COUNT(*) AS n FROM ai_keys WHERE key_id != ?',
-  reseal: 'UPDATE ai_keys SET scheme = ?, key_id = ?, body = ? WHERE user_id = ? AND provider = ?'
+  one: 'SELECT user_id, provider, scheme, key_id, body FROM ai_keys WHERE user_id = ? AND provider = ?',
+  remove: 'DELETE FROM ai_keys WHERE user_id = ? AND provider = ?'
 };
 
 function isProvider(provider) {
@@ -38,17 +34,12 @@ function checkKey(key) {
   return key;
 }
 
-function sealedOf(row) {
-  return { scheme: row.scheme, keyId: row.key_id, body: row.body };
-}
-
-function context(userId, provider) {
-  return 'ai-key/' + userId + '/' + provider;
-}
-
 function createAiKeys(options) {
   var db = options.db;
-  var sealer = encryption.createSealer(options.keys);
+  var sealed = encryption.sealedTable({
+    db: db, sealer: encryption.createSealer(options.keys), table: 'ai_keys', keyColumns: ['user_id', 'provider'],
+    context: function (row) { return 'ai-key/' + row.user_id + '/' + row.provider; }
+  });
   var clock = options.clock || Date.now;
   var q = {};
   Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
@@ -57,9 +48,9 @@ function createAiKeys(options) {
     /** Saves (or replaces) a person's key for a provider: { provider, savedAt }, never the key. */
     save: function (userId, request) {
       if (!isProvider(request.provider)) throw new HttpError(400, 'bad_provider');
-      var sealed = sealer.seal(checkKey(request.key), context(userId, request.provider));
+      var box = sealed.seal(checkKey(request.key), { user_id: userId, provider: request.provider });
       var now = clock();
-      q.save.run(userId, request.provider, now, sealed.scheme, sealed.keyId, sealed.body);
+      q.save.run(userId, request.provider, now, box.scheme, box.keyId, box.body);
       return { provider: request.provider, savedAt: now };
     },
     /** A person's saved keys: provider and when saved, never the key. */
@@ -74,20 +65,10 @@ function createAiKeys(options) {
     /** The server's own use (the AI relay): a person's key for a provider, or null. */
     key: function (userId, provider) {
       var row = isProvider(provider) ? q.one.get(userId, provider) : null;
-      return row ? sealer.open(sealedOf(row), context(userId, provider)) : null;
+      return row ? sealed.open(row) : null;
     },
-    /** After a rotation of WRITE_ON_AI_KEYS: reseals up to `limit` keys under the current key. */
-    reseal: function (limit) {
-      var rows = q.notUnder.all(sealer.current, limit || RESEAL_BATCH);
-      db.transaction(function () {
-        rows.forEach(function (row) {
-          var ctx = context(row.user_id, row.provider);
-          var sealed = sealer.seal(sealer.open(sealedOf(row), ctx), ctx);
-          q.reseal.run(sealed.scheme, sealed.keyId, sealed.body, row.user_id, row.provider);
-        });
-      });
-      return { resealed: rows.length, remaining: q.countNotUnder.get(sealer.current).n };
-    }
+    /** After a key rotation: reseals up to `limit` records under the current key. */
+    reseal: sealed.reseal
   };
 }
 

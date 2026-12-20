@@ -19,17 +19,13 @@ var MAX_SPRINTS = 100;
 var MAX_SPRINT_MINUTES = 45; // src/writing-log.js
 var MAX_GOAL = 100000;
 var MAX_DEVICES = 100;
-var RESEAL_BATCH = 500;
 
 var SQL = {
-  read: 'SELECT device, updated_at, scheme, key_id, body FROM writing_logs WHERE user_id = ? ORDER BY updated_at, device',
+  read: 'SELECT user_id, device, updated_at, scheme, key_id, body FROM writing_logs WHERE user_id = ? ORDER BY updated_at, device',
   known: 'SELECT 1 AS n FROM writing_logs WHERE user_id = ? AND device = ?',
   count: 'SELECT COUNT(*) AS n FROM writing_logs WHERE user_id = ?',
   save: 'INSERT INTO writing_logs (user_id, device, updated_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?) ' +
-    'ON CONFLICT (user_id, device) DO UPDATE SET updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body',
-  notUnder: 'SELECT user_id, device, updated_at, scheme, key_id, body FROM writing_logs WHERE key_id != ? ORDER BY rowid LIMIT ?',
-  countNotUnder: 'SELECT COUNT(*) AS n FROM writing_logs WHERE key_id != ?',
-  reseal: 'UPDATE writing_logs SET scheme = ?, key_id = ?, body = ? WHERE user_id = ? AND device = ?'
+    'ON CONFLICT (user_id, device) DO UPDATE SET updated_at = excluded.updated_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body'
 };
 
 function isObject(value) {
@@ -95,24 +91,19 @@ function deviceOf(value) {
   return value;
 }
 
-function sealedOf(row) {
-  return { scheme: row.scheme, keyId: row.key_id, body: row.body };
-}
-
-function context(userId, device, updatedAt) {
-  return 'writing-log/' + userId + '/' + device + '/' + updatedAt;
-}
-
 function createWritingLogs(options) {
   var db = options.db;
-  var sealer = encryption.createSealer(options.keys);
+  var sealed = encryption.sealedTable({
+    db: db, sealer: encryption.createSealer(options.keys), table: 'writing_logs', keyColumns: ['user_id', 'device'],
+    context: function (row) { return 'writing-log/' + row.user_id + '/' + row.device + '/' + row.updated_at; }
+  });
   var clock = options.clock || Date.now;
   var maxDevices = options.maxDevices || MAX_DEVICES;
   var q = {};
   Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
 
-  function opened(userId, row) {
-    var log = JSON.parse(sealer.open(sealedOf(row), context(userId, row.device, row.updated_at)));
+  function opened(row) {
+    var log = JSON.parse(sealed.open(row));
     return { device: row.device, log: log, updatedAt: row.updated_at };
   }
 
@@ -123,7 +114,7 @@ function createWritingLogs(options) {
   return {
     /** Every device's log of a person, the least recently saved first: { devices: [{ device, log, updatedAt }] }. */
     read: function (userId) {
-      return { devices: q.read.all(userId).map(function (row) { return opened(userId, row); }) };
+      return { devices: q.read.all(userId).map(function (row) { return opened(row); }) };
     },
     /** Keeps `request` as the log of the person's `device`, replacing that device's alone. */
     save: function (userId, device, request) {
@@ -131,22 +122,12 @@ function createWritingLogs(options) {
       var log = logOf(request);
       roomFor(userId, device);
       var now = clock();
-      var sealed = sealer.seal(JSON.stringify(log), context(userId, device, now));
-      q.save.run(userId, device, now, sealed.scheme, sealed.keyId, sealed.body);
+      var box = sealed.seal(JSON.stringify(log), { user_id: userId, device: device, updated_at: now });
+      q.save.run(userId, device, now, box.scheme, box.keyId, box.body);
       return { device: device, log: log, updatedAt: now };
     },
-    /** After a rotation of WRITE_ON_DRAFT_KEYS: reseals up to `limit` logs under the current key. */
-    reseal: function (limit) {
-      var rows = q.notUnder.all(sealer.current, limit || RESEAL_BATCH);
-      db.transaction(function () {
-        rows.forEach(function (row) {
-          var ctx = context(row.user_id, row.device, row.updated_at);
-          var sealed = sealer.seal(sealer.open(sealedOf(row), ctx), ctx);
-          q.reseal.run(sealed.scheme, sealed.keyId, sealed.body, row.user_id, row.device);
-        });
-      });
-      return { resealed: rows.length, remaining: q.countNotUnder.get(sealer.current).n };
-    }
+    /** After a key rotation: reseals up to `limit` records under the current key. */
+    reseal: sealed.reseal
   };
 }
 
