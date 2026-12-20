@@ -16,6 +16,7 @@
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
   var Words = sibling('WriteOnWords', './words.js');
+  var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
 
   /** A module the page loads before this one, or, in Node, required. */
@@ -307,208 +308,15 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Inline Markdown Formatting Runs (**bold**, *italic*, ***both***, `code`)
+   * Inline Markdown Formatting Runs (src/inline-runs.js) and plain text (src/words.js)
    * ------------------------------------------------------------------------*/
 
-  function createInlineRunRegex() {
-    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
-  }
-
-  function getInlineRunDelimiter(token) {
-    if (!token) return '';
-    if (token.startsWith('`') && token.endsWith('`')) return '`';
-    if (token.startsWith('$$') && token.endsWith('$$')) return '';
-    if (token.startsWith('$') && token.endsWith('$')) return '';
-    if (token.startsWith('![') || token.startsWith('[')) return '';
-    if (token.startsWith('~~') && token.endsWith('~~')) return '~~';
-    if (token.startsWith('***') && token.endsWith('***')) return '***';
-    if (token.startsWith('**') && token.endsWith('**')) return '**';
-    if (token.startsWith('__') && token.endsWith('__')) return '__';
-    if (token.startsWith('*') && token.endsWith('*')) return '*';
-    if (token.startsWith('_') && token.endsWith('_')) return '_';
-    return '';
-  }
-
-  var STRUCK = /(?<!\{)~~([^~\n]+)~~(?!\})/g;
-
-  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
-  function pushLinkedRuns(runs, run) {
-    var at = 0;
-    var str = run.text;
-    STRUCK.lastIndex = 0;
-    for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
-      if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
-      pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
-      at = STRUCK.lastIndex;
-    }
-    if (at < str.length) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at) }));
-  }
-
-  /** Push a run cut at its links: each link a run of its own words with link and href. */
-  function pushLinkParts(runs, run) {
-    Links.split(run.text).forEach(function (part) {
-      var piece = Object.assign({}, run, { text: part.text });
-      if (part.href) {
-        piece.link = true;
-        piece.href = part.href;
-      }
-      runs.push(piece);
-    });
-  }
-
-  // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
-  // images, links (and <address> links) and struck words. Bold and italic around them are paired by
-  // src/emphasis.js. Group 1 is a code span's backticks.
-  var INLINE_ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
-
-  /** A code, equation or image token as its run, or null for any other token. */
-  function atomRun(token) {
-    if (token[0] === '`') return codeRun(token);
-    if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
-    if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
-    return token.startsWith('![') ? imageRun(token) : null;
-  }
-
-  /** A code span's run: inside its fences, one space taken off each side when both have one (CommonMark). */
-  function codeRun(token) {
-    var n = /^`+/.exec(token)[0].length;
-    var inner = token.slice(n, -n);
-    var padded = /^ [\s\S]* $/.test(inner) && inner.trim() !== '';
-    return { text: padded ? inner.slice(1, -1) : inner, code: true };
-  }
-
-  function imageRun(token) {
-    var imgM = token.match(/^!\[([^\]\n]*)\]\(([^)\n]+)\)$/);
-    return imgM ? { text: imgM[1], image: true, alt: imgM[1], src: imgM[2].trim() } : { text: token };
-  }
-
-  /** The run with the bold and italic of the emphasis around it added. */
-  function withEmphasis(run, style) {
-    if (style.bold) run.bold = true;
-    if (style.italic) run.italic = true;
-    return run;
-  }
-
-  /** Push an atom's runs: a link or struck words take the emphasis around them; code, equations and images keep their own look. */
-  function pushAtomRuns(runs, token, style) {
-    var own = atomRun(token);
-    if (own) {
-      runs.push(own);
-    } else if (token === '\\\n') {
-      runs.push(withEmphasis({ text: '\n', hardBreak: true }, style));
-    } else if (token[0] === '\\') {
-      runs.push(withEmphasis({ text: token[1], escaped: true }, style));
-    } else if (token[0] === '<') {
-      var address = token.slice(1, -1);
-      runs.push(withEmphasis({ text: address, link: true, href: address }, style));
-    } else if (token.startsWith('[')) {
-      pushLinkedRuns(runs, withEmphasis({ text: token }, style));
-    } else {
-      parseInlineRuns(token.slice(2, -2)).forEach(function (r) {
-        runs.push(withEmphasis(Object.assign(r, { strike: true }), style));
-      });
-    }
-  }
-
-  /** The line read as CommonMark reads it, bold and italic nested, and whether it doubles them. */
-  function parseNestedRuns(str) {
-    var runs = [];
-    var reading = Emphasis.read(str, INLINE_ATOMS);
-    reading.pieces.forEach(function (p) {
-      if (p.atom !== undefined) {
-        pushAtomRuns(runs, p.atom, p);
-      } else {
-        runs.push(withEmphasis({ text: p.text }, p));
-      }
-    });
-    return { runs: runs, doubled: reading.doubled };
-  }
-
-  /**
-   * The line's runs: words, bold, italic, both, code, equations, images, links and struck words.
-   * Read as CommonMark nests emphasis, except where the editor's own writing shows: the reading the
-   * app always made is kept when it leaves fewer * and _ showing (a space inside the marks,
-   * `**very **words`, or runs side by side, `*a**b*`), or no more of them where CommonMark's would
-   * put bold inside bold (a word un-bolded in a bold phrase, `**very **bold** phrase**`). So files
-   * already written look as they did.
-   */
-  function parseInlineRuns(text) {
-    return readInline(String(text == null ? '' : text)).runs;
-  }
-
-  /** The line's runs, and whether they are the app's old reading (flat) rather than CommonMark's. */
-  function readInline(str) {
-    var nested = parseNestedRuns(str);
-    var stray = Emphasis.strayMarks(nested.runs);
-    if (stray === 0 && !nested.doubled) return { runs: nested.runs, flat: false };
-    var flat = parseFlatRuns(str);
-    var flatStray = Emphasis.strayMarks(flat);
-    var useFlat = flatStray < stray || (nested.doubled && flatStray === stray);
-    return useFlat ? { runs: flat, flat: true } : { runs: nested.runs, flat: false };
-  }
-
-  /** The line as the app always read it: one run of marks at a time, leftmost first, none inside another. */
-  function parseFlatRuns(str) {
-    var runs = [];
-    var pattern = createInlineRunRegex();
-    var lastIdx = 0;
-    var match;
-
-    while ((match = pattern.exec(str)) !== null) {
-      if (match.index > lastIdx) {
-        runs.push({ text: str.slice(lastIdx, match.index) });
-      }
-      var token = match[0];
-      var own = atomRun(token);
-      if (own) {
-        runs.push(own);
-      } else if (token.startsWith('[')) {
-        pushLinkedRuns(runs, { text: token });
-      } else if (token.startsWith('~~')) {
-        parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
-      } else {
-        pushLinkedRuns(runs, emphasisRun(token));
-      }
-      lastIdx = pattern.lastIndex;
-    }
-
-    if (lastIdx < str.length) {
-      runs.push({ text: str.slice(lastIdx) });
-    }
-    return runs.reduce(splitBreaks, []);
-  }
-
-  /** A run of words cut at its hard line breaks (slice M4), each break a run of its own; others as they are. */
-  function splitBreaks(out, run) {
-    if (run.code || run.math || run.image || run.link || String(run.text).indexOf('\\\n') === -1) {
-      out.push(run);
-      return out;
-    }
-    run.text.split('\\\n').forEach(function (part, k) {
-      if (k > 0) out.push(Object.assign({}, run, { text: '\n', hardBreak: true }));
-      if (part) out.push(Object.assign({}, run, { text: part }));
-    });
-    return out;
-  }
-
-  /** A run of marked words, ***both***, **bold** or __bold__, *italic* or _italic_, as its run. */
-  function emphasisRun(token) {
-    var d = getInlineRunDelimiter(token);
-    var inner = token.slice(d.length, token.length - d.length);
-    if (d === '***') return { text: inner, bold: true, italic: true };
-    if (d.length === 2) return { text: inner, bold: true };
-    return { text: inner, italic: true };
-  }
-
-  function stripMarkdownFormatting(text) {
-    return parseInlineRuns(text)
-      .map(function (r) {
-        if (r.image) return r.alt || '';
-        if (r.link) return stripMarkdownFormatting(r.text);
-        return r.text;
-      })
-      .join('');
-  }
+  var createInlineRunRegex = InlineRuns.createInlineRunRegex;
+  var getInlineRunDelimiter = InlineRuns.getInlineRunDelimiter;
+  var INLINE_ATOMS = InlineRuns.INLINE_ATOMS;
+  var parseInlineRuns = InlineRuns.parseInlineRuns;
+  var readInline = InlineRuns.readInline;
+  var stripMarkdownFormatting = Words.plainText;
 
   /* --------------------------------------------------------------------------
    * Working .md Parser & Serializer

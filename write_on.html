@@ -13309,6 +13309,228 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 ;
 /*
+ * Write_On inline runs
+ * A line's inline Markdown read as runs: words, bold, italic, both, code, equations, images,
+ * links and struck words, emphasis nested as CommonMark nests it (src/emphasis.js) unless the
+ * app's older flat reading leaves fewer marks showing. Moved out of core.js so words.js can take
+ * Markdown off a line without core (stream #187, plainText). Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var Links = sibling('WriteOnLinks', './links.js');
+  var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
+
+  function createInlineRunRegex() {
+    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
+  }
+
+  // The marks a run of marked words opens and closes with, and the delimiter each gives; the first
+  // whose opening and closing marks the token has wins. Links, images and equations have none.
+  var DELIMITERS = [
+    ['`', '`', '`'], ['$$', '$$', ''], ['$', '$', ''], ['![', '', ''], ['[', '', ''], ['~~', '~~', '~~'],
+    ['***', '***', '***'], ['**', '**', '**'], ['__', '__', '__'], ['*', '*', '*'], ['_', '_', '_']
+  ];
+
+  /** The delimiter around a run of marked words: `, ~~, ***, **, __, * or _, or '' for none. */
+  function getInlineRunDelimiter(token) {
+    var str = String(token || '');
+    var found = DELIMITERS.find(function (d) { return str && str.startsWith(d[0]) && str.endsWith(d[1]); });
+    return found ? found[2] : '';
+  }
+
+  var STRUCK = /(?<!\{)~~([^~\n]+)~~(?!\})/g;
+
+  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
+  function pushLinkedRuns(runs, run) {
+    var at = 0;
+    var str = run.text;
+    STRUCK.lastIndex = 0;
+    for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
+      if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
+      pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
+      at = STRUCK.lastIndex;
+    }
+    if (at < str.length) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at) }));
+  }
+
+  /** Push a run cut at its links: each link a run of its own words with link and href. */
+  function pushLinkParts(runs, run) {
+    Links.split(run.text).forEach(function (part) {
+      var piece = Object.assign({}, run, { text: part.text });
+      if (part.href) {
+        piece.link = true;
+        piece.href = part.href;
+      }
+      runs.push(piece);
+    });
+  }
+
+  // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
+  // images, links (and <address> links) and struck words. Bold and italic around them are paired by
+  // src/emphasis.js. Group 1 is a code span's backticks.
+  var INLINE_ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
+
+  /** A code, equation or image token as its run, or null for any other token. */
+  function atomRun(token) {
+    if (token[0] === '`') return codeRun(token);
+    if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
+    if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
+    return token.startsWith('![') ? imageRun(token) : null;
+  }
+
+  /** A code span's run: inside its fences, one space taken off each side when both have one (CommonMark). */
+  function codeRun(token) {
+    var n = /^`+/.exec(token)[0].length;
+    var inner = token.slice(n, -n);
+    var padded = /^ [\s\S]* $/.test(inner) && inner.trim() !== '';
+    return { text: padded ? inner.slice(1, -1) : inner, code: true };
+  }
+
+  function imageRun(token) {
+    var imgM = token.match(/^!\[([^\]\n]*)\]\(([^)\n]+)\)$/);
+    return imgM ? { text: imgM[1], image: true, alt: imgM[1], src: imgM[2].trim() } : { text: token };
+  }
+
+  /** The run with the bold and italic of the emphasis around it added. */
+  function withEmphasis(run, style) {
+    if (style.bold) run.bold = true;
+    if (style.italic) run.italic = true;
+    return run;
+  }
+
+  /** Push an atom's runs: a link or struck words take the emphasis around them; code, equations and images keep their own look. */
+  function pushAtomRuns(runs, token, style) {
+    var own = atomRun(token);
+    if (own) {
+      runs.push(own);
+    } else if (token === '\\\n') {
+      runs.push(withEmphasis({ text: '\n', hardBreak: true }, style));
+    } else if (token[0] === '\\') {
+      runs.push(withEmphasis({ text: token[1], escaped: true }, style));
+    } else if (token[0] === '<') {
+      var address = token.slice(1, -1);
+      runs.push(withEmphasis({ text: address, link: true, href: address }, style));
+    } else if (token.startsWith('[')) {
+      pushLinkedRuns(runs, withEmphasis({ text: token }, style));
+    } else {
+      parseInlineRuns(token.slice(2, -2)).forEach(function (r) {
+        runs.push(withEmphasis(Object.assign(r, { strike: true }), style));
+      });
+    }
+  }
+
+  /** The line read as CommonMark reads it, bold and italic nested, and whether it doubles them. */
+  function parseNestedRuns(str) {
+    var runs = [];
+    var reading = Emphasis.read(str, INLINE_ATOMS);
+    reading.pieces.forEach(function (p) {
+      if (p.atom !== undefined) {
+        pushAtomRuns(runs, p.atom, p);
+      } else {
+        runs.push(withEmphasis({ text: p.text }, p));
+      }
+    });
+    return { runs: runs, doubled: reading.doubled };
+  }
+
+  /**
+   * The line's runs: words, bold, italic, both, code, equations, images, links and struck words.
+   * Read as CommonMark nests emphasis, except where the editor's own writing shows: the reading the
+   * app always made is kept when it leaves fewer * and _ showing (a space inside the marks,
+   * `**very **words`, or runs side by side, `*a**b*`), or no more of them where CommonMark's would
+   * put bold inside bold (a word un-bolded in a bold phrase, `**very **bold** phrase**`). So files
+   * already written look as they did.
+   */
+  function parseInlineRuns(text) {
+    return readInline(String(text == null ? '' : text)).runs;
+  }
+
+  /** The line's runs, and whether they are the app's old reading (flat) rather than CommonMark's. */
+  function readInline(str) {
+    var nested = parseNestedRuns(str);
+    var stray = Emphasis.strayMarks(nested.runs);
+    if (stray === 0 && !nested.doubled) return { runs: nested.runs, flat: false };
+    var flat = parseFlatRuns(str);
+    var flatStray = Emphasis.strayMarks(flat);
+    var useFlat = flatStray < stray || (nested.doubled && flatStray === stray);
+    return useFlat ? { runs: flat, flat: true } : { runs: nested.runs, flat: false };
+  }
+
+  /** The line as the app always read it: one run of marks at a time, leftmost first, none inside another. */
+  function parseFlatRuns(str) {
+    var runs = [];
+    var pattern = createInlineRunRegex();
+    var lastIdx = 0;
+    var match;
+
+    while ((match = pattern.exec(str)) !== null) {
+      if (match.index > lastIdx) {
+        runs.push({ text: str.slice(lastIdx, match.index) });
+      }
+      var token = match[0];
+      var own = atomRun(token);
+      if (own) {
+        runs.push(own);
+      } else if (token.startsWith('[')) {
+        pushLinkedRuns(runs, { text: token });
+      } else if (token.startsWith('~~')) {
+        parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
+      } else {
+        pushLinkedRuns(runs, emphasisRun(token));
+      }
+      lastIdx = pattern.lastIndex;
+    }
+
+    if (lastIdx < str.length) {
+      runs.push({ text: str.slice(lastIdx) });
+    }
+    return runs.reduce(splitBreaks, []);
+  }
+
+  /** A run of words cut at its hard line breaks (slice M4), each break a run of its own; others as they are. */
+  function splitBreaks(out, run) {
+    if (run.code || run.math || run.image || run.link || String(run.text).indexOf('\\\n') === -1) {
+      out.push(run);
+      return out;
+    }
+    run.text.split('\\\n').forEach(function (part, k) {
+      if (k > 0) out.push(Object.assign({}, run, { text: '\n', hardBreak: true }));
+      if (part) out.push(Object.assign({}, run, { text: part }));
+    });
+    return out;
+  }
+
+  /** A run of marked words, ***both***, **bold** or __bold__, *italic* or _italic_, as its run. */
+  function emphasisRun(token) {
+    var d = getInlineRunDelimiter(token);
+    var inner = token.slice(d.length, token.length - d.length);
+    if (d === '***') return { text: inner, bold: true, italic: true };
+    if (d.length === 2) return { text: inner, bold: true };
+    return { text: inner, italic: true };
+  }
+
+  var WriteOnInlineRuns = {
+    INLINE_ATOMS: INLINE_ATOMS,
+    createInlineRunRegex: createInlineRunRegex,
+    getInlineRunDelimiter: getInlineRunDelimiter,
+    parseInlineRuns: parseInlineRuns,
+    readInline: readInline
+  };
+
+  root.WriteOnInlineRuns = WriteOnInlineRuns;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnInlineRuns;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Markdown import (slice M3, issue #21)
  * Markdown from elsewhere that the working .md writes its own way, rewritten as it is opened or
  * pasted. Footnotes ([^1] referring to a "[^1]: text" line) become side notes, ^[text], as the app
@@ -15168,6 +15390,8 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+
   // A word: letters, numbers and marks in any script, and apostrophes, straight or curly, joined
   // by hyphens or underscores (owner decision Q4, ADR 0034). A script written without spaces is
   // one word to each run between punctuation.
@@ -15219,6 +15443,20 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return sentencesOf(value).map(function (s) { return s.text; });
   }
 
+  /**
+   * A line's plain text: its Markdown marks off, a link as its words, an image as its alt text
+   * (the editor's rules, once core's stripMarkdownFormatting). Words and sentences are read in it.
+   */
+  function plainText(markdown) {
+    return InlineRuns.parseInlineRuns(markdown).map(runText).join('');
+  }
+
+  /** A run's words as a reader sees them. */
+  function runText(run) {
+    if (run.image) return run.alt;
+    return run.link ? plainText(run.text) : run.text;
+  }
+
   /** The replacement in the case of the source: all capitals, a capital first, or as it is. */
   function matchCase(source, replacement) {
     if (!source) return replacement;
@@ -15236,6 +15474,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
   var WriteOnWords = {
     WORDS_READ_PER_MINUTE: WORDS_READ_PER_MINUTE,
+    plainText: plainText,
     wordsIn: wordsIn,
     countWords: countWords,
     sentencesOf: sentencesOf,
@@ -15269,6 +15508,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   var Thesaurus = sibling('WriteOnThesaurus', './thesaurus.js');
   var Azure = sibling('WriteOnAzureOpenAI', './azure-openai.js');
   var Words = sibling('WriteOnWords', './words.js');
+  var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
   var Phrase = sibling('WriteOnPhrasePattern', './phrase-pattern.js');
 
   /** A module the page loads before this one, or, in Node, required. */
@@ -15560,208 +15800,15 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   /* --------------------------------------------------------------------------
-   * Inline Markdown Formatting Runs (**bold**, *italic*, ***both***, `code`)
+   * Inline Markdown Formatting Runs (src/inline-runs.js) and plain text (src/words.js)
    * ------------------------------------------------------------------------*/
 
-  function createInlineRunRegex() {
-    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
-  }
-
-  function getInlineRunDelimiter(token) {
-    if (!token) return '';
-    if (token.startsWith('`') && token.endsWith('`')) return '`';
-    if (token.startsWith('$$') && token.endsWith('$$')) return '';
-    if (token.startsWith('$') && token.endsWith('$')) return '';
-    if (token.startsWith('![') || token.startsWith('[')) return '';
-    if (token.startsWith('~~') && token.endsWith('~~')) return '~~';
-    if (token.startsWith('***') && token.endsWith('***')) return '***';
-    if (token.startsWith('**') && token.endsWith('**')) return '**';
-    if (token.startsWith('__') && token.endsWith('__')) return '__';
-    if (token.startsWith('*') && token.endsWith('*')) return '*';
-    if (token.startsWith('_') && token.endsWith('_')) return '_';
-    return '';
-  }
-
-  var STRUCK = /(?<!\{)~~([^~\n]+)~~(?!\})/g;
-
-  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
-  function pushLinkedRuns(runs, run) {
-    var at = 0;
-    var str = run.text;
-    STRUCK.lastIndex = 0;
-    for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
-      if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
-      pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
-      at = STRUCK.lastIndex;
-    }
-    if (at < str.length) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at) }));
-  }
-
-  /** Push a run cut at its links: each link a run of its own words with link and href. */
-  function pushLinkParts(runs, run) {
-    Links.split(run.text).forEach(function (part) {
-      var piece = Object.assign({}, run, { text: part.text });
-      if (part.href) {
-        piece.link = true;
-        piece.href = part.href;
-      }
-      runs.push(piece);
-    });
-  }
-
-  // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
-  // images, links (and <address> links) and struck words. Bold and italic around them are paired by
-  // src/emphasis.js. Group 1 is a code span's backticks.
-  var INLINE_ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
-
-  /** A code, equation or image token as its run, or null for any other token. */
-  function atomRun(token) {
-    if (token[0] === '`') return codeRun(token);
-    if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
-    if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
-    return token.startsWith('![') ? imageRun(token) : null;
-  }
-
-  /** A code span's run: inside its fences, one space taken off each side when both have one (CommonMark). */
-  function codeRun(token) {
-    var n = /^`+/.exec(token)[0].length;
-    var inner = token.slice(n, -n);
-    var padded = /^ [\s\S]* $/.test(inner) && inner.trim() !== '';
-    return { text: padded ? inner.slice(1, -1) : inner, code: true };
-  }
-
-  function imageRun(token) {
-    var imgM = token.match(/^!\[([^\]\n]*)\]\(([^)\n]+)\)$/);
-    return imgM ? { text: imgM[1], image: true, alt: imgM[1], src: imgM[2].trim() } : { text: token };
-  }
-
-  /** The run with the bold and italic of the emphasis around it added. */
-  function withEmphasis(run, style) {
-    if (style.bold) run.bold = true;
-    if (style.italic) run.italic = true;
-    return run;
-  }
-
-  /** Push an atom's runs: a link or struck words take the emphasis around them; code, equations and images keep their own look. */
-  function pushAtomRuns(runs, token, style) {
-    var own = atomRun(token);
-    if (own) {
-      runs.push(own);
-    } else if (token === '\\\n') {
-      runs.push(withEmphasis({ text: '\n', hardBreak: true }, style));
-    } else if (token[0] === '\\') {
-      runs.push(withEmphasis({ text: token[1], escaped: true }, style));
-    } else if (token[0] === '<') {
-      var address = token.slice(1, -1);
-      runs.push(withEmphasis({ text: address, link: true, href: address }, style));
-    } else if (token.startsWith('[')) {
-      pushLinkedRuns(runs, withEmphasis({ text: token }, style));
-    } else {
-      parseInlineRuns(token.slice(2, -2)).forEach(function (r) {
-        runs.push(withEmphasis(Object.assign(r, { strike: true }), style));
-      });
-    }
-  }
-
-  /** The line read as CommonMark reads it, bold and italic nested, and whether it doubles them. */
-  function parseNestedRuns(str) {
-    var runs = [];
-    var reading = Emphasis.read(str, INLINE_ATOMS);
-    reading.pieces.forEach(function (p) {
-      if (p.atom !== undefined) {
-        pushAtomRuns(runs, p.atom, p);
-      } else {
-        runs.push(withEmphasis({ text: p.text }, p));
-      }
-    });
-    return { runs: runs, doubled: reading.doubled };
-  }
-
-  /**
-   * The line's runs: words, bold, italic, both, code, equations, images, links and struck words.
-   * Read as CommonMark nests emphasis, except where the editor's own writing shows: the reading the
-   * app always made is kept when it leaves fewer * and _ showing (a space inside the marks,
-   * `**very **words`, or runs side by side, `*a**b*`), or no more of them where CommonMark's would
-   * put bold inside bold (a word un-bolded in a bold phrase, `**very **bold** phrase**`). So files
-   * already written look as they did.
-   */
-  function parseInlineRuns(text) {
-    return readInline(String(text == null ? '' : text)).runs;
-  }
-
-  /** The line's runs, and whether they are the app's old reading (flat) rather than CommonMark's. */
-  function readInline(str) {
-    var nested = parseNestedRuns(str);
-    var stray = Emphasis.strayMarks(nested.runs);
-    if (stray === 0 && !nested.doubled) return { runs: nested.runs, flat: false };
-    var flat = parseFlatRuns(str);
-    var flatStray = Emphasis.strayMarks(flat);
-    var useFlat = flatStray < stray || (nested.doubled && flatStray === stray);
-    return useFlat ? { runs: flat, flat: true } : { runs: nested.runs, flat: false };
-  }
-
-  /** The line as the app always read it: one run of marks at a time, leftmost first, none inside another. */
-  function parseFlatRuns(str) {
-    var runs = [];
-    var pattern = createInlineRunRegex();
-    var lastIdx = 0;
-    var match;
-
-    while ((match = pattern.exec(str)) !== null) {
-      if (match.index > lastIdx) {
-        runs.push({ text: str.slice(lastIdx, match.index) });
-      }
-      var token = match[0];
-      var own = atomRun(token);
-      if (own) {
-        runs.push(own);
-      } else if (token.startsWith('[')) {
-        pushLinkedRuns(runs, { text: token });
-      } else if (token.startsWith('~~')) {
-        parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
-      } else {
-        pushLinkedRuns(runs, emphasisRun(token));
-      }
-      lastIdx = pattern.lastIndex;
-    }
-
-    if (lastIdx < str.length) {
-      runs.push({ text: str.slice(lastIdx) });
-    }
-    return runs.reduce(splitBreaks, []);
-  }
-
-  /** A run of words cut at its hard line breaks (slice M4), each break a run of its own; others as they are. */
-  function splitBreaks(out, run) {
-    if (run.code || run.math || run.image || run.link || String(run.text).indexOf('\\\n') === -1) {
-      out.push(run);
-      return out;
-    }
-    run.text.split('\\\n').forEach(function (part, k) {
-      if (k > 0) out.push(Object.assign({}, run, { text: '\n', hardBreak: true }));
-      if (part) out.push(Object.assign({}, run, { text: part }));
-    });
-    return out;
-  }
-
-  /** A run of marked words, ***both***, **bold** or __bold__, *italic* or _italic_, as its run. */
-  function emphasisRun(token) {
-    var d = getInlineRunDelimiter(token);
-    var inner = token.slice(d.length, token.length - d.length);
-    if (d === '***') return { text: inner, bold: true, italic: true };
-    if (d.length === 2) return { text: inner, bold: true };
-    return { text: inner, italic: true };
-  }
-
-  function stripMarkdownFormatting(text) {
-    return parseInlineRuns(text)
-      .map(function (r) {
-        if (r.image) return r.alt || '';
-        if (r.link) return stripMarkdownFormatting(r.text);
-        return r.text;
-      })
-      .join('');
-  }
+  var createInlineRunRegex = InlineRuns.createInlineRunRegex;
+  var getInlineRunDelimiter = InlineRuns.getInlineRunDelimiter;
+  var INLINE_ATOMS = InlineRuns.INLINE_ATOMS;
+  var parseInlineRuns = InlineRuns.parseInlineRuns;
+  var readInline = InlineRuns.readInline;
+  var stripMarkdownFormatting = Words.plainText;
 
   /* --------------------------------------------------------------------------
    * Working .md Parser & Serializer
@@ -18872,26 +18919,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     return (prefix || 'sg') + '_' + Date.now().toString(36) + '_' + ID_SEQ.toString(36);
   }
 
-  function stripMarkdownSimple(text) {
-    return String(text == null ? '' : text)
-      .replace(/\{\+\+[^}]+\+\+\}/g, '')
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
-      .replace(/\*\*([^*]+)\*\*/g, '$1')
-      .replace(/\*([^*]+)\*/g, '$1')
-      .replace(/(^|[^\w])__([^_]+)__(?!\w)/g, '$1$2')
-      .replace(/(^|[^\w])_([^_]+)_(?!\w)/g, '$1$2');
-  }
-
-  /** The words in a line, its simple Markdown off (src/words.js has what a word is). */
-  function countWordsSimple(text) {
-    return Words.countWords(stripMarkdownSimple(text));
-  }
-
-  /** The sentences in a line, its simple Markdown off (src/words.js has where one ends). */
-  function splitSentencesSimple(text) {
-    return Words.splitSentences(stripMarkdownSimple(text));
-  }
+  // A line's plain text, its Markdown off as the editor's count takes it (src/words.js). Words
+  // and sentences are read in a block's plain text once, not stripped again.
+  var plainText = Words.plainText;
 
   /* --------------------------------------------------------------------------
    * Quoted words (src/quotes.js): no check flags words inside a quotation.
@@ -18914,7 +18944,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   }
 
   function needsIndefiniteAn(phrase) {
-    var clean = stripMarkdownSimple(String(phrase == null ? '' : phrase)).trim();
+    var clean = plainText(String(phrase == null ? '' : phrase)).trim();
     return clean !== '' && articles().articleFor(clean) === 'an';
   }
 
@@ -18981,7 +19011,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var tok = tokens && tokens[altIndex];
     if (!tok || tok.kind !== 'alt' || !opt) return opt;
     if (isSentenceStartContext(tokens, altIndex)) {
-      if (/^[a-z]/.test(opt) && tok.options[0] && /^[A-Z]/.test(stripMarkdownSimple(tok.options[0]))) {
+      if (/^[a-z]/.test(opt) && tok.options[0] && /^[A-Z]/.test(plainText(tok.options[0]))) {
         return opt.charAt(0).toUpperCase() + opt.slice(1);
       }
     }
@@ -19052,7 +19082,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
       if (!b || b.ghosted || b.type === 'hr') continue;
       var raw = Core.shownVariant(b);
       var clean = Core.resolveInlineClean(raw);
-      out.push({ id: b.id, type: b.type, text: clean, plain: stripMarkdownSimple(clean) });
+      out.push({ id: b.id, type: b.type, text: clean, plain: plainText(clean) });
     }
     return out;
   }
@@ -19082,7 +19112,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     blocks.forEach(function (b) {
       var plain = b.plain;
-      var sents = splitSentencesSimple(plain);
+      var sents = Words.splitSentences(plain);
 
       if (active.grammar) {
         unquotedMatches(/\b([A-Za-z']+)\s+\1\b/gi, plain).forEach(function (hit) {
@@ -19156,7 +19186,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
       if (active.long) {
         sents.forEach(function (sent) {
-          var wc = countWordsSimple(sent);
+          var wc = Words.countWords(sent);
           if (wc >= 25) {
             countsByLens.long += 1;
             findings.push({
@@ -19174,7 +19204,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
       if (active.convoluted) {
         sents.forEach(function (sent) {
-          var wc = countWordsSimple(sent);
+          var wc = Words.countWords(sent);
           var breaks = (sent.match(/[,;:]|\([^)]+\)|--|\u2014/g) || []).length;
           var subord = (sent.match(/\b(?:which|although|whereas|because|however|nevertheless|furthermore|moreover)\b/gi) || []).length;
           if (wc >= 18 && (breaks >= 3 || (subord >= 2 && docAvgLen >= 4.4))) {
@@ -19386,7 +19416,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
     blocks.forEach(function (b) {
       var plain = b.plain;
-      var sents = splitSentencesSimple(plain);
+      var sents = Words.splitSentences(plain);
       var pMatches = unquotedMatches(PASSIVE_VERBS_RE, plain).map(function (hit) { return hit.text; });
       passiveCount += pMatches.length;
 
@@ -19402,9 +19432,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             if (rep && /^[A-Z]/.test(matched)) {
               rep = rep.charAt(0).toUpperCase() + rep.slice(1);
             }
-            var saved = Math.max(0, countWordsSimple(matched) - countWordsSimple(rep));
+            var saved = Math.max(0, Words.countWords(matched) - Words.countWords(rep));
             if (gid === 'strunk' || gid === 'zinsser' || gid === 'orwell') {
-              needlessWordsSavable += Math.max(saved, rep === '' ? countWordsSimple(matched) : 0);
+              needlessWordsSavable += Math.max(saved, rep === '' ? Words.countWords(matched) : 0);
             }
             if (ruleSpec.rule.indexOf('Metaphor') !== -1 || ruleSpec.rule.indexOf('Buzzword') !== -1 || ruleSpec.rule.indexOf('Cliché') !== -1) {
               buzzOrMetaphorCount += 1;
@@ -19420,7 +19450,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
               phrase: matched,
               suggestion: rep,
               action: rep ? 'alt' : 'ghost',
-              wordsSaved: Math.max(saved, rep === '' ? countWordsSimple(matched) : 1),
+              wordsSaved: Math.max(saved, rep === '' ? Words.countWords(matched) : 1),
               message: ruleSpec.msg
             });
           });
@@ -19492,7 +19522,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
         if (gid === 'plain') {
           sents.forEach(function (sent) {
-            var wc = countWordsSimple(sent);
+            var wc = Words.countWords(sent);
             if (wc > 25) {
               findings.push({
                 id: nextId('sgf'),
@@ -19515,7 +19545,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         if (gid === 'hemingway') {
           sents.forEach(function (sent) {
             var commas = (sent.match(/,/g) || []).length;
-            if (commas >= 3 && countWordsSimple(sent) >= 24) {
+            if (commas >= 3 && Words.countWords(sent) >= 24) {
               findings.push({
                 id: nextId('sgf'),
                 guideId: guide.id,
@@ -19612,7 +19642,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
         phrase: String(item.phrase),
         suggestion: sug,
         action: sug ? 'alt' : 'ghost',
-        wordsSaved: Math.max(0, countWordsSimple(item.phrase) - countWordsSimple(sug)),
+        wordsSaved: Math.max(0, Words.countWords(item.phrase) - Words.countWords(sug)),
         message: item.message ? String(item.message) : 'Style suggestion from ' + g.name
       });
     }
@@ -19638,9 +19668,9 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var monotonousBlocks = 0;
 
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(b.plain);
+      var sents = Words.splitSentences(b.plain);
       var sentMeta = sents.map(function (s) {
-        var wc = countWordsSimple(s);
+        var wc = Words.countWords(s);
         var bucket = wc <= 9 ? 'short' : wc <= 21 ? 'medium' : 'long';
         return { text: s, words: wc, bucket: bucket };
       });
@@ -19678,14 +19708,14 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var blocks = getDocActiveBlocks(doc);
     var cues = [];
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(b.plain);
+      var sents = Words.splitSentences(b.plain);
       if (sents.length === 0 && b.plain.trim()) {
         cues.push({
           id: nextId('ear'),
           blockId: b.id,
           sentenceIndex: 0,
           text: b.plain.trim(),
-          wordCount: countWordsSimple(b.plain)
+          wordCount: Words.countWords(b.plain)
         });
       } else {
         sents.forEach(function (s, idx) {
@@ -19694,7 +19724,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
             blockId: b.id,
             sentenceIndex: idx,
             text: s,
-            wordCount: countWordsSimple(s)
+            wordCount: Words.countWords(s)
           });
         });
       }
@@ -19764,7 +19794,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
     var globalPos = 0;
 
     blocks.forEach(function (b) {
-      var sents = splitSentencesSimple(withoutQuotes(b.plain));
+      var sents = Words.splitSentences(withoutQuotes(b.plain));
       sents.forEach(function (sent, sentIdx) {
         var words = sentenceWords(sent);
         for (var wi = 0; wi < words.length; wi += 1) {

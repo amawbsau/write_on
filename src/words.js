@@ -8,6 +8,8 @@
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+
   // A word: letters, numbers and marks in any script, and apostrophes, straight or curly, joined
   // by hyphens or underscores (owner decision Q4, ADR 0034). A script written without spaces is
   // one word to each run between punctuation.
@@ -59,6 +61,20 @@
     return sentencesOf(value).map(function (s) { return s.text; });
   }
 
+  /**
+   * A line's plain text: its Markdown marks off, a link as its words, an image as its alt text
+   * (the editor's rules, once core's stripMarkdownFormatting). Words and sentences are read in it.
+   */
+  function plainText(markdown) {
+    return InlineRuns.parseInlineRuns(markdown).map(runText).join('');
+  }
+
+  /** A run's words as a reader sees them. */
+  function runText(run) {
+    if (run.image) return run.alt;
+    return run.link ? plainText(run.text) : run.text;
+  }
+
   /** The replacement in the case of the source: all capitals, a capital first, or as it is. */
   function matchCase(source, replacement) {
     if (!source) return replacement;
@@ -76,6 +92,7 @@
 
   var WriteOnWords = {
     WORDS_READ_PER_MINUTE: WORDS_READ_PER_MINUTE,
+    plainText: plainText,
     wordsIn: wordsIn,
     countWords: countWords,
     sentencesOf: sentencesOf,
