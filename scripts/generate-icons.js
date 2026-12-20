@@ -4,25 +4,8 @@ var zlib = require('zlib');
 var fs = require('fs');
 var path = require('path');
 
-var CRC_TABLE = (function () {
-  var table = new Uint32Array(256);
-  for (var n = 0; n < 256; n += 1) {
-    var c = n;
-    for (var k = 0; k < 8; k += 1) {
-      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(buf) {
-  var c = 0xffffffff;
-  for (var i = 0; i < buf.length; i += 1) {
-    c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
+// PNG's chunk checksum is the zip's CRC-32 (src/bytes.js).
+var crc32 = require('../src/bytes.js').crc32;
 
 function makeChunk(typeStr, dataBuf) {
   var typeBuf = Buffer.from(typeStr, 'ascii');

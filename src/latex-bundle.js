@@ -11,53 +11,11 @@
   'use strict';
 
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+  var Bytes = root.WriteOnBytes || require('./bytes.js');
 
-  var DATA_URL = /^data:image\/(png|jpe?g);base64,([\s\S]+)$/i;
+  var IMAGE = /^image\/(png|jpe?g)$/;
   var LOCAL = 'wo-img://';
   var MAX_STEM = 60;
-  var ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-  /* Base64, both ways ------------------------------------------------------------------------ */
-
-  var CODES = (function () {
-    var out = {};
-    for (var i = 0; i < ALPHABET.length; i += 1) out[ALPHABET[i]] = i;
-    return out;
-  })();
-
-  /** The bytes a base64 string holds; spaces, line breaks and padding are skipped. */
-  function fromBase64(text) {
-    var clean = String(text).replace(/[^A-Za-z0-9+/]/g, '');
-    var out = new Uint8Array(Math.floor(clean.length * 3 / 4));
-    var bits = 0;
-    var value = 0;
-    var at = 0;
-    for (var i = 0; i < clean.length; i += 1) {
-      value = (value << 6) | CODES[clean[i]];
-      bits += 6;
-      if (bits >= 8) {
-        bits -= 8;
-        out[at] = (value >> bits) & 0xff;
-        at += 1;
-      }
-    }
-    return out;
-  }
-
-  function sextet(n, shift) {
-    return ALPHABET[(n >> shift) & 63];
-  }
-
-  /** Bytes as base64, padded. */
-  function toBase64(bytes) {
-    var out = '';
-    for (var i = 0; i < bytes.length; i += 3) {
-      var left = bytes.length - i;
-      var n = (bytes[i] << 16) | ((left > 1 ? bytes[i + 1] : 0) << 8) | (left > 2 ? bytes[i + 2] : 0);
-      out += sextet(n, 18) + sextet(n, 12) + (left > 1 ? sextet(n, 6) : '=') + (left > 2 ? sextet(n, 0) : '=');
-    }
-    return out;
-  }
 
   /* Which images, under what names ------------------------------------------------------------ */
 
@@ -99,10 +57,11 @@
     var taken = {};
     imageSources(doc, Core).forEach(function (src) {
       var from = source(src, images);
-      var m = from && DATA_URL.exec(from.dataUri);
+      var image = from && Bytes.parseDataUrl(from.dataUri);
+      var m = image && IMAGE.exec(image.mimeType);
       if (!m) return;
-      var name = fileName(from.filename, m[1].toLowerCase() === 'png' ? 'png' : 'jpg', found.files.length + 1, taken);
-      found.files.push({ name: name, data: fromBase64(m[2]) });
+      var name = fileName(from.filename, m[1] === 'png' ? 'png' : 'jpg', found.files.length + 1, taken);
+      found.files.push({ name: name, data: image.bytes });
       found.paths[src] = name;
     });
     return found;
@@ -131,7 +90,7 @@
 
   /** What POST /api/pdf is sent: the zip in base64 when there are images, else the LaTeX. */
   function pdfBody(made) {
-    return made.zip ? { zip: toBase64(made.zip) } : { tex: made.tex };
+    return made.zip ? { zip: Bytes.toBase64(made.zip) } : { tex: made.tex };
   }
 
   function latexStop(json) {
@@ -173,8 +132,6 @@
   var api = {
     collect: collect,
     entries: entries,
-    fromBase64: fromBase64,
-    toBase64: toBase64,
     pdfBody: pdfBody,
     pdfFailure: pdfFailure,
     requestPdf: requestPdf,

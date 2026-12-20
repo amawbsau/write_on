@@ -72,16 +72,6 @@ test('the zip holds the .tex at its top and the images after it', function () {
   assert.equal(entries[0].data, '\\documentclass{article}');
 });
 
-test('base64 goes both ways, whatever the length', function () {
-  ['', 'a', 'ab', 'abc', 'abcd', 'Write_On é'].forEach(function (s) {
-    var bytes = Uint8Array.from(Buffer.from(s, 'utf8'));
-    var b64 = Bundle.toBase64(bytes);
-    assert.equal(b64, Buffer.from(s, 'utf8').toString('base64'));
-    assert.deepEqual(Array.from(Bundle.fromBase64(b64)), Array.from(bytes));
-  });
-  assert.deepEqual(Array.from(Bundle.fromBase64('YW Jj\nZA==')), [97, 98, 99, 100], 'spaces and line breaks are ignored');
-});
-
 test('the PDF request sends the LaTeX alone, or the zip in base64 when there are images', function () {
   assert.deepEqual(Bundle.pdfBody({ tex: 'x' }), { tex: 'x' });
   assert.deepEqual(Bundle.pdfBody({ tex: 'x', zip: new Uint8Array([104, 105]) }), { zip: 'aGk=' });
