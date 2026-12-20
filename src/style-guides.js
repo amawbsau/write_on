@@ -423,7 +423,7 @@
   }
 
   function analyzeStyleGuides(doc, activeGuideIds) {
-    var guideIds = Array.isArray(activeGuideIds) && activeGuideIds.length ? activeGuideIds : ['orwell', 'economist', 'strunk'];
+    var guideIds = chosenGuideIds(activeGuideIds);
     var guides = guideIds.map(getStyleGuideById).filter(Boolean);
     var findings = [];
     var tally = { passive: 0, wordsToCut: 0, figures: 0 };
@@ -454,16 +454,15 @@
     };
   }
 
-  async function requestAiStyleReview(params, transportFn) {
-    var p = params || {};
-    var guideIds = Array.isArray(p.guideIds) && p.guideIds.length ? p.guideIds : ['orwell', 'economist', 'strunk'];
-    var activeDoc = { blocks: Array.isArray(p.blocks) ? p.blocks : [], overflow: [] };
-    var cleanBlocks = Core.resolveCleanBlocks(activeDoc);
+  var DEFAULT_GUIDE_IDS = ['orwell', 'economist', 'strunk'];
 
-    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) {
-      return Object.assign(analyzeStyleGuides(activeDoc, guideIds), { source: 'offline' });
-    }
+  /** The guides the writer chose, or the three the app starts with. */
+  function chosenGuideIds(ids) {
+    return Array.isArray(ids) && ids.length ? ids : DEFAULT_GUIDE_IDS.slice();
+  }
 
+  /** The AI review's two prompts: the desk's instructions for the chosen guides, and the prose it reads. */
+  function buildAiReviewPrompt(guideIds, cleanBlocks) {
     var guideNames = guideIds
       .map(function (id) {
         var g = getStyleGuideById(id);
@@ -471,7 +470,7 @@
       })
       .join('; ');
 
-    var systemPrompt =
+    var system =
       'You are an editorial copy desk for Write_On enforcing these selected style guides: ' +
       guideNames +
       '. Inspect ONLY the active prose below. Return ONLY a JSON array of up to 8 findings: ' +
@@ -486,30 +485,54 @@
       })
       .join('\n\n');
 
-    var execRes = await Core.executeProviderCall(p, systemPrompt, 'Active prose:\n\n' + numbered, transportFn);
-    var parsedItems = Core.parseJsonArrayFromLlm(execRes.contentText);
+    return { system: system, user: 'Active prose:\n\n' + numbered };
+  }
 
-    var findings = [];
-    for (var i = 0; i < parsedItems.length; i += 1) {
-      var item = parsedItems[i];
-      if (!item || typeof item !== 'object' || !item.phrase || !item.blockId) continue;
-      var g = getStyleGuideById(item.guideId) || getStyleGuideById(guideIds[0]) || STYLE_GUIDES[0];
-      var sug = item.suggestion ? String(item.suggestion).trim() : '';
-      findings.push({
-        id: nextId('sgai'),
-        guideId: g.id,
-        guideName: g.name,
-        colorToken: g.colorToken,
-        ruleLabel: item.ruleLabel ? String(item.ruleLabel) : 'AI Desk',
-        kind: sug ? 'swap' : 'question',
-        blockId: String(item.blockId),
-        phrase: String(item.phrase),
-        suggestion: sug,
-        action: sug ? 'alt' : 'ghost',
-        wordsSaved: Math.max(0, Words.countWords(item.phrase) - Words.countWords(sug)),
-        message: item.message ? String(item.message) : 'Style suggestion from ' + g.name
-      });
+  /** The guide an AI finding names; else the first the writer chose, else the app's first. */
+  function guideForAiFinding(item, guideIds) {
+    return getStyleGuideById(item.guideId) || getStyleGuideById(guideIds[0]) || STYLE_GUIDES[0];
+  }
+
+  /** One finding the AI returned, as the app shows it; null when it names no phrase or block. */
+  function aiFinding(item, guideIds) {
+    if (!item || typeof item !== 'object' || !item.phrase || !item.blockId) return null;
+    var g = guideForAiFinding(item, guideIds);
+    var sug = item.suggestion ? String(item.suggestion).trim() : '';
+    return {
+      id: nextId('sgai'),
+      guideId: g.id,
+      guideName: g.name,
+      colorToken: g.colorToken,
+      ruleLabel: item.ruleLabel ? String(item.ruleLabel) : 'AI Desk',
+      kind: sug ? 'swap' : 'question',
+      blockId: String(item.blockId),
+      phrase: String(item.phrase),
+      suggestion: sug,
+      action: sug ? 'alt' : 'ghost',
+      wordsSaved: Math.max(0, Words.countWords(item.phrase) - Words.countWords(sug)),
+      message: item.message ? String(item.message) : 'Style suggestion from ' + g.name
+    };
+  }
+
+  /** The findings in the AI's reply: the usable ones, in order. */
+  function parseAiFindings(replyText, guideIds) {
+    return Core.parseJsonArrayFromLlm(replyText)
+      .map(function (item) { return aiFinding(item, guideIds); })
+      .filter(Boolean);
+  }
+
+  async function requestAiStyleReview(params, transportFn) {
+    var p = params || {};
+    var guideIds = chosenGuideIds(p.guideIds);
+    var activeDoc = { blocks: Array.isArray(p.blocks) ? p.blocks : [], overflow: [] };
+
+    if (!p.provider || p.provider === 'none' || (!p.apiKey && p.provider !== 'ollama')) {
+      return Object.assign(analyzeStyleGuides(activeDoc, guideIds), { source: 'offline' });
     }
+
+    var prompt = buildAiReviewPrompt(guideIds, Core.resolveCleanBlocks(activeDoc));
+    var execRes = await Core.executeProviderCall(p, prompt.system, prompt.user, transportFn);
+    var findings = parseAiFindings(execRes.contentText, guideIds);
 
     var offlineBase = analyzeStyleGuides(activeDoc, guideIds);
     return {

@@ -34,11 +34,5 @@
     "branches": 0.773,
     "overComplexity": 3,
     "overCrap": 2
-  },
-  "src/style-guides.js": {
-    "lines": 0.976,
-    "branches": 0.765,
-    "overComplexity": 7,
-    "overCrap": 3
   }
 }
