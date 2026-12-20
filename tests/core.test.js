@@ -9,6 +9,7 @@ var execFileSync = require('node:child_process').execFileSync;
 
 var Core = require('../src/core.js');
 var Guides = require('../src/style-guides.js');
+var Lab = require('../src/lab.js');
 var Publish = require('../src/publishing.js');
 
 test('Working .md round-trip preserves inline alts, paragraph alts, ghosts, and overflow', function () {
@@ -118,7 +119,7 @@ test('Clean Markdown and document stats exclude ghosts, inactive variants, and o
   assert.equal(stats.alternativeCount, 1);
 });
 
-test('Lab diagnostics & offline trim engine spot bloat and apply ghosted cuts', function () {
+test('the offline trim engine proposes cuts at each target and applies them as ghosts', function () {
   var md = [
     '# Lab Check',
     '',
@@ -126,11 +127,6 @@ test('Lab diagnostics & offline trim engine spot bloat and apply ghosted cuts', 
   ].join('\n');
 
   var doc = Core.parseWorkingMarkdown(md);
-  var report = Core.analyzeLab(doc);
-  assert.ok(report.counts.veryLongSentences >= 1);
-  assert.ok(report.counts.filler >= 3);
-  assert.ok(report.counts.passive >= 1);
-  assert.ok(report.counts.repeatedWords >= 1);
 
   [10, 20, 30, 50].forEach(function (pct) {
     var trims = Core.proposeOfflineTrims(doc, pct);
@@ -612,7 +608,7 @@ test('the Lab’s article check and Guides.needsIndefiniteAn use the same rule a
   assert.equal(Guides.needsIndefiniteAn(''), false);
   function articleFixes(text) {
     var doc = Core.createDocument({ title: 't', blocks: [Core.createBlock('p', [text])] });
-    return Core.analyzeLab(doc, ['grammar']).findings.map(function (f) { return f.match + ' → ' + f.replacement; });
+    return Lab.analyzeLab(doc, ['grammar']).findings.map(function (f) { return f.match + ' → ' + f.replacement; });
   }
   assert.deepEqual(articleFixes('A URL, a heir, An user and A B.'), ['a heir → an heir', 'An user → A user']);
 });

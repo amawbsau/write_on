@@ -7,6 +7,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
+var Lab = require('../src/lab.js');
 var Guides = require('../src/style-guides.js');
 var Quotes = require('../src/quotes.js');
 
@@ -37,7 +38,7 @@ test('matches outside quotes keep their place; those inside are left out', funct
 
 test('the Lab does not flag words inside a quotation', function () {
   var doc = draft(['The memo said “we really just clearly must be seen to act” and we really did.']);
-  var report = Core.analyzeLab(doc);
+  var report = Lab.analyzeLab(doc);
   assert.deepEqual(kinds(report.findings), ['filler:really']);
   assert.equal(report.counts.filler, 1);
   assert.equal(report.counts.adverbs, 0);
@@ -127,14 +128,14 @@ test('the Lab leaves out sentence-opening adverbs and frequency adverbs', functi
     '“Honestly” was all he said. (Sadly the end.) He often, always, sometimes and never wins; she frequently and occasionally does.',
     'She closed it gently. Gently she closed it.'
   ]);
-  var report = Core.analyzeLab(doc);
+  var report = Lab.analyzeLab(doc);
   var adverbs = report.findings.filter(function (f) { return f.kind === 'adverb'; }).map(function (f) { return f.match; });
   assert.deepEqual(adverbs, ['slowly', 'softly', 'gently']);
   assert.equal(report.counts.adverbs, 3);
 });
 
 test('an adverb inside a sentence is still flagged, whatever its case', function () {
-  var report = Core.analyzeLab(draft(['The team, QUICKLY tired, moved on.']));
+  var report = Lab.analyzeLab(draft(['The team, QUICKLY tired, moved on.']));
   assert.deepEqual(report.findings.filter(function (f) { return f.kind === 'adverb'; }).map(function (f) { return f.match; }), ['QUICKLY']);
 });
 
@@ -151,7 +152,7 @@ test('the offline style review does not flag a word inside an inline ghost', asy
 // phrase-pattern-2 (stream #187): a filler or over-formal word is whole only between non-letters
 // of any script, not only of the Latin alphabet.
 test('the Lab does not flag a filler word inside a longer word with a letter outside ASCII', function () {
-  var report = Core.analyzeLab(draft(['The Quiteño baker, señorquite and reallyé were quite late.']));
+  var report = Lab.analyzeLab(draft(['The Quiteño baker, señorquite and reallyé were quite late.']));
   assert.deepEqual(kinds(report.findings).filter(function (k) { return k.indexOf('filler:') === 0; }), ['filler:quite']);
 });
 
