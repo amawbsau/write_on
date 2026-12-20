@@ -94,6 +94,7 @@ src/inline-runs.js
 src/jargon.js
 src/keep-writing-ui.js
 src/lab-places-ui.js
+src/lab-tools-ui.js
 src/lab-ui.js
 src/lab-view.js
 src/lab.js
