@@ -2,7 +2,7 @@
  * Write_On page, the parts added for readers and writers (stream #259, slice H3; docs/adr/0054): in
  * Publish's third tab, the line that says when a published page is behind its draft (HE-01), the name
  * on the writer's pages, beside the typeface (HE-02), and a preview of the draft as its page, made
- * here in a frame that can run nothing, before anything is sent (HE-04). A UI part (docs/adr/0037):
+ * here in a frame that can run nothing, before anything is sent, as on a desk or a phone (HE-04). A UI part (docs/adr/0037):
  * app.js calls install(app) once, then bind(ties) with what it still owns of the tab: the pages as
  * the server has them, a draft's id for its page, where a result is said, and its one-change-at-a-time
  * wrapper. The rules are in pages.js.
@@ -90,6 +90,13 @@
       return el('pagePreviewHeading').focus();
     }
 
+    /** The preview as on a desk (the notes in the margin) or as on a phone. */
+    function previewAs(phone) {
+      el('pagePreview').classList.toggle('is-phone', phone);
+      el('pagePreviewDeskBtn').setAttribute('aria-pressed', String(!phone));
+      el('pagePreviewPhoneBtn').setAttribute('aria-pressed', String(phone));
+    }
+
     function closePreview() {
       showPreview(false);
       el('pagePreviewBtn').focus();
@@ -107,6 +114,8 @@
       el('pageNameInput').addEventListener('keydown', onNameKey);
       el('pagePreviewBtn').addEventListener('click', ties.action(openPreview));
       el('pagePreviewCloseBtn').addEventListener('click', closePreview);
+      el('pagePreviewDeskBtn').addEventListener('click', function () { previewAs(false); });
+      el('pagePreviewPhoneBtn').addEventListener('click', function () { previewAs(true); });
     }
 
     return {

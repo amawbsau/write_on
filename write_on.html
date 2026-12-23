@@ -4631,12 +4631,53 @@ input[aria-invalid="true"] {
   font-size: 14px;
 }
 
-.wo-page-preview-frame {
-  width: 100%;
-  height: min(62vh, 720px);
+/* As on a desk: the frame is twice the stage's width, shown at half size, so the page's notes sit in its
+   margin as they do for a reader at a desk. As on a phone: 390 px wide, at its own size. */
+.wo-page-preview-widths {
+  display: flex;
+  gap: 4px;
+}
+
+.wo-page-preview-widths [aria-pressed="true"] {
+  background: var(--wo-accent-wash-strong);
+  font-weight: 600;
+}
+
+.wo-page-preview-stage {
+  height: min(58vh, 680px);
+  overflow: hidden;
   border: 1px solid var(--wo-border);
   border-radius: 6px;
   background: #fffff8;
+}
+
+.wo-page-preview-frame {
+  display: block;
+  width: 200%;
+  height: 200%;
+  border: 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+
+.wo-page-preview.is-phone .wo-page-preview-frame {
+  width: 390px;
+  max-width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  transform: none;
+}
+
+/* In a narrow window the frame is a phone's width already. */
+@media (max-width: 760px) {
+  .wo-page-preview-widths {
+    display: none;
+  }
+  .wo-page-preview .wo-page-preview-frame {
+    width: 100%;
+    height: 100%;
+    transform: none;
+  }
 }
 
 #pubPanelPage.is-previewing > .wo-settings-group {
@@ -12269,7 +12310,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <button id="pagePreviewCloseBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Close preview</button>
             </div>
             <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
-            <iframe id="pagePreviewFrame" class="wo-page-preview-frame" sandbox="" title="This draft as its page" referrerpolicy="no-referrer"></iframe>
+            <div class="wo-page-preview-widths" role="group" aria-label="Show the page as on">
+              <button id="pagePreviewDeskBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="true">A desk</button>
+              <button id="pagePreviewPhoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="false">A phone</button>
+            </div>
+            <div class="wo-page-preview-stage">
+              <iframe id="pagePreviewFrame" class="wo-page-preview-frame" sandbox="" title="This draft as its page" referrerpolicy="no-referrer"></iframe>
+            </div>
           </section>
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>
@@ -45825,7 +45872,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * Write_On page, the parts added for readers and writers (stream #259, slice H3; docs/adr/0054): in
  * Publish's third tab, the line that says when a published page is behind its draft (HE-01), the name
  * on the writer's pages, beside the typeface (HE-02), and a preview of the draft as its page, made
- * here in a frame that can run nothing, before anything is sent (HE-04). A UI part (docs/adr/0037):
+ * here in a frame that can run nothing, before anything is sent, as on a desk or a phone (HE-04). A UI part (docs/adr/0037):
  * app.js calls install(app) once, then bind(ties) with what it still owns of the tab: the pages as
  * the server has them, a draft's id for its page, where a result is said, and its one-change-at-a-time
  * wrapper. The rules are in pages.js.
@@ -45913,6 +45960,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       return el('pagePreviewHeading').focus();
     }
 
+    /** The preview as on a desk (the notes in the margin) or as on a phone. */
+    function previewAs(phone) {
+      el('pagePreview').classList.toggle('is-phone', phone);
+      el('pagePreviewDeskBtn').setAttribute('aria-pressed', String(!phone));
+      el('pagePreviewPhoneBtn').setAttribute('aria-pressed', String(phone));
+    }
+
     function closePreview() {
       showPreview(false);
       el('pagePreviewBtn').focus();
@@ -45930,6 +45984,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       el('pageNameInput').addEventListener('keydown', onNameKey);
       el('pagePreviewBtn').addEventListener('click', ties.action(openPreview));
       el('pagePreviewCloseBtn').addEventListener('click', closePreview);
+      el('pagePreviewDeskBtn').addEventListener('click', function () { previewAs(false); });
+      el('pagePreviewPhoneBtn').addEventListener('click', function () { previewAs(true); });
     }
 
     return {

@@ -878,12 +878,53 @@ input[aria-invalid="true"] {
   font-size: 14px;
 }
 
-.wo-page-preview-frame {
-  width: 100%;
-  height: min(62vh, 720px);
+/* As on a desk: the frame is twice the stage's width, shown at half size, so the page's notes sit in its
+   margin as they do for a reader at a desk. As on a phone: 390 px wide, at its own size. */
+.wo-page-preview-widths {
+  display: flex;
+  gap: 4px;
+}
+
+.wo-page-preview-widths [aria-pressed="true"] {
+  background: var(--wo-accent-wash-strong);
+  font-weight: 600;
+}
+
+.wo-page-preview-stage {
+  height: min(58vh, 680px);
+  overflow: hidden;
   border: 1px solid var(--wo-border);
   border-radius: 6px;
   background: #fffff8;
+}
+
+.wo-page-preview-frame {
+  display: block;
+  width: 200%;
+  height: 200%;
+  border: 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+
+.wo-page-preview.is-phone .wo-page-preview-frame {
+  width: 390px;
+  max-width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  transform: none;
+}
+
+/* In a narrow window the frame is a phone's width already. */
+@media (max-width: 760px) {
+  .wo-page-preview-widths {
+    display: none;
+  }
+  .wo-page-preview .wo-page-preview-frame {
+    width: 100%;
+    height: 100%;
+    transform: none;
+  }
 }
 
 #pubPanelPage.is-previewing > .wo-settings-group {

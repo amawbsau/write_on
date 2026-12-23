@@ -1718,7 +1718,13 @@
               <button id="pagePreviewCloseBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Close preview</button>
             </div>
             <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
-            <iframe id="pagePreviewFrame" class="wo-page-preview-frame" sandbox="" title="This draft as its page" referrerpolicy="no-referrer"></iframe>
+            <div class="wo-page-preview-widths" role="group" aria-label="Show the page as on">
+              <button id="pagePreviewDeskBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="true">A desk</button>
+              <button id="pagePreviewPhoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="false">A phone</button>
+            </div>
+            <div class="wo-page-preview-stage">
+              <iframe id="pagePreviewFrame" class="wo-page-preview-frame" sandbox="" title="This draft as its page" referrerpolicy="no-referrer"></iframe>
+            </div>
           </section>
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>

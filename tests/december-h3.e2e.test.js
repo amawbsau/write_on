@@ -229,6 +229,14 @@ test('HE-04: Preview shows the draft as its page, in a frame that can run nothin
     assert.doesNotMatch(html, /<script/i);
     assert.equal(sent(server, 'POST /api/pages').length, 0);
 
+    assert.equal($(ctx, 'pagePreviewDeskBtn').getAttribute('aria-pressed'), 'true', 'as on a desk first: the notes in the margin');
+    $(ctx, 'pagePreviewPhoneBtn').click();
+    assert.equal($(ctx, 'pagePreview').classList.contains('is-phone'), true);
+    assert.deepEqual(['pagePreviewDeskBtn', 'pagePreviewPhoneBtn'].map(function (id) { return $(ctx, id).getAttribute('aria-pressed'); }), ['false', 'true']);
+    $(ctx, 'pagePreviewDeskBtn').click();
+    assert.equal($(ctx, 'pagePreview').classList.contains('is-phone'), false);
+    assert.deepEqual(['pagePreviewDeskBtn', 'pagePreviewPhoneBtn'].map(function (id) { return $(ctx, id).getAttribute('aria-pressed'); }), ['true', 'false']);
+
     $(ctx, 'pagePreviewCloseBtn').click();
     assert.equal(hidden(ctx, 'pagePreview'), true);
     assert.equal($(ctx, 'pubPanelPage').classList.contains('is-previewing'), false);
