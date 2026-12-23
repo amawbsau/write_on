@@ -1,0 +1,226 @@
+'use strict';
+
+// The Board's rules (stream #259 slice G3, DR-03 B; docs/adr/0052): which blocks are cards and
+// columns, how a stored board is kept in step with a draft that changed, the order the cards are
+// read in, what is said about a move, how it is applied to the draft's blocks, and what is stored.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Board = require('../src/board.js');
+var Drafts = require('../src/drafts.js');
+var Core = require('../src/core.js');
+
+function blocks() {
+  return [
+    { id: 't', type: 'h1', text: 'Why we rebuilt onboarding' },
+    { id: 'a', type: 'p', text: 'Half of new accounts never wrote a second draft. We counted.' },
+    { id: 'h1', type: 'h2', text: 'What we tried' },
+    { id: 'b', type: 'p', text: 'A tour that points at controls teaches the controls.' },
+    { id: 'b-list', type: 'ul', text: 'the toolbar' },
+    { id: 'c', type: 'p', text: 'Video walkthroughs were watched and forgotten.', ghosted: true },
+    { id: 'empty', type: 'p', text: '' },
+    { id: 'h2', type: 'h2', text: 'What changed' },
+    { id: 'd', type: 'p', text: 'Second-draft rate went from 48% to 71%.' }
+  ];
+}
+
+function ids(list) {
+  return list.map(function (x) { return x.id; });
+}
+
+/** Where a tidy board has everything: columns 300 apart, cards stacked under their heading. */
+function tidyPlaces(items) {
+  var places = [];
+  var col = -1;
+  var y = 0;
+  items.forEach(function (item) {
+    if (item.kind === 'heading') { col += 1; y = 0; } else y += 100;
+    places.push({ id: item.id, kind: item.kind, x: col * 300, y: y, width: 260, height: 80 });
+  });
+  return places;
+}
+
+function place(places, id, at) {
+  return places.map(function (p) { return p.id === id ? Object.assign({}, p, at) : p; });
+}
+
+test('each heading is a column and each paragraph with words a card; a ghosted paragraph is faded', function () {
+  var items = Board.items(blocks());
+  assert.deepEqual(ids(items), ['t', 'a', 'h1', 'b', 'c', 'h2', 'd']);
+  assert.deepEqual(items.map(function (i) { return i.kind; }), ['heading', 'card', 'heading', 'card', 'card', 'heading', 'card']);
+  assert.equal(items[0].text, '1 · Why we rebuilt onboarding');
+  assert.equal(items[1].text, '¶ 1\nHalf of new accounts never wrote a second draft.');
+  assert.equal(items[4].text, '¶ 3 · ghosted\nVideo walkthroughs were watched and forgotten.');
+  assert.equal(items[4].faded, true);
+  assert.equal(items[1].faded, false);
+  assert.equal(items[3].lead, 'a tour that points at controls teaches the');
+});
+
+test('paragraphs before the first heading get a column of their own', function () {
+  var items = Board.items([{ id: 'x', type: 'p', text: 'No title yet.' }, { id: 'h', type: 'h2', text: 'Then' }]);
+  assert.deepEqual(ids(items), [Board.TOP, 'x', 'h']);
+  assert.equal(items[0].text, 'Opening');
+  assert.equal(items[2].text, '1 · Then');
+  assert.deepEqual(Board.plan([{ id: 'x', type: 'p', text: 'No title yet.' }], null).order, ['x']);
+  assert.deepEqual(Board.items([]), []);
+});
+
+test('a new board has nothing to rename and is not in step; a stored one whose draft is as it was is', function () {
+  var first = Board.plan(blocks(), null);
+  assert.deepEqual(first.order, ['t', 'a', 'h1', 'b', 'c', 'h2', 'd']);
+  assert.deepEqual(first.renames, {});
+  assert.equal(first.inStep, false);
+  var record = Board.record({ elements: [] }, first.items);
+  assert.equal(Board.plan(blocks(), record).inStep, true);
+  var moved = blocks();
+  moved.splice(1, 0, moved.splice(3, 1)[0]);
+  assert.equal(Board.plan(moved, record).inStep, false);
+});
+
+test('a paragraph whose id is new (after Source or sync) finds its card by its opening words', function () {
+  var record = Board.record({ elements: [] }, Board.items(blocks()));
+  var again = blocks().map(function (b) { return Object.assign({}, b, { id: 'n-' + b.id }); });
+  again.push({ id: 'n-new', type: 'p', text: 'A paragraph written since.' });
+  var plan = Board.plan(again, record);
+  assert.deepEqual(plan.renames, { t: 'n-t', a: 'n-a', h1: 'n-h1', b: 'n-b', c: 'n-c', h2: 'n-h2', d: 'n-d' });
+  assert.equal(plan.inStep, false, 'a paragraph was added');
+  again.pop();
+  assert.equal(Board.plan(again, record).inStep, true, 'the same draft under new ids');
+  var other = [{ id: 'z', type: 'p', text: 'Nothing the board has seen.' }];
+  assert.deepEqual(Board.plan(other, record).renames, {}, 'a card whose paragraph has gone is not given to another');
+});
+
+test('cards are read column by column, top to bottom, by where they sit', function () {
+  var items = Board.items(blocks());
+  var places = tidyPlaces(items);
+  assert.deepEqual(Board.readOrder(items, places), ['t', 'a', 'h1', 'b', 'c', 'h2', 'd']);
+  // d dragged to the top of "What we tried"; a card with no place stays last in its own column.
+  var dragged = place(places, 'd', { x: 320, y: 40 }).filter(function (p) { return p.id !== 'b'; });
+  assert.deepEqual(Board.readOrder(items, dragged), ['t', 'a', 'h1', 'd', 'c', 'b', 'h2']);
+  // Two cards level with each other read left to right.
+  var level = place(place(places, 'b', { x: 330, y: 150 }), 'c', { x: 290, y: 150 });
+  assert.deepEqual(Board.readOrder(items, level).slice(2, 5), ['h1', 'c', 'b']);
+  assert.deepEqual(Board.readOrder(items, []), ['t', 'a', 'h1', 'b', 'c', 'h2', 'd'], 'with no columns placed, the draft\'s order');
+});
+
+test('a first board is laid out in columns, left to right, cards stacked under their heading', function () {
+  var items = Board.items(blocks());
+  var fresh = items.map(function (item) {
+    return { id: item.id, kind: item.kind, x: 0, y: 0, width: 260, height: item.kind === 'heading' ? 50 : 90, fresh: true };
+  });
+  var moves = Board.arrange(items, fresh, false);
+  var at = {};
+  moves.forEach(function (m) { at[m.id] = [m.x, m.y]; });
+  assert.deepEqual(at.h1, [260 + Board.GAP_X, 0]);
+  assert.deepEqual(at.h2, [2 * (260 + Board.GAP_X), 0]);
+  assert.deepEqual(at.a, [0, 50 + Board.GAP_Y]);
+  assert.deepEqual(at.b, [260 + Board.GAP_X, 50 + Board.GAP_Y]);
+  assert.deepEqual(at.c, [260 + Board.GAP_X, 50 + Board.GAP_Y + 90 + Board.GAP_Y]);
+  assert.equal(at.t, undefined, 'the first column is where it was put');
+});
+
+test('a board in step with its draft is left exactly as the writer arranged it', function () {
+  var items = Board.items(blocks());
+  var places = place(tidyPlaces(items), 'd', { x: 320, y: 40 });
+  assert.deepEqual(Board.arrange(items, places, true), [], 'a move not yet applied waits');
+  assert.deepEqual(ids(Board.arrange(items, places, false)).sort(), ['b', 'c', 'd'], 'the draft wins: both columns are stacked again');
+  assert.deepEqual(Board.arrange(items, tidyPlaces(items), false), [], 'cards that agree with the draft are not touched');
+});
+
+test('a paragraph or heading added to the draft gets a card in its column; the other columns stay', function () {
+  var draft = blocks();
+  draft.splice(4, 0, { id: 'new', type: 'p', text: 'Written since the board was last open.' });
+  draft.push({ id: 'h3', type: 'h2', text: 'Next' });
+  var items = Board.items(draft);
+  var old = tidyPlaces(Board.items(blocks()));
+  var places = place(old, 'a', { x: 10, y: 400 }).concat([
+    { id: 'new', kind: 'card', x: 0, y: 0, width: 260, height: 80, fresh: true },
+    { id: 'h3', kind: 'heading', x: 0, y: 0, width: 260, height: 80, fresh: true }
+  ]);
+  var moves = Board.arrange(items, places, true);
+  assert.deepEqual(ids(moves).sort(), ['b', 'c', 'h3', 'new'], 'the column with the new card is stacked again; a stays where it was put');
+  var at = {};
+  moves.forEach(function (m) { at[m.id] = [m.x, m.y]; });
+  assert.deepEqual(at.h3, [600 + 260 + Board.GAP_X, 0], 'to the right of the last column');
+  assert.deepEqual(at.new, [300, 80 + Board.GAP_Y + 80 + Board.GAP_Y]);
+  assert.deepEqual(at.b, [300, 80 + Board.GAP_Y]);
+});
+
+test('one moved card is named with where it now comes; several are counted', function () {
+  var items = Board.items(blocks());
+  var places = tidyPlaces(items);
+  assert.equal(Board.pending(items, places), null);
+
+  var one = Board.pending(items, place(places, 'd', { x: 320, y: 150 }));
+  assert.deepEqual(one.order, ['t', 'a', 'h1', 'b', 'd', 'c', 'h2']);
+  assert.equal(one.title, '1 paragraph moved');
+  assert.equal(one.detail, '¶ 4 now comes after ¶ 2.');
+
+  var first = Board.pending(items, place(places, 'd', { x: 320, y: 40 }));
+  assert.equal(first.detail, '¶ 4 now comes first under “What we tried”.');
+
+  var two = Board.pending(items, place(place(places, 'd', { x: 20, y: 40 }), 'a', { x: 620, y: 300 }));
+  assert.deepEqual(two.order, ['t', 'd', 'h1', 'b', 'c', 'h2', 'a']);
+  assert.equal(two.title, '2 paragraphs moved');
+  assert.equal(two.detail, 'The draft’s paragraphs will take the order of the cards.');
+
+  var top = Board.items([{ id: 'x', type: 'p', text: 'One.' }, { id: 'h', type: 'h2', text: 'Then' }, { id: 'y', type: 'p', text: 'Two.' }]);
+  var opened = Board.pending(top, place(tidyPlaces(top), 'y', { x: 0, y: 40 }));
+  assert.equal(opened.detail, '¶ 2 now comes first, before the first heading.');
+});
+
+test('applying an order moves each card\'s paragraph with the blocks that follow it; headings stay', function () {
+  var draft = blocks();
+  var out = Board.reorder(draft, ['t', 'a', 'h1', 'd', 'c', 'b', 'h2']);
+  assert.deepEqual(ids(out), ['t', 'a', 'h1', 'd', 'c', 'empty', 'b', 'b-list', 'h2']);
+  assert.deepEqual(ids(draft), ['t', 'a', 'h1', 'b', 'b-list', 'c', 'empty', 'h2', 'd'], 'the draft given is not changed');
+  var led = [{ id: 'img', type: 'p', text: '' }].concat(blocks());
+  assert.equal(Board.reorder(led, ['t', 'a', 'h1', 'b', 'c', 'h2', 'd'])[0].id, 'img', 'what comes before the first card stays first');
+  assert.deepEqual(ids(Board.reorder(draft, ['t', 'a', 'h1', 'c', 'b', 'h2'])), ['t', 'a', 'h1', 'c', 'empty', 'b', 'b-list', 'h2', 'd'], 'a block the order does not name stays with the one before it');
+  assert.equal(Board.reorder(draft, ['t', 'a', 'h1', 'b', 'c', 'h2', 'zzz']), null, 'an order that names a paragraph the draft lacks is refused');
+  assert.equal(Board.reorder(draft, ['t', 'a', 'h1', 'b', 'c', 'h2', 'd', 'd']), null);
+});
+
+test('the board is one field of the draft\'s meta: read back only when it is one, kept through Source, in no file', function () {
+  var items = Board.items(blocks());
+  var record = Board.record({ elements: [{ id: 'e1' }], files: {} }, items);
+  assert.equal(record.v, 1);
+  assert.deepEqual(record.order, ['t', 'a', 'h1', 'b', 'c', 'h2', 'd']);
+  assert.equal(record.leads.d, 'seconddraft rate went from 48 to 71');
+  assert.deepEqual(Board.stored({ board: record }), record);
+  [null, {}, { board: 'x' }, { board: { v: 2, scene: { elements: [] }, order: [] } }, { board: { v: 1, scene: {}, order: [] } },
+    { board: { v: 1, scene: { elements: [] }, order: 'no' } }].forEach(function (meta) {
+    assert.equal(Board.stored(meta), null);
+  });
+  assert.deepEqual(Board.metaFields({ board: record }), { board: record });
+  assert.deepEqual(Board.metaFields({ board: 3 }), {});
+
+  var kept = Drafts.keptThroughSource({ board: record }, {});
+  assert.deepEqual(kept.board, record, 'a trip through Source keeps the board');
+  assert.equal(Drafts.copiedToSibling({ board: record }).board, undefined, 'a channel copy starts without one');
+
+  var doc = Core.parseWorkingMarkdown('# A piece\n\nOne paragraph.\n', { title: 'A piece' });
+  var before = Core.serializeWorkingMarkdown(doc);
+  doc.meta.board = record;
+  assert.equal(Core.serializeWorkingMarkdown(doc), before, 'the working .md does not hold it');
+  assert.equal(Core.serializeCleanMarkdown(doc).indexOf('e1'), -1);
+  assert.equal(Core.computeDocumentStats(doc).activeWords, 4, 'nor does the word count');
+});
+
+test('a board over 2 MiB is not stored, and the words say so', function () {
+  var small = Board.record({ elements: [] }, []);
+  assert.equal(Board.tooLarge(small), false);
+  var big = Board.record({ elements: [], files: { f: { dataURL: new Array(2 * 1024 * 1024 + 2).join('x') } } }, []);
+  assert.equal(Board.tooLarge(big), true);
+  assert.match(Board.sizeWords(big), /^This board is 2\.0 MB, and a board can be up to 2 MB\./);
+});
+
+test('the page\'s undo puts the draft back and leaves the board as it is now', function () {
+  var now = { id: 'd1', meta: { board: { v: 1, scene: { elements: [1] }, order: [] } } };
+  var then = { id: 'd1', meta: { board: { v: 1, scene: { elements: [] }, order: [] } } };
+  assert.equal(Board.keepThroughUndo(then, now).meta.board, now.meta.board);
+  var bare = { id: 'd1', meta: {} };
+  assert.equal('board' in Board.keepThroughUndo(then, bare).meta, false, 'no board now: none after undo');
+  assert.equal(Board.keepThroughUndo(bare, undefined), bare);
+  assert.equal(Board.placeTitle('Tides'), 'Board · “Tides”');
+  assert.equal(Board.placeTitle(''), 'Board · “Untitled”');
+});

@@ -69,6 +69,8 @@ src/alternatives.js
 src/articles.js
 src/azure-openai.js
 src/backups.js
+src/board-ui.js
+src/board.js
 src/brief.js
 src/bytes.js
 src/channel-preview.js

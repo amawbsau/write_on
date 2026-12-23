@@ -68,6 +68,7 @@
   var Critic = globalThis.WriteOnCritic;
   var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
+  var Board = globalThis.WriteOnBoard;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
@@ -347,6 +348,7 @@
     toggleSourceMode: toggleSourceMode,
     insertImageDataUri: insertImageDataUri,
     openImagePopover: openImagePopover,
+    performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
     recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
@@ -4383,7 +4385,7 @@
     var replaced = false;
     for (var i = 0; i < state.docs.length; i += 1) {
       if (state.docs[i].id === restored.id) {
-        state.docs[i] = restored;
+        state.docs[i] = Board.keepThroughUndo(restored, state.docs[i]); // undo is for the words (ADR 0052)
         replaced = true;
         break;
       }
@@ -12917,6 +12919,7 @@
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
     if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
+    if (el('mobileBoardBtn')) el('mobileBoardBtn').addEventListener('click', function () { closeMobileActions(); boardUi.open(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
@@ -13301,6 +13304,7 @@
     bindShownWords();
     starterUi.bind();
     drawingUi.bind();
+    boardUi.bind();
     tableUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
@@ -13988,7 +13992,7 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
-      if (drawingUi.isOpen()) return;
+      if (drawingUi.isOpen() || boardUi.isOpen()) return;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -14090,6 +14094,9 @@
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
+  // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
+  appContext.loadCanvas = drawingUi.loadBundle;
+  var boardUi = globalThis.WriteOnBoardUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
