@@ -16,13 +16,17 @@ var KEY_MAX = 1000;
 // Printable ASCII without spaces: what every provider's keys are made of.
 var KEY_CHARS = /^[\x21-\x7e]+$/;
 var HttpError = http.HttpError;
-// A save's fields; anything else is refused as a bad key, the route's own code.
-var BODIES = { key: { optional: ['provider', 'key'] } };
+// A save's fields; anything else is refused as a bad key, the route's own code. Azure's endpoint and
+// API version are for the try alone (ai-relay.js, tryKey; ADR 0050) and are not stored here.
+var BODIES = { key: { optional: ['provider', 'key', 'endpoint', 'apiVersion'] } };
+// How a key's one try went when it was saved; 'untried' is also what a key from before says.
+var TRIED = ['ready', 'refused', 'unreachable'];
 
 var SQL = {
   save: 'INSERT INTO ai_keys (user_id, provider, saved_at, scheme, key_id, body) VALUES (?, ?, ?, ?, ?, ?) ' +
-    'ON CONFLICT (user_id, provider) DO UPDATE SET saved_at = excluded.saved_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body',
-  list: 'SELECT provider, saved_at FROM ai_keys WHERE user_id = ? ORDER BY provider',
+    "ON CONFLICT (user_id, provider) DO UPDATE SET saved_at = excluded.saved_at, scheme = excluded.scheme, key_id = excluded.key_id, body = excluded.body, tried = ''",
+  noteTried: 'UPDATE ai_keys SET tried = ? WHERE user_id = ? AND provider = ?',
+  list: 'SELECT provider, saved_at, tried FROM ai_keys WHERE user_id = ? ORDER BY provider',
   one: 'SELECT user_id, provider, scheme, key_id, body FROM ai_keys WHERE user_id = ? AND provider = ?',
   remove: 'DELETE FROM ai_keys WHERE user_id = ? AND provider = ?'
 };
@@ -57,9 +61,13 @@ function createAiKeys(options) {
       q.save.run(userId, request.provider, now, box.scheme, box.keyId, box.body);
       return { provider: request.provider, savedAt: now };
     },
-    /** A person's saved keys: provider and when saved, never the key. */
+    /** Keeps how the saved key's try went (ADR 0050): 'ready', 'refused' or 'unreachable'; anything else is untried. */
+    noteTried: function (userId, provider, tried) {
+      q.noteTried.run(TRIED.indexOf(tried) === -1 ? '' : tried, userId, provider);
+    },
+    /** A person's saved keys: provider, when saved and how its try went, never the key. */
     list: function (userId) {
-      return q.list.all(userId).map(function (row) { return { provider: row.provider, savedAt: row.saved_at }; });
+      return q.list.all(userId).map(function (row) { return { provider: row.provider, savedAt: row.saved_at, tried: row.tried || 'untried' }; });
     },
     /** Deletes a person's key for a provider; 404 when there is none. */
     remove: function (userId, provider) {

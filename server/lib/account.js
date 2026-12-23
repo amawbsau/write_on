@@ -5,16 +5,21 @@
 // admins, the invitations, listed without their tokens (only hashes are stored) and revoked.
 // Every query that reaches a person's data is by their own user id; another person's passkey or
 // an unknown invitation is simply not found.
-var HttpError = require('./http.js').HttpError;
-var newRecoveryCodes = require('./accounts.js').newRecoveryCodes;
+var http = require('./http.js');
+var accounts = require('./accounts.js');
 var tokens = require('./tokens.js');
 
+var HttpError = http.HttpError;
+var hasFields = http.hasFields;
+// A rename's one field; anything else is 400 bad_label, the route's own code.
+var BODIES = { label: { required: ['label'] } };
 var PASSKEY_ID = /^[A-Za-z0-9_-]{1,1400}$/;
 var INVITATION_ID = /^[0-9a-f]{64}$/;
 var OWN_SUBJECTS = "SELECT subject FROM identities WHERE provider = 'passkey' AND user_id = ?";
 
 var SQL = {
-  passkeys: 'SELECT id, created_at, used_at FROM passkeys WHERE subject IN (' + OWN_SUBJECTS + ') ORDER BY created_at, id',
+  passkeys: 'SELECT id, label, created_at, used_at FROM passkeys WHERE subject IN (' + OWN_SUBJECTS + ') ORDER BY created_at, id',
+  labelPasskey: 'UPDATE passkeys SET label = ? WHERE id = ? AND subject IN (' + OWN_SUBJECTS + ')',
   removePasskey: 'DELETE FROM passkeys WHERE id = ? AND subject IN (' + OWN_SUBJECTS + ')',
   removePasskeys: 'DELETE FROM passkeys WHERE subject IN (' + OWN_SUBJECTS + ')',
   endSessions: 'DELETE FROM sessions WHERE user_id = ?',
@@ -86,7 +91,7 @@ function createAccount(options) {
   Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
 
   function passkeys(userId) {
-    return q.passkeys.all(userId).map(function (p) { return { id: p.id, createdAt: p.created_at, usedAt: p.used_at }; });
+    return q.passkeys.all(userId).map(function (p) { return { id: p.id, label: p.label, createdAt: p.created_at, usedAt: p.used_at }; });
   }
 
   return {
@@ -104,9 +109,18 @@ function createAccount(options) {
       log.info('passkey removed', { userId: user.id });
       return { passkeys: own.length - 1 };
     },
+    /** Names one of the person's passkeys (HO-09, ADR 0050): `{ label }` alone, '' to go back to its number. The label is never logged. */
+    renamePasskey: function (user, id, body) {
+      var key = checked(id, PASSKEY_ID);
+      var label = hasFields(body, BODIES.label) ? accounts.cleanLabel(body.label) : null;
+      if (label === null) throw new HttpError(400, 'bad_label');
+      if (!q.labelPasskey.run(label, key, user.id).changes) throw new HttpError(404, 'not_found');
+      log.info('passkey renamed', { userId: user.id });
+      return { passkey: { id: key, label: label } };
+    },
     /** Ten new recovery codes, shown once; the old ones stop working. */
     newRecoveryCodes: function (user) {
-      var codes = newRecoveryCodes();
+      var codes = accounts.newRecoveryCodes();
       db.replaceRecoveryCodes(user.id, codes.map(tokens.hashCode), clock());
       log.info('recovery codes replaced', { userId: user.id });
       return { recoveryCodes: codes };
