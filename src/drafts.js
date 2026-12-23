@@ -124,6 +124,7 @@
     PARAGRAPH_NOTES,
     ['WriteOnDraftLists', './draft-lists.js'],
     ['WriteOnFolders', './folders.js'],
+    ['WriteOnFileStatus', './file-status.js'],
     ['WriteOnTags', './tags.js'],
     ['WriteOnExperiments', './experiments.js'],
     ['WriteOnReaders', './readers.js'],
@@ -131,7 +132,7 @@
   ];
 
   /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
-  var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[5]];
+  var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[6]];
 
   function owner(entry) {
     return Array.isArray(entry) ? root[entry[0]] || require(entry[1]) : entry;

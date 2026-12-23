@@ -4519,6 +4519,41 @@ del.wo-alt-cut {
   box-shadow: var(--wo-shadow-lg);
 }
 
+/* A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said above the
+   toasts, and it stays until dismissed. */
+.wo-file-alert {
+  position: fixed;
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--wo-z-toast);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: min(680px, calc(100vw - 32px));
+  padding: 10px 14px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  border: 1px solid var(--wo-danger);
+  border-left-width: 4px;
+  border-radius: 8px;
+  box-shadow: var(--wo-shadow-lg);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.wo-file-alert-words {
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.wo-file-alert .wo-btn {
+  flex: 0 0 auto;
+  min-height: 28px;
+  white-space: nowrap;
+}
+
 /* ==========================================================================
  * Minimal Chrome Mode, Frameless Controls & Word-Count Power Switch
  * ========================================================================*/
@@ -12396,6 +12431,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     </div>
 
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
+    <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
+    <div id="fileAlert" class="wo-file-alert wo-hidden" role="alert"></div>
   </div>
 
   <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
@@ -22391,13 +22428,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** The calm line once saved (slice U10): when, in plain time, naming the file it is kept in. */
   function savedLine(save, sync, now) {
     if (syncBehind(save, sync)) return 'Saved on this device, not yet synced';
+    // A draft kept in a file whose file doesn't hold these words (EL-02, EL-03; src/file-status.js).
+    if (save.file && save.fileBehind) return 'Saved on this device · ' + save.file + ' ' + save.fileBehind;
     var where = save.file ? 'Saved to ' + save.file : 'Saved';
     return save.at ? where + ' ' + plainTime(save.at, now) : where;
   }
 
   /**
    * The save status beside the title (slice U1). `save` is { state: 'saving' | 'saved' |
-   * 'recovery' | 'failed', text, title, at, file }; `sync` is the last pass, { status, waiting,
+   * 'recovery' | 'failed', text, title, at, file, fileBehind }; `sync` is the last pass, { status, waiting,
    * kept, at }, or null; `now` is the time to say it at (ms). While all is well it is calm, one
    * muted state with one short line, the same in its popout (slice U10): "Saved 5 minutes ago",
    * or "Saved on this device, not yet synced". A failed save, a full store (saved only to the
@@ -22469,6 +22508,126 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   root.WriteOnToolbar = WriteOnToolbar;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnToolbar;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * The truth about a draft's file (stream #259, slice D2; ADR 0043's amendment of 23 December 2026).
+ * A draft opened from or saved to a file is kept in two places: the app's own storage, on every
+ * save, and the file, only when the writer saves it. This module says which the words are in:
+ * a fingerprint of the draft as its file last had it (meta.fileMark), what the save status says
+ * for it (EL-02), the window title's mark, and a failed open, save or export in plain words
+ * (EL-03). Pure: src/file-ui.js does the page's side.
+ */
+(function (root) {
+  'use strict';
+
+  var MARK = '● '; // before the window's title while the file is behind, as editors mark unsaved changes
+  var SAFE = ' Your draft is still safe in Write_On.';
+
+  // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer.
+  var READING = {
+    ENOENT: 'it is no longer there',
+    EACCES: 'Write_On isn\'t allowed to read it',
+    EPERM: 'Write_On isn\'t allowed to read it',
+    EBUSY: 'another program is using it',
+    EISDIR: 'it is a folder, not a file'
+  };
+  var WRITING = {
+    ENOENT: 'its folder is no longer there',
+    EACCES: 'it can\'t be written to there',
+    EPERM: 'it can\'t be written to there',
+    EROFS: 'it can\'t be written to there',
+    ENOSPC: 'the disk is full',
+    EBUSY: 'another program is using it',
+    EISDIR: 'a folder has that name',
+    ENAMETOOLONG: 'its name is too long'
+  };
+
+  function mix(text, seed, factor) {
+    var h = seed;
+    for (var i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), factor);
+    return h >>> 0;
+  }
+
+  /** A short mark of `text` (two 32-bit hashes, hex): equal for equal words, never the words themselves. */
+  function fingerprint(text) {
+    var t = String(text == null ? '' : text);
+    return mix(t, 0xdeadbeef, 2654435761).toString(16) + mix(t, 0x41c6ce57, 1597334677).toString(16);
+  }
+
+  /** The last part of a path, either slash. */
+  function baseName(filePath) {
+    return String(filePath || '').split(/[\\/]/).pop();
+  }
+
+  /** Note that the draft's file now holds `text`: its fingerprint goes in the draft's meta. Gives the draft. */
+  function written(doc, text) {
+    if (!doc) return null;
+    if (!doc.meta) doc.meta = {};
+    doc.meta.fileMark = fingerprint(text);
+    return doc;
+  }
+
+  function inStep(doc, text) {
+    return Boolean(doc.meta) && doc.meta.fileMark === fingerprint(text);
+  }
+
+  /**
+   * What the save status names for a draft whose working Markdown is `text`: { file, fileBehind }.
+   * `file` is the file's name ('' when the draft has none); `fileBehind` is '' when the file holds
+   * these words, 'not updated' when the draft has moved on, and 'not written' when the last write,
+   * to `failedName`, failed.
+   */
+  function status(doc, text, failedName) {
+    if (failedName) return { file: failedName, fileBehind: 'not written' };
+    if (!doc || !doc.filePath) return { file: '', fileBehind: '' };
+    return { file: baseName(doc.filePath), fileBehind: inStep(doc, text) ? '' : 'not updated' };
+  }
+
+  /** The field this module keeps in a draft's meta (kept through Source view, src/drafts.js). */
+  function metaFields(meta) {
+    return meta && typeof meta.fileMark === 'string' ? { fileMark: meta.fileMark } : {};
+  }
+
+  /** The window's title, with the mark for unsaved changes before it while the file is behind. */
+  function windowTitle(title, behind) {
+    var plain = String(title || '');
+    if (plain.indexOf(MARK) === 0) plain = plain.slice(MARK.length);
+    return behind ? MARK + plain : plain;
+  }
+
+  function why(words, reason) {
+    var code = typeof reason === 'string' && /^[A-Z0-9_]+$/.test(reason) ? reason : '';
+    if (Object.prototype.hasOwnProperty.call(words, code)) return words[code];
+    return code ? 'the system refused (' + code + ')' : 'the system refused';
+  }
+
+  /**
+   * A failed open, save or export in plain words (EL-03). `action` is 'open', 'save' or 'export';
+   * `failure` is main's reply, { ok: false, reason, filePath }.
+   */
+  function failureWords(action, failure) {
+    var f = failure || {};
+    var reading = action === 'open';
+    var name = baseName(f.filePath) || 'the file';
+    return 'Couldn\'t ' + action + ' ' + name + ': ' + why(reading ? READING : WRITING, f.reason) + '.' + (reading ? '' : SAFE);
+  }
+
+  var WriteOnFileStatus = {
+    fingerprint: fingerprint,
+    baseName: baseName,
+    written: written,
+    status: status,
+    metaFields: metaFields,
+    windowTitle: windowTitle,
+    failureWords: failureWords
+  };
+
+  root.WriteOnFileStatus = WriteOnFileStatus;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFileStatus;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -22599,6 +22758,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     PARAGRAPH_NOTES,
     ['WriteOnDraftLists', './draft-lists.js'],
     ['WriteOnFolders', './folders.js'],
+    ['WriteOnFileStatus', './file-status.js'],
     ['WriteOnTags', './tags.js'],
     ['WriteOnExperiments', './experiments.js'],
     ['WriteOnReaders', './readers.js'],
@@ -22606,7 +22766,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   ];
 
   /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
-  var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[5]];
+  var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[6]];
 
   function owner(entry) {
     return Array.isArray(entry) ? root[entry[0]] || require(entry[1]) : entry;
@@ -33287,8 +33447,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var STORAGE_KEY = 'writeon_sync_v1';
   var DRAFTS = '/api/drafts';
   var TITLE_LIMIT = 1000;
-  // This device's Time-Lapse and session counts stay on it (the server keeps its own history).
-  var LOCAL_ONLY = ['historySnapshots', 'sessionStats'];
+  // This device's Time-Lapse and session counts stay on it (the server keeps its own history), and
+  // so does which words this device's file holds (fileMark, src/file-status.js, ADR 0043).
+  var LOCAL_ONLY = ['historySnapshots', 'sessionStats', 'fileMark'];
 
   /** What a draft sends: its title, its working Markdown (`text`) and its meta, less what stays here. */
   function body(doc, text) {
@@ -37322,6 +37483,173 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnAudio;
   }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's side of a draft's file in the desktop app (stream #259, slice D2: EL-02, EL-03; ADR
+ * 0043's amendment). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app)
+ * once. It asks the bridge to open, save and export, shows a refusal in #fileAlert (role=alert,
+ * until dismissed), tells the save status whether the file holds the draft's words, and keeps the
+ * mark for unsaved changes on the window's title. Every rule is in src/file-status.js.
+ */
+(function (root) {
+  'use strict';
+
+  var FileStatus = root.WriteOnFileStatus;
+  var Core = root.WriteOnCore;
+
+  function install(app) {
+    var el = app.el;
+    var failed = {}; // draft id: the name its last write failed for, until a write works (this session)
+    var behind = {}; // draft id: whether its file is behind, as last worked out
+
+    function bridge() {
+      return window.electronAPI || {};
+    }
+
+    /** Only where the app writes a draft's file itself is there a file to be behind: the desktop app. */
+    function keepsFiles() {
+      return typeof bridge().saveFile === 'function';
+    }
+
+    /** The draft's working Markdown, as its fingerprint is taken: without image payloads. */
+    function textOf(doc) {
+      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }) : '';
+    }
+
+    function statusOf(doc) {
+      if (!doc) return { file: '', fileBehind: '' };
+      if (!keepsFiles()) return { file: FileStatus.baseName(doc.filePath), fileBehind: '' };
+      return FileStatus.status(doc, textOf(doc), failed[doc.id] || '');
+    }
+
+    function isBehind(doc) {
+      if (!doc || !keepsFiles()) return false;
+      if (!(doc.id in behind)) behind[doc.id] = Boolean(statusOf(doc).fileBehind);
+      return behind[doc.id];
+    }
+
+    /** The window's title carries the mark while the draft shown has a file that is behind (EL-02). */
+    function syncTitle() {
+      var want = FileStatus.windowTitle(document.title, isBehind(app.activeDoc()));
+      if (document.title !== want) document.title = want;
+    }
+
+    /** What the save status names after a save to the app's storage: { file, fileBehind }. */
+    function saved(doc) {
+      var said = statusOf(doc);
+      if (doc) behind[doc.id] = Boolean(said.fileBehind);
+      syncTitle();
+      return said;
+    }
+
+    /** The draft's file now holds its words: opened from it, or written to it. */
+    function written(doc) {
+      if (!keepsFiles() || !doc.filePath) return;
+      delete failed[doc.id];
+      FileStatus.written(doc, textOf(doc));
+    }
+
+    function dismiss() {
+      var box = el('fileAlert');
+      var held = box.contains(document.activeElement);
+      box.classList.add('wo-hidden');
+      box.textContent = '';
+      if (held) backToThePage();
+    }
+
+    /** Focus goes back to the paragraph it was in, or the page's first, when the alert it was in goes. */
+    function backToThePage() {
+      var first = document.querySelector('#pageView .wo-editable');
+      if (app.state.activeBlockId) app.focusBlock(app.state.activeBlockId, false);
+      else if (first) first.focus();
+    }
+
+    function alertButton(label, run) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
+      btn.textContent = label;
+      btn.addEventListener('click', run);
+      return btn;
+    }
+
+    /** Say a refusal where it is announced at once and stays until dismissed (EL-03). */
+    function showAlert(action, failure) {
+      var box = el('fileAlert');
+      box.textContent = '';
+      var words = document.createElement('p');
+      words.className = 'wo-file-alert-words';
+      words.textContent = FileStatus.failureWords(action, failure);
+      box.appendChild(words);
+      if (action === 'save') {
+        box.appendChild(alertButton('Save as…', function () {
+          dismiss();
+          app.saveWorkingMarkdown(true);
+        }));
+      }
+      box.appendChild(alertButton('Dismiss', dismiss));
+      box.classList.remove('wo-hidden');
+    }
+
+    /** The bridge's answer; a call that throws (an older main, a fault nobody named) is a refusal too. */
+    function attempt(call) {
+      return Promise.resolve().then(call).catch(function () {
+        return { ok: false, reason: '', filePath: '' };
+      });
+    }
+
+    /** True when `res` is a refusal, which is then shown; `name` stands in when main named no file. */
+    function refused(action, res, name) {
+      if (!res || res.ok !== false) return false;
+      showAlert(action, { reason: res.reason, filePath: res.filePath || name });
+      return true;
+    }
+
+    /** File › Open: main's reply, or null when the file could not be read (and that has been said). */
+    function open() {
+      return attempt(function () { return bridge().openFile(); }).then(function (res) {
+        return refused('open', res, '') ? null : res;
+      });
+    }
+
+    /**
+     * Save the draft to its file: main's reply, with the draft marked as in its file; or null when
+     * the file could not be written, which is said, and the save status says it was not written.
+     */
+    function save(doc, payload) {
+      return attempt(function () { return bridge().saveFile(payload); }).then(function (res) {
+        if (refused('save', res, payload.filePath)) {
+          failed[doc.id] = FileStatus.baseName(res.filePath || payload.filePath) || 'the file';
+          app.saveToStorage();
+          return null;
+        }
+        if (res && !res.canceled && res.filePath) {
+          doc.filePath = res.filePath;
+          written(doc);
+          dismiss();
+        }
+        return res;
+      });
+    }
+
+    /** Export: main's reply, or null when the file could not be written (and that has been said). */
+    function exportFile(payload) {
+      return attempt(function () { return bridge().exportFile(payload); }).then(function (res) {
+        return refused('export', res, payload.defaultName) ? null : res;
+      });
+    }
+
+    // Whoever sets the title (a draft shown, its title typed), the mark is put back before it is drawn.
+    if (keepsFiles()) {
+      new MutationObserver(syncTitle).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
+    }
+
+    return { open: open, save: save, exportFile: exportFile, saved: saved, written: written };
+  }
+
+  root.WriteOnFileUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -43860,6 +44188,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
+    saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -44163,11 +44492,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     renderSaveStatus();
   }
 
-  /** The name of the file the draft is kept in, or '' (the save status names it, slice U10). */
-  function savedFile(doc) {
-    return doc && doc.filePath ? baseName(doc.filePath) : '';
-  }
-
   async function saveToStorage() {
     var doc = activeDoc();
     if (doc) {
@@ -44197,9 +44521,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     if (localOk || idbOk) {
       state.saveFailed = false;
-      var file = savedFile(doc);
-      showSave(localOk ? 'saved' : 'recovery', file || (localOk ? 'Saved locally' : 'Saved on this device'),
-        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
+      // The file the draft is kept in, and whether it holds these words (slice U10; EL-02, src/file-ui.js).
+      var kept = fileUi.saved(doc);
+      showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
+        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
       syncScriptableState();
       accountUi.syncSoon();
       return true;
@@ -44414,6 +44739,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
   // sprints and the nudge, milestones and the weekly recap, and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
+
+  // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
+  // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
+  var fileUi = globalThis.WriteOnFileUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -45927,7 +46256,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var filename = Drafts.backupName(now);
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
+      var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
       if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
       return bytes;
     }
@@ -52045,7 +52374,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   async function openWorkingMarkdown() {
     closeAllPopoversExcept(null);
     if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
-      var res = await window.electronAPI.openFile();
+      var res = await fileUi.open();
       if (!res || res.canceled) return;
       loadOpenedMarkdown(res.content, res.filePath);
       return;
@@ -52067,6 +52396,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.activeDocId = doc.id;
     state.trimProposals = [];
     renderPageBlocks();
+    fileUi.written(doc);
     saveToStorage();
     showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
   }
@@ -52081,7 +52411,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
 
     if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
-      var res = await window.electronAPI.saveFile({
+      var res = await fileUi.save(doc, {
         filePath: saveAs ? null : doc.filePath,
         defaultName: defaultName,
         content: content
@@ -52267,7 +52597,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var payload = { format: file.format, defaultName: file.filename };
       if (typeof file.data === 'string') payload.content = file.data;
       else payload.bytes = Array.from(file.data);
-      var res = await window.electronAPI.exportFile(payload);
+      var res = await fileUi.exportFile(payload);
       if (res && !res.canceled) showToast('Exported ' + (file.saved || file.label));
     } else if (isStandaloneWebApp()) {
       await shareFileOrDownload(file.filename, file.data, file.mime, false);
