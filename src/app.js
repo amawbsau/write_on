@@ -2320,14 +2320,20 @@
     return typingPause.now();
   }
 
-  /** Anything but typing settles the counts first: a press anywhere, a shortcut, the caret leaving the page. */
+  /**
+   * Anything but typing settles the counts first: a click, a right-click, a shortcut. A press only
+   * puts waiting work off, because the work redraws the open panels and a button redrawn between
+   * its press and its release would lose the click; the click that follows does the work first.
+   */
   function bindTypingPause() {
-    document.addEventListener('pointerdown', settleTyping, true);
-    document.addEventListener('mousedown', settleTyping, true);
+    document.addEventListener('pointerdown', function () {
+      if (typingPause.pending()) typingPause.soon();
+    }, true);
+    document.addEventListener('click', settleTyping, true);
+    document.addEventListener('contextmenu', settleTyping, true);
     document.addEventListener('keydown', function (ev) {
       if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(Escape|F\d+)$/.test(ev.key)) settleTyping();
     }, true);
-    el('editorContainer').addEventListener('focusout', settleTyping);
     window.addEventListener('pagehide', settleTyping);
   }
 

@@ -81,14 +81,13 @@ test('the Lab opened straight after typing lists what was just typed', async fun
   var before = Number(ctx.doc.getElementById('labBadge').textContent);
   type(ctx, 1, 'In order to utilize the boats, it is very very important to note that that they came home.');
   assert.equal(Number(ctx.doc.getElementById('labBadge').textContent), before, 'the badge waits');
-  ctx.doc.getElementById('labToggleBtn').dispatchEvent(new ctx.win.MouseEvent('mousedown', { bubbles: true }));
-  assert.ok(Number(ctx.doc.getElementById('labBadge').textContent) > before, 'a press anywhere settles the badge');
   ctx.doc.getElementById('labToggleBtn').click();
+  assert.ok(Number(ctx.doc.getElementById('labBadge').textContent) > before, 'the click settles the badge');
   assert.match(ctx.doc.getElementById('labDrawer').textContent, /very very|in order to|utilize/i, 'and the Lab lists what was typed');
   await appDom.closeApp(ctx.dom);
 });
 
-test('a shortcut, Esc and the caret leaving the page settle the count; plain keys do not', async function () {
+test('a shortcut, Esc, a click and a right-click settle the count; plain keys do not', async function () {
   var ctx = openWith('# Harbour\n\nThe boats came home.');
   function key(init) {
     editable(ctx, 1).dispatchEvent(new ctx.win.KeyboardEvent('keydown', Object.assign({ bubbles: true, cancelable: true }, init)));
@@ -105,12 +104,32 @@ test('a shortcut, Esc and the caret leaving the page settle the count; plain key
   assert.equal(words(ctx), '5');
 
   type(ctx, 1, 'The boats came.');
-  editable(ctx, 1).dispatchEvent(new ctx.win.FocusEvent('focusout', { bubbles: true }));
+  ctx.doc.body.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   assert.equal(words(ctx), '4');
 
   type(ctx, 1, 'The boats.');
-  ctx.doc.body.dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  ctx.doc.body.click();
   assert.equal(words(ctx), '3');
+  await appDom.closeApp(ctx.dom);
+});
+
+// The work redraws the open panels. Done on the press, it would replace the button under the
+// pointer and the click would be lost; so a press only puts it off, and the click does it first.
+test('a press puts the count off and never redraws the Library; the click then counts, and still reaches its button', async function () {
+  var ctx = openWith('# Harbour\n\nThe boats came home.');
+  ctx.doc.getElementById('draftsMenuBtn').click();
+  type(ctx, 0, 'Harbour lights');
+  await wait(PAUSE_MS - 100);
+  var row = ctx.doc.querySelector('#draftsList .wo-draft-row.is-current');
+  var finish = row.querySelector('[aria-label^="Mark as finished"]');
+  finish.dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  await wait(200);
+  assert.equal(ctx.doc.querySelector('#draftsList .wo-draft-row.is-current'), row, 'the row under the pointer is not redrawn mid-press');
+  assert.doesNotMatch(ctx.doc.getElementById('draftsList').textContent, /Harbour lights/);
+  finish.click();
+  assert.match(ctx.doc.querySelector('#draftsLists [data-list="finished"]').textContent, /Finished \(1\)/, 'the click reached its button');
+  ctx.doc.querySelector('#draftsLists [data-list="finished"]').click();
+  assert.match(ctx.doc.getElementById('draftsList').textContent, /Harbour lights/, 'under the name just typed');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -132,7 +151,8 @@ test('typing in a code block counts after the pause too', async function () {
   node.textContent = 'let a = 1; let b = 2;';
   node.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   assert.equal(words(ctx), before);
-  ctx.doc.body.dispatchEvent(new ctx.win.Event('pointerdown', { bubbles: true }));
+  ctx.doc.body.click();
+  assert.notEqual(words(ctx), before, 'counted on the click');
   assert.equal(ctx.App.getDoc().blocks[1].variants[0], 'let a = 1; let b = 2;');
   await appDom.closeApp(ctx.dom);
 });
