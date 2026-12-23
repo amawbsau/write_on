@@ -1186,3 +1186,250 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
     await s.app.close();
   }
 });
+
+// Slice D4 (stream #259, ADR 0057): File › Open Recent (EE-01), where the file is and Show in
+// folder (EE-02), and a file that changed outside Write_On (EE-03). The files are real; dialogs
+// and the file manager are stood in for in main. Xvfb has no window manager, so the window
+// "regains focus" by main emitting its window's own focus event.
+function recentRows(app) {
+  return app.evaluate(function (electron) {
+    var file = electron.Menu.getApplicationMenu().items[0];
+    var recent = file.submenu.items.filter(function (i) { return i.label === 'Open Recent'; })[0];
+    return recent.submenu.items.filter(function (i) { return i.type !== 'separator'; }).map(function (i) {
+      return i.label + (i.enabled ? '' : ' (off)');
+    });
+  });
+}
+
+function chooseRecent(app, label) {
+  return app.evaluate(function (electron, wanted) {
+    var file = electron.Menu.getApplicationMenu().items[0];
+    var recent = file.submenu.items.filter(function (i) { return i.label === 'Open Recent'; })[0];
+    recent.submenu.items.filter(function (i) { return i.label === wanted; })[0].click();
+  }, label);
+}
+
+function storedRecent(userData) {
+  return JSON.parse(fs.readFileSync(path.join(userData, 'window-prefs.json'), 'utf8')).recentFiles;
+}
+
+function regainFocus(app) {
+  return app.evaluate(function (electron) { electron.BrowserWindow.getAllWindows()[0].emit('focus'); });
+}
+
+
+/** Write `text` to `file` as another program would, a little later than it was last written. */
+function changeOutside(file, text) {
+  fs.writeFileSync(file, text, 'utf8');
+  var later = new Date(Date.now() + 5000 + Math.round(Math.random() * 100000));
+  fs.utimesSync(file, later, later);
+}
+
+async function pressAlertButton(win, label) {
+  await win.click('#fileAlert button:has-text("' + label + '")');
+}
+
+test('File › Open Recent lists the files opened and saved, opens one without a dialog and saves it without asking, drops one that has gone, and Clear empties it (EE-01)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-recent-'));
+  var a = writeMarkdown(dir, 'a.md', '# Chapter A\n\nThe first file.\n');
+  var b = writeMarkdown(dir, 'b.md', '# Chapter B\n\nThe second file.\n');
+  var c = path.join(dir, 'c.md');
+  var first = await launch();
+  try {
+    assert.deepEqual(await recentRows(first.app), ['No Recent Files (off)', 'Clear Recent (off)']);
+    await standInDialogs(first.app, a);
+    await menuAction(first.app, 'open-md');
+    await waitForDraftFrom(first.win, a);
+    await standInDialogs(first.app, b, c);
+    await menuAction(first.app, 'open-md');
+    await waitForDraftFrom(first.win, b);
+    await menuAction(first.app, 'save-md-as');
+    await waitForDraftFrom(first.win, c);
+    assert.deepEqual(await recentRows(first.app), ['c.md — ' + dir, 'b.md — ' + dir, 'a.md — ' + dir, 'Clear Recent'], 'newest first; the menu was drawn again');
+    assert.deepEqual(storedRecent(first.userData), [c, b, a]);
+    // The page has no way to the list: nothing on its bridge reads it or adds to it.
+    var bridge = await first.win.evaluate(function () { return Object.keys(window.electronAPI); });
+    assert.deepEqual(bridge.filter(function (name) { return /recent/i.test(name); }), []);
+    await first.win.waitForFunction(function () { return /c\.md/.test(localStorage.getItem('writeon_docs_v1') || ''); });
+  } finally {
+    await first.app.close();
+  }
+
+  var s = await launch(first.userData);
+  try {
+    assert.deepEqual(await recentRows(s.app), ['c.md — ' + dir, 'b.md — ' + dir, 'a.md — ' + dir, 'Clear Recent'], 'kept for the next day');
+    await s.app.evaluate(function (electron) {
+      global.woDialogs = 0;
+      electron.dialog.showOpenDialog = function () { global.woDialogs += 1; return Promise.resolve({ canceled: true }); };
+      electron.dialog.showSaveDialog = function () { global.woDialogs += 1; return Promise.resolve({ canceled: true }); };
+    });
+    var before = await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
+    await chooseRecent(s.app, 'a.md — ' + dir);
+    await s.win.waitForFunction(function (n) { return window.WriteOnApp.getState().docs.length === n + 1; }, before);
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getDoc().filePath; }), a);
+    await waitForStatus(s.win, /^Saved to a\.md/);
+    assert.deepEqual((await recentRows(s.app)).slice(0, 3), ['a.md — ' + dir, 'c.md — ' + dir, 'b.md — ' + dir], 'and it moves to the top');
+
+    // Chosen in the app's own menu, it is saved as a file from File › Open is: no dialog.
+    await typeAtEndOfDraft(s.win, ' Written after Open Recent.');
+    await waitForStatus(s.win, /a\.md not updated$/);
+    await menuAction(s.app, 'save-md');
+    await waitForStatus(s.win, /^Saved to a\.md/);
+    assert.match(fs.readFileSync(a, 'utf8'), /Written after Open Recent\./);
+    assert.equal(await s.app.evaluate(function () { return global.woDialogs; }), 0, 'no dialog was shown');
+
+    // A file that has gone is said, and leaves the list.
+    fs.unlinkSync(b);
+    await chooseRecent(s.app, 'b.md — ' + dir);
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    assert.equal((await fileAlert(s.win)).words, 'Couldn\'t open b.md: it is no longer there.');
+    assert.deepEqual(await recentRows(s.app), ['a.md — ' + dir, 'c.md — ' + dir, 'Clear Recent']);
+    assert.deepEqual(storedRecent(s.userData), [a, c]);
+
+    await chooseRecent(s.app, 'Clear Recent');
+    assert.deepEqual(await recentRows(s.app), ['No Recent Files (off)', 'Clear Recent (off)']);
+    assert.deepEqual(storedRecent(s.userData), []);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('the save status\'s popout says where the file is; Show in folder shows that file and no other, by mouse and by keyboard (EE-02)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-folder-'));
+  var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
+  var s = await launch();
+  try {
+    await endFirstRunTour(s.win); // a fresh profile's tour sits over the nib's popout
+    await s.app.evaluate(function (electron) {
+      global.woShown = [];
+      electron.shell.showItemInFolder = function (p) { global.woShown.push(p); };
+    });
+    await standInDialogs(s.app, file);
+    await menuAction(s.app, 'open-md');
+    await waitForDraftFrom(s.win, file);
+    await s.win.waitForSelector('#saveStatusTip button', { state: 'attached' });
+
+    await s.win.hover('#saveNib');
+    await s.win.waitForSelector('#saveStatusTip:visible');
+    assert.equal(await s.win.textContent('#saveStatusTip .wo-save-tip-path'), file);
+    var button = s.win.locator('#saveStatusTip button');
+    assert.equal(await button.textContent(), 'Show in folder');
+    var size = await button.boundingBox();
+    assert.ok(size.height >= 24, 'a target of ' + size.height + ' px');
+    var tipBox = await s.win.locator('#saveStatusTip').boundingBox();
+    assert.ok(tipBox.x >= 0 && tipBox.x + tipBox.width <= (await s.win.evaluate(function () { return window.innerWidth; })), 'the popout, a long path in it, is on screen');
+    await button.click();
+    await s.win.waitForFunction(function () { return true; });
+    assert.deepEqual(await s.app.evaluate(function () { return global.woShown; }), [file]);
+
+    // By the keyboard: Tab from the nib reaches it, and it keeps the focus through a save.
+    await s.win.mouse.move(600, 500);
+    await s.win.focus('#saveNib');
+    await s.win.keyboard.press('Tab');
+    assert.equal(await s.win.evaluate(function () { return document.activeElement.textContent; }), 'Show in folder');
+    await s.win.evaluate(function () { window.woTipButton = document.querySelector('#saveStatusTip button'); });
+    await s.win.evaluate(function () { document.getElementById('docTitleInput').dispatchEvent(new Event('input', { bubbles: true })); });
+    await s.win.waitForFunction(function () { return document.querySelector('#saveStatusTip button') !== window.woTipButton; });
+    assert.equal(await s.win.evaluate(function () { return document.activeElement.textContent; }), 'Show in folder', 'still there after the popout was drawn again');
+    await s.win.keyboard.press('Enter');
+    await s.win.waitForFunction(function () { return true; });
+    assert.deepEqual(await s.app.evaluate(function () { return global.woShown; }), [file, file]);
+
+    // A page that asks for another file gets nothing: main takes no path, and knows only what it read or wrote.
+    var asked = await s.win.evaluate(async function (other) {
+      var shownWithAPath = await window.electronAPI.showInFolder(other);
+      var known = await window.electronAPI.activeFile(other);
+      var shownAfter = await window.electronAPI.showInFolder();
+      return { shownWithAPath: shownWithAPath, known: known, shownAfter: shownAfter };
+    }, path.join(dir, 'never-opened.md'));
+    assert.deepEqual(asked, { shownWithAPath: true, known: { known: false }, shownAfter: false });
+    assert.deepEqual(await s.app.evaluate(function () { return global.woShown; }), [file, file, file], 'the path handed over was not looked at: the draft\'s own file was shown');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('back at the window, a file changed outside Write_On is said once, with Load and Keep mine; Write_On\'s own save and a touched file are not changes (EE-03)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-changed-'));
+  var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
+  var s = await launch();
+  try {
+    await standInDialogs(s.app, file);
+    await menuAction(s.app, 'open-md');
+    await waitForDraftFrom(s.win, file);
+    await s.win.waitForSelector('#saveStatusTip button', { state: 'attached' }); // main knows which file is shown
+    var hidden = function () { return s.win.evaluate(function () { return document.getElementById('fileAlert').classList.contains('wo-hidden'); }); };
+
+    // Nothing changed: nothing is said.
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await hidden(), true);
+
+    // Touched, the same words: nothing is said.
+    var later = new Date(Date.now() + 3000);
+    fs.utimesSync(file, later, later);
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await hidden(), true);
+
+    // The page can't have the file read again by asking: only after main noticed a change.
+    assert.deepEqual(await s.win.evaluate(function () { return window.electronAPI.loadChangedFile(); }), { canceled: true });
+
+    changeOutside(file, '# Quarterly report\n\nRewritten in another editor.\n');
+    await regainFocus(s.app);
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    var said = await fileAlert(s.win);
+    assert.equal(said.role, 'alert');
+    assert.equal(said.words, 'report.md changed outside Write_On. Load opens what it holds now as a new draft; this draft stays in your library.');
+    assert.deepEqual(said.buttons, ['Load', 'Keep mine']);
+    assert.equal(said.onScreen, true);
+    said.buttonHeights.forEach(function (h) { assert.ok(h >= 24, 'a button of ' + h + ' px'); });
+    await waitForStatus(s.win, /^Saved on this device · report\.md not updated$/);
+    assert.equal(await windowTitle(s.app), '● Quarterly report — Write_On');
+
+    // Keep mine, by the keyboard: the alert goes, the draft is as it was, and focus coming back says nothing more.
+    await s.win.focus('#fileAlert button:last-of-type');
+    await s.win.keyboard.press('Enter');
+    await s.win.waitForSelector('#fileAlert.wo-hidden', { state: 'attached' });
+    assert.equal(await s.win.evaluate(function () { return Boolean(document.activeElement && document.activeElement.closest('.wo-editable')); }), true);
+    assert.match(await s.win.textContent('.wo-block[data-type="p"] .wo-editable'), /As it is on disk\./);
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await hidden(), true, 'said once');
+
+    // Mine goes over it with Save; Write_On's own write is not a change.
+    await menuAction(s.app, 'save-md');
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    assert.match(fs.readFileSync(file, 'utf8'), /As it is on disk\./);
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await hidden(), true, 'no loop');
+
+    // Changed again, with words of mine not yet in the file: Load brings the file in beside my draft.
+    await typeAtEndOfDraft(s.win, ' Mine, not yet in the file.');
+    await waitForStatus(s.win, /report\.md not updated$/);
+    var mine = await s.win.evaluate(function () { return window.WriteOnApp.getDoc().id; });
+    var count = await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
+    changeOutside(file, '# Quarterly report\n\nPulled from the repository.\n');
+    await regainFocus(s.app);
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    assert.match((await fileAlert(s.win)).words, /^report\.md changed outside Write_On, and this draft has changes it doesn't hold\./);
+    await pressAlertButton(s.win, 'Load');
+    await s.win.waitForFunction(function (n) { return window.WriteOnApp.getState().docs.length === n + 1; }, count);
+    assert.match(await s.win.textContent('.wo-block[data-type="p"] .wo-editable'), /Pulled from the repository\./);
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    var kept = await s.win.evaluate(function (id) {
+      return JSON.stringify(window.WriteOnApp.getState().docs.filter(function (d) { return d.id === id; })[0].blocks);
+    }, mine);
+    assert.match(kept, /Mine, not yet in the file\./, 'my draft is still in the library');
+    assert.match(fs.readFileSync(file, 'utf8'), /Pulled from the repository\./, 'the file was not written');
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await hidden(), true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});

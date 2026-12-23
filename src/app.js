@@ -287,6 +287,7 @@
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
+    loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
     download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
@@ -523,6 +524,7 @@
     });
     tip.appendChild(saveTipFoot());
     if (accountUi) accountUi.renderSaveTip(tip, shown); // signed out on the hosted app: "Sign in to sync" (HO-05, src/account-ui.js)
+    if (fileUi) fileUi.renderSaveTip(tip); // the desktop app: where the draft's file is, and Show in folder (EE-02, src/file-ui.js)
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');

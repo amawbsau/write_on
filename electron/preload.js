@@ -14,6 +14,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   exportFile: function (payload) {
     return ipcRenderer.invoke('writeon:exportFile', payload);
   },
+  // ADR 0057: which file the draft shown is kept in; main keeps it only if it read or wrote it this session.
+  activeFile: function (filePath) {
+    return ipcRenderer.invoke('writeon:activeFile', filePath);
+  },
+  showInFolder: function () {
+    return ipcRenderer.invoke('writeon:showInFolder');
+  },
+  loadChangedFile: function () {
+    return ipcRenderer.invoke('writeon:loadChangedFile');
+  },
+  onFileChanged: function (callback) {
+    if (typeof callback !== 'function') return;
+    ipcRenderer.on('writeon:file-changed', function (_ev, data) {
+      callback(data);
+    });
+  },
   aiRequest: function (url, options) {
     return ipcRenderer.invoke('writeon:aiRequest', { url: url, options: options });
   },

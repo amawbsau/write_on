@@ -11,11 +11,17 @@ var ipcGuard = require('./ipc-guard.js');
 var launch = require('./launch.js');
 var spelling = require('./spelling.js');
 var about = require('./about.js');
+var recentFiles = require('./recent-files.js');
+var diskCheck = require('./disk-check.js');
 var dictionaries = require('../dictionaries/manifest.json');
 
 // The paths the open and save dialogs returned this session, and the ones a launch handed over
-// (ADR 0043): the only ones saveFile writes to without asking.
+// (ADR 0043) or File › Open Recent opened (ADR 0057): the only ones saveFile writes to without asking.
 var approvedPaths = ipcGuard.createApprovedPaths();
+// The files main read or wrote this session, as it last had them (ADR 0057): the only ones it
+// shows in their folder or looks at again when the window regains focus.
+var knownFiles = diskCheck.createKnownFiles(fs);
+var FOLDS_CASE = process.platform === 'win32';
 
 var app = electron.app;
 var BrowserWindow = electron.BrowserWindow;
@@ -86,6 +92,30 @@ function applySpellLanguages() {
   return chosen;
 }
 
+/** File › Open Recent's list (EE-01, ADR 0057): kept by main alone, in window-prefs.json. */
+function recentList() {
+  return recentFiles.list(readWindowPrefs(), FOLDS_CASE);
+}
+
+/** Keep the list and draw the menu again, when it is not the list there already is. */
+function keepRecent(next) {
+  if (JSON.stringify(next) === JSON.stringify(recentList())) return;
+  writeWindowPrefs({ recentFiles: next });
+  buildAppMenu();
+}
+
+/** The Open Recent submenu: a row for each file, read by main when chosen (never named by the page), then Clear. */
+function recentMenu() {
+  var rows = recentFiles.menuItems(recentList()).map(function (item) {
+    return { label: item.label, click: function () { openHandedFile(item.filePath); } };
+  });
+  if (!rows.length) rows.push({ label: 'No Recent Files', enabled: false });
+  return rows.concat([
+    { type: 'separator' },
+    { label: 'Clear Recent', enabled: recentList().length > 0, click: function () { keepRecent([]); } }
+  ]);
+}
+
 function sendMenuAction(action) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('writeon:menu-action', action);
@@ -99,6 +129,7 @@ function buildAppMenu() {
       submenu: [
         { label: 'New Draft', accelerator: 'CmdOrCtrl+N', click: function () { sendMenuAction('new-draft'); } },
         { label: 'Open Working .md…', accelerator: 'CmdOrCtrl+O', click: function () { sendMenuAction('open-md'); } },
+        { label: 'Open Recent', submenu: recentMenu() },
         { label: 'Save Working .md', accelerator: 'CmdOrCtrl+S', click: function () { sendMenuAction('save-md'); } },
         { label: 'Save Working .md As…', accelerator: 'CmdOrCtrl+Shift+S', click: function () { sendMenuAction('save-md-as'); } },
         { type: 'separator' },
@@ -203,6 +234,12 @@ function createWindow(explicitBounds) {
   win.on('close', function () {
     writeWindowPrefs(windowOptions.storedWindowState(win.getNormalBounds(), win.isMaximized()));
   });
+  // Back at the window (EE-03, ADR 0057): has the shown draft's file changed outside Write_On? Only
+  // a file main read or wrote this session is looked at, and the page is told only that it changed.
+  win.on('focus', function () {
+    var changed = knownFiles.check();
+    if (changed && !win.isDestroyed()) win.webContents.send('writeon:file-changed', { filePath: changed });
+  });
 
   mainWindow.loadFile(APP_PAGE);
 
@@ -235,18 +272,28 @@ function bringWindowForward() {
 }
 
 /**
- * The openFile reply for a path a dialog or a launch gave: its text, the path approved for Save;
- * or, when it can't be read, the reason (EL-03), which the page says.
+ * The openFile reply for a path a dialog, a launch or Open Recent gave: its text, the path approved
+ * for Save; or, when it can't be read, the reason (EL-03), which the page says. A file that has
+ * gone leaves Open Recent.
  */
 function readForPage(filePath) {
   var content;
   try {
     content = fs.readFileSync(filePath, 'utf8');
   } catch (err) {
-    return ipcGuard.fileFailure(err, filePath);
+    var failure = ipcGuard.fileFailure(err, filePath);
+    if (recentFiles.isGone(failure)) keepRecent(recentFiles.remove(recentList(), filePath, FOLDS_CASE));
+    return failure;
   }
   approvedPaths.approve(filePath);
+  noteFile(filePath, content);
   return { ok: true, canceled: false, filePath: filePath, content: content };
+}
+
+/** Main read or wrote a draft's file: it is known as it now is, and at the top of Open Recent. */
+function noteFile(filePath, content) {
+  knownFiles.note(filePath, content);
+  keepRecent(recentFiles.add(recentList(), filePath, FOLDS_CASE));
 }
 
 /** Write a file the page asked for; null, or why it could not be written (EL-03). */
@@ -260,8 +307,9 @@ function writeForPage(filePath, data) {
 }
 
 /**
- * Open a file a launch handed over (EL-06, ADR 0043). Main reads it here, from a path only a
- * launch's arguments gave (launch.js), and the page takes it by the way it already opens files:
+ * Open a file a launch handed over (EL-06, ADR 0043) or File › Open Recent named (EE-01, ADR
+ * 0057). Main reads it here, from a path only a launch's arguments (launch.js) or main's own
+ * stored list gave, and the page takes it by the way it already opens files:
  * the File › Open action, whose openFile call is answered with this file in place of the dialog.
  * A file that can't be read travels the same way, as a refusal the page says (EL-03).
  */
@@ -390,7 +438,31 @@ function registerIpcHandlers() {
       targetPath = res.filePath;
       approvedPaths.approve(targetPath);
     }
-    return writeForPage(targetPath, String(p.content || '')) || { ok: true, canceled: false, filePath: targetPath, saved: true };
+    var content = String(p.content || '');
+    var failure = writeForPage(targetPath, content);
+    if (failure) return failure;
+    noteFile(targetPath, content);
+    return { ok: true, canceled: false, filePath: targetPath, saved: true };
+  });
+
+  // The page says which file the draft shown is kept in (ADR 0057). Main keeps it only when it is a
+  // file main read or wrote this session, and answers whether it is.
+  ipcMain.handle('writeon:activeFile', function (_ev, filePath) {
+    return { known: knownFiles.setActive(filePath) };
+  });
+
+  // Show in folder (EE-02): no path is taken from the page. The active file, or nothing.
+  ipcMain.handle('writeon:showInFolder', function () {
+    var filePath = knownFiles.active();
+    if (!filePath) return false;
+    shell.showItemInFolder(filePath);
+    return true;
+  });
+
+  // Load (EE-03): the words of the file main itself noticed had changed, once; else nothing is read.
+  ipcMain.handle('writeon:loadChangedFile', function () {
+    var filePath = knownFiles.takeChanged();
+    return filePath ? readForPage(filePath) : { canceled: true };
   });
 
   ipcMain.handle('writeon:exportFile', async function (_ev, payload) {

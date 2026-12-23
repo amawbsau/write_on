@@ -32,3 +32,22 @@
   min-height: 28px;
   white-space: nowrap;
 }
+
+/* News, not a failure: a file that changed outside Write_On (EE-03), with Load and Keep mine. */
+.wo-file-alert.is-notice {
+  border-color: var(--wo-accent);
+}
+
+/* Where the draft's file is, in the save status's popout (EE-02): the whole path, broken anywhere. */
+.wo-save-tip > .wo-save-tip-path {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.wo-save-tip > .wo-save-tip-path + div {
+  margin-top: 4px;
+}
+
+.wo-save-tip-path + div > .wo-save-tip-action {
+  min-height: 24px;
+}

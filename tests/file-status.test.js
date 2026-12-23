@@ -116,3 +116,20 @@ test('a reason nobody listed is still said, with its code; a reply without a nam
   // A name nobody wrote as a property is not a reason either.
   assert.equal(FileStatus.failureWords('open', { reason: 'constructor', filePath: 'a.md' }), 'Couldn\'t open a.md: the system refused.');
 });
+
+test('a file that changed outside Write_On: the draft\'s mark goes, so the status stops saying the file holds its words (EE-03)', function () {
+  var doc = FileStatus.written({ filePath: '/a/report.md', meta: {} }, 'words');
+  assert.equal(FileStatus.status(doc, 'words', '').fileBehind, '');
+  assert.equal(FileStatus.stale(doc), doc);
+  assert.equal(FileStatus.status(doc, 'words', '').fileBehind, 'not updated');
+  assert.deepEqual(FileStatus.stale({ filePath: '/a/x.md' }), { filePath: '/a/x.md' }, 'a draft with no meta is left alone');
+  assert.equal(FileStatus.stale(null), null);
+});
+
+test('the change is said in plain words, and whether the draft had moved on too (EE-03)', function () {
+  assert.equal(FileStatus.changedWords('/home/ann/report.md', false),
+    'report.md changed outside Write_On. Load opens what it holds now as a new draft; this draft stays in your library.');
+  assert.equal(FileStatus.changedWords('C:\\Users\\ann\\report.md', true),
+    'report.md changed outside Write_On, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft; this draft stays in your library.');
+  assert.match(FileStatus.changedWords('', false), /^The file changed outside Write_On\./);
+});
