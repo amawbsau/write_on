@@ -33,3 +33,37 @@
     display: none;
   }
 }
+
+/* The recovery codes on paper (HE-05, docs/adr/0054): Print puts a sheet of the codes and what they
+   are for in the body and marks the page; only the sheet is printed. */
+.wo-print-sheet {
+  display: none;
+}
+
+@media print {
+  html.wo-print-codes body {
+    background: #fff !important;
+  }
+  html.wo-print-codes body > *:not(.wo-print-sheet) {
+    display: none !important;
+  }
+  html.wo-print-codes .wo-print-sheet {
+    display: block;
+    padding: 0;
+    color: #000;
+    font: 12pt/1.5 Georgia, 'Times New Roman', serif;
+  }
+  .wo-print-sheet h1 {
+    margin: 0 0 6pt;
+    font-size: 18pt;
+    font-weight: 400;
+  }
+  .wo-print-sheet p {
+    margin: 0 0 6pt;
+  }
+  .wo-print-sheet ol {
+    margin: 14pt 0 0;
+    padding-left: 24pt;
+    font: 13pt/2 ui-monospace, 'Courier New', monospace;
+  }
+}

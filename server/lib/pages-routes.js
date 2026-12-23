@@ -6,7 +6,7 @@
 // only the pages store's three public reads and the faces' files: they read no session, set no cookie and
 // answer under their own policies (no script).
 //
-//   GET    /api/pages                               -> { handle, index, typeface, pages, site? }   handle null until claimed;
+//   GET    /api/pages                               -> { handle, name, index, typeface, pages, site? }   handle null until claimed;
 //                                                      site and each page's address with writers' subdomains on
 //   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects)
 //   POST   /api/pages  { draftId, title, slug, html, images?, hideFromSearch? }
@@ -15,6 +15,8 @@
 //   DELETE /api/pages/page?draftId=                 -> { page }   state 'gone': the address answers 410
 //   PUT    /api/pages/index  { on }                 -> { index }   the writer's index on or off; 409 no_handle
 //   PUT    /api/pages/typeface  { typeface }        -> { typeface }   every page's and the index's; 409 no_handle
+//   PUT    /api/pages/name  { name }                -> { name }   the name on every page and the index ('' for the @name); 409 no_handle
+//   GET    /api/pages/preview?draftId=              -> { before, after }   the writer's page with no article, for a preview in the app (ADR 0054)
 //   GET    /@handle                                 -> the index while on; 301 from an old @name; 404 while off
 //   GET    /@handle/feed.xml, /@handle/sitemap.xml  -> its RSS feed and sitemap, likewise
 //   GET    /@handle/slug                            -> the page; 301 from an old address; 410 once unpublished; 404
@@ -33,11 +35,12 @@ var pagesHost = require('./pages-host.js');
 
 var HttpError = http.HttpError;
 // The one field of each setting's body.
-var BODIES = { handle: { required: ['handle'] }, index: { required: ['on'] }, typeface: { required: ['typeface'] } };
+var BODIES = { handle: { required: ['handle'] }, index: { required: ['on'] }, typeface: { required: ['typeface'] }, name: { required: ['name'] } };
 var HANDLE_LIMIT = 1024;
 var CHANGE_LIMIT = 1024;
 var INDEX_LIMIT = 256;
 var TYPEFACE_LIMIT = 256;
+var NAME_LIMIT = 1024;
 // A face's file never changes under its name (page-fonts.js names a changed one anew).
 var FOREVER = 'public, max-age=31536000, immutable';
 // The HTML (1.5 MiB with room) and the images as base64 (four bytes for every three).
@@ -84,7 +87,9 @@ function pageOf(req, res, name, slug, at) {
   }
   res.setHeader('Content-Security-Policy', pageHtml.cspFor(found.typeface));
   noindex(res, found.hideFromSearch);
-  var shown = Object.assign({ home: at.home, canonical: at.site && at.site + '/' + slug }, found);
+  // Its own address and its first image's, whole (HE-03): on the writer's subdomain, or under /@name here.
+  var shown = Object.assign({}, found, { home: at.home, canonical: (at.site || at.origin + '/@' + found.handle) + '/' + slug,
+    image: found.image && (at.site || at.origin) + found.image });
   send(req, res, { 'Content-Type': 'text/html; charset=utf-8' }, pageHtml.page(shown));
 }
 
@@ -226,6 +231,7 @@ function pagesRoutes(options) {
   var pages = options.pages;
   var sessions = options.sessions;
   var on = options.pagesDomain || null;
+  var clock = options.clock || Date.now;
   // Only the public reads go in: nothing here can reach a session or another store.
   var reads = {
     published: pages.published, image: pages.image, index: pages.index, site: pages.site, namesInUse: pages.namesInUse,
@@ -237,10 +243,19 @@ function pagesRoutes(options) {
     return on ? Object.assign({ address: pagesHost.addressOf(page.path, on, options.origin) }, page) : page;
   }
 
-  /** The person's pages, @name, index and typeface; with their site's address, when writers' subdomains are on. */
+  /** The person's own page with no article (HE-04): as a draft's page would be headed if published now. */
+  function frameFor(userId, draftId) {
+    var handle = pages.handle(userId);
+    var now = clock();
+    var first = draftId === null ? null : pages.publishedAt(userId, draftId);
+    return pageHtml.frame({ handle: handle, name: pages.name(userId), index: pages.indexOn(userId), typeface: pages.typeface(userId),
+      home: handle && on ? pagesHost.homeOf(handle, on) : undefined, publishedAt: first === null ? now : first, updatedAt: now });
+  }
+
+  /** The person's pages, @name, the name on them, index and typeface; with their site's address, when writers' subdomains are on. */
   function mine(userId) {
     var handle = pages.handle(userId);
-    var json = { handle: handle, index: pages.indexOn(userId), typeface: pages.typeface(userId), pages: pages.list(userId).map(shown) };
+    var json = { handle: handle, name: pages.name(userId), index: pages.indexOn(userId), typeface: pages.typeface(userId), pages: pages.list(userId).map(shown) };
     if (on) json.site = handle ? pagesHost.siteOf(handle, on, options.origin) : null;
     return json;
   }
@@ -292,6 +307,18 @@ function pagesRoutes(options) {
           var userId = changer(req);
           var body = http.fields(await http.readJson(req, INDEX_LIMIT), BODIES.index, 'bad_index');
           return { json: { index: pages.setIndex(userId, body.on) } };
+        }
+      },
+      '/api/pages/name': {
+        PUT: async function (req) {
+          var userId = changer(req);
+          var body = http.fields(await http.readJson(req, NAME_LIMIT), BODIES.name, 'bad_name');
+          return { json: { name: pages.setName(userId, body.name) } };
+        }
+      },
+      '/api/pages/preview': {
+        GET: function (req) {
+          return { json: frameFor(who(req), http.query(req, 'draftId')) };
         }
       },
       '/api/pages/typeface': {

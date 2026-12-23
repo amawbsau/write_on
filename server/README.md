@@ -461,9 +461,11 @@ own @name and pages; changes are thirty a minute per person (429 `too_many_reque
 
 | Route | Body | Gives |
 |---|---|---|
-| `GET /api/pages` | | `{ handle, index, typeface, pages }`: the @name (`null` until claimed), whether the index is on, the pages' typeface (`serif` until chosen), and each page, latest first |
+| `GET /api/pages` | | `{ handle, name, index, typeface, pages }`: the @name (`null` until claimed), the name on their pages (`''` until given, ADR 0054), whether the index is on, the pages' typeface (`serif` until chosen), and each page, latest first |
 | `PUT /api/pages/index` | `{ on }` | `{ index }`: the writer's index on or off, at once. 409 `no_handle`; 400 `bad_index` |
 | `PUT /api/pages/typeface` | `{ typeface }` | `{ typeface }`: `serif`, `alegreya-sans` or `ibm-plex-mono`, for every page and the index at once. 409 `no_handle`; 400 `bad_typeface` |
+| `PUT /api/pages/name` | `{ name }` | `{ name }` as kept: one line, trimmed, its spaces closed up, at most 60 characters, `''` to show the @name again; in every page's byline and author, the index's heading and the feed's title at once ([ADR 0054](../docs/adr/0054-pages-for-readers-and-writers.md)). 409 `no_handle`; 400 `bad_name` (not text, too long, or holding control or direction marks) |
+| `GET /api/pages/preview?draftId=` | | `{ before, after }`: the writer's own page with no article, in two parts around where one goes (their typeface, byline and the page's first date, today's for a draft not yet published), for the app's preview in a sandboxed frame. Reads nothing of the draft; changes nothing |
 | `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. Claims it, or changes it: every page moves, the old name answers 301 and stays the writer's. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken` (someone's name, now or before) |
 | `POST /api/pages` | `{ draftId, title, slug, html, images?, hideFromSearch? }` | 201 `{ page }` the first time, 200 `{ page }` again (same address, new content and images); `images` is `{ id: data URI }` for each `wo-img://id` the HTML shows. 409 `no_handle`; 400 `bad_page`, `bad_image` (not PNG, JPEG, GIF or WebP by its bytes); 413 `too_large`, `image_too_large` (over 5 MiB), `images_too_large` (over 15 MiB or 40) |
 | `PUT /api/pages/page?draftId=` | `{ slug, hideFromSearch }` | `{ page }`: a new address (the old one answers 301) and whether search engines may list it. 400 `bad_page`; 404; 409 `slug_taken` |
@@ -477,7 +479,9 @@ own @name and pages; changes are thirty a minute per person (429 `too_many_reque
 A page is `{ draftId, slug, path, title, state, hideFromSearch, publishedAt, updatedAt }`. One page per
 draft: a draft's first publish takes `slug` (or `slug-2`, `slug-3`… if taken under the @name, or one
 of its old addresses), and every later publish keeps it until the writer changes it. The public page has its own Content-Security-Policy, `default-src 'none'`,
-its one inline stylesheet allowed by hash (one per typeface), `sandbox`, no script; it follows the reader's light or
+its one inline stylesheet allowed by hash (one per typeface), `sandbox`, no script; its head says what a link preview
+needs (description, author, canonical, `og:` and `twitter:` tags, `og:image` from its first image, the feed's link while
+the index is on; ADR 0054); it follows the reader's light or
 dark setting, with a three-way switch that needs no script. `@handle` alone is 404 until the writer
 turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account. Tests named `security: ...` in
 `test/page-html.test.js` and `test/pages-routes.test.js` hold the allowlist, the policy and that no

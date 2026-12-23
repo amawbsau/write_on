@@ -140,7 +140,8 @@ var EVERY_META = {
   featureImageRef: 'wo-img://a',
   wordBudget: 400,
   paragraphNotes: { b1: 'tighten' },
-  fileMark: 'abc123' // ADR 0043: the draft as its file has it
+  fileMark: 'abc123', // ADR 0043: the draft as its file has it
+  pageMark: 'def456' // ADR 0054: the draft as its published page has it
 };
 
 test('a Source round trip keeps every meta field the ADRs name, and the five plain ones', function () {

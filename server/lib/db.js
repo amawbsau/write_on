@@ -112,7 +112,13 @@ var V14_AI_KEY_TRIED = [
   "ALTER TABLE ai_keys ADD COLUMN tried TEXT NOT NULL DEFAULT ''"
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED];
+// The name on a writer's pages (pages.js, ADR 0054): in the byline, the index's heading, the feed's title and each
+// page's author; '' until they give one, and their @name shows as before.
+var V15_PAGE_NAME = [
+  "ALTER TABLE handles ADD COLUMN display_name TEXT NOT NULL DEFAULT ''"
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

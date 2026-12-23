@@ -516,6 +516,27 @@ test('a .bib file into an empty box is its entries alone', async function () {
   assert.equal(byId(ctx, 'referencesInput').value, '@misc{filed2001, title = {From a file}}');
 });
 
+test('Source shows the references in their section; a trip there and back keeps them, and editing them there changes them', async function () {
+  var ctx = await open();
+  byId(ctx, 'sourceToggleBtn').click();
+  await wait(20);
+  var box = byId(ctx, 'sourceTextarea');
+  assert.match(box.value, /<!-- references -->\n\n```bibtex\n@article\{smith2020/);
+  byId(ctx, 'sourceToggleBtn').click();
+  await wait(20);
+  assert.equal(ctx.App.getDoc().meta.references, BIB);
+  assert.equal(chips(ctx, 1)[0].textContent, '(Smith & Jones, 2020, p. 12)');
+
+  byId(ctx, 'sourceToggleBtn').click();
+  await wait(20);
+  box = byId(ctx, 'sourceTextarea');
+  box.value = box.value.replace('Doe, John', 'Roe, John');
+  box.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  byId(ctx, 'sourceToggleBtn').click();
+  await wait(20);
+  assert.equal(chips(ctx, 1)[1].textContent, 'Roe (2019)');
+});
+
 /* LaTeX: references.bib beside the .tex, and the server's PDF from the .tex alone ---------------- */
 
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
