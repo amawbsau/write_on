@@ -626,6 +626,181 @@ test('a window never opens larger than the screen or out of reach (EL-15)', { sk
   }
 });
 
+// Slice D2 (stream #259): the truth about the file. The dialogs are stood in for in main, as above;
+// the files are real.
+function menuAction(app, action) {
+  return app.evaluate(function (electron, name) {
+    electron.BrowserWindow.getAllWindows()[0].webContents.send('writeon:menu-action', name);
+  }, action);
+}
+
+/** File › Open answers with `file`; File › Save's dialog answers with `saveTo`, or with the path it was opened on. */
+function standInDialogs(app, file, saveTo) {
+  return app.evaluate(function (electron, given) {
+    global.woSaveDialogs = [];
+    electron.dialog.showOpenDialog = function () { return Promise.resolve({ canceled: false, filePaths: [given.file] }); };
+    electron.dialog.showSaveDialog = function (_win, options) {
+      global.woSaveDialogs.push(options.defaultPath);
+      return Promise.resolve({ canceled: false, filePath: given.saveTo || options.defaultPath });
+    };
+  }, { file: file, saveTo: saveTo || null });
+}
+
+function waitForStatus(win, pattern) {
+  return win.waitForFunction(function (source) {
+    return new RegExp(source).test(document.getElementById('saveStatus').textContent);
+  }, pattern.source);
+}
+
+function windowTitle(app) {
+  return app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].getTitle(); });
+}
+
+/** The alert as a writer meets it: its role, its words, its buttons, and whether it is on screen. */
+function fileAlert(win) {
+  return win.evaluate(function () {
+    var box = document.getElementById('fileAlert');
+    var r = box.getBoundingClientRect();
+    var words = box.querySelector('.wo-file-alert-words');
+    return {
+      role: box.getAttribute('role'),
+      words: words ? words.textContent : '',
+      buttons: Array.prototype.map.call(box.querySelectorAll('button'), function (b) { return b.textContent; }),
+      onScreen: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight,
+      buttonHeights: Array.prototype.map.call(box.querySelectorAll('button'), function (b) { return Math.round(b.getBoundingClientRect().height); })
+    };
+  });
+}
+
+async function typeAtEndOfDraft(win, text) {
+  await win.click('.wo-block[data-type="p"] .wo-editable');
+  await win.keyboard.press('Control+End');
+  await win.keyboard.type(text);
+}
+
+test('the status says "Saved to report.md" only while the file holds the words; edited, it and the window title say the file is behind; Save writes it (EL-02)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-truth-'));
+  var onDisk = '# Quarterly report\n\nAs it is on disk.\n';
+  var file = writeMarkdown(dir, 'report.md', onDisk);
+  var s = await launch();
+  try {
+    await standInDialogs(s.app, file);
+    await menuAction(s.app, 'open-md');
+    await waitForDraftFrom(s.win, file);
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    assert.equal(await windowTitle(s.app), 'Quarterly report — Write_On');
+
+    await typeAtEndOfDraft(s.win, ' Twelve more words, typed after it was opened.');
+    await waitForStatus(s.win, /^Saved on this device · report\.md not updated$/);
+    assert.equal(await windowTitle(s.app), '● Quarterly report — Write_On');
+    assert.equal(fs.readFileSync(file, 'utf8'), onDisk, 'the file is as it was, as the status says');
+
+    await menuAction(s.app, 'save-md');
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    assert.match(fs.readFileSync(file, 'utf8'), /Twelve more words, typed after it was opened\./);
+    assert.equal(await windowTitle(s.app), 'Quarterly report — Write_On');
+    assert.deepEqual(await s.app.evaluate(function () { return global.woSaveDialogs; }), [], 'the open dialog gave the path: no dialog');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('a file that can\'t be saved, exported or opened is said in an alert on screen, and the status says it was not written (EL-03)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-truth-'));
+  var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
+  var s = await launch();
+  try {
+    // Save as… into a folder that has gone.
+    await standInDialogs(s.app, file, path.join(dir, 'gone', 'report.md'));
+    await menuAction(s.app, 'open-md');
+    await waitForDraftFrom(s.win, file);
+    await menuAction(s.app, 'save-md-as');
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    var said = await fileAlert(s.win);
+    assert.equal(said.role, 'alert');
+    assert.equal(said.words, 'Couldn\'t save report.md: its folder is no longer there. Your draft is still safe in Write_On.');
+    assert.deepEqual(said.buttons, ['Save as…', 'Dismiss']);
+    assert.equal(said.onScreen, true);
+    said.buttonHeights.forEach(function (h) { assert.ok(h >= 24, 'a button of ' + h + ' px'); });
+    await waitForStatus(s.win, /^Saved on this device · report\.md not written$/);
+    assert.equal(await windowTitle(s.app), '● Quarterly report — Write_On');
+    assert.doesNotMatch(await s.win.evaluate(function () { return document.getElementById('toastContainer').textContent; }), /Saved report\.md/);
+
+    // Dismiss by the keyboard: the alert goes and the caret is back in the page.
+    await s.win.focus('#fileAlert button:last-of-type');
+    await s.win.keyboard.press('Enter');
+    await s.win.waitForSelector('#fileAlert.wo-hidden', { state: 'attached' });
+    assert.equal(await s.win.evaluate(function () { return Boolean(document.activeElement && document.activeElement.closest('.wo-editable')); }), true);
+
+    // Export onto a folder's name.
+    await standInDialogs(s.app, file, dir);
+    await menuAction(s.app, 'export-clean-md');
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    assert.equal((await fileAlert(s.win)).words, 'Couldn\'t export ' + path.basename(dir) + ': a folder has that name. Your draft is still safe in Write_On.');
+    assert.doesNotMatch(await s.win.evaluate(function () { return document.getElementById('toastContainer').textContent; }), /Exported/);
+
+    // Open a file deleted since it was listed.
+    var count = await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
+    await standInDialogs(s.app, path.join(dir, 'deleted.md'));
+    await menuAction(s.app, 'open-md');
+    await s.win.waitForFunction(function () { return /Couldn't open/.test(document.getElementById('fileAlert').textContent); });
+    assert.equal((await fileAlert(s.win)).words, 'Couldn\'t open deleted.md: it is no longer there.');
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; }), count);
+    assert.deepEqual(s.errors, [], 'nothing is thrown into the page');
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('a file handed over at the start that can\'t be read is said, not passed over in silence (EL-03, EL-06)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-truth-'));
+  var s = await launch(null, null, [path.join(dir, 'missing.md')]);
+  try {
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    assert.equal((await fileAlert(s.win)).words, 'Couldn\'t open missing.md: it is no longer there.');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('after a restart, Save opens its dialog on the draft\'s own file, so one file is kept (EL-04)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-truth-'));
+  var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
+  var first = await launch();
+  try {
+    await standInDialogs(first.app, file);
+    await menuAction(first.app, 'open-md');
+    await waitForDraftFrom(first.win, file);
+    await waitForStatus(first.win, /^Saved to report\.md/);
+    await first.win.waitForFunction(function () { return /fileMark/.test(localStorage.getItem('writeon_docs_v1') || ''); });
+  } finally {
+    await first.app.close();
+  }
+  var s = await launch(first.userData);
+  try {
+    await waitForDraftFrom(s.win, file);
+    await standInDialogs(s.app, file);
+    await typeAtEndOfDraft(s.win, ' Written the next day.');
+    await waitForStatus(s.win, /report\.md not updated$/);
+    await menuAction(s.app, 'save-md');
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    assert.deepEqual(await s.app.evaluate(function () { return global.woSaveDialogs; }), [file], 'asked once, on the file it came from, not a name made from the title');
+    assert.match(fs.readFileSync(file, 'utf8'), /Written the next day\./);
+    assert.deepEqual(fs.readdirSync(dir), ['report.md'], 'no second file');
+    // Approved now: the next Save asks nothing.
+    await typeAtEndOfDraft(s.win, ' And again.');
+    await waitForStatus(s.win, /not updated$/);
+    await menuAction(s.app, 'save-md');
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    assert.equal(await s.app.evaluate(function () { return global.woSaveDialogs.length; }), 1);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
 // The drawing bundle beside the page (docs/adr/0044): from the checkout and from inside app.asar,
 // the window loads it as one classic script from its own files, a drawing made in it carries its
 // scene, and the window asks for nothing that is not one of the app's files.
