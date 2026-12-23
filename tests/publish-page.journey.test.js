@@ -111,6 +111,36 @@ test('a writer publishes a draft; a reader sees it in Write_On\'s typography, no
   assert.equal(await phone.page.locator('.sidenote').isVisible(), true);
   await phone.context.close();
 
+  // HO-04: by keyboard on a phone (or a desk zoomed to 200 %), the note's number is a named control of at least 24 px that shows focus.
+  var keys = await reader('light', 390);
+  await keys.page.goto(address);
+  var stops = [];
+  for (var i = 0; i < 4 && stops[stops.length - 1] !== 'sn-1'; i += 1) {
+    await keys.page.keyboard.press('Tab');
+    stops.push(await keys.page.evaluate(function () { return document.activeElement.id; }));
+  }
+  assert.deepEqual(stops, ['wo-theme-system', 'sn-1'], 'Tab reaches the note after the colour switch');
+  assert.equal(await keys.page.getByRole('checkbox', { name: 'Note 1', exact: true }).count(), 1, 'the toggle is a checkbox named Note 1');
+  var target = await keys.page.locator('label.sidenote-number').boundingBox();
+  assert.ok(target.width >= 24 && target.height >= 24, 'the number is a 24 px target: ' + JSON.stringify(target));
+  assert.ok(target.x >= 0 && target.x + target.width <= 390, 'inside the window');
+  assert.equal(await keys.page.evaluate(function () { return getComputedStyle(document.querySelector('label.sidenote-number')).outlineStyle; }), 'solid', 'focus shows on the number');
+  assert.equal(await keys.page.locator('.sidenote').isVisible(), false);
+  await keys.page.keyboard.press('Space');
+  assert.equal(await keys.page.locator('.sidenote').isVisible(), true, 'Space opens the note');
+  await keys.page.keyboard.press('Space');
+  assert.equal(await keys.page.locator('.sidenote').isVisible(), false, 'and closes it');
+  assert.deepEqual(keys.seen.problems, []);
+  await keys.context.close();
+
+  // On a desk the note is already in the margin, so its toggle is no tab stop.
+  var desk = await reader('light');
+  await desk.page.goto(address);
+  await desk.page.keyboard.press('Tab');
+  await desk.page.keyboard.press('Tab');
+  assert.notEqual(await desk.page.evaluate(function () { return document.activeElement.id; }), 'sn-1');
+  await desk.context.close();
+
   // A script slipped into the response itself still can't run: the page's own policy forbids it.
   var hostile = await reader('light');
   await hostile.page.route(address, async function (route) {

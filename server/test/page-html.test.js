@@ -196,3 +196,21 @@ test('on a writer\'s subdomain the byline links to its root, and the page names 
   assert.match(path, /<a href="\/@ada">@ada<\/a>/);
   assert.doesNotMatch(path, /canonical/, 'off: as before');
 });
+
+test('HO-04: each note\'s toggle has a name: a side note by its number, in order; a margin note as one', function () {
+  var side = function (n) { return '<label for="sn-' + n + '" class="margin-toggle sidenote-number"></label><input type="checkbox" id="sn-' + n + '" class="margin-toggle"/><span class="sidenote">words</span>'; };
+  var margin = '<label for="mn-2" class="margin-toggle">&#8853;</label><input type="checkbox" id="mn-2" class="margin-toggle"/><span class="marginnote">aside</span>';
+  var html = clean('<p>One' + side(1) + ' two' + margin + ' three' + side(3) + '.</p><p><input type="checkbox" aria-label="Mine" class="other"/></p>');
+  var made = pageHtml.page({ title: 'T', html: html, handle: 'walker', publishedAt: 0, updatedAt: 0 });
+  assert.ok(made.includes('<input type="checkbox" id="sn-1" class="margin-toggle" aria-label="Note 1"/>'), made);
+  assert.ok(made.includes('<input type="checkbox" id="mn-2" class="margin-toggle" aria-label="Margin note"/>'));
+  assert.ok(made.includes('<input type="checkbox" id="sn-3" class="margin-toggle" aria-label="Note 2"/>'), 'the second numbered note is Note 2, as its number reads');
+  assert.ok(made.includes('<input type="checkbox" class="other"/>'), 'only a note\'s toggle is named, and only by the server');
+});
+
+test('HO-04: below 760 px a note\'s checkbox is hidden from sight, not from the keyboard, and its number is a 24 px target that shows focus', function () {
+  var narrow = pageHtml.STYLE.slice(pageHtml.STYLE.indexOf('@media (max-width:760px)'));
+  assert.match(narrow, /input\.margin-toggle\{display:inline;position:absolute;opacity:0/);
+  assert.match(narrow, /label\.margin-toggle[^{]*\{display:inline-block;min-width:24px;min-height:24px/);
+  assert.match(narrow, /label\.margin-toggle:has\(\+input\.margin-toggle:focus-visible\)\{outline:2px solid/);
+});
