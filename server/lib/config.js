@@ -6,6 +6,7 @@ var path = require('node:path');
 var parseKeys = require('./encryption.js').parseKeys;
 
 var DEFAULT_PAGE = path.resolve(__dirname, '..', '..', 'write_on.html');
+var DEFAULT_DRAWING = path.resolve(__dirname, '..', '..', 'drawing');
 var DEFAULT_DATA = path.resolve(__dirname, '..', 'data');
 var PROVIDERS = ['passkey', 'oidc'];
 var LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
@@ -160,6 +161,8 @@ function loadConfig(env) {
     origin: origin,
     rpId: URL.canParse(origin) ? new URL(origin).hostname : '',
     page: env.WRITE_ON_PAGE || DEFAULT_PAGE,
+    // The drawing bundle's folder (docs/adr/0043, drawing-files.js); absent, drawings can't be edited here.
+    drawing: path.resolve(env.WRITE_ON_DRAWING || DEFAULT_DRAWING),
     dataDir: parseDataDir(env.WRITE_ON_DATA_DIR, production, problems),
     authProvider: provider.name,
     oidc: provider.oidc,

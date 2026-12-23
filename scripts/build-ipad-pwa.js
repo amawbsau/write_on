@@ -6,26 +6,32 @@ var crypto = require('crypto');
 var execFileSync = require('child_process').execFileSync;
 var icons = require('./generate-icons.js');
 var singleBuilder = require('./build-single-html.js');
+var drawingBuilder = require('./build-drawing.js');
 
 /**
  * The offline cache's name, from the page it holds: a new build is a new cache, so an installed
  * home-screen app replaces the old one on its next launch (the worker serves from the cache first).
  */
-function cacheName(pageHtml) {
-  return 'write-on-ipad-' + crypto.createHash('sha256').update(pageHtml).digest('hex').slice(0, 12);
+function cacheName(pageHtml, drawingSha) {
+  return 'write-on-ipad-' + crypto.createHash('sha256').update(pageHtml).update(drawingSha || '').digest('hex').slice(0, 12);
 }
 
-function buildServiceWorkerSource(pageHtml) {
+/**
+ * The offline worker. `drawingSha` is the drawing bundle's (docs/adr/0043): the bundle is cached
+ * with the page at install, so a drawing opens offline, and a new bundle is a new cache.
+ */
+function buildServiceWorkerSource(pageHtml, drawingSha) {
   return [
     "/* Write_On Offline Service Worker for iPadOS PWA */",
-    "var CACHE_NAME = '" + cacheName(pageHtml || '') + "';",
+    "var CACHE_NAME = '" + cacheName(pageHtml || '', drawingSha) + "';",
     "var ASSETS = [",
     "  './',",
     "  './index.html',",
     "  './manifest.webmanifest',",
     "  './icons/apple-touch-icon.png',",
     "  './icons/icon-192.png',",
-    "  './icons/icon-512.png'",
+    "  './icons/icon-512.png'" + (drawingSha ? ',' : ''),
+  ].concat(drawingSha ? ["  './drawing/write-on-drawing.js'"] : [], [
     "];",
     "",
     "self.addEventListener('install', function (event) {",
@@ -72,7 +78,7 @@ function buildServiceWorkerSource(pageHtml) {
     "  );",
     "});",
     ""
-  ].join('\n');
+  ]).join('\n');
 }
 
 function buildReadmeContent() {
@@ -165,7 +171,10 @@ function writePwaFiles(outDir) {
     ]
   };
   fs.writeFileSync(path.join(outDir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-  fs.writeFileSync(path.join(outDir, 'sw.js'), buildServiceWorkerSource(pwaHtml), 'utf8');
+  // The drawing bundle beside the page, from the committed drawing/ (docs/adr/0043).
+  drawingBuilder.copyDrawing(path.join(outDir, 'drawing'));
+  var drawingSha = JSON.parse(fs.readFileSync(path.join(drawingBuilder.OUT_DIR, 'manifest.json'), 'utf8')).sha256;
+  fs.writeFileSync(path.join(outDir, 'sw.js'), buildServiceWorkerSource(pwaHtml, drawingSha), 'utf8');
   fs.writeFileSync(path.join(outDir, 'README-iPad.md'), buildReadmeContent(), 'utf8');
 }
 

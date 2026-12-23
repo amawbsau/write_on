@@ -1,0 +1,496 @@
+{
+  "bundle": "write-on-drawing.js",
+  "bytes": 2006585,
+  "sha256": "b30a4d82506651a367a1ede02ce4f3664f8f6a78b133299d565f5a624dc6f8e3",
+  "inputs": "5edbc4eabf1a263b74613c9857159ae1bc3187c5c22a1b0d57fd4e3f1cc283dd",
+  "engine": {
+    "name": "@excalidraw/excalidraw",
+    "version": "0.18.1"
+  },
+  "react": "19.3.1",
+  "esbuild": "0.28.2",
+  "fonts": {
+    "Assistant": {
+      "licence": "SIL OFL 1.1",
+      "copyright": "Copyright 2020 The Assistant Project Authors (https://github.com/hafontia/Assistant)",
+      "source": "the font's own licence record; google/fonts ofl/assistant/OFL.txt"
+    },
+    "Cascadia": {
+      "licence": "SIL OFL 1.1",
+      "copyright": "Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code",
+      "source": "microsoft/cascadia-code LICENSE"
+    },
+    "ComicShanns": {
+      "licence": "MIT",
+      "copyright": "Copyright (c) 2018 Shannon Miwa and contributors",
+      "source": "the font's own copyright record; shannpersand/comic-shanns LICENSE"
+    },
+    "Lilita": {
+      "licence": "SIL OFL 1.1",
+      "copyright": "Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name Lilita",
+      "source": "google/fonts ofl/lilitaone/OFL.txt"
+    },
+    "Nunito": {
+      "licence": "SIL OFL 1.1",
+      "copyright": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)",
+      "source": "google/fonts ofl/nunito/OFL.txt"
+    },
+    "Virgil": {
+      "licence": "SIL OFL 1.1",
+      "copyright": "Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil",
+      "source": "the font's own licence record; excalidraw/virgil LICENSE.md"
+    }
+  },
+  "fontsLeftOut": {
+    "Excalifont": "its file says \"All rights reserved\" and no licence for it could be established",
+    "Liberation": "the file is Liberation Sans 1.05, older than the OFL release, and says only \"the license agreement under which you accepted\" it",
+    "Xiaolai": "13 MB of CJK glyphs"
+  },
+  "packages": [
+    {
+      "name": "@babel/runtime",
+      "version": "7.29.20",
+      "licence": "MIT"
+    },
+    {
+      "name": "@braintree/sanitize-url",
+      "version": "6.0.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@excalidraw/excalidraw",
+      "version": "0.18.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@excalidraw/laser-pointer",
+      "version": "1.3.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@floating-ui/core",
+      "version": "1.8.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@floating-ui/dom",
+      "version": "1.8.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@floating-ui/react-dom",
+      "version": "2.1.10",
+      "licence": "MIT"
+    },
+    {
+      "name": "@floating-ui/utils",
+      "version": "0.2.13",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/primitive",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/primitive",
+      "version": "1.1.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-arrow",
+      "version": "1.1.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-collection",
+      "version": "1.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-compose-refs",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-compose-refs",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-compose-refs",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-compose-refs",
+      "version": "1.1.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-context",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-context",
+      "version": "1.1.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-direction",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-dismissable-layer",
+      "version": "1.1.5",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-focus-guards",
+      "version": "1.1.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-focus-scope",
+      "version": "1.1.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-id",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-id",
+      "version": "1.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-popover",
+      "version": "1.1.6",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-popper",
+      "version": "1.2.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-portal",
+      "version": "1.1.4",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-presence",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-presence",
+      "version": "1.1.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-primitive",
+      "version": "1.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-primitive",
+      "version": "2.0.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-roving-focus",
+      "version": "1.0.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-slot",
+      "version": "1.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-slot",
+      "version": "1.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-slot",
+      "version": "1.1.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-tabs",
+      "version": "1.0.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-callback-ref",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-callback-ref",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-callback-ref",
+      "version": "1.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-controllable-state",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-controllable-state",
+      "version": "1.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-escape-keydown",
+      "version": "1.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-layout-effect",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-layout-effect",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-layout-effect",
+      "version": "1.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "@radix-ui/react-use-size",
+      "version": "1.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "aria-hidden",
+      "version": "1.2.6",
+      "licence": "MIT"
+    },
+    {
+      "name": "browser-fs-access",
+      "version": "0.29.1",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "canvas-roundrect-polyfill",
+      "version": "0.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "clsx",
+      "version": "1.1.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "crc-32",
+      "version": "0.3.0",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "detect-node-es",
+      "version": "1.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "es6-promise-pool",
+      "version": "2.5.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "fractional-indexing",
+      "version": "3.2.0",
+      "licence": "CC0-1.0"
+    },
+    {
+      "name": "fuzzy",
+      "version": "0.1.3",
+      "licence": "MIT"
+    },
+    {
+      "name": "get-nonce",
+      "version": "1.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "hachure-fill",
+      "version": "0.5.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "image-blob-reduce",
+      "version": "3.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "jotai",
+      "version": "2.11.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "jotai-scope",
+      "version": "0.7.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "lodash.debounce",
+      "version": "4.0.8",
+      "licence": "MIT"
+    },
+    {
+      "name": "lodash.throttle",
+      "version": "4.1.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "nanoid",
+      "version": "3.3.3",
+      "licence": "MIT"
+    },
+    {
+      "name": "open-color",
+      "version": "1.9.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "pako",
+      "version": "2.0.3",
+      "licence": "(MIT AND Zlib)"
+    },
+    {
+      "name": "path-data-parser",
+      "version": "0.1.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "perfect-freehand",
+      "version": "1.2.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "pica",
+      "version": "7.1.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "png-chunk-text",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "png-chunks-encode",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "png-chunks-extract",
+      "version": "1.0.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "points-on-curve",
+      "version": "0.2.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "points-on-curve",
+      "version": "0.2.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "points-on-curve",
+      "version": "1.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "points-on-path",
+      "version": "0.2.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-remove-scroll",
+      "version": "2.7.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-remove-scroll-bar",
+      "version": "2.3.9",
+      "licence": "MIT"
+    },
+    {
+      "name": "react-style-singleton",
+      "version": "2.2.3",
+      "licence": "MIT"
+    },
+    {
+      "name": "roughjs",
+      "version": "4.6.4",
+      "licence": "MIT"
+    },
+    {
+      "name": "scheduler",
+      "version": "0.28.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "sliced",
+      "version": "1.0.1",
+      "licence": "MIT"
+    },
+    {
+      "name": "tslib",
+      "version": "2.9.1",
+      "licence": "0BSD"
+    },
+    {
+      "name": "tunnel-rat",
+      "version": "0.1.2",
+      "licence": "MIT"
+    },
+    {
+      "name": "use-callback-ref",
+      "version": "1.3.3",
+      "licence": "MIT"
+    },
+    {
+      "name": "use-sidecar",
+      "version": "1.1.3",
+      "licence": "MIT"
+    },
+    {
+      "name": "use-sync-external-store",
+      "version": "1.7.0",
+      "licence": "MIT"
+    },
+    {
+      "name": "zustand",
+      "version": "4.5.7",
+      "licence": "MIT"
+    }
+  ]
+}

@@ -43,6 +43,30 @@ test('start serves the page it was given and reports where it listens', async fu
   }
 });
 
+test('start serves the drawing bundle beside the page under the same headers, and says whether it has one', async function () {
+  var dir = tempDir();
+  var code = 'window.WriteOnDrawing={};';
+  fs.writeFileSync(path.join(dir, 'write-on-drawing.js'), code);
+  fs.writeFileSync(path.join(dir, 'THIRD-PARTY-LICENSES.txt'), 'MIT');
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ sha256: require('node:crypto').createHash('sha256').update(code).digest('hex') }));
+  async function listening(drawing) {
+    var lines = [];
+    var running = await start(
+      { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: tempPage('x'), WRITE_ON_DATA_DIR: tempDir(), WRITE_ON_DRAWING: drawing },
+      { log: { info: function (msg, f) { lines.push(Object.assign({ msg: msg }, f)); }, error: function () {} } }
+    );
+    var res = await fetch(running.url + '/drawing/write-on-drawing.js');
+    var seen = { line: lines[0].drawing, status: res.status, type: res.headers.get('content-type'), csp: res.headers.get('content-security-policy'), body: await res.text() };
+    await running.close();
+    return seen;
+  }
+  var withBundle = await listening(dir);
+  assert.deepEqual([withBundle.line, withBundle.status, withBundle.type, withBundle.body], ['on', 200, 'text/javascript; charset=utf-8', code]);
+  assert.match(withBundle.csp, /script-src 'self' 'unsafe-inline'/);
+  var without = await listening(path.join(dir, 'absent'));
+  assert.deepEqual([without.line, without.status], ['off', 404]);
+});
+
 test('start refuses bad settings before it listens', async function () {
   await assert.rejects(start({ PORT: 'x' }, { log: { info: function () {}, error: function () {} } }), /PORT must be/);
 });
