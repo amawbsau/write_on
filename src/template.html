@@ -1722,9 +1722,8 @@
               <button id="pagePreviewDeskBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="true">A desk</button>
               <button id="pagePreviewPhoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="false">A phone</button>
             </div>
-            <div class="wo-page-preview-stage">
-              <iframe id="pagePreviewFrame" class="wo-page-preview-frame" sandbox="" title="This draft as its page" referrerpolicy="no-referrer"></iframe>
-            </div>
+            <!-- The frame is made when a preview opens and taken out when it closes, so no other page of the app holds a frame -->
+            <div id="pagePreviewStage" class="wo-page-preview-stage"></div>
           </section>
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>

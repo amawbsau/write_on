@@ -207,8 +207,7 @@ test('HE-04: Preview shows the draft as its page, in a frame that can run nothin
     await openPage(ctx);
     assert.equal(hidden(ctx, 'pagePreview'), true);
     assert.equal($(ctx, 'pagePreviewBtn').textContent, 'Preview');
-    assert.equal($(ctx, 'pagePreviewFrame').getAttribute('sandbox'), '', 'no script, no forms, no way out of the frame');
-    assert.ok($(ctx, 'pagePreviewFrame').getAttribute('title'));
+    assert.equal(ctx.doc.querySelector('iframe'), null, 'no frame in the page until a preview is asked for');
     var before = server.calls.length;
 
     await press(ctx, 'pagePreviewBtn');
@@ -220,6 +219,8 @@ test('HE-04: Preview shows the draft as its page, in a frame that can run nothin
     assert.equal($(ctx, 'pubPanelPage').classList.contains('is-previewing'), true);
     assert.equal(hidden(ctx, 'pagePreviewBtn'), true);
     assert.equal(ctx.doc.activeElement, $(ctx, 'pagePreviewHeading'));
+    assert.equal($(ctx, 'pagePreviewFrame').getAttribute('sandbox'), '', 'no script, no forms, no way out of the frame');
+    assert.ok($(ctx, 'pagePreviewFrame').getAttribute('title'));
     var html = $(ctx, 'pagePreviewFrame').getAttribute('srcdoc');
     assert.match(html, /^<!DOCTYPE html>/);
     assert.match(html, /<header class="wo-page-head"><span>Hazel Marsh · /);
@@ -240,7 +241,7 @@ test('HE-04: Preview shows the draft as its page, in a frame that can run nothin
     $(ctx, 'pagePreviewCloseBtn').click();
     assert.equal(hidden(ctx, 'pagePreview'), true);
     assert.equal($(ctx, 'pubPanelPage').classList.contains('is-previewing'), false);
-    assert.equal($(ctx, 'pagePreviewFrame').hasAttribute('srcdoc'), false, 'the frame is emptied');
+    assert.equal(ctx.doc.querySelector('iframe'), null, 'the frame leaves the page');
     assert.equal(ctx.doc.activeElement, $(ctx, 'pagePreviewBtn'));
 
     await press(ctx, 'pagePreviewBtn');

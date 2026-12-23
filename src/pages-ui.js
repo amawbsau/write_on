@@ -69,11 +69,25 @@
       return ties.say(Pages.nameSetLine(res.name, kept.handle));
     }
 
-    function showPreview(on) {
+    /** The frame a preview is shown in: no script, no forms, an origin of its own; made for each preview. */
+    function previewFrame(html) {
+      var frame = document.createElement('iframe');
+      frame.id = 'pagePreviewFrame';
+      frame.className = 'wo-page-preview-frame';
+      frame.setAttribute('sandbox', '');
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      frame.title = 'This draft as its page';
+      frame.setAttribute('srcdoc', html);
+      return frame;
+    }
+
+    /** The preview shown with `html` as its page, or put away (null): the frame leaves the document with it. */
+    function showPreview(html) {
+      var on = html !== null;
       el('pubPanelPage').classList.toggle('is-previewing', on);
       el('pagePreview').classList.toggle('wo-hidden', !on);
       el('pagePreviewBtn').classList.toggle('wo-hidden', on);
-      if (!on) el('pagePreviewFrame').removeAttribute('srcdoc');
+      el('pagePreviewStage').replaceChildren.apply(el('pagePreviewStage'), on ? [previewFrame(html)] : []);
     }
 
     /**
@@ -85,8 +99,7 @@
       var frame = await Pages.frame(api(), ties.draftId(doc));
       if (!frame.ok) return app.accountUi.serverFailed(frame, ties.failed);
       var shown = await ties.exportDoc(doc);
-      el('pagePreviewFrame').setAttribute('srcdoc', Pages.previewDoc(frame, Notes.article(shown, Core, Publish.renderHtmlRuns)));
-      showPreview(true);
+      showPreview(Pages.previewDoc(frame, Notes.article(shown, Core, Publish.renderHtmlRuns)));
       return el('pagePreviewHeading').focus();
     }
 
@@ -98,7 +111,7 @@
     }
 
     function closePreview() {
-      showPreview(false);
+      showPreview(null);
       el('pagePreviewBtn').focus();
     }
 
@@ -124,7 +137,7 @@
       behind: behind,
       published: published,
       /** As Publish opens: on its settings, with no preview left from before. */
-      opened: function () { showPreview(false); }
+      opened: function () { showPreview(null); }
     };
   }
 
