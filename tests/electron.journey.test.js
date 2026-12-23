@@ -1300,7 +1300,7 @@ test('the save status\'s popout says where the file is; Show in folder shows tha
   var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
   var s = await launch();
   try {
-    await s.win.click('#tourSkipBtn'); // a fresh profile's tour sits over the nib's popout
+    await endFirstRunTour(s.win); // a fresh profile's tour sits over the nib's popout
     await s.app.evaluate(function (electron) {
       global.woShown = [];
       electron.shell.showItemInFolder = function (p) { global.woShown.push(p); };
