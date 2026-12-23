@@ -328,6 +328,176 @@ test('a draft with citations and its references is stored and read back', async 
   assert.equal(ctx.Core.storedDraft(stored).meta.references, BIB);
 });
 
+test('a citation in a note belongs to the note: clicking it opens the note, and Citation… after it adds a new one', async function () {
+  var ctx = await open('# T\n\nWords^[see @doe2019] here.\n' + SECTION);
+  var inNote = editable(ctx, 1).querySelector('.wo-note .wo-cite');
+  assert.equal(inNote.textContent, 'Doe (2019)');
+  click(ctx, inNote);
+  assert.ok(!shown(ctx, 'citePopover'));
+  assert.ok(shown(ctx, 'notePopover'));
+});
+
+test('an escaped @ is never a citation', async function () {
+  var ctx = await open('# T\n\nAn escaped \\@doe2019 here.\n' + SECTION);
+  assert.equal(chips(ctx, 1).length, 0);
+  assert.equal(editable(ctx, 1).textContent.replace(/\u200B/g, ''), 'An escaped @doe2019 here.');
+});
+
+test('a citation at the very start of a paragraph is removed cleanly', async function () {
+  var ctx = await open('# T\n\n[@doe2019] opens it.\n' + SECTION);
+  click(ctx, chips(ctx, 1)[0]);
+  byId(ctx, 'citeDeleteBtn').click();
+  assert.equal(raw(ctx, 1), 'opens it.');
+});
+
+test('with the caret in the words straight after a citation, Citation… opens it; further on, it adds one', async function () {
+  var ctx = await open('# T\n\nSettled [@doe2019] and more\n' + SECTION);
+  var after = chips(ctx, 1)[0].nextSibling;
+  function caretIn(node, offset) {
+    var r = ctx.doc.createRange();
+    r.setStart(node, offset);
+    r.collapse(true);
+    ctx.win.getSelection().removeAllRanges();
+    ctx.win.getSelection().addRange(r);
+    ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  }
+  caretIn(after, 0);
+  byId(ctx, 'insertCitationBtn').click();
+  assert.equal(byId(ctx, 'citeKey').value, 'doe2019');
+  byId(ctx, 'citeCloseBtn').click();
+  caretIn(after, 4);
+  byId(ctx, 'insertCitationBtn').click();
+  assert.equal(byId(ctx, 'citeKey').value, '');
+  byId(ctx, 'citeCloseBtn').click();
+  caretIn(editable(ctx, 1), 0);
+  byId(ctx, 'insertCitationBtn').click();
+  assert.equal(byId(ctx, 'citeKey').value, '', 'at the start of the paragraph there is none before the caret');
+});
+
+test('with no caret in a paragraph, Citation… goes to the end of the paragraph last written in, or says where to put the caret', async function () {
+  var ctx = await open();
+  ctx.win.getSelection().removeAllRanges();
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  var r = ctx.doc.createRange();
+  r.selectNodeContents(byId(ctx, 'editorContainer'));
+  ctx.win.getSelection().addRange(r);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  ctx.App.getState().activeBlockId = block(ctx, 2).id;
+  byId(ctx, 'insertCitationBtn').click();
+  setValue(ctx, 'citeKey', 'doe2019');
+  byId(ctx, 'citeApplyBtn').click();
+  assert.equal(raw(ctx, 2), 'A second paragraph. [@doe2019]');
+
+  caretAtEnd(ctx, editable(ctx, 2));
+  editable(ctx, 2).remove();
+  ctx.App.getState().activeBlockId = 'no such block';
+  byId(ctx, 'insertCitationBtn').click();
+  assert.ok(!shown(ctx, 'citePopover'), 'the caret\'s old place is gone with the page that held it');
+  assert.match(byId(ctx, 'toastContainer').textContent, /Put the caret in a paragraph first/);
+});
+
+test('a paragraph drawn again since the caret was in it: Citation… goes to its end, not to a place that is gone', async function () {
+  var ctx = await open();
+  caretAtEnd(ctx, editable(ctx, 2));
+  var node = editable(ctx, 2).closest('.wo-block');
+  node.replaceWith(node.cloneNode(true));
+  byId(ctx, 'insertCitationBtn').click();
+  setValue(ctx, 'citeKey', 'doe2019');
+  byId(ctx, 'citeApplyBtn').click();
+  assert.equal(raw(ctx, 2), 'A second paragraph. [@doe2019]');
+});
+
+test('a table takes no citation from the menu: it is typed in the cell', async function () {
+  var ctx = await open('| Claim | Source |\n|---|---|\n| Big | x |\n' + SECTION);
+  ctx.App.getState().activeBlockId = block(ctx, 0).id;
+  byId(ctx, 'insertCitationBtn').click();
+  assert.ok(!shown(ctx, 'citePopover'));
+  assert.match(byId(ctx, 'toastContainer').textContent, /Put the caret in a paragraph first/);
+});
+
+test('Apply and Remove do nothing once the citation they were opened on has gone', async function () {
+  var ctx = await open();
+  byId(ctx, 'citeApplyBtn').click();
+  byId(ctx, 'citeDeleteBtn').click();
+  var before = raw(ctx, 1);
+  click(ctx, chips(ctx, 1)[0]);
+  setValue(ctx, 'citeLocator', 'p. 99');
+  ctx.App.switchDraft(ctx.App.getDoc().id);
+  await wait(20);
+  byId(ctx, 'citeApplyBtn').click();
+  assert.equal(raw(ctx, 1), before, 'the page was drawn again: that citation is another node now');
+
+  caretAtEnd(ctx, editable(ctx, 2));
+  byId(ctx, 'insertCitationBtn').click();
+  setValue(ctx, 'citeKey', 'doe2019');
+  byId(ctx, 'citeDeleteBtn').click();
+  assert.equal(raw(ctx, 2), 'A second paragraph.', 'Remove on a citation not yet made');
+  byId(ctx, 'insertCitationBtn').click();
+  setValue(ctx, 'citeKey', 'doe2019');
+  var other = ctx.Core.parseWorkingMarkdown('# Other\n\nElsewhere.\n', { title: 'Other' });
+  ctx.App.getState().docs.unshift(other);
+  ctx.App.switchDraft(other.id);
+  await wait(20);
+  byId(ctx, 'citeApplyBtn').click();
+  assert.equal(raw(ctx, 1), 'Elsewhere.');
+});
+
+test('keys in the popover: only Enter acts, and Enter with nothing found changes nothing', async function () {
+  var ctx = await open();
+  caretAtEnd(ctx, editable(ctx, 2));
+  byId(ctx, 'insertCitationBtn').click();
+  setValue(ctx, 'citeSearch', 'zebra');
+  byId(ctx, 'citeSearch').dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(byId(ctx, 'citeKey').value, '');
+  var typed = new ctx.win.KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+  byId(ctx, 'citeKey').dispatchEvent(typed);
+  assert.equal(typed.defaultPrevented, false);
+  assert.ok(shown(ctx, 'citePopover'));
+});
+
+test('more references than the list shows: the first eight, and a line saying so', async function () {
+  var many = Array.from({ length: 10 }, function (_, i) { return '@book{k' + i + ', author = {Author' + i + ', A}, title = {Work ' + i + '}, year = 200' + i + '}'; }).join('\n');
+  var ctx = await open('# T\n\nWords.\n\n<!-- references -->\n\n' + many + '\n');
+  caretAtEnd(ctx, editable(ctx, 1));
+  byId(ctx, 'insertCitationBtn').click();
+  assert.equal(results(ctx).length, 8);
+  assert.equal(byId(ctx, 'citeResultsNote').textContent, 'The first 8 of 10. Type more to narrow them.');
+});
+
+test('a popover taller than the room under its citation is moved up into the window', async function () {
+  var ctx = await open();
+  ctx.win.innerHeight = 0;
+  click(ctx, chips(ctx, 1)[0]);
+  assert.equal(byId(ctx, 'citePopover').style.top, '8px');
+});
+
+test('leaving a paragraph with an @ that is no citation draws nothing again; a file box emptied adds nothing', async function () {
+  var ctx = await open('# T\n\nMail me@example.com or see `[@doe2019]`.\n' + SECTION);
+  var box = editable(ctx, 1);
+  var first = box.firstChild;
+  box.dispatchEvent(new ctx.win.FocusEvent('focusout', { bubbles: true }));
+  assert.equal(box.firstChild, first);
+  byId(ctx, 'editorContainer').dispatchEvent(new ctx.win.FocusEvent('focusout', { bubbles: true }));
+  byId(ctx, 'menuReferences').click();
+  var input = byId(ctx, 'referencesFileInput');
+  Object.defineProperty(input, 'files', { value: [], configurable: true });
+  input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  await wait(20);
+  assert.equal(byId(ctx, 'referencesInput').value, BIB);
+});
+
+test('a .bib file into an empty box is its entries alone', async function () {
+  var ctx = await open('# T\n\nWords.\n');
+  byId(ctx, 'menuReferences').click();
+  var input = byId(ctx, 'referencesFileInput');
+  var file = new ctx.win.File(['@misc{filed2001, title = {From a file}}\r\n'], 'more.bib', { type: 'text/plain' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  byId(ctx, 'referencesOpenBtn').click();
+  input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  await wait(30);
+  assert.equal(byId(ctx, 'referencesInput').value, '@misc{filed2001, title = {From a file}}');
+});
+
 /* LaTeX: references.bib beside the .tex, and the server's PDF from the .tex alone ---------------- */
 
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;

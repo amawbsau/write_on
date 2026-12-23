@@ -5935,7 +5935,11 @@ body.wo-drawing-open #appRoot {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.wo-cite-popover { width: min(24rem, calc(100vw - 1.5rem)); }
+.wo-cite-popover {
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
 .wo-cite-reference {
   margin: 0 0 0.5rem;
   min-height: 1.3em;
@@ -11848,7 +11852,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <h2 id="referencesHeading">References</h2>
             <span id="referencesStatus" class="wo-setting-status" aria-live="polite"></span>
           </div>
-          <button id="closeReferencesBtn" class="wo-icon-btn" type="button" aria-label="Close References without saving">×</button>
+          <button id="closeReferencesBtn" class="wo-icon-btn" type="button" aria-label="Close the references without saving">×</button>
         </div>
         <div class="wo-modal-body">
           <p class="wo-references-hint">This draft's sources, as BibTeX. Paste them here or open a .bib file. They are kept with the draft and written into its .md file.</p>
@@ -47631,6 +47635,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   // What a paragraph keeps whole: a citation inside one of these is part of it, not a piece of its own.
   var INSIDE = '.wo-alt, .wo-ghost, .wo-note';
   var NOT_TYPED = '.wo-cite, .wo-alt, .wo-ghost, .wo-note, .wo-math, code, a';
+  // What a removed citation's chip carries until its paragraph is written back, and it with the space before it.
+  var GONE = '\uE000';
+  var GONE_PATTERN = /^\uE000 ?| ?\uE000/;
+  var NO_CITATIONS = { table: true, hr: true, code: true };
 
   function install(app) {
     var el = app.el;
@@ -47688,23 +47696,23 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
     }
 
+    /** The id of the block a paragraph's node is in. */
     function blockIdOf(node) {
-      var block = node && node.closest ? node.closest('.wo-block') : null;
-      return block ? block.getAttribute('data-block-id') : null;
+      return node.closest('.wo-block').getAttribute('data-block-id');
     }
 
     /** The citation a chip holds, read from the syntax it carries. */
     function citeOf(node) {
-      var raw = decodeURIComponent(node.getAttribute('data-cite') || '');
-      return Citations.split(raw, function () { return true; }).filter(function (s) { return s.kind === 'cite'; })[0] || null;
+      return Citations.split(decodeURIComponent(node.getAttribute('data-cite')), function () { return true; })[0];
     }
 
-    /** The paragraph's words written back to the draft from the page, as typing writes them, and drawn again. */
+    /**
+     * The paragraph's words written back to the draft from the page, as typing writes them, and
+     * drawn again. A chip whose syntax is GONE is taken out, with one space before it.
+     */
     function store(blockId) {
       var block = app.findBlock(app.activeDoc(), blockId);
-      var box = editableOf(blockId);
-      if (!block || !box) return;
-      block.variants[block.activeVariant] = app.serializeEditable(box);
+      block.variants[block.activeVariant] = app.serializeEditable(editableOf(blockId)).replace(GONE_PATTERN, '');
       app.renderSingleBlock(blockId);
       app.saveToStorage();
     }
@@ -47751,8 +47759,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       el('citeResultsNote').textContent = resultsNote(idx, found);
     }
 
-    function rectOf(node) {
-      return node && node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+    /** A popover taller than the room below its citation is moved up until its foot shows (a phone, a citation low on the page). */
+    function keepInWindow(node) {
+      var top = parseFloat(node.style.top);
+      var room = root.innerHeight - node.offsetHeight - 8;
+      if (top > room) node.style.top = Math.max(8, room) + 'px';
     }
 
     function show(at, key, locator, focusId) {
@@ -47764,7 +47775,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       showReference();
       showResults();
       el('citePopover').classList.remove('wo-hidden');
-      app.positionFloatingElement(el('citePopover'), rectOf(at), false);
+      app.positionFloatingElement(el('citePopover'), at.getBoundingClientRect(), false);
+      keepInWindow(el('citePopover'));
       el(focusId).focus();
     }
 
@@ -47773,55 +47785,54 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       target = null;
     }
 
-    /** The popover on a citation of the page; `piece` is the key clicked, else its first. */
-    function openChip(node, piece) {
-      var cite = citeOf(node);
-      if (!cite) return;
-      var item = piece ? Number(piece.getAttribute('data-cite-item')) : 0;
-      var it = cite.items[item] || cite.items[0];
-      target = { blockId: blockIdOf(node), chip: node, item: cite.items.indexOf(it) };
+    /** The popover on a citation of the page, at its key number `item`. */
+    function openChip(node, item) {
+      var it = citeOf(node).items[item];
+      target = { blockId: blockIdOf(node), chip: node, item: item };
       show(node, it.key, it.locator, 'citeKey');
+    }
+
+    function isChip(node) {
+      return Boolean(node) && node.nodeType === 1 && node.classList.contains('wo-cite') && !node.closest(INSIDE);
     }
 
     /** The citation just before the caret, which Citation… then opens: how one is reached without a mouse. */
     function chipBefore(range) {
-      if (!range || !range.collapsed) return null;
       var node = range.startContainer;
-      var before = node.nodeType === 3 ? (range.startOffset === 0 || !node.nodeValue.slice(0, range.startOffset).replace(/\u200B/g, '') ? node.previousSibling : null)
-        : node.childNodes[range.startOffset - 1];
-      return before && before.classList && before.classList.contains('wo-cite') ? before : null;
+      var inWords = node.nodeType === 3;
+      if (inWords && node.nodeValue.slice(0, range.startOffset).replace(/\u200B/g, '')) return null;
+      var before = inWords ? node.previousSibling : node.childNodes[range.startOffset - 1];
+      return isChip(before) ? before : null;
     }
 
+    /** Where the caret last was, while that place is still in its paragraph on the page (a paragraph drawn again is new nodes). */
     function caretHere() {
-      if (!caret || !caret.range.startContainer.isConnected) return null;
-      var box = editableOf(caret.blockId);
+      var box = caret ? editableOf(caret.blockId) : null;
       return box && box.contains(caret.range.startContainer) ? caret : null;
     }
 
-    /** Citation…: the citation before the caret to change, or a new one where the caret is (else at the end of its paragraph). */
+    function openNew(block, range) {
+      if (!block || NO_CITATIONS[block.type]) return app.showToast('Put the caret in a paragraph first, where the citation should go.');
+      target = { blockId: block.id, range: range };
+      return show(editableOf(block.id), '', '', 'citeSearch');
+    }
+
+    /** Citation…: the citation before the caret to change, or a new one where the caret is (else at the end of the caret's paragraph). */
     function insert() {
       var here = caretHere();
-      var before = here ? chipBefore(here.range) : null;
-      if (before && !before.closest(INSIDE)) return openChip(before, null);
-      var blockId = here ? here.blockId : app.state.activeBlockId;
-      var block = app.findBlock(app.activeDoc(), blockId);
-      if (!block || block.type === 'table' || block.type === 'hr' || block.type === 'code') {
-        return app.showToast('Put the caret in a paragraph first, where the citation should go.');
-      }
-      target = { blockId: block.id, range: here ? here.range : null };
-      return show(editableOf(block.id), '', '', 'citeSearch');
+      if (!here) return openNew(app.findBlock(app.activeDoc(), app.state.activeBlockId), null);
+      var before = chipBefore(here.range);
+      return before ? openChip(before, 0) : openNew(app.findBlock(app.activeDoc(), here.blockId), here.range);
     }
 
     /** A new citation's place in its paragraph: the words before the caret and after it. */
     function placeOf(block, range) {
-      var box = editableOf(block.id);
-      if (box && range && box.contains(range.startContainer)) return app.splitEditable(box, range);
+      if (range) return app.splitEditable(editableOf(block.id), range);
       return { beforeMd: Core.shownVariant(block), selectedMd: '', afterMd: '' };
     }
 
     function addNew(cite) {
       var block = app.findBlock(app.activeDoc(), target.blockId);
-      if (!block) return;
       var parts = placeOf(block, target.range);
       var lead = (parts.beforeMd + parts.selectedMd).replace(/\s+$/, '');
       var tail = parts.afterMd.replace(/^\s+/, '');
@@ -47843,9 +47854,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       store(target.blockId);
     }
 
+    /** Whether what the popover was opened on is still there: its paragraph in this draft, its citation on the page. */
+    function live() {
+      if (!target || !app.findBlock(app.activeDoc(), target.blockId)) return false;
+      var box = editableOf(target.blockId);
+      return box.contains(target.chip || (target.range ? target.range.startContainer : box));
+    }
+
     function apply() {
       var made = Citations.make(el('citeKey').value, el('citeLocator').value);
-      if (!target) return;
+      if (!live()) return close();
       if (!made) return say('A citation needs a key.');
       app.pushUndoSnapshot();
       if (target.chip) rewrite(changed(citeOf(target.chip), target.item, made));
@@ -47855,29 +47873,24 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** Remove: the one key of several, or the citation with the space before it. */
     function remove() {
-      if (!target || !target.chip) return;
+      if (!live() || !target.chip) return close();
       var cite = citeOf(target.chip);
       app.pushUndoSnapshot();
-      if (cite.items.length > 1) {
-        cite.items.splice(target.item, 1);
-        rewrite(cite);
-      } else {
-        var prev = target.chip.previousSibling;
-        if (prev && prev.nodeType === 3) prev.nodeValue = prev.nodeValue.replace(/ (\u200B*)$/, '$1');
-        target.chip.remove();
-        store(target.blockId);
-      }
-      close();
+      cite.items.splice(target.item, 1);
+      target.chip.setAttribute('data-cite', cite.items.length ? encodeURIComponent(Citations.write(cite)) : GONE);
+      store(target.blockId);
+      return close();
     }
 
     /* A paragraph's own citations --------------------------------------------------------------- */
 
     function onPageClick(ev) {
-      var node = ev.target && ev.target.closest ? ev.target.closest('.wo-cite') : null;
-      if (!node || node.closest(INSIDE) || !node.closest('.wo-editable')) return;
+      var node = ev.target.closest('.wo-editable .wo-cite');
+      if (!isChip(node)) return;
       ev.stopPropagation();
       ev.preventDefault();
-      openChip(node, ev.target.closest('.wo-cite-item'));
+      var piece = ev.target.closest('.wo-cite-item');
+      openChip(node, piece ? Number(piece.getAttribute('data-cite-item')) : 0);
     }
 
     /** Whether the paragraph holds a citation typed as text, not yet drawn. */
@@ -47890,17 +47903,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** The caret leaves a paragraph: a citation typed there is drawn as (Author, year). */
     function onLeave(ev) {
-      var box = ev.target && ev.target.classList && ev.target.classList.contains('wo-editable') ? ev.target : null;
-      var blockId = box ? blockIdOf(box) : null;
-      if (blockId && hasTyped(box)) app.renderSingleBlock(blockId);
+      var box = ev.target;
+      if (box.classList.contains('wo-editable') && hasTyped(box)) app.renderSingleBlock(blockIdOf(box));
     }
 
+    /** The caret's place is kept while it is in a paragraph, so Citation… knows it after a menu or the palette took the focus. */
     function onSelection() {
-      var sel = root.getSelection ? root.getSelection() : null;
-      var range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-      var start = range ? (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement) : null;
-      var box = start && start.closest ? start.closest('#editorContainer .wo-editable') : null;
-      if (box) caret = { blockId: blockIdOf(box), range: range.cloneRange() };
+      var sel = root.getSelection();
+      var start = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+      if (!start || !el('editorContainer').contains(start)) return;
+      var box = (start.nodeType === 3 ? start.parentElement : start).closest('.wo-editable');
+      if (box) caret = { blockId: blockIdOf(box), range: sel.getRangeAt(0).cloneRange() };
     }
 
     /* References… -------------------------------------------------------------------------------- */
@@ -47921,7 +47934,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
 
     function openReferences(trigger) {
-      if (!app.activeDoc()) return;
       close();
       app.modal.closePopovers();
       el('referencesInput').value = app.activeMeta().references || '';
@@ -47944,7 +47956,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var reader = new FileReader();
       reader.onload = function () {
         var had = el('referencesInput').value.trim();
-        el('referencesInput').value = (had ? had + '\n\n' : '') + String(reader.result || '').replace(/\r\n/g, '\n').trim();
+        el('referencesInput').value = (had ? had + '\n\n' : '') + String(reader.result).replace(/\r\n/g, '\n').trim();
         showStatus();
       };
       reader.readAsText(file);
