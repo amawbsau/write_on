@@ -236,7 +236,10 @@ var CSS = [
   '.wo-index time{display:block;margin-top:.2rem;font-size:.85rem;color:var(--soft)}',
   '.wo-index li p{margin:.4rem 0 0}',
   '@media (max-width:760px){.wo-page-head,article,.wo-page-foot,.wo-index{width:90%}article>*:not(.fullwidth),.wo-index>*{max-width:100%}',
-  'label.margin-toggle:not(.sidenote-number){display:inline;cursor:pointer}',
+  // A note's toggle is a real control here (HO-04): its checkbox out of sight but in the tab order, its number a 24 px target that shows focus.
+  'label.margin-toggle,label.margin-toggle:not(.sidenote-number){display:inline-block;min-width:24px;min-height:24px;text-align:center;cursor:pointer}',
+  'input.margin-toggle{display:inline;position:absolute;opacity:0;width:1px;height:1px;margin:0}',
+  'label.margin-toggle:has(+input.margin-toggle:focus-visible){outline:2px solid var(--link);outline-offset:1px;border-radius:3px}',
   '.sidenote,.marginnote{display:none}',
   '.margin-toggle:checked+.sidenote,.margin-toggle:checked+.marginnote{display:block;float:left;clear:both;width:95%;margin:1rem 2.5%}}'
 ].join('\n');
@@ -332,13 +335,28 @@ function bylineOf(handle, index, home) {
   return index ? '<a href="' + escapeAttr(href) + '">' + name + '</a>' : name;
 }
 
+// A note's toggle as sanitise() keeps the renderer's (src/notes.js): a side note's id starts sn-, a margin note's mn-.
+var NOTE_TOGGLE = /<input type="checkbox" id="(sn|mn)-[A-Za-z0-9-]*" class="margin-toggle"\/>/g;
+
+/**
+ * Each note's toggle with a name (HO-04): "Note 1" as its number reads, in the page's order; "Margin note" for
+ * one without a number. Written as the page is served, so pages published before have it too.
+ */
+function namedNotes(html) {
+  var n = 0;
+  return html.replace(NOTE_TOGGLE, function (tag, kind) {
+    var name = kind === 'sn' ? 'Note ' + (n += 1) : 'Margin note';
+    return tag.slice(0, -2) + ' aria-label="' + name + '"/>';
+  });
+}
+
 /**
  * The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt,
  * updatedAt, hideFromSearch, index, typeface }, and on a writer's subdomain home ('') and canonical (its address).
  */
 function page(p) {
   return shell({ typeface: p.typeface, title: p.title, noindex: p.hideFromSearch, head: canonicalOf(p.canonical),
-    byline: bylineOf(p.handle, p.index, p.home) + ' · ' + when(p), body: '<article>\n' + p.html + '\n</article>' });
+    byline: bylineOf(p.handle, p.index, p.home) + ' · ' + when(p), body: '<article>\n' + namedNotes(p.html) + '\n</article>' });
 }
 
 module.exports = { sanitise: sanitise, canonicalOf: canonicalOf, page: page, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };

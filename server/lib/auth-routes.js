@@ -14,7 +14,7 @@
 //   POST /api/auth/signout                                      -> session ended
 //   POST /api/auth/passkeys/begin     (signed in)               -> { ceremony, options }
 //   POST /api/auth/passkeys/finish    (signed in) { ceremony, response } -> { passkeys }
-//   POST /api/invitations             (admin) { admin }         -> { url, admin, expiresAt }
+//   POST /api/invitations             (admin) { admin }         -> { id, url, admin, expiresAt }
 //
 // A body with any field but its route's is 400: bad_auth for registration, the ceremonies' finish
 // and recovery, bad_invitation for an invitation (stream #186, owner decision Q2).

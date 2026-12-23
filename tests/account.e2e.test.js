@@ -198,12 +198,20 @@ test('signed out, the person signs in with a passkey; signs out; and back in wit
   await appDom.closeApp(ctx.dom);
 });
 
-test('an admin makes an invitation link, copies it, sees the list, and revokes one', async function () {
-  var list = [{ id: 'inv1', admin: false, state: 'pending', expiresAt: Date.now() + 86400000 }, { id: 'inv0', admin: false, state: 'used', usedBy: 'Writer', usedAt: Date.now() }];
+function line(ctx, id) { return byId(ctx, id).textContent; }
+
+// HO-02 and HO-03 (stream #259): each waiting invitation carries its own Copy and Revoke, and what happened is said beside the button.
+test('an admin makes an invitation link, copies it from its row, sees the list, and revokes one', async function () {
+  var today = new Date();
+  var made = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 1).toISOString();
+  var list = [{ id: 'inv1', admin: false, state: 'pending', createdAt: made, expiresAt: Date.now() + 86400000 }, { id: 'inv0', admin: false, state: 'used', usedBy: 'Writer', usedAt: Date.now() }];
   var server = fakeServer(hostedRoutes(OWNER, {
     'GET /api/invitations': function () { return { status: 200, json: { invitations: list } }; },
-    'POST /api/invitations': function (body) { return { status: 201, json: { url: 'http://localhost/#invite=newtoken', admin: body.admin, expiresAt: 1 } }; },
-    'DELETE /api/invitations/invitation?id=inv1': function () { list = list.slice(1); return { status: 200, json: { revoked: true } }; },
+    'POST /api/invitations': function (body) {
+      list = [{ id: 'inv2', admin: body.admin, state: 'pending', createdAt: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 2).toISOString(), expiresAt: Date.now() + 86400000 }].concat(list);
+      return { status: 201, json: { id: 'inv2', url: 'http://localhost/#invite=newtoken', admin: body.admin, expiresAt: 1 } };
+    },
+    'DELETE /api/invitations/invitation?id=inv2': function () { list = list.slice(1); return { status: 200, json: { revoked: true } }; },
     'POST /api/auth/signout': { status: 500, json: { error: 'internal' } }
   }));
   var ctx = open(server);
@@ -215,30 +223,73 @@ test('an admin makes an invitation link, copies it, sees the list, and revokes o
   assert.equal(shown(ctx, 'accountAdmin'), true);
   var rows = byId(ctx, 'accountInvitations').querySelectorAll('li');
   assert.equal(rows.length, 2);
-  assert.match(rows[0].textContent, /Invitation: waiting; expires/);
+  assert.match(rows[0].textContent, /Invitation: made today at 00:01; waiting; expires/);
+  assert.equal(rows[0].querySelector('[data-copy-invite]'), null, 'a link made in another session can\'t be copied: only its maker saw it');
   assert.equal(rows[1].querySelector('[data-revoke]'), null, 'a used invitation stays as the record');
+  assert.equal(ctx.doc.getElementById('accountInviteLink'), null, 'no separate box for the link (HO-03)');
 
   byId(ctx, 'accountInviteAdmin').checked = true;
   byId(ctx, 'accountInviteBtn').click();
   await settle();
   assert.deepEqual(server.calls.filter(function (c) { return c.key === 'POST /api/invitations'; })[0].body, { admin: true });
-  assert.equal(shown(ctx, 'accountInviteLinkRow'), true);
-  assert.equal(byId(ctx, 'accountInviteLink').value, 'http://localhost/#invite=newtoken');
-  assert.match(byId(ctx, 'accountStatus').textContent, /An admin invitation is ready/);
-  byId(ctx, 'accountCopyInviteBtn').click();
+  assert.match(line(ctx, 'accountInviteStatus'), /An admin invitation is ready: copy its link below/);
+  assert.equal(byId(ctx, 'accountInviteStatus').getAttribute('role'), 'status');
+  assert.equal(line(ctx, 'accountStatus'), '', 'not at the top of the tab, a screen away (HO-02)');
+  rows = byId(ctx, 'accountInvitations').querySelectorAll('li');
+  assert.equal(rows.length, 3);
+  assert.match(rows[0].textContent, /Admin invitation: made today at 00:02; waiting/);
+  var copy = rows[0].querySelector('[data-copy-invite="inv2"]');
+  assert.equal(copy.textContent, 'Copy link');
+  assert.equal(copy.getAttribute('aria-label'), 'Copy link: Admin invitation, made today at 00:02; waiting; expires ' + rows[0].textContent.split('expires ')[1].replace(/Copy link.*$/, ''));
+  assert.equal(rows[0].querySelector('[data-revoke]').getAttribute('data-revoke'), 'inv2', 'Copy and Revoke act on the row they sit in');
+  assert.equal(ctx.doc.documentElement.outerHTML.indexOf('newtoken'), -1, 'the link is kept in memory only, not in the page');
+  copy.click();
   await settle();
   assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/#invite=newtoken');
+  assert.match(line(ctx, 'accountInviteStatus'), /copied/);
 
-  byId(ctx, 'accountInvitations').querySelector('[data-revoke="inv1"]').click();
+  byId(ctx, 'accountInvitations').querySelector('[data-revoke="inv2"]').click();
   await settle();
-  assert.match(byId(ctx, 'accountStatus').textContent, /Revoked/);
-  assert.equal(byId(ctx, 'accountInvitations').querySelectorAll('li').length, 1);
+  assert.match(line(ctx, 'accountInviteStatus'), /Revoked: that link no longer works/);
+  assert.equal(line(ctx, 'accountStatus'), '');
+  assert.equal(byId(ctx, 'accountInvitations').querySelectorAll('li').length, 2);
+  assert.equal(ctx.doc.querySelector('[data-copy-invite]'), null, 'a revoked link is nowhere left to copy (HO-03)');
+  assert.equal(ctx.doc.activeElement, byId(ctx, 'accountInviteBtn'), 'focus isn\'t lost with the row');
   byId(ctx, 'accountInvitations').querySelector('li').click();
 
   byId(ctx, 'accountSignOutBtn').click();
   await settle();
   assert.match(byId(ctx, 'accountStatus').textContent, /500/, 'a failed sign-out says so and keeps the person signed in');
   assert.equal(byId(ctx, 'settingsAccountWho').textContent, 'Signed in as Owner.', 'Settings\' Account says who (U10)');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('signing out forgets the links made this session', async function () {
+  var list = [];
+  var server = fakeServer(hostedRoutes(OWNER, {
+    'GET /api/invitations': function () { return { status: 200, json: { invitations: list } }; },
+    'POST /api/invitations': function () {
+      list = [{ id: 'inv2', admin: false, state: 'pending', createdAt: new Date().toISOString(), expiresAt: Date.now() + 86400000 }];
+      return { status: 201, json: { id: 'inv2', url: 'http://localhost/#invite=newtoken', admin: false, expiresAt: 1 } };
+    },
+    'POST /api/auth/signout': { status: 200, json: { signedOut: true } },
+    'POST /api/auth/signin/begin': { status: 200, json: { ceremony: 'c1', options: { challenge: 'x' } } },
+    'POST /api/auth/signin/finish': { status: 200, json: { user: OWNER } }
+  }));
+  var ctx = open(server);
+  await ready(ctx);
+  await openTab(ctx);
+  byId(ctx, 'accountInviteBtn').click();
+  await settle();
+  assert.ok(ctx.doc.querySelector('[data-copy-invite="inv2"]'));
+  byId(ctx, 'accountSignOutBtn').click();
+  await settle();
+  assert.equal(line(ctx, 'accountInviteStatus'), '');
+  byId(ctx, 'accountSignInBtn').click();
+  await settle();
+  await settle();
+  assert.equal(byId(ctx, 'accountInvitations').querySelectorAll('li').length, 1);
+  assert.equal(ctx.doc.querySelector('[data-copy-invite]'), null);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -250,15 +301,15 @@ test('an admin\'s calls that fail are said: the list, a new invitation, a revoke
   var ctx = open(server);
   await ready(ctx);
   await openTab(ctx);
-  assert.match(byId(ctx, 'accountStatus').textContent, /signed out/i);
+  assert.match(byId(ctx, 'accountStatus').textContent, /signed out/i, 'an ended session is said at the top, with the sign-in');
   byId(ctx, 'accountInviteBtn').click();
   await settle();
-  assert.match(byId(ctx, 'accountStatus').textContent, /Only an admin/);
-  assert.equal(shown(ctx, 'accountInviteLinkRow'), false);
+  assert.match(line(ctx, 'accountInviteStatus'), /Only an admin/, 'beside the button that was pressed (HO-02)');
+  assert.equal(ctx.doc.querySelector('[data-copy-invite]'), null);
   await appDom.closeApp(ctx.dom);
 });
 
-test('a failed revoke says so', async function () {
+test('a failed revoke says so, beside the invitations', async function () {
   var server = fakeServer(hostedRoutes(OWNER, {
     'GET /api/invitations': { status: 200, json: { invitations: [{ id: 'gone', admin: false, state: 'expired', expiresAt: 1 }] } },
     'DELETE /api/invitations/invitation?id=gone': { status: 409, json: { error: 'invitation_used' } }
@@ -268,7 +319,8 @@ test('a failed revoke says so', async function () {
   await openTab(ctx);
   byId(ctx, 'accountInvitations').querySelector('[data-revoke]').click();
   await settle();
-  assert.match(byId(ctx, 'accountStatus').textContent, /has been used/);
+  assert.match(line(ctx, 'accountInviteStatus'), /has been used/);
+  assert.equal(line(ctx, 'accountStatus'), '');
   await appDom.closeApp(ctx.dom);
 });
 

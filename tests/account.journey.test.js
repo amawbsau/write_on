@@ -45,6 +45,24 @@ async function openAccountFromSettings(page) {
   await page.waitForSelector('#settingsPanel-account:not(.wo-hidden)');
 }
 
+/** Copies the link of the nth waiting invitation that has one (newest first) from its own row (HO-03), and reads it back. */
+async function copyLink(page, nth) {
+  await page.evaluate(function () { return navigator.clipboard.writeText(''); });
+  await page.locator('[data-copy-invite]').nth(nth || 0).click();
+  await page.waitForFunction(function () { return /copied/.test(document.getElementById('accountInviteStatus').textContent); });
+  return page.evaluate(function () { return navigator.clipboard.readText(); });
+}
+
+/** Is the line in view: inside the window and not under anything (HO-02: a result is said where it was asked for)? */
+function inView(page, id) {
+  return page.evaluate(function (lineId) {
+    var line = document.getElementById(lineId);
+    var r = line.getBoundingClientRect();
+    var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth && (top === line || line.contains(top));
+  }, id);
+}
+
 test('the owner joins from the invitation link, keeps the codes, signs out and in, and invites a writer who joins', async function () {
   var owner = await person();
   var link = runInvite(app.env, ['--admin'], function () {}).url;
@@ -73,12 +91,20 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
   await openAccountFromSettings(owner.page);
   await owner.page.waitForSelector('#accountAdmin:not(.wo-hidden)');
   await owner.page.click('#accountInviteBtn');
-  await owner.page.waitForSelector('#accountInviteLinkRow:not(.wo-hidden)');
-  var writerLink = await owner.page.inputValue('#accountInviteLink');
+  await owner.page.waitForSelector('[data-copy-invite]');
+  assert.match(await owner.page.textContent('#accountInviteStatus'), /An invitation is ready: copy its link below/);
+  assert.equal(await inView(owner.page, 'accountInviteStatus'), true, 'said beside the button, in view (HO-02)');
+  assert.equal(await owner.page.locator('#accountInviteLink').count(), 0, 'no separate box holds a link (HO-03)');
+  var writerLink = await copyLink(owner.page, 0);
   assert.ok(writerLink.startsWith(app.origin + '/#invite='), writerLink);
   await owner.page.click('#accountInviteBtn');
   await owner.page.waitForFunction(function () { return document.querySelectorAll('#accountInvitations [data-revoke]').length === 2; });
-  var spare = await owner.page.inputValue('#accountInviteLink');
+  assert.equal(await owner.page.locator('[data-copy-invite]').count(), 2, 'each waiting row has its own Copy link');
+  var spare = await copyLink(owner.page, 0);
+  assert.notEqual(spare, writerLink, 'the newest row copies its own link');
+  assert.equal(await copyLink(owner.page, 1), writerLink, 'and the older row still copies its own');
+  var rowWords = await owner.page.$$eval('#accountInvitations li > span:first-child', function (spans) { return spans.map(function (s) { return s.textContent; }); });
+  assert.match(rowWords[0], /^Invitation: made today at \d\d:\d\d; waiting; expires /, 'each row says when it was made');
 
   var writer = await person();
   var writerCodes = await join(writer, writerLink, 'Writer');
@@ -96,8 +122,13 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
   await owner.page.click('#closeSettingsBtn');
   await openAccountFromSettings(owner.page);
   await owner.page.waitForFunction(function () { return /used by Writer/.test(document.getElementById('accountInvitations').textContent); });
-  await owner.page.click('#accountInvitations [data-revoke]');
-  await owner.page.waitForFunction(function () { return /Revoked/.test(document.getElementById('accountStatus').textContent); });
+  assert.equal(await owner.page.locator('[data-copy-invite]').count(), 1, 'the used invitation has no link to copy; the spare keeps its own');
+  await owner.page.locator('#accountInvitations [data-revoke]').first().focus();
+  await owner.page.keyboard.press('Enter');
+  await owner.page.waitForFunction(function () { return /Revoked: that link no longer works/.test(document.getElementById('accountInviteStatus').textContent); });
+  assert.equal(await inView(owner.page, 'accountInviteStatus'), true, 'Revoked is said in view, beside the invitations (HO-02)');
+  assert.equal(await owner.page.locator('[data-copy-invite]').count(), 0, 'a revoked link is nowhere left to copy (HO-03)');
+  assert.equal(await owner.page.evaluate(function () { return document.activeElement.id; }), 'accountInviteBtn', 'focus isn\'t lost with the row');
   var late = await person();
   await openAt(late, spare);
   await late.page.fill('#accountName', 'Late');

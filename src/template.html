@@ -2183,6 +2183,7 @@
               <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
               <p>Add one for another device or password manager, so you’re never down to one.</p>
               <button id="accountAddPasskeyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Add a passkey</button>
+              <p id="accountPasskeysStatus" class="wo-account-status" role="status"></p>
               <h4>Recovery codes</h4>
               <p id="accountCodesLeft"></p>
               <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
@@ -2193,6 +2194,7 @@
                 <div id="accountTypefaceChoices" class="wo-typeface-choices"></div>
                 <p class="wo-setting-note">Every page and your index change at once.</p>
               </fieldset>
+              <p id="accountPagesStatus" class="wo-account-status" role="status"></p>
               <p id="accountTypefaceNone" class="wo-hidden">Your pages’ typeface is chosen once you have an @name: claim it at your first page, in Publish › Write_On page.</p>
               <h4>Your drafts</h4>
               <p>Every draft kept on the server, with every version, and your published pages with their images, in one file.</p>
@@ -2200,6 +2202,7 @@
               <h4>Signing out</h4>
               <p>Ends every session of yours, on this device too. Drafts on each device stay there.</p>
               <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
+              <p id="accountSignOutEverywhereStatus" class="wo-account-status" role="status"></p>
               <h4>Deleting the account</h4>
               <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
               <button id="accountDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete the account…</button>
@@ -2209,6 +2212,7 @@
                   <label for="accountConfirmName">Your name, as it shows here</label>
                   <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
                 </div>
+                <p id="accountConfirmStatus" class="wo-account-status" role="alert"></p>
                 <div class="wo-account-actions">
                   <button id="accountConfirmCancelBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Cancel</button>
                   <button id="accountConfirmBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button"></button>
@@ -2219,13 +2223,11 @@
             <!-- Invitations (W4a), an admin's, after the person's own settings (DR3) -->
             <div id="accountAdmin" class="wo-account-admin wo-hidden">
               <h3>Invitations</h3>
-              <p>Invite someone with a link. It works once, for seven days.</p>
+              <p>Invite someone with a link. It works once, for seven days, and can be copied only here, until you sign out or reload.</p>
               <label class="wo-craft-check"><input id="accountInviteAdmin" type="checkbox" /><span>As an admin, who can invite others</span></label>
               <button id="accountInviteBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make an invitation link</button>
-              <div id="accountInviteLinkRow" class="wo-account-actions wo-hidden">
-                <input id="accountInviteLink" class="wo-setting-textarea" type="text" readonly aria-label="The invitation link" />
-                <button id="accountCopyInviteBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy</button>
-              </div>
+              <!-- HO-02, HO-03: what happened is said here, beside the button; each waiting row below has its own Copy link and Revoke -->
+              <p id="accountInviteStatus" class="wo-account-status" role="status"></p>
               <ul id="accountInvitations" class="wo-account-invitations" aria-label="Invitations made"></ul>
             </div>
           </section>

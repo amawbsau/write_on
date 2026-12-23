@@ -232,17 +232,17 @@
     return api.post('/api/auth/signout').then(function (r) { return outcome(r, 200); });
   }
 
-  /** An admin's new invitation: { ok, url, admin, expiresAt }. Only `true` makes an admin. */
+  /** An admin's new invitation: { ok, id, url, admin, expiresAt }. Only `true` makes an admin. */
   function invite(api, admin) {
-    return api.post('/api/invitations', { admin: admin === true }).then(function (r) { return outcome(r, 201); });
+    return api.post('/api/invitations', { admin: admin === true }).then(function (r) { return settled(r, 201); });
   }
 
   function invitations(api) {
-    return api.get('/api/invitations').then(function (r) { return outcome(r, 200); });
+    return api.get('/api/invitations').then(function (r) { return settled(r, 200); });
   }
 
   function revoke(api, id) {
-    return api.del('/api/invitations/invitation?id=' + encodeURIComponent(id)).then(function (r) { return outcome(r, 200); });
+    return api.del('/api/invitations/invitation?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
   }
 
   /**
@@ -264,20 +264,30 @@
     return Days.dateLabel(new Date(ms), true);
   }
 
-  function invitationDetail(item) {
-    if (item.state === 'used') return 'used by ' + (item.usedBy || 'a deleted account') + ' on ' + day(item.usedAt);
-    if (item.state === 'expired') return 'expired ' + day(item.expiresAt);
-    return 'waiting; expires ' + day(item.expiresAt);
+  /** When an invitation was made, to tell two waiting ones apart (HO-03), as an entry in a series says it (ADR 0042): "made today at 09:05; ". */
+  function madeAt(item, now) {
+    return item.createdAt ? 'made ' + Days.when(new Date(item.createdAt), now, 'moment') + '; ' : '';
   }
 
-  /** The admin's list: one row per invitation; a used one stays as the record of who joined. */
-  function invitationRows(list) {
+  function invitationDetail(item, now) {
+    if (item.state === 'used') return 'used by ' + (item.usedBy || 'a deleted account') + ' on ' + day(item.usedAt);
+    if (item.state === 'expired') return madeAt(item, now) + 'expired ' + day(item.expiresAt);
+    return madeAt(item, now) + 'waiting; expires ' + day(item.expiresAt);
+  }
+
+  /**
+   * The admin's list: one row per invitation; a used one stays as the record of who joined. `links` holds the
+   * links made in this session, by id: only a waiting invitation whose link is still held can be copied (HO-03).
+   * `now` is the moment the rows are shown.
+   */
+  function invitationRows(list, links, now) {
     return (list || []).map(function (item) {
       return {
         id: item.id,
         label: item.admin ? 'Admin invitation' : 'Invitation',
-        detail: invitationDetail(item),
-        canRevoke: item.state !== 'used'
+        detail: invitationDetail(item, now),
+        canRevoke: item.state !== 'used',
+        canCopy: item.state === 'pending' && Boolean(links && links[item.id])
       };
     });
   }
