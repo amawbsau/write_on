@@ -1903,6 +1903,21 @@
               <label for="settingLeftOff">Open drafts where you left off</label>
             </div>
             <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <!-- EN-06: focus mode's typewriter scrolling and dimming (ADR 0049, src/typewriter.js) -->
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingTypewriter" class="wo-switch" type="checkbox" role="switch" checked aria-describedby="settingTypewriterNote" />
+              <label for="settingTypewriter">Typewriter scrolling in focus mode</label>
+            </div>
+            <p id="settingTypewriterNote" class="wo-setting-note">In focus mode the line you are writing stays about two-fifths of the way down the window, not at its bottom edge.</p>
+            <div class="wo-setting-row">
+              <label for="settingFocusDim">In focus mode, dim</label>
+              <select id="settingFocusDim" aria-describedby="settingFocusDimNote">
+                <option value="off">Nothing</option>
+                <option value="paragraph">All but the current paragraph</option>
+                <option value="sentence">All but the current sentence</option>
+              </select>
+            </div>
+            <p id="settingFocusDimNote" class="wo-setting-note">The rest of the page fades while you write and comes back when you leave focus mode. Nothing in the draft changes.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>

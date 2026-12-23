@@ -1354,6 +1354,7 @@
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
+    applyFocusHelp();
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     syncPointerMode();
     renderViewMode(mode);
@@ -2844,6 +2845,106 @@
     var rect = caretRect(sel);
     var shift = Toolbar.caretScroll(rect, visibleWritingArea(), Math.max(24, 2 * (rect.bottom - rect.top)));
     if (shift) el('pageContainer').scrollTop += shift;
+  }
+
+  /** Focus mode's typewriter scrolling and dimming as they are now (EN-06, src/typewriter.js): both only in focus mode. */
+  function focusHelp() {
+    return Typewriter.active(state.settings, state.settings.chrome === 'minimal');
+  }
+
+  function canPaintSentence() {
+    return Boolean(window.CSS && window.CSS.highlights) && typeof window.Highlight === 'function';
+  }
+
+  /** The page's root says what focus mode does, for the stylesheet; without the highlight a sentence needs, the paragraph is kept lit. */
+  function applyFocusHelp() {
+    var help = focusHelp();
+    var html = document.documentElement;
+    var dim = help.dim === 'sentence' && !canPaintSentence() ? 'paragraph' : help.dim;
+    if (help.typewriter) html.setAttribute('data-typewriter', 'on');
+    else html.removeAttribute('data-typewriter');
+    if (dim === 'off') html.removeAttribute('data-focus-dim');
+    else html.setAttribute('data-focus-dim', dim);
+    paintCurrentSentence();
+  }
+
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /** The selection, when its caret is in the page's text; else null. */
+  function pageSelection() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    return sel && sel.rangeCount && el('editorContainer').contains(sel.focusNode) ? sel : null;
+  }
+
+  /** Typewriter scrolling (EN-06): the line being written is held two-fifths down the writing area, smoothly unless the system asks for less motion. */
+  function holdWritingLine() {
+    var sel = focusHelp().typewriter ? pageSelection() : null;
+    if (!sel) return;
+    var rect = caretRect(sel);
+    var area = visibleWritingArea();
+    var scroller = el('pageContainer');
+    var top = Typewriter.scrollTo({
+      caretTop: rect.top,
+      caretBottom: rect.bottom,
+      areaTop: area.top,
+      areaBottom: area.bottom,
+      scrollTop: scroller.scrollTop,
+      maxScroll: scroller.scrollHeight - scroller.clientHeight
+    });
+    if (top === null) return;
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(prefersReducedMotion()) });
+    else scroller.scrollTop = top;
+  }
+
+  /** The range of `editable`'s text from `start` to `end`, counted in characters. */
+  function textRange(editable, start, end) {
+    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+    var range = document.createRange();
+    var seen = 0;
+    var begun = false;
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      var next = seen + node.nodeValue.length;
+      if (!begun && start <= next) {
+        range.setStart(node, start - seen);
+        begun = true;
+      }
+      if (begun && end <= next) {
+        range.setEnd(node, end - seen);
+        return range;
+      }
+      seen = next;
+    }
+    return null;
+  }
+
+  /** Dimming to the sentence (EN-06): mark the sentence that holds the caret, so the stylesheet can leave it lit. */
+  function paintCurrentSentence() {
+    if (!canPaintSentence()) return;
+    window.CSS.highlights.delete('wo-current-sentence');
+    var sel = focusHelp().dim === 'sentence' ? pageSelection() : null;
+    var node = sel && (sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode);
+    var editable = node && node.closest('.wo-editable');
+    if (!editable) return;
+    var span = Typewriter.sentenceAt(editable.textContent, caretOffsetIn(editable));
+    var range = span && textRange(editable, span.start, span.end);
+    if (range) window.CSS.highlights.set('wo-current-sentence', new window.Highlight(range));
+  }
+
+  function bindFocusHelp() {
+    el('editorContainer').addEventListener('input', holdWritingLine);
+    el('editorContainer').addEventListener('keyup', holdWritingLine);
+    el('editorContainer').addEventListener('input', paintCurrentSentence); // the sentence grows as it is typed
+    document.addEventListener('selectionchange', paintCurrentSentence);
+    el('settingTypewriter').addEventListener('change', function (e) {
+      state.settings.typewriter = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('settingFocusDim').addEventListener('change', function (e) {
+      state.settings.focusDim = Typewriter.options({ focusDim: e.target.value }).focusDim;
+      saveSettings();
+    });
   }
 
   /** "Write something…" shows only in the empty paragraph that holds the caret (slice U1; the stylesheet keys on is-caret). */
@@ -7969,6 +8070,7 @@
     saveSettings();
     refreshStatsAndLabIndicators();
     showToast(nextMinimal ? FocusView.enterToast(touchMode(), midnightPhone()) : 'Toolbar back');
+    holdWritingLine();
     return state.settings.chrome;
   }
 
@@ -11532,6 +11634,8 @@
     if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
+    el('settingTypewriter').checked = state.settings.typewriter;
+    el('settingFocusDim').value = state.settings.focusDim;
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingAiSendShelves').checked = state.settings.aiSendShelves;
@@ -13731,6 +13835,7 @@
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
     bindTypingPause();
+    bindFocusHelp();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });

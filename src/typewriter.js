@@ -55,8 +55,7 @@
     var match;
     SENTENCE_END.lastIndex = 0;
     while ((match = SENTENCE_END.exec(text))) {
-      var end = match.index + match[0].replace(/\s+$/, '').length;
-      if (end > from) spans.push({ start: from, end: end });
+      spans.push({ start: from, end: match.index + match[0].replace(/\s+$/, '').length });
       from = match.index + match[0].length;
     }
     if (text.slice(from).trim()) spans.push({ start: from, end: text.length });
