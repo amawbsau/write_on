@@ -167,6 +167,37 @@ test('Cancel gives null and leaves nothing behind; a drawing can be opened insid
   }
 });
 
+test('at a phone\'s width Done and Cancel are whole and at least 36 px tall, in a bar of their own above the canvas', async function () {
+  var s = await openPage(FILE, 'file:');
+  try {
+    await s.page.setViewportSize({ width: 390, height: 844 });
+    await loadBundle(s.page);
+    await openDrawing(s.page, { theme: 'dark' });
+    var seen = await s.page.evaluate(function () {
+      var canvas = document.querySelector('.wo-drawing canvas.interactive').getBoundingClientRect();
+      return {
+        dark: document.querySelector('.wo-drawing').classList.contains('wo-drawing--dark'),
+        canvasTop: canvas.top,
+        buttons: Array.from(document.querySelectorAll('.wo-drawing__bar [data-wo-drawing]')).map(function (b) {
+          var r = b.getBoundingClientRect();
+          return { name: b.textContent, left: r.left, right: r.right, bottom: r.bottom, height: r.height };
+        })
+      };
+    });
+    assert.equal(seen.dark, true);
+    assert.deepEqual(seen.buttons.map(function (b) { return b.name; }), ['Cancel', 'Done']);
+    seen.buttons.forEach(function (b) {
+      assert.ok(b.left >= 0 && b.right <= 390, b.name + ' is inside the window (' + b.left + ' to ' + b.right + ')');
+      assert.ok(b.height >= 36, b.name + ' is ' + b.height + ' px tall');
+      assert.ok(b.bottom <= seen.canvasTop, b.name + ' is above the canvas, not over it');
+    });
+    assert.equal(await finish(s.page, 'cancel'), null);
+    assert.deepEqual(s.seen.problems, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 test('the bare page shows a stored drawing and can make its PNG with no bundle at all', async function () {
   var made = await openPage(FILE, 'file:');
   var svg;

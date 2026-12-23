@@ -16,12 +16,15 @@ import css from '@excalidraw/excalidraw/index.css';
 
 var STYLE_ID = 'woDrawingStyle';
 var OWN_CSS = [
-  '.wo-drawing{position:relative;width:100%;height:100%;min-height:320px}',
-  '.wo-drawing--overlay{position:fixed;inset:0;z-index:2147483000;background:#fff}',
-  '.wo-drawing__actions{display:flex;gap:8px}',
-  '.wo-drawing__actions button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;min-height:36px}',
-  '.wo-drawing__actions button[data-wo-drawing="done"]{background:#1f1f1f;color:#fff;border-color:#1f1f1f}',
-  '.wo-drawing .excalidraw.theme--dark .wo-drawing__actions button[data-wo-drawing="done"]{background:#f1f1f1;color:#111;border-color:#f1f1f1}'
+  '.wo-drawing{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:320px;background:#fff;color:#1b1b1f}',
+  '.wo-drawing--dark{background:#121212;color:#e3e3e8}',
+  '.wo-drawing--overlay{position:fixed;inset:0;z-index:2147483000}',
+  // Done and Cancel have a bar of their own: Excalidraw's toolbar has no room for them on a phone.
+  '.wo-drawing__bar{display:flex;justify-content:flex-end;gap:8px;padding:8px 12px;flex:none}',
+  '.wo-drawing__bar button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;min-height:36px}',
+  '.wo-drawing__bar button[data-wo-drawing="done"]{background:#1b1b1f;color:#fff;border-color:#1b1b1f}',
+  '.wo-drawing--dark .wo-drawing__bar button[data-wo-drawing="done"]{background:#e3e3e8;color:#121212;border-color:#e3e3e8}',
+  '.wo-drawing__canvas{position:relative;flex:1 1 auto;min-height:0}'
 ].join('\n');
 
 function ensureStyle(doc) {
@@ -75,7 +78,7 @@ function Surface(props) {
   var apiState = useState(null);
   var api = apiState[0];
   function finish(result) { props.onFinish(api, result); }
-  return createElement(Excalidraw, {
+  var canvas = createElement(Excalidraw, {
     excalidrawAPI: apiState[1],
     initialData: props.initialData,
     theme: props.theme,
@@ -88,13 +91,13 @@ function Surface(props) {
       canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false },
       tools: { image: true }
     },
-    onLinkOpen: function (element, event) { event.preventDefault(); },
-    renderTopRightUI: function () {
-      return createElement('div', { className: 'wo-drawing__actions' },
-        createElement('button', { type: 'button', 'data-wo-drawing': 'cancel', onClick: function () { finish(false); } }, props.labels.cancel),
-        createElement('button', { type: 'button', 'data-wo-drawing': 'done', onClick: function () { finish(true); } }, props.labels.done));
-    }
+    onLinkOpen: function (element, event) { event.preventDefault(); }
   });
+  return createElement('div', { className: 'wo-drawing__frame', style: { display: 'contents' } },
+    createElement('div', { className: 'wo-drawing__bar' },
+      createElement('button', { type: 'button', 'data-wo-drawing': 'cancel', onClick: function () { finish(false); } }, props.labels.cancel),
+      createElement('button', { type: 'button', 'data-wo-drawing': 'done', onClick: function () { finish(true); } }, props.labels.done)),
+    createElement('div', { className: 'wo-drawing__canvas' }, canvas));
 }
 
 function labelsOf(options) {
@@ -110,7 +113,7 @@ function labelsOf(options) {
 function makeHost(options) {
   var doc = (options.host && options.host.ownerDocument) || document;
   var el = doc.createElement('div');
-  el.className = options.host ? 'wo-drawing' : 'wo-drawing wo-drawing--overlay';
+  el.className = 'wo-drawing' + (options.host ? '' : ' wo-drawing--overlay') + (options.theme === 'dark' ? ' wo-drawing--dark' : '');
   (options.host || doc.body).appendChild(el);
   return el;
 }
