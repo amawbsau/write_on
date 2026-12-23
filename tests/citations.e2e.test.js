@@ -327,3 +327,63 @@ test('a draft with citations and its references is stored and read back', async 
   assert.equal(stored.meta.references, BIB);
   assert.equal(ctx.Core.storedDraft(stored).meta.references, BIB);
 });
+
+/* LaTeX: references.bib beside the .tex, and the server's PDF from the .tex alone ---------------- */
+
+var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
+
+function bytesText(bytes) {
+  return typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('latin1');
+}
+
+test('a LaTeX export of a draft that cites its references is a zip: the .tex and references.bib', async function () {
+  var ctx = await open();
+  for (var id of ['menuExportLatex', 'menuExportTufteBook', 'menuExportTufteHandout']) {
+    byId(ctx, id).click();
+    await wait(20);
+    var made = ctx.App.getLastExport();
+    assert.equal(made.filename, 'study.zip', id);
+    var zip = bytesText(made.data);
+    assert.equal(zip.slice(0, 4), 'PK\u0003\u0004', id);
+    assert.ok(zip.indexOf('study.tex') !== -1 && zip.indexOf('references.bib') !== -1, id);
+    assert.ok(zip.indexOf('\\bibliography{references}') !== -1, id);
+    assert.ok(zip.indexOf('@book{doe2019, author = {Doe, John}') !== -1, id + ' holds the BibTeX itself');
+  }
+  assert.match(byId(ctx, 'toastContainer').textContent, /Exported LaTeX, Tufte handout with references/);
+});
+
+test('a draft that cites nothing it has still gives the plain .tex', async function () {
+  var ctx = await open('# Study\n\nNo citations, or only [@nobody].\n' + SECTION);
+  byId(ctx, 'menuExportLatex').click();
+  await wait(20);
+  assert.equal(ctx.App.getLastExport().filename, 'study.tex');
+  assert.doesNotMatch(ctx.App.getLastExport().data, /\\bibliography\{/);
+});
+
+test('the hosted app\'s PDF is sent the .tex alone, its bibliography written into it', async function () {
+  var server = fakeServer({ id: 'u1', name: 'Writer', admin: false });
+  var ctx = appDom.open({
+    url: 'http://localhost/',
+    width: 1400,
+    beforeParse: function (win) {
+      win.fetch = function (route, init) {
+        if (route !== '/api/pdf') return server.fetch(route, init);
+        if (init.method === 'GET') return Promise.resolve({ status: 200, text: function () { return Promise.resolve('{"available":true}'); } });
+        server.calls.push({ key: 'POST /api/pdf', body: JSON.parse(init.body) });
+        return Promise.resolve({ status: 200, arrayBuffer: function () { return Promise.resolve(Uint8Array.from(Buffer.from('%PDF-1.5 made')).buffer); } });
+      };
+    }
+  });
+  await ctx.App.getState().accountReady;
+  await ctx.App.getState().pdfReady;
+  var piece = ctx.Core.parseWorkingMarkdown(BODY + SECTION, { title: 'Study' });
+  ctx.App.getState().docs.unshift(piece);
+  ctx.App.switchDraft(piece.id);
+  await wait(20);
+  byId(ctx, 'menuPdfArticle').click();
+  await wait(40);
+  var sent = server.calls.filter(function (c) { return c.key === 'POST /api/pdf'; })[0];
+  assert.equal(sent.body.zip, undefined);
+  assert.match(sent.body.tex, /\\begin\{thebibliography\}\{99\}\n\\bibitem\[Doe\(2019\)\]\{doe2019\}/);
+  assert.doesNotMatch(sent.body.tex, /\\bibliography\{references\}/);
+});

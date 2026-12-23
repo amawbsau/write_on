@@ -9060,13 +9060,18 @@
 
   /**
    * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
-   * { tex, texName, zip }, where zip, the .tex and images/, is there only when the draft shows images.
+   * { tex, texName, zip, holds }, where zip is there only when the draft shows images (in images/) or
+   * cites its references (references.bib, ADR 0055). For the server's PDF (`forPdf`), which takes
+   * the .tex and images alone, the bibliography is written into the .tex instead.
    */
-  function latexMade(doc, kind) {
+  function latexMade(doc, kind, forPdf) {
     var found = LatexBundle.collect(doc, Core);
-    var opts = { images: found.paths };
+    var bib = forPdf ? null : LatexBundle.bibFile(doc, Core);
+    var opts = { images: found.paths, bibliography: forPdf ? 'inline' : 'file' };
     var made = { tex: kind === 'article' ? Latex.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
-    if (found.files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, found.files));
+    var files = found.files.concat(bib || []);
+    made.holds = LatexBundle.contents(found.files.length, bib);
+    if (files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, files));
     return made;
   }
 
@@ -9075,7 +9080,7 @@
     return function (doc) {
       var made = latexMade(doc, kind);
       if (!made.zip) return { data: made.tex };
-      var zipLabel = label + ' with images';
+      var zipLabel = label + ' with ' + made.holds;
       return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
     };
   }
@@ -9205,7 +9210,7 @@
     closeAllPopoversExcept(null);
     var doc = activeDoc();
     if (!doc) return null;
-    var made = latexMade(doc, kind);
+    var made = latexMade(doc, kind, true);
     showToast('Making the PDF…');
     var got = await LatexBundle.requestPdf(fetch.bind(window), LatexBundle.pdfBody(made));
     if (!got.ok) {
