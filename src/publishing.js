@@ -12,6 +12,7 @@
   var Links = root.WriteOnLinks || require('./links.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var Bytes = root.WriteOnBytes || require('./bytes.js');
+  var Tables = root.WriteOnTables || require('./tables.js');
   var Transport = root.WriteOnTransport || require('./transport.js'); // the network: Ghost, LinkedIn
 
   function escapeHtml(str) {
@@ -540,6 +541,31 @@
     return { html: html, containsMath: containsMath };
   }
 
+  /** A table in a Ghost post (ADR 0053): an HTML card, which Ghost keeps as it is sent. */
+  function ghostTable(b, imageUrlMap) {
+    var table = Tables.html(Tables.parse(b.text), function (cell) {
+      return renderHtmlRunsForGhost(cell, { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns }).html;
+    });
+    return '<!--kg-card-begin: html-->\n' + table + '\n<!--kg-card-end: html-->';
+  }
+
+  /** A table in a LinkedIn post, which has none (ADR 0053): a row a line, its cells parted by a bar. */
+  function linkedinTable(b) {
+    return Tables.text(Tables.parse(b.text), function (cell) {
+      return Core.parseInlineRuns(cell).map(function (r) {
+        if (r.image) return '';
+        return r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '';
+      }).join('').trim();
+    });
+  }
+
+  /** The blocks a LinkedIn post takes whole, not as a line of words: (block) → text. */
+  var LINKEDIN_WHOLE = {
+    hr: function () { return '---'; },
+    code: function (b) { return b.text; },
+    table: linkedinTable
+  };
+
   function buildGhostPostHtml(doc, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -580,6 +606,12 @@
 
       if (b.type === 'hr' || b.type === 'code') {
         chunks.push(b.type === 'hr' ? '<hr />' : Formats.htmlCode(b));
+        i += 1;
+        continue;
+      }
+
+      if (b.type === 'table') {
+        chunks.push(ghostTable(b, imageUrlMap));
         i += 1;
         continue;
       }
@@ -923,8 +955,8 @@
     var nums = Formats.numbers(cleanBlocks);
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type === 'hr' || b.type === 'code') {
-        lines.push({ text: b.type === 'hr' ? '---' : b.text });
+      if (Object.prototype.hasOwnProperty.call(LINKEDIN_WHOLE, b.type)) {
+        lines.push({ text: LINKEDIN_WHOLE[b.type](b) });
         continue;
       }
       var runs = Core.parseInlineRuns(b.text);

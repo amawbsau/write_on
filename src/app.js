@@ -16,6 +16,7 @@
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
+  var Tables = globalThis.WriteOnTables;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
@@ -329,6 +330,10 @@
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
     forgetPlace: function (id) { keepWriting.forgetPlace(id); },
+    // What a table's cells (src/table-ui.js) use of app.js: the caret's block and typing's bookkeeping.
+    markCaretBlock: markCaretBlock,
+    typeInBlock: typeInBlock,
+    blockChanged: blockChanged,
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF and pages stay here; app.js adds the rest from hosted-ui.js.
     hosted: {
@@ -2758,6 +2763,8 @@
         var hr = document.createElement('div');
         hr.className = 'wo-hr-line';
         blockEl.appendChild(hr);
+      } else if (block.type === 'table') {
+        blockEl.appendChild(tableUi.build(block));
       } else {
         var editable = createEditableContent(block);
         wireEditableEvents(editable, block.id);
@@ -2798,6 +2805,7 @@
     refreshStyleReport(doc);
 
     var editable = blockEl.querySelector('.wo-editable');
+    if (block.type === 'table') tableUi.redraw(blockEl, block);
     if (editable && block.type === 'code') {
       renderCodeInto(editable, block.variants[block.activeVariant] || '');
     } else if (editable && block.type !== 'hr') {
@@ -2976,7 +2984,36 @@
     if (block) block.classList.add('is-caret');
   }
 
+  /**
+   * Typing in a block that isn't a paragraph's own editable (a table's cell, ADR 0053): `write` puts
+   * the words in the draft, between Undo's snapshot and the day's marks, the count after the pause and the save.
+   */
+  function typeInBlock(blockId, write) {
+    var now = Date.now();
+    if (now - state.lastTypingUndoAt > 1200) {
+      pushUndoSnapshot();
+      state.lastTypingUndoAt = now;
+      markSessionActivity(blockId, 'drafted');
+    }
+    write();
+    blockChanged(blockId);
+  }
+
+  /** After a change to a block made outside a paragraph's own editable: the day's marks, the count after the pause, the save. */
+  function blockChanged(blockId) {
+    state.sessionTouchedBlocks[blockId] = true;
+    ensureStartOfDay();
+    typingPause.soon();
+    scheduleSave();
+  }
+
+  /** A block text can't be joined to or put into: a rule or a table. */
+  function isWholeBlock(blk) {
+    return blk.type === 'hr' || blk.type === 'table';
+  }
+
   function focusBlock(blockId, atEnd) {
+    if (tableUi.focus(blockId, atEnd)) return;
     var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
     if (!blockEl) return;
     if (atEnd && blockEl.classList.contains('wo-code')) {
@@ -3490,6 +3527,11 @@
         return;
       }
 
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && tableUi.startFromTyped(block, serializeEditableDom(editable))) {
+        ev.preventDefault();
+        return;
+      }
+
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && titleLeadsToEmptyParagraph(doc, idx) && isCaretAtEnd(editable)) {
         ev.preventDefault();
         focusBlock(doc.blocks[1].id, false);
@@ -3551,7 +3593,7 @@
           scheduleSave();
           return;
         }
-        if (idx > 0 && doc.blocks[idx - 1].type !== 'hr') {
+        if (idx > 0 && !isWholeBlock(doc.blocks[idx - 1])) {
           ev.preventDefault();
           pushUndoSnapshot();
           var prev = doc.blocks[idx - 1];
@@ -3657,7 +3699,7 @@
     // Text, when no image took the paste (slice M1).
     editable.addEventListener('paste', function (ev) {
       if (ev.defaultPrevented || !ev.clipboardData || typeof ev.clipboardData.getData !== 'function') return;
-      pasteText(ev, blockId, editable, ev.clipboardData.getData('text/plain'));
+      pasteText(ev, blockId, editable, pastedWords(ev.clipboardData.getData('text/plain')));
     });
 
     editable.addEventListener('drop', function (ev) {
@@ -4240,7 +4282,7 @@
 
     var bid = explicitBlockId || state.activeBlockId || (doc.blocks[0] && doc.blocks[0].id);
     var blk = findBlock(doc, bid);
-    if (!blk || blk.type === 'hr') {
+    if (!blk || isWholeBlock(blk)) {
       blk = Core.createBlock('p', ['']);
       doc.blocks.push(blk);
       bid = blk.id;
@@ -4267,7 +4309,7 @@
     pushUndoSnapshot();
     var changedCount = 0;
     doc.blocks.forEach(function (blk) {
-      if (blk.type === 'hr') return;
+      if (isWholeBlock(blk)) return; // a table's line of dashes is not prose
       blk.variants = blk.variants.map(function (v) {
         var nextV = Publish.applySmartTypography(v);
         if (nextV !== v) changedCount += 1;
@@ -4436,23 +4478,37 @@
     saveToStorage();
   }
 
+  /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
+  function pastedWords(text) {
+    return Tables.fromTabbed(text) || text;
+  }
+
+  /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */
+  function pastedLead(pasted, beforeMd) {
+    return pasted[0].type === 'table' && beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
+  }
+
+  /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */
+  function pastedTail(pasted, blk, afterMd) {
+    var last = pasted.length ? pasted[pasted.length - 1] : blk;
+    if (last.type !== 'table' && !(last.type === 'hr' && afterMd.trim())) return last;
+    pasted.push(Core.createBlock('p', ['']));
+    return pasted[pasted.length - 1];
+  }
+
   /** Several pasted lines: the first joins the paragraph at the caret, the rest follow as blocks, and the words after the caret close the last. */
   function pasteBlocks(blk, parts, text) {
     var doc = activeDoc();
     var pasted = Core.parseWorkingMarkdown(text).blocks;
-    var first = pasted.shift();
+    var first = pastedLead(pasted, parts.beforeMd);
     var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
     if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
     blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
-    var last = pasted.length ? pasted[pasted.length - 1] : blk;
-    if (last.type === 'hr' && parts.afterMd.trim()) {
-      last = Core.createBlock('p', ['']);
-      pasted.push(last);
-    }
-    if (last.type !== 'hr') last.variants[last.activeVariant] += parts.afterMd;
+    var last = pastedTail(pasted, blk, parts.afterMd);
+    if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
     doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
     renderPageBlocks();
-    if (last.type === 'hr') focusBlock(blk.id, true);
+    if (isWholeBlock(last)) focusBlock(blk.id, true);
     else caretBeforeTail(last.id, parts.afterMd);
     saveToStorage();
   }
@@ -7147,6 +7203,7 @@
     for (var i = 0; i < chips.length; i += 1) {
       chips[i].classList.toggle('is-current', chips[i].getAttribute('data-type') === blk.type);
     }
+    tableUi.syncMenu(blk);
 
     menu.classList.remove('wo-hidden');
     if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
@@ -9216,7 +9273,7 @@
    */
   function addNote(style, blockId, range) {
     var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
-    if (!blk || blk.type === 'hr') return null;
+    if (!blk || isWholeBlock(blk)) return null;
     var parts = notePlace(blk, range);
     var lead = parts.beforeMd.replace(/\s+$/, '');
     var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
@@ -13248,6 +13305,7 @@
     starterUi.bind();
     drawingUi.bind();
     boardUi.bind();
+    tableUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -14039,6 +14097,8 @@
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
+  // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
+  var tableUi = globalThis.WriteOnTableUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
