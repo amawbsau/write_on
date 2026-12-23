@@ -184,6 +184,16 @@
     return (pages || []).filter(function (p) { return p.draftId === draftId; })[0] || null;
   }
 
+  /**
+   * The id a draft's page is kept under. A draft published before its first sync was sent under the
+   * id it had then (`localId`), and its page keeps that id; otherwise it is the server's id once the
+   * draft has one (`syncedId`), so every device keeps one address, and until then its own.
+   */
+  function draftIdOf(pages, localId, syncedId) {
+    if (pageOf(pages, localId)) return localId;
+    return syncedId || localId;
+  }
+
   function dateOf(ms) {
     var d = new Date(ms);
     return d.getDate() + ' ' + Days.MONTHS[d.getMonth()] + ' ' + d.getFullYear();
@@ -264,6 +274,7 @@
     unpublish: unpublish,
     change: change,
     pageOf: pageOf,
+    draftIdOf: draftIdOf,
     view: view,
     unpublishedLine: unpublishedLine,
     listView: listView

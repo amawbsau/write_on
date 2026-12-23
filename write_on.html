@@ -38225,6 +38225,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return (pages || []).filter(function (p) { return p.draftId === draftId; })[0] || null;
   }
 
+  /**
+   * The id a draft's page is kept under. A draft published before its first sync was sent under the
+   * id it had then (`localId`), and its page keeps that id; otherwise it is the server's id once the
+   * draft has one (`syncedId`), so every device keeps one address, and until then its own.
+   */
+  function draftIdOf(pages, localId, syncedId) {
+    if (pageOf(pages, localId)) return localId;
+    return syncedId || localId;
+  }
+
   function dateOf(ms) {
     var d = new Date(ms);
     return d.getDate() + ' ' + Days.MONTHS[d.getMonth()] + ' ' + d.getFullYear();
@@ -38305,6 +38315,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     unpublish: unpublish,
     change: change,
     pageOf: pageOf,
+    draftIdOf: draftIdOf,
     view: view,
     unpublishedLine: unpublishedLine,
     listView: listView
@@ -59663,10 +59674,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return state.accountPagesReady;
   }
 
-  /** The id a draft's page is kept under: the server's once synced, so every device keeps one address. */
+  /** The id a draft's page is kept under (Pages.draftIdOf): the one it was published under, else the server's once synced. */
   function pageDraftId(doc) {
     var entry = Sync.book(accountUi.syncBooks(), account.user.id).map[doc.id];
-    return entry ? entry.id : doc.id;
+    return Pages.draftIdOf(pagesKept.pages, doc.id, entry ? entry.id : null);
   }
 
   function pageResult(message) {
