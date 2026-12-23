@@ -9,6 +9,9 @@ var navigation = require('./navigation.js');
 var windowOptions = require('./window-options.js');
 var ipcGuard = require('./ipc-guard.js');
 var launch = require('./launch.js');
+var spelling = require('./spelling.js');
+var about = require('./about.js');
+var dictionaries = require('../dictionaries/manifest.json');
 
 // The paths the open and save dialogs returned this session, and the ones a launch handed over
 // (ADR 0043): the only ones saveFile writes to without asking.
@@ -25,7 +28,8 @@ var systemPreferences = electron.systemPreferences;
 var nativeTheme = electron.nativeTheme;
 
 var mainWindow = null;
-var APP_PAGE = path.join(__dirname, '..', 'write_on.html');
+var APP_ROOT = path.join(__dirname, '..');
+var APP_PAGE = path.join(APP_ROOT, 'write_on.html');
 
 // Journeys against Electron (tests/electron.journey.test.js) keep their settings out of the user's.
 if (process.env.WRITE_ON_USER_DATA) {
@@ -62,6 +66,24 @@ function writeWindowPrefs(nextPrefs) {
   } catch (_) {
     // ignore preference write failure
   }
+}
+
+/**
+ * The shipped dictionaries, put in the profile where Chromium's spellchecker looks (EL-18, ADR
+ * 0051). Done before the app is ready, so the spellchecker never finds one missing and asks
+ * Google's servers for it.
+ */
+function installDictionaries() {
+  spelling.install(fs, path.join(APP_ROOT, 'dictionaries'), path.join(app.getPath('userData'), 'Dictionaries'), dictionaries);
+}
+
+/** Check spelling in the languages chosen (EE-04), only ever ones whose dictionary is shipped. */
+function applySpellLanguages() {
+  var chosen = spelling.chosen(readWindowPrefs(), app.getLocale(), dictionaries);
+  var ses = electron.session.defaultSession;
+  // macOS checks spelling itself, in the system's languages: there this call does nothing.
+  if (chosen.length && typeof ses.setSpellCheckerLanguages === 'function') ses.setSpellCheckerLanguages(chosen);
+  return chosen;
 }
 
 function sendMenuAction(action) {
@@ -131,6 +153,12 @@ function buildAppMenu() {
         { role: 'resetZoom' },
         { role: 'zoomIn' },
         { role: 'zoomOut' }
+      ]
+    },
+    {
+      label: 'Help',
+      submenu: [
+        { label: 'About Write_On', click: function () { sendMenuAction('about'); } }
       ]
     }
   ];
@@ -543,6 +571,24 @@ function registerIpcHandlers() {
     return next;
   });
 
+  // The languages offered are the shipped dictionaries'; the choice is kept in window-prefs.json (EE-04).
+  ipcMain.handle('writeon:spelling', function () {
+    return { offered: spelling.offered(dictionaries), chosen: spelling.chosen(readWindowPrefs(), app.getLocale(), dictionaries) };
+  });
+
+  ipcMain.handle('writeon:setSpellLanguages', function (_ev, codes) {
+    var next = spelling.clean(codes, dictionaries);
+    if (next.length) writeWindowPrefs({ spellLanguages: next });
+    return applySpellLanguages();
+  });
+
+  // Help › About Write_On (EL-12): the version and the licences of the files shipped beside the page.
+  ipcMain.handle('writeon:about', function () {
+    return about.aboutInfo(app.getVersion(), function (file) {
+      return fs.readFileSync(path.join(APP_ROOT, file), 'utf8');
+    });
+  });
+
   ipcMain.handle('writeon:windowAction', function (_ev, req) {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     var action = req && req.action;
@@ -609,6 +655,7 @@ function systemAccent() {
 }
 
 function start() {
+  applySpellLanguages();
   buildAppMenu();
   registerIpcHandlers();
   createWindow();
@@ -635,6 +682,7 @@ function start() {
 // One copy only (EL-01): two processes on one profile cannot both keep its storage, so a second
 // launch hands its arguments to the first and quits. The profile is set above, before the lock.
 if (app.requestSingleInstanceLock()) {
+  installDictionaries();
   app.on('second-instance', function (_ev, argv, workingDirectory) {
     bringWindowForward();
     openHandedFile(launch.handedFile(argv, workingDirectory));

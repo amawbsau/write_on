@@ -96,9 +96,17 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
     return p.replace(/\\/g, '/');
   });
   var stray = shipped.filter(function (p) {
-    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
+    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch|spelling|about)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|dictionaries(\/([a-z]{2,3}(-[A-Za-z]+)*-\d+-\d+\.bdic|LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
   });
-  assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html, drawing/ and package.json');
+  assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html, drawing/, dictionaries/ and package.json');
+  // The spelling dictionaries ship in the package (docs/adr/0051): each file the manifest lists, as committed, with their licences.
+  var spellingManifest = require('../dictionaries/manifest.json');
+  spellingManifest.languages.map(function (l) { return l.file; }).concat(['LICENSES.txt', 'manifest.json']).forEach(function (name) {
+    assert.ok(shipped.indexOf('/dictionaries/' + name) !== -1, 'app.asar holds dictionaries/' + name);
+    var packedDictionary = require('@electron/asar').extractFile(asarPath, 'dictionaries/' + name);
+    assert.ok(packedDictionary.equals(fs.readFileSync(path.join(ROOT, 'dictionaries', name))), 'dictionaries/' + name + ' is the committed file');
+  });
+  assert.equal(shipped.filter(function (p) { return /^\/dictionaries\/.*\.bdic$/.test(p); }).length, spellingManifest.languages.length, 'no dictionary ships that the manifest does not list');
   // The drawing bundle ships beside the page (docs/adr/0044): the three committed files, as they are.
   ['write-on-drawing.js', 'THIRD-PARTY-LICENSES.txt', 'manifest.json'].forEach(function (name) {
     assert.ok(shipped.indexOf('/drawing/' + name) !== -1, 'app.asar holds drawing/' + name);

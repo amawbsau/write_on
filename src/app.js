@@ -835,6 +835,8 @@
   // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
+  // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
+  var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -6749,6 +6751,7 @@
     suggestBtn.textContent = 'Thinking…';
     try {
       var wording = FeedbackOnly.wordingSettings(state.settings);
+      desktopUi.askedAi(wording.provider);
       var res = FeedbackOnly.alternatives(await AiProviders.requestAiAlternatives({
         provider: wording.provider,
         apiKey: aiKeyParam(),
@@ -13748,6 +13751,7 @@
         else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
         else if (action === 'toggle-spine') toggleSpineView();
         else if (action === 'publish-modal') openPublishModal('blog');
+        else if (action === 'about') desktopUi.openAbout();
         else if (action === 'format-bold') toggleFormatOnSelection('**');
         else if (action === 'format-italic') toggleFormatOnSelection('*');
       });

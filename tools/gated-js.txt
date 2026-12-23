@@ -3,9 +3,11 @@
 # in the pull request that brings it within the gates; once listed, it stays within them.
 # New modules start here. electron/main.js and electron/preload.js only wire modules to
 # Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
+electron/about.js
 electron/ipc-guard.js
 electron/launch.js
 electron/navigation.js
+electron/spelling.js
 electron/window-options.js
 server/backup.js
 server/invite.js
@@ -78,6 +80,7 @@ src/consistency.js
 src/core.js
 src/critic-markup.js
 src/days.js
+src/desktop-ui.js
 src/docx.js
 src/draft-lists.js
 src/drafts-ui.js
