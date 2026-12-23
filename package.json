@@ -6,6 +6,7 @@
   "main": "electron/main.js",
   "scripts": {
     "build:html": "node scripts/build-single-html.js",
+    "build:drawing": "node scripts/build-drawing.js",
     "build:browser": "node scripts/build-single-html.js && node scripts/build-browser-bundle.js",
     "build:ipad": "node scripts/build-single-html.js && node scripts/build-ipad-pwa.js && node scripts/build-ipad-scriptable.js",
     "build:win": "node scripts/build-single-html.js && node scripts/build-win.js",
@@ -41,12 +42,16 @@
   "devDependencies": {
     "@electron/packager": "^20.3.1",
     "@eslint/js": "^9.39.5",
+    "@excalidraw/excalidraw": "0.18.1",
     "c8": "^12.0.0",
     "electron": "^45.7.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "globals": "^17.15.0",
     "jsdom": "^26.0.0",
     "katex": "^0.19.1",
-    "playwright": "^1.66.0"
+    "playwright": "^1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

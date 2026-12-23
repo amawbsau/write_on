@@ -2,7 +2,7 @@
 # The hosted Write_On's images (docs/adr/0006; deploy/RUNBOOK.md), built from the repository's
 # root: docker compose -f deploy/compose.yaml build. Two targets share one base: `server` (the
 # last, so a plain `docker build` makes it) and `pdf`, the compile worker, which adds TeX Live.
-# Each holds the server's code, its pinned dependencies and the committed write_on.html; never a
+# Each holds the server's code, its pinned dependencies, the committed write_on.html and drawing/ beside it; never a
 # key, a setting or any data. Node's major version follows .node-version; the tag and digest are
 # pinned (RUNBOOK.md, "Upgrading" says how to move them), and TeX Live comes from the Debian
 # release that base is built on (bookworm), so it moves with the base.
@@ -18,6 +18,8 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY server/*.js ./
 COPY server/lib ./lib
 COPY write_on.html /app/write_on.html
+# The drawing bundle, served from the app's own origin when a drawing is opened (docs/adr/0044).
+COPY drawing /app/drawing
 
 # The database, the backups and the compile worker's socket live on volumes, owned by the
 # unprivileged user.
@@ -25,6 +27,7 @@ RUN mkdir -p /data /backups /run/write_on-pdf && chown node:node /data /backups 
   && chmod 700 /data /backups /run/write_on-pdf
 
 ENV WRITE_ON_PAGE=/app/write_on.html
+ENV WRITE_ON_DRAWING=/app/drawing
 ENV WRITE_ON_PDF_SOCKET=/run/write_on-pdf/pdf.sock
 USER node
 

@@ -126,7 +126,8 @@ It waits for the owner only for:
 
 - anything hard to reverse (the working `.md` format, storage keys, the file names people keep);
 - a change to what the app stores, or sends over the network, or to whom;
-- a new dependency the app ships (the page and the Electron app ship none today);
+- a new dependency the app ships (the page and the Electron app ship none but the drawing bundle,
+  [ADR 0044](adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md));
 - a looser gate or floor, or a test deleted or skipped;
 - spending money.
 
@@ -167,6 +168,8 @@ npm run gates:table             # the per-function table for the pull request bo
 ```
 
 After changing anything under `src/`: `npm run build:html` and commit `write_on.html` with it.
+After changing `drawing-src/`, `scripts/build-drawing.js` or a pinned version of Excalidraw, React
+or esbuild: `npm run build:drawing` and commit `drawing/` with it (ADR 0044).
 
 ## The proof
 

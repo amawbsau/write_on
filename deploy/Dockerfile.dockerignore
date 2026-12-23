@@ -1,7 +1,8 @@
-# Only what the image needs (deploy/Dockerfile): the server's code and lockfile, and the page.
+# Only what the image needs (deploy/Dockerfile): the server's code and lockfile, the page and its drawing bundle.
 *
 !server/package.json
 !server/package-lock.json
 !server/*.js
 !server/lib/
 !write_on.html
+!drawing/

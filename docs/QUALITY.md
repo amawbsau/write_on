@@ -65,6 +65,9 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
   registers `WriteOn…Ui = { install }`, loads before `app.js` and is installed by it with `appContext`;
 - every `src/*.js` is in the build, and `app.js` loads last;
 - the committed `write_on.html` is a fresh build of `src/`, and loads nothing from the network;
+- the drawing bundle is apart ([ADR 0044](adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)): the page's modules, `electron/`, `server/` and the build of
+  `write_on.html` import neither React, Excalidraw, esbuild nor `drawing-src/`, and `drawing-src/` imports only React, Excalidraw and
+  its own files; `tests/drawing-bundle.test.js` holds the committed `drawing/` to a fresh build, shippable licences and no address on the network;
 - the server stands alone (`server/test/architecture.test.js`): it requires only Node's built-ins, its own
   files and its own dependencies, and nothing outside `server/` requires it;
 - the Electron window keeps `contextIsolation` on, `nodeIntegration` off, no sandbox or web
