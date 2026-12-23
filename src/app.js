@@ -332,6 +332,10 @@
     applySettingsToDom: applySettingsToDom,
     normalizeGoalSettings: normalizeGoalSettings,
     closeTimelapse: closeTimelapse,
+    // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
+    toggleSourceMode: toggleSourceMode,
+    insertImageDataUri: insertImageDataUri,
+    openImagePopover: openImagePopover,
     recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
@@ -3879,6 +3883,7 @@
     }
     var isFeature = doc.meta.featureImageRef === imgSrc;
     el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
+    drawingUi.syncFigureControls(imgMeta);
 
     el('imagePopover').classList.remove('wo-hidden');
     if (typeof imgSpan.getBoundingClientRect === 'function') {
@@ -8749,7 +8754,10 @@
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return entry.none;
-    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(doc));
+    // Word and LaTeX take a drawing as its PNG: only then is there anything to wait for.
+    var made = drawingUi.exportDoc(id, doc);
+    if (made !== doc) made = await made;
+    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(made));
     if (share) file.kind = 'share-' + entry.kind;
     return exportTextFile(file);
   }
@@ -11687,8 +11695,9 @@
   async function publishPage() {
     var doc = activeDoc();
     if (!doc || !(await claimHandleFirst())) return;
-    var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: el('pageHideCheck').checked }));
+    var sent = await drawingUi.exportDoc('page', doc);
+    var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+    var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: el('pageHideCheck').checked }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
@@ -12471,6 +12480,7 @@
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
+    if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
@@ -12854,6 +12864,7 @@
     bindHandInk();
     bindShownWords();
     starterUi.bind();
+    drawingUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -13538,6 +13549,7 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
+      if (drawingUi.isOpen()) return;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -13637,6 +13649,8 @@
   appContext.keepWriting = keepWriting;
   var hostedUi = globalThis.WriteOnHostedUi.install(appContext);
   Object.assign(appContext.hosted, hostedUi.forAccount);
+  // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
+  var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }

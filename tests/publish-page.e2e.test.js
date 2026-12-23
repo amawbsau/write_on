@@ -236,6 +236,33 @@ test('the draft\'s images go with its page, as the draft keeps them', async func
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
+// A figure drawn in the piece (docs/adr/0048): the server keeps no SVG (ADR 0024), so the page is
+// sent the figure's PNG, made from its scene by the drawing bundle; the draft keeps its SVG.
+test('a drawing goes with its page as a PNG, and the draft keeps its SVG', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    var Drawings = ctx.win.WriteOnDrawings;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"><!-- payload-type:application/vnd.excalidraw+json --></svg>';
+    ctx.win.WriteOnDrawing = { toPng: function () { return Promise.resolve(new ctx.win.Blob([Buffer.from(PNG.split(',')[1], 'base64')], { type: 'image/png' })); } };
+    var doc = ctx.App.getDoc();
+    doc.meta.images = { img_1: { id: 'img_1', filename: 'drawing-1.svg', dataUri: Drawings.dataUri(svg) } };
+    doc.blocks[1].variants[0] = 'A plan ![Figure 1](wo-img://img_1).';
+    await openPublish(ctx);
+    $(ctx, 'pubTabPage').click();
+    $(ctx, 'pageHandleInput').value = 'walker';
+    $(ctx, 'pagePublishBtn').click();
+    await settle(60);
+    await ctx.App.getState().pageSent;
+    await settle();
+    var post = sent(server, 'POST /api/pages')[0];
+    assert.match(post.body.html, /<img src="wo-img:\/\/img_1" alt="Figure 1"/);
+    assert.match(post.body.images.img_1, /^data:image\/png;base64,/);
+    assert.equal(Drawings.svgOf(ctx.App.getDoc().meta.images.img_1.dataUri), svg);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
 test('hide from search engines: sent with the first publish, then changed at once', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);

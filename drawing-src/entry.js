@@ -2,8 +2,9 @@
 // `window.WriteOnDrawing`. The page is plain JavaScript and never imports React: it loads this
 // one file when a drawing is opened and talks to the bridge.
 //
-//   WriteOnDrawing.open({ host, svg, theme, labels, background })
-//     -> Promise of { svg, width, height }, or null when the writer cancels
+//   WriteOnDrawing.open({ host, svg, theme, labels, background, confirmCancel })
+//     -> Promise of { svg, width, height, shapes }, or null when the writer cancels
+//     (confirmCancel() is asked first when the drawing has changed; false keeps it open)
 //   WriteOnDrawing.toPng(svg, { scale }) -> Promise of a PNG Blob (for Word and LaTeX)
 //   WriteOnDrawing.sceneOf(svg) -> Promise of the scene the SVG carries ({ elements, files, appState })
 //   WriteOnDrawing.isDrawing(svg) -> whether the SVG carries a scene
@@ -11,7 +12,7 @@
 // A drawing is one SVG that carries its own scene (exportEmbedScene), so `open` needs nothing else.
 import { createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Excalidraw, exportToBlob, exportToSvg, loadFromBlob, FONT_FAMILY } from '@excalidraw/excalidraw';
+import { Excalidraw, MainMenu, exportToBlob, exportToSvg, loadFromBlob, hashElementsVersion, FONT_FAMILY } from '@excalidraw/excalidraw';
 import css from '@excalidraw/excalidraw/index.css';
 
 var STYLE_ID = 'woDrawingStyle';
@@ -24,7 +25,10 @@ var OWN_CSS = [
   '.wo-drawing__bar button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;min-height:36px}',
   '.wo-drawing__bar button[data-wo-drawing="done"]{background:#1b1b1f;color:#fff;border-color:#1b1b1f}',
   '.wo-drawing--dark .wo-drawing__bar button[data-wo-drawing="done"]{background:#e3e3e8;color:#121212;border-color:#e3e3e8}',
-  '.wo-drawing__canvas{position:relative;flex:1 1 auto;min-height:0}'
+  '.wo-drawing__canvas{position:relative;flex:1 1 auto;min-height:0}',
+  // Nothing in the canvas leads off the page (docs/adr/0048): the Library, whose "Browse libraries"
+  // is a link to libraries.excalidraw.com, and the Help dialog's links to Excalidraw's own sites.
+  '.wo-drawing .default-sidebar-trigger,.wo-drawing .library-menu-browse-button,.excalidraw .HelpDialog__header{display:none!important}'
 ].join('\n');
 
 function ensureStyle(doc) {
@@ -58,8 +62,10 @@ function exportOptions(scene, background) {
 }
 
 function toSvg(scene, background) {
-  return exportToSvg(exportOptions(scene, background)).then(function (node) {
+  var options = exportOptions(scene, background);
+  return exportToSvg(options).then(function (node) {
     return {
+      shapes: options.elements.length,
       svg: new XMLSerializer().serializeToString(node),
       width: Number(node.getAttribute('width')) || 0,
       height: Number(node.getAttribute('height')) || 0
@@ -74,10 +80,27 @@ function nameCanvases(host, label) {
   });
 }
 
+// Excalidraw's Help dialog opens with focus on its first link, which is hidden here, so Esc would
+// not reach it: put the keyboard in an open dialog that does not have it.
+function focusDialog(doc) {
+  var dialog = doc.querySelector('.excalidraw-modal-container .Modal');
+  if (!dialog || dialog.contains(doc.activeElement)) return;
+  var first = dialog.querySelector('button, .Modal__content');
+  if (first) first.focus();
+}
+
 function Surface(props) {
   var apiState = useState(null);
   var api = apiState[0];
-  function finish(result) { props.onFinish(api, result); }
+  // What the scene was when the writer first touched it, so Cancel can tell whether anything changed.
+  var first = useState(function () { return { hash: null }; })[0];
+  function sceneHash() { return hashElementsVersion(api.getSceneElementsIncludingDeleted()); }
+  function touched() { if (api && first.hash === null) first.hash = sceneHash(); }
+  function changed() { return Boolean(api) && first.hash !== null && first.hash !== sceneHash(); }
+  function finish(done) {
+    if (!done && props.confirmCancel && changed() && !props.confirmCancel()) return;
+    props.onFinish(api, done);
+  }
   var canvas = createElement(Excalidraw, {
     excalidrawAPI: apiState[1],
     initialData: props.initialData,
@@ -92,12 +115,18 @@ function Surface(props) {
       tools: { image: true }
     },
     onLinkOpen: function (element, event) { event.preventDefault(); }
-  });
+  },
+  // A menu of our own: Excalidraw's has links to its sites and socials.
+  createElement(MainMenu, null,
+    createElement(MainMenu.DefaultItems.SearchMenu),
+    createElement(MainMenu.DefaultItems.Help),
+    createElement(MainMenu.DefaultItems.ClearCanvas),
+    createElement(MainMenu.DefaultItems.ChangeCanvasBackground)));
   return createElement('div', { className: 'wo-drawing__frame', style: { display: 'contents' } },
     createElement('div', { className: 'wo-drawing__bar' },
       createElement('button', { type: 'button', 'data-wo-drawing': 'cancel', onClick: function () { finish(false); } }, props.labels.cancel),
       createElement('button', { type: 'button', 'data-wo-drawing': 'done', onClick: function () { finish(true); } }, props.labels.done)),
-    createElement('div', { className: 'wo-drawing__canvas' }, canvas));
+    createElement('div', { className: 'wo-drawing__canvas', onPointerDownCapture: touched, onKeyDownCapture: touched }, canvas));
 }
 
 function labelsOf(options) {
@@ -131,7 +160,10 @@ function open(options) {
       var el = makeHost(options);
       ensureStyle(el.ownerDocument);
       var root = createRoot(el);
-      var namer = setInterval(function () { nameCanvases(el, labels.canvas); }, 250);
+      var namer = setInterval(function () {
+        nameCanvases(el, labels.canvas);
+        focusDialog(el.ownerDocument);
+      }, 250);
       function close() {
         clearInterval(namer);
         root.unmount();
@@ -155,6 +187,7 @@ function open(options) {
         },
         theme: options.theme === 'dark' ? 'dark' : 'light',
         labels: labels,
+        confirmCancel: options.confirmCancel,
         onFinish: onFinish
       }));
     });
