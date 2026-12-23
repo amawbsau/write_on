@@ -43,9 +43,9 @@ test('Finished and Recently deleted survive a reload; a new draft shows its mute
   assert.equal(await page.inputValue('#docTitleInput'), 'Harbour lights', 'typed straight into an empty title');
 
   await page.click('#newDraftBtn');
-  await page.keyboard.type('Second piece.');
+  await page.keyboard.type('Second piece'); // typed into the title, where a new draft's caret starts (stream #259, ED-04)
   await page.click('[aria-label="Mark as finished: Harbour lights"]');
-  await page.click('[aria-label="Delete draft Untitled draft"]');
+  await page.click('[aria-label="Delete draft Second piece"]');
   assert.match(await page.textContent('#toastContainer'), /Draft deleted\s*Undo/);
   assert.equal(await shelfText(page, 'finished'), 'Finished (1)');
   assert.equal(await shelfText(page, 'deleted'), 'Recently deleted (1)');

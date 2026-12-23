@@ -121,6 +121,7 @@ src/milestones.js
 src/notes.js
 src/offline-takes.js
 src/outline.js
+src/overflow-bin.js
 src/pages.js
 src/phrase-lists.js
 src/phrase-pattern.js
