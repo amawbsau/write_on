@@ -13,6 +13,8 @@
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
   var Tables = sibling('WriteOnTables', './tables.js');
+  var Citations = sibling('WriteOnCitations', './citations.js');
+  var References = sibling('WriteOnReferences', './references.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -720,15 +722,20 @@
     return { before: text.slice(0, hit.index), after: text.slice(hit.index + hit[0].length), found: true };
   }
 
-  /** A working .md cut into its body, overflow cards, overflow notes and images sections. */
+  /**
+   * A working .md cut into its body, overflow cards, overflow notes, references (ADR 0055: null
+   * when the file has no such section) and images sections.
+   */
   function splitWorkingSections(raw) {
     var images = splitAtMarker(raw, /<!--\s*writeon-images\s*-->/);
-    var notes = splitAtMarker(images.before, /<!--\s*overflow-notes\s*-->/);
+    var refs = splitAtMarker(images.before, /<!--\s*references\s*-->/);
+    var notes = splitAtMarker(refs.before, /<!--\s*overflow-notes\s*-->/);
     var overflow = splitAtMarker(notes.before, /<!--\s*overflow\s*-->/);
     return {
       body: overflow.before,
       overflow: overflow.after,
       overflowNotes: notes.after.trim(),
+      references: refs.found ? References.fromSection(refs.after) : null,
       images: images.after
     };
   }
@@ -741,6 +748,8 @@
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parseWorkingImagesSection(sections.images));
+    var meta = Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages });
+    if (sections.references !== null) meta.references = sections.references; // the file's own win (ADR 0055)
 
     return createDocument({
       id: o.id,
@@ -748,7 +757,7 @@
       filePath: o.filePath || null,
       blocks: blocks,
       overflow: parseOverflowSection(sections.overflow),
-      meta: Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages })
+      meta: meta
     });
   }
 
@@ -815,6 +824,17 @@
     return notes ? '\n\n<!-- overflow-notes -->\n\n' + notes : '';
   }
 
+  /**
+   * The draft's BibTeX in its section (ADR 0055), always below an overflow-notes marker: an older
+   * Write_On, which splits at that marker and not at this one, then shows the BibTeX at the foot of
+   * its overflow notes and writes it back where it was, and never reads it as cards or paragraphs.
+   */
+  function referencesSection(doc) {
+    var section = References.section(doc.meta && doc.meta.references);
+    if (!section) return '';
+    return (overflowNotesSection(doc) ? '' : '\n\n<!-- overflow-notes -->') + '\n\n' + section;
+  }
+
   function imageSection(doc) {
     if (!doc.meta || !doc.meta.images) return '';
     var refIds = collectReferencedImageIds(doc).filter(function (imgId) {
@@ -847,16 +867,48 @@
     });
 
     var images = opts && opts.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + images + '\n';
+    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
    * Clean Settled Resolution & Document Stats
    * ------------------------------------------------------------------------*/
 
-  /** A table's settled text: each cell's takes chosen and ghosts gone. A cell's notes are left out of every export (ADR 0053). */
-  function cleanTable(text) {
-    return Tables.map(text, function (cell) { return resolveInlineClean(cell); });
+  /** A table's settled text: each cell's takes chosen and ghosts gone, its citations as `cite` writes them. A cell's notes are left out of every export (ADR 0053). */
+  function cleanTable(text, cite) {
+    return Tables.map(text, function (cell) { return cite(resolveInlineClean(cell)); });
+  }
+
+  function unchanged(text) {
+    return text;
+  }
+
+  /** What each way of reading a draft makes of a citation (ADR 0055): (citation, index) → its words. */
+  var CITED_AS = {
+    // The counts, the Lab and the checks: a citation's words are not the draft's.
+    prose: References.prose,
+    // An export with no citations of its own: (Author, year), and a reference list after the last block.
+    text: References.inText,
+    // Markdown and LaTeX: Pandoc's syntax, as written.
+    keep: function (cite) { return cite.raw; }
+  };
+
+  /**
+   * How a draft's citations are read: `write` rewrites a line's citations, and `keys` gathers every
+   * key it met. A line with no @ is passed straight through.
+   */
+  function citationReader(doc, mode) {
+    var index = References.of(doc);
+    var as = CITED_AS[Object.prototype.hasOwnProperty.call(CITED_AS, mode) ? mode : 'prose'];
+    var keys = [];
+    var opts = { known: index.has, atoms: INLINE_ATOMS };
+    function write(text) {
+      return Citations.replace(text, function (cite) {
+        cite.items.forEach(function (it) { keys.push(it.key); });
+        return as(cite, index);
+      }, opts);
+    }
+    return { write: write, keys: keys, index: index };
   }
 
   /** How a block's shown text is settled when it isn't inline Markdown: (text) → clean text. */
@@ -867,9 +919,9 @@
   };
 
   /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
-  function cleanBlockOf(b, opts) {
+  function cleanBlockOf(b, opts, cite) {
     var settle = Object.prototype.hasOwnProperty.call(CLEAN_TEXT, b.type) ? CLEAN_TEXT[b.type] : null;
-    var text = settle ? settle(shownVariant(b)) : resolveInlineClean(shownVariant(b), opts);
+    var text = settle ? settle(shownVariant(b), cite || unchanged) : (cite || unchanged)(resolveInlineClean(shownVariant(b), opts));
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
     ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
@@ -878,15 +930,36 @@
     return cb;
   }
 
+  /**
+   * The draft's shown, unghosted blocks as clean text. opts.keepNotes keeps side and margin notes;
+   * opts.citations says what a citation becomes (ADR 0055): left out of the words by default,
+   * 'text' for (Author, year) with the reference list as the last blocks, 'keep' for Pandoc's syntax.
+   */
   function resolveCleanBlocks(doc, opts) {
     var clean = [];
     if (!doc || !Array.isArray(doc.blocks)) return clean;
+    var mode = opts && opts.citations;
+    var reader = citationReader(doc, mode);
 
     for (var i = 0; i < doc.blocks.length; i += 1) {
-      var cb = doc.blocks[i].ghosted ? null : cleanBlockOf(doc.blocks[i], opts);
+      var cb = doc.blocks[i].ghosted ? null : cleanBlockOf(doc.blocks[i], opts, reader.write);
       if (cb) clean.push(cb);
     }
-    return clean;
+    return mode === 'text' ? clean.concat(References.listBlocks(reader.keys, reader.index)) : clean;
+  }
+
+  /** The keys the draft's shown words cite, each once: { found, missing } (missing: no reference has that key). */
+  function citedKeys(doc) {
+    var reader = citationReader(doc, 'keep');
+    ((doc && doc.blocks) || []).forEach(function (b) {
+      if (!b.ghosted) cleanBlockOf(b, { keepNotes: true }, reader.write);
+    });
+    return References.sort(reader.keys, reader.index);
+  }
+
+  /** A line with its citations as they will read, (Author, year), for a place that shows one line of a draft. */
+  function citationsAsText(text, doc) {
+    return citationReader(doc, 'text').write(text);
   }
 
   /** True when b is the next item of the same list as prev: both items, both wide or both not, and the same kind unless one is nested. */
@@ -912,8 +985,15 @@
     return Notes.joinFenced(lines) + (lines.length ? '\n' : '');
   }
 
+  /**
+   * The draft as clean Markdown: citations in Pandoc's syntax and, when it cites anything, the
+   * BibTeX in its section at the end (ADR 0055), so the one file opens again with its references.
+   */
   function serializeCleanMarkdown(doc) {
-    return cleanMarkdownOf(resolveCleanBlocks(doc, { keepNotes: true }));
+    var md = cleanMarkdownOf(resolveCleanBlocks(doc, { keepNotes: true, citations: 'keep' }));
+    var cited = citedKeys(doc);
+    var section = cited.found.length + cited.missing.length ? References.section(doc.meta && doc.meta.references) : '';
+    return section ? md.replace(/\n$/, '') + '\n\n' + section + '\n' : md;
   }
 
   /** The words in a line of Markdown, as a reader sees them (src/words.js). */
@@ -1000,6 +1080,8 @@
     parseWorkingMarkdown: parseWorkingMarkdown,
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
+    citedKeys: citedKeys,
+    citationsAsText: citationsAsText,
     serializeCleanMarkdown: serializeCleanMarkdown,
     cleanMarkdownOf: cleanMarkdownOf,
     countWords: countWords,
