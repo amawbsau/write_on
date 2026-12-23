@@ -6056,23 +6056,153 @@ body.wo-drawing-open #appRoot {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 }
 
-/* A phone: the canvas has the width; the panel is a strip under it, there only while a change waits. */
+.wo-board-change p:empty {
+  display: none;
+}
+
+.wo-board-change-title + p + .wo-board-change-title:not(:empty) {
+  margin-top: 8px;
+}
+
+.wo-board-change [role="status"] > p:last-child,
+.wo-board-change [role="status"] > p:not(:empty) {
+  margin-bottom: 4px;
+}
+
+.wo-board-new {
+  margin: 0 0 14px;
+}
+
+/* The cards as a list (slice G4): quiet beside the canvas, whole for the keyboard and a screen reader. */
+.wo-board-cards {
+  margin: 0 0 14px;
+  border-top: 1px solid var(--wo-border);
+  padding-top: 10px;
+}
+
+.wo-board-cards summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.wo-board-cards .wo-board-cards-hint {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.wo-board-col h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+}
+
+.wo-board-col ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wo-board-panel .wo-board-none {
+  margin: 0;
+  font-size: 13px;
+}
+
+.wo-board-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--wo-border);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.wo-board-words,
+.wo-board-line {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.wo-board-words b {
+  color: var(--wo-accent);
+  font-weight: 600;
+}
+
+.wo-board-line {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px dashed var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+}
+
+.wo-board-moves {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wo-board-moves .wo-icon-btn {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius);
+}
+
+.wo-board-moves .wo-icon-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.wo-board-to {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 28px;
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius);
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+}
+
+.wo-board-row :focus-visible,
+.wo-board-cards summary:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+/* "Board" in the view switch opens a place: set off from the three views by a hairline. */
+.wo-mode-place {
+  order: 9;
+  margin-left: 3px;
+  border-left: 1px solid var(--wo-border);
+  border-radius: 0 999px 999px 0;
+}
+
+/* A phone: the canvas has the width; the panel is a strip under it with what waits, New card and
+   the list, closed until asked for, which scrolls in what the strip may take. */
 @media (max-width: 760px) {
   .wo-board-view {
     grid-template: "bar" 52px "host" minmax(0, 1fr) "panel" auto / minmax(0, 1fr);
   }
 
   .wo-board-panel {
-    display: none;
+    max-height: 42vh;
     border-left: 0;
     border-top: 1px solid var(--wo-border);
-    padding: 10px 12px;
-  }
-
-  .wo-board-panel.has-change {
-    display: block;
+    padding: 8px 12px;
   }
 
   .wo-board-panel h3,
@@ -6081,7 +6211,31 @@ body.wo-drawing-open #appRoot {
   }
 
   .wo-board-change {
+    margin: 0 0 8px;
+  }
+
+  .wo-board-new {
+    float: right;
+    margin: 0 0 0 8px;
+  }
+
+  .wo-board-cards {
     margin: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .wo-board-cards summary {
+    min-height: 32px;
+    line-height: 32px;
+    padding: 0;
+  }
+
+  .wo-board-moves .wo-icon-btn,
+  .wo-board-to,
+  .wo-board-line {
+    min-height: 40px;
+    min-width: 40px;
   }
 }
 
@@ -11101,6 +11255,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
           <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
           <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+          <button id="viewBoardBtn" class="wo-mode-btn wo-mode-place" type="button" data-place="board" aria-haspopup="dialog" title="Board: plan the piece on cards, with arrows and notes">Board</button>
         </div>
 
         <div class="wo-dropdown-wrap">
@@ -11266,6 +11421,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
         <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
         <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+        <button id="mobileBoardBtn" class="wo-mode-btn wo-mode-place" type="button" data-place="board" aria-haspopup="dialog" title="Board: plan the piece on cards, with arrows and notes">Board</button>
       </div>
       <div class="wo-mobile-group-label">Read &amp; review</div>
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
@@ -11273,7 +11429,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <button id="mobileStatsBtn" class="wo-btn wo-btn-plain" type="button">Words &amp; target</button>
       <button id="mobileSourceBtn" class="wo-btn wo-btn-plain" type="button">Source</button>
       <button id="mobileSpineBtn" class="wo-btn wo-btn-plain" type="button">Outline &amp; reorder</button>
-      <button id="mobileBoardBtn" class="wo-btn wo-btn-plain" type="button">Board…</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-plain" type="button">Read aloud</button>
       <button id="mobileTimelapseBtn" class="wo-btn wo-btn-plain" type="button">Time-Lapse</button>
       <div class="wo-mobile-group-label">Insert</div>
@@ -13554,8 +13709,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       <h2 id="boardTitle" class="wo-board-title" tabindex="-1">Board</h2>
       <button id="boardCloseBtn" class="wo-btn wo-btn-sm" type="button">Back to the draft</button>
     </div>
-    <div id="boardHost" class="wo-board-host"></div>
-    <p id="boardNote" class="wo-board-note" role="status"></p>
+    <!-- The panel comes before the canvas for the keyboard: Tab reaches the list without crossing the canvas's own controls. -->
     <aside id="boardPanel" class="wo-board-panel" aria-label="The board and the draft">
       <h3>Board</h3>
       <p>Each card is a paragraph of the draft, under its heading. Move a card to reorder the piece, then apply it. Arrows, sketches and notes stay on the board.</p>
@@ -13563,14 +13717,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         <div role="status">
           <p id="boardChangeTitle" class="wo-board-change-title"></p>
           <p id="boardChangeDetail"></p>
+          <p id="boardFreshTitle" class="wo-board-change-title"></p>
+          <p id="boardFreshDetail"></p>
         </div>
         <div class="wo-board-change-actions">
           <button id="boardApplyBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
           <button id="boardUndoBtn" class="wo-btn wo-btn-sm" type="button">Undo</button>
         </div>
       </div>
-      <p>Stored with the draft. Left out of every export and of the word count.</p>
+      <button id="boardNewBtn" class="wo-btn wo-btn-sm wo-board-new" type="button" title="A card for a paragraph that is not written yet">New card</button>
+      <!-- The same cards as a list (slice G4): the canvas is opaque to the keyboard and a screen reader. -->
+      <details id="boardCards" class="wo-board-cards" open>
+        <summary id="boardCardsSummary">Cards</summary>
+        <p class="wo-board-cards-hint">The same cards as a list. Move one here and the canvas follows.</p>
+        <div id="boardList" class="wo-board-list"></div>
+      </details>
+      <p id="boardSaid" class="wo-sr-only" role="status"></p>
+      <p class="wo-board-stored">Stored with the draft. Left out of every export and of the word count.</p>
     </aside>
+    <div id="boardHost" class="wo-board-host"></div>
+    <p id="boardNote" class="wo-board-note" role="status"></p>
   </section>
 
   <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
@@ -37271,6 +37437,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var MANY_WORDS = 180;
   var SAME_JOB = 0.5;
   var MIN_CONTENT = 3;
+  var NOT_WRITTEN = 'Not written yet';
   var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
 
   /** Opening words that point back to the paragraph before. */
@@ -37346,6 +37513,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     };
   }
 
+  /** An empty paragraph kept for its note: one the Board made from a card "not written yet" (ADR 0052). */
+  function plannedRow(id, number) {
+    return {
+      kind: 'paragraph', blockId: id, number: number, job: NOT_WRITTEN, lead: '', words: 0, sentences: 0,
+      note: '', flags: [], content: [], planned: true
+    };
+  }
+
   /** Flag both of each pair of paragraphs whose jobs share most of their words. */
   function flagSameJobs(paras) {
     paras.forEach(function (a, i) {
@@ -37414,17 +37589,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    * The outline of clean blocks ([{ id, type, text }], text without markup) with the stored notes:
    * { rows, notes (relinked, to store when changed), orphans (notes whose paragraph has gone),
    * changed }. A row is a heading ({ kind, blockId, level, text }) or a paragraph ({ kind,
-   * blockId, number, job, lead, words, sentences, note, flags: [{ id, text }] }).
+   * blockId, number, job, lead, words, sentences, note, flags: [{ id, text }] }). An empty paragraph is
+   * a row only while it has a note (`planned`: its job reads "Not written yet").
    */
   function build(blocks, rawNotes) {
     var rows = [];
     var paras = [];
+    var noted = {};
+    storedNotes(rawNotes).forEach(function (n) { noted[n.blockId] = true; });
     blocks.forEach(function (b) {
       var text = String(b.text || '').trim();
-      if (!text) return;
-      if (HEADINGS[b.type]) rows.push({ kind: 'heading', blockId: b.id, level: HEADINGS[b.type], text: text });
+      if (!text && !noted[b.id]) return;
+      if (text && HEADINGS[b.type]) rows.push({ kind: 'heading', blockId: b.id, level: HEADINGS[b.type], text: text });
       if (b.type !== 'p') return;
-      var row = paragraphRow({ id: b.id, text: text }, paras.length + 1);
+      var row = text ? paragraphRow({ id: b.id, text: text }, paras.length + 1) : plannedRow(b.id, paras.length + 1);
       paras.push(row);
       rows.push(row);
     });
@@ -39927,6 +40105,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * `order` is the draft's order when the board was stored (so a draft that has not changed keeps
  * the writer's arrangement, applied or not); `leads` finds a card again when its block's id is
  * new. Pure: blocks and places in, plans out; src/board-ui.js draws the place and stores.
+ *
+ * Slice G4 added: a card "not written yet" (the writer's own, on the canvas only, until Apply makes
+ * it an empty paragraph whose note is the card's line; the canvas reports it as a place of kind
+ * 'new' with its words); the board as a list, for the keyboard and a screen reader (`columns`,
+ * `shift`, `seatWords`); and the look of the one moved card while its move waits (`dressed`).
  */
 (function (root) {
   'use strict';
@@ -39940,28 +40123,62 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var GAP_X = 60;
   var GAP_Y = 16;
   var MAX_BYTES = 2 * 1024 * 1024;
+  // A card of the writer's that is no paragraph yet: its id on the canvas starts with NEW.
+  var NEW = 'wo-board-new-';
+  var NEW_TAG = 'new · not written yet';
   var WHERE = 'The Board opens in the desktop app, the hosted app and the iPad home-screen app. In this copy of Write_On, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 
   function heading(id, text, title) {
     return { id: id, kind: 'heading', text: text, title: title, lead: Outline.lead(title), faded: false };
   }
 
+  /** A card's first line: its number, then what is to be said of it. */
+  function tag(item, moved) {
+    var parts = ['¶ ' + item.number].concat(moved || []);
+    if (item.planned) parts.push('not written yet');
+    if (item.faded) parts.push('ghosted');
+    return parts.join(' · ');
+  }
+
+  /** A paragraph's card. An empty paragraph kept for its note is `planned`: its words are the note. */
   function card(row, ghosted) {
-    var label = '¶ ' + row.number + (ghosted ? ' · ghosted' : '');
-    return { id: row.blockId, kind: 'card', text: label + '\n' + row.job, number: row.number, lead: row.lead, faded: ghosted };
+    var planned = Boolean(row.planned);
+    var item = {
+      id: row.blockId, kind: 'card', number: row.number, name: '¶ ' + row.number, words: planned ? row.note : row.job,
+      lead: row.lead, faded: Boolean(ghosted), planned: planned
+    };
+    item.text = tag(item) + '\n' + item.words;
+    return item;
+  }
+
+  /** The line a new card's words hold: all but its tag, as a note is stored. */
+  function intent(text) {
+    var lines = String(text || '').split('\n');
+    if (lines[0].trim() === NEW_TAG) lines.shift();
+    return Outline.cleanNote(lines.join(' '));
+  }
+
+  function newText(line) {
+    return NEW_TAG + '\n' + line;
+  }
+
+  function newItem(p) {
+    return { id: p.id, kind: 'card', name: 'New card', words: intent(p.text), text: p.text, lead: '', faded: false, planned: true, fresh: true };
   }
 
   /**
    * What the board shows of a draft, in the draft's order. `blocks` are the draft's blocks as
    * [{ id, type, text (no markup), ghosted }]. A heading is a column ({ id, kind: 'heading', text,
-   * title, lead }), a paragraph with words a card ({ id, kind: 'card', text, number, lead, faded }).
+   * title, lead }), a paragraph with words a card ({ id, kind: 'card', text, number, name, words,
+   * lead, faded, planned }). An empty paragraph that has one of `notes` (the draft's paragraph
+   * notes) is a card too, "not written yet".
    */
-  function items(blocks) {
+  function items(blocks, notes) {
     var ghosted = {};
     blocks.forEach(function (b) { ghosted[b.id] = Boolean(b.ghosted); });
     var out = [];
     var columns = 0;
-    Outline.build(blocks, []).rows.forEach(function (row) {
+    Outline.build(blocks, notes || []).rows.forEach(function (row) {
       if (row.kind === 'heading') {
         columns += 1;
         return out.push(heading(row.blockId, columns + ' · ' + row.text, row.text));
@@ -40001,8 +40218,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    * stored card's old block id to its new one), inStep (the draft's order is what it was when the
    * board was stored, so the writer's arrangement is kept as it is) }.
    */
-  function plan(blocks, stored) {
-    var list = items(blocks);
+  function plan(blocks, stored, notes) {
+    var list = items(blocks, notes);
     var order = realIds(list);
     if (!stored) return { items: list, order: order, renames: {}, inStep: false };
     var renames = renamesFor(list, stored);
@@ -40056,16 +40273,113 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return seats;
   }
 
+  function isHeading(item) {
+    return item.kind === 'heading';
+  }
+
+  /** Where a column ends in the list: the index after its last card. */
+  function footOf(list, col) {
+    var i = list.findIndex(function (item) { return item.id === col; }) + 1;
+    while (i < list.length && !isHeading(list[i])) i += 1;
+    return i;
+  }
+
+  /**
+   * The draft's items with the canvas's new cards (places of kind 'new'), each at the foot of the
+   * column it is nearest. With no heading at all they get the "Opening" column.
+   */
+  function withNew(list, places) {
+    var fresh = places.filter(function (p) { return p.kind === 'new'; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+    if (!fresh.length) return list;
+    var out = list.some(isHeading) ? list.slice() : [heading(TOP, 'Opening', '')].concat(list);
+    var at = {};
+    places.forEach(function (p) { at[p.id] = p; });
+    var columns = out.filter(function (item) { return isHeading(item) && at[item.id]; })
+      .map(function (item) { return { id: item.id, x: centre(at[item.id]).x }; });
+    var last = out.filter(isHeading).pop().id;
+    fresh.forEach(function (p) {
+      var col = columns.length ? nearest(columns, centre(p).x).id : last;
+      out.splice(footOf(out, col), 0, newItem(p));
+    });
+    return out;
+  }
+
   /** The order the board gives the draft: each heading where it is in the draft, then its column's cards, top to bottom. */
   function readOrder(list, places) {
     var seats = seated(list, places, true);
     var order = [];
     list.forEach(function (item) {
-      if (item.kind !== 'heading') return;
+      if (!isHeading(item)) return;
       if (item.id !== TOP) order.push(item.id);
       order.push.apply(order, seats[item.id]);
     });
     return order;
+  }
+
+  /**
+   * The board as a list, for the keyboard and a screen reader: [{ id, title, head, cards }], each
+   * column's cards (the new ones too) as they sit, top to bottom.
+   */
+  function columns(list, places) {
+    var full = withNew(list, places);
+    var seats = seated(full, places, true);
+    var byId = {};
+    full.forEach(function (item) { byId[item.id] = item; });
+    return full.filter(isHeading).map(function (head) {
+      return { id: head.id, title: head.text, head: head, cards: seats[head.id].map(function (id) { return byId[id]; }) };
+    });
+  }
+
+  function seatIn(cols, id) {
+    var found = null;
+    cols.forEach(function (col) {
+      var at = col.cards.findIndex(function (item) { return item.id === id; });
+      if (at !== -1) found = { col: col, at: at };
+    });
+    return found;
+  }
+
+  /** A card taken from where it is and put at `to` in `dest`; false when that is where it is. */
+  function reseat(seat, dest, to) {
+    if (!dest || to < 0 || to >= dest.cards.length + (dest === seat.col ? 0 : 1)) return false;
+    var moving = seat.col.cards.splice(seat.at, 1)[0];
+    dest.cards.splice(to, 0, moving);
+    return true;
+  }
+
+  /**
+   * The items as they would be with card `id` moved in the list: `to` is 'up', 'down', or a column's
+   * id (to its foot). Null when it cannot go there. `arrange` then says where the canvas puts it.
+   */
+  function shift(list, places, id, to) {
+    var cols = columns(list, places);
+    var seat = seatIn(cols, id);
+    if (!seat) return null;
+    var step = { up: -1, down: 1 }[to];
+    var dest = step ? seat.col : cols.filter(function (col) { return col.id === to && col !== seat.col; })[0];
+    if (!reseat(seat, dest, step ? seat.at + step : dest ? dest.cards.length : 0)) return null;
+    return cols.reduce(function (out, col) { return out.concat([col.head], col.cards); }, []);
+  }
+
+  /** Where a card is in the list, in words: "¶ 3 is 2 of 2 under “What we tried”." */
+  function seatWords(list, places, id) {
+    var seat = seatIn(columns(list, places), id);
+    if (!seat) return '';
+    var name = seat.col.cards[seat.at].name;
+    return name + ' is ' + (seat.at + 1) + ' of ' + seat.col.cards.length + ' under “' + (seat.col.head.title || seat.col.head.text) + '”.';
+  }
+
+  /** A new card for the canvas: { text, x, y }, at the foot of the last column. */
+  function newCard(list, places) {
+    var cols = columns(list, places);
+    var at = {};
+    places.forEach(function (p) { at[p.id] = p; });
+    var col = cols[cols.length - 1];
+    var head = col && at[col.id];
+    if (!head) return { text: newText(''), x: 0, y: 0 };
+    var foot = col.cards.map(function (item) { return at[item.id]; }).filter(Boolean)
+      .reduce(function (y, p) { return Math.max(y, p.y + p.height); }, head.y + head.height);
+    return { text: newText(''), x: head.x, y: foot + GAP_Y };
   }
 
   /** The draft's own columns: { column id: [card ids] }, less the cards `skip` names. */
@@ -40159,23 +40473,60 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return name + ' now comes first under “' + before.title + '”.';
   }
 
-  /**
-   * What the board would change in the draft: null when its cards are in the draft's order, else
-   * { order, moved (how many paragraphs), title, detail }.
-   */
-  function pending(list, places) {
+  /** What is said of the paragraphs that moved: { moved, title, detail, one (the one card that moved, if one did) }. */
+  function moveWords(list, order) {
     var was = realIds(list);
-    var order = readOrder(list, places);
-    if (same(was, order)) return null;
+    if (same(was, order)) return { moved: 0, title: '', detail: '', one: null };
     var moved = order.length - keptInOrder(was, order);
     var one = moved === 1 && was.filter(function (id) { return same(without(was, id), without(order, id)); })
       .filter(function (id) { return list.some(function (item) { return item.id === id && item.kind === 'card'; }); })[0];
     return {
-      order: order,
       moved: moved,
       title: moved + (moved === 1 ? ' paragraph moved' : ' paragraphs moved'),
-      detail: one ? whereNow(list, order, one) : 'The draft’s paragraphs will take the order of the cards.'
+      detail: one ? whereNow(list, order, one) : 'The draft’s paragraphs will take the order of the cards.',
+      one: one || null
     };
+  }
+
+  /** What is said of the cards not written yet. */
+  function freshWords(fresh) {
+    if (!fresh.length) return { freshTitle: '', freshDetail: '' };
+    var title = fresh.length + (fresh.length === 1 ? ' card' : ' cards') + ' not written yet';
+    if (fresh.length > 1) return { freshTitle: title, freshDetail: 'Each becomes an empty paragraph with its line as the paragraph’s note.' };
+    var line = fresh[0].words;
+    return { freshTitle: title, freshDetail: line ? '“' + line + '” becomes an empty paragraph with that note.' : 'It becomes an empty paragraph.' };
+  }
+
+  /**
+   * What the board would change in the draft: null when its cards are in the draft's order and none
+   * is new, else { order (new cards' ids among the draft's), moved (how many paragraphs), title,
+   * detail, one, fresh (the new cards), freshTitle, freshDetail }.
+   */
+  function pending(list, places) {
+    var full = withNew(list, places);
+    var order = readOrder(full, places);
+    var fresh = full.filter(function (item) { return item.fresh; });
+    var isNew = {};
+    fresh.forEach(function (item) { isNew[item.id] = true; });
+    var words = moveWords(list, order.filter(function (id) { return !isNew[id]; }));
+    if (!words.moved && !fresh.length) return null;
+    return Object.assign(words, freshWords(fresh), { order: order, fresh: fresh });
+  }
+
+  /**
+   * The items as the canvas shows them while a change waits: the one moved card is marked `moved`
+   * and says the number it will have and the one it has. With no move, or several, the items as given.
+   */
+  function dressed(list, waiting) {
+    if (!waiting || !waiting.one) return list;
+    var cards = {};
+    list.forEach(function (item) { if (item.kind === 'card') cards[item.id] = true; });
+    var now = waiting.order.filter(function (id) { return cards[id]; }).indexOf(waiting.one) + 1;
+    return list.map(function (item) {
+      if (item.id !== waiting.one) return item;
+      var said = now === item.number ? 'moved' : 'moved from ' + item.number;
+      return Object.assign({}, item, { moved: true, text: tag(Object.assign({}, item, { number: now }), [said]) + '\n' + item.words });
+    });
   }
 
   /**
@@ -40196,6 +40547,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var whole = order.every(function (id) { return named[id] === 1 && groups[id]; });
     if (!whole) return null;
     return order.reduce(function (out, id) { return out.concat(groups[id]); }, first);
+  }
+
+  /**
+   * What Apply does to the draft: { blocks (in the cards' order, each new card an empty paragraph
+   * made by `makeBlock` at its place), notes (the paragraph notes, with each new card's line as its
+   * paragraph's), adopted ([{ from (the new card), block (its paragraph's id), line }]) }. Null when
+   * the order cannot be applied. Nothing given is changed.
+   */
+  function applied(blocks, notes, waiting, makeBlock) {
+    var made = waiting.fresh.map(function () { return makeBlock(); });
+    var adopted = waiting.fresh.map(function (item, i) { return { from: item.id, block: made[i].id, line: item.words }; });
+    var renamed = {};
+    adopted.forEach(function (a) { renamed[a.from] = a.block; });
+    var next = reorder(blocks.concat(made), waiting.order.map(function (id) { return renamed[id] || id; }));
+    if (!next) return null;
+    var out = adopted.reduce(function (all, a) { return Outline.setNote(all, { blockId: a.block, lead: '' }, a.line); }, notes || []);
+    return { blocks: next, notes: out, adopted: adopted };
   }
 
   /** The board as a draft's meta keeps it: the canvas's scene, the draft's order now, and each item's opening words. */
@@ -40251,6 +40619,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     GAP_X: GAP_X,
     GAP_Y: GAP_Y,
     WHERE: WHERE,
+    NEW: NEW,
+    NEW_TAG: NEW_TAG,
+    intent: intent,
+    newText: newText,
+    columns: columns,
+    shift: shift,
+    seatWords: seatWords,
+    newCard: newCard,
+    dressed: dressed,
+    applied: applied,
     items: items,
     plan: plan,
     readOrder: readOrder,
@@ -48481,7 +48859,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         return selectFigure(at, false);
       }
       var doc = app.activeDoc();
-      var made = app.insertImageDataUri(uri, Drawings.fileName(doc), Drawings.caption(doc), at.blockId);
+      var made = app.insertImageDataUri(uri, Drawings.fileName(doc), Drawings.caption(doc), at.blockId, 'Drawing added');
       selectFigure({ imgId: made.id, blockId: made.blockId }, true);
     }
 
@@ -48655,6 +49033,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * app.js calls install(app) once. The canvas is the drawing bundle's (docs/adr/0044), asked for
  * through the drawing place's loader; a copy of the app without it says where the Board opens and
  * leaves a stored board as it is. The rules are in board.js.
+ *
+ * Slice G4: the panel also holds the cards as a list (the canvas is opaque to the keyboard and a
+ * screen reader), each with "move up", "move down" and "to column…", which move the card on the
+ * canvas; "New card" makes a card for a paragraph not written yet, which Apply makes an empty
+ * paragraph with the card's line as its note; the one card whose move waits is dressed as moved;
+ * and "Board" in the view switch opens the place (it is a place, not a view of the page).
  */
 (function (root) {
   'use strict';
@@ -48666,12 +49050,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var OPENING = 'Opening the board…';
   var APPLIED = 'Applied to the draft';
   var APPLIED_DETAIL = 'The draft’s paragraphs are in the order of the cards. Undo puts them back.';
+  var IN_ORDER = 'The cards are in the draft’s order.';
+  var NO_FURTHER = 'It cannot go further that way.';
   var STORE_AFTER_MS = 1500;
+  // The moved card is dressed a moment after the writer lets go, never under their hand.
+  var DRESS_AFTER_MS = 250;
+  var PHONE = '(max-width: 760px)';
+  var MOVES = [['up', '↑', 'up'], ['down', '↓', 'down']];
 
   function install(app) {
     var state = app.state;
     var el = app.el;
-    // The open board: { canvas (the bundle's handle, once up), plan, pending, applied, changed, timer, at (the block to go back to) }.
+    // The open board: { canvas (the bundle's handle, once up), plan, places (the cards' on the canvas),
+    // pending, applied, changed, timer, dressTimer, dressKey, at (the block to go back to) }.
     var board = null;
 
     function plainText(block) {
@@ -48690,21 +49081,139 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('boardNote').textContent = words;
     }
 
+    function make(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function items() {
+      return board.plan.items;
+    }
+
+    /** What the list just did, for a screen reader: said even when the same words are said twice. */
+    function say(words) {
+      el('boardSaid').textContent = '';
+      el('boardSaid').textContent = words;
+    }
+
+    /** The panel's words: what the cards would change, or that it has been applied. */
+    function changeWords() {
+      var waiting = board.pending;
+      if (waiting) return waiting;
+      return board.applied ? { title: APPLIED, detail: APPLIED_DETAIL, freshTitle: '', freshDetail: '', moved: 1 } : null;
+    }
+
     /** The panel's box: what the cards would change, or that it has been applied. */
     function renderChange() {
-      var waiting = board.pending;
-      var shown = Boolean(waiting) || board.applied;
+      var words = changeWords() || { title: '', detail: '', freshTitle: '', freshDetail: '', moved: 0 };
+      var shown = Boolean(changeWords());
       el('boardChange').classList.toggle('wo-hidden', !shown);
       el('boardPanel').classList.toggle('has-change', shown);
-      el('boardChangeTitle').textContent = waiting ? waiting.title : shown ? APPLIED : '';
-      el('boardChangeDetail').textContent = waiting ? waiting.detail : shown ? APPLIED_DETAIL : '';
-      el('boardApplyBtn').classList.toggle('wo-hidden', !waiting);
+      el('boardChangeTitle').textContent = words.title;
+      el('boardChangeDetail').textContent = words.detail;
+      el('boardFreshTitle').textContent = words.freshTitle;
+      el('boardFreshDetail').textContent = words.freshDetail;
+      el('boardApplyBtn').classList.toggle('wo-hidden', !board.pending);
+      // Undo puts moved paragraphs back; a new card alone has nothing to undo.
+      el('boardUndoBtn').classList.toggle('wo-hidden', !words.moved);
+    }
+
+    function moveButton(item, move, ends) {
+      var btn = make('button', 'wo-icon-btn', move[1]);
+      btn.type = 'button';
+      btn.setAttribute('data-move', move[0]);
+      btn.setAttribute('aria-label', 'Move ' + item.name + ' ' + move[2]);
+      btn.title = 'Move ' + move[2];
+      if (ends[move[0]]) btn.setAttribute('aria-disabled', 'true');
+      return btn;
+    }
+
+    function columnPicker(item, col, cols) {
+      var pick = make('select', 'wo-board-to');
+      pick.setAttribute('data-move', 'column');
+      pick.setAttribute('aria-label', 'Move ' + item.name + ' to column…');
+      pick.appendChild(make('option', '', 'To column…')).value = '';
+      cols.forEach(function (other) {
+        if (other !== col) pick.appendChild(make('option', '', other.title)).value = other.id;
+      });
+      return pick;
+    }
+
+    /** A new card's line, to edit here, and the way to take the card away. */
+    function freshParts(item, row, moves) {
+      var line = make('input', 'wo-board-line');
+      line.type = 'text';
+      line.value = item.words;
+      line.maxLength = 200;
+      line.placeholder = 'What this paragraph will do';
+      line.setAttribute('aria-label', 'New card, not written yet: what its paragraph will do');
+      row.appendChild(line);
+      var drop = make('button', 'wo-icon-btn', '×');
+      drop.type = 'button';
+      drop.setAttribute('data-move', 'remove');
+      drop.setAttribute('aria-label', 'Remove this new card');
+      drop.title = 'Remove';
+      moves.appendChild(drop);
+    }
+
+    function cardRow(item, at, col, cols) {
+      var row = make('li', 'wo-board-row' + (item.fresh ? ' is-new' : ''));
+      row.setAttribute('data-card', item.id);
+      var moves = make('span', 'wo-board-moves');
+      MOVES.forEach(function (move) {
+        moves.appendChild(moveButton(item, move, { up: at === 0, down: at === col.cards.length - 1 }));
+      });
+      if (cols.length > 1) moves.appendChild(columnPicker(item, col, cols));
+      if (item.fresh) freshParts(item, row, moves);
+      else {
+        var words = make('span', 'wo-board-words');
+        words.appendChild(make('b', '', item.name + (item.planned ? ' · not written yet' : '')));
+        words.appendChild(document.createTextNode(' ' + item.words));
+        row.appendChild(words);
+      }
+      row.appendChild(moves);
+      return row;
+    }
+
+    /** The cards as a list: each column with its cards as they sit, and the ways to move each. */
+    function renderList() {
+      var cols = Board.columns(items(), board.places);
+      var list = el('boardList');
+      list.textContent = '';
+      var count = 0;
+      cols.forEach(function (col) {
+        var section = make('section', 'wo-board-col');
+        section.appendChild(make('h4', '', col.title));
+        var cards = section.appendChild(make('ol'));
+        if (!col.cards.length) section.appendChild(make('p', 'wo-board-none', 'No cards.'));
+        col.cards.forEach(function (item, at) { cards.appendChild(cardRow(item, at, col, cols)); });
+        count += col.cards.length;
+        list.appendChild(section);
+      });
+      el('boardCardsSummary').textContent = 'Cards (' + count + ')';
+    }
+
+    function control(id, move) {
+      var rows = Array.prototype.filter.call(el('boardList').querySelectorAll('[data-card]'), function (row) {
+        return row.getAttribute('data-card') === id;
+      });
+      return rows.length ? rows[0].querySelector(move === 'line' ? 'input' : '[data-move="' + move + '"]') : null;
+    }
+
+    function phone() {
+      return typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
     }
 
     function showPlace() {
       el('boardTitle').textContent = Board.placeTitle(app.activeDoc().title);
       setNote(OPENING, false);
+      say('');
       renderChange();
+      el('boardList').textContent = '';
+      // On a phone the canvas has the room: the list is one tap away.
+      el('boardCards').open = !phone();
       document.body.classList.add('wo-drawing-open');
       el('boardView').classList.remove('wo-hidden');
       el('boardTitle').focus();
@@ -48713,6 +49222,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function hidePlace() {
       var at = board.at;
       clearTimeout(board.timer);
+      clearTimeout(board.dressTimer);
       board = null;
       el('boardView').classList.add('wo-hidden');
       document.body.classList.remove('wo-drawing-open');
@@ -48735,39 +49245,124 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       app.saveToStorage();
     }
 
+    /** The cards on the canvas are at `places`: say what that would change, in the panel and the list. */
+    function read(places, keepList) {
+      board.places = places;
+      board.pending = Board.pending(items(), places);
+      renderChange();
+      if (!keepList) renderList();
+    }
+
+    /** The one card whose move waits is dressed as moved (and undressed when it no longer is). */
+    function dress() {
+      var list = Board.dressed(items(), board.pending);
+      var key = list === items() ? '' : board.pending.one + ' ' + board.pending.order.join(' ');
+      if (key === board.dressKey) return;
+      board.dressKey = key;
+      board.places = board.canvas.setCards(list);
+    }
+
+    function dressSoon() {
+      clearTimeout(board.dressTimer);
+      board.dressTimer = setTimeout(function () {
+        if (board.canvas.busy()) return dressSoon();
+        dress();
+      }, DRESS_AFTER_MS);
+    }
+
     /** The cards the draft has now, where the board has them; where the two disagree the draft wins unless `keep`. */
     function sync(keep) {
-      var items = board.plan.items;
-      var places = board.canvas.setCards(items);
-      var moves = Board.arrange(items, places, keep);
+      var places = board.canvas.setCards(items());
+      board.dressKey = '';
+      var moves = Board.arrange(items(), places, keep);
       if (moves.length) places = board.canvas.move(moves);
-      board.pending = Board.pending(items, places);
-      renderChange();
+      read(places, false);
+      dress();
     }
 
     /** The draft read again, and the cards made to agree with it. */
     function follow() {
-      board.plan = Board.plan(blocksOf(app.activeDoc()), null);
+      var doc = app.activeDoc();
+      board.plan = Board.plan(blocksOf(doc), null, doc.meta.paragraphNotes);
       sync(false);
       store();
     }
 
-    /** The writer changed the board: say what it would do to the draft, and store it soon. */
-    function onChange(places) {
+    /** The board changed, by the writer's hand or the list: say what it would do to the draft, and store it soon. */
+    function touched(places, keepList) {
       board.applied = false;
       board.changed = true;
-      board.pending = Board.pending(board.plan.items, places);
-      renderChange();
+      read(places, keepList);
       clearTimeout(board.timer);
       board.timer = setTimeout(store, STORE_AFTER_MS);
     }
 
+    function onChange(places) {
+      touched(places, false);
+      dressSoon();
+    }
+
+    /** A card moved from the list: the canvas puts it there, and where it now is is said. */
+    function moveCard(id, to, from) {
+      var next = Board.shift(items(), board.places, id, to);
+      if (!next) return say(Board.seatWords(items(), board.places, id) + ' ' + NO_FURTHER);
+      touched(board.canvas.move(Board.arrange(next, board.places, false)), false);
+      dress();
+      say(Board.seatWords(items(), board.places, id) + (board.pending ? '' : ' ' + IN_ORDER));
+      control(id, from).focus();
+    }
+
+    /** A card for a paragraph not written yet, at the foot of the last column; its line is typed in the list. */
+    function newCard() {
+      if (!board.canvas) return;
+      var had = {};
+      board.places.forEach(function (p) { had[p.id] = true; });
+      touched(board.canvas.addCard(Board.newCard(items(), board.places)), false);
+      var made = board.places.filter(function (p) { return !had[p.id]; })[0];
+      say('New card added. ' + Board.seatWords(items(), board.places, made.id));
+      el('boardCards').open = true;
+      control(made.id, 'line').focus();
+    }
+
+    function removeCard(id) {
+      touched(board.canvas.remove(id), false);
+      say('New card removed.');
+      el('boardNewBtn').focus();
+    }
+
+    function cardOf(target) {
+      return target.closest('[data-card]').getAttribute('data-card');
+    }
+
+    function onListClick(ev) {
+      var btn = ev.target.closest('button[data-move]');
+      if (!btn) return;
+      var move = btn.getAttribute('data-move');
+      if (move === 'remove') removeCard(cardOf(btn));
+      else moveCard(cardOf(btn), move, move);
+    }
+
+    /** "To column…" chosen, or a new card's line typed: the list stays as it is under the writer's hands. */
+    function onListChange(ev) {
+      var id = cardOf(ev.target);
+      if (ev.target.matches('select')) return ev.target.value ? moveCard(id, ev.target.value, 'column') : null;
+      touched(board.canvas.setWords(id, Board.newText(Board.intent(ev.target.value))), true);
+    }
+
+    function storeNotes(doc, notes) {
+      if (notes.length) doc.meta.paragraphNotes = notes;
+      else delete doc.meta.paragraphNotes;
+    }
+
     function apply() {
       var doc = app.activeDoc();
-      var blocks = board.pending && Board.reorder(doc.blocks, board.pending.order);
-      if (!blocks) return;
+      var next = board.pending && Board.applied(doc.blocks, doc.meta.paragraphNotes, board.pending, function () { return Core.createBlock('p', ['']); });
+      if (!next) return;
       app.pushUndoSnapshot();
-      doc.blocks = blocks;
+      doc.blocks = next.blocks;
+      storeNotes(doc, next.notes);
+      // Each new card is its paragraph's card from here on.
+      board.canvas.adopt(next.adopted);
       app.renderPageBlocks();
       board.applied = true;
       follow();
@@ -48800,13 +49395,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var mine = board;
       var doc = app.activeDoc();
       var stored = Board.stored(doc.meta);
-      mine.plan = Board.plan(blocksOf(doc), stored);
+      mine.plan = Board.plan(blocksOf(doc), stored, doc.meta.paragraphNotes);
       return bridge.openBoard({
         host: el('boardHost'),
         scene: stored && stored.scene,
         renames: mine.plan.renames,
         theme: Drawings.theme(document.documentElement.dataset.scheme),
-        labels: { name: 'Board', canvas: 'Board canvas' },
+        labels: { name: 'Board', canvas: 'Board canvas', newCard: Board.NEW_TAG },
         onChange: onChange
       }).then(function (canvas) {
         if (board !== mine) return canvas.close();
@@ -48822,7 +49417,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (board || !app.activeDoc()) return Promise.resolve();
       if (state.sourceMode) app.toggleSourceMode();
       app.modal.closePopovers();
-      board = { canvas: null, plan: null, pending: null, applied: false, changed: false, timer: null, at: state.activeBlockId };
+      board = { canvas: null, plan: null, places: [], pending: null, applied: false, changed: false, timer: null, dressTimer: null, dressKey: '', at: state.activeBlockId };
       showPlace();
       return app.loadCanvas().then(start, noCanvas);
     }
@@ -48837,6 +49432,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function bind() {
       el('boardBtn').addEventListener('click', open);
+      // "Board" in the view switch opens the place: it is no view of the page, so the switch keeps the
+      // view it had. The More sheet's entry (#mobileBoardBtn) is wired by app.js, which closes the sheet.
+      el('viewBoardBtn').addEventListener('click', open);
+      el('boardNewBtn').addEventListener('click', newCard);
+      el('boardList').addEventListener('click', onListClick);
+      el('boardList').addEventListener('change', onListChange);
       el('boardCloseBtn').addEventListener('click', close);
       el('boardApplyBtn').addEventListener('click', apply);
       el('boardUndoBtn').addEventListener('click', undo);
@@ -53815,7 +54416,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  function insertImageDataUri(dataUri, filename, altText, targetBlockId) {
+  function insertImageDataUri(dataUri, filename, altText, targetBlockId, said) {
     var doc = activeDoc();
     if (!doc || !dataUri) return null;
     pushUndoSnapshot();
@@ -53852,7 +54453,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     markSessionActivity(destBlk.id, 'drafted');
     renderPageBlocks();
     saveToStorage();
-    showToast('Inserted inline image');
+    showToast(said || 'Inserted inline image');
     return { id: imgId, ref: imgRef, blockId: destBlk.id };
   }
 

@@ -4039,7 +4039,7 @@
     return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  function insertImageDataUri(dataUri, filename, altText, targetBlockId) {
+  function insertImageDataUri(dataUri, filename, altText, targetBlockId, said) {
     var doc = activeDoc();
     if (!doc || !dataUri) return null;
     pushUndoSnapshot();
@@ -4076,7 +4076,7 @@
     markSessionActivity(destBlk.id, 'drafted');
     renderPageBlocks();
     saveToStorage();
-    showToast('Inserted inline image');
+    showToast(said || 'Inserted inline image');
     return { id: imgId, ref: imgRef, blockId: destBlk.id };
   }
 

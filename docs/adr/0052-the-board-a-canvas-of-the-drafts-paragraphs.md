@@ -1,6 +1,6 @@
 # The Board: a canvas of the draft's paragraphs, stored in the draft's meta
 
-**Status: decided by the owner, 23 December 2026 (DR-03 B, "the Board as drawn", on the decisions page of the full review; stream #259, slice G3). What the owner's choice did not settle was decided by Claude in that slice, each marked "(G3)". Builds on ADR 0044 (the engine and its bundle) and ADR 0048 (the drawing place).**
+**Status: decided by the owner, 23 December 2026 (DR-03 B, "the Board as drawn", on the decisions page of the full review; stream #259, slice G3). What the owner's choice did not settle was decided by Claude in that slice, each marked "(G3)". Builds on ADR 0044 (the engine and its bundle) and ADR 0048 (the drawing place). Amended the same day by slice G4 (decisions 8 to 12): the cards as a list for the keyboard and a screen reader, cards not written yet, the moved and ghosted looks, "Board" in the view switch, the panel on a phone.**
 
 The review's mock-up (`docs/reviews/2026-12-23-full-review/dr-03-planning-board-1280.png`) shows a free canvas for planning a piece: a column for each heading, a card for each paragraph, the writer's arrows, sketches and pinned notes around them, and a panel that says what moving the cards would change in the draft, with "Apply to the draft" and "Undo". This ADR records how the cards are kept in step with the draft, how a move is applied, what is stored, and what a copy of the app without the canvas does. It covers the first part built; what is left is at the end.
 
@@ -49,7 +49,7 @@ meta.board: { v: 1, scene: { elements, files, background }, order: [block ids], 
 
 ### 4. A place of its own, on the drawing place's pattern (G3)
 
-Tools › Board…, the palette ("Board: plan the piece on cards") and the phone's More menu open it. `#boardView` is a layer outside `#appRoot`, which is hidden meanwhile (`body.wo-drawing-open`, the drawing place's rule). The bar (the title, "Back to the draft") and the panel are the page's own; the canvas is the bundle's, with no Done bar. Esc on the bar or the panel leaves; on the canvas it is the canvas's own key. Leaving puts the keyboard back in the paragraph it was in. Below 760 px the panel is a strip under the canvas, shown only while a change waits. The mock-up's fourth entry in the view switch is not built in this slice: the Board is reached from Tools.
+Tools › Board…, the palette ("Board: plan the piece on cards") and the phone's More menu open it. `#boardView` is a layer outside `#appRoot`, which is hidden meanwhile (`body.wo-drawing-open`, the drawing place's rule). The bar (the title, "Back to the draft") and the panel are the page's own; the canvas is the bundle's, with no Done bar. Esc on the bar or the panel leaves; on the canvas it is the canvas's own key. Leaving puts the keyboard back in the paragraph it was in. Below 760 px the panel is a strip under the canvas, shown only while a change waits. "Board" is also the fourth entry in the view switch (decision 11).
 
 ### 5. A copy of the app without the bundle
 
@@ -63,6 +63,48 @@ The bare `write_on.html`, the Scriptable build and the Browser edition do not sh
 
 `src/board.js` (gated logic), `src/board-ui.js` (a UI part, ADR 0037, gated), `src/styles/board.css`, `drawing-src/entry.js` (the bridge; `drawing/` rebuilt). `src/app.js` only wires it: `performUndo` in the app context, the loader handed on (`appContext.loadCanvas = drawingUi.loadBundle`), the install, `bind`, the shortcuts' guard, the phone menu's button, and the one line in `restoreSnapshot`.
 
+### 8. The cards are also a list, in the panel (G4)
+
+The canvas is one `<canvas>`: a keyboard can't reach a card on it and a screen reader is told nothing of it. The review this stream comes from found the app weak for both, so the panel holds the same cards as a list ("Cards (7)", a `<details>`, open on a desktop): each column a heading with its cards in the order they sit, each card with **Move up**, **Move down** and **To column…** (a `<select>` of the other columns; the card goes to the foot of the one chosen).
+
+- A move in the list moves the card on the canvas: `Board.shift` gives the items in the order asked for and `Board.arrange` (the same rule that puts a board back in step with its draft) stacks the columns that no longer agree, through `canvas.move`. The list reads the canvas (`Board.columns`), so a card dragged with a mouse moves in the list too.
+- What a move did is said in a live region of the list's own (`#boardSaid`, `role="status"`): "¶ 3 is 1 of 2 under “The wall”.", with "The cards are in the draft’s order." when nothing waits, or "It cannot go further that way." at a column's end. What it would change in the draft is said by the panel's box, which is a live region already. The keyboard stays on the control used.
+- A control that can do nothing (Move up on a column's first card) is `aria-disabled`, not `disabled`: it keeps its place in the tab order and says why when pressed.
+- **The panel comes before the canvas in the page's order**, so Tab goes from the bar to New card, the list, then the canvas; Shift+Tab from the canvas is in the list. Excalidraw's own controls are several dozen tab stops and would otherwise stand between the bar and the list.
+- The list is visible, not hidden text: a sighted keyboard user needs it as much.
+
+### 9. A card "not written yet" is the writer's until Apply; then it is an empty paragraph with a note (G4)
+
+**New card** (a button of the page's own, in the panel) puts a dashed card at the foot of the last column: "new · not written yet" and a line saying what the paragraph will do, typed in the list beside the card (or on the canvas, as any card's words are). The panel counts them ("1 card not written yet").
+
+- **Before Apply it is in the scene only**: a rectangle marked `customData.woBoard = { kind: 'new' }`, known to the page as `wo-board-new-` and its element's id (so a copy of one, Ctrl+D, is a second new card). Its words are the writer's: `setCards` leaves it as it is. It is read like any card, by the column it is nearest and its height in it (`Board.pending` gives the order with new cards among the draft's).
+- **Apply** makes each an empty paragraph at the card's place in the order and stores the card's line as that paragraph's note (`Outline.setNote`, `meta.paragraphNotes`: the field the Outline's notes already use, ADR 0035). The card becomes that block's card: `{ kind: 'card', block, line }`, "¶ 4 · not written yet", still dashed. One snapshot for the page's undo covers the move and the new paragraphs.
+- **An empty paragraph that has a note is a row of the Outline** ("Not written yet", numbered with the others) and a card of the Board. Before this an empty paragraph was neither, and its note would have been listed under "Notes whose paragraph has gone". An empty paragraph without a note is still neither. Once it has words it is an ordinary paragraph that happens to have a note.
+- **Undo after Apply** is the page's undo, as for a move: the paragraph and its note go, and the card, whose paragraph is no longer in the draft, is a card not written yet again with its line (`line` in its `customData` is what brings it back). The same happens if the writer deletes the empty paragraph in the draft.
+- **Nothing new is stored outside what was already there**: `meta.board.scene` gains elements with `kind: 'new'` and `line` in their `customData`; `meta.paragraphNotes` gains ordinary entries. The working `.md` gains an empty paragraph, which it could always hold. A trip through Source drops empty paragraphs, as it always has: the note is then listed as one whose paragraph has gone, and the card is a new card again.
+- Not done: when the draft's order changes some other way while a new card waits, its column is stacked again without it, so it can end up under another card until moved.
+
+### 10. The looks (G4)
+
+A card's look is the page's: every card is made again by `setCards`, so a colour the writer gives a card does not last (their own shapes keep theirs).
+
+- **A ghosted paragraph's card** is faint (the rectangle at 45, as before) with its words in grey at 70, as the mock-up has it.
+- **The one card whose move waits** has the accent outline (`#b4571a`, twice the line) and says the number it will have and the one it has: "¶ 2 · moved from 4" (`Board.dressed`). The other cards keep the draft's numbers until Apply, so for a moment two cards can show the same number; the panel and the list speak in the draft's numbers. When several paragraphs moved no card is singled out: which of them "moved" is not a fact, only a count. The card is dressed a quarter of a second after the writer lets go (`canvas.busy()`), never under their hand, and at once after a move from the list.
+- **A card not written yet** is dashed, its words grey.
+- **While only cards are selected the canvas's panel of strokes and fills is not shown** (`.wo-drawing--cards`): it covered the first column at 1280 px and its choices would not last on a card anyway. A selection with any shape of the writer's in it shows the panel as before.
+
+### 11. "Board" is the fourth entry in the view switch, and is not a view (G4)
+
+The mock-up has Write · Edits · Review · Board in one switch. The first three are views of the page (`state.settings.viewMode`, a radio group); the Board is a place the draft steps aside for. So the entry is in the switch's pill, set off by a hairline, and is **a button that opens a dialog** (`aria-haspopup="dialog"`, no `role="radio"`, no `aria-checked`): a radio that can never stay checked would tell a screen reader something untrue. It never becomes the view mode, so leaving the Board finds the switch as it was, with nothing to restore. `src/view-mode.js` and `setViewMode` are unchanged. In the More sheet (below 1280 px) the switch's entry replaces the "Board…" button lower down, under the same id.
+
+### 12. The panel on a phone (G4)
+
+Below 760 px the panel is a strip under the canvas that is always there: what waits (with Apply and Undo), **New card**, and the list, closed until asked for; it takes at most 42 % of the window's height and scrolls inside that. The list's controls are 40 px there.
+
+### 13. The bridge's calls for G4
+
+`addCard({ text, x, y })`, `setWords(id, text)`, `remove(id)` (cards not written yet), `adopt([{ from, block, line }])` (they are paragraphs now), `busy()`. `setCards` takes `moved` and `planned` on an item, and a place of kind `new` carries its `text`. `labels.newCard` is the first line of a card not written yet.
+
 ## Consequences
 
 - A draft's meta grows by its board. Undoing this is easy: dropping the field loses the boards made; nothing else reads it.
@@ -72,8 +114,8 @@ The bare `write_on.html`, the Scriptable build and the Browser edition do not sh
 
 ## Left for later slices
 
-"Not written yet" cards that become an empty paragraph with that note; a ghosted card's look beyond fading; "Board" as a fourth entry in the view switch; a baseline per card so an unapplied move survives an unrelated change to the draft; the panel's polish on a phone; a list of the cards for a screen reader (the canvas is opaque to one).
+A baseline per card so an unapplied move survives an unrelated change to the draft; keeping the keyboard inside the place (Shift+Tab from its title leaves it, as in the drawing place); a new card kept clear of a column that is stacked again; "To column…" that waits for a choice to be confirmed (in Chromium on Windows and Linux the arrow keys on a closed list choose at once, so a card passes through the columns between).
 
 ## Not verified
 
-Touch and Apple Pencil on an iPad; a screen reader on the canvas; boards of several hundred paragraphs.
+Touch and Apple Pencil on an iPad; boards of several hundred paragraphs. The list was driven by keyboard in Chromium and its names, roles and live regions checked in the page; it was not heard through a screen reader (NVDA, VoiceOver, TalkBack).
