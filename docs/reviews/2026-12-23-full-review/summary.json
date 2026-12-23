@@ -1,0 +1,3289 @@
+{
+ "review": "Full review of Write_On, December 2026",
+ "page_title": "Write_On review decisions",
+ "date": "2026-12-23",
+ "document": "docs/reviews/2026-12-23-full-review.md",
+ "commit": "6660c5b",
+ "severity_key": {
+  "P1": "blocks a task",
+  "P2": "a new user is likely to fail, give up or read a wrong result",
+  "P3": "slows or confuses",
+  "P4": "polish",
+  "E": "an enhancement to consider, not a fault"
+ },
+ "slices": [
+  {
+   "rank": 1,
+   "title": "The desktop app keeps one copy running and never loses the last words",
+   "kind": "design",
+   "findings": [
+    "EL-01",
+    "EL-07"
+   ]
+  },
+  {
+   "rank": 2,
+   "title": "The desktop app tells the truth about the file",
+   "kind": "design",
+   "findings": [
+    "EL-02",
+    "EL-03",
+    "EL-04",
+    "EL-05"
+   ]
+  },
+  {
+   "rank": 3,
+   "title": "Takes and Overflow do not damage or lose words",
+   "kind": "routine",
+   "findings": [
+    "ED-01",
+    "ED-02",
+    "ED-05"
+   ]
+  },
+  {
+   "rank": 4,
+   "title": "A published page can always be taken down, and the account says what happened where it was asked",
+   "kind": "design",
+   "findings": [
+    "HO-01",
+    "HO-02",
+    "HO-03",
+    "HO-10",
+    "HO-11"
+   ]
+  },
+  {
+   "rank": 5,
+   "title": "A published page's notes open by keyboard and screen reader",
+   "kind": "routine",
+   "findings": [
+    "HO-04",
+    "HO-14"
+   ]
+  },
+  {
+   "rank": 6,
+   "title": "Typing stays quick in a long draft",
+   "kind": "routine",
+   "findings": [
+    "ED-03"
+   ]
+  },
+  {
+   "rank": 7,
+   "title": "A new draft starts with its name",
+   "kind": "routine",
+   "findings": [
+    "ED-04"
+   ]
+  },
+  {
+   "rank": 8,
+   "title": "The page for keyboard and screen reader: one stop, named handles, real headings, a real radio group",
+   "kind": "routine",
+   "findings": [
+    "ED-07",
+    "ED-08",
+    "ED-09"
+   ]
+  },
+  {
+   "rank": 9,
+   "title": "Touch sizes on phone and tablet, and what the tablet bar shows",
+   "kind": "routine",
+   "findings": [
+    "ED-10",
+    "ED-11",
+    "ED-17",
+    "ED-12"
+   ]
+  },
+  {
+   "rank": 10,
+   "title": "Publish says what it needs in a writer's words",
+   "kind": "routine",
+   "findings": [
+    "ED-06",
+    "ED-15"
+   ]
+  },
+  {
+   "rank": 11,
+   "title": "One set of menus on the desktop, with the app's own Undo",
+   "kind": "design",
+   "findings": [
+    "EL-10",
+    "EL-11",
+    "EL-13",
+    "EL-16",
+    "EL-09"
+   ]
+  },
+  {
+   "rank": 12,
+   "title": "The desktop window behaves like a desktop window",
+   "kind": "design",
+   "findings": [
+    "EL-06",
+    "EL-08",
+    "EL-12",
+    "EL-14",
+    "EL-15",
+    "EL-17",
+    "EL-18",
+    "EL-19"
+   ]
+  },
+  {
+   "rank": 13,
+   "title": "Arriving at the hosted app: sign-in in sight, the invitation first, errors at the field",
+   "kind": "design",
+   "findings": [
+    "HO-05",
+    "HO-06",
+    "HO-07",
+    "HO-08",
+    "HO-09",
+    "HO-15",
+    "HO-16"
+   ]
+  },
+  {
+   "rank": 14,
+   "title": "Publish opens where the draft was published, and shows the address first",
+   "kind": "routine",
+   "findings": [
+    "HO-12",
+    "HO-13",
+    "HO-17"
+   ]
+  },
+  {
+   "rank": 15,
+   "title": "Top bar and right-click menu: larger words, fewer entries",
+   "kind": "routine",
+   "findings": [
+    "ED-13",
+    "ED-16"
+   ]
+  },
+  {
+   "rank": 16,
+   "title": "Drawing: decide the engine and what is stored, then figures",
+   "kind": "design",
+   "findings": [
+    "DR-01",
+    "DR-05",
+    "DR-02"
+   ]
+  },
+  {
+   "rank": 17,
+   "title": "Drawing: Pencil notes, then cards in the Outline",
+   "kind": "design",
+   "findings": [
+    "DR-04",
+    "DR-03"
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "id": "EL-01",
+   "title": "Starting Write_On a second time opens a library without your drafts, and what is written there is lost",
+   "severity": "P1",
+   "area": "Desktop: launch",
+   "kind": "workflow",
+   "job": "Start the app",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "One copy only",
+     "size": "S",
+     "detail": "Take the single-instance lock at start; a second launch quits and brings the first window forward (restore if minimised, focus)."
+    },
+    {
+     "key": "B",
+     "name": "One copy, and pass on what was asked for",
+     "size": "M",
+     "detail": "As A, and hand the second launch's arguments to the first window, so a .md opened from the file manager opens there (with EL-06)."
+    },
+    {
+     "key": "C",
+     "name": "Warn in the second copy",
+     "size": "S",
+     "detail": "Keep two processes but have the second say \"Write_On is already open; drafts written here will not be kept\" and offer to switch. Weaker: the loss stays possible."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "ISO 9241-110 use error robustness",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 conformity with user expectations"
+   ],
+   "screenshots": [
+    {
+     "file": "el-04-second-copy-opens-without-drafts-1280.png",
+     "caption": "The second copy, started while the first had two drafts: its Library (outlined) holds only the Welcome draft.",
+     "alt": "A second Write_On window whose Library lists one draft, Settling Into the Right Words."
+    },
+    {
+     "file": "el-04-second-window-draft-lost-1280.png",
+     "caption": "After both copies were closed and Write_On started again: the two drafts from the first window are there, \"Chapter from the second window\" is not.",
+     "alt": "The Library listing Another from the first window, Chapter from the first window and the Welcome draft."
+    }
+   ],
+   "note": "With Write_On already open (say, minimised), starting it again opens a second copy. That copy shows only the Welcome draft (Library (1)), as if every draft had gone, and whatever is written in it is not there after both are closed: in two runs, closing in either order, only the first copy's drafts survived. The cause is that electron/main.js never asks for the single-instance lock (app.hasSingleInstanceLock() is false), so two processes share one profile and the second cannot read or keep its storage. Reproduced on Linux; Windows not run.",
+   "slice": "1"
+  },
+  {
+   "id": "ED-01",
+   "title": "+ Take on a word that already has takes wraps its markup in a second take, and the page shows the braces",
+   "severity": "P2",
+   "area": "Editor: takes",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Click a word that has takes, press Esc, then Ctrl+/ (the natural way to \"add another take\"). The take is wrapped whole: the source becomes {{beans || >lovely} || {beans || >lovely}}, the page shows \"{beans || >lovely}\" as text, the word count rises and Keep offers to keep the braces. Cause: + Take treats the take at the caret as plain words.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Open the takes instead",
+     "size": "S",
+     "detail": "With the caret on or in a take, Ctrl+/ and + Take open that take's list with the box for a new take focused. Nothing is wrapped."
+    },
+    {
+     "key": "B",
+     "name": "Refuse and say why",
+     "size": "S",
+     "detail": "Keep + Take for plain words only; on a take, a toast says \"This already has takes: click it to add another\"."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "Nielsen H4 Consistency and standards",
+    "ISO 9241-110 use error robustness"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-01-take-on-take-1280.png",
+     "caption": "After Ctrl+/ on a word that already had two takes: the page shows the raw markup (outlined) and both rows of the list are the same.",
+     "alt": "After Ctrl+/ on a word that already had two takes: the page shows the raw markup (outlined) and both rows of the list are the same."
+    }
+   ],
+   "job": "Write a draft and try alternatives",
+   "step": "add a third take to a word",
+   "slice": "3"
+  },
+  {
+   "id": "ED-02",
+   "title": "Deleting an Overflow card is immediate and cannot be undone",
+   "severity": "P2",
+   "area": "Overflow",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Overflow is where cut passages are kept \"so nothing is lost\". Delete sits in a row with Use, Edit and Copy, 21 px tall and a few pixels from Copy. One click removes the card: no confirmation, no Undo toast, and Ctrl+Z does not bring it back. Deleting a whole draft, by contrast, shows \"Draft deleted · Undo\" and keeps it 30 days.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Undo toast, as for drafts",
+     "size": "S",
+     "detail": "Delete removes the card and shows \"Card deleted · Undo\" for a few seconds; the same toast the Library uses."
+    },
+    {
+     "key": "B",
+     "name": "Move Delete away and add Undo",
+     "size": "S",
+     "detail": "As A, and Delete moves to the right end of the row, apart from Copy."
+    },
+    {
+     "key": "C",
+     "name": "Recently deleted cards",
+     "size": "M",
+     "detail": "Deleted cards go to a short list at the foot of Overflow for 30 days, as deleted drafts do."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H3 User control and freedom",
+    "Nielsen H5 Error prevention",
+    "Nielsen H4 Consistency and standards",
+    "ISO 9241-110 use error robustness"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-02-overflow-delete-before-1280.png",
+     "caption": "Before: Delete (outlined) sits beside Copy on each card.",
+     "alt": "Before: Delete (outlined) sits beside Copy on each card."
+    },
+    {
+     "file": "ed-02-overflow-delete-after-1280.png",
+     "caption": "After one click: the card is gone, with no Undo and nothing said.",
+     "alt": "After one click: the card is gone, with no Undo and nothing said."
+    }
+   ],
+   "job": "Set a passage aside and bring it back",
+   "step": "tidy Overflow",
+   "pattern": true,
+   "slice": "3"
+  },
+  {
+   "id": "EL-02",
+   "title": "The save status says \"Saved to report.md\" while the file on disk does not have the words",
+   "severity": "P2",
+   "area": "Desktop: files",
+   "kind": "trust",
+   "job": "Keep a draft as a .md file on disk",
+   "step": "edit, then rely on the status",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": true,
+   "note": "Open report.md, type a sentence and wait: the status beside the title reads \"Saved to report.md just now\", but report.md on disk is unchanged until Ctrl+S. Nothing marks the file as behind (no dot in the title or the window title), and closing the window or quitting never asks, so a writer who trusts the status sends or commits a stale file. The cause is that the status names the draft's file after every save to the app's own storage (saveToStorage in src/app.js shows savedFile(doc)), not after a write to the file. Option B changes what is written to disk; A and C do not.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Say what is true",
+     "size": "S",
+     "detail": "After an edit the status reads \"Saved on this device · report.md not updated\" and the window title carries the usual mark for unsaved changes; after Ctrl+S, \"Saved to report.md\"."
+    },
+    {
+     "key": "B",
+     "name": "Keep the file up to date",
+     "size": "M",
+     "detail": "Once a file has been opened or saved to in this session, write it on every autosave, so the status is true as it stands. Changes what the app writes to disk without being asked each time: the owner's call."
+    },
+    {
+     "key": "C",
+     "name": "Ask on close",
+     "size": "M",
+     "detail": "As A, and closing or quitting with the file behind asks Save / Don't save / Cancel, as desktop editors do."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 self-descriptiveness",
+    "ISO 9241-110 conformity with user expectations",
+    "Nielsen H5 Error prevention"
+   ],
+   "screenshots": [
+    {
+     "file": "el-01-status-says-saved-to-file-1280.png",
+     "caption": "Twelve words typed after opening report.md; the status (outlined) says \"Saved to report.md just now\". On disk the file still ends \"as it is on disk.\"",
+     "alt": "The editor with a sentence added and the save status popout reading Saved to report.md just now."
+    }
+   ],
+   "slice": "2"
+  },
+  {
+   "id": "EL-03",
+   "title": "When a file can't be opened, saved or exported, nothing is said at all",
+   "severity": "P2",
+   "area": "Desktop: files",
+   "kind": "interaction",
+   "job": "Keep a draft as a .md file on disk",
+   "step": "save",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Catch it in the page",
+     "size": "S",
+     "detail": "Wrap the three calls; on failure show an error that stays until dismissed: \"Couldn't save report.md: the folder can't be written to. Your draft is still safe in Write_On.\" with Save as… beside it."
+    },
+    {
+     "key": "B",
+     "name": "Main answers with the reason",
+     "size": "M",
+     "detail": "main.js returns { ok: false, reason } for open, save and export (ENOENT, EACCES, ENOSPC, EBUSY in plain words) and the page shows it as A, announced with role=alert; the save status says the file was not written."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H9 Help users recognise, diagnose and recover from errors",
+    "WCAG 2.2 3.3.1 Error Identification (A)",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 use error robustness"
+   ],
+   "screenshots": [
+    {
+     "file": "el-02-failed-save-says-nothing-1280.png",
+     "caption": "Straight after Save as… to a folder that could not be written: no message anywhere, and the status (outlined) still says \"Saved to report.md just now\".",
+     "alt": "The editor after a failed save, showing no error and the status Saved to report.md just now."
+    }
+   ],
+   "note": "Choose a file that cannot be read (deleted or locked since it was listed), or save or export to a place that cannot be written (a read-only folder, a full or unplugged drive): no message, no toast, and the status still reads \"Saved to report.md just now\". The writer has only the missing \"Saved …\" toast to go by. The cause: fs.readFileSync and fs.writeFileSync in electron/main.js throw, the IPC call rejects, and openWorkingMarkdown, saveWorkingMarkdown and exportTextFile in src/app.js await it without a catch (seen as an unhandled rejection: \"Error invoking remote method 'writeon:saveFile': ENOENT\").",
+   "slice": "2"
+  },
+  {
+   "id": "EL-04",
+   "title": "After a restart, Save on a draft that came from a file offers a new name, and the original file is left behind",
+   "severity": "P2",
+   "area": "Desktop: files",
+   "kind": "workflow",
+   "job": "Keep a draft as a .md file on disk",
+   "step": "next day: save again",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": true,
+   "note": "Open report.md (titled \"Quarterly report\"), close Write_On, start it again and press Ctrl+S. Instead of saving, the Save dialog opens, offering \"quarterly-report.md\" (made from the title) in whichever folder the system last used; accepting it makes a second file, the toast says \"Saved quarterly-report.md\", and report.md stays as it was. The dialog itself is deliberate (ADR 0003's amendment: a path from an earlier session asks once), but main.js passes defaultPath: p.defaultName rather than the draft's own path, so the one confirmation points away from the file. Option C stores file paths and loosens ADR 0003's amendment; A and B stay inside it (main.js changes, nothing widened).",
+   "options": [
+    {
+     "key": "A",
+     "name": "Offer the file it came from",
+     "size": "S",
+     "detail": "When the draft has a path that isn't approved yet, open the Save dialog on that path (folder and name), so Enter and the system's \"Replace?\" keep one file. The dialog still asks once, as the ADR requires."
+    },
+    {
+     "key": "B",
+     "name": "Say why it is asking",
+     "size": "S",
+     "detail": "As A, and title the dialog \"Confirm where to save (asked once each time Write_On starts)\"."
+    },
+    {
+     "key": "C",
+     "name": "Remember approved files",
+     "size": "M",
+     "detail": "Keep the approved paths between sessions so Save just saves. Loosens ADR 0003's amendment and stores paths: the owner's call."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "ISO 9241-110 conformity with user expectations",
+    "Nielsen H5 Error prevention",
+    "Nielsen H4 Consistency and standards",
+    "Nielsen H1 Visibility of system status"
+   ],
+   "screenshots": [
+    {
+     "file": "el-03-save-after-restart-new-file-1280.png",
+     "caption": "After a restart, File › Save on the draft opened from report.md: the dialog offered defaultPath \"quarterly-report.md\"; the toast (outlined) names the new file. report.md was not written.",
+     "alt": "The editor with a toast reading Saved quarterly-report.md."
+    }
+   ],
+   "slice": "2"
+  },
+  {
+   "id": "HO-01",
+   "title": "A published page whose draft has been deleted stays public and can no longer be taken down",
+   "severity": "P2",
+   "area": "Hosted: publishing",
+   "kind": "workflow",
+   "job": "publish a piece as a Write_On page and look after it",
+   "step": "later: delete the draft of a published piece",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": true,
+   "note": "Unpublish exists only in Publish › Write_On page of the page's own draft. A writer who deletes that draft (the toast says only “Draft deleted · Undo”) leaves the page live at its address and on the index and feed; it is still listed under “Your pages”, but a row there is a title, a link and the word “Published”, with nothing to press. Reproduced: publish, delete the draft, delete it for good, sync; the address still answers 200 and the only way left to remove it is to delete the whole account. Option C changes what the server serves when a draft is deleted.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Give each row of “Your pages” its own Unpublish",
+     "size": "S",
+     "detail": "A row gets Unpublish (and Publish again for one taken down), calling the routes the dialog already uses, so any page can be taken down from the list whatever happened to its draft."
+    },
+    {
+     "key": "B",
+     "name": "Say so when the draft is deleted",
+     "size": "S",
+     "detail": "When a draft with a live page is deleted, the toast and the Recently deleted row say “its page stays public” with an Unpublish button beside Undo."
+    },
+    {
+     "key": "C",
+     "name": "Take the page down with its draft",
+     "size": "M",
+     "detail": "Deleting a draft for good unpublishes its page (the address answers “gone”). Changes what the server serves as a side effect of a delete, so it is the owner's to choose."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H3 User control and freedom",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 controllability",
+    "Nielsen H5 Error prevention"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-01-page-of-deleted-draft-cannot-be-unpublished-1100.png",
+     "caption": "“Untitled” (outlined) is still published after its draft was deleted for good; the row has no control, and the dialog's Unpublish button belongs to whichever draft is open.",
+     "alt": "The Publish dialog's list of pages, with the row of a page whose draft no longer exists outlined; the row shows a title, an address and the word Published."
+    },
+    {
+     "file": "ho-01-draft-deleted-toast-says-nothing-of-page-1100.png",
+     "caption": "Deleting the draft of a live page says only “Draft deleted · Undo”.",
+     "alt": "The editor with a toast reading Draft deleted, Undo, outlined."
+    }
+   ],
+   "slice": "4"
+  },
+  {
+   "id": "HO-02",
+   "title": "When the only admin tries to delete the account, the confirmation closes and the reason is said out of sight",
+   "severity": "P2",
+   "area": "Hosted: account",
+   "kind": "interaction",
+   "job": "look after the account",
+   "step": "delete the account",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Say each result where it was asked for",
+     "size": "S",
+     "detail": "Keep the confirmation open and put the refusal inside it; put the invitation and revoke lines beside their buttons. The top line keeps only sign-in and sign-out."
+    },
+    {
+     "key": "B",
+     "name": "Scroll the status line into view and move focus to it",
+     "size": "S",
+     "detail": "Leave one status line, but bring it into view and focus it whenever it changes."
+    },
+    {
+     "key": "C",
+     "name": "Say it before the person starts",
+     "size": "S",
+     "detail": "For the only admin, replace the Delete the account… button with the sentence that says why it can't be done yet and what to do (invite another admin). Goes with A or B."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "Nielsen H9 Help users recognise, diagnose and recover from errors",
+    "WCAG 2.2 3.3.1 Error Identification (A)",
+    "GOV.UK Design System: error message beside the thing it is about",
+    "Nielsen H5 Error prevention"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-02-delete-refused-nothing-said-in-view-1100.png",
+     "caption": "Just after pressing Delete the account with the right name: the confirmation has closed and nothing on screen says the account was kept (the button that was pressed is outlined).",
+     "alt": "The Account tab scrolled to Deleting the account and Invitations, with no message in view."
+    },
+    {
+     "file": "ho-02-delete-refused-message-at-top-1100.png",
+     "caption": "The reason is at the top of the panel, found only by scrolling back up.",
+     "alt": "The top of the Account tab with the line You’re the only admin, so the account stays: invite another admin first, outlined."
+    }
+   ],
+   "note": "Every result of an action in the account is written to one status line at the top of the Account tab, but the actions that produce most of them (Delete the account, Make an invitation link, Revoke, Sign out everywhere) sit a screen or more below it. The only admin types their name and presses Delete the account; the confirmation box vanishes and nothing visible changes, because “You’re the only admin, so the account stays: invite another admin first.” is 350 px above the visible part of the panel. The person cannot tell whether the account was deleted. “Revoked: that link no longer works” and “An invitation is ready” are lost the same way. The refusal also comes only after the name has been typed, although the page already knows the person is the only admin.",
+   "slice": "4"
+  },
+  {
+   "id": "HO-03",
+   "title": "A revoked invitation link stays in its box with a Copy button",
+   "severity": "P2",
+   "area": "Hosted: invitations",
+   "kind": "trust",
+   "job": "look after the account",
+   "step": "invite someone, then think again",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": true,
+   "note": "An admin makes a link, then revokes it from the list below. The row goes, but the link stays in the read-only box above with Copy beside it, and the “Revoked” line is out of sight at the top (HO-02). Copied and sent, that link answers “This invitation has been used, revoked or has expired” to the person invited. The list rows cannot be told apart either (“Invitation: waiting; expires 30 Dec 2026” for each), so with two waiting the admin cannot know which one Revoke will end. Option C stores a label with each invitation.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Clear the box when its invitation is revoked",
+     "size": "S",
+     "detail": "Hide the link row when the invitation it shows is revoked, and say “Revoked” in the row's place."
+    },
+    {
+     "key": "B",
+     "name": "Put Copy and Revoke on the same row",
+     "size": "M",
+     "detail": "Each waiting row carries its own made-at time, Copy (while this session still holds the link) and Revoke, and the separate box goes. The admin always acts on the link they can see."
+    },
+    {
+     "key": "C",
+     "name": "Let the admin label an invitation",
+     "size": "M",
+     "detail": "An optional “For” note (“Sam”) stored with the invitation and shown in its row. Stores something new on the server."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "Nielsen H5 Error prevention",
+    "Nielsen H6 Recognition rather than recall",
+    "ISO 9241-110 self-descriptiveness"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-03-revoked-link-still-offered-1100.png",
+     "caption": "The only waiting invitation has just been revoked and is gone from the list, yet its link is still offered to copy (outlined).",
+     "alt": "The Invitations section showing an invitation link in a box with a Copy button, above a list that holds only a used invitation."
+    }
+   ],
+   "slice": "4"
+  },
+  {
+   "id": "HO-04",
+   "title": "On a phone, or a desktop zoomed to 200%, a published page's side notes can't be opened by keyboard or screen reader",
+   "severity": "P2",
+   "area": "Hosted: published page",
+   "kind": "surface",
+   "job": "read a published page",
+   "step": "phone or zoomed: read a side note",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Keep the toggle, make it a real control",
+     "size": "S",
+     "detail": "Hide the checkbox visually instead of display:none, give it a name (“Note 1”), show focus on the number, and pad the number to at least 24 px."
+    },
+    {
+     "key": "B",
+     "name": "Show notes in place on narrow screens",
+     "size": "S",
+     "detail": "Below 760 px set each note as an indented block after its paragraph, with no toggle: nothing to operate, nothing hidden."
+    },
+    {
+     "key": "C",
+     "name": "Use details and summary",
+     "size": "M",
+     "detail": "Render each note as a details element at narrow widths; the browser supplies keyboard, name and state."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "WCAG 2.2 2.1.1 Keyboard (A)",
+    "WCAG 2.2 4.1.2 Name, Role, Value (A)",
+    "WCAG 2.2 1.3.1 Info and Relationships (A)",
+    "WCAG 2.2 1.4.10 Reflow (AA)",
+    "WCAG 2.2 2.5.8 Target Size (Minimum) (AA)"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-04-side-notes-not-reachable-390.png",
+     "caption": "At 390 px the note is behind the small raised 1 (outlined): 6 px wide, unnamed, and skipped by Tab.",
+     "alt": "A published page on a phone, with the superscript note number in the first paragraph outlined."
+    },
+    {
+     "file": "ho-04-side-notes-hidden-at-200-percent-zoom-640.png",
+     "caption": "The same at 200% zoom on a desktop (640 px): the margin note has gone and only the number is left.",
+     "alt": "A published page at 640 pixels wide with no margin note, the note number outlined."
+    }
+   ],
+   "note": "Below 760 px (a phone, or a 1280 px window at 200% zoom) each side note is hidden behind its number. The number is an empty label 6 × 21 px for a checkbox that is display:none: it has no name, it is not a tab stop (Tab reaches three things on the page: @name, the colour switch and the link), and the note itself is display:none until the box is ticked, so assistive technology is given neither the control nor the text. A reader who zooms to read loses every note. The Chromium journey only clicks the number with a mouse; nothing checks the keyboard, the name or the size.",
+   "slice": "5"
+  },
+  {
+   "id": "ED-03",
+   "title": "Typing slows as the draft grows: about a tenth of a second a keystroke at 17,000 words",
+   "severity": "P3",
+   "area": "Editor: long drafts",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Measured in Chromium on this machine, the work done on each keystroke before the page can repaint: 6 ms at 160 words, 10 ms at 1,600, 25 ms at 4,700 and 75 to 135 ms at 17,200 words (220 paragraphs). An article is fine; a long report or chapter lags behind the fingers, and an iPad is slower than this machine. Cause: every keystroke recounts and rechecks the whole draft. The Lab on the same draft lists 880 cards in one column.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Do the whole-draft work after a pause",
+     "size": "M",
+     "detail": "On a keystroke, update only the paragraph being typed in; recount words, the Lab badge and the checks about 300 ms after typing stops."
+    },
+    {
+     "key": "B",
+     "name": "Recheck only the changed paragraph",
+     "size": "L",
+     "detail": "Keep per-paragraph results and re-run counts and checks only for the paragraph that changed."
+    },
+    {
+     "key": "C",
+     "name": "A typing-speed journey in Chromium",
+     "size": "S",
+     "detail": "Add a journey that fails if a keystroke takes over 30 ms on a 10,000-word draft, so it cannot regress. Does not fix it alone."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 suitability for the user's tasks",
+    "Nielsen response-time limits: 0.1 s feels instant"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-03-long-draft-1280.png",
+     "caption": "A 17,200-word draft: each keystroke here takes 75 to 135 ms, and the Lab (outlined) lists 880 findings.",
+     "alt": "A 17,200-word draft: each keystroke here takes 75 to 135 ms, and the Lab (outlined) lists 880 findings."
+    }
+   ],
+   "job": "Write a long piece",
+   "step": "type in a 17,000-word draft",
+   "slice": "6"
+  },
+  {
+   "id": "ED-04",
+   "title": "A new draft puts the caret in the body, so the first line typed is not the title and the draft stays \"Untitled draft\"",
+   "severity": "P3",
+   "area": "Library: new draft",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "After + New the caret is in the first paragraph, under a grey \"Untitled draft\" that looks like a heading already there. Most people type their title first; it lands in the body, and the top bar and the Library go on saying \"Untitled draft\" until the title is found and typed again. Several new drafts in a row are all \"Untitled draft\" in the Library.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Start in the title",
+     "size": "S",
+     "detail": "Put the caret in the heading on a new draft; Enter moves to the first paragraph."
+    },
+    {
+     "key": "B",
+     "name": "Name it from the first line",
+     "size": "S",
+     "detail": "Leave the caret where it is; while the title is empty the Library and the top bar show the first line of the body."
+    },
+    {
+     "key": "C",
+     "name": "Both",
+     "size": "S",
+     "detail": "Start in the title, and fall back to the first line when the title is left empty."
+    }
+   ],
+   "recommended": "C",
+   "standards": [
+    "Nielsen H6 Recognition rather than recall",
+    "ISO 9241-110 conformity with user expectations",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-04-new-draft-untitled-1280.png",
+     "caption": "A title typed straight after + New went into the body; the heading, the top bar and the Library card (outlined) still say \"Untitled draft\".",
+     "alt": "A title typed straight after + New went into the body; the heading, the top bar and the Library card (outlined) still say \"Untitled draft\"."
+    }
+   ],
+   "job": "Start a new piece",
+   "step": "name it",
+   "slice": "7"
+  },
+  {
+   "id": "ED-06",
+   "title": "Publish names the blog from whatever is typed in Blog URL, and Test connection on a bad address talks about the API key",
+   "severity": "P3",
+   "area": "Publish",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Typing \"not a url\" in Blog URL relabels the tab (\"not a url (Ghost)\"), the Publish as list (\"Draft on not a url\") and the main button (\"Send to not a url\") as you type. Test connection then shows a note about the Admin API key format, squeezed beside the button, and says nothing about the address. Send with empty fields does better: a toast and focus on the field.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Name the blog only from a valid address",
+     "size": "S",
+     "detail": "Use the host of a valid https address (blog.example.com); otherwise keep \"your blog\". Test connection reports the first thing wrong, starting with the address, under its field."
+    },
+    {
+     "key": "B",
+     "name": "Errors under their fields throughout",
+     "size": "M",
+     "detail": "As A, and move every Publish error from a toast to a message under the field it concerns, with an error summary at the top."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H9 Help users recognise, diagnose and recover from errors",
+    "Nielsen H1 Visibility of system status",
+    "GOV.UK Design System: the error message under a field",
+    "WCAG 2.2 3.3.1 Error Identification (A)",
+    "WCAG 2.2 3.3.3 Error Suggestion (AA)"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-06-publish-not-a-url-1280.png",
+     "caption": "With \"not a url\" as the address: the tab, the list and the button (outlined) all repeat it, and the note at the right is about the API key.",
+     "alt": "With \"not a url\" as the address: the tab, the list and the button (outlined) all repeat it, and the note at the right is about the API key."
+    }
+   ],
+   "job": "Publish a piece to a blog",
+   "step": "connect the blog",
+   "slice": "10"
+  },
+  {
+   "id": "ED-07",
+   "title": "Every paragraph adds two Tab stops, and its handle is a button named \"⋮\"",
+   "severity": "P3",
+   "area": "Editor: keyboard and screen reader",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Tab from the top bar goes handle, paragraph, handle, paragraph: a 60-paragraph draft is 120 stops before \"+ Add paragraph\". Each handle's name is the character \"⋮\" (its title, \"Block actions & paragraph takes\", is only a description), so a screen reader reads seven identical buttons and none says which paragraph it acts on. The skip link and focus rings are good; this is the page itself.",
+   "options": [
+    {
+     "key": "A",
+     "name": "One stop for the page",
+     "size": "M",
+     "detail": "Make the page one Tab stop: arrow keys already move between paragraphs. Reach the handle's menu from the paragraph with a key (the palette and the right-click menu already list its actions)."
+    },
+    {
+     "key": "B",
+     "name": "Name the handles",
+     "size": "S",
+     "detail": "Keep the stops; give each handle aria-label \"Actions for paragraph 3\"."
+    },
+    {
+     "key": "C",
+     "name": "Both",
+     "size": "M",
+     "detail": "One stop for the page, and named handles for pointer and touch users of screen readers."
+    }
+   ],
+   "recommended": "C",
+   "standards": [
+    "WCAG 2.2 4.1.2 Name, Role, Value (A)",
+    "WCAG 2.2 2.4.6 Headings and Labels (AA)",
+    "WCAG 2.2 2.4.3 Focus Order (A)",
+    "Nielsen H7 Flexibility and efficiency of use"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-07-gutter-buttons-1280.png",
+     "caption": "The seven handles (outlined) are each a Tab stop named \"⋮\".",
+     "alt": "The seven handles (outlined) are each a Tab stop named \"⋮\"."
+    }
+   ],
+   "pattern": true,
+   "slice": "8"
+  },
+  {
+   "id": "ED-09",
+   "title": "A draft's headings are not headings to a screen reader",
+   "severity": "P3",
+   "area": "Editor: screen reader",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Each block is a text box named by its position (\"Heading 1\", \"Paragraph 2\"). The page has no heading elements at all, so a screen-reader user cannot list or jump between the sections of their own draft, which is the usual way to move through a long document. Outline & reorder does list them, three steps away.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Give heading blocks a heading role",
+     "size": "S",
+     "detail": "Wrap or mark heading blocks so they are exposed as headings of their level as well as editable (aria-roledescription, or a heading element round the text box)."
+    },
+    {
+     "key": "B",
+     "name": "A headings list one key away",
+     "size": "S",
+     "detail": "Keep the blocks as they are; add \"Go to heading…\" to the palette with a shortcut, listing the draft's headings."
+    },
+    {
+     "key": "C",
+     "name": "Both",
+     "size": "M",
+     "detail": "Headings exposed, and the quick list for everyone."
+    }
+   ],
+   "recommended": "C",
+   "standards": [
+    "WCAG 2.2 1.3.1 Info and Relationships (A)",
+    "WCAG 2.2 2.4.6 Headings and Labels (AA)",
+    "WCAG 2.2 2.4.1 Bypass Blocks (A)"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-09-headings-are-textboxes-1280.png",
+     "caption": "The two headings (outlined) are exposed as text boxes named \"Heading 1\" and \"Heading 5\", not as headings.",
+     "alt": "The two headings (outlined) are exposed as text boxes named \"Heading 1\" and \"Heading 5\", not as headings."
+    }
+   ],
+   "pattern": true,
+   "slice": "8"
+  },
+  {
+   "id": "ED-10",
+   "title": "On a phone several rows of controls are 18 to 21 px tall",
+   "severity": "P3",
+   "area": "Phone and tablet: touch",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "At 390 px with touch: the Lab's \"Try a shorter take\" and \"Ignore\" are 21 px tall; Overflow's Use, Edit, Copy and Delete are 44 by 21 px in one row; the Library's Drafts / Finished / Recently deleted are 20 px; the takes list's Word / Sentence / Paragraph are 18 px; a paragraph's handle is 25 by 20 px. They pass WCAG's 24 px minimum only through its spacing exception, and are less than half the 44 px the platforms ask for. The bottom bar, the More sheet and the dialogs are all a good size, so these stand out. The design-review script reports the same (behaviour.small-target).",
+   "options": [
+    {
+     "key": "A",
+     "name": "A 44 px touch height for these rows",
+     "size": "S",
+     "detail": "Under the touch media query the app already uses, give these buttons a 44 px minimum height (padding, not bigger type)."
+    },
+    {
+     "key": "B",
+     "name": "As A, with a target-size journey",
+     "size": "M",
+     "detail": "Add a Chromium journey that fails any visible control under 24 px in either direction at 390 px, in each place."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "WCAG 2.2 2.5.8 Target Size (Minimum) (AA)",
+    "ISO 9241-110 suitability for the user's tasks",
+    "Nielsen H5 Error prevention"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-10-lab-actions-390.png",
+     "caption": "The Lab at 390 px: each card's two actions (outlined) are 21 px tall.",
+     "alt": "The Lab at 390 px: each card's two actions (outlined) are 21 px tall."
+    },
+    {
+     "file": "ed-10-overflow-actions-390.png",
+     "caption": "Overflow at 390 px: Use, Edit, Copy and Delete (outlined) are 44 by 21 px, side by side.",
+     "alt": "Overflow at 390 px: Use, Edit, Copy and Delete (outlined) are 44 by 21 px, side by side."
+    },
+    {
+     "file": "ed-10-library-tabs-390.png",
+     "caption": "The Library at 390 px: its three lists (outlined) are 20 px tall.",
+     "alt": "The Library at 390 px: its three lists (outlined) are 20 px tall."
+    }
+   ],
+   "pattern": true,
+   "slice": "9"
+  },
+  {
+   "id": "ED-11",
+   "title": "On an upright iPad the Lab, Overflow and the view switch are inside More, while Focus mode, Settings and File keep a place in the bar",
+   "severity": "P3",
+   "area": "Tablet: top bar",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "At 768 px the bar shows Library, the title, the word count, More, Focus mode, Settings and File. The three things the app is built round (views, the Lab, Overflow) are a tap further away than Settings, which is used rarely, and there is room: the title field is 300 px of mostly empty bar.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Swap them",
+     "size": "S",
+     "detail": "At tablet widths show Lab and Overflow (with their counts) in the bar and move Focus mode, Settings and File into More."
+    },
+    {
+     "key": "B",
+     "name": "The phone's bottom bar on an upright tablet",
+     "size": "M",
+     "detail": "Use the phone's bar (Library, Overflow, Lab, Format, More) up to 820 px."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "ISO 9241-110 suitability for the user's tasks",
+    "design-review obvious-easy-possible"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-11-tablet-top-bar-768.png",
+     "caption": "The bar at 768 px: More, Focus mode, Settings and File (outlined); no Lab, Overflow or view switch.",
+     "alt": "The bar at 768 px: More, Focus mode, Settings and File (outlined); no Lab, Overflow or view switch."
+    },
+    {
+     "file": "ed-11-tablet-more-sheet-768.png",
+     "caption": "They are in the More sheet (outlined).",
+     "alt": "They are in the More sheet (outlined)."
+    }
+   ],
+   "slice": "9"
+  },
+  {
+   "id": "ED-17",
+   "title": "With a mouse on a touch-screen device, clicking More opens nothing",
+   "severity": "P3",
+   "area": "Tablet: top bar",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "note": "In Chromium set up as a touch device at 768 px, a tap opens the More sheet but a mouse click leaves it closed (aria-expanded stays false). Without touch the same click works. This is the case of an iPad with a trackpad or a touch-screen laptop in a narrow window. Seen in emulation only: check it on a device before fixing.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Check on an iPad with a trackpad, then fix",
+     "size": "S",
+     "detail": "Reproduce on a device; if it holds, make the sheet open on click alone rather than on separate touch and mouse handlers."
+    },
+    {
+     "key": "B",
+     "name": "Add the case to the more-sheet journey",
+     "size": "S",
+     "detail": "As A, and add \"a mouse click on a touch device opens the sheet\" to tests/more-sheet.journey.test.js."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "WCAG 2.2 2.5.6 Concurrent Input Mechanisms (AAA)",
+    "ISO 9241-110 conformity with user expectations"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-17-more-mouse-click-nothing-768.png",
+     "caption": "After a mouse click on More (outlined) in a touch-capable browser: no sheet.",
+     "alt": "After a mouse click on More (outlined) in a touch-capable browser: no sheet."
+    }
+   ],
+   "slice": "9"
+  },
+  {
+   "id": "ED-15",
+   "title": "The Publish form asks a writer for a \"CORS proxy URL\", a \"slug\" and an \"id:secret\"",
+   "severity": "P3",
+   "area": "Publish: words",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Three fields use the server's words: \"CORS proxy URL (optional)\" with the hint \"Optional prefix or ?url= relay\", \"Web address (slug)\" with \"optional-url-slug\", and \"Admin API key\" with \"id:secret (Integrations)\". The hints are placeholders, so they vanish on typing. A writer connecting a blog for the first time has no way to know whether the proxy matters to them. The design-review lint reports the placeholders (copy.placeholder-instructions).",
+   "options": [
+    {
+     "key": "A",
+     "name": "Say what each is for, under the label",
+     "size": "S",
+     "detail": "\"Web address: the end of the post's link (optional)\". \"Admin API key: from Ghost › Settings › Integrations\". Move the proxy under \"Advanced\" with \"Only needed if your browser blocks the connection\"."
+    },
+    {
+     "key": "B",
+     "name": "Hide the proxy until it is needed",
+     "size": "M",
+     "detail": "As A, and show the proxy field only after a connection fails for that reason, with the reason."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H2 Match between system and the real world",
+    "GOV.UK Design System: visible labels (not placeholders)",
+    "WCAG 2.2 3.3.2 Labels or Instructions (A)"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-15-publish-words-1280.png",
+     "caption": "The Publish form: the three fields whose only help is a placeholder in technical words (outlined).",
+     "alt": "The Publish form: the three fields whose only help is a placeholder in technical words (outlined)."
+    }
+   ],
+   "slice": "10"
+  },
+  {
+   "id": "EL-05",
+   "title": "Opening the same file again makes a second draft of it",
+   "severity": "P3",
+   "area": "Desktop: files",
+   "kind": "interaction",
+   "job": "Keep a draft as a .md file on disk",
+   "step": "open",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Go to the draft that has it",
+     "size": "M",
+     "detail": "If a draft already has that path, switch to it; if the file differs from the draft, ask \"report.md has changed on disk\" with Keep mine / Load the file's as a new draft."
+    },
+    {
+     "key": "B",
+     "name": "Say it is a copy",
+     "size": "S",
+     "detail": "Open as now but name it \"Quarterly report (from file, 2)\" and toast \"report.md is already in your Library; opened a second copy\"."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "ISO 9241-110 conformity with user expectations",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "el-06-same-file-opened-twice-1280.png",
+     "caption": "report.md opened twice: two \"Quarterly report\" drafts (outlined), 10 and 22 words, both saving to the same file.",
+     "alt": "The Library listing two drafts named Quarterly report above the Welcome draft."
+    }
+   ],
+   "note": "File › Open on a file that is already a draft adds another draft with the same name, both tied to the same path, one with the newer words and one with the file's. Save from either overwrites the file, so the older one can silently replace the newer. loadOpenedMarkdown in src/app.js always adds a new draft and never looks for one with that filePath.",
+   "slice": "2"
+  },
+  {
+   "id": "EL-06",
+   "title": "A .md file handed to Write_On (Open with, a shortcut, the command line) is ignored",
+   "severity": "P3",
+   "area": "Desktop: launch",
+   "kind": "workflow",
+   "job": "Start the app",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Starting Write_On with a file's path, which is what Windows does for \"Open with\" and for a file dropped on the app's icon, opens the last draft as if nothing had been asked; no message says the file was not opened. main.js never reads process.argv, has no second-instance or open-file handler, and the package registers no file type, so the only way in is File › Open. Options A and B have main.js read a path that no dialog returned (a protected file, a wider reach).",
+   "options": [
+    {
+     "key": "A",
+     "name": "Open what was handed over",
+     "size": "M",
+     "detail": "Read a .md, .markdown or .txt path from the launch arguments (and from a second launch, with EL-01 B) and open it as File › Open does. Main would read a file no dialog chose: the owner's call, within ADR 0003."
+    },
+    {
+     "key": "B",
+     "name": "As A, and register the file type",
+     "size": "L",
+     "detail": "Also add Write_On to .md's \"Open with\" list in the Windows package."
+    },
+    {
+     "key": "C",
+     "name": "Say it can't",
+     "size": "S",
+     "detail": "If a path is passed, toast \"Write_On can't open files from outside yet: use File › Open\"."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "ISO 9241-110 conformity with user expectations",
+    "Nielsen H4 Consistency and standards",
+    "Nielsen H7 Flexibility and efficiency of use"
+   ],
+   "screenshots": [
+    {
+     "file": "el-05-file-on-command-line-ignored-1280.png",
+     "caption": "Launched as \"Write_On chapter.md\": the window shows the Welcome draft (title outlined); chapter.md is not opened and nothing says so.",
+     "alt": "The editor showing Settling Into the Right Words after being started with another file's path."
+    }
+   ],
+   "slice": "12"
+  },
+  {
+   "id": "EL-07",
+   "title": "Words typed in the last fifth of a second before closing are lost",
+   "severity": "P3",
+   "area": "Desktop: closing",
+   "kind": "interaction",
+   "job": "Close the app",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Save on the way out",
+     "size": "S",
+     "detail": "On pagehide and beforeunload, if a save is pending, write to localStorage at once (it is synchronous)."
+    },
+    {
+     "key": "B",
+     "name": "Main waits for the page",
+     "size": "M",
+     "detail": "On the window's close event, ask the page to finish saving and close when it answers (or after a second)."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "ISO 9241-110 use error robustness"
+   ],
+   "no_screenshot": "A timing fault with nothing to see: measured by typing, closing after 0, 100 and 400 ms and reading the draft at the next start.",
+   "note": "Type and close at once (Alt+F4, Ctrl+Q, the close button): the last keystrokes are not there at the next start. In three runs, closing 0 ms and 100 ms after typing lost the text; 400 ms kept it. The page saves 180 ms after the last key (scheduleSave in src/app.js) and nothing saves on the way out: no pagehide or beforeunload in the page, no close handler in main.js. Reload (Ctrl+R) goes the same way.",
+   "slice": "1"
+  },
+  {
+   "id": "EL-08",
+   "title": "With the toolbar as the title bar, there is almost nowhere to drag the window",
+   "severity": "P3",
+   "area": "Desktop: window chrome",
+   "kind": "interaction",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "note": "In the Windows look (toolbar under the caption buttons) and with the frame hidden, the only draggable parts of the 52 px bar are the gaps between controls: strips of 4 to 17 px, 70 to 119 px in all, at every width from 720 to 1280. The title box stretches over all the free space and, like every button and input, is no-drag (src/styles/topbar.css), so the wide empty-looking stretch right of the title does not move the window and double-clicking it does not maximise. Measured on Linux with the Windows look named, as the journeys do; not run on Windows. Reviewed with the platform named as Windows on Linux; the -webkit-app-region values are the page's, the behaviour on Windows was not run.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Make the title only as wide as its words",
+     "size": "S",
+     "detail": "Size the title box to its text (to a maximum), so the rest of the bar is free to drag and to double-click."
+    },
+    {
+     "key": "B",
+     "name": "A drag gutter before the caption buttons",
+     "size": "S",
+     "detail": "Keep the title as it is and reserve about 120 px of bare bar beside the caption or window buttons."
+    },
+    {
+     "key": "C",
+     "name": "The title drags until it is clicked",
+     "size": "M",
+     "detail": "Treat the title as part of the title bar: drag and double-click work on it; a click (or F2) starts editing."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "ISO 9241-110 controllability",
+    "Nielsen H4 Consistency and standards",
+    "ISO 9241-110 conformity with user expectations"
+   ],
+   "screenshots": [
+    {
+     "file": "el-11-almost-no-drag-area-1024.png",
+     "caption": "Windows look at 1024 px: the red strips are everything that drags the window (14, 6, 6, 14, 4, 4, 4, 4 and 14 px). The title box (outlined) fills the space that looks free. The hatched block stands for Windows' caption buttons.",
+     "alt": "The toolbar with narrow red strips between its controls and the title box outlined."
+    }
+   ],
+   "slice": "12"
+  },
+  {
+   "id": "EL-09",
+   "title": "In full screen, Esc closes what is open and drops out of full screen too",
+   "severity": "P3",
+   "area": "Desktop: full screen",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Esc leaves only when nothing is open",
+     "size": "M",
+     "detail": "Let the page decide: if Esc closed something, stay; if nothing was open, leave full screen (the page already has windowAction('toggleFullScreen'))."
+    },
+    {
+     "key": "B",
+     "name": "F11 only",
+     "size": "S",
+     "detail": "Drop Esc as a way out, as browsers' F11 mode does, and say \"F11 leaves full screen\" on entering. Changes a documented key."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H3 User control and freedom",
+    "ISO 9241-110 conformity with user expectations",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "el-10-esc-leaves-full-screen-1600.png",
+     "caption": "Left: full screen with the palette open. Right: after one Esc the palette is closed and the window is no longer full screen (its menu bar is back). The test screen has no window manager, so full screen does not fill it.",
+     "alt": "Two captures of the screen side by side, before and after pressing Escape."
+    }
+   ],
+   "note": "In full screen, open the palette, a menu, Settings or a word's takes and press Esc to close it: it closes, and the window also leaves full screen. A writer who works in full screen is thrown out of it every time they dismiss something. main.js leaves full screen on any Esc key-down (watchWindowKeys, \"the page still sees the key\") without knowing whether the page used it. Browsers' F11 full screen does not leave on Esc.",
+   "slice": "11"
+  },
+  {
+   "id": "EL-10",
+   "title": "Edit › Undo in the menu is not the Undo that Ctrl+Z does",
+   "severity": "P3",
+   "area": "Desktop: menus",
+   "kind": "interaction",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Send them to the app's undo",
+     "size": "S",
+     "detail": "Make Edit › Undo and Redo (and the native context menu's) menu actions that run the page's undo and redo, as Bold and Italic already do; show Ctrl+Y on Windows."
+    },
+    {
+     "key": "B",
+     "name": "Take them out of the menu",
+     "size": "S",
+     "detail": "Remove Undo and Redo from the native menus; the keys and the page's own right-click menu remain."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "Nielsen H3 User control and freedom",
+    "ISO 9241-110 conformity with user expectations"
+   ],
+   "screenshots": [
+    {
+     "file": "el-08-menu-undo-leaves-ghost-1280.png",
+     "caption": "A paragraph ghosted with Ctrl+Shift+G, then Edit › Undo chosen from the menu (shown open): the paragraph (outlined) is still ghosted. Ctrl+Z undoes it.",
+     "alt": "The Edit menu open over a draft whose last paragraph is still greyed out."
+    }
+   ],
+   "note": "Ghost a paragraph, then choose Edit › Undo from the menu bar: nothing happens, though Ctrl+Z undoes it. After typing, Edit › Undo takes off one character where Ctrl+Z takes back the whole step. The menu items use Electron's undo and redo roles, which are the browser's own text undo, while the key goes to the app's undo history; the native right-click menu's Undo and Redo are the same. Redo is also shown as Ctrl+Shift+Z in the menu and Ctrl+Y in the page.",
+   "slice": "11"
+  },
+  {
+   "id": "EL-11",
+   "title": "The menu bar is a second set of menus with other names, and without Help, Find, Print or Settings",
+   "severity": "P3",
+   "area": "Desktop: menus",
+   "kind": "interaction",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Build the menu from the command registry",
+     "size": "M",
+     "detail": "Generate the labels, keys and ticks from src/commands.js, so one name and one shortcut each; add Help (tour, tutorial draft, shortcuts, About), Find, Replace, Print, Settings and the palette; give each top menu and item an access key."
+    },
+    {
+     "key": "B",
+     "name": "Rename and fill by hand",
+     "size": "S",
+     "detail": "Bring the template's labels in line with the page's, add the missing items and the & access keys."
+    },
+    {
+     "key": "C",
+     "name": "A short menu",
+     "size": "S",
+     "detail": "Keep only what a menu bar must have (File: New, Open, Save, Save as, Quit; Edit; View: Full screen, zoom; Help) and leave the rest to the toolbar and palette."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "Nielsen H10 Help and documentation",
+    "Nielsen H7 Flexibility and efficiency of use",
+    "Nielsen H6 Recognition rather than recall",
+    "ISO 9241-110 self-descriptiveness"
+   ],
+   "screenshots": [
+    {
+     "file": "el-09-two-file-menus-different-names-1280.png",
+     "caption": "Both File menus open at once (outlined): the menu bar's on the left, the toolbar's on the right, naming the same actions differently. The bar has File, Edit, Places and View, and no Help.",
+     "alt": "The native File menu and the page's File menu open side by side."
+    },
+    {
+     "file": "el-16-no-help-or-about-menu-1280.png",
+     "caption": "The whole menu bar (outlined): File, Edit, Places, View. The View menu's toggles carry no tick.",
+     "alt": "The View menu open under a four-item menu bar."
+    }
+   ],
+   "note": "The window has two File menus: the menu bar's (\"Open Working .md…\", \"Save Working .md\", \"Export Clean Markdown (.md)\") and the toolbar's (\"Open .md…\", \"Save\", \"Markdown (.md)\"). The same places have two names: \"Toggle Minimal Chrome\" is the page's \"Focus mode\", \"Toggle Spine View\" is \"Outline & reorder\", \"Toggle Overflow Stash\" is \"Overflow\", \"Toggle Raw Markdown Source\" is \"Source\". The menu bar has no Help menu, no Find or Replace, Print, Settings, Library, command palette, Read aloud or view modes, no access keys (Alt+F opens nothing by letter), and its toggles show no tick. The cause is a hand-written template in main.js beside the page's command registry (src/commands.js). On Windows the bar is hidden until Alt is pressed, and nothing says so.",
+   "slice": "11"
+  },
+  {
+   "id": "EL-12",
+   "title": "Nowhere says which version this is, or how to get a newer one",
+   "severity": "P3",
+   "area": "Desktop: about",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "The app is version 1.0.0 (package.json), and no menu, dialog or setting shows it: there is no About, and no word on updates. A writer reporting a fault cannot say which build they have, and one with an old portable zip has no way to learn there is a newer one. Electron's About panel exists (app.showAboutPanel) and is not used. Option B makes the desktop app contact the network.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Help › About Write_On",
+     "size": "S",
+     "detail": "Show the name, version, the licences of the embedded fonts and where new versions are published; put the version at the foot of Settings too."
+    },
+    {
+     "key": "B",
+     "name": "As A, and look for a newer version when asked",
+     "size": "M",
+     "detail": "A \"Check for a newer version\" button that asks the release page only when pressed. The app would contact the network: the owner's call."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H10 Help and documentation",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 self-descriptiveness"
+   ],
+   "no_screenshot": "An absence: the menu bar in el-16-no-help-or-about-menu-1280.png shows there is no Help or About; the page's text was searched for \"1.0.0\", \"Version\" and \"About Write\" with no match.",
+   "slice": "12"
+  },
+  {
+   "id": "EL-13",
+   "title": "Reload and Developer Tools sit in the writer's View menu, and Reload forgets the keys without a word",
+   "severity": "P3",
+   "area": "Desktop: menus",
+   "kind": "trust",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Leave them out of the packaged app",
+     "size": "S",
+     "detail": "Add Reload, Developer Tools and Inspect only when the app is not packaged (or behind a --dev switch)."
+    },
+    {
+     "key": "B",
+     "name": "Move them under Help › Troubleshooting",
+     "size": "S",
+     "detail": "Keep them for support, off Ctrl+R, and have Reload say \"This restarts Write_On's page and forgets your keys\" first."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "Nielsen H8 Aesthetic and minimalist design",
+    "Nielsen H2 Match between system and the real world"
+   ],
+   "screenshots": [
+    {
+     "file": "el-15-reload-and-devtools-in-menu-1280.png",
+     "caption": "The View menu of the app as it ships: Reload (Ctrl+R) and Toggle Developer Tools (outlined) among the writer's commands.",
+     "alt": "The View menu open with Reload and Toggle Developer Tools outlined."
+    }
+   ],
+   "note": "View has Reload (Ctrl+R) and Toggle Developer Tools (Ctrl+Shift+I); the right-click menu's \"Browser & system menu\" adds Reload, Inspect element and \"Open native system menu…\". Ctrl+R restarts the page at once: the AI key just typed is gone (checked: set before, empty after) with no notice, and anything typed in the last moment goes too (EL-07). main.js adds the reload and toggleDevTools roles whether or not the app is packaged.",
+   "slice": "11"
+  },
+  {
+   "id": "EL-14",
+   "title": "The desktop app talks about \"this tab\" and \"browser storage\", and never says a key has to be typed again",
+   "severity": "P3",
+   "area": "Desktop: credentials",
+   "kind": "trust",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Settings › Suggestions & AI in the desktop app says credentials \"are kept in memory for this tab only and are not written to browser storage\" and \"Closing this tab forgets API, Ghost and LinkedIn secrets\"; there is no tab. At the next start the provider is still chosen (Anthropic) and the key box is simply empty: nothing at launch, beside the box or on the first ?? says the key was forgotten on purpose and is needed again. The wording is the web page's, unchanged for the desktop (src/template.html, #aiCredentialsNote). Option B would store credentials, against the session-only boundary.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Words for where it runs, and a line by the empty box",
+     "size": "S",
+     "detail": "\"Closing Write_On forgets…\" in the desktop app; when a provider is chosen and the key is empty, say under the box \"Write_On never keeps keys: type it again each time you start\" and link the first failed ?? to it."
+    },
+    {
+     "key": "B",
+     "name": "Offer to keep keys in the system's keychain",
+     "size": "L",
+     "detail": "An opt-in to store keys with the operating system's credential store. Changes the session-only boundary in CLAUDE.md: the owner's call."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H2 Match between system and the real world",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 self-descriptiveness",
+    "Nielsen H9 Help users recognise, diagnose and recover from errors"
+   ],
+   "screenshots": [
+    {
+     "file": "el-13-credentials-wording-after-restart-1280.png",
+     "caption": "After a restart: Anthropic is still chosen, the key box (outlined) is empty with no explanation, and the note (outlined) says \"Closing this tab forgets…\".",
+     "alt": "Settings, Suggestions and AI, with the API key box empty and the session-only note outlined."
+    }
+   ],
+   "slice": "12"
+  },
+  {
+   "id": "EL-15",
+   "title": "The window forgets its size and place, and always opens at 1280 by 860",
+   "severity": "P3",
+   "area": "Desktop: window",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Resize or move the window (900 by 640 at the top left, say), close and start again: it is back at 1280 by 860 in the middle of the screen. Zoom is remembered, so the two disagree. window-prefs.json holds only frameless and spellcheck, and electron/window-options.js falls back to fixed numbers. From the code only: 860 px is taller than the work area of a 1366 by 768 laptop, or a 1920 by 1080 one at Windows' 150 % scaling (720 px), so the first window may open partly off screen there. Both options add the window's bounds to window-prefs.json (a small addition to what is stored on the device).",
+   "options": [
+    {
+     "key": "A",
+     "name": "Remember bounds and maximised",
+     "size": "S",
+     "detail": "Save the window's bounds and whether it was maximised on close; restore them if they still fall on a connected display, else centre."
+    },
+    {
+     "key": "B",
+     "name": "As A, and fit the first window to the screen",
+     "size": "S",
+     "detail": "On a first run, open no larger than the display's work area."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "ISO 9241-110 conformity with user expectations",
+    "Nielsen H7 Flexibility and efficiency of use",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "no_screenshot": "Window bounds are not visible in a capture of the page: measured as {x:40,y:30,900x640} before closing and {x:160,y:70,1280x860} after the restart, with window-prefs.json holding only {\"spellcheck\":true}.",
+   "slice": "12"
+  },
+  {
+   "id": "EL-16",
+   "title": "Ctrl+= does not zoom in; only Ctrl+Shift+= does",
+   "severity": "P3",
+   "area": "Desktop: zoom",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Answer to both keys",
+     "size": "S",
+     "detail": "Add a second, hidden Zoom In item on CmdOrCtrl+= so either works."
+    },
+    {
+     "key": "B",
+     "name": "As A, and say the level",
+     "size": "S",
+     "detail": "Toast \"Zoom 125 %\" on each change and add the three zoom actions to the palette."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "ISO 9241-110 conformity with user expectations",
+    "WCAG 2.2 1.4.4 Resize Text (AA)",
+    "Nielsen H1 Visibility of system status"
+   ],
+   "screenshots": [
+    {
+     "file": "el-14-zoom-in-needs-shift-1280.png",
+     "caption": "View › Zoom In (outlined) is shown as \"Ctrl++\"; Ctrl with the unshifted =/+ key does nothing.",
+     "alt": "The View menu with the Zoom In row outlined."
+    }
+   ],
+   "note": "The menu shows Zoom In as \"Ctrl++\". Pressing Ctrl and the =/+ key, as in browsers, Word and most editors, does nothing: the zoom stayed at 0, while Ctrl+Shift+= moved it to 0.5 and Ctrl+- and Ctrl+0 worked. Electron's zoomIn role answers only to the shifted key. Nothing shows the zoom level reached, and Settings has no zoom control.",
+   "slice": "11"
+  },
+  {
+   "id": "EL-17",
+   "title": "With the frame hidden, the window's own buttons are small, are named by their glyphs, and the setting doesn't say Alt brings the menu",
+   "severity": "P3",
+   "area": "Desktop: window chrome",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": true,
+   "note": "\"Hide window frame and menu bar\" swaps the system's buttons for three of the page's: 24 by 22 px each (Windows' are 46 by 32), drawn as 12 px \"—\", \"□\" and \"×\". Their accessible names are those characters (the words Minimize, Maximize / Restore and Close are only titles), the group's aria-label sits on a div with no role, and the maximise button looks the same when the window is maximised. The setting has no note, so a writer who turns it on is not told that Alt on its own now shows the menu. They are reachable by Tab, last in the toolbar. No spec covers these controls: the target-size and naming checks run in Chromium, where they are hidden. Option B removes a setting people may have turned on.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Bring them up to the platform's",
+     "size": "S",
+     "detail": "aria-label on each, role=group on the wrapper, at least 32 px tall and 40 px wide, a restore glyph and name when maximised, and a note under the setting: \"Alt shows the menu; drag the toolbar to move the window\"."
+    },
+    {
+     "key": "B",
+     "name": "On Windows, retire the setting",
+     "size": "S",
+     "detail": "The Windows look already makes the toolbar the title bar with the system's own buttons; keep \"hide frame\" only where that look is not available. Removes a setting: the owner's call."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "WCAG 2.2 4.1.2 Name, Role, Value (A)",
+    "WCAG 2.2 2.5.8 Target Size (Minimum) (AA)",
+    "Nielsen H4 Consistency and standards",
+    "ISO 9241-110 self-descriptiveness"
+   ],
+   "screenshots": [
+    {
+     "file": "el-12-frameless-window-buttons-1024.png",
+     "caption": "Frame hidden, 1024 px wide: the window's own minimise, maximise and close buttons (outlined) at the toolbar's end.",
+     "alt": "The toolbar ending in three small window buttons, outlined."
+    },
+    {
+     "file": "el-12-frameless-window-buttons-zoomed-1024.png",
+     "caption": "The same buttons enlarged four times: each is 24 by 22 px with a 12 px glyph.",
+     "alt": "An enlargement of the minimise, maximise and close glyphs."
+    }
+   ],
+   "slice": "12"
+  },
+  {
+   "id": "EL-18",
+   "title": "With spellcheck on, the desktop app asks Google's servers for a dictionary at every start",
+   "severity": "P3",
+   "area": "Desktop: spellcheck",
+   "kind": "trust",
+   "status": "open",
+   "needs_owner": true,
+   "note": "On every launch here the app tried to reach redirector.gvt1.com (Chromium's download host for Hunspell dictionaries); the test machine's proxy refused it, the Dictionaries folder stayed empty, so the built-in spellcheck had no words to check against. With spellcheck stored as off there was no request. The README and CLAUDE.md say the page loads nothing from the network; that holds for the page, but the shell's spellchecker (session.setSpellCheckerEnabled in main.js) fetches its dictionary, and nothing in Settings says so. Seen on Linux; Windows may use its own speller for installed languages and was not run. Options change what the desktop app sends or ships.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Say so where spellcheck is turned on",
+     "size": "S",
+     "detail": "Beside the Spellcheck switch and in the README: \"The desktop app downloads its spelling dictionary once from Google's servers\"; check first what Windows does."
+    },
+    {
+     "key": "B",
+     "name": "Ship the dictionaries",
+     "size": "M",
+     "detail": "Bundle the .bdic files for the languages offered and point the session at them, so nothing is fetched. Adds shipped files under their own licences: the owner's call."
+    },
+    {
+     "key": "C",
+     "name": "Use the app's own checker only",
+     "size": "M",
+     "detail": "Turn Chromium's spellcheck off in the desktop app and rely on src/spellcheck.js, if it covers the need."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "ISO 9241-110 self-descriptiveness",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 conformity with user expectations"
+   ],
+   "no_screenshot": "A network request, not something on screen: 15 refused connections to redirector.gvt1.com:443 were logged across one run of launches, none with spellcheck stored as off.",
+   "slice": "12"
+  },
+  {
+   "id": "HO-05",
+   "title": "Signed out, nothing on the page says this Write_On has accounts: sign-in is the last tab of Settings",
+   "severity": "P3",
+   "area": "Hosted: first arrival",
+   "kind": "workflow",
+   "job": "join from an invitation and sign in again",
+   "step": "second device: find where to sign in",
+   "status": "open",
+   "needs_owner": true,
+   "note": "A writer who opens the hosted address on a second device sees the starter draft and a top bar identical to the offline page's. The way in is the gear, then Account, the ninth of nine tabs (on a phone: More, then Account); only step 7 of the tour mentions it. The signed-out view then says “Sign in with the passkey you made when you joined”, which tells a visitor without an invitation nothing about how to join. Until they find it, what they write stays on that device with a calm “Saved” beside it. Option C reverses a recorded decision (U10: no account control in the top bar).",
+   "options": [
+    {
+     "key": "A",
+     "name": "Say it in the save status",
+     "size": "S",
+     "detail": "On the hosted app while signed out, the save popout's line reads “Saved on this device only · Sign in to sync” and opens the Account tab. No new control in the top bar."
+    },
+    {
+     "key": "B",
+     "name": "A first-run line for the hosted app",
+     "size": "S",
+     "detail": "The starter draft's first screen (or the tour's first card) on the hosted app carries “Have an account? Sign in”, and the signed-out view says accounts are by invitation."
+    },
+    {
+     "key": "C",
+     "name": "A Sign in button in the top bar while signed out",
+     "size": "S",
+     "detail": "Shown only signed out on the hosted app, gone once signed in. Reverses slice U10's decision that the top bar holds no account control."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H6 Recognition rather than recall",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 self-descriptiveness",
+    "Nielsen H10 Help and documentation"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-05-arrival-no-sign-in-1100.png",
+     "caption": "First arrival, signed out: the only way to the account is the gear (outlined).",
+     "alt": "The hosted app's top bar and starter draft, with the settings gear outlined."
+    },
+    {
+     "file": "ho-05-sign-in-last-tab-1100.png",
+     "caption": "Sign-in is behind Account, the last of nine Settings tabs (outlined).",
+     "alt": "Settings open at the Account tab, the last tab in the list, showing Sign in with a passkey."
+    }
+   ],
+   "slice": "13"
+  },
+  {
+   "id": "HO-06",
+   "title": "The first-run tour opens on top of the invitation's join form",
+   "severity": "P3",
+   "area": "Hosted: sign-up",
+   "kind": "interaction",
+   "job": "join from an invitation and sign in again",
+   "step": "first visit: open the invitation link",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Hold the tour until the invitation is dealt with",
+     "size": "S",
+     "detail": "With an invitation in the address, start the tour after the recovery codes are kept (or Settings is closed)."
+    },
+    {
+     "key": "B",
+     "name": "Offer the tour as the last step of joining",
+     "size": "S",
+     "detail": "After “I’ve kept them”, a line “Take the one-minute tour” starts it; no automatic start on an invitation visit."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H8 Aesthetic and minimalist design",
+    "ISO 9241-110 suitability for the user's tasks",
+    "Nielsen H3 User control and freedom"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-06-tour-over-invitation-1100.png",
+     "caption": "Opening an invitation link at 1100 px: the tour card (outlined) covers the start of the join instructions.",
+     "alt": "The Settings dialog's join form partly hidden behind a tour card titled Your draft."
+    },
+    {
+     "file": "ho-06-tour-over-invitation-390.png",
+     "caption": "At 390 px the card hides the first line of the instructions entirely.",
+     "alt": "A phone-width view where the tour card covers the top of the invitation form."
+    }
+   ],
+   "note": "An invitation link is nearly always a first visit, so the tour of the controls starts at the same moment as Settings opens at “You’ve been invited”. The tour's first card (“Your draft”) covers the sentence that explains what to do, at 1100 px and at 390 px, and the two things compete: the person must skip or finish an eight-step tour of an editor they have not yet seen before they can read how to join.",
+   "slice": "13"
+  },
+  {
+   "id": "HO-07",
+   "title": "Sign-in and join errors are a plain line above the form: not at the field, not styled as an error, and they don't say what to do next",
+   "severity": "P3",
+   "area": "Hosted: sign-in",
+   "kind": "interaction",
+   "job": "join from an invitation and sign in again",
+   "step": "second device: sign in without the passkey",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Use the form pattern the app's own standard names",
+     "size": "S",
+     "detail": "Message under its field with aria-describedby and aria-invalid, focus moved to the field, an error colour and icon; make each a form so Enter submits."
+    },
+    {
+     "key": "B",
+     "name": "Rewrite the passkey failure to lead somewhere",
+     "size": "S",
+     "detail": "“No passkey was used. If this device doesn’t have yours, sign in with a recovery code, then add a passkey here.” and open the recovery-code section with it."
+    },
+    {
+     "key": "C",
+     "name": "Both",
+     "size": "S",
+     "detail": "A and B together; they touch the same few lines."
+    }
+   ],
+   "recommended": "C",
+   "standards": [
+    "Nielsen H9 Help users recognise, diagnose and recover from errors",
+    "WCAG 2.2 3.3.3 Error Suggestion (AA)",
+    "WCAG 2.2 1.3.1 Info and Relationships (A)",
+    "GOV.UK Design System: error message under the field",
+    "ISO 9241-110 use error robustness"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-07-name-error-not-at-field-1100.png",
+     "caption": "No name given: the message (outlined, top) is above the explanation, away from the empty field (outlined), which is not marked.",
+     "alt": "The join form with Give your name first written above the introduction and the empty Your name field outlined."
+    },
+    {
+     "file": "ho-07-passkey-failed-message-1100.png",
+     "caption": "A device with no passkey: the line says what happened, not what to do; the recovery code is folded away.",
+     "alt": "The signed-out Account tab with the line The passkey was cancelled or timed out outlined."
+    }
+   ],
+   "note": "Pressing “Make a passkey and join” with no name writes “Give your name first.” above the paragraph, in the same ink and size as “Welcome, Hazel. Your passkey is made.”; the field is not marked (no aria-invalid, no link to the message) and focus stays on the button. Signing in on a device that holds no passkey ends in “The passkey was cancelled or timed out.”, which is true of the browser's sheet but leaves a person on a new laptop with no next step (the recovery code is folded away below). Enter in the name or recovery-code box does nothing, because neither is a form.",
+   "slice": "13"
+  },
+  {
+   "id": "HO-08",
+   "title": "A dead invitation link still shows the join form; a damaged one does nothing at all",
+   "severity": "P3",
+   "area": "Hosted: sign-up",
+   "kind": "workflow",
+   "job": "join from an invitation and sign in again",
+   "step": "first visit: open the invitation link",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Opening a link that has been used, revoked or has expired shows “You’ve been invited to Write_On” and asks for a name; only after typing it and pressing the button does the person learn the invitation is dead. A link cut short in an email (“#invite=” with part of the token) opens the plain editor with no message and leaves the fragment in the address bar, so the person has no idea an invitation was involved. Option B adds a server route that answers whether a token is live.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Say a damaged link is damaged",
+     "size": "S",
+     "detail": "A fragment that starts #invite= but isn't a whole token opens the Account tab with “This invitation link is incomplete. Ask for it again.”"
+    },
+    {
+     "key": "B",
+     "name": "Check the invitation on arrival",
+     "size": "M",
+     "detail": "Ask the server whether the token is live before showing the form, and show the dead-link message at once. Needs a new route that answers for a token, so it changes what the page sends."
+    },
+    {
+     "key": "C",
+     "name": "Promise less in the opening line",
+     "size": "S",
+     "detail": "Until the server has accepted the token, the form says “Join Write_On with your invitation” rather than “You’ve been invited”."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "Nielsen H5 Error prevention",
+    "Nielsen H9 Help users recognise, diagnose and recover from errors"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-08-used-invitation-still-asks-1100.png",
+     "caption": "A link that was used an hour earlier: the page still says “You’ve been invited” and asks for a name (outlined).",
+     "alt": "The join form shown for an invitation link that has already been used."
+    }
+   ],
+   "slice": "13"
+  },
+  {
+   "id": "HO-09",
+   "title": "Passkeys are listed as “Passkey 1”, “Passkey 2” with dates, so the writer can't tell which one they are removing",
+   "severity": "P3",
+   "area": "Hosted: account",
+   "kind": "interaction",
+   "job": "look after the account",
+   "step": "remove a lost device's passkey",
+   "status": "open",
+   "needs_owner": true,
+   "note": "After adding a second passkey the list reads “Passkey 1: made 23 Dec 2026; not used yet” and “Passkey 2: made 23 Dec 2026; not used yet”, each with Remove. Nothing says which is the laptop, the phone or the password manager, or which one signed in this session, and the confirmation (“The device that holds it won’t sign you in any more”) doesn't name it either. A writer clearing out a lost phone's passkey has to guess, and a wrong guess removes the one they are using. Every option stores something new with a passkey or a session.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Mark the one in use",
+     "size": "S",
+     "detail": "Label the passkey this session signed in with “this device, in use now” so the other is found by elimination. Needs the session to remember its credential."
+    },
+    {
+     "key": "B",
+     "name": "Let the writer name each passkey",
+     "size": "M",
+     "detail": "A name asked for when one is added (“MacBook”, “1Password”), editable in the list. Stores a label with each passkey."
+    },
+    {
+     "key": "C",
+     "name": "Name it from what the browser reports",
+     "size": "M",
+     "detail": "Store the authenticator's kind and transports at registration and show “Built into this device” or “Security key or phone”."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H6 Recognition rather than recall",
+    "Nielsen H5 Error prevention",
+    "Nielsen H2 Match between system and the real world"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-09-passkeys-unnamed-1100.png",
+     "caption": "Two passkeys made the same day (outlined): nothing distinguishes them but a number.",
+     "alt": "The Passkeys list with Passkey 1 and Passkey 2, each made 23 Dec 2026 and not used yet, each with a Remove button."
+    }
+   ],
+   "slice": "13"
+  },
+  {
+   "id": "HO-10",
+   "title": "The final “Delete the account” button is disabled without looking it or saying why",
+   "severity": "P3",
+   "area": "Hosted: account",
+   "kind": "interaction",
+   "job": "look after the account",
+   "step": "delete the account",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Leave the button enabled and answer the click",
+     "size": "S",
+     "detail": "Pressing it with a wrong name puts “Type your name exactly as it shows: Hazel Marsh” under the field (the message exists already as confirm_required)."
+    },
+    {
+     "key": "B",
+     "name": "Show the name to type and the mismatch as it is typed",
+     "size": "S",
+     "detail": "The label reads “Type Hazel Marsh to confirm”, a line under the field says “Doesn’t match yet”, and the disabled button looks disabled."
+    },
+    {
+     "key": "C",
+     "name": "Compare without case",
+     "size": "S",
+     "detail": "Accept the name whatever its capitals; with A or B."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "GOV.UK Design System: no disabled button without its reason",
+    "Nielsen H1 Visibility of system status",
+    "WCAG 2.2 3.3.2 Labels or Instructions (A)",
+    "Nielsen H6 Recognition rather than recall"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-10-delete-button-disabled-no-reason-1100.png",
+     "caption": "The name typed in lower case: the button (outlined) is disabled but looks ready, and nothing says why it does nothing.",
+     "alt": "The delete-account confirmation with hazel marsh typed and a full-colour Delete the account button outlined."
+    }
+   ],
+   "note": "In the confirmation the accent button stays disabled until the typed name matches exactly, capitals included (“hazel marsh” for “Hazel Marsh” does not count). Disabled, it keeps its full colour and a pointer cursor (opacity 1, same background), so clicking it simply does nothing, and no text says the name doesn't match yet. The name to type is not shown in the box; the label says “as it shows here”, and it shows at the top of the panel, out of sight.",
+   "slice": "4"
+  },
+  {
+   "id": "HO-11",
+   "title": "The account-deletion text never says the writer's published pages and @name go too",
+   "severity": "P3",
+   "area": "Hosted: account",
+   "kind": "trust",
+   "job": "look after the account",
+   "step": "delete the account",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Name the pages in the text and the confirmation",
+     "size": "S",
+     "detail": "“…every draft and version on the server, and your 3 published pages, your index and its feed: their addresses stop working at once.” with the count from the list the page already has."
+    },
+    {
+     "key": "B",
+     "name": "Offer the export in the same breath",
+     "size": "S",
+     "detail": "A plus “Export everything first” as a link inside the confirmation, since the export holds the pages and their images."
+    },
+    {
+     "key": "C",
+     "name": "Say what becomes of the @name",
+     "size": "S",
+     "detail": "Add whether the @name is kept back or freed; needs the owner to confirm the rule the server follows."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "ISO 9241-110 self-descriptiveness",
+    "Nielsen H1 Visibility of system status"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-11-delete-text-omits-pages-1100.png",
+     "caption": "The only description of what deletion removes (outlined): no mention of published pages, the index, the feed or the @name.",
+     "alt": "The Deleting the account section, its paragraph outlined."
+    }
+   ],
+   "note": "The section and its confirmation list what is deleted as “your account, your passkeys and every draft and version on the server”. Deleting also takes every published page, the index and the feed offline at once (their addresses answer 404 the moment the button is pressed), which for a writer with readers is the largest consequence and the one not mentioned. The line afterwards (“Your account is deleted, with its drafts on the server”) leaves it out as well. Whether the @name can then be claimed by someone else is not said anywhere.",
+   "slice": "4"
+  },
+  {
+   "id": "HO-12",
+   "title": "Publish… always opens on “Your blog (Ghost)”, even for a writer whose draft is already a Write_On page",
+   "severity": "P3",
+   "area": "Hosted: publishing",
+   "kind": "workflow",
+   "job": "publish a piece as a Write_On page and look after it",
+   "step": "every visit: open Publish for a published draft",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Open where this draft is published",
+     "size": "S",
+     "detail": "If the open draft has a Write_On page, or the writer has an @name and no blog connection, open on Write_On page; otherwise as now. Name all three in the tooltip."
+    },
+    {
+     "key": "B",
+     "name": "Remember the last tab used",
+     "size": "S",
+     "detail": "Open on the tab last used on this device."
+    },
+    {
+     "key": "C",
+     "name": "Put Write_On page first on the hosted app",
+     "size": "S",
+     "detail": "Signed in on the hosted app, its own destination leads the tab list."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "ISO 9241-110 suitability for the user's tasks",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-12-publish-opens-on-ghost-1100.png",
+     "caption": "Signed in on the hosted app: Publish… opens on Ghost's form (tab outlined); Write_On page is the third tab.",
+     "alt": "The Publish dialog open on Your blog (Ghost), with post details and Ghost admin connection fields."
+    }
+   ],
+   "note": "On the hosted app the dialog has three tabs and opens on the first, Ghost's set-up form, every time: also when the open draft is live as a Write_On page, and for a writer who has an @name and has never connected a blog. Reaching the page's address, Publish again or Unpublish therefore costs an extra click on each visit, past a form asking for a Blog URL and an Admin API key. The button's tooltip (“Publish to your blog or LinkedIn”) doesn't mention the third place at all.",
+   "slice": "14"
+  },
+  {
+   "id": "HO-13",
+   "title": "Before the first Publish the dialog doesn't show the address or title the page will get",
+   "severity": "P3",
+   "area": "Hosted: publishing",
+   "kind": "workflow",
+   "job": "publish a piece as a Write_On page and look after it",
+   "step": "first visit: publish a draft",
+   "pattern": true,
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Show the address before publishing, and let it be edited",
+     "size": "S",
+     "detail": "Under the @name: “Will be published at …/@hazel/what-a-damp-wall-is-telling-you” with the last part editable, using the same rule and messages as Change this page’s address."
+    },
+    {
+     "key": "B",
+     "name": "Stop an untitled page",
+     "size": "S",
+     "detail": "With no title, Publish says “Give the draft a title first: it becomes the page’s heading and address” instead of publishing “Untitled”."
+    },
+    {
+     "key": "C",
+     "name": "A private preview first",
+     "size": "M",
+     "detail": "See HE-04: a look at the page as a reader will see it, before it is public."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 self-descriptiveness"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-13-no-address-before-publish-1100.png",
+     "caption": "About to publish for the first time: the status line (outlined) says the draft will become public, but not where or under what title.",
+     "alt": "The Write_On page tab before publishing, with an @name typed and the line Not published outlined."
+    },
+    {
+     "file": "ho-13-untitled-address-after-publish-1100.png",
+     "caption": "One click later it is public as /@hazel/untitled (outlined).",
+     "alt": "The same tab after publishing, showing the address ending in untitled."
+    }
+   ],
+   "note": "The first press of Publish claims the @name and makes the page public in one step, at an address made from the draft's title that the writer has not been shown. A draft whose first line is a paragraph rather than a heading goes out as “Untitled” at /@name/untitled; the writer finds out from the address row afterwards, and “Change this page’s address” appears only once the page is already public. Nothing can be checked before readers could see it.",
+   "slice": "14"
+  },
+  {
+   "id": "HO-14",
+   "title": "A reader who follows an unpublished or mistyped address gets the bare word “Gone” or “Not found”",
+   "severity": "P3",
+   "area": "Hosted: published page",
+   "kind": "surface",
+   "job": "read a published page",
+   "step": "follow a link to a page that was taken down",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "A small page in the pages' own typography",
+     "size": "S",
+     "detail": "“This page has been taken down by its writer.” or “There’s no page at this address.”, with a title, lang and, when the writer's index is on, a link to it. Same no-script template as the pages."
+    },
+    {
+     "key": "B",
+     "name": "Send a taken-down page's readers to the index",
+     "size": "S",
+     "detail": "When the writer's index is on, the 410 page leads with “More from @hazel”. With A."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H9 Help users recognise, diagnose and recover from errors",
+    "WCAG 2.2 2.4.2 Page Titled (A)",
+    "WCAG 2.2 3.1.1 Language of Page (A)",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-14-gone-page-bare-1100.png",
+     "caption": "An unpublished page as a reader meets it at 1100 px: the word “Gone” (outlined) and nothing else.",
+     "alt": "An empty white page with the single word Gone in the top left corner."
+    },
+    {
+     "file": "ho-14-gone-page-bare-390.png",
+     "caption": "The same on a phone.",
+     "alt": "A phone-width white page with only the word Gone."
+    },
+    {
+     "file": "ho-14-not-found-page-bare-1100.png",
+     "caption": "A mistyped address: “Not found”.",
+     "alt": "An empty white page with the words Not found in the top left corner."
+    }
+   ],
+   "note": "The 410 and 404 answers for writers' pages are plain text: one word in the browser's default monospace, no title (the tab shows the address), no language, no heading, and no way on to the writer's index or anywhere else. The app tells the writer “its address answers ‘gone’ until you publish again”, but a reader arriving from a shared link can't tell a taken-down piece from a broken site. The measuring script reports structure.no-h1, structure.page-title and structure.lang on these pages; no journey looks at them beyond the status code.",
+   "slice": "5"
+  },
+  {
+   "id": "HO-15",
+   "title": "“Ready… AI works on every device” is said of a key that was never tried",
+   "severity": "P3",
+   "area": "Hosted: AI keys",
+   "kind": "trust",
+   "job": "store an AI key on the account",
+   "step": "save a key",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Save to your account checks only the key's shape (8 to 1,000 characters, no spaces). Any such string, here “not-a-working-key-at-all”, is answered with a tick and “Ready: your Anthropic key is kept on your account, so AI works on every device you sign in on. Nothing else to do.” The key box then disappears, so the writer first learns the key is wrong when a Lab request fails later, on whichever device they are using. Option B makes the server call the AI provider when a key is saved.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Say only what is known",
+     "size": "S",
+     "detail": "“Saved to your account. Not tried yet: Load models checks it.” until a call through the relay has succeeded; then “Ready”."
+    },
+    {
+     "key": "B",
+     "name": "Try the key on save",
+     "size": "M",
+     "detail": "After storing, the server lists the provider's models once with it and the line says “Ready” or “Anthropic refused this key”. Sends a request to the provider at save time, which nothing does today."
+    },
+    {
+     "key": "C",
+     "name": "Keep the last failure in the panel",
+     "size": "S",
+     "detail": "When a relayed call is refused for the key, the panel shows “Anthropic refused this key on 23 Dec” with Replace key… beside it."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 self-descriptiveness",
+    "Nielsen H9 Help users recognise, diagnose and recover from errors"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-15-ai-key-ready-untested-1100.png",
+     "caption": "A made-up key, saved: the panel says “Ready… AI works on every device” (outlined).",
+     "alt": "Settings, Suggestions and AI, with a tick and the line Ready: your Anthropic key is kept on your account, outlined."
+    }
+   ],
+   "slice": "13"
+  },
+  {
+   "id": "HO-16",
+   "title": "At 200% zoom the Account tab is three lines tall, and the tab itself is off-screen in the tab strip",
+   "severity": "P3",
+   "area": "Hosted: account",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "At 640 × 400 px (a 1280 px laptop at 200%) the Settings header, the tab strip and the footer take 210 of the 400 px, leaving a 190 px window onto an account panel that is 1,020 px tall: about three lines at a time. Account is the last of nine tabs in a strip that scrolls sideways with no cue that there is more (the strip ends mid-word at “Sho”); the same is true at 390 px, where only four tabs show. Nothing overflows sideways, so the layout specs pass; the height left for the content is what they don't measure. Overlaps the Settings dialog in general; recorded here because the account is its tallest tab.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Let the header and footer scroll with the content when the window is short",
+     "size": "S",
+     "detail": "Below about 500 px of height the dialog's header and Close row stop being fixed, which gives the panel the whole window."
+    },
+    {
+     "key": "B",
+     "name": "Show that the tab strip continues",
+     "size": "S",
+     "detail": "A fade and chevron at the strip's cut edge, and scroll the selected tab into view when Settings opens at Account."
+    },
+    {
+     "key": "C",
+     "name": "Give the account its own place on small screens",
+     "size": "M",
+     "detail": "On phones and short windows, More › Account opens the account as a full-height sheet without the other eight tabs."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "WCAG 2.2 1.4.10 Reflow (AA)",
+    "WCAG 2.2 1.4.4 Resize Text (AA)",
+    "Nielsen H6 Recognition rather than recall"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-16-account-200-percent-zoom-640.png",
+     "caption": "640 × 400 px: the outlined band is all that shows of the account; the tab strip is cut at “Sho” with Account out of sight.",
+     "alt": "The Settings dialog at 200 percent zoom, with a narrow band of the Account panel outlined between the tab strip and the Close button."
+    }
+   ],
+   "slice": "13"
+  },
+  {
+   "id": "ED-05",
+   "title": "A new take opens showing the same word twice",
+   "severity": "P4",
+   "area": "Editor: takes",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Ctrl+/ on \"nice\" opens a list with two rows, both \"nice\", one marked \"showing\". The second is a placeholder that the first typed take replaces, but nothing says so; it reads as a duplicate to delete.",
+   "options": [
+    {
+     "key": "A",
+     "name": "One row and the box",
+     "size": "S",
+     "detail": "Show the word once, with the \"Add another take\" box focused beneath it."
+    },
+    {
+     "key": "B",
+     "name": "Label the placeholder",
+     "size": "S",
+     "detail": "Keep two rows but show the second as an empty, dashed \"your next take\" row."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H8 Aesthetic and minimalist design",
+    "Nielsen H2 Match between system and the real world"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-05-new-take-same-word-twice-1280.png",
+     "caption": "Straight after + Take on \"nice\": two identical rows (outlined).",
+     "alt": "Straight after + Take on \"nice\": two identical rows (outlined)."
+    }
+   ],
+   "slice": "3"
+  },
+  {
+   "id": "ED-08",
+   "title": "The Write / Edits / Review switch is announced as radio buttons but arrow keys do not move it",
+   "severity": "P4",
+   "area": "Top bar: view switch",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "The switch has role radiogroup with three radios, each its own Tab stop. Left and Right do nothing. A keyboard or screen-reader user told \"radio button, 3 of 3\" expects the arrows to choose. Ctrl+. does cycle the views.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Make it a real radio group",
+     "size": "S",
+     "detail": "One Tab stop on the chosen view; Left and Right move and choose."
+    },
+    {
+     "key": "B",
+     "name": "Call them buttons",
+     "size": "S",
+     "detail": "Drop the radio roles; three toggle buttons with aria-pressed, each a Tab stop as now."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "WCAG 2.2 4.1.2 Name, Role, Value (A)",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-08-view-switch-1280.png",
+     "caption": "The view switch (outlined): three Tab stops, and the arrow keys do nothing.",
+     "alt": "The view switch (outlined): three Tab stops, and the arrow keys do nothing."
+    }
+   ],
+   "pattern": true,
+   "slice": "8"
+  },
+  {
+   "id": "ED-12",
+   "title": "Settings has eight sections on a phone and shows three and a half",
+   "severity": "P4",
+   "area": "Settings on a phone",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "At 390 px the sections are a strip that scrolls sideways: Appearance, Writing, Goals & habits and a cut-off \"Checks\". Suggestions & AI, Publishing, Shortcuts and Library & backup are off the edge with nothing but the cut word to say so.",
+   "options": [
+    {
+     "key": "A",
+     "name": "A list of sections first",
+     "size": "M",
+     "detail": "On a phone open Settings on the list of eight sections; a tap opens one, Back returns."
+    },
+    {
+     "key": "B",
+     "name": "Fade and arrow on the strip",
+     "size": "S",
+     "detail": "Keep the strip; fade its right edge and scroll the chosen tab into view."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H6 Recognition rather than recall",
+    "WCAG 2.2 1.4.10 Reflow (AA)"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-12-settings-tabs-390.png",
+     "caption": "Settings at 390 px: the strip of sections (outlined) ends in a cut-off \"Checks\"; four more are off screen.",
+     "alt": "Settings at 390 px: the strip of sections (outlined) ends in a cut-off \"Checks\"; four more are off screen."
+    }
+   ],
+   "slice": "9"
+  },
+  {
+   "id": "ED-13",
+   "title": "The top bar's words are 11 to 11.5 px",
+   "severity": "P4",
+   "area": "Top bar",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "On a 1440 px screen Lab, Overflow, Source, Tools and File are set at 11.5 px and the word count at 11 px, beside a 19 px page. The design-review script flags them (visual.tiny-text) in every theme. The view switch is 21 px tall and the word count 22 px.",
+   "options": [
+    {
+     "key": "A",
+     "name": "13 px and 28 px tall",
+     "size": "S",
+     "detail": "Set the bar's labels at 13 px and its controls at least 28 px tall from 1280 px up; there is room."
+    },
+    {
+     "key": "B",
+     "name": "Follow the text-size setting",
+     "size": "M",
+     "detail": "Scale the chrome a step with the page's text size, so someone who raises one raises both."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "WCAG 2.2 2.5.8 Target Size (Minimum) (AA)",
+    "Nielsen H8 Aesthetic and minimalist design",
+    "design-review visual.tiny-text"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-13-top-bar-small-text-1440.png",
+     "caption": "The right of the top bar at 1440 px (outlined): 11 to 11.5 px labels.",
+     "alt": "The right of the top bar at 1440 px (outlined): 11 to 11.5 px labels."
+    }
+   ],
+   "slice": "15"
+  },
+  {
+   "id": "ED-16",
+   "title": "The right-click menu has about 40 entries and covers the top bar",
+   "severity": "P4",
+   "area": "Editor: right-click menu",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "note": "On a take it stacks seven take actions, seven Write_On actions, a grid of 18 format buttons, seven edit commands, spellcheck and a browser sub-menu: taller than a 800 px window, starting over the top bar. The things done most (flip, keep, + Take) are there, among everything else.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Only what fits where you clicked",
+     "size": "M",
+     "detail": "On a take: its take actions, then Cut / Copy / Paste. On plain text: + Take, Ghost, Overflow, notes, then Cut / Copy / Paste. Formatting stays on the selection toolbar; the rest is in the palette."
+    },
+    {
+     "key": "B",
+     "name": "Fold the rest",
+     "size": "S",
+     "detail": "Keep everything but collapse Format and Edit into sub-menus, as Browser & system already is."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H8 Aesthetic and minimalist design",
+    "design-review obvious-easy-possible"
+   ],
+   "screenshots": [
+    {
+     "file": "ed-16-context-menu-1280.png",
+     "caption": "The menu after a right-click on a take (outlined): it runs the height of the window.",
+     "alt": "The menu after a right-click on a take (outlined): it runs the height of the window."
+    }
+   ],
+   "slice": "15"
+  },
+  {
+   "id": "EL-19",
+   "title": "A light-themed Write_On opens with a flash of dark navy",
+   "severity": "P4",
+   "area": "Desktop: launch",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Show the window when it is ready",
+     "size": "S",
+     "detail": "Create it with show: false and show it on ready-to-show."
+    },
+    {
+     "key": "B",
+     "name": "Start in the theme's colour",
+     "size": "S",
+     "detail": "Keep the last theme's background in window-prefs.json and use it as backgroundColor."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H8 Aesthetic and minimalist design",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "el-17-launch-navy-flash-1280.png",
+     "caption": "The window about one second after launch, before the page draws: dark navy under the menu bar, for a profile whose theme is light.",
+     "alt": "A window filled with dark navy below its menu bar."
+    }
+   ],
+   "note": "The window appears before the page has drawn, filled with #080C1A (SOLID_BACKGROUND in electron/window-options.js), then turns to the warm paper theme: one captured frame about a second after launch, gone in the next 200 ms. It is the wrong colour for every theme but midnight blue. On Windows 11 the Mica look uses a clear background instead, so this is for Windows 10, the hidden frame and other platforms.",
+   "slice": "12"
+  },
+  {
+   "id": "HO-17",
+   "title": "Links in Publish › Write_On page come in three styles",
+   "severity": "P4",
+   "area": "Hosted: publishing",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "One link style for the panel",
+     "size": "S",
+     "detail": "Give #pageAddressLink, #pageIndexLink and #pageFeedLink the accent link style the list already uses."
+    },
+    {
+     "key": "B",
+     "name": "Shorten what the links say",
+     "size": "S",
+     "detail": "With A, show addresses without the scheme and host repeated on every row (“@hazel/what-a-damp-wall…”), each still copying and opening the whole address."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "Nielsen H8 Aesthetic and minimalist design"
+   ],
+   "screenshots": [
+    {
+     "file": "ho-17-three-link-styles-1100.png",
+     "caption": "Browser-blue index and feed links directly above accent-coloured page links (both outlined); the page's own address, higher up, is a third colour.",
+     "alt": "The foot of the Write_On page tab with a blue index address and RSS feed link above orange page addresses."
+    }
+   ],
+   "note": "In one panel the page's address is set in ink, the index address and “RSS feed” in the browser's default blue (rgb(0, 0, 238) in the light theme, the browser's pale violet in the dark ones), and the addresses in “Your pages” in the app's accent. The index and feed links have simply been left unstyled. The contrast specs pass because browser blue is legible; nothing checks that links in one place look alike.",
+   "slice": "14"
+  },
+  {
+   "id": "DR-01",
+   "title": "Which canvas to build on: Excalidraw, tldraw or our own",
+   "severity": "E",
+   "area": "Drawing: which engine",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Measured on 23 December 2026. tldraw 5.7 is out: its licence forbids production use without a key, the canvas disappears after about five seconds from file:// without one, and it tries to send the page's address to tldraw. Excalidraw 0.18 is MIT, runs with nothing fetched once its fonts are served locally, and its SVG can carry its own scene; but it needs React and a bundler, is 423 KB gzip to first open as a separate bundle (4.9 to 8.5 MB if put inside write_on.html, which is 4.2 MB today), and its canvases have no accessible names. rough.js with perfect-freehand (the hand-drawn look both use underneath) is 11 KB gzip, MIT, no React. Any choice is a new shipped dependency, and A relaxes \"one file\".",
+   "options": [
+    {
+     "key": "A",
+     "name": "Excalidraw as a bundle beside the page",
+     "size": "L",
+     "detail": "Loaded only when a drawing is opened, from the app's own files, in the desktop app, the hosted app and the iPad PWA. The bare write_on.html and the Scriptable build show drawings and say where they can be edited. Keeps \"nothing from the network\"; relaxes \"one file\". Adds React and esbuild to the build."
+    },
+    {
+     "key": "B",
+     "name": "Our own small canvas on rough.js and perfect-freehand",
+     "size": "L",
+     "detail": "Pen, box, ellipse, arrow, text, select and undo, written here as gated modules. In every build, in the one file. Several slices, and it will never have Excalidraw's depth (arrows that stay attached, alignment, libraries)."
+    },
+    {
+     "key": "C",
+     "name": "Excalidraw inside write_on.html",
+     "size": "L",
+     "detail": "Everything in the one file: the page more than doubles for everyone, drawing or not."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "ISO 9241-110 suitability for the user's tasks"
+   ],
+   "screenshots": [
+    {
+     "file": "dr-02-drawing-place-1280.png",
+     "caption": "Mock-up: the drawing place, in Write_On's colours and lettering whichever engine is underneath.",
+     "alt": "Mock-up: the drawing place, in Write_On's colours and lettering whichever engine is underneath."
+    }
+   ],
+   "slice": "16"
+  },
+  {
+   "id": "DR-02",
+   "title": "A figure drawn inside a piece",
+   "severity": "E",
+   "area": "Drawing: figures",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Mock-ups of the first use: Tools › Insert › Drawing… opens a drawing place; Done puts the figure in the text where an image would go, with a caption; \"Edit drawing\" reopens it. It exports as SVG in HTML and published pages and as PNG in Word and LaTeX.",
+   "options": [
+    {
+     "key": "A",
+     "name": "A place of its own",
+     "size": "M",
+     "detail": "The draft steps aside for the canvas, as it does for Source; Esc or Done returns with the figure selected. Room to draw on a phone."
+    },
+    {
+     "key": "B",
+     "name": "A dialog over the page",
+     "size": "M",
+     "detail": "The canvas in a large dialog. Keeps the draft in view on a desktop; cramped on a phone."
+    },
+    {
+     "key": "C",
+     "name": "Draw in the page",
+     "size": "L",
+     "detail": "The figure becomes editable where it sits. Most direct, and the hardest to make work with the caret, selection and touch scrolling."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "dr-01-figure-in-a-piece-1280.png",
+     "caption": "Mock-up: a figure in the text, selected, with where it is inserted from and how it is stored (1 to 4).",
+     "alt": "Mock-up: a figure in the text, selected, with where it is inserted from and how it is stored (1 to 4)."
+    },
+    {
+     "file": "dr-02-drawing-place-1280.png",
+     "caption": "Mock-up: the drawing place it opens (1 to 3).",
+     "alt": "Mock-up: the drawing place it opens (1 to 3)."
+    }
+   ],
+   "slice": "16"
+  },
+  {
+   "id": "DR-03",
+   "title": "A board for planning a piece",
+   "severity": "E",
+   "area": "Drawing: planning",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Mock-up of a fourth view, Board: each paragraph is a card under its heading; dragging a card reorders the draft; arrows, sketches and pinned notes stay on the board. Outline & reorder and Paragraph notes already do the reordering and the one-line notes, in a list.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Cards in Outline & reorder first",
+     "size": "M",
+     "detail": "Give the existing Outline a card layout in columns by heading, with drag to reorder. No canvas, no new dependency; see whether a free board is still wanted."
+    },
+    {
+     "key": "B",
+     "name": "The Board as drawn",
+     "size": "L",
+     "detail": "A free canvas of paragraph cards, arrows and notes on the engine chosen in DR-01, stored with the draft and left out of exports."
+    },
+    {
+     "key": "C",
+     "name": "A blank board per draft",
+     "size": "M",
+     "detail": "An Excalidraw canvas kept with the draft, not tied to its paragraphs: a place to think, with nothing to keep in step."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "design-review every-addition-costs"
+   ],
+   "screenshots": [
+    {
+     "file": "dr-03-planning-board-1280.png",
+     "caption": "Mock-up: the Board view, with one paragraph moved and the change waiting to be applied.",
+     "alt": "Mock-up: the Board view, with one paragraph moved and the change waiting to be applied."
+    }
+   ],
+   "slice": "17"
+  },
+  {
+   "id": "DR-04",
+   "title": "Notes by hand on the page, with Apple Pencil",
+   "severity": "E",
+   "area": "Drawing: Pencil",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Mock-up for the iPad: in Review, the Pencil circles, underlines and writes in the margin; a finger still scrolls. Marks belong to their paragraph, show in Review only and are never exported. The Lab's \"By hand\" ink already draws in this manner, in the same three pens.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Our own ink, tied to paragraphs",
+     "size": "L",
+     "detail": "perfect-freehand strokes (2 KB) stored per paragraph in the draft, in the pens review ink already has. No canvas library needed."
+    },
+    {
+     "key": "B",
+     "name": "One sheet over the page",
+     "size": "M",
+     "detail": "A single transparent drawing over the whole page. Quicker to build; marks drift from their words when the text above changes."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "Nielsen H2 Match between system and the real world"
+   ],
+   "screenshots": [
+    {
+     "file": "dr-04-pencil-notes-ipad-820.png",
+     "caption": "Mock-up: Pencil notes on an upright iPad (1 and 2).",
+     "alt": "Mock-up: Pencil notes on an upright iPad (1 and 2)."
+    }
+   ],
+   "slice": "17"
+  },
+  {
+   "id": "DR-05",
+   "title": "How a drawing is kept in the draft",
+   "severity": "E",
+   "area": "Drawing: what is stored",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "A draft is one Markdown file, and its images are data inside it (wo-img://). A drawing needs its picture and its editable scene. This changes what the app stores, and on the hosted app what it sends (a draft's images are capped at 24 MiB there).",
+   "options": [
+    {
+     "key": "A",
+     "name": "One SVG that carries its scene",
+     "size": "M",
+     "detail": "Stored as an image like any other; the SVG holds the scene, so opening it for editing needs nothing else. Verified with Excalidraw: export, reload, elements restored. A PNG is made at export for Word and LaTeX."
+    },
+    {
+     "key": "B",
+     "name": "The scene as text in the Markdown",
+     "size": "M",
+     "detail": "A fenced block of scene JSON in the file, drawn when shown (as Obsidian's Excalidraw files do). Readable in a diff; long blocks of JSON in Source view."
+    },
+    {
+     "key": "C",
+     "name": "A file beside the draft",
+     "size": "M",
+     "detail": "A separate .excalidraw file. Breaks \"one file per draft\" and the browser builds have nowhere to put it."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "ISO 9241-110 conformity with user expectations"
+   ],
+   "screenshots": [
+    {
+     "file": "dr-01-figure-in-a-piece-1280.png",
+     "caption": "Mock-up: note 3 shows the figure as one image reference in the Markdown.",
+     "alt": "Mock-up: note 3 shows the figure as one image reference in the Markdown."
+    }
+   ],
+   "slice": "16"
+  },
+  {
+   "id": "EN-01",
+   "title": "Say when the drafts were last backed up, and ask the browser to keep them",
+   "severity": "E",
+   "area": "Enhancement: safety of drafts",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "In a browser the drafts live in that browser's storage, which the browser may clear. The only backup is a button at the foot of the Library. Nothing says when it was last used, and the page does not ask for persistent storage.",
+   "options": [
+    {
+     "key": "A",
+     "name": "A quiet line and a request",
+     "size": "S",
+     "detail": "\"Last backed up 12 days ago\" beside the button, a nudge after a set number of days with unsaved changes, and navigator.storage.persist() at first save."
+    },
+    {
+     "key": "B",
+     "name": "Back up to a folder you choose",
+     "size": "M",
+     "detail": "In browsers that allow it, pick a folder once and write the zip there each day the drafts change."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "Nielsen H1 Visibility of system status"
+   ],
+   "screenshots": [
+    {
+     "file": "en-library-backup-1280.png",
+     "caption": "The only backup control today (outlined), with nothing about when it was last used.",
+     "alt": "The only backup control today (outlined), with nothing about when it was last used."
+    }
+   ]
+  },
+  {
+   "id": "EN-02",
+   "title": "Save back to the same file in the browser",
+   "severity": "E",
+   "area": "Enhancement: files",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "In a browser, Save downloads a new copy each time (draft.md, draft (1).md…). Chromium browsers can keep a handle to the opened file and write to it.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Use the file handle where the browser has one",
+     "size": "M",
+     "detail": "Open and Save through the File System Access API in Chromium and Edge; fall back to today's download elsewhere. Say in the nib which file is being saved."
+    },
+    {
+     "key": "B",
+     "name": "Name the download well",
+     "size": "S",
+     "detail": "Keep downloads, but reuse the opened file's name and say \"Saved a copy to Downloads\"."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "Nielsen H1 Visibility of system status"
+   ],
+   "screenshots": [
+    {
+     "file": "en-file-menu-1280.png",
+     "caption": "The File menu (outlined): Save and Save as… download a copy in a browser.",
+     "alt": "The File menu (outlined): Save and Save as… download a copy in a browser."
+    }
+   ]
+  },
+  {
+   "id": "EN-03",
+   "title": "Open a Word document, and print or save a PDF offline",
+   "severity": "E",
+   "area": "Enhancement: files",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Open takes .md and .txt only, though the app writes .docx. PDF is offered only by the hosted app. A writer handed a Word file has to convert it elsewhere; one who wants paper has no Print in the File menu.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Print… in the File menu",
+     "size": "S",
+     "detail": "A Print / Save as PDF entry using the existing print stylesheet, in every build."
+    },
+    {
+     "key": "B",
+     "name": "Open .docx as well",
+     "size": "M",
+     "detail": "Read headings, paragraphs, lists, bold, italic, links and footnotes from a .docx into a draft, offline."
+    },
+    {
+     "key": "C",
+     "name": "Both",
+     "size": "M",
+     "detail": "A and B."
+    }
+   ],
+   "recommended": "C",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "ISO 9241-110 suitability for the user's tasks"
+   ],
+   "screenshots": [
+    {
+     "file": "en-file-menu-1280.png",
+     "caption": "The File menu (outlined): Open is Markdown only, and there is no Print.",
+     "alt": "The File menu (outlined): Open is Markdown only, and there is no Print."
+    }
+   ]
+  },
+  {
+   "id": "EN-04",
+   "title": "Tables and citations",
+   "severity": "E",
+   "area": "Enhancement: writing",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "The page has headings, lists, quotes, code, maths, images and notes, but no tables and no citations. Both are in Pandoc Markdown, which the notes already follow, and both matter for the reports and papers the LaTeX and Tufte exports are aimed at.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Tables first",
+     "size": "M",
+     "detail": "Pipe tables shown as a grid, Tab between cells, exported to Word, LaTeX and HTML."
+    },
+    {
+     "key": "B",
+     "name": "Citations first",
+     "size": "M",
+     "detail": "[@key] with a .bib file kept with the draft, shown as (Author, year), exported as \\cite and a reference list."
+    },
+    {
+     "key": "C",
+     "name": "Both, tables then citations",
+     "size": "L",
+     "detail": "Two slices."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use"
+   ],
+   "screenshots": [
+    {
+     "file": "en-insert-menu-1280.png",
+     "caption": "Insert offers an image and an equation (outlined); no table, no citation.",
+     "alt": "Insert offers an image and an equation (outlined); no table, no citation."
+    }
+   ]
+  },
+  {
+   "id": "EN-05",
+   "title": "Read a reviewer's CriticMarkup back in",
+   "severity": "E",
+   "area": "Enhancement: review",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "File exports the draft as CriticMarkup for a reviewer, but nothing opens the file that comes back. The reviewer's substitutions could arrive as takes, deletions as ghosts and comments as margin notes: the app's own three ideas.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Open CriticMarkup as takes, ghosts and notes",
+     "size": "M",
+     "detail": "Opening a .md with CriticMarkup offers \"Bring in as review\": each suggestion becomes a take marked with the reviewer, each deletion a ghost, each comment a margin note."
+    },
+    {
+     "key": "B",
+     "name": "Show it read-only beside the draft",
+     "size": "M",
+     "detail": "Open the reviewed file in the Time-Lapse compare view against the current draft."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "Nielsen H4 Consistency and standards"
+   ],
+   "screenshots": [
+    {
+     "file": "en-file-menu-1280.png",
+     "caption": "The File menu (outlined) exports CriticMarkup for review; nothing brings it back.",
+     "alt": "The File menu (outlined) exports CriticMarkup for review; nothing brings it back."
+    }
+   ]
+  },
+  {
+   "id": "EN-06",
+   "title": "Keep the line being written at a steady height in focus mode",
+   "severity": "E",
+   "area": "Enhancement: focus",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "note": "Focus mode hides the chrome but scrolls like any page, so a long session is written near the bottom edge of the window. Writing apps usually offer typewriter scrolling: the current line held about two-fifths down. Write_On has none.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Typewriter scrolling in focus mode",
+     "size": "S",
+     "detail": "On in focus mode, with a switch in Settings › Writing; off when the system asks for reduced motion unless chosen."
+    },
+    {
+     "key": "B",
+     "name": "And dim the other paragraphs",
+     "size": "M",
+     "detail": "As A, with an option to fade all but the current paragraph or sentence."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "Nielsen H8 Aesthetic and minimalist design"
+   ],
+   "screenshots": [
+    {
+     "file": "en-focus-mode-1280.png",
+     "caption": "Focus mode today.",
+     "alt": "Focus mode today."
+    }
+   ]
+  },
+  {
+   "id": "EE-01",
+   "title": "File › Open Recent, and recent files on the Windows taskbar",
+   "severity": "E",
+   "area": "Desktop: files",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "A writer who keeps drafts as .md files comes back to the same few. A short Open Recent list in the File menu, mirrored in the taskbar icon's jump list, would make the second day one click. It needs the single-instance and open-a-path work of EL-01 and EL-06. Stores file paths on the device.",
+   "options": [
+    {
+     "key": "A",
+     "name": "In the File menu",
+     "size": "M",
+     "detail": "Keep the last eight opened or saved paths; File › Open Recent lists them, with Clear."
+    },
+    {
+     "key": "B",
+     "name": "And on the taskbar",
+     "size": "M",
+     "detail": "As A, and hand them to Windows (app.addRecentDocument) for the jump list."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "Nielsen H6 Recognition rather than recall"
+   ],
+   "no_screenshot": "An idea, not a fault: there is nothing on screen to show yet."
+  },
+  {
+   "id": "EE-02",
+   "title": "Show the draft's file in its folder from the save status",
+   "severity": "E",
+   "area": "Desktop: files",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": true,
+   "note": "The status names the file (\"report.md\") but not where it is, and two files can share a name. Clicking the name could show the full path, with \"Show in folder\" and \"Copy path\". Adds a new thing main will do for the page (reveal a file).",
+   "options": [
+    {
+     "key": "A",
+     "name": "Path in the status popout",
+     "size": "S",
+     "detail": "Add the full path and a Show in folder button (shell.showItemInFolder for an approved path) to the nib's popout."
+    },
+    {
+     "key": "B",
+     "name": "Path in the window title too",
+     "size": "S",
+     "detail": "As A, and put the file name in the window title: \"report.md — Quarterly report — Write_On\"."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "Nielsen H6 Recognition rather than recall"
+   ],
+   "no_screenshot": "An idea, not a fault: there is nothing on screen to show yet."
+  },
+  {
+   "id": "EE-03",
+   "title": "Notice when the file changes on disk",
+   "severity": "E",
+   "area": "Desktop: files",
+   "kind": "trust",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Files kept in a synced folder or a git repository change behind the app. On focus, Write_On could compare the file with what it last read or wrote and offer \"report.md changed outside Write_On\": load it as a new draft, or keep mine. It fits the app's own idea: the other version becomes a take, not a conflict. Main would read a file again without a dialog.",
+   "options": [
+    {
+     "key": "A",
+     "name": "Check on focus",
+     "size": "M",
+     "detail": "Compare modified time and content when the window regains focus; offer Load / Keep mine."
+    },
+    {
+     "key": "B",
+     "name": "Bring the difference in as takes",
+     "size": "L",
+     "detail": "Changed paragraphs arrive as paragraph takes to flip between."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "Nielsen H1 Visibility of system status"
+   ],
+   "no_screenshot": "An idea, not a fault: there is nothing on screen to show yet."
+  },
+  {
+   "id": "EE-04",
+   "title": "Choose the spelling language",
+   "severity": "E",
+   "area": "Desktop: spellcheck",
+   "kind": "interaction",
+   "status": "open",
+   "needs_owner": true,
+   "note": "The spellchecker takes the system's language (en-US on the test machine, with 57 available) and the app offers no choice, so someone on a US-English system writing British English, or writing in two languages, gets the wrong red underlines. Stores a preference; with EL-18, decides which dictionaries are fetched or shipped.",
+   "options": [
+    {
+     "key": "A",
+     "name": "A language list beside the Spellcheck switch",
+     "size": "S",
+     "detail": "Settings › Writing: pick one or more languages (session.setSpellCheckerLanguages), kept in window-prefs.json."
+    },
+    {
+     "key": "B",
+     "name": "Per draft",
+     "size": "M",
+     "detail": "As A, with a draft able to override it."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H7 Flexibility and efficiency of use",
+    "ISO 9241-110 suitability for the user's tasks"
+   ],
+   "no_screenshot": "An idea, not a fault: there is nothing on screen to show yet."
+  },
+  {
+   "id": "EE-05",
+   "title": "Today's word goal on the taskbar icon",
+   "severity": "E",
+   "area": "Desktop: window",
+   "kind": "surface",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Progress on the icon",
+     "size": "S",
+     "detail": "Send the goal's fraction to the window's progress bar (setProgressBar) when the goal bar setting is on; clear it when the goal is met."
+    },
+    {
+     "key": "B",
+     "name": "And a quiet mark when the chain is kept",
+     "size": "S",
+     "detail": "As A, with a small overlay tick for the rest of the day once the goal is reached."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "ISO 9241-110 user engagement"
+   ],
+   "no_screenshot": "An idea, not a fault: there is nothing on screen to show yet.",
+   "note": "Keep Writing already has a daily goal and a 2 px bar in the page. The desktop app could show the same progress on its taskbar icon (and the dock badge elsewhere), visible while writing in full screen or with the window behind others, and off unless the goal bar is on."
+  },
+  {
+   "id": "HE-01",
+   "title": "Say when a published page is behind its draft",
+   "severity": "E",
+   "area": "Hosted: publishing",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "A line in the Publish tab",
+     "size": "S",
+     "detail": "“Published 23 December. The draft has changed since: Publish again to update the page.” when the draft's text differs from what was sent."
+    },
+    {
+     "key": "B",
+     "name": "A “Published” mark in the Library too",
+     "size": "M",
+     "detail": "A small mark on each live draft's row, hollow when the page is behind the draft, opening Publish at Write_On page."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "Nielsen H6 Recognition rather than recall"
+   ],
+   "screenshots": [
+    {
+     "file": "he-01-published-status-1100.png",
+     "caption": "Where it would go: the status line (outlined) under “A page of this draft”.",
+     "alt": "The Write_On page tab with the Published status line outlined."
+    }
+   ],
+   "note": "Not a fault: an idea. After an edit the tab still reads “Published 23 December 2026. It changes only when you publish again.”, which is accurate but leaves the writer to remember whether they have edited since. The page could say “Your draft has changed since” (the sync already knows each version), and the Library could mark drafts that are live."
+  },
+  {
+   "id": "HE-02",
+   "title": "Let a page carry the writer's name, not only the @name",
+   "severity": "E",
+   "area": "Hosted: published page",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Not a fault: an idea. A reader sees “@hazel · 23 December 2026” above a piece and an index whose only heading is “@hazel”; the name the writer gave when joining (“Hazel Marsh”) appears nowhere public, and there is nowhere to say one line about who is writing. A display name and an optional one-line description would make the index a home page and the byline a byline. Stores a new field with the account and publishes it.",
+   "options": [
+    {
+     "key": "A",
+     "name": "A display name for pages",
+     "size": "M",
+     "detail": "A “Name on your pages” field beside the typeface choice (empty: the @name, as now), shown in the byline, the index heading, the feed's title and the page's author metadata."
+    },
+    {
+     "key": "B",
+     "name": "Name plus one line about the writer",
+     "size": "M",
+     "detail": "A plus an optional sentence under the index heading and in the feed's description."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H2 Match between system and the real world",
+    "ISO 9241-110 user engagement"
+   ],
+   "screenshots": [
+    {
+     "file": "he-02-reader-byline-light-1100.png",
+     "caption": "Where it would go: the byline (outlined) reads only “@hazel”.",
+     "alt": "A published page at desktop width with the byline @hazel and date outlined."
+    },
+    {
+     "file": "he-02-index-handle-only-1100.png",
+     "caption": "The index's heading (outlined) is the @name alone.",
+     "alt": "A writer's index page headed @hazel, listing one piece."
+    },
+    {
+     "file": "he-02-reader-byline-dark-1100.png",
+     "caption": "The same page for a reader whose device is set dark.",
+     "alt": "The published page in its dark colours at desktop width."
+    },
+    {
+     "file": "he-02-reader-byline-dark-390.png",
+     "caption": "And on a phone, dark.",
+     "alt": "The published page in its dark colours at phone width."
+    }
+   ]
+  },
+  {
+   "id": "HE-03",
+   "title": "Give shared links a proper preview",
+   "severity": "E",
+   "area": "Hosted: published page",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "Description, author and feed link in the head",
+     "size": "S",
+     "detail": "meta description and og:title, og:description, og:type=article, article:published_time, plus rel=alternate to the feed when the index is on. No script, no outside request."
+    },
+    {
+     "key": "B",
+     "name": "A preview image too",
+     "size": "M",
+     "detail": "og:image from the page's first image when it has one."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H4 Consistency and standards",
+    "ISO 9241-110 conformity with user expectations"
+   ],
+   "screenshots": [
+    {
+     "file": "he-03-reader-page-head-1100.png",
+     "caption": "The page a link preview would be made from: only its title is offered to the service making the preview.",
+     "alt": "A published page at desktop width."
+    }
+   ],
+   "note": "Not a fault: an idea. A page's head holds a title and nothing else: no description, no author, no Open Graph tags, and no link to the writer's feed (the index has one, the pages don't). Pasted into a chat or a social post, the link shows as a bare address or title. The server already works out each page's opening line for the index and the feed; the same line would serve as the description."
+  },
+  {
+   "id": "HE-04",
+   "title": "See the page as a reader will, before it is public",
+   "severity": "E",
+   "area": "Hosted: publishing",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": true,
+   "note": "Not a fault: an idea. Publish is the first moment the writer sees their piece in the page's typography, with its notes in the margin and their chosen typeface, and by then it is public. A private preview would let them catch a missing title, an oversized image or a note in the wrong place first, and would give the typeface choice something real to be judged on. Option A sends the draft to the server before the writer publishes; option B adds the pages' stylesheet to the built page.",
+   "options": [
+    {
+     "key": "A",
+     "name": "A “Preview” button beside Publish",
+     "size": "M",
+     "detail": "Opens the page the server would make, for the signed-in writer only, at an address that answers no one else. Sends the draft's HTML to the server before publishing."
+    },
+    {
+     "key": "B",
+     "name": "A preview built in the page itself",
+     "size": "M",
+     "detail": "Render the page's HTML and stylesheet into a sandboxed frame in the dialog, with nothing sent. Needs the page's stylesheet shipped in the app."
+    }
+   ],
+   "recommended": "B",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "Nielsen H3 User control and freedom"
+   ],
+   "screenshots": [
+    {
+     "file": "he-04-no-preview-before-publish-1100.png",
+     "caption": "Where it would go: beside Publish / Publish again (outlined).",
+     "alt": "The foot of the Write_On page tab with the Publish again button outlined."
+    }
+   ]
+  },
+  {
+   "id": "HE-05",
+   "title": "Download or print the recovery codes, not only copy them",
+   "severity": "E",
+   "area": "Hosted: sign-up",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "“Download as a text file” beside Copy",
+     "size": "S",
+     "detail": "A file named for the site and the writer, made in the page; nothing is stored or sent."
+    },
+    {
+     "key": "B",
+     "name": "Print as well",
+     "size": "S",
+     "detail": "A plus a print style that prints only the codes and where they are for."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H5 Error prevention",
+    "Nielsen H7 Flexibility and efficiency of use"
+   ],
+   "screenshots": [
+    {
+     "file": "he-05-recovery-codes-1100.png",
+     "caption": "Where it would go: beside “Copy the codes” (outlined).",
+     "alt": "The recovery codes view with ten codes, Copy the codes and I’ve kept them."
+    }
+   ],
+   "note": "Not a fault: an idea. The ten codes are shown once with “Copy the codes” and “I’ve kept them”. A writer without a password manager has the clipboard and nothing else: one more copy elsewhere and the codes are gone. A text file to download (and a print view) gives them something that lasts, at the one moment it can be offered."
+  },
+  {
+   "id": "HE-06",
+   "title": "Show what the account holds, and let the writer sync now",
+   "severity": "E",
+   "area": "Hosted: sync",
+   "kind": "workflow",
+   "status": "open",
+   "needs_owner": false,
+   "options": [
+    {
+     "key": "A",
+     "name": "“Sync now” and a count",
+     "size": "S",
+     "detail": "“Signed in as Hazel Marsh · 14 drafts on the server · synced at 12:05” with a Sync now button; the count comes from the list the sync already fetches."
+    },
+    {
+     "key": "B",
+     "name": "Say “On this device only” on drafts not yet sent",
+     "size": "M",
+     "detail": "A plus a quiet mark in the Library on any draft the server doesn't have yet."
+    }
+   ],
+   "recommended": "A",
+   "standards": [
+    "Nielsen H1 Visibility of system status",
+    "Nielsen H3 User control and freedom"
+   ],
+   "screenshots": [
+    {
+     "file": "he-06-sync-line-1100.png",
+     "caption": "Where it would go: the “Signed in as … · synced at” line (outlined).",
+     "alt": "The top of the Account tab with the line Signed in as Hazel Marsh, synced at 12:05, outlined."
+    }
+   ],
+   "note": "Not a fault: an idea. Sync status is in good shape: the nib turns red with “Offline: changes waiting” or “Signed out: not syncing”, and the account says “synced at 12:05”. What a cautious writer still can't see is what is on the server (how many drafts, how many pages) or ask for a sync before closing the laptop. One line and one button would answer “is my work safe there?” without opening anything else."
+  }
+ ]
+}
