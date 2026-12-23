@@ -31,6 +31,8 @@
     'align-right': function (m, at) { return { model: Tables.setAlign(m, at.c, 'right'), r: at.r, c: at.c }; }
   };
 
+  var FORMAT_MARKS = { formatBold: '**', formatItalic: '*' };
+
   function install(app) {
     var state = app.state;
     var el = app.el;
@@ -200,6 +202,21 @@
       typed(box, blockId, r, c);
     }
 
+    /** Bold and italic (Ctrl+B, Ctrl+I) put their Markdown marks round the selected words; a cell takes no other formatting from the browser. */
+    function format(ev, box, blockId, r, c) {
+      var mark = FORMAT_MARKS[ev.inputType];
+      if (String(ev.inputType).indexOf('format') !== 0) return;
+      ev.preventDefault();
+      var sel = window.getSelection();
+      var words = sel.rangeCount ? sel.getRangeAt(0).toString() : '';
+      if (!mark || !words.trim()) return;
+      var range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(document.createTextNode(mark + words + mark));
+      range.collapse(false);
+      typed(box, blockId, r, c);
+    }
+
     function cellLabel(model, r, c) {
       var column = 'Column ' + (c + 1);
       if (r === 0) return column + ' heading';
@@ -225,6 +242,7 @@
       box.addEventListener('input', function () { typed(box, id, r, c); });
       box.addEventListener('keydown', function (ev) { key(ev, id, r, c); });
       box.addEventListener('paste', function (ev) { paste(ev, box, id, r, c); });
+      box.addEventListener('beforeinput', function (ev) { format(ev, box, id, r, c); });
       // The editor never follows a link itself.
       box.addEventListener('click', function (ev) { if (ev.target.closest('a')) ev.preventDefault(); });
       cell.appendChild(box);

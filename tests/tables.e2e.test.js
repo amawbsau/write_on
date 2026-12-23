@@ -402,6 +402,33 @@ test('a paste into a cell is plain text on one line', async function () {
   assert.equal(text(ctx).split('\n')[2], '| Ada Lovelace of London | **Engineer** | 1843 |');
 });
 
+test('Ctrl+B and Ctrl+I put Markdown marks round the selected words of a cell; no other formatting is taken', async function () {
+  var ctx = await open();
+  var box = cell(ctx, 1, 0);
+  box.focus();
+  function ask(inputType) {
+    var r = ctx.doc.createRange();
+    r.selectNodeContents(box);
+    ctx.win.getSelection().removeAllRanges();
+    ctx.win.getSelection().addRange(r);
+    var ev = new ctx.win.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: inputType });
+    box.dispatchEvent(ev);
+    return ev;
+  }
+  assert.equal(ask('formatBold').defaultPrevented, true);
+  assert.equal(text(ctx).split('\n')[2], '| **Ada** | **Engineer** | 1843 |');
+  ask('formatItalic');
+  assert.equal(text(ctx).split('\n')[2], '| ***Ada*** | **Engineer** | 1843 |');
+  assert.equal(ask('formatUnderline').defaultPrevented, true);
+  assert.equal(ask('insertText').defaultPrevented, false);
+  ctx.win.getSelection().removeAllRanges();
+  box.dispatchEvent(new ctx.win.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'formatBold' }));
+  assert.equal(text(ctx).split('\n')[2], '| ***Ada*** | **Engineer** | 1843 |', 'nothing selected, nothing marked');
+  ctx.App.getState().blockMenuId = tableBlock(ctx).id;
+  byId(ctx, 'blockMenu').querySelector('.js-blk-type[data-type="h1"]').click();
+  assert.equal(tableBlock(ctx).type, 'table', 'a table is not made a heading');
+});
+
 test('a take of a whole table and a ghosted table work as for any block', async function () {
   var ctx = await open();
   var block = tableBlock(ctx);
