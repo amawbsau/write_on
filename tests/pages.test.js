@@ -318,3 +318,12 @@ test('the server\'s addresses are shown when it gives them: a page\'s, the list\
     assert.deepEqual(claimed, { ok: true, handle: 'ada', site: 'https://ada.w.example' });
   });
 });
+
+// Found in H3 (stream #259) behind a journey that failed under load: a page published before its draft's first sync.
+test('a draft\'s page is found under the id it was published with: the server\'s once synced, else this device\'s if its page is kept there', function () {
+  var local = [{ draftId: 'doc_local', slug: 'a' }];
+  assert.equal(Pages.idFor(local, 'srv_1', 'doc_local'), 'doc_local', 'published before the first sync: the page keeps the id it has');
+  assert.equal(Pages.idFor([{ draftId: 'srv_1' }, { draftId: 'doc_local' }], 'srv_1', 'doc_local'), 'srv_1', 'the server\'s id wins where both have a page');
+  assert.equal(Pages.idFor([], 'srv_1', 'doc_local'), 'srv_1', 'no page yet: published under the server\'s id, the same on every device');
+  assert.equal(Pages.idFor(undefined, 'doc_local', 'doc_local'), 'doc_local', 'not yet synced');
+});
