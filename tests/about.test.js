@@ -46,3 +46,9 @@ test('every licence file About reads is in the repository and shipped in the pac
     assert.ok(SHIPPED.test('/' + entry.file), entry.file + ' is in app.asar');
   });
 });
+
+test('a version or a file that is not there reads as nothing', function () {
+  var info = A.aboutInfo(undefined, function () { return null; });
+  assert.equal(info.version, '');
+  assert.deepEqual(info.licences, []);
+});
