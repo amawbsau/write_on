@@ -7,6 +7,7 @@
   "scripts": {
     "build:html": "node scripts/build-single-html.js",
     "build:drawing": "node scripts/build-drawing.js",
+    "build:dictionaries": "node scripts/build-dictionaries.js",
     "build:browser": "node scripts/build-single-html.js && node scripts/build-browser-bundle.js",
     "build:ipad": "node scripts/build-single-html.js && node scripts/build-ipad-pwa.js && node scripts/build-ipad-scriptable.js",
     "build:win": "node scripts/build-single-html.js && node scripts/build-win.js",

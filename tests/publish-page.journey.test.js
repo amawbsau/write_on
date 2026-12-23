@@ -152,6 +152,10 @@ test('a writer publishes a draft; a reader sees it in Write_On\'s typography, no
   assert.equal(await hostile.page.evaluate(function () { return window.ran; }), undefined);
   await hostile.context.close();
 
+  // A draft's first sync gives it the server's id. The page was published before that, under the id
+  // the draft had then, and must still be this draft's page afterwards. (Left to chance, the sync
+  // came before this click only on a busy machine, where Unpublish then answered "isn't published".)
+  assert.equal(await w.page.evaluate(function () { return window.WriteOnApp.syncNow().then(function (run) { return run && run.status; }); }), 'ok');
   await w.page.click('#pageUnpublishBtn');
   await w.page.waitForSelector('#pageUnpublishBtn.wo-hidden', { state: 'attached' });
   var gone = await reader('light');

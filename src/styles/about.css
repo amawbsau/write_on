@@ -1,0 +1,76 @@
+/* About Write_On, the version at the foot of Settings, the spelling languages and the line under
+   an empty key box (src/desktop-ui.js, ADR 0051). */
+.wo-settings-version {
+  margin-right: auto;
+}
+
+.wo-about-modal {
+  width: 620px;
+}
+
+.wo-about-body h3 {
+  margin: 14px 0 6px;
+  font-size: 13.5px;
+}
+
+.wo-about-licence {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.wo-about-licence summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.wo-about-licence ul {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.wo-about-text {
+  max-height: 14em;
+  overflow: auto;
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wo-spell-languages {
+  border: 0;
+  margin: 0;
+  padding: 6px 0;
+  min-width: 0;
+}
+
+.wo-spell-languages legend {
+  padding: 0;
+}
+
+.wo-spell-language-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 12px;
+}
+
+.wo-spell-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.wo-spell-languages:disabled .wo-spell-language {
+  color: var(--wo-ink-muted);
+}
+
+.wo-key-forgot {
+  margin-top: -2px;
+}

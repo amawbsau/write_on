@@ -1,0 +1,43 @@
+{
+  "electron": "45.7.0",
+  "archive": "https://github.com/electron/electron/releases/download/v45.7.0/hunspell_dictionaries.zip",
+  "archiveSha256": "2f6af2fe042bba83c399f0d74a8655d69e1f5f5490eb9e5a337e1edd81af646d",
+  "regional": {
+    "en": "en-GB"
+  },
+  "languages": [
+    {
+      "code": "en-US",
+      "name": "English (United States)",
+      "file": "en-US-10-2.bdic",
+      "sha256": "b0d80e6b6c5491879365e176ecbd98074602a663429bcfcfb0a5a8375c051f13",
+      "licence": "From SCOWL (wordlist.sourceforge.net), Copyright 2000-2018 Kevin Atkinson and the sources its README names: free to use, copy, modify, distribute and sell with the notices kept. Words Chromium added: MPL 1.1, GPL 2.0 or LGPL 2.1.",
+      "source": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/cee14e319bb7603a1157bb4d1e216be64ee82b77/README_en_US.txt"
+    },
+    {
+      "code": "en-GB",
+      "name": "English (United Kingdom)",
+      "file": "en-GB-10-2.bdic",
+      "sha256": "e014c23d2215f093205343b9b8805e17c8d8e115d314d93fd5ba51eadf05cff2",
+      "licence": "From SCOWL (wordlist.sourceforge.net), Copyright 2000-2018 Kevin Atkinson and the sources its README names: free to use, copy, modify, distribute and sell with the notices kept. Words Chromium added: MPL 1.1, GPL 2.0 or LGPL 2.1.",
+      "source": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/cee14e319bb7603a1157bb4d1e216be64ee82b77/README_en_GB.txt"
+    },
+    {
+      "code": "en-AU",
+      "name": "English (Australia)",
+      "file": "en-AU-10-2.bdic",
+      "sha256": "13427b9828773291cde00ba266a58fd5110ba6f1d4b29ed86b49f4b3afdf0a39",
+      "licence": "From SCOWL (wordlist.sourceforge.net), Copyright 2000-2018 Kevin Atkinson and the sources its README names: free to use, copy, modify, distribute and sell with the notices kept. Words Chromium added: MPL 1.1, GPL 2.0 or LGPL 2.1.",
+      "source": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/cee14e319bb7603a1157bb4d1e216be64ee82b77/README_en_AU.txt"
+    },
+    {
+      "code": "en-CA",
+      "name": "English (Canada)",
+      "file": "en-CA-10-2.bdic",
+      "sha256": "4e0ab8e315fff2c7db23476e08a287088005912a08d9d5a2efc601699b7d34a8",
+      "licence": "From SCOWL (wordlist.sourceforge.net), Copyright 2000-2018 Kevin Atkinson and the sources its README names: free to use, copy, modify, distribute and sell with the notices kept. Words Chromium added: MPL 1.1, GPL 2.0 or LGPL 2.1.",
+      "source": "https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/cee14e319bb7603a1157bb4d1e216be64ee82b77/README_en_CA.txt"
+    }
+  ],
+  "sourceCommit": "cee14e319bb7603a1157bb4d1e216be64ee82b77"
+}

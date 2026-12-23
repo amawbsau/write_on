@@ -128,7 +128,9 @@ var LOGIC_MODULES = {
   'electron/navigation.js': [],
   'electron/window-options.js': [],
   'electron/ipc-guard.js': [],
-  'electron/launch.js': [] // a launch's arguments are passed in (ADR 0043)
+  'electron/launch.js': [], // a launch's arguments are passed in (ADR 0043)
+  'electron/spelling.js': [], // the file system and the folders are passed in (ADR 0051)
+  'electron/about.js': [] // the version and a reader of the shipped files are passed in (ADR 0051)
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */

@@ -10840,6 +10840,83 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 }
 
+/* About Write_On, the version at the foot of Settings, the spelling languages and the line under
+   an empty key box (src/desktop-ui.js, ADR 0051). */
+.wo-settings-version {
+  margin-right: auto;
+}
+
+.wo-about-modal {
+  width: 620px;
+}
+
+.wo-about-body h3 {
+  margin: 14px 0 6px;
+  font-size: 13.5px;
+}
+
+.wo-about-licence {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.wo-about-licence summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.wo-about-licence ul {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.wo-about-text {
+  max-height: 14em;
+  overflow: auto;
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wo-spell-languages {
+  border: 0;
+  margin: 0;
+  padding: 6px 0;
+  min-width: 0;
+}
+
+.wo-spell-languages legend {
+  padding: 0;
+}
+
+.wo-spell-language-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 12px;
+}
+
+.wo-spell-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.wo-spell-languages:disabled .wo-spell-language {
+  color: var(--wo-ink-muted);
+}
+
+.wo-key-forgot {
+  margin-top: -2px;
+}
+
   </style>
 </head>
 <body>
@@ -12763,6 +12840,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <input id="settingSpellcheck" class="wo-switch" type="checkbox" role="switch" checked />
               <label for="settingSpellcheck">Spellcheck (underline and right-click suggestions)</label>
             </div>
+            <!-- The desktop app only (src/desktop-ui.js, ADR 0051): the languages whose dictionaries it ships. -->
+            <fieldset id="spellLanguages" class="wo-setting-row wo-setting-choices wo-spell-languages wo-hidden" aria-describedby="spellLanguagesNote">
+              <legend class="wo-setting-choices-label">Spelling languages</legend>
+              <div id="spellLanguageList" class="wo-spell-language-list"></div>
+              <p id="spellLanguagesNote" class="wo-setting-note" role="status">Their dictionaries come with Write_On: nothing is downloaded.</p>
+            </fieldset>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingAudio">Typing sounds</label>
@@ -12960,6 +13043,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <label for="settingApiKey">API key</label>
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
             </div>
+            <!-- Where keys are session-only (src/desktop-ui.js, EL-14): shown while a provider is chosen and its key box is empty. -->
+            <p id="aiKeyForgotNote" class="wo-setting-note wo-key-forgot wo-hidden">Write_On never keeps keys: type it again each time you start.</p>
             <div id="aiStoredRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
               <p class="wo-setting-status wo-ai-stored-line"><span id="aiStoredTick" class="wo-ai-stored-tick wo-hidden" aria-hidden="true">✓</span> <span id="aiStoredStatus" role="status"></span></p>
               <div class="wo-model-select-row">
@@ -13144,7 +13229,127 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         </div>
 
         <div class="wo-modal-foot">
+          <!-- About, and in the desktop app its version (src/desktop-ui.js, EL-12). -->
+          <span id="settingsVersion" class="wo-setting-status wo-settings-version"></span>
+          <button id="aboutBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-about-btn" type="button">About Write_On</button>
           <button id="saveSettingsBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- About Write_On (src/desktop-ui.js, EL-12, ADR 0051): Help › About in the desktop app, and the foot of Settings. -->
+    <div id="aboutModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="aboutHeading">
+      <div class="wo-modal wo-about-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="aboutHeading">About Write_On</h2>
+            <span id="aboutVersion" class="wo-setting-status"></span>
+          </div>
+          <button id="closeAboutBtn" class="wo-icon-btn" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="wo-modal-body wo-about-body">
+          <p class="wo-setting-note">Write_On is a writing app that works offline: your drafts stay on this device unless you send them somewhere.</p>
+          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="https://github.com/amawbsau/write_on/releases" target="_blank" rel="noopener">github.com/amawbsau/write_on/releases</a>. Write_On never looks for them itself.</p>
+          <h3>Licences</h3>
+          <details id="aboutFonts" class="wo-about-licence">
+            <summary>The fonts in the page</summary>
+            <ul id="aboutFontList" class="wo-setting-note">
+              <li>Alegreya Sans and Alegreya Sans SC: Copyright 2013 The Alegreya Sans Project Authors.</li>
+              <li>IBM Plex Mono: Copyright 2017 IBM Corp.</li>
+              <li>Caveat: Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat).</li>
+            </ul>
+            <p class="wo-setting-note">Each is embedded as a subset under the SIL Open Font License, Version 1.1:</p>
+            <pre class="wo-about-text" tabindex="0">-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
+          </details>
+          <div id="aboutShipped"></div>
+        </div>
+        <div class="wo-modal-foot">
+          <button id="aboutDoneBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
         </div>
       </div>
     </div>
@@ -38371,7 +38576,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * the design review's findings 1 and 10). Opened as a file, as the iPad's build or in the desktop
  * app, drafts stay on the device and keys in the tab. On the hosted app (ADR 0006), signed in,
  * drafts sync to the account, and a key may be kept on the server, encrypted, and used from there
- * (decision 7). Pure: the page passes in { hosted, signedIn, keptKey, provider } and shows the words.
+ * (decision 7). The desktop app has no tab and no browser: there the words name Write_On itself
+ * (EL-14, ADR 0051). Pure: the page passes in { hosted, signedIn, keptKey, provider, desktop } and
+ * shows the words.
  */
 (function (root) {
   'use strict';
@@ -38389,12 +38596,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   var KEYS = {
     tab: 'Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.',
+    app: 'Optional API and publishing credentials are kept in memory until you close Write_On and are never written to this device.',
     server: 'A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page.',
     kept: 'Keys kept on your account are encrypted on Write_On’s server and never sent back to this page: AI calls go through the server with them.'
   };
 
   var CREDENTIALS = {
     tab: 'Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.',
+    app: 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.',
     server: 'Closing this tab forgets the API, Ghost and LinkedIn secrets typed here. A key kept on the server stays there until you delete it.',
     kept: 'Closing this tab forgets the Ghost and LinkedIn secrets and any key typed here. Your key kept on the server stays there, encrypted, until you delete it.'
   };
@@ -38413,11 +38622,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var account = Boolean(ctx.hosted && ctx.signedIn);
     var drafts = DRAFTS.device;
     if (ctx.hosted) drafts = account ? DRAFTS.signedIn : DRAFTS.signedOut;
+    var own = ctx.desktop ? 'app' : 'tab';
     var offline = ctx.provider && ctx.provider !== 'none' ? OFFLINE.withProvider : OFFLINE.alone;
     return {
       drafts: drafts,
-      keys: offline + ' ' + (account ? keys(ctx) : KEYS.tab),
-      credentials: account ? credentials(ctx) : CREDENTIALS.tab
+      keys: offline + ' ' + (account ? keys(ctx) : KEYS[own]),
+      credentials: account ? credentials(ctx) : CREDENTIALS[own]
     };
   }
 
@@ -40118,6 +40328,202 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   root.WriteOnFileUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * What Write_On says about itself and its spelling (stream #259, slice D3: EL-12, EL-14, EE-04;
+ * docs/adr/0051). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once.
+ * It draws About Write_On (the desktop app's Help menu, and the foot of Settings), the version at
+ * the foot of Settings, the spelling languages beside the Spellcheck switch (the desktop app's
+ * shipped dictionaries), and, where keys are session-only, the line under an empty key box that
+ * the first ?? without a key leads to. The desktop app's side is electron/spelling.js and about.js.
+ */
+(function (root) {
+  'use strict';
+
+  var ONE_LANGUAGE = 'Spelling is checked in at least one language. To stop the underlines, turn Spellcheck off.';
+  var SHIPPED = 'Their dictionaries come with Write_On: nothing is downloaded.';
+  var NOT_ASKED = 'The AI was not asked: its key is not typed in.';
+
+  function install(app) {
+    var el = app.el;
+    var told = false; // the first ?? without a key has been said, this session
+
+    function bridge() {
+      return window.electronAPI || {};
+    }
+
+    function offers(name) {
+      return typeof bridge()[name] === 'function';
+    }
+
+    /* ---- About Write_On, and the version at the foot of Settings (EL-12) ---- */
+
+    function licenceFold(licence) {
+      var fold = document.createElement('details');
+      fold.className = 'wo-about-licence';
+      var summary = document.createElement('summary');
+      summary.textContent = licence.title;
+      var text = document.createElement('pre');
+      text.className = 'wo-about-text';
+      text.tabIndex = 0;
+      text.textContent = licence.text;
+      fold.appendChild(summary);
+      fold.appendChild(text);
+      return fold;
+    }
+
+    /** What the desktop app told: its version, where new ones are, the licences of its shipped files. */
+    function showAbout(info) {
+      el('settingsVersion').textContent = 'Write_On ' + info.version;
+      el('aboutVersion').textContent = 'Version ' + info.version;
+      el('aboutReleasesLink').href = info.releases;
+      el('aboutReleasesLink').textContent = info.releases.replace(/^https:\/\//, '');
+      el('aboutReleases').classList.remove('wo-hidden');
+      var shipped = el('aboutShipped');
+      shipped.textContent = '';
+      info.licences.forEach(function (licence) { shipped.appendChild(licenceFold(licence)); });
+    }
+
+    /** Open About; when it closes, focus goes back to `opener` (the Help menu has none: where it was). */
+    function openAbout(opener) {
+      if (!el('aboutModal').classList.contains('wo-hidden')) return;
+      app.modal.open('aboutModal', opener || document.activeElement);
+    }
+
+    function closeAbout() {
+      app.modal.close('aboutModal');
+    }
+
+    function wireAbout() {
+      el('aboutBtn').addEventListener('click', function () { openAbout(el('aboutBtn')); });
+      el('closeAboutBtn').addEventListener('click', closeAbout);
+      el('aboutDoneBtn').addEventListener('click', closeAbout);
+      // Esc closes About alone, not the Settings it may have been opened over.
+      el('aboutModal').addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeAbout();
+      });
+      if (offers('about')) bridge().about().then(showAbout);
+    }
+
+    /* ---- The spelling languages (EE-04): the desktop app's shipped dictionaries ---- */
+
+    function languageBoxes() {
+      return Array.prototype.slice.call(el('spellLanguageList').querySelectorAll('input'));
+    }
+
+    function tickChosen(chosen) {
+      languageBoxes().forEach(function (box) { box.checked = chosen.indexOf(box.value) !== -1; });
+    }
+
+    function languageRow(language) {
+      var label = document.createElement('label');
+      label.className = 'wo-spell-language';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = language.code;
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(language.name));
+      return label;
+    }
+
+    function showLanguages(spelling) {
+      var list = el('spellLanguageList');
+      list.textContent = '';
+      spelling.offered.forEach(function (language) { list.appendChild(languageRow(language)); });
+      tickChosen(spelling.chosen);
+      el('spellLanguages').classList.toggle('wo-hidden', spelling.offered.length === 0);
+    }
+
+    /** A box ticked or cleared: the languages now ticked are checked from here on; the last one stays. */
+    function chooseLanguages(ev) {
+      var codes = languageBoxes().filter(function (box) { return box.checked; }).map(function (box) { return box.value; });
+      el('spellLanguagesNote').textContent = codes.length ? SHIPPED : ONE_LANGUAGE;
+      if (!codes.length) {
+        ev.target.checked = true;
+        return;
+      }
+      bridge().setSpellLanguages(codes).then(tickChosen);
+    }
+
+    /** With Spellcheck off the languages can't be changed: they would change nothing seen. */
+    function syncLanguagesOffered() {
+      el('spellLanguages').disabled = !el('settingSpellcheck').checked;
+    }
+
+    function wireLanguages() {
+      if (!offers('spelling') || !offers('setSpellLanguages')) return;
+      el('spellLanguageList').addEventListener('change', chooseLanguages);
+      el('settingSpellcheck').addEventListener('change', syncLanguagesOffered);
+      bridge().spelling().then(showLanguages);
+    }
+
+    /* ---- The line under an empty key box, and the first ?? that needed the key (EL-14) ---- */
+
+    function hidden(id) {
+      return el(id).classList.contains('wo-hidden');
+    }
+
+    /**
+     * A key is asked for, none is typed, and none can be kept: the box is shown and empty, and
+     * this is not the hosted app (whose Account tab then shows, and whose keys have their own words).
+     */
+    function keyForgotten() {
+      return !hidden('aiKeyRow') && hidden('aiStoredRow') && hidden('settingsTab-account') && !el('settingApiKey').value.trim();
+    }
+
+    function syncKeyLine() {
+      var show = keyForgotten();
+      el('aiKeyForgotNote').classList.toggle('wo-hidden', !show);
+      if (show) el('settingApiKey').setAttribute('aria-describedby', 'aiKeyForgotNote');
+      else el('settingApiKey').removeAttribute('aria-describedby');
+    }
+
+    function syncSettings() {
+      syncKeyLine();
+      syncLanguagesOffered();
+    }
+
+    function showKeyBox() {
+      el('settingsBtn').click();
+      el('settingsTab-ai').click();
+      el('settingApiKey').focus();
+    }
+
+    /**
+     * ?? was asked with `provider` chosen for wording. The first time a provider that needs a key
+     * has none, say so once, with the way to the key box: the takes that came were offline ones.
+     */
+    function askedAi(provider) {
+      var needsKey = Boolean(provider) && provider !== 'none' && provider !== 'ollama';
+      if (told || !needsKey || app.aiKeyParam()) return;
+      told = true;
+      app.showToast(NOT_ASKED, { label: 'Type the key', run: showKeyBox });
+    }
+
+    function wireKeyLine() {
+      // The key box is shown, hidden and filled by Settings as it opens and by the provider chosen
+      // (src/hosted-ui.js): the line follows what is on screen, whoever changed it.
+      var watcher = new MutationObserver(syncSettings);
+      ['settingsModal', 'aiKeyRow', 'aiStoredRow', 'settingsTab-account'].forEach(function (id) {
+        watcher.observe(el(id), { attributes: true, attributeFilter: ['class'] });
+      });
+      el('settingApiKey').addEventListener('input', syncKeyLine);
+      el('forgetCredentialsBtn').addEventListener('click', function () { setTimeout(syncKeyLine, 0); });
+    }
+
+    wireAbout();
+    wireLanguages();
+    wireKeyLine();
+
+    return { openAbout: openAbout, askedAi: askedAi };
+  }
+
+  root.WriteOnDesktopUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -43078,7 +43484,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     /** Where drafts and keys are kept, in words true for how the app runs now (DR3, src/storage-words.js). */
     function renderStorageWords() {
       var prov = state.settings.provider;
-      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov });
+      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov, desktop: Boolean(window.electronAPI) });
       el('settingsDraftsWhere').textContent = words.drafts;
       el('aiKeysNote').textContent = words.keys;
       el('aiCredentialsNote').textContent = words.credentials;
@@ -48636,6 +49042,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
+  // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
+  var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -54754,6 +55162,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     suggestBtn.textContent = 'Thinking…';
     try {
       var wording = FeedbackOnly.wordingSettings(state.settings);
+      desktopUi.askedAi(wording.provider);
       var res = FeedbackOnly.alternatives(await AiProviders.requestAiAlternatives({
         provider: wording.provider,
         apiKey: aiKeyParam(),
@@ -61805,6 +62214,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
         else if (action === 'toggle-spine') toggleSpineView();
         else if (action === 'publish-modal') openPublishModal('blog');
+        else if (action === 'about') desktopUi.openAbout();
         else if (action === 'format-bold') toggleFormatOnSelection('**');
         else if (action === 'format-italic') toggleFormatOnSelection('*');
       });

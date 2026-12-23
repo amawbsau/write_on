@@ -934,3 +934,244 @@ test('Tools › Board… shows the draft as cards; a moved card is applied to th
     await s.app.close();
   }
 });
+
+/** A proxy that refuses everything and notes what was asked of it: all the app asks of the network. */
+function refusingProxy() {
+  var asked = [];
+  var server = require('node:net').createServer(function (socket) {
+    socket.on('error', function () {});
+    socket.once('data', function (data) {
+      asked.push(String(data).split('\r\n')[0]);
+      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+    });
+  });
+  return new Promise(function (resolve) {
+    server.listen(0, '127.0.0.1', function () {
+      resolve({ asked: asked, arg: '--proxy-server=http://127.0.0.1:' + server.address().port, close: function () { server.close(); } });
+    });
+  });
+}
+
+function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+/**
+ * A plain box of text for the spellchecker, over the page. The page view draws its own menu on a
+ * right-click, so Chromium's (which says what is misspelt) is asked for here.
+ */
+async function writeForSpelling(s, text) {
+  await s.win.keyboard.press('Escape');
+  await s.win.evaluate(function () {
+    var old = document.getElementById('woSpellingProbe');
+    if (old) old.remove();
+    var box = document.createElement('div');
+    box.id = 'woSpellingProbe';
+    box.contentEditable = 'true';
+    box.spellcheck = true;
+    box.style.cssText = 'position:fixed;left:8px;top:8px;width:520px;padding:8px;z-index:99999;background:#fff;color:#000;font:20px serif';
+    document.body.appendChild(box);
+    box.focus();
+  });
+  await s.win.keyboard.type(text);
+}
+
+/** What the spellchecker says of `word` in that box, asked as a right-click asks: { word, suggestions }. */
+async function spellingOf(s, word) {
+  var at = await s.win.evaluate(function (wanted) {
+    var node = document.getElementById('woSpellingProbe').firstChild;
+    var i = node.nodeValue.indexOf(wanted);
+    var range = document.createRange();
+    range.setStart(node, i);
+    range.setEnd(node, i + wanted.length);
+    var box = range.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  }, word);
+  await s.app.evaluate(function (electron) {
+    globalThis.woSpelling = new Promise(function (resolve) {
+      setTimeout(function () { resolve({ word: '(no menu was asked for)', suggestions: [] }); }, 3000);
+      electron.BrowserWindow.getAllWindows()[0].webContents.once('context-menu', function (_ev, params) {
+        resolve({ word: params.misspelledWord, suggestions: params.dictionarySuggestions });
+      });
+    });
+  });
+  await s.win.mouse.click(at.x, at.y, { button: 'right' });
+  return s.app.evaluate(function () { return globalThis.woSpelling; });
+}
+
+/** The spellchecker reads its dictionary a moment after the first words: ask until it has an answer. */
+async function waitForMisspelt(s, word) {
+  var said = { word: '' };
+  for (var i = 0; i < 40 && said.word !== word; i += 1) {
+    await pause(250);
+    said = await spellingOf(s, word);
+  }
+  return said;
+}
+
+function sessionLanguages(app) {
+  return app.evaluate(function (electron) { return electron.session.defaultSession.getSpellCheckerLanguages(); });
+}
+
+// EL-18, ADR 0051: Chromium's spellchecker used to ask redirector.gvt1.com for a dictionary at
+// every start. The dictionaries are shipped and put in the profile before it looks, so with
+// spellcheck on nothing is asked of the network, and the red underlines have words to go by.
+test('with spellcheck on nothing is asked of the network, and the shipped dictionary checks the words (EL-18)', { skip: needsDisplay && 'no display' }, async function () {
+  var proxy = await refusingProxy();
+  var s = await launch(null, null, [proxy.arg]);
+  try {
+    var manifest = require('../dictionaries/manifest.json');
+    assert.equal(await s.app.evaluate(function (electron) { return electron.session.defaultSession.isSpellCheckerEnabled(); }), true);
+    assert.deepEqual(await sessionLanguages(s.app), ['en-US']);
+    assert.deepEqual(fs.readdirSync(path.join(s.userData, 'Dictionaries')).sort(), manifest.languages.map(function (l) { return l.file; }).sort());
+    await writeForSpelling(s, 'A speling mistake in colour. ');
+    var said = await waitForMisspelt(s, 'speling');
+    assert.equal(said.word, 'speling');
+    assert.ok(said.suggestions.indexOf('spelling') !== -1, said.suggestions.join(', '));
+    assert.equal((await spellingOf(s, 'colour')).word, 'colour', 'American English is checked on an American system');
+    assert.equal((await spellingOf(s, 'mistake')).word, '');
+    assert.deepEqual(proxy.asked, [], 'nothing was asked of the network');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+    proxy.close();
+  }
+});
+
+test('on a system in a language that is not shipped, an offered one is checked and still nothing is fetched (EL-18)', { skip: needsDisplay && 'no display' }, async function () {
+  var proxy = await refusingProxy();
+  var s = await launch(null, { LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr', LC_ALL: 'fr_FR.UTF-8' }, [proxy.arg, '--lang=fr']);
+  try {
+    assert.equal(await s.app.evaluate(function (electron) { return electron.app.getLocale(); }), 'fr');
+    assert.deepEqual(await sessionLanguages(s.app), ['en-US']);
+    await writeForSpelling(s, 'Some wordz. ');
+    await pause(3000);
+    assert.deepEqual(proxy.asked, []);
+  } finally {
+    await s.app.close();
+    proxy.close();
+  }
+});
+
+// EE-04: the languages beside the Spellcheck switch are the shipped dictionaries'; the choice is
+// kept in window-prefs.json and checked again after a restart, with nothing fetched for it.
+test('the spelling languages are chosen in Settings, kept for the next start, and change what is underlined (EE-04)', { skip: needsDisplay && 'no display' }, async function () {
+  var proxy = await refusingProxy();
+  var s = await launch(null, null, [proxy.arg]);
+  var userData = s.userData;
+  try {
+    await s.win.keyboard.press('Escape');
+    await s.win.click('#settingsBtn');
+    await s.win.click('#settingsTab-writing');
+    var rows = s.win.locator('#spellLanguageList label');
+    assert.deepEqual(await rows.allTextContents(), ['English (United States)', 'English (United Kingdom)', 'English (Australia)', 'English (Canada)']);
+    assert.deepEqual(await s.win.locator('#spellLanguageList input:checked').evaluateAll(function (boxes) { return boxes.map(function (b) { return b.value; }); }), ['en-US']);
+    await s.win.getByLabel('English (United Kingdom)').check();
+    await s.win.getByLabel('English (United States)').uncheck();
+    await s.win.waitForFunction(function () { return window.electronAPI.spelling().then(function (sp) { return sp.chosen.join() === 'en-GB'; }); });
+    assert.deepEqual(await sessionLanguages(s.app), ['en-GB']);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(userData, 'window-prefs.json'), 'utf8')).spellLanguages, ['en-GB']);
+    // The last language stays ticked: spelling is turned off by its switch, not by an empty list.
+    await s.win.getByLabel('English (United Kingdom)').click();
+    assert.equal(await s.win.getByLabel('English (United Kingdom)').isChecked(), true);
+    assert.match(await s.win.textContent('#spellLanguagesNote'), /at least one language/);
+    // A language that is not shipped is never asked for, whatever the page sends.
+    assert.deepEqual(await s.win.evaluate(function () { return window.electronAPI.setSpellLanguages(['fr-FR', 'de-DE']); }), ['en-GB']);
+    await s.win.click('#saveSettingsBtn');
+    await writeForSpelling(s, 'The color of a speling mistake. ');
+    assert.equal((await waitForMisspelt(s, 'color')).word, 'color', 'British English now checks the words');
+  } finally {
+    await s.app.close();
+  }
+  s = await launch(userData, null, [proxy.arg]);
+  try {
+    assert.deepEqual(await sessionLanguages(s.app), ['en-GB'], 'the choice is kept for the next start');
+    await s.win.keyboard.press('Escape');
+    await s.win.click('#settingsBtn');
+    await s.win.click('#settingsTab-writing');
+    assert.equal(await s.win.getByLabel('English (United Kingdom)').isChecked(), true);
+    assert.equal(await s.win.getByLabel('English (United States)').isChecked(), false);
+    assert.deepEqual(proxy.asked, [], 'nothing was fetched for either language');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+    proxy.close();
+  }
+});
+
+// EL-12: Help › About Write_On says which version this is, where new ones are published and the
+// licences of what is shipped; the version is at the foot of Settings too.
+test('Help › About Write_On shows the version, where new versions are and the licences; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    var version = require('../package.json').version;
+    await s.win.keyboard.press('Escape');
+    var help = await s.app.evaluate(function (electron) {
+      var menu = electron.Menu.getApplicationMenu().items.filter(function (item) { return item.label === 'Help'; })[0];
+      var labels = menu.submenu.items.map(function (item) { return item.label; });
+      menu.submenu.items[0].click();
+      return labels;
+    });
+    assert.deepEqual(help, ['About Write_On']);
+    await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
+    assert.equal(await s.win.textContent('#aboutVersion'), 'Version ' + version);
+    assert.match(await s.win.textContent('#aboutReleases'), /New versions are published at github\.com\/amawbsau\/write_on\/releases/);
+    assert.match(await s.win.textContent('#aboutFonts'), /Alegreya Sans[\s\S]*SIL OPEN FONT LICENSE/);
+    var folds = await s.win.locator('#aboutShipped details').evaluateAll(function (all) {
+      return all.map(function (d) { return [d.querySelector('summary').textContent, d.querySelector('pre').textContent.length > 500]; });
+    });
+    assert.deepEqual(folds, [['The drawing bundle (Excalidraw, React and their fonts)', true], ['The spelling dictionaries', true]]);
+    assert.match(await s.win.locator('#aboutShipped details pre').nth(1).textContent(), /en-GB-\d+-\d+\.bdic/);
+    // The link opens in the default browser, never in the app's window (ADR 0003).
+    await s.app.evaluate(function (electron) {
+      globalThis.woOpened = [];
+      electron.shell.openExternal = function (url) { globalThis.woOpened.push(url); return Promise.resolve(); };
+    });
+    await s.win.click('#aboutReleasesLink');
+    await pause(300);
+    assert.deepEqual(await s.app.evaluate(function () { return globalThis.woOpened; }), ['https://github.com/amawbsau/write_on/releases']);
+    assert.equal((await s.app.windows()).length, 1);
+    await s.win.keyboard.press('Escape');
+    assert.equal(await s.win.locator('#aboutModal').evaluate(function (m) { return m.classList.contains('wo-hidden'); }), true);
+    await s.win.click('#settingsBtn');
+    assert.equal(await s.win.textContent('#settingsVersion'), 'Write_On ' + version);
+    await s.win.click('#aboutBtn');
+    await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+// EL-14: the desktop app has no tab and no browser; a chosen provider's empty key box says the
+// key was forgotten on purpose, at every start.
+test('the desktop app says "Closing Write_On forgets…", and after a restart the empty key box says keys are never kept (EL-14)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  var userData = s.userData;
+  try {
+    await s.win.keyboard.press('Escape');
+    await s.win.click('#settingsBtn');
+    await s.win.click('#settingsTab-ai');
+    assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.');
+    assert.doesNotMatch(await s.win.textContent('#settingsPanel-ai'), /this tab|browser storage/);
+    await s.win.selectOption('#settingProvider', 'anthropic');
+    await s.win.waitForSelector('#aiKeyForgotNote:not(.wo-hidden)');
+    await s.win.fill('#settingApiKey', 'sk-ant-journey');
+    assert.equal(await s.win.isVisible('#aiKeyForgotNote'), false);
+    await s.win.click('#saveSettingsBtn');
+    await pause(400);
+  } finally {
+    await s.app.close();
+  }
+  s = await launch(userData);
+  try {
+    await s.win.keyboard.press('Escape');
+    await s.win.click('#settingsBtn');
+    await s.win.click('#settingsTab-ai');
+    assert.equal(await s.win.inputValue('#settingProvider'), 'anthropic');
+    assert.equal(await s.win.inputValue('#settingApiKey'), '');
+    assert.equal(await s.win.isVisible('#aiKeyForgotNote'), true);
+    assert.equal(await s.win.textContent('#aiKeyForgotNote'), 'Write_On never keeps keys: type it again each time you start.');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});

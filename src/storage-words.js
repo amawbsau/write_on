@@ -4,7 +4,9 @@
  * the design review's findings 1 and 10). Opened as a file, as the iPad's build or in the desktop
  * app, drafts stay on the device and keys in the tab. On the hosted app (ADR 0006), signed in,
  * drafts sync to the account, and a key may be kept on the server, encrypted, and used from there
- * (decision 7). Pure: the page passes in { hosted, signedIn, keptKey, provider } and shows the words.
+ * (decision 7). The desktop app has no tab and no browser: there the words name Write_On itself
+ * (EL-14, ADR 0051). Pure: the page passes in { hosted, signedIn, keptKey, provider, desktop } and
+ * shows the words.
  */
 (function (root) {
   'use strict';
@@ -22,12 +24,14 @@
 
   var KEYS = {
     tab: 'Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.',
+    app: 'Optional API and publishing credentials are kept in memory until you close Write_On and are never written to this device.',
     server: 'A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page.',
     kept: 'Keys kept on your account are encrypted on Write_On’s server and never sent back to this page: AI calls go through the server with them.'
   };
 
   var CREDENTIALS = {
     tab: 'Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.',
+    app: 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.',
     server: 'Closing this tab forgets the API, Ghost and LinkedIn secrets typed here. A key kept on the server stays there until you delete it.',
     kept: 'Closing this tab forgets the Ghost and LinkedIn secrets and any key typed here. Your key kept on the server stays there, encrypted, until you delete it.'
   };
@@ -46,11 +50,12 @@
     var account = Boolean(ctx.hosted && ctx.signedIn);
     var drafts = DRAFTS.device;
     if (ctx.hosted) drafts = account ? DRAFTS.signedIn : DRAFTS.signedOut;
+    var own = ctx.desktop ? 'app' : 'tab';
     var offline = ctx.provider && ctx.provider !== 'none' ? OFFLINE.withProvider : OFFLINE.alone;
     return {
       drafts: drafts,
-      keys: offline + ' ' + (account ? keys(ctx) : KEYS.tab),
-      credentials: account ? credentials(ctx) : CREDENTIALS.tab
+      keys: offline + ' ' + (account ? keys(ctx) : KEYS[own]),
+      credentials: account ? credentials(ctx) : CREDENTIALS[own]
     };
   }
 
