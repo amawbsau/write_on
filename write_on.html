@@ -2612,6 +2612,51 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   align-items: center;
 }
 
+/* Delete at the right end of the row, apart from Copy (stream #259, ED-02 B). */
+.wo-card-actions .wo-card-delete {
+  margin-left: auto;
+}
+
+/* Recently deleted cards, at the foot of Overflow (ED-02 C, ADR 0045): quieter than a card. */
+.wo-overflow-deleted {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-deleted-cards {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-deleted-card {
+  border: 1px dashed var(--wo-border);
+  border-radius: var(--wo-radius-lg);
+  padding: 8px 12px;
+}
+
+.wo-deleted-card-text {
+  font-family: var(--wo-editor-font);
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--wo-ink-soft);
+  margin: 0 0 6px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.wo-deleted-card-gone {
+  font-size: 12px;
+  color: var(--wo-ink-soft);
+  margin: 0 0 4px;
+}
+
 /* Slice U2: a card's text is edited in place, in the card's own face, by a tap or a click. */
 .wo-card-text {
   cursor: text;
@@ -22589,7 +22634,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   };
 
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022), in the
+   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045), in the
    * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
    * keeps. The modules load after this one in the page, so each is found when first needed.
    */
@@ -22602,7 +22647,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     ['WriteOnTags', './tags.js'],
     ['WriteOnExperiments', './experiments.js'],
     ['WriteOnReaders', './readers.js'],
-    ['WriteOnChannels', './channels.js']
+    ['WriteOnChannels', './channels.js'],
+    ['WriteOnOverflowBin', './overflow-bin.js']
   ];
 
   /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
@@ -22853,6 +22899,127 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   root.WriteOnDraftLists = WriteOnDraftLists;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnDraftLists;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Overflow's recently deleted cards
+ * Stream #259, finding ED-02 (owner's choice C, 23 December 2026; docs/adr/0045). A card deleted
+ * from Overflow waits 30 days before it is gone for good, as a deleted draft does (ADR 0012). The
+ * waiting cards are one field of the draft's meta, stored with the draft and synced as meta:
+ *   meta.deletedCards: [{ id, text, createdAt, deletedAt }], newest first (absent when empty)
+ * They are not in the working .md, so no export, backup, file or count holds them.
+ * Pure: src/app.js draws the list and does the storing.
+ */
+(function (root) {
+  'use strict';
+
+  var DraftLists = root.WriteOnDraftLists || (typeof require === 'function' ? require('./draft-lists.js') : null);
+
+  var DAY = 24 * 60 * 60 * 1000;
+  var NAME_WORDS = 7;
+
+  function isCard(card) {
+    return Boolean(card) && typeof card.text === 'string' && card.text !== '' && card.deletedAt > 0;
+  }
+
+  /** The deleted cards a draft holds, newest first; only what reads as one. */
+  function list(doc) {
+    var held = doc && doc.meta && doc.meta.deletedCards;
+    return Array.isArray(held) ? held.filter(isCard) : [];
+  }
+
+  /** Keep `cards` as the draft's deleted cards; an empty list is not stored. */
+  function keep(doc, cards) {
+    if (cards.length) doc.meta.deletedCards = cards;
+    else delete doc.meta.deletedCards;
+  }
+
+  function indexOfId(cards, cardId) {
+    for (var i = 0; i < cards.length; i += 1) {
+      if (cards[i].id === cardId) return i;
+    }
+    return -1;
+  }
+
+  /** Delete a card from Overflow: it waits among the deleted. Where it was in Overflow, or -1 if it wasn't there. */
+  function remove(doc, cardId, now) {
+    var at = indexOfId(doc.overflow || [], cardId);
+    if (at === -1) return -1;
+    var card = doc.overflow.splice(at, 1)[0];
+    if (!doc.meta) doc.meta = {};
+    keep(doc, [Object.assign({}, card, { deletedAt: now })].concat(list(doc)));
+    return at;
+  }
+
+  /** Take a deleted card off the list; the card, or null. */
+  function take(doc, cardId) {
+    var cards = list(doc);
+    var at = indexOfId(cards, cardId);
+    if (at === -1) return null;
+    var card = cards.splice(at, 1)[0];
+    keep(doc, cards);
+    return card;
+  }
+
+  /** Undo or Restore: back in Overflow as it was, at place `at` (Undo) or at the top. False if it isn't waiting. */
+  function restore(doc, cardId, at) {
+    var card = take(doc, cardId);
+    if (!card) return false;
+    delete card.deletedAt;
+    if (!Array.isArray(doc.overflow)) doc.overflow = [];
+    doc.overflow.splice(at > 0 ? at : 0, 0, card);
+    return true;
+  }
+
+  /** Delete now: gone for good. False if it isn't waiting. */
+  function deleteNow(doc, cardId) {
+    return Boolean(take(doc, cardId));
+  }
+
+  /** Cards deleted 30 days ago or more go for good. True if any went. */
+  function purge(doc, now) {
+    var cards = list(doc);
+    var kept = cards.filter(function (card) {
+      return now - card.deletedAt < DraftLists.KEEP_DAYS * DAY;
+    });
+    if (kept.length === cards.length) return false;
+    keep(doc, kept);
+    return true;
+  }
+
+  /** "Gone for good in 12 days", in a deleted draft's words. */
+  function goneIn(card, now) {
+    return DraftLists.goneIn({ meta: { deletedAt: card.deletedAt } }, now);
+  }
+
+  /** What a deleted card's buttons call it: its first words, "…" when there are more. `plain` is its text without markup. */
+  function name(plain) {
+    var words = String(plain || '').trim().split(/\s+/);
+    return words.length > NAME_WORDS ? words.slice(0, NAME_WORDS).join(' ') + '…' : words.join(' ');
+  }
+
+  /** The field, as the draft keeps it (its metaFields: kept through Source, ADR 0035). */
+  function metaFields(meta) {
+    var cards = list({ meta: meta });
+    return cards.length ? { deletedCards: cards } : {};
+  }
+
+  var WriteOnOverflowBin = {
+    list: list,
+    remove: remove,
+    restore: restore,
+    deleteNow: deleteNow,
+    purge: purge,
+    goneIn: goneIn,
+    name: name,
+    metaFields: metaFields
+  };
+
+  root.WriteOnOverflowBin = WriteOnOverflowBin;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnOverflowBin;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -43600,6 +43767,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
+  var OverflowBin = globalThis.WriteOnOverflowBin;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
@@ -46356,6 +46524,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
    * ------------------------------------------------------------------------*/
 
+  /** Whether block `idx` is the draft's title with an empty paragraph waiting under it, as in a new draft (ED-04). */
+  function titleLeadsToEmptyParagraph(doc, idx) {
+    var title = doc.blocks[0];
+    var next = doc.blocks[1];
+    if (idx !== 0 || title.type !== 'h1' || !next || next.type !== 'p' || next.ghosted) return false;
+    return next.variants.length === 1 && next.variants[0].trim() === '';
+  }
+
   /** Whether there is a block beyond in `dir` and the selection's focus is on the editable's first (-1) or last (1) line. */
   function caretOnEdgeLine(editable, idx, dir) {
     var sel = window.getSelection();
@@ -46765,6 +46941,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
         document.title = DraftLists.windowTitle(cleanTitle);
+        if (state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
       }
 
       refreshStatsAndLabIndicators();
@@ -46835,6 +47012,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && Formats.codeTrigger(serializeEditableDom(editable))) {
         ev.preventDefault();
         startCodeBlock(block, Formats.codeTrigger(serializeEditableDom(editable)).lang);
+        return;
+      }
+
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && titleLeadsToEmptyParagraph(doc, idx) && isCaretAtEnd(editable)) {
+        ev.preventDefault();
+        focusBlock(doc.blocks[1].id, false);
         return;
       }
 
@@ -47996,11 +48179,33 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
   }
 
+  /** The first take the selection is on, in or reaches into (its span), or null. */
+  function takeUnderSelection(selInfo) {
+    var spans = selInfo.editable.querySelectorAll('.wo-alt');
+    for (var i = 0; i < spans.length; i += 1) {
+      if (selInfo.range.intersectsNode(spans[i])) return spans[i];
+    }
+    return null;
+  }
+
+  /** + Take on a take (ED-01): its list opens with the box for a new take focused; nothing is wrapped. */
+  function openTakeUnderSelection(selInfo) {
+    var span = takeUnderSelection(selInfo);
+    if (!span) return false;
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    clearBrowserSelection();
+    openInlineAltPopover(selInfo.blockId, span.getAttribute('data-alt-id'), span);
+    el('altNewInput').focus();
+    return true;
+  }
+
   function makeInlineAltFromSelection(selInfo, initialOptions) {
     if (!selInfo || !selInfo.editable || !selInfo.range) return;
     var doc = activeDoc();
     var blk = findBlock(doc, selInfo.blockId);
     if (!blk) return;
+    if (openTakeUnderSelection(selInfo)) return;
 
     var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
     var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
@@ -50537,12 +50742,83 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       empty.className = 'wo-empty-state';
       empty.textContent = 'Overflow is empty. Write a note to keep it here, or select lines or blocks and sweep them here to keep spare thoughts nearby.';
       list.appendChild(empty);
-      return;
     }
 
-    doc.overflow.forEach(function (card, idx) {
-      list.appendChild(buildOverflowCard(doc, card, idx));
+    doc.overflow.forEach(function (card) {
+      list.appendChild(buildOverflowCard(doc, card));
     });
+    var deleted = buildDeletedCards(doc);
+    if (deleted) list.appendChild(deleted);
+  }
+
+  function afterOverflowChange() {
+    refreshStatsAndLabIndicators();
+    saveToStorage();
+  }
+
+  /** A card's Delete (ED-02): it waits in Recently deleted, and "Card deleted · Undo" puts it back where it was. */
+  function deleteOverflowCard(doc, cardId) {
+    var at = OverflowBin.remove(doc, cardId, Date.now());
+    if (at === -1) return;
+    afterOverflowChange();
+    showToast('Card deleted', { label: 'Undo', run: function () {
+      if (OverflowBin.restore(doc, cardId, at)) afterOverflowChange();
+    } });
+  }
+
+  function deletedCardButton(text, label, run) {
+    var btn = overflowCardButton(text, run);
+    btn.setAttribute('aria-label', label);
+    return btn;
+  }
+
+  /** One card waiting in Recently deleted: its words, when it goes for good, Restore and Delete now. */
+  function buildDeletedCard(doc, card, now) {
+    var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(card.text));
+    var name = OverflowBin.name(plain);
+    var row = document.createElement('li');
+    row.className = 'wo-deleted-card';
+    var text = document.createElement('p');
+    text.className = 'wo-deleted-card-text';
+    text.textContent = plain;
+    var gone = document.createElement('p');
+    gone.className = 'wo-deleted-card-gone';
+    gone.textContent = OverflowBin.goneIn(card, now);
+    var actions = document.createElement('div');
+    actions.className = 'wo-card-actions';
+    actions.appendChild(deletedCardButton('Restore', 'Restore card: ' + name, function () {
+      if (OverflowBin.restore(doc, card.id)) afterOverflowChange();
+    }));
+    var deleteNow = deletedCardButton('Delete now', 'Delete now, card: ' + name, function () {
+      if (OverflowBin.deleteNow(doc, card.id)) afterOverflowChange();
+    });
+    deleteNow.classList.add('wo-card-delete');
+    actions.appendChild(deleteNow);
+    row.appendChild(text);
+    row.appendChild(gone);
+    row.appendChild(actions);
+    return row;
+  }
+
+  /** Recently deleted, at the foot of Overflow (ED-02 C, ADR 0045): null while no card is waiting. */
+  function buildDeletedCards(doc) {
+    var cards = OverflowBin.list(doc);
+    if (!cards.length) return null;
+    var now = Date.now();
+    var section = document.createElement('section');
+    section.id = 'overflowDeleted';
+    section.className = 'wo-overflow-deleted';
+    section.setAttribute('aria-labelledby', 'overflowDeletedTitle');
+    var title = document.createElement('h3');
+    title.id = 'overflowDeletedTitle';
+    title.className = 'wo-lab-section-title';
+    title.textContent = 'Recently deleted (' + cards.length + ')';
+    var rows = document.createElement('ul');
+    rows.className = 'wo-deleted-cards';
+    cards.forEach(function (card) { rows.appendChild(buildDeletedCard(doc, card, now)); });
+    section.appendChild(title);
+    section.appendChild(rows);
+    return section;
   }
 
   /** A plain Enter adds or keeps (U2); Shift+Enter is a new line, and an IME's Enter ends its word. */
@@ -50619,7 +50895,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
   }
 
-  function buildOverflowCard(doc, card, idx) {
+  function buildOverflowCard(doc, card) {
     var cardEl = document.createElement('div');
     cardEl.className = 'wo-card';
     cardEl.setAttribute('data-overflow-id', card.id);
@@ -50646,11 +50922,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     actions.appendChild(overflowCardButton('Copy', function () {
       copyToClipboard(card.text, 'Copied Overflow card');
     }));
-    actions.appendChild(overflowCardButton('Delete', function () {
-      doc.overflow.splice(idx, 1);
-      refreshStatsAndLabIndicators();
-      saveToStorage();
-    }));
+    // Delete at the right end of the row, apart from Copy (ED-02 B).
+    var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {
+      deleteOverflowCard(doc, card.id);
+    });
+    deleteBtn.classList.add('wo-card-delete');
+    actions.appendChild(deleteBtn);
 
     cardEl.appendChild(textEl);
     cardEl.appendChild(actions);
@@ -51862,9 +52139,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
     state.trimProposals = [];
-    state.activeBlockId = newDoc.blocks[1].id;
+    // The caret starts in the title, so the first line typed names the draft (ED-04).
+    state.activeBlockId = newDoc.blocks[0].id;
     renderPageBlocks();
-    focusBlock(newDoc.blocks[1].id, false);
+    focusBlock(newDoc.blocks[0].id, false);
     saveToStorage();
   }
 
@@ -51953,10 +52231,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
   }
 
-  /** Drafts deleted 30 days ago or more go for good. True if any went. */
+  /** Overflow cards deleted 30 days ago or more go for good, in every draft (ADR 0045). True if any went. */
+  function purgeDeletedCards() {
+    var now = Date.now();
+    return state.docs.filter(function (d) { return OverflowBin.purge(d, now); }).length > 0;
+  }
+
+  /** Drafts deleted 30 days ago or more go for good, and so do deleted Overflow cards. True if any went. */
   function purgeDeletedDrafts() {
+    var cardsWent = purgeDeletedCards();
     var out = DraftLists.purge(state.docs, Date.now());
-    if (!out.gone.length) return false;
+    if (!out.gone.length) return cardsWent;
     out.gone.forEach(forgetDraftForGood);
     state.docs = out.docs;
     keepADraftShown();

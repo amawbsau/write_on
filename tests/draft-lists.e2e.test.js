@@ -215,3 +215,67 @@ test('an old draft titled "Untitled Draft" opens with an empty title and the pla
   assert.equal(ctx.doc.getElementById('docTitleInput').value, '');
   await appDom.closeApp(ctx.dom);
 });
+
+// A new draft starts in its title (stream #259, ED-04 A): the caret is in the heading, and Enter
+// there moves to the first paragraph, which is already waiting.
+
+function enter(ctx, target) {
+  var ev = new ctx.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+  target.dispatchEvent(ev);
+  return ev;
+}
+
+function caretAtEnd(ctx, editable) {
+  var range = ctx.doc.createRange();
+  range.selectNodeContents(editable);
+  range.collapse(false);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+test('a new draft puts the caret in its title; Enter moves to the first paragraph without adding one', async function () {
+  var ctx = open();
+  ctx.App.createNewDraft();
+  var doc = ctx.App.getDoc();
+  var editables = ctx.doc.querySelectorAll('#editorContainer .wo-block .wo-editable');
+  assert.equal(ctx.doc.activeElement, editables[0], 'the caret is in the heading');
+  assert.equal(ctx.App.getState().activeBlockId, doc.blocks[0].id);
+
+  editables[0].textContent = 'Harbour lights';
+  editables[0].dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.equal(doc.title, 'Harbour lights', 'what is typed first is the title');
+  caretAtEnd(ctx, editables[0]);
+  var ev = enter(ctx, editables[0]);
+  assert.ok(ev.defaultPrevented);
+  assert.equal(doc.blocks.length, 2, 'no new paragraph: the empty one below is used');
+  assert.equal(ctx.doc.activeElement, ctx.doc.querySelectorAll('#editorContainer .wo-block .wo-editable')[1], 'the caret is in the first paragraph');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Enter in a title still splits it, or adds a paragraph, when the one below has words', async function () {
+  var ctx = open();
+  var draft = ctx.Core.parseWorkingMarkdown('# Harbour\n\nThe boats came home.', { title: 'Harbour' });
+  ctx.App.getState().docs.push(draft);
+  ctx.App.switchDraft(draft.id);
+  var heading = ctx.doc.querySelector('#editorContainer .wo-block .wo-editable');
+  heading.focus();
+  caretAtEnd(ctx, heading);
+  enter(ctx, heading);
+  assert.equal(ctx.App.getDoc().blocks.length, 3, 'a new paragraph, as before');
+
+  ctx.App.createNewDraft();
+  var fresh = ctx.App.getDoc();
+  var title = ctx.doc.querySelector('#editorContainer .wo-block .wo-editable');
+  title.textContent = 'Harbour lights';
+  title.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  var range = ctx.doc.createRange();
+  range.setStart(title.firstChild, 7);
+  range.collapse(true);
+  ctx.win.getSelection().removeAllRanges();
+  ctx.win.getSelection().addRange(range);
+  enter(ctx, title);
+  assert.equal(fresh.blocks.length, 3, 'the caret mid-title: Enter splits it as before');
+  assert.equal(fresh.blocks[1].variants[0].trim(), 'lights');
+  await appDom.closeApp(ctx.dom);
+});
