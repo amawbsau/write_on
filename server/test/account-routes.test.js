@@ -395,3 +395,48 @@ test('security: nothing secret reaches the log: no recovery code, session, passk
     });
   } finally { await s.running.close(); }
 });
+
+test('a writer names a passkey and renames it; the list carries the label (HO-09)', async function () {
+  var s = await h.server();
+  try {
+    var bo = (await h.twoPeople(s)).bo;
+    var id = s.device.credentials[1].id;
+    var named = await call(s, 'PUT', q('/api/account/passkey', id), { label: '  MacBook  ' }, { cookie: bo });
+    assert.deepEqual([named.status, named.json], [200, { passkey: { id: id, label: 'MacBook' } }]);
+    assert.equal(named.headers['cache-control'], 'no-store');
+    assert.deepEqual((await call(s, 'GET', '/api/account', undefined, { cookie: bo })).json.passkeys.map(function (p) { return p.label; }), ['MacBook']);
+    await call(s, 'PUT', q('/api/account/passkey', id), { label: '1Password' }, { cookie: bo });
+    assert.deepEqual((await call(s, 'GET', '/api/account', undefined, { cookie: bo })).json.passkeys.map(function (p) { return p.label; }), ['1Password']);
+    assert.deepEqual((await call(s, 'PUT', q('/api/account/passkey', id), { label: '' }, { cookie: bo })).json, { passkey: { id: id, label: '' } }, 'an empty name goes back to its number');
+    assert.equal(s.lines.join('\n').indexOf('1Password'), -1, 'a label is never logged');
+    assert.ok(s.lines.some(function (line) { return line.indexOf('passkey renamed') !== -1; }));
+  } finally { await s.running.close(); }
+});
+
+test('a passkey\'s label is one line of at most 40 characters and the only field: anything else is 400 bad_label, and the label stays', async function () {
+  var s = await h.server();
+  try {
+    var bo = (await h.twoPeople(s)).bo;
+    var id = s.device.credentials[1].id;
+    await call(s, 'PUT', q('/api/account/passkey', id), { label: 'MacBook' }, { cookie: bo });
+    var bad = [{ label: 'x'.repeat(41) }, { label: 5 }, {}, { label: 'Phone', id: 'other' }, { label: 'a\u0007b' }];
+    for (var i = 0; i < bad.length; i += 1) {
+      var res = await call(s, 'PUT', q('/api/account/passkey', id), bad[i], { cookie: bo });
+      assert.deepEqual([res.status, res.json], [400, { error: 'bad_label' }], JSON.stringify(bad[i]));
+    }
+    assert.deepEqual((await call(s, 'GET', '/api/account', undefined, { cookie: bo })).json.passkeys.map(function (p) { return p.label; }), ['MacBook']);
+  } finally { await s.running.close(); }
+});
+
+test('security: a passkey is renamed only by its signed-in owner, from this app; another\'s id answers 404 and nothing changes', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    var bos = s.device.credentials[1].id;
+    assert.equal((await call(s, 'PUT', q('/api/account/passkey', bos), { label: 'Mine now' })).status, 401);
+    assert.equal((await call(s, 'PUT', q('/api/account/passkey', bos), { label: 'Mine now' }, { cookie: people.ada })).status, 404);
+    assert.equal((await call(s, 'PUT', q('/api/account/passkey', 'no such id!'), { label: 'x' }, { cookie: people.bo })).status, 404);
+    assert.equal((await call(s, 'PUT', q('/api/account/passkey', bos), { label: 'Mine now' }, { cookie: people.bo, crossSite: true })).status, 403);
+    assert.deepEqual((await call(s, 'GET', '/api/account', undefined, { cookie: people.bo })).json.passkeys.map(function (p) { return p.label; }), ['']);
+  } finally { await s.running.close(); }
+});

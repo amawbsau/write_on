@@ -44,6 +44,9 @@ var FIELDS = {
   'POST /api/auth/register/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/signin/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/passkeys/finish': [Auth.BODIES.ceremony, 'bad_auth'],
+  'POST /api/auth/passkeys/begin': [Auth.BODIES.passkey, 'bad_auth'],
+  'POST /api/invitations/check': [Auth.BODIES.check, 'bad_invitation'],
+  'PUT /api/account/passkey': [require('../../server/lib/account.js').BODIES.label, 'bad_label'],
   'POST /api/auth/recover': [Auth.BODIES.recovery, 'bad_auth'],
   'DELETE /api/account': [require('../../server/lib/account-routes.js').BODIES.deleteAccount, 'confirm_required'],
   'POST /api/ai/relay': [require('../../server/lib/ai-relay.js').BODIES.relay, 'bad_relay'],
@@ -56,7 +59,7 @@ var FIELDS = {
 };
 
 // The routes that answer signed out, as the server's do.
-var PUBLIC = ['POST /api/auth/register/begin', 'POST /api/auth/register/finish', 'POST /api/auth/signin/begin', 'POST /api/auth/signin/finish', 'POST /api/auth/recover'];
+var PUBLIC = ['POST /api/invitations/check', 'POST /api/auth/register/begin', 'POST /api/auth/register/finish', 'POST /api/auth/signin/begin', 'POST /api/auth/signin/finish', 'POST /api/auth/recover'];
 
 /** The route's code when `body` holds a field its route doesn't read (or lacks one it needs), else null. */
 function refused(key, body) {
@@ -79,6 +82,9 @@ function fakeServer(user) {
   s.relayReply = { ok: true, status: 200, text: '{}' };
   s.passkeys = [{ id: 'cred-one', createdAt: s.clock, usedAt: s.clock }, { id: 'cred-two', createdAt: s.clock, usedAt: null }];
   s.codesLeft = 10;
+  // H2 (ADR 0050): the invitations the check calls dead, and how a saved AI key's try goes.
+  s.deadInvitations = [];
+  s.tried = 'ready';
   s.onlyAdmin = false;
   s.recoveryCode = 'AAAA-BBBB-CCCC-DDDD';
   s.deleted = false;
@@ -121,8 +127,11 @@ function fakeServer(user) {
   }
   var EXPIRED = [400, { error: 'ceremony_expired' }];
   var routes = {
+    'POST /api/invitations/check': function (body) {
+      return [200, { live: typeof body.invitation === 'string' && s.deadInvitations.indexOf(body.invitation) === -1 }];
+    },
     'POST /api/auth/register/begin': function (body) {
-      if (!body.invitation) return [400, { error: 'invitation_invalid' }];
+      if (!body.invitation || s.deadInvitations.indexOf(body.invitation) !== -1) return [400, { error: 'invitation_invalid' }];
       if (!String(body.name || '').trim()) return [400, { error: 'name_required' }];
       return begin('register', { name: body.name });
     },
@@ -221,13 +230,13 @@ function fakeServer(user) {
       return [200, JSON.parse(JSON.stringify(s.writingLogs[body.device]))];
     },
     'GET /api/ai-keys': function () {
-      return [200, { keys: Object.keys(s.aiKeys).sort().map(function (p) { return { provider: p, savedAt: s.aiKeys[p].savedAt }; }) }];
+      return [200, { keys: Object.keys(s.aiKeys).sort().map(function (p) { return { provider: p, savedAt: s.aiKeys[p].savedAt, tried: s.aiKeys[p].tried || 'ready' }; }) }];
     },
     'PUT /api/ai-keys': function (body) {
       if (AiKeys.PROVIDERS.indexOf(body.provider) === -1) return [400, { error: 'bad_provider' }];
       if (!/^[\x21-\x7e]{8,1000}$/.test(body.key)) return [400, { error: 'bad_key' }];
-      s.aiKeys[body.provider] = { key: body.key, savedAt: s.clock };
-      return [200, { key: { provider: body.provider, savedAt: s.clock } }];
+      s.aiKeys[body.provider] = { key: body.key, savedAt: s.clock, tried: s.tried };
+      return [200, { key: { provider: body.provider, savedAt: s.clock, tried: s.tried } }];
     },
     'DELETE /api/ai-keys/key': function (body, route) {
       var provider = param(route, 'provider');
@@ -288,15 +297,24 @@ function fakeServer(user) {
     'GET /api/account': function () {
       return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
     },
-    'POST /api/auth/passkeys/begin': function () {
-      var begun = begin('add');
+    'POST /api/auth/passkeys/begin': function (body) {
+      if (String(body.label || '').length > 40) return [400, { error: 'bad_label' }];
+      var begun = begin('add', { label: body.label || '' });
       begun[1].options.user = { id: 'dQ', name: s.user.name };
       return begun;
     },
     'POST /api/auth/passkeys/finish': function (body) {
-      if (!finish('add', body)) return EXPIRED;
-      s.passkeys.push({ id: 'cred-added-' + s.passkeys.length, createdAt: s.clock, usedAt: null, response: body.response });
+      var added = finish('add', body);
+      if (!added) return EXPIRED;
+      s.passkeys.push({ id: 'cred-added-' + s.passkeys.length, label: added.label, createdAt: s.clock, usedAt: null, response: body.response });
       return [200, { passkeys: s.passkeys.length }];
+    },
+    'PUT /api/account/passkey': function (body, route) {
+      var key = s.passkeys.filter(function (p) { return p.id === param(route, 'id'); })[0];
+      if (!key) return [404, { error: 'not_found' }];
+      if (body.label.length > 40) return [400, { error: 'bad_label' }];
+      key.label = body.label;
+      return [200, { passkey: { id: key.id, label: key.label } }];
     },
     'DELETE /api/account/passkey': function (body, route) {
       var left = s.passkeys.filter(function (p) { return p.id !== param(route, 'id'); });

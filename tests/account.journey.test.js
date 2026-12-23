@@ -18,6 +18,7 @@ function person() {
 }
 
 async function openAt(p, url) {
+  await p.page.goto('about:blank'); // a link that differs only in its fragment would not load the page again
   await p.page.goto(url);
   await p.page.waitForSelector('.wo-editable');
   await p.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
@@ -127,19 +128,68 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
   await owner.page.keyboard.press('Enter');
   await owner.page.waitForFunction(function () { return /Revoked: that link no longer works/.test(document.getElementById('accountInviteStatus').textContent); });
   assert.equal(await inView(owner.page, 'accountInviteStatus'), true, 'Revoked is said in view, beside the invitations (HO-02)');
+  // "Revoked" is said as the server answers; the list is read again a moment later, and the row goes with it.
+  await owner.page.waitForFunction(function () { return document.querySelectorAll('[data-copy-invite]').length === 0; });
   assert.equal(await owner.page.locator('[data-copy-invite]').count(), 0, 'a revoked link is nowhere left to copy (HO-03)');
   assert.equal(await owner.page.evaluate(function () { return document.activeElement.id; }), 'accountInviteBtn', 'focus isn\'t lost with the row');
+  // The dead link says so as the page arrives (HO-08): no join form, no name asked for.
   var late = await person();
   await openAt(late, spare);
-  await late.page.fill('#accountName', 'Late');
-  await late.page.click('#accountRegisterBtn');
-  await late.page.waitForFunction(function () { return /revoked/.test(document.getElementById('accountStatus').textContent); });
+  await late.page.waitForSelector('#settingsPanel-account:not(.wo-hidden) [data-account-view="signedOut"]:not(.wo-hidden)');
   assert.match(await status(late.page), /used, revoked or has expired/);
+  assert.equal(await inView(late.page, 'accountStatus'), true);
+  assert.equal(await late.page.isVisible('#accountName'), false, 'the join form never shows for a dead invitation');
+  assert.equal(new URL(late.page.url()).hash, '', 'the token leaves the address bar');
+  // The link the writer joined with is dead too, and a link cut short says it is incomplete.
+  await openAt(late, writerLink);
+  await late.page.waitForFunction(function () { return /used, revoked or has expired/.test(document.getElementById('accountStatus').textContent); });
+  assert.equal(await late.page.isVisible('#accountName'), false);
+  await openAt(late, spare.slice(0, spare.indexOf('#invite=') + 14));
+  await late.page.waitForFunction(function () { return /This invitation link is incomplete\. Ask for it again\./.test(document.getElementById('accountStatus').textContent); });
+  assert.equal(new URL(late.page.url()).hash, '');
+  assert.equal(await late.page.isVisible('#accountName'), false);
 
   [owner, writer].forEach(function (p) {
     assert.deepEqual(p.seen.problems, []);
     assert.deepEqual(p.seen.elsewhere, []);
   });
-  assert.deepEqual(late.seen.problems.filter(function (m) { return !/status of 400/.test(m); }), [], 'only the refused invitation');
+  assert.deepEqual(late.seen.problems, [], 'a dead invitation is an answer, not an error');
+  assert.deepEqual(late.seen.elsewhere, []);
   await Promise.all([owner.context.close(), writer.context.close(), late.context.close()]);
+});
+
+test('signed out, the save status\'s popout says the draft is on this device only, and Sign in to sync opens the Account tab (HO-05)', async function () {
+  var visitor = await person();
+  await openAt(visitor, app.origin + '/');
+  var page = visitor.page;
+  assert.equal(await page.locator('.wo-topbar button:not(.wo-save-tip-action)', { hasText: /sign in|account/i }).count(), 0, 'no account control in the top bar: the offer is inside the save status\'s popout');
+  await page.keyboard.press('Escape'); // the first-run tour, if it is up
+  await page.evaluate(function () { var t = document.getElementById('tourSkipBtn'); if (t && t.offsetParent) t.click(); });
+
+  // By pointer: the nib's popout holds the line, and the pointer can cross to its button.
+  await page.hover('#saveNib');
+  await page.waitForSelector('#saveStatusTip:visible');
+  assert.match(await page.textContent('#saveStatusTip > div:first-child'), /^Saved on this device only · Sign in to sync$/);
+  var button = page.locator('#saveStatusTip button');
+  await button.hover();
+  assert.equal(await button.isVisible(), true, 'the popout stays while the pointer goes to its button');
+  var size = await button.boundingBox();
+  assert.ok(size.height >= 14 && size.width >= 60, JSON.stringify(size));
+  await button.click();
+  await page.waitForSelector('#settingsPanel-account:not(.wo-hidden) [data-account-view="signedOut"]:not(.wo-hidden)');
+  await page.click('#closeSettingsBtn');
+
+  // By keyboard: from the nib, Tab reaches the button, and Enter opens the tab.
+  await page.focus('#docTitleInput');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'saveNib');
+  await page.waitForSelector('#saveStatusTip:visible');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(function () { return document.activeElement.textContent; }), 'Sign in to sync');
+  assert.equal(await button.isVisible(), true, 'the popout stays while its button holds the focus');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#settingsPanel-account:not(.wo-hidden) [data-account-view="signedOut"]:not(.wo-hidden)');
+  assert.deepEqual(visitor.seen.problems, []);
+  assert.deepEqual(visitor.seen.elsewhere, []);
+  await visitor.context.close();
 });

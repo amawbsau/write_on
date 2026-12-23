@@ -208,12 +208,29 @@ test('a writer adds a passkey from another authenticator, signs in with it and r
   assert.equal(await writer.page.$$eval('#accountPasskeys li', function (l) { return l.length; }), 1);
 
   // Another authenticator can; the list then has two, and the first can be removed.
+  // It is named as it is added (HO-09), and the list says the name.
   await newAuthenticator(writer);
+  await writer.page.fill('#accountPasskeyName', 'Second key');
   await writer.page.click('#accountAddPasskeyBtn');
-  await statusMatches(writer.page, /Passkey added/, 'accountPasskeysStatus');
+  await statusMatches(writer.page, /“Second key” added/, 'accountPasskeysStatus');
   assert.equal(await inView(writer.page, 'accountPasskeysStatus'), true, 'said beside the passkeys, in view (HO-02)');
   await writer.page.waitForFunction(function () { return document.querySelectorAll('#accountPasskeys li').length === 2; });
   assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 2);
+  assert.match(await writer.page.textContent('#accountPasskeys li:nth-child(2) > span'), /^Second key: made /);
+  assert.match(await writer.page.textContent('#accountPasskeys li:first-child > span'), /^Passkey 1: made /, 'the one made at joining has its number until it is named');
+
+  // The first is named in the list, by keyboard: Rename, type, Enter; focus comes back to its Rename, and the row fits a phone.
+  await writer.page.focus('#accountPasskeys li:first-child [data-rename-passkey]');
+  await writer.page.keyboard.press('Enter');
+  assert.equal(await writer.page.evaluate(function () { return document.activeElement.getAttribute('aria-label'); }), 'Name for Passkey 1');
+  var naming = await writer.page.$eval('#accountPasskeys li:first-child', function (li) { var r = li.getBoundingClientRect(); return { left: r.left, right: r.right, width: window.innerWidth, scroll: li.scrollWidth - li.clientWidth }; });
+  assert.ok(naming.left >= 0 && naming.right <= naming.width && naming.scroll <= 0, 'the name box, Save and Cancel fit a phone: ' + JSON.stringify(naming));
+  await writer.page.keyboard.type('Old laptop');
+  await writer.page.keyboard.press('Enter');
+  await statusMatches(writer.page, /^Renamed to “Old laptop”\.$/, 'accountPasskeysStatus');
+  assert.match(await writer.page.textContent('#accountPasskeys li:first-child > span'), /^Old laptop: made /);
+  assert.equal(await writer.page.evaluate(function () { return document.activeElement.getAttribute('data-rename-passkey') !== null && document.activeElement.closest('li') === document.querySelector('#accountPasskeys li'); }), true, 'focus is back on the row\'s Rename');
+  assert.equal(await writer.page.isVisible('#settingsModal'), true);
 
   // The new passkey signs in.
   await writer.page.click('#accountSignOutBtn');
@@ -225,6 +242,7 @@ test('a writer adds a passkey from another authenticator, signs in with it and r
 
   // The first passkey, on the device that's gone, is removed; the new one is then the only one.
   await writer.page.click('#accountPasskeys li:first-child [data-remove-passkey]');
+  assert.match(await writer.page.textContent('#accountConfirmText'), /^Remove “Old laptop”\?/, 'the question names the passkey it removes (HO-09)');
   await writer.page.click('#accountConfirmBtn');
   await statusMatches(writer.page, /Passkey removed/, 'accountPasskeysStatus');
   assert.equal(await inView(writer.page, 'accountPasskeysStatus'), true);

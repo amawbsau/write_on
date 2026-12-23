@@ -62,6 +62,15 @@ test('passkeys: stored by credential id under a subject, listed by user, counter
   assert.equal(db.passkey('none'), null);
 });
 
+test('passkeys: a label the writer gave is stored with one, empty until then (HO-09)', function () {
+  var db = withUser(openDatabase(':memory:'));
+  db.addIdentity({ provider: 'passkey', subject: 's1', userId: 'u1', now: 1 });
+  db.addPasskey({ id: 'c1', subject: 's1', publicKey: Buffer.from([1]), counter: 0, transports: [], now: 2 });
+  db.addPasskey({ id: 'c2', subject: 's1', publicKey: Buffer.from([2]), counter: 0, transports: [], now: 3, label: 'MacBook' });
+  var labels = db.prepare('SELECT id, label FROM passkeys ORDER BY id').all().map(function (r) { return [r.id, r.label]; });
+  assert.deepEqual(labels, [['c1', ''], ['c2', 'MacBook']]);
+});
+
 test('recovery codes: replaced as a set, each usable once, returning its user', function () {
   var db = withUser(openDatabase(':memory:'));
   db.replaceRecoveryCodes('u1', ['h1', 'h2'], 1);
@@ -128,7 +137,11 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   var DatabaseSync = require('node:sqlite').DatabaseSync;
   var MIGRATIONS = require('../lib/db.js').MIGRATIONS;
   var file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-migrate-')), 'write_on.sqlite');
-  var v1 = withUser(openDatabase(file, MIGRATIONS.slice(0, 1)));
+  // A version 1 file as it was made then: today's queries name columns it doesn't have yet (a passkey's label).
+  var v1 = new DatabaseSync(file);
+  MIGRATIONS[0].forEach(function (sql) { v1.exec(sql); });
+  v1.exec("INSERT INTO users (id, name, admin, created_at) VALUES ('u1', 'Ada', 0, 1)");
+  v1.exec('PRAGMA user_version = 1');
   v1.close();
   function inspect() {
     var raw = new DatabaseSync(file);
@@ -145,13 +158,15 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.equal(v2.user('u1').name, 'Ada');
   v2.close();
   var after = inspect();
-  assert.equal(after.version, 12);
+  assert.equal(after.version, 14);
   ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
   var columns = new DatabaseSync(file);
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'index_on'; }), 'the index setting (PP3)');
   var azure = columns.prepare("SELECT name FROM pragma_table_info('ai_choice')").all().map(function (c) { return c.name; });
   assert.ok(azure.indexOf('endpoint') !== -1 && azure.indexOf('api_version') !== -1, 'Azure OpenAI\'s endpoint and API version (W15)');
+  assert.ok(columns.prepare("SELECT name FROM pragma_table_info('passkeys')").all().some(function (c) { return c.name === 'label'; }), 'a passkey\'s label (HO-09)');
+  assert.ok(columns.prepare("SELECT name FROM pragma_table_info('ai_keys')").all().some(function (c) { return c.name === 'tried'; }), 'how a stored key\'s try went (HO-15)');
   columns.close();
   openDatabase(file).close();
-  assert.equal(inspect().version, 12, 'opening again changes nothing');
+  assert.equal(inspect().version, 14, 'opening again changes nothing');
 });

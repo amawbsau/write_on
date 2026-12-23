@@ -49,7 +49,7 @@ test('a writer saves, lists and deletes their keys; the list names providers and
     var saved = await call(s, 'PUT', '/api/ai-keys', { provider: 'anthropic', key: dummy() }, { cookie: c });
     assert.equal(saved.status, 200);
     assert.equal(saved.headers['cache-control'], 'no-store');
-    assert.deepEqual(Object.keys(saved.json.key).sort(), ['provider', 'savedAt']);
+    assert.deepEqual(Object.keys(saved.json.key).sort(), ['provider', 'savedAt', 'tried']);
     assert.equal(saved.json.key.provider, 'anthropic');
     await call(s, 'PUT', '/api/ai-keys', { provider: 'openai', key: dummy() }, { cookie: c });
     var list = await call(s, 'GET', '/api/ai-keys', undefined, { cookie: c });
@@ -178,5 +178,70 @@ test('an unknown field beside the provider and key is refused as bad_key, and no
     var res = await call(s, 'PUT', '/api/ai-keys', { provider: 'gemini', key: dummy(), label: 'work' }, { cookie: c });
     assert.deepEqual([res.status, res.json], [400, { error: 'bad_key' }]);
     assert.deepEqual((await call(s, 'GET', '/api/ai-keys', undefined, { cookie: c })).json, { keys: [] });
+  } finally { await s.running.close(); }
+});
+
+/** A provider stand-in: answers every request with `status`, and records what it was asked. */
+function provider(status) {
+  var asked = [];
+  var fetch = async function (url, init) {
+    asked.push({ url: String(url), headers: init.headers });
+    return new Response('{"data":[]}', { status: status });
+  };
+  return { asked: asked, fetch: fetch };
+}
+
+test('saving a key tries it once with the provider: ready, kept in the list (HO-15)', async function () {
+  var anthropic = provider(200);
+  var s = await h.server({ aiFetch: anthropic.fetch });
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var key = dummy();
+    var saved = await call(s, 'PUT', '/api/ai-keys', { provider: 'anthropic', key: key }, { cookie: c });
+    assert.equal(saved.json.key.tried, 'ready');
+    assert.equal(anthropic.asked.length, 1, 'one request to the provider');
+    assert.equal(anthropic.asked[0].url, 'https://api.anthropic.com/v1/models');
+    assert.equal(anthropic.asked[0].headers['x-api-key'], key);
+    assert.equal((await call(s, 'GET', '/api/ai-keys', undefined, { cookie: c })).json.keys[0].tried, 'ready');
+    assert.equal(JSON.stringify(saved.json).indexOf(key), -1);
+    assert.match(s.lines.join('\n'), /"msg":"ai key tried","userId":"[^"]+","provider":"anthropic","outcome":"ready"/);
+    assert.equal(s.lines.join('\n').indexOf(key), -1);
+  } finally { await s.running.close(); }
+});
+
+test('a key the provider refuses is still stored, and said to be refused', async function () {
+  var s = await h.server({ aiFetch: provider(401).fetch });
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var saved = await call(s, 'PUT', '/api/ai-keys', { provider: 'openai', key: dummy() }, { cookie: c });
+    assert.deepEqual([saved.status, saved.json.key.tried], [200, 'refused']);
+    assert.deepEqual((await call(s, 'GET', '/api/ai-keys', undefined, { cookie: c })).json.keys.map(function (k) { return [k.provider, k.tried]; }), [['openai', 'refused']]);
+  } finally { await s.running.close(); }
+});
+
+test('a provider that can\'t be reached loses no key and calls none bad: saved, unreachable', async function () {
+  var s = await h.server();
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var saved = await call(s, 'PUT', '/api/ai-keys', { provider: 'gemini', key: dummy() }, { cookie: c });
+    assert.deepEqual([saved.status, saved.json.key.tried], [200, 'unreachable']);
+    assert.deepEqual((await call(s, 'GET', '/api/ai-keys', undefined, { cookie: c })).json.keys.map(function (k) { return [k.provider, k.tried]; }), [['gemini', 'unreachable']]);
+  } finally { await s.running.close(); }
+});
+
+test('an Azure key is tried at the endpoint the save names, and left untried without one; a key that isn\'t stored is never tried', async function () {
+  var azure = provider(200);
+  var s = await h.server({ aiFetch: azure.fetch });
+  try {
+    var c = (await h.twoPeople(s)).bo;
+    var bare = await call(s, 'PUT', '/api/ai-keys', { provider: 'azure', key: dummy() }, { cookie: c });
+    assert.equal(bare.json.key.tried, 'untried');
+    assert.equal(azure.asked.length, 0);
+    var named = await call(s, 'PUT', '/api/ai-keys', { provider: 'azure', key: dummy(), endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2024-10-21' }, { cookie: c });
+    assert.equal(named.json.key.tried, 'ready');
+    assert.equal(azure.asked[0].url, 'https://my-resource.openai.azure.com/openai/deployments?api-version=2024-10-21');
+    assert.equal((await call(s, 'PUT', '/api/ai-keys', { provider: 'openai', key: 'short' }, { cookie: c })).status, 400);
+    assert.equal((await call(s, 'PUT', '/api/ai-keys', { provider: 'openai', key: dummy() })).status, 401);
+    assert.equal(azure.asked.length, 1, 'a refused save sends nothing');
   } finally { await s.running.close(); }
 });

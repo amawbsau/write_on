@@ -343,3 +343,76 @@ test('a sign-in, registration or recovery body holds only its own fields: anythi
     assert.equal((await register(s, token, 'Bo')).status, 201, 'the invitation was not used');
   } finally { await s.running.close(); }
 });
+
+function check(s, body, extra) {
+  return call(s, 'POST', '/api/invitations/check', body, extra);
+}
+
+test('an invitation is checked on arrival: live or not, and nothing else (HO-08)', async function () {
+  var s = await server();
+  try {
+    var admin = await registerAdmin(s);
+    var invitation = await call(s, 'POST', '/api/invitations', { admin: true }, { cookie: admin.cookie });
+    var token = tokenOf(invitation.json.url);
+    var live = await check(s, { invitation: token });
+    assert.deepEqual([live.status, live.json], [200, { live: true }]);
+    assert.equal(live.headers['cache-control'], 'no-store');
+    assert.equal(live.setCookie, '', 'no session starts');
+    assert.deepEqual((await check(s, { invitation: token })).json, { live: true }, 'checking spends nothing');
+    assert.deepEqual((await check(s, { invitation: token + 'x' })).json, { live: false });
+    assert.deepEqual((await check(s, {})).json, { live: false });
+    assert.deepEqual((await check(s, { invitation: 12 })).json, { live: false });
+    await register(s, token, 'Second');
+    assert.deepEqual((await check(s, { invitation: token })).json, { live: false }, 'used');
+    var revoked = await call(s, 'POST', '/api/invitations', {}, { cookie: admin.cookie });
+    await call(s, 'DELETE', '/api/invitations/invitation?id=' + revoked.json.id, undefined, { cookie: admin.cookie });
+    assert.deepEqual((await check(s, { invitation: tokenOf(revoked.json.url) })).json, { live: false }, 'revoked');
+  } finally { await s.running.close(); }
+});
+
+test('security: the invitation check is no oracle: only `invitation` is read, the answer is one boolean, and it needs this origin and X-Write-On', async function () {
+  var s = await server();
+  try {
+    var admin = await registerAdmin(s);
+    var invitation = await call(s, 'POST', '/api/invitations', { admin: true }, { cookie: admin.cookie });
+    var token = tokenOf(invitation.json.url);
+    var answer = await check(s, { invitation: token }, { cookie: admin.cookie });
+    assert.deepEqual(Object.keys(answer.json), ['live'], 'never who made it, for whom, as an admin or until when');
+    var extra = await check(s, { invitation: token, admin: true });
+    assert.deepEqual([extra.status, extra.json], [400, { error: 'bad_invitation' }]);
+    assert.equal((await check(s, { invitation: token }, { crossSite: true })).status, 403);
+    assert.equal((await call(s, 'GET', '/api/invitations/check?invitation=' + token)).status, 405, 'a token never goes in an address');
+    assert.equal(s.lines.join('\n').indexOf(token), -1, 'the token is never logged');
+  } finally { await s.running.close(); }
+});
+
+test('security: the invitation check is rate-limited per client as sign-in is, with Retry-After, on a count of its own', async function () {
+  var s = await server({ invitation: { max: 2, windowMs: 60000 } });
+  try {
+    assert.equal((await check(s, { invitation: 'a' })).status, 200);
+    assert.equal((await check(s, { invitation: 'b' })).status, 200);
+    var third = await check(s, { invitation: 'c' });
+    assert.deepEqual([third.status, third.json], [429, { error: 'too_many_requests' }]);
+    assert.ok(Number(third.headers['retry-after']) > 0);
+    assert.equal((await call(s, 'POST', '/api/auth/signin/begin')).status, 200, 'sign-in keeps its own count');
+    var main = require('../main.js');
+    assert.deepEqual(main.LIMITS.invitation, main.LIMITS.signin);
+  } finally { await s.running.close(); }
+});
+
+test('adding a passkey takes only a `label`: anything else is 400 bad_auth, a label that can\'t be one 400 bad_label (HO-09)', async function () {
+  var s = await server();
+  try {
+    var admin = await registerAdmin(s);
+    var other = await call(s, 'POST', '/api/auth/passkeys/begin', { name: 'MacBook' }, { cookie: admin.cookie });
+    assert.deepEqual([other.status, other.json], [400, { error: 'bad_auth' }]);
+    var long = await call(s, 'POST', '/api/auth/passkeys/begin', { label: 'x'.repeat(41) }, { cookie: admin.cookie });
+    assert.deepEqual([long.status, long.json], [400, { error: 'bad_label' }]);
+    var begun = await call(s, 'POST', '/api/auth/passkeys/begin', { label: 'YubiKey' }, { cookie: admin.cookie });
+    assert.equal(begun.status, 200);
+    var added = await call(s, 'POST', '/api/auth/passkeys/finish', { ceremony: begun.json.ceremony, response: s.device.register(begun.json.options) }, { cookie: admin.cookie });
+    assert.deepEqual(added.json, { passkeys: 2 });
+    var account = await call(s, 'GET', '/api/account', undefined, { cookie: admin.cookie });
+    assert.deepEqual(account.json.passkeys.map(function (p) { return p.label; }), ['', 'YubiKey']);
+  } finally { await s.running.close(); }
+});

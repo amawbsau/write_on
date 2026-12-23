@@ -7,6 +7,7 @@
 //
 //   GET    /api/account                    -> { user, passkeys, recoveryCodesLeft }
 //   DELETE /api/account  { confirm: name } -> { deleted: true }, signed out; 409 last_admin
+//   PUT    /api/account/passkey?id=  { label } -> { passkey: { id, label } }; 400 bad_label (ADR 0050)
 //   DELETE /api/account/passkey?id=        -> { passkeys: n }; 409 last_passkey
 //   POST   /api/account/recovery-codes     -> { recoveryCodes }   shown once, the old ones gone
 //   POST   /api/account/signout-everywhere -> { signedOut: n }, this session too
@@ -70,6 +71,10 @@ function accountRoutes(options) {
       }
     },
     '/api/account/passkey': {
+      PUT: async function (req) {
+        var user = signedIn(req);
+        return { json: account.renamePasskey(user, http.query(req, 'id'), await http.readJson(req, BODY_LIMIT)) };
+      },
       DELETE: function (req) { return { json: account.removePasskey(signedIn(req), http.query(req, 'id')) }; }
     },
     '/api/account/recovery-codes': {
